@@ -110,8 +110,8 @@ K6: CLAUDE.md's cloud paragraph says a cloud session starts in spec mode and how
 | 6 | K6 the cloud paragraph's mode line | S | done | 718b920e | CLAUDE.md |
 | 7 | Parity: shallow refusals and the setup's unshallow, the skip list, cloud-doctor | M | done | 6a3a4a17 | Makefile scripts/** api/tests/** .claude/cloud-setup.sh CLAUDE.md |
 | 8 | Liveness of the setup's mark, a run leaving no log, one gate, push, CI read | S | done | 7860c7d5 | .claude/cloud-setup.sh scripts/cloud/** api/tests/** CLAUDE.md |
-| 9 | KEEP_IMAGES=1 through every sub-make (Docker Hub 429), the advice reworded | S | done | - | Makefile scripts/tests/** scripts/cloud/** .claude/rules/infra.md |
-| 10 | C1 + C1b of the 2026-11-27 audit: `make up-images` and `make up` start in a cloud session (the live overlay, run-time CA, live web as host user), gate extended | M | done | bbc83cce | compose.extra-ca.yaml compose.live-extra-ca.yaml Makefile scripts/gates/build-extra-ca.sh scripts/gates/tests/build-extra-ca.test.sh CLAUDE.md .claude/rules/infra.md |
+| 9 | KEEP_IMAGES=1 through every sub-make (Docker Hub 429), the advice reworded | S | done | 858a6e325 | Makefile scripts/tests/** scripts/cloud/** .claude/rules/infra.md |
+| 10 | C1 + C1b of the 2026-11-27 audit: `make up-images` and `make up` start in a cloud session (the live overlay, run-time CA, live web as host user), gate extended | M | done | 76a5d0bc5 | compose.extra-ca.yaml compose.live-extra-ca.yaml Makefile scripts/gates/build-extra-ca.sh scripts/gates/tests/build-extra-ca.test.sh CLAUDE.md .claude/rules/infra.md |
 | 11 | S1 (P1) a read's late answer is written after a sign-out or a company switch: `requestState`/`LatestRequest` moved by the forget, every `sessionSignal` holder guarded (unguarded: company, customer-account, price-lists, reports, notifications, pending-erasure facades), a gate holding it; test first | L | todo | - | web/src/app/** scripts/gates/** |
 | 12 | S2 (P2) five facades keep company data in plain signals (company, party and article settings, document design, platform), exempted in `session-forgotten.sh`: convert them, drop the exemptions | M | deferred | - | web/src/app/** scripts/gates/session-forgotten.sh |
 | 13 | S3 (P2) reference data read by several facades with no shared copy (custom fields, presentation/articles settings chains, groups and products): one holder each | M | deferred | - | web/src/app/** |
@@ -123,7 +123,7 @@ K6: CLAUDE.md's cloud paragraph says a cloud session starts in spec mode and how
 | 19 | C5 (P3) `rc-lane.yml` never runs on `claude/**` pushes: add the patterns or record why in SPEC § 7 | S | deferred | - | .github/workflows/rc-lane.yml |
 | 20 | C6 (P3) the `tools` image has no `unzip`: Composer falls back to PHP's zip and warns of lost permissions | S | deferred | - | infra/api/Dockerfile |
 | 21 | C7 (open) whether the environment cache keeps what the detached setup built: a session on a cached environment reads `docker images` before its bootstrap | S | todo | - | - |
-| 22 | Symfony 8.1.12 and Twig 3.31.1 inside the pins: `composer audit` found 28 advisories (11 packages) published after master last went green, which reddened the branch's CI at `make audit` | S | done | 888c85803 | api/composer.json api/composer.lock THIRD-PARTY-NOTICES.md |
+| 22 | Symfony 8.1.12 and Twig 3.31.1 inside the pins: `composer audit` found 28 advisories (11 packages) published after master last went green, which reddened the branch's CI at `make audit` | S | done | ff591bf45 | api/composer.json api/composer.lock THIRD-PARTY-NOTICES.md |
 <!-- /progress-block -->
 ### Blocked
 ### Needs input
