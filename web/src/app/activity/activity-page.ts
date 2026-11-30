@@ -24,8 +24,8 @@ import { ActivityFacade } from './activity-facade';
 import { ActivityFieldsPipe } from './activity-fields-pipe';
 import {
   ACTIVITY_KINDS,
-  ACTIVITY_LIST,
   actionKey,
+  activityList,
   activitySearch,
   kindKey,
   recordLink,
@@ -62,7 +62,10 @@ export class ActivityPage implements OnInit {
   private readonly auth = inject(AuthFacade);
   private readonly router = inject(Router);
 
-  protected readonly list = ACTIVITY_LIST;
+  /** The sign-in address is offered only to a reader the API sends it to. */
+  protected readonly list = computed(() =>
+    activityList(this.auth.hasPermission('audit.address.read')),
+  );
   protected readonly rows = this.facade.rows;
   protected readonly total = this.facade.total;
   protected readonly error = this.facade.error;

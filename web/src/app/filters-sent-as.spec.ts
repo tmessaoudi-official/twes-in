@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivityApi } from './activity/activity-api';
-import { ACTIVITY_LIST, activitySearch } from './activity/activity-list';
+import { activityList, activitySearch } from './activity/activity-list';
 import { CUSTOMERS_LIST, customerSearch } from './customers/customer-forms';
 import { CustomersApi } from './customers/customers-api';
 import { DELIVERY_NOTES_LIST, deliveryNoteSearch } from './delivery-notes/delivery-note-forms';
@@ -65,7 +65,8 @@ interface Paged {
 const LISTS: readonly Paged[] = [
   {
     name: 'activity',
-    descriptor: ACTIVITY_LIST as ListDescriptor<never>,
+    // As the page builds it for the widest reader: the address column has no filter, but every column is read.
+    descriptor: activityList(true) as ListDescriptor<never>,
     read: (query) => TestBed.inject(ActivityApi).entries('c1', activitySearch(query)),
   },
   {

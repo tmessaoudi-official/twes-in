@@ -380,13 +380,6 @@ export const ACTIVITY_LIST: ListDescriptor<ActivityRow> = {
       // Drawn through its template, which alone would keep an empty line on a card that changed no field.
       shown: (row) => row.fields.length > 0,
     },
-    {
-      id: 'ip',
-      label: 'activity.fields.ip',
-      value: (row) => row.ip ?? '',
-      defaultHidden: true,
-      width: 140,
-    },
   ],
   filters: [
     {
@@ -402,6 +395,25 @@ export const ACTIVITY_LIST: ListDescriptor<ActivityRow> = {
   ranges: RANGES,
   picks: [{ id: 'actor', label: 'activity.fields.actor', asked: ['actorId'] }],
 };
+
+/**
+ * Where a change was made from, a sign-in address the API sends only to a reader holding `audit.address.read`: a
+ * field the person cannot read is no column at all, never an empty one, as the products list does with costs.
+ */
+const ADDRESS_COLUMN: ListDescriptor<ActivityRow>['columns'][number] = {
+  id: 'ip',
+  label: 'activity.fields.ip',
+  value: (row) => row.ip ?? '',
+  defaultHidden: true,
+  width: 140,
+};
+
+/** The journal as this reader is offered it: the sign-in address only to one the API sends it to. */
+export function activityList(addresses: boolean): ListDescriptor<ActivityRow> {
+  return addresses
+    ? { ...ACTIVITY_LIST, columns: [...ACTIVITY_LIST.columns, ADDRESS_COLUMN] }
+    : ACTIVITY_LIST;
+}
 
 /** What the API is asked for the page of the journal the list shows: every filter is sent, none applied here. */
 export function activitySearch(query: ListQuery, entityId: string | null = null): ActivitySearch {

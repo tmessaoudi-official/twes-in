@@ -9,6 +9,7 @@ import {
   ACTIVITY_KINDS,
   ACTIVITY_LIST,
   actionKey,
+  activityList,
   activitySearch,
   fieldKey,
   recordLink,
@@ -105,5 +106,12 @@ describe('the activity journal list', () => {
       .filter((column) => column.filterable)
       .map((column) => column.id);
     expect(searched).toEqual(['actor', 'action', 'record']);
+  });
+
+  it('offers the sign-in address to a reader who receives it only, last and hidden until placed', () => {
+    const ids = (addresses: boolean) => activityList(addresses).columns.map((column) => column.id);
+    expect(ids(false)).not.toContain('ip');
+    expect(ids(true)).toEqual([...ids(false), 'ip']);
+    expect(activityList(true).columns.at(-1)?.defaultHidden).toBe(true);
   });
 });

@@ -5,6 +5,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import {
   provideTranslateLoader,
@@ -14,6 +15,7 @@ import {
 import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import { MembersFacade } from '../company/members-facade';
+import { DataList } from '../shared/list/data-list';
 import { Session } from '../shared/session/session';
 import { provideQuietFeedback } from '../shared/testing/feedback';
 import { announceSaved } from '../shared/testing/live';
@@ -231,5 +233,28 @@ describe('ActivityPage', () => {
     await settle();
 
     expect(members.load).not.toHaveBeenCalled();
+  });
+
+  // The API sends a sign-in address only to a reader holding audit.address.read: a column that could only ever be
+  // empty is no column at all, as the products list does with costs.
+  it('offers the sign-in address among the columns only to a reader the API sends it to', async () => {
+    const offered = () =>
+      (
+        fixture.debugElement.query(By.directive(DataList))
+          .componentInstance as DataList<ActivityRow>
+      )
+        .descriptor()
+        .columns.map((column) => column.id);
+    expect(offered()).toContain('ip');
+
+    fixture.destroy();
+    auth.hasPermission.mockImplementation(
+      (permission: string) => permission !== 'audit.address.read',
+    );
+    fixture = TestBed.createComponent(ActivityPage);
+    await settle();
+
+    expect(offered()).not.toContain('ip');
+    expect(offered()).toContain('action');
   });
 });
