@@ -3,7 +3,7 @@
   "description": "twes-in invoicing API (Symfony + API Platform)",
   "license": "AGPL-3.0-or-later",
   "type": "project",
-  "minimum-stability": "beta",
+  "minimum-stability": "stable",
   "prefer-stable": true,
   "require": {
     "php": ">=8.6",
