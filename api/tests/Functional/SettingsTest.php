@@ -125,6 +125,25 @@ final class SettingsTest extends ApiTestCase
         self::assertSame('en', $this->accountLanguage());
     }
 
+    /** With no company language, going back from one's own takes the language the company's place gives (the e2e's path). */
+    public function testGoingBackFromOnesOwnLanguageWithNoCompanyLanguageTakesTheOneInForce(): void
+    {
+        $this->signedIn(['company.read', 'company.settings']);
+        // One kernel serves every request, as the FrankenPHP worker does.
+        $this->client->disableReboot();
+        $this->getJson($this->path().'?chain=presentation');
+        $inForce = $this->row('presentation.language')['value'];
+        self::assertIsString($inForce);
+        self::assertNotSame('en', $inForce, 'the company does not speak English already');
+        $this->sendJson('PUT', $this->path().'/presentation.language', ['level' => 'user', 'value' => 'en']);
+        self::assertSame('en', $this->accountLanguage());
+
+        $this->sendJson('DELETE', $this->path().'/presentation.language?level=user');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertSame($inForce, $this->accountLanguage());
+    }
+
     /**
      * A language change handled again after later ones (a retry, a worker taking it out of turn) leaves the account on
      * the language the person's settings hold now: their own choice, or the company's once they went back to it.

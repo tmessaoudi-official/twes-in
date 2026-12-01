@@ -3,9 +3,20 @@ import { expect, type Page } from '@playwright/test';
 
 /**
  * Chooses the interface language as a signed-in person does: the account menu's « Langue » opens the language
- * dropdown in a dialog, and a choice there applies at once. Waits for the document to speak it.
+ * dropdown in a dialog, and a choice there applies at once. Waits for the document to speak it, and for the choice to
+ * be saved: the page speaks it before the save is answered, and a test putting the language back while the save is
+ * still on its way had it land after, leaving every later test of the run in that language.
  */
 export async function chooseLanguage(page: Page, tag: string): Promise<void> {
+  // The language in force chosen again changes nothing, so nothing is saved.
+  const saved =
+    (await page.locator('html').getAttribute('lang')) === tag
+      ? null
+      : page.waitForResponse(
+          (response) =>
+            response.request().method() === 'PUT' &&
+            new URL(response.url()).pathname.endsWith('/settings/presentation.language'),
+        );
   await page.getByTestId('user-menu').click();
   await page.getByTestId('account-menu-language').click();
   const dropdown = page.getByTestId('language-dialog');
@@ -14,4 +25,5 @@ export async function chooseLanguage(page: Page, tag: string): Promise<void> {
   await dropdown.click();
   await page.getByTestId(`language-dialog-${tag}`).click();
   await expect(page.locator('html')).toHaveAttribute('lang', tag);
+  if (saved !== null) expect((await saved).ok()).toBe(true);
 }
