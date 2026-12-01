@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Identity\Infrastructure\Settings;
 
 use App\Identity\Application\Account\KeepAccountLanguage;
+use App\Identity\Application\Account\PersonalLanguage;
 use App\Settings\Application\PresentationSettings;
 use App\Settings\Domain\Event\PersonalSettingChanged;
 use Psr\Log\LoggerInterface;
@@ -23,7 +24,7 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 #[AsEventListener(event: PersonalSettingChanged::class, method: 'onChanged')]
 final readonly class KeepAccountLanguageOnSettings
 {
-    public function __construct(private KeepAccountLanguage $keep, private LoggerInterface $logger)
+    public function __construct(private KeepAccountLanguage $keep, private PersonalLanguage $personal, private LoggerInterface $logger)
     {
     }
 
@@ -33,9 +34,24 @@ final readonly class KeepAccountLanguageOnSettings
             return;
         }
         try {
-            $this->keep->chosen($event->userId, \is_string($event->inForce) ? $event->inForce : null);
+            $this->keep->chosen($event->userId, $this->languageNow($event));
         } catch (\Throwable $failure) {
             $this->logger->error('The account {user} kept its language after its person chose another: {failure}.', ['user' => $event->userId->toRfc4122(), 'failure' => $failure->getMessage(), 'exception' => $failure]);
         }
+    }
+
+    /**
+     * What the account takes, read as the person's choice stands now rather than as the change said it: changes handled
+     * out of turn leave the one the person holds. A choice they hold wins; with none, a clearing takes the language it put
+     * in force, and a choice cleared since takes nothing, the clearing moving the account when it is handled.
+     */
+    private function languageNow(PersonalSettingChanged $event): ?string
+    {
+        $own = $this->personal->ownOf($event->userId);
+        if (null !== $own) {
+            return $own;
+        }
+
+        return null === $event->value && \is_string($event->inForce) ? $event->inForce : null;
     }
 }

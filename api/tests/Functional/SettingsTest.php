@@ -11,6 +11,8 @@ namespace App\Tests\Functional;
 
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\ValueObject\Email;
+use App\Identity\Infrastructure\Settings\KeepAccountLanguageOnSettings;
+use App\Settings\Domain\Event\PersonalSettingChanged;
 use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Role;
@@ -120,6 +122,29 @@ final class SettingsTest extends ApiTestCase
         $this->sendJson('DELETE', $this->path().'/presentation.language?level=user');
 
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertSame('en', $this->accountLanguage());
+    }
+
+    /**
+     * A language change handled again after later ones (a retry, a worker taking it out of turn) leaves the account on
+     * the language the person's settings hold now: their own choice, or the company's once they went back to it.
+     */
+    public function testALanguageChangeHandledOutOfTurnLeavesTheLanguageThePersonHoldsNow(): void
+    {
+        $this->signedIn(['company.read', 'company.settings']);
+        $this->sendJson('PUT', $this->path().'/presentation.language', ['level' => 'company', 'value' => 'en']);
+        $this->sendJson('PUT', $this->path().'/presentation.language', ['level' => 'user', 'value' => 'ar']);
+        $person = $this->em()->getRepository(User::class)->findOneBy(['email' => Email::fromString('accountant@twes.local')]);
+        self::assertNotNull($person);
+        $listener = self::getContainer()->get(KeepAccountLanguageOnSettings::class);
+        self::assertInstanceOf(KeepAccountLanguageOnSettings::class, $listener);
+
+        $listener->onChanged(new PersonalSettingChanged($person->getId(), 'presentation.language', 'fr'));
+        self::assertSame('ar', $this->accountLanguage());
+
+        $this->sendJson('DELETE', $this->path().'/presentation.language?level=user');
+        self::assertSame('en', $this->accountLanguage());
+        $listener->onChanged(new PersonalSettingChanged($person->getId(), 'presentation.language', 'ar'));
         self::assertSame('en', $this->accountLanguage());
     }
 
@@ -430,6 +455,7 @@ final class SettingsTest extends ApiTestCase
         self::fail("No setting $key in the response.");
     }
 
+    /** @phpstan-impure it reads the account again, which each request may have moved */
     private function accountLanguage(): ?string
     {
         $this->em()->clear();
