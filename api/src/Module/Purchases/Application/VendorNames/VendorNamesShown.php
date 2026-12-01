@@ -48,4 +48,21 @@ final readonly class VendorNamesShown
 
         return $names;
     }
+
+    /**
+     * The vendors whose orders show a name holding the words: each vendor so named and every vendor merged into it, whose
+     * orders show the vendor kept; null when the company names the vendor recorded, each order then found by the name it
+     * saved alone.
+     *
+     * @return list<Uuid>|null
+     */
+    public function named(Company $company, string $words): ?array
+    {
+        if (VendorNameSettings::RECORDED === $this->settings->value(new SettingContext($company), VendorNameSettings::MERGED_NAMES)) {
+            return null;
+        }
+        $named = $this->vendors->named($company, $words);
+
+        return [] === $named ? [] : $this->vendors->withMergedAway($company, $named);
+    }
 }

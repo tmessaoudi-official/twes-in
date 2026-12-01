@@ -386,6 +386,75 @@ final class VendorMergeTest extends ApiTestCase
         self::assertSame([$sfax => 'Sotumag Sfax', $sud => 'Visserie du Sud'], $this->lateOrderVendors());
     }
 
+    /**
+     * The orders list finds an order by the vendor name it shows as well as by the name the order saved: the vendor kept
+     * for one merged away, a vendor renamed by its name now; where the company names the vendor recorded, by the saved
+     * name alone. Its status chips count what it finds.
+     */
+    public function testOrdersAreFoundByTheVendorNameTheListShows(): void
+    {
+        $this->signedIn();
+        [$kept, $merged, $other, $renamed] = [$this->vendorId('F-001'), $this->vendorId('F-002'), $this->vendorId('F-003'), $this->vendorId('F-004')];
+        // Sent, so the order of the vendor merged away still names it: a merge moves a draft to the vendor kept.
+        $sfax = $this->anOrder($merged, sent: true);
+        $gabes = $this->anOrder($other, sent: true);
+        $sud = $this->anOrder($renamed, sent: true);
+        $this->merged($kept, [$merged]);
+        // Renamed since: the vendor kept is « Quincaillerie Nord », « Visserie du Sud » is « Atlas Visserie », and the vendor
+        // merged away is « Comptoir Sfax », a name no screen shows, as its orders show the vendor kept.
+        foreach ([$kept => 'Quincaillerie Nord', $renamed => 'Atlas Visserie', $merged => 'Comptoir Sfax'] as $id => $name) {
+            $this->em()->getConnection()->executeStatement('UPDATE vendor SET name = ? WHERE id = ?', [$name, $id]);
+        }
+
+        self::assertSame([$sud], $this->ordersFound('atlas'));
+        self::assertSame([$sfax], $this->ordersFound('quincaillerie'));
+        self::assertSame([], $this->ordersFound('comptoir'));
+        self::assertSame([$sud], $this->ordersFound('visserie du sud'));
+        self::assertSame([$sfax], $this->ordersFound('sotumag sfax'));
+        self::assertSame(self::sorted([$sfax, $gabes]), $this->ordersFound('sotumag'));
+        self::assertSame(1, $this->ordersCounted('quincaillerie'));
+
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($company), 'vendors.merged_names_on_screens', SettingLevel::Company, 'recorded', null);
+
+        self::assertSame([], $this->ordersFound('atlas'));
+        self::assertSame([], $this->ordersFound('quincaillerie'));
+        self::assertSame([$sud], $this->ordersFound('visserie du sud'));
+        self::assertSame([$sfax], $this->ordersFound('sotumag sfax'));
+        self::assertSame(0, $this->ordersCounted('quincaillerie'));
+    }
+
+    /** @return list<string> the ids of the orders the list finds for these words, sorted */
+    private function ordersFound(string $words): array
+    {
+        $this->getJson($this->path('purchase-orders?q='.rawurlencode($words)));
+        self::assertResponseIsSuccessful();
+
+        return self::sorted(array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList()));
+    }
+
+    /** How many orders the list's status chips count for these words, all statuses together. */
+    private function ordersCounted(string $words): mixed
+    {
+        $this->getJson($this->path('purchase-order-status-counts?q='.rawurlencode($words)));
+        self::assertResponseIsSuccessful();
+
+        return $this->json()['all'] ?? null;
+    }
+
+    /**
+     * @param list<string> $ids
+     *
+     * @return list<string>
+     */
+    private static function sorted(array $ids): array
+    {
+        sort($ids);
+
+        return $ids;
+    }
+
     /** @return list<array{mixed, mixed}> each order's id and the vendor it names, in the list sorted by vendor */
     private function ordersByVendor(string $direction): array
     {

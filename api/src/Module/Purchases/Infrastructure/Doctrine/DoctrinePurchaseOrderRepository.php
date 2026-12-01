@@ -135,7 +135,11 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
             ->from(PurchaseOrder::class, 'o')
             ->where('o.company = :company')->setParameter('company', $companyId, 'uuid');
         $words = TypedText::trimmed($search->text ?? '');
-        if (mb_strlen($words) >= SearchText::SHORTEST) {
+        if (mb_strlen($words) >= SearchText::SHORTEST && [] !== $search->vendorsNamed) {
+            // Also by the name the list shows, through the vendor index beside the trigram one.
+            $query->andWhere('('.self::MATCHES_WORDS.' OR o.vendorId IN (:vendorsNamed))')->setParameter('text', SearchText::escapeLike($words))
+                ->setParameter('vendorsNamed', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->vendorsNamed), ArrayParameterType::STRING);
+        } elseif (mb_strlen($words) >= SearchText::SHORTEST) {
             $query->andWhere(self::MATCHES_WORDS)->setParameter('text', SearchText::escapeLike($words));
         } elseif ('' !== $words) {
             $query->andWhere('LOWER(o.number) = LOWER(:number)')->setParameter('number', $words);

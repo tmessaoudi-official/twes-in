@@ -28,6 +28,14 @@ interface OrderVendors
     public function matching(Company $company, string $words): array;
 
     /**
+     * The ids of the company's vendors whose own name holds the words, retired ones too and none merged away, every one:
+     * what the orders list finds by the vendor name it shows.
+     *
+     * @return list<Uuid>
+     */
+    public function named(Company $company, string $words): array;
+
+    /**
      * The company's vendors of these ids, retired ones too: what a list or an order already names.
      *
      * @param list<Uuid> $ids

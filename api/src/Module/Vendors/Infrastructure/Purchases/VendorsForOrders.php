@@ -38,6 +38,11 @@ final readonly class VendorsForOrders implements OrderVendors
         return array_map(self::vendor(...), $this->vendors->pick($company->getId(), $words, self::SHOWN));
     }
 
+    public function named(Company $company, string $words): array
+    {
+        return $this->vendors->idsNamed($company->getId(), $words);
+    }
+
     public function ofIds(Company $company, array $ids): array
     {
         return array_map(self::vendor(...), $this->vendors->ofIdsInCompany($ids, $company->getId()));

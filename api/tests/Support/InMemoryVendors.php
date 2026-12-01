@@ -57,6 +57,16 @@ final class InMemoryVendors implements VendorRepository
         return \array_slice($found, 0, $limit);
     }
 
+    public function idsNamed(Uuid $companyId, string $words): array
+    {
+        $named = array_filter(
+            $this->ofCompany($companyId),
+            static fn (Vendor $v): bool => null === $v->getMergedInto() && mb_strlen(trim($words)) >= 3 && InMemorySearch::finds($words, '', [$v->getProfile()->name]),
+        );
+
+        return array_values(array_map(static fn (Vendor $v): Uuid => $v->getId(), $named));
+    }
+
     public function ofIdsInCompany(array $ids, Uuid $companyId): array
     {
         return array_values(array_filter(

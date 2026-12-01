@@ -17,6 +17,7 @@ use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
 use App\Shared\Infrastructure\Doctrine\Intervals;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
+use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Shared\Infrastructure\Doctrine\SearchText;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
@@ -96,6 +97,23 @@ final readonly class DoctrineVendorRepository implements VendorRepository
         $vendors = $query->orderBy('v.number', \SortDirection::Ascending)->setMaxResults($limit)->getQuery()->getResult();
 
         return $vendors;
+    }
+
+    public function idsNamed(Uuid $companyId, string $words): array
+    {
+        $words = TypedText::trimmed($words);
+        if (mb_strlen($words) < SearchText::SHORTEST) {
+            return [];
+        }
+        // An identifier selected alone hydrates as its text.
+        $ids = $this->entityManager->createQueryBuilder()
+            ->select('v.id')->from(Vendor::class, 'v')
+            ->where('v.company = :company')->setParameter('company', $companyId, 'uuid')
+            ->andWhere('v.mergedInto IS NULL')
+            ->andWhere("SEARCH_TEXT(v.name) LIKE CONCAT('%', SEARCH_TEXT(:text), '%')")->setParameter('text', SearchText::escapeLike($words))
+            ->getQuery()->getSingleColumnResult();
+
+        return array_values(array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $ids));
     }
 
     public function ofIdsInCompany(array $ids, Uuid $companyId): array

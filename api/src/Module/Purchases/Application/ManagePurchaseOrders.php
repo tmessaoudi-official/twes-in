@@ -69,7 +69,7 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
      */
     public function search(Company $company, PurchaseOrderSearch $search, PageRequest $page): Page
     {
-        $search = $this->takingInMergedAway($company, $search);
+        $search = $this->findingShownNames($company, $this->takingInMergedAway($company, $search));
         if ($search->sortsByVendor()) {
             // Sorted by the name the list shows, which the order's saved name is not once its vendor was merged or renamed.
             $names = $this->vendorNames->of($company, $this->orders->vendorIds($company->getId()));
@@ -82,7 +82,16 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
     /** @return array{all: int, statuses: array<string, int>} */
     public function statusCounts(Company $company, PurchaseOrderSearch $search): array
     {
-        return $this->orders->statusCounts($company->getId(), $this->takingInMergedAway($company, $search));
+        return $this->orders->statusCounts($company->getId(), $this->findingShownNames($company, $this->takingInMergedAway($company, $search)));
+    }
+
+    /** Words find an order by the vendor name the list shows, which the name the order saved is not once its vendor was merged or renamed. */
+    private function findingShownNames(Company $company, PurchaseOrderSearch $search): PurchaseOrderSearch
+    {
+        $words = $search->text ?? '';
+        $named = '' === $words ? null : $this->vendorNames->named($company, $words);
+
+        return null === $named ? $search : $search->withVendorsNamed($named);
     }
 
     /** A vendor's orders are also those placed with a vendor merged into it since. */

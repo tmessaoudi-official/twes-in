@@ -33,6 +33,15 @@ interface VendorRepository
     public function pick(Uuid $companyId, string $words, int $limit): array;
 
     /**
+     * The ids of the company's vendors whose own name holds the words, whatever their case and accents, retired ones
+     * included and none merged away: what a list showing each record's vendor by its name today finds by that name.
+     * Every one, uncapped, as a list finds every record; nothing under three characters, where a list reads a number.
+     *
+     * @return list<Uuid>
+     */
+    public function idsNamed(Uuid $companyId, string $words): array;
+
+    /**
      * The vendors these ids name, retired ones included: an expense recorded last year still names who it was paid
      * to, and its form must be able to say so.
      *
