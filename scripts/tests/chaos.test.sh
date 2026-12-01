@@ -142,6 +142,8 @@ read_of() {  # read_of <queue lines...>: the driver's got on one invoice; prints
 INVOICE=$'200\t{"status":"issued","amountDue":"10.000","issueDate":"2026-12-01"}'
 out=$(seller $'201\t{"id":"inv-1"}' $'200\t{}' $'503\t{"status":503,"detail":"The database did not answer."}' "$INVOICE" $'201\t{}')
 check "a sale whose invoice read met a fault pays what the invoice says, read again" $? 0 "$out" $'POST /api/companies/c/invoices/inv-1/payments\t{"date":"2026-12-01","amount":"10.000","method":"cash"}'
+out=$(seller $'201\t{"id":"inv-1"}' $'200\t{}' $'404\t{"status":404}'); [[ $out == *exit=1* && $out != */payments* ]]
+check "a sale whose invoice read is refused stops its seller and pays nothing" $? 0 "$out" ""
 out=$(read_of $'503\t{"status":503}' "$INVOICE"); check "a read answered 503 is asked again once the api answers" $? 0 "$out" 'got=0 code=200 body={"status":"issued"'
 out=$(read_of $'000\t' "$INVOICE"); check "a read nothing answered is asked again once the api answers" $? 0 "$out" "requests=2"
 out=$(read_of $'404\t{"status":404}' "$INVOICE"); check "a read refused is said at once, never asked again" $? 0 "$out" $'got=1 code=404'
