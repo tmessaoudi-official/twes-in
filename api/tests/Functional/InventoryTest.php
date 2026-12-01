@@ -14,6 +14,8 @@ use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Fiscal\Domain\Repository\CustomerTaxRegimeRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Customers\Domain\Model\Customer;
+use App\Module\DeliveryNotes\Domain\Repository\DeliveryNoteRepository;
+use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
 use App\Module\Inventory\Domain\Model\StockLocation;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Invoices\Domain\Event\InvoiceIssued;
@@ -590,6 +592,29 @@ final class InventoryTest extends ApiTestCase
         self::assertEquals(3, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM stock_movement'), 'a company with inventory off moves no stock');
         $this->getJson($this->path('stock-levels'));
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
+    public function testAValidationsMoveRunAfterItsNoteWasCancelledTakesNothingOut(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'delivery_note.read', 'delivery_note.write', 'delivery_note.validate']);
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->laptopId, 'locationId' => $this->defaultLocationId(), 'quantity' => '10']);
+        $customerId = $this->customer();
+        $this->em()->persist(ModuleState::of($this->company(), 'inventory', false, self::heldNow()));
+        $this->em()->flush();
+        $noteId = $this->validatedNote($customerId, '3');
+        $this->postJson($this->path('delivery-notes', $noteId).'/cancel', null);
+        self::assertResponseIsSuccessful();
+        $state = $this->em()->getRepository(ModuleState::class)->findOneBy(['company' => $this->company(), 'key' => 'inventory']);
+        self::assertNotNull($state);
+        $this->em()->remove($state);
+        $this->em()->flush();
+
+        $note = static::getContainer()->get(DeliveryNoteRepository::class)->ofIdInCompany(Uuid::fromString($noteId), $this->company()->getId());
+        self::assertNotNull($note);
+        $skipped = static::getContainer()->get(MoveStockForDeliveryNotes::class)->validated($note->getId(), $this->company()->getId(), $note->getEstablishment()->getId(), $note->deliveredQuantities());
+
+        self::assertSame([], $skipped);
+        self::assertSame(['10.000'], array_column($this->levels(), 'quantity'), 'the cancelled note\'s goods stay, though its validation\'s move ran last');
     }
 
     public function testADirectInvoiceTakesItsGoodsOutWhenIssuedAndOneBuiltFromANoteTakesNothingMore(): void

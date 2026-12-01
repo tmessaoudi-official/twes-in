@@ -38,6 +38,7 @@ use App\Shared\Application\LiveChange;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
 use App\Tests\Support\FakeTransactions;
+use App\Tests\Support\FixedCancelledDeliveryNotes;
 use App\Tests\Support\InMemoryAuditTrail;
 use App\Tests\Support\InMemoryEstablishments;
 use App\Tests\Support\InMemoryModuleStates;
@@ -66,6 +67,7 @@ final class MoveStockForDeliveryNotesTest extends TestCase
     private KeepStock $keep;
     private ManageStockLocations $manage;
     private RecordingLiveChanges $live;
+    private FixedCancelledDeliveryNotes $cancelledNotes;
     private Company $company;
     private Establishment $depot;
     private Unit $piece;
@@ -109,7 +111,8 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         $this->manage = $manage;
         $modules = new ModuleStates(new ModuleCatalog([new ProductsModule(), new InventoryModule()]), $this->states);
         $this->live = new RecordingLiveChanges($this->transactions);
-        $this->move = new MoveStockForDeliveryNotes($this->movements, $manage, $establishments, $products, $keep, $modules, $this->transactions, $this->clock, $this->homes, new InMemoryStockLots(), $this->live);
+        $this->cancelledNotes = new FixedCancelledDeliveryNotes();
+        $this->move = new MoveStockForDeliveryNotes($this->movements, $manage, $establishments, $products, $keep, $modules, $this->transactions, $this->clock, $this->homes, new InMemoryStockLots(), $this->live, $this->cancelledNotes);
     }
 
     /**
@@ -425,6 +428,17 @@ final class MoveStockForDeliveryNotesTest extends TestCase
             ['ART-002', '001', 'in', '0.250'],
         ], $this->written(), 'what was taken out comes back even once tracking and the module are off');
         self::assertSame(['0.000', '0.000'], array_map(static fn ($level) => $level->quantity, $this->movements->levels($this->company->getId())));
+    }
+
+    public function testANoteCancelledBeforeItsValidationsMoveRanTakesNothingOutWhicheverMoveRunsFirst(): void
+    {
+        $noteId = Uuid::v7();
+        $this->cancelledNotes->cancelled[] = $noteId;
+
+        $this->move->cancelled($noteId, $this->company->getId());
+        $skipped = $this->move->validated($noteId, $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '2.000', $this->piece)]);
+
+        self::assertSame([[], []], [$skipped, $this->written()], 'a cancelled note\'s goods never leave, whichever of its two moves runs first');
     }
 
     public function testACreditNoteReturnsGoodsToTheLotsTheSaleTookThemFromAtTheirCostOnceOnly(): void

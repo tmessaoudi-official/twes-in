@@ -66,6 +66,7 @@ final readonly class MoveStockForDeliveryNotes
         private ProductHomeLocationRepository $homes,
         private StockLotRepository $lots,
         private LiveChanges $liveChanges,
+        private CancelledDeliveryNotes $cancelledNotes,
         private ?RaiseStockAlerts $alerts = null,
     ) {
     }
@@ -167,6 +168,11 @@ final readonly class MoveStockForDeliveryNotes
             }
             // Asked again under the locks: another run of the same document that held them first has moved the stock.
             if ([] !== $this->movements->ofSource($sourceType, $sourceId, $companyId)) {
+                return [];
+            }
+            // A note cancelled before this move ran: its cancellation's move found nothing taken, so nothing may leave now,
+            // whichever of the two ran first.
+            if (StockMovement::SOURCE_DELIVERY_NOTE === $sourceType && $this->cancelledNotes->isCancelled($sourceId, $companyId)) {
                 return [];
             }
             if (null !== $underLocks) {
