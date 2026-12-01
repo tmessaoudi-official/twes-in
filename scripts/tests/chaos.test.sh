@@ -112,6 +112,43 @@ check "a data check finding is red" $? 1 "$out" "app:data:check exited 1"
 d=$(run); printf 'app:data:check\t0\n' > "$d/checks.tsv"; out=$(judge "$d")
 check "a chain never verified is red" $? 1 "$out" "app:invoices:verify-chain never ran"
 
+# The seller's own reads, against a curl that answers from a queue (one "code<TAB>body" line per request, 000 for no
+# answer) and records each request; the health check always answers.
+DRIVER=$ROOT/scripts/stress/chaos-driver.sh
+mkdir -p "$TMPDIR/fake"
+cat > "$TMPDIR/fake/curl" <<'EOF'
+#!/usr/bin/env bash
+method=GET data= url=
+while (($#)); do case $1 in -X) method=$2; shift ;; --data) data=$2; shift ;; http*) url=$1 ;; esac; shift; done
+[[ $url == */api/health ]] && { printf 200; exit 0; }
+IFS=$'\t' read -r code body < "$FAKE_QUEUE"; sed -i 1d "$FAKE_QUEUE"
+printf '%s %s\t%s\n' "$method" "${url#http://localhost}" "$data" >> "$FAKE_CALLS"
+[[ $code == 000 ]] && exit 7
+printf '%s\n%s' "$body" "$code"
+EOF
+chmod +x "$TMPDIR/fake/curl"
+seller() {  # seller <queue lines...>: one sale through the driver's own sell; prints what was sent, then what it said
+  local d; d=$(mktemp -d); printf '%s\n' "$@" > "$d/queue"; : > "$d/calls"
+  ( export PATH="$TMPDIR/fake:$PATH" FAKE_QUEUE="$d/queue" FAKE_CALLS="$d/calls"
+    source "$DRIVER"; OUT=$d LEDGER=$d/ledger.tsv JAR=$d/jar SALES=1 COMPANY=c CUSTOMER=cu PRODUCT=p; sell 1 ) > "$d/said" 2>&1
+  echo "exit=$?"; cat "$d/calls" "$d/said"
+}
+read_of() {  # read_of <queue lines...>: the driver's got on one invoice; prints its exit, code, body and the requests
+  local d; d=$(mktemp -d); printf '%s\n' "$@" > "$d/queue"; : > "$d/calls"
+  ( export PATH="$TMPDIR/fake:$PATH" FAKE_QUEUE="$d/queue" FAKE_CALLS="$d/calls"
+    source "$DRIVER"; got /api/companies/c/invoices/inv-1; echo "got=$? code=$CODE body=$BODY" ) 2>&1
+  echo "requests=$(wc -l < "$d/calls")"
+}
+INVOICE=$'200\t{"status":"issued","amountDue":"10.000","issueDate":"2026-12-01"}'
+out=$(seller $'201\t{"id":"inv-1"}' $'200\t{}' $'503\t{"status":503,"detail":"The database did not answer."}' "$INVOICE" $'201\t{}')
+check "a sale whose invoice read met a fault pays what the invoice says, read again" $? 0 "$out" $'POST /api/companies/c/invoices/inv-1/payments\t{"date":"2026-12-01","amount":"10.000","method":"cash"}'
+out=$(read_of $'503\t{"status":503}' "$INVOICE"); check "a read answered 503 is asked again once the api answers" $? 0 "$out" 'got=0 code=200 body={"status":"issued"'
+out=$(read_of $'000\t' "$INVOICE"); check "a read nothing answered is asked again once the api answers" $? 0 "$out" "requests=2"
+out=$(read_of $'404\t{"status":404}' "$INVOICE"); check "a read refused is said at once, never asked again" $? 0 "$out" $'got=1 code=404'
+out=$(read_of $'404\t{"status":404}' "$INVOICE"); check "a read refused is sent once" $? 0 "$out" "requests=1"
+bare=$(awk '/^got\(\)/{g=1} g&&/^}/{g=0;next} !g' "$DRIVER" | grep -n 'send GET'); n=$?
+check "every read of the driver goes through got, which asks again after a fault" "$n" 1 "$bare" ""
+
 out=$(COMPOSE_PROJECT_NAME=twes-in bash "$CHAOS" 2>&1); check "chaos refuses another compose project, the live stack's first" $? 2 "$out" "it runs as twes-stress only"
 out=$(bash "$CHAOS" --everything 2>&1); check "chaos refuses an argument it does not know" $? 2 "$out" "unknown argument --everything"
 
