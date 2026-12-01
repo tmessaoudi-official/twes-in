@@ -117,7 +117,7 @@ final class GoodsReceiptResource
         ],
     ])]
     #[Assert\Type('list', groups: [self::WRITE])]
-    #[Assert\Count(min: 1, groups: [self::WRITE])]
+    #[Assert\Count(min: 1, groups: [self::WRITE], payload: ['reason' => 'lines_required'])]
     #[Assert\All([new Assert\Collection(fields: [
         'orderLineId' => new Assert\Required([new Assert\NotBlank(groups: [self::WRITE]), new Assert\Type('string', groups: [self::WRITE]), new Assert\Uuid(groups: [self::WRITE])], groups: [self::WRITE]),
         'locationId' => new Assert\Required([new Assert\NotBlank(groups: [self::WRITE]), new Assert\Type('string', groups: [self::WRITE]), new Assert\Uuid(groups: [self::WRITE])], groups: [self::WRITE]),

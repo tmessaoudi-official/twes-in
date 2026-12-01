@@ -332,3 +332,7 @@ The gates holding the API and the web together (`effect-kinds.sh`, `typed-emails
   `getMailerMessage()` after a second request reads the first request's mail, and `assertEmailCount(0)` counts them all.
   Ten cases went red and others could pass on the wrong mail. Read what one step sent through `ApiTestCase::mailMark()`
   taken before it and `mailsSince($mark)`, or the test's last mail through `newestMail()` (2026-11-28, Symfony 8.2 RC1).
+- A resource constraint needs no payload: `Shared/Infrastructure/Validation/DefaultRefusalReasons` (handed to
+  `validator.builder`) gives it its kind's reason; write one only where the form already says better (`lines_required`).
+  A `Regex` has no default: give it its own reason or list it in `RefusalReasonsTest::UNWORDED` with why. Never name the
+  `Email` constraint, even in that table: `EmailRuleTest` refuses it anywhere outside `ContactRules` (2026-11-30, row 156).

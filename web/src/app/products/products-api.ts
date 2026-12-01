@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type {
   ApiCompaniesCompanyIdproductsGetCollectionResponse,
@@ -39,6 +39,7 @@ import type {
 import { isRecordChanged } from '../shared/errors/record-changed';
 import { type ExportFormat, exportAddress } from '../shared/list/export-address';
 import { type FieldRefusal, refusalsIn } from '../shared/form/field-refusals';
+import { formRefusalsIn } from '../shared/form/form-refusals-api';
 import { type PickAsked, pickParams } from '../shared/form/pick-api';
 import { apiRangeKey } from '../shared/list/list-filters';
 import type { ListPage } from '../shared/list/list-types';
@@ -97,6 +98,7 @@ const LINE_TAX_FAMILIES: readonly LineTaxFamily[] = ['vat', 'levy'];
 @Injectable({ providedIn: 'root' })
 export class ProductsApi {
   private readonly http = inject(HttpClient);
+  private readonly injector = inject(Injector);
 
   /** What the product form offers: the company's currency, active units and active line taxes. */
   async options(companyId: string): Promise<ProductOptions> {
@@ -595,7 +597,7 @@ export class ProductsApi {
     }
   }
 
-  /** A save whose refusals name the fields of its form: a product's, a category's. */
+  /** A save whose refusals name the fields of its form: a product's, a category's, their texts opened to say them. */
   private async saving<T>(
     call: () => Promise<T>,
     conflict: ProductsError = 'reference_taken',
@@ -604,7 +606,9 @@ export class ProductsApi {
       return await call();
     } catch (error) {
       const refusals =
-        error instanceof HttpErrorResponse && error.status === 422 ? refusalsIn(error.error) : [];
+        error instanceof HttpErrorResponse && error.status === 422
+          ? await formRefusalsIn(this.injector, error)
+          : [];
       throw refusedFor(error, new ProductsRefused(codeOf(error, conflict), refusals));
     }
   }

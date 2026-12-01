@@ -256,6 +256,7 @@ final class PurchaseOrdersTest extends ApiTestCase
         [$screws, $paint] = $this->lineIds($id);
 
         foreach ([
+            ['lines', [], 'lines_required'],
             ['lines[1].quantity', [['orderLineId' => $screws, 'locationId' => $this->site, 'quantity' => '4'], ['orderLineId' => $screws, 'locationId' => $this->site, 'quantity' => '7']], 'above_expected'],
             ['lines[0].orderLineId', [['orderLineId' => self::ABSENT, 'locationId' => $this->site, 'quantity' => '1']], 'unknown_choice'],
             ['lines[0].locationId', [['orderLineId' => $screws, 'locationId' => self::ABSENT, 'quantity' => '1']], 'unknown_choice'],

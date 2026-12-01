@@ -3,6 +3,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { FORM_REFUSAL_TEXTS } from '../shared/form/form-refusal-texts';
+import { TextsParts } from '../shared/i18n/texts-part';
 import { ProductsApi, ProductsRefused } from './products-api';
 import type { ProductInput, ProductSearch } from './products-types';
 
@@ -47,13 +49,34 @@ describe('ProductsApi', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: TextsParts, useValue: { open: vi.fn(async () => undefined) } },
+      ],
     });
     api = TestBed.inject(ProductsApi);
     http = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => http.verify());
+
+  it('opens the refusal texts before handing a refused field over, so the form says its reason', async () => {
+    const refused = api.createProduct('c1', laptop);
+    http.expectOne('/api/companies/c1/products').flush(
+      {
+        detail: 'kind: The value you selected is not a valid choice.',
+        violations: [{ propertyPath: 'kind', message: 'x', payload: { reason: 'unknown_choice' } }],
+      },
+      { status: 422, statusText: 'Unprocessable' },
+    );
+
+    await expect(refused).rejects.toMatchObject({
+      code: 'invalid',
+      refusals: [{ field: 'kind', reason: 'unknown_choice', params: {} }],
+    });
+    expect(TestBed.inject(TextsParts).open).toHaveBeenCalledWith(FORM_REFUSAL_TEXTS);
+  });
 
   it('reads the cost history of a product, the latest first, naming what a missing field means', async () => {
     const read = api.costHistory('c1', 'p1');
