@@ -565,24 +565,26 @@
     <div class="flex flex-col gap-3">
       <h2 class="text-heading">{{ 'import.columns_title' | translate }}</h2>
       <div class="flex flex-wrap items-center gap-3">
-        <a
+        <button
           mat-stroked-button
-          [href]="templateUrl('csv')"
-          [download]="subject() + '.csv'"
+          type="button"
+          (click)="downloadTemplate('csv')"
+          [attr.aria-busy]="templateFetched() === 'csv' || null"
           data-testid="import-template-csv"
         >
           <mat-icon aria-hidden="true">download</mat-icon>
           {{ 'import.template_csv' | translate }}
-        </a>
-        <a
+        </button>
+        <button
           mat-stroked-button
-          [href]="templateUrl('xlsx')"
-          [download]="subject() + '.xlsx'"
+          type="button"
+          (click)="downloadTemplate('xlsx')"
+          [attr.aria-busy]="templateFetched() === 'xlsx' || null"
           data-testid="import-template-xlsx"
         >
           <mat-icon aria-hidden="true">download</mat-icon>
           {{ 'import.template_xlsx' | translate }}
-        </a>
+        </button>
       </div>
 
       @if (compact()) {

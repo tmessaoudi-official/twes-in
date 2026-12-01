@@ -23,6 +23,7 @@ import { AuthFacade } from '../auth/auth-facade';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { StatusBadge } from '../shared/ui/status-badge';
 import { ImportApi } from './import-api';
+import { FileDownload } from '../shared/files/file-download';
 import { ImportFacade } from './import-facade';
 import { DurationWords } from '../shared/i18n/duration-pipe';
 import { IMPORT_RUN_KIND } from './import-types';
@@ -135,6 +136,7 @@ export class ImportPage {
 
   private readonly facade = inject(ImportFacade);
   private readonly api = inject(ImportApi);
+  private readonly files = inject(FileDownload);
   private readonly auth = inject(AuthFacade);
   /** Whether this person may open « Paramètres », where the company's import defaults are set. */
   protected readonly maySetDefaults = computed(() => this.auth.hasPermission('company.settings'));
@@ -425,10 +427,25 @@ export class ImportPage {
     return said === key ? rejection.message : said;
   }
 
-  protected templateUrl(format: 'csv' | 'xlsx'): string {
-    const companyId = this.company()?.id;
+  /** The empty file being fetched, so a second press while it is on its way is ignored, never a disabled button. */
+  protected readonly templateFetched = signal<'csv' | 'xlsx' | null>(null);
 
-    return companyId === undefined ? '' : this.api.templateUrl(companyId, this.subject(), format);
+  /**
+   * The empty file to fill in, fetched and saved under the subject's name: a link the browser follows would show the
+   * API's own error page in place of this screen when the file cannot be made.
+   */
+  protected async downloadTemplate(format: 'csv' | 'xlsx'): Promise<void> {
+    const companyId = this.company()?.id;
+    if (companyId === undefined || this.templateFetched() !== null) return;
+    this.templateFetched.set(format);
+    try {
+      await this.files.save(
+        this.api.templateUrl(companyId, this.subject(), format),
+        `${this.subject()}.${format}`,
+      );
+    } finally {
+      this.templateFetched.set(null);
+    }
   }
 
   /** A subject's words, from the path an import names it by. */

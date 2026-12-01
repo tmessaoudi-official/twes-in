@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -15,6 +15,7 @@ import {
 import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import { Feedback } from '../shared/feedback/feedback';
+import { FileSaver } from '../shared/files/save-file';
 import { Session } from '../shared/session/session';
 import { provideQuietFeedback, type RecordedFeedback } from '../shared/testing/feedback';
 import { WEB_PARAMETERS_UNTIL_TOLD, WebParameters } from '../shared/build/web-parameters';
@@ -244,6 +245,12 @@ describe('ImportPage', () => {
   const dialog = { open: vi.fn() };
   let fixture: ComponentFixture<ImportPage>;
   const width = signal<WindowClass>('expanded');
+  let savedFiles: string[];
+
+  const failureToasts = (): string[] =>
+    (TestBed.inject(Feedback) as RecordedFeedback).said
+      .filter((toast) => toast.kind === 'failure')
+      .map((toast) => toast.key);
 
   const q = (testId: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
@@ -276,6 +283,7 @@ describe('ImportPage', () => {
   }
 
   beforeEach(async () => {
+    savedFiles = [];
     readFailed.set(false);
     guide.set(GUIDE);
     report.set(null);
@@ -312,6 +320,10 @@ describe('ImportPage', () => {
         { provide: WINDOW_CLASS, useValue: width },
         { provide: MatDialog, useValue: dialog },
         { provide: LiveChanges, useValue: live },
+        {
+          provide: FileSaver,
+          useValue: { save: (_file: Blob, name: string) => savedFiles.push(name) },
+        },
         // The screen's decimal separator and a moment as words, as the working locale would write them.
         {
           provide: FormatFacade,
@@ -364,13 +376,22 @@ describe('ImportPage', () => {
     expect(rows[1].textContent).toContain('Quantité comptée');
   });
 
-  it('offers the empty file in both formats, at the API address', () => {
-    expect(q('import-template-csv')?.getAttribute('href')).toBe(
-      '/api/companies/c1/import-templates/opening-stock.csv',
-    );
-    expect(q('import-template-xlsx')?.getAttribute('href')).toBe(
-      '/api/companies/c1/import-templates/opening-stock.xlsx',
-    );
+  it('fetches the empty file in either format from the API and saves it under the subject’s name', async () => {
+    (q('import-template-xlsx') as HTMLButtonElement).click();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/companies/c1/import-templates/opening-stock.xlsx')
+      .flush(new Blob(['x']));
+    await vi.waitFor(() => expect(savedFiles).toEqual(['opening-stock.xlsx']));
+  });
+
+  it('says a template the API could not prepare in the page, never as the API’s own error page', async () => {
+    (q('import-template-csv') as HTMLButtonElement).click();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/companies/c1/import-templates/opening-stock.csv')
+      .flush(new Blob(['{}']), { status: 500, statusText: 'Server Error' });
+    await vi.waitFor(() => expect(failureToasts()).toEqual(['export.failed']));
+
+    expect(savedFiles).toEqual([]);
   });
 
   it('will not import until a preview has come back with nothing rejected', async () => {

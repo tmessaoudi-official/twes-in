@@ -4,15 +4,10 @@ import { ChangeDetectionStrategy, Component, inject, input, output, signal } fro
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { DEMO_REFUSED } from '../demo/demo-refused-interceptor';
-import { Feedback } from '../feedback/feedback';
-import { FileSaver } from '../files/save-file';
-import { sayRefusal } from '../form/refusal-words';
-import { StepUp } from '../step-up/step-up';
+import { TranslatePipe } from '@ngx-translate/core';
+import { FileDownload } from '../files/file-download';
 import type { IconName } from '../icons/icons';
 import type { ExportFormat } from './export-address';
-import { ExportApi, type ExportRefused } from './export-api';
 
 /**
  * « Exporter ▾ »: one button whose menu downloads what a list shows as a CSV or an Excel file, or the files a screen
@@ -77,11 +72,7 @@ export class ListExport<F extends string = ExportFormat> {
   /** The address of a file just saved. */
   readonly saved = output<string>();
 
-  private readonly api = inject(ExportApi);
-  private readonly stepUp = inject(StepUp);
-  private readonly feedback = inject(Feedback);
-  private readonly saver = inject(FileSaver);
-  private readonly translate = inject(TranslateService);
+  private readonly files = inject(FileDownload);
   protected readonly busy = signal(false);
 
   /**
@@ -95,39 +86,13 @@ export class ListExport<F extends string = ExportFormat> {
       const prepare = this.prepare();
       const address = prepare === null ? asked : await prepare(asked);
       if (address === null) return;
-      let fetched = await this.fetch(address);
-      if (fetched === 'step_up') {
-        if (!(await this.stepUp.request('step_up.intro_export'))) return;
-        fetched = await this.fetch(address);
-      }
-      if (fetched === 'saved') this.saved.emit(address);
-      else if (typeof fetched === 'object') this.sayRefused(fetched);
-      else if (fetched !== DEMO_REFUSED && fetched !== 'said')
-        this.feedback.failure('export.failed');
+      // A list's address ends with the file's name, which is also the API's own; a screen whose address does not names it.
+      const named = this.fileName();
+      const name =
+        named === null ? (address.split('?')[0].split('/').at(-1) ?? 'export') : named(address);
+      if (await this.files.save(address, name)) this.saved.emit(address);
     } finally {
       this.busy.set(false);
     }
-  }
-
-  /**
-   * A file refused for what was asked (a filter kept from an older address) is said in the refusal's words, which tell
-   * the person what to change: « try again » would meet the same refusal.
-   */
-  private sayRefused(refused: ExportRefused): void {
-    sayRefusal(this.feedback, this.translate, refused.refusals[0]);
-  }
-
-  private async fetch(
-    address: string,
-  ): Promise<'saved' | 'step_up' | typeof DEMO_REFUSED | 'said' | ExportRefused | 'failed'> {
-    const file = await this.api.file(address);
-    if (typeof file === 'string' || !(file instanceof Blob)) return file;
-    // A list's address ends with the file's name, which is also the API's own; a screen whose address does not names it.
-    const named = this.fileName();
-    this.saver.save(
-      file,
-      named === null ? (address.split('?')[0].split('/').at(-1) ?? 'export') : named(address),
-    );
-    return 'saved';
   }
 }
