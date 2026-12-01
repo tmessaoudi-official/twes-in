@@ -275,7 +275,10 @@ is 400 (`/problems/submission-key-missing`), one that is not a UUID 400, a key s
 being worked on 409 `/problems/submission-in-progress`, and a key whose work was made but whose answer was lost (the
 process stopped, or a server error after the commit) 409 `/problems/submission-unanswered`; a claim whose work made
 nothing is freed, and one older than `app.long_request.max_seconds` and never made is taken back. Each claim names its
-attempt, so a request whose claim was taken back never touches the one that took it. Keys are forgotten after
+attempt, so a request whose claim was taken back never touches the one that took it. The request holding a claim holds a
+PostgreSQL session lock named by its attempt until it has answered or freed it, so a claim neither made nor answered whose
+lock is free belongs to a request that is gone (its api process killed) and is taken back at once, not after
+`app.long_request.max_seconds`, which stays the fallback for a lock left held (§ 8 S1.8g). Keys are forgotten after
 `app.submissions.kept_hours` (24) by `PurgeSubmissionsEveryHour`. The web names every POST with a key
 (`shared/submissions/`), the same while the same write waits for a definite answer (no answer, a server error, still
 being made; for 15 minutes) and a new one after, and says the two 409s in a toast wherever they come from.

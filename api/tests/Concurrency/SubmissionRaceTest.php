@@ -45,6 +45,7 @@ final class SubmissionRaceTest extends SaleRaceTestCase
             'account' => $this->sellerId,
             'key' => Uuid::v4()->toRfc4122(),
             'company' => $this->company->getId()->toRfc4122(),
+            'lingerMs' => 800,
         ]);
 
         $answers = [];
@@ -54,6 +55,42 @@ final class SubmissionRaceTest extends SaleRaceTestCase
         }
         sort($answers);
         self::assertSame(['held', 'held', 'held', 'held', 'held', 'won'], $answers);
+    }
+
+    /**
+     * A request that claimed a key and ended without an answer (an api process killed mid-request) holds nothing any more:
+     * the next request with the key takes it at once, not once the longest request could have run. The step asks to take
+     * back only claims older than an hour, so only the holder's end can free the first round's claim: each round's winner
+     * lingers while the other asks, then its process ends with the claim neither made nor answered.
+     */
+    public function testAKeyWhoseRequestEndedWithoutAnAnswerIsTakenAgainAtOnce(): void
+    {
+        $arguments = ['account' => $this->sellerId, 'key' => Uuid::v4()->toRfc4122(), 'company' => $this->company->getId()->toRfc4122(), 'lingerMs' => 800];
+        self::assertSame(['held', 'won'], self::answers(Race::run(ClaimSubmissionKey::class, 2, $arguments)), 'one request holds the key');
+        $first = Rows::text($this->em()->getConnection()->fetchOne('SELECT attempt FROM submission_claim WHERE key = ?', [$arguments['key']]));
+
+        $again = self::answers(Race::run(ClaimSubmissionKey::class, 2, $arguments));
+
+        self::assertSame(['held', 'won'], $again, 'the claim of a request that is gone is taken back at once, by one request');
+        $now = Rows::text($this->em()->getConnection()->fetchOne('SELECT attempt FROM submission_claim WHERE key = ?', [$arguments['key']]));
+        self::assertNotSame($first, $now, 'the claim is the new request\'s');
+    }
+
+    /**
+     * @param list<Outcome> $outcomes
+     *
+     * @return list<mixed> what each racer answered, sorted
+     */
+    private static function answers(array $outcomes): array
+    {
+        $answers = [];
+        foreach ($outcomes as $outcome) {
+            self::assertSame(Outcome::OK, $outcome->kind, $outcome->describe());
+            $answers[] = $outcome->value;
+        }
+        sort($answers);
+
+        return $answers;
     }
 
     public function testOneDraftIssuedTwiceAtOnceTakesOneNumber(): void

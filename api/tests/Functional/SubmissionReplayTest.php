@@ -14,6 +14,7 @@ use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Fiscal\Domain\Repository\CustomerTaxRegimeRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Customers\Domain\Model\Customer;
+use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Shared\Infrastructure\Realtime\LiveChangesAnswer;
 use App\Shared\Infrastructure\Scheduler\PurgeSubmissionsEveryHour;
 use App\Shared\Infrastructure\Submissions\ClaimedSubmission;
@@ -22,6 +23,8 @@ use App\Shared\Infrastructure\Submissions\SubmissionClaims;
 use App\Shared\Infrastructure\Submissions\SubmissionGuard;
 use App\Shared\Infrastructure\Submissions\Submissions;
 use App\Tenancy\Domain\Model\Company;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Tools\DsnParser;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -162,16 +165,42 @@ final class SubmissionReplayTest extends ApiTestCase
         self::assertSame(['60.000', 1], $this->dueAndPayments($invoice));
     }
 
+    /** The request holding the key is alive: its session holds the claim's lock, here from a connection of the test's own. */
     public function testAKeyStillBeingWorkedOnAnswersThatItIsAndMakesNothing(): void
+    {
+        $invoice = $this->issue('100');
+        $attempt = $this->claim(self::OTHER_KEY['HTTP_IDEMPOTENCY_KEY'], $invoice, '40', 'now', false);
+        $url = $_SERVER['DATABASE_URL'] ?? null;
+        self::assertIsString($url);
+        $params = new DsnParser(['postgresql' => 'pdo_pgsql'])->parse($url);
+        $params['dbname'] = $this->em()->getConnection()->getDatabase() ?? self::fail('The test connection names no database.');
+        $holder = DriverManager::getConnection($params);
+        try {
+            self::assertTrue(Rows::bool($holder->fetchOne('SELECT pg_try_advisory_lock(?)', [SubmissionClaims::holderOf(Uuid::fromString($attempt))])));
+
+            $this->pay($invoice, '40', self::OTHER_KEY);
+        } finally {
+            $holder->close();
+        }
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(Submissions::IN_PROGRESS, $this->json()['type']);
+        self::assertSame(['100.000', 0], $this->dueAndPayments($invoice));
+    }
+
+    /**
+     * A request that claimed the key a moment ago and is gone (its api process killed) holds nothing any more: the key is
+     * taken again at once, not once the longest request could have run.
+     */
+    public function testAKeyWhoseRequestIsGoneIsTakenAgainAtOnce(): void
     {
         $invoice = $this->issue('100');
         $this->claim(self::OTHER_KEY['HTTP_IDEMPOTENCY_KEY'], $invoice, '40', 'now', false);
 
         $this->pay($invoice, '40', self::OTHER_KEY);
 
-        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
-        self::assertSame(Submissions::IN_PROGRESS, $this->json()['type']);
-        self::assertSame(['100.000', 0], $this->dueAndPayments($invoice));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame(['60.000', 1], $this->dueAndPayments($invoice));
     }
 
     public function testAWriteThatWasMadeButNeverAnsweredIsNeverMadeAgain(): void

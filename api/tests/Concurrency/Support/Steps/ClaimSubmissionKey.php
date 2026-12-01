@@ -18,7 +18,8 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * One request asking for the `Idempotency-Key` `key` of `account`, as `SubmissionGuard` asks before the work: `won` when
- * it holds the key now, `held` when another request does.
+ * it holds the key now, `held` when another request does. The winner stays alive `lingerMs` before it ends, as a request
+ * still working does: a claim's holder ending without an answer leaves a claim the next request takes back at once.
  */
 final class ClaimSubmissionKey implements RaceStep
 {
@@ -34,6 +35,12 @@ final class ClaimSubmissionKey implements RaceStep
             $now->modify('-1 hour'),
         );
 
-        return null === $held ? 'won' : 'held';
+        if (null !== $held) {
+            return 'held';
+        }
+        $linger = $arguments['lingerMs'] ?? null;
+        usleep(1000 * (\is_int($linger) ? $linger : 0));
+
+        return 'won';
     }
 }

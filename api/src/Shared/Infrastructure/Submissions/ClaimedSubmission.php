@@ -16,7 +16,7 @@ use Symfony\Contracts\Service\ResetInterface;
  * The key this request claimed, marked done inside the work's outermost transaction: the claim then says the work was
  * made exactly when the work is, so a request stopped between its commit and its answer is never made again, and one
  * stopped before its commit leaves a claim the next attempt takes back. One kernel serves many requests in worker mode,
- * so what a request claimed is forgotten after it.
+ * so what a request claimed is forgotten after it, and the lock it held is let go then if its answer did not.
  */
 final class ClaimedSubmission implements StagedUntilCommit, ResetInterface
 {
@@ -54,6 +54,15 @@ final class ClaimedSubmission implements StagedUntilCommit, ResetInterface
         --$this->depth;
     }
 
+    /** The claim answered or freed: the lock it was held by goes, once. */
+    public function letGo(): void
+    {
+        if (null !== $this->held) {
+            $this->claims->letGo($this->held);
+            $this->held = null;
+        }
+    }
+
     /** Whether a unit of work of this request committed while it held its key. */
     public function made(): bool
     {
@@ -62,7 +71,7 @@ final class ClaimedSubmission implements StagedUntilCommit, ResetInterface
 
     public function reset(): void
     {
-        $this->held = null;
+        $this->letGo();
         $this->depth = 0;
         $this->made = false;
     }

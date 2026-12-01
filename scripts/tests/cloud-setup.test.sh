@@ -24,7 +24,8 @@ git -C "$origin" tag v2026.10.20.1 HEAD~1
 full=$TMPDIR/full; git clone -q "file://$origin" "$full"
 hook() { env PATH="$TMPDIR/bin:$PATH" TWES_BOOTSTRAP_DIR="$1" TWES_BOOTSTRAP_ROOT="${ROOT:-$full}" TWES_CA_WAIT="${CA_WAIT:-0}" CCS_EXTRA_CA_FILE= "${@:2}" bash "$HOOK" 2>&1; }
 # Waits for the detached run to say how it ended, at most 20 seconds.
-ended() { local i; for ((i = 0; i < 200; i++)); do [[ -e "$1/twes-in-bootstrap.done" || -e "$1/twes-in-bootstrap.failed" ]] && return 0; sleep 0.1; done; return 1; }
+# The hook writes its outcome, then removes its running mark, so no reader ever sees neither: the end is both.
+ended() { local i; for ((i = 0; i < 200; i++)); do [[ (-e "$1/twes-in-bootstrap.done" || -e "$1/twes-in-bootstrap.failed") && ! -e "$1/twes-in-bootstrap.running" ]] && return 0; sleep 0.1; done; return 1; }
 echo "cloud setup hook"
 
 d=$(case_dir); rm -f "$TMPDIR/make.calls"

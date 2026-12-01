@@ -107,6 +107,15 @@ final readonly class SubmissionGuard
         if (!$event->isMainRequest() || !$won instanceof HeldClaim) {
             return;
         }
+        try {
+            $this->keep($event, $won);
+        } finally {
+            $this->claimed->letGo();
+        }
+    }
+
+    private function keep(ResponseEvent $event, HeldClaim $won): void
+    {
         if (!$this->claimed->made()) {
             $this->claims->release($won);
 
