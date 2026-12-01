@@ -88,12 +88,13 @@ import { RefusalPipe } from '../errors/refusal-pipe';
               <input
                 matInput
                 type="text"
-                inputmode="numeric"
                 autocomplete="one-time-code"
                 #proofCode
                 [formControl]="code"
                 [attr.data-testid]="testIds() + '-code'"
               />
+              <!-- A recovery code is taken here too, as at sign-in: no digits-only keyboard, which could not type it. -->
+              <mat-hint>{{ 'auth.mfa.recovery_hint' | translate }}</mat-hint>
             </mat-form-field>
           }
           @if (problem(); as key) {

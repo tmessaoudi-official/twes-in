@@ -7,8 +7,11 @@ fiscal:
             matricule_fiscal_hint: 'مثال: %example%. يبدأ بأرقامه السبعة، حتى إن طبعته البطاقة في الاتجاه المعاكس.'
         fr:
             siren: 'SIREN'
+            siren_hint: 'مثال: %example%. أرقامه التسعة.'
             siret: 'SIRET'
+            siret_hint: 'مثال: %example%. أرقامه الأربعة عشر: رقم SIREN، ثم أرقام المؤسسة الخمسة.'
             vat_number: 'رقم الأداء على القيمة المضافة داخل الاتحاد الأوروبي'
+            vat_number_hint: 'مثال: %example%. FR، ثم مفتاحه من حرفين، ثم رقم SIREN.'
     regime:
         standard: 'النظام العادي'
         exempt: 'معفى من الأداء على القيمة المضافة'

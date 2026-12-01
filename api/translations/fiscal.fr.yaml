@@ -7,8 +7,11 @@ fiscal:
             matricule_fiscal_hint: 'Exemple : %example%. Il commence par ses 7 chiffres, même si la carte l’imprime dans l’autre sens.'
         fr:
             siren: 'SIREN'
+            siren_hint: 'Exemple : %example%. Ses 9 chiffres.'
             siret: 'SIRET'
+            siret_hint: 'Exemple : %example%. Ses 14 chiffres : le SIREN, puis les 5 de l’établissement.'
             vat_number: 'Numéro de TVA intracommunautaire'
+            vat_number_hint: 'Exemple : %example%. FR, sa clé de 2 caractères, puis le SIREN.'
     regime:
         standard: 'Régime normal'
         exempt: 'Exonéré de TVA'

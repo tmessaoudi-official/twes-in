@@ -16,6 +16,7 @@ class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
       feedback: { unknown_refusal: 'Refusé (code : {{code}}).' },
+      auth: { mfa: { recovery_hint: 'Un code de secours fonctionne aussi.' } },
       step_up: {
         title: 'Confirmez',
         intro: 'Pour quitter cette vue.',
@@ -180,6 +181,23 @@ describe('StepUpDialog', () => {
     await settle();
     expect(proof.withPassword).toHaveBeenCalledWith('le-bon', '123456');
     expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('lets the code field take a recovery code, letters included, and says it does', async () => {
+    proof.proofAsked.set({ passkey: false, code: true, password: true });
+    await open(undefined);
+    const field = q('step-up-code') as HTMLInputElement;
+    // A recovery code holds letters: a digits-only keyboard on a phone could not type one.
+    expect(field.getAttribute('inputmode')).toBeNull();
+    expect(fixture.nativeElement.querySelector('mat-hint')?.textContent).toContain(
+      'Un code de secours fonctionne aussi.',
+    );
+
+    type('le-bon');
+    type('ABCDE-FGHJK', 'step-up-code');
+    q('step-up-confirm')!.click();
+    await settle();
+    expect(proof.withPassword).toHaveBeenCalledWith('le-bon', 'ABCDE-FGHJK');
   });
 
   it('asks only the passkey where it is the second factor required, and says a browser that has none', async () => {

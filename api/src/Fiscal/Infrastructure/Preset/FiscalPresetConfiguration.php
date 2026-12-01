@@ -61,7 +61,8 @@ final class FiscalPresetConfiguration implements ConfigurationInterface
                         ->scalarNode('label_key')->isRequired()->cannotBeEmpty()->end()
                         // The one pattern, or `parts` it is made from: the reader requires one of the two.
                         ->scalarNode('pattern')->cannotBeEmpty()->end()
-                        ->scalarNode('hint_key')->cannotBeEmpty()->end()
+                        // The text under the field showing the example, which a refusal of the shape points to.
+                        ->scalarNode('hint_key')->isRequired()->cannotBeEmpty()->end()
                         ->scalarNode('example')->isRequired()->cannotBeEmpty()->end()
                         ->arrayNode('required_for')->scalarPrototype()->end()->end()
                         ->enumNode('check')->values(array_map(static fn (IdentifierCheck $check) => $check->value, IdentifierCheck::cases()))->end()

@@ -161,6 +161,32 @@ final class YamlFiscalPresetsTest extends TestCase
         self::assertSame('TND', (new YamlFiscalPresets($this->dir, \App\Tests\Support\ShippedLanguages::catalogue()))->get('TN')->currency);
     }
 
+    /**
+     * A typo in an identifier is refused with the hint under its field, so the hint shows the example in every language
+     * the screens speak: without it a French SIREN refused reads only « n'a pas le format attendu ».
+     */
+    public function testEveryShippedIdentifierHintShowsItsExampleInEveryLanguage(): void
+    {
+        $presets = new YamlFiscalPresets(self::SHIPPED, \App\Tests\Support\ShippedLanguages::catalogue());
+        $read = 0;
+        foreach ($presets->keys() as $country) {
+            foreach ($presets->get($country)->identifiers as $identifier) {
+                self::assertNotNull($identifier->hintKey, "$country {$identifier->key} has no hint");
+                foreach (['fr', 'en', 'ar'] as $language) {
+                    $text = Yaml::parseFile(__DIR__."/../../../../translations/fiscal.$language.yaml");
+                    foreach (explode('.', $identifier->hintKey) as $key) {
+                        self::assertIsArray($text, "fiscal.$language.yaml has no {$identifier->hintKey}");
+                        $text = $text[$key] ?? null;
+                    }
+                    self::assertIsString($text, "fiscal.$language.yaml has no {$identifier->hintKey}");
+                    self::assertStringContainsString('%example%', $text, "$language {$identifier->hintKey}");
+                    ++$read;
+                }
+            }
+        }
+        self::assertGreaterThanOrEqual(12, $read, 'every identifier of both presets, in three languages');
+    }
+
     /** A language documents print in is an entry of the catalogue: a preset then names its taxes and units in it too. */
     public function testALanguageAddedToTheCatalogueIsOneAPresetNamesThingsIn(): void
     {
@@ -208,6 +234,7 @@ final class YamlFiscalPresetsTest extends TestCase
         yield 'an identifier pattern that does not compile' => ['identifiers.0.pattern', '([0-9]', 'pattern'];
         yield 'an identifier check the product does not implement' => ['identifiers.0.check', 'mod23', 'check'];
         yield 'an identifier without the example a guide shows' => ['identifiers.0.example', self::REMOVE, 'example'];
+        yield 'an identifier without the hint that shows its example' => ['identifiers.0.hint_key', self::REMOVE, 'hint_key'];
         yield 'an identifier example its own pattern refuses' => ['identifiers.0.example', '1234567A', 'example'];
         yield 'an identifier example its own check refuses' => ['identifiers.0.check', 'luhn', 'example'];
         yield 'a foreign pattern for the preset’s own country' => ['identifiers.0.foreign_patterns', ['TN' => '^TN[0-9]{9}$'], 'foreign_patterns.TN'];

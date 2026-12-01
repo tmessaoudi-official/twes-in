@@ -22,18 +22,21 @@ corrections:
 identifiers:
     - key: siren
       label_key: fiscal.identifier.fr.siren
+      hint_key: fiscal.identifier.fr.siren_hint
       pattern: '^[0-9]{9}$'
       example: '123456782'
       required_for: [company, business_customer]
       check: luhn
     - key: siret
       label_key: fiscal.identifier.fr.siret
+      hint_key: fiscal.identifier.fr.siret_hint
       pattern: '^[0-9]{14}$'
       example: '12345678200010'
       required_for: [company]
       check: siret
     - key: vat_number
       label_key: fiscal.identifier.fr.vat_number
+      hint_key: fiscal.identifier.fr.vat_number_hint
       pattern: '^FR[0-9A-Z]{2}[0-9]{9}$'
       example: 'FR11123456782'
       required_for: []

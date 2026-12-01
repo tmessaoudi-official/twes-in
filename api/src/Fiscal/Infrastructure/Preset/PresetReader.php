@@ -162,7 +162,7 @@ final readonly class PresetReader
                 $check,
                 $foreign,
                 $parts,
-                null === ($node['hint_key'] ?? null) ? null : $this->translationKey($node, 'hint_key', "$path.hint_key"),
+                $this->translationKey($node, 'hint_key', "$path.hint_key"),
             );
         }
 
