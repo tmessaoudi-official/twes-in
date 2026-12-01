@@ -62,8 +62,11 @@ test('the [ key collapses the sidebar to a rail of named icons, which outlives a
 
     await page.reload();
     await expect(nav).toHaveAttribute('data-sidebar', 'rail');
+    // Saved before the cleanup forgets it, or the save lands after and the next scenario opens on it.
+    const expanded = choiceSaved(page, SIDEBAR);
     await page.getByTestId('sidebar-toggle').click();
     await expect(nav).toHaveAttribute('data-sidebar', 'expanded');
+    await expanded;
   } finally {
     await forgetSidebar(page);
   }
