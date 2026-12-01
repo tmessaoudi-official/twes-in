@@ -233,7 +233,7 @@
       "invalid_field_key": "La clé commence par une lettre minuscule, puis jusqu’à 39 lettres minuscules sans accent, chiffres ou soulignés (exemple : couleur_2).",
       "choices_need_choice_field": "Seul un champ à choix propose des choix : retirez-les ou choisissez ce type.",
       "field_shape_kept": "La fiche, la clé et le type d’un champ ne changent plus : déclarez un autre champ.",
-      "invalid_establishment_code": "Le code compte 1 à 16 lettres sans accent ou chiffres, sans espace (exemple : MAG2).",
+      "invalid_establishment_code": "Le code compte 1 à 16 lettres sans accent ou chiffres, sans espace ni autre signe.",
       "invalid_tax_code": "Le code commence par une majuscule sans accent, puis jusqu’à 31 majuscules, chiffres ou soulignés (exemple : TVA19)."
     }
   }

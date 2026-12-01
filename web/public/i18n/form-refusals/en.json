@@ -233,7 +233,7 @@
       "invalid_field_key": "The key starts with a lowercase letter, then up to 39 unaccented lowercase letters, digits or underscores (example: colour_2).",
       "choices_need_choice_field": "Only a choice field offers choices: remove them or pick that type.",
       "field_shape_kept": "A field’s kind of record, key and type never change: declare another field.",
-      "invalid_establishment_code": "The code has 1 to 16 unaccented letters or digits, with no space (example: SHOP2).",
+      "invalid_establishment_code": "The code has 1 to 16 unaccented letters or digits, with no space or other sign.",
       "invalid_tax_code": "The code starts with an unaccented capital letter, then up to 31 capitals, digits or underscores (example: VAT19)."
     }
   }

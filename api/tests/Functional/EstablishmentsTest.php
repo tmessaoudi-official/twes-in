@@ -153,6 +153,11 @@ final class EstablishmentsTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame([['propertyPath' => 'code', 'reason' => 'establishment_code', 'params' => ['example' => '000']]], $this->refusals());
+
+        // A code no preset could take is refused by its shape alone, in words that hold under every preset.
+        $this->postJson($this->path(), ['code' => 'A B', 'name' => 'Agence']);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'code', 'reason' => 'invalid_establishment_code', 'params' => []]], $this->refusals());
     }
 
     public function testACodeAlreadyUsedIsAConflict(): void
