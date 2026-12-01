@@ -58,3 +58,6 @@ suite, its cache or its harness goes to `api.md`, which loads beside the command
   `getMailerMessage()` after a second request reads the first request's mail, and `assertEmailCount(0)` counts them all.
   Ten cases went red and others could pass on the wrong mail. Read what one step sent through `ApiTestCase::mailMark()`
   taken before it and `mailsSince($mark)`, or the test's last mail through `newestMail()` (2026-11-28, Symfony 8.2 RC1).
+- `X-Live-Changes` names nothing for a request that names no tab: `StagedLiveChanges` keeps a change for the answer only
+  when the request carried a valid `X-Tab`. A test asserting the header sends `server: ['HTTP_X_TAB' => 'tab-1']`, or
+  it reads a missing header as a defect (2026-12-01, S1.8f).
