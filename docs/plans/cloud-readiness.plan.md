@@ -136,11 +136,14 @@ Held by `scripts/gates/session-answers.sh` (its test, a floor of 50 blocks): a c
 or says `session-left: <why>`. Not seen by it: a write through a private method (delivery-notes' `fail`, written
 down here), a promise's `.catch(` or an rxjs `catchError`, and a screen's own catch (row 24).
 
-The session moves only through `AuthFacade.signedIn` / `signedOut`, which call `SessionData.heard` before the state
-signal is set (`auth-facade.ts:593`, `:606`), so a read an effect sends on the new `me()` is asked on the new company,
-and a request that changes the session (sign-in, a switch, a company's entry proof, sign-out) is answered before the
-move it causes: only another move in flight drops it, as it should. Ids in `/api/companies/<id>/` come from the session:
-the entry proof's from `asked` (`state.company.id`), a closed company's from `me.company`; platform reads use
+The session moves only through `AuthFacade.signedIn` / `signedOut` (`auth-facade.ts:593`, `:606`), which tell
+`SessionData` and set the state in the same synchronous call; an effect runs after it returns, so a read it sends on
+the new `me()` is asked on the new company whatever the order of those two lines (setting the state first left the
+integration case green, sabotage 2026-11-30). A request that changes the session (sign-in, a switch, a company's entry proof, sign-out) is answered before the
+move it causes: only another move in flight drops it, as it should. Ids in `/api/companies/<id>/` come from the session
+(`git grep -n '/api/companies/${' -- 'web/src/app/*.ts'`, 46 files outside the specs, the callers outside
+the facades traced on 2026-11-30): the facades' from the session's company; the entry proof's from `asked` (`state.company.id`); closing, reopening, awaiting approval, the customer
+screen, the screens' texts and the texts page from `me().company`; platform reads use
 `/api/platform/companies/`, which the rule does not read; signup and invitations name no company path.
 
 The interceptors inside it (`app.config.ts`) see an answer before it is dropped, and still speak of it: the activity bar,
