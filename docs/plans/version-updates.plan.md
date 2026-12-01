@@ -165,9 +165,9 @@ the same eight extensions as FrankenPHP's, Symfony 8.2.0-BETA1):
 <!-- /progress-block -->
 ### Blocked
 - 19: no FrankenPHP image on PHP 8.6 (Docker Hub, 2026-11-07); php-cs-fixer refuses 8.6.
-- 22, read again 2026-11-11: eslint 10.14.0, still the latest, asks `minimatch ^10.2.6`.
+- 22, read again 2026-11-30: the dependents allow 11 now, but only from new minors (eslint 10.15.0/10.16.0 `^11.0.5`, @eslint/config-array 0.23.6, @typescript-eslint/typescript-estree 8.73.0/8.74.0 `^11.0.1`), which the 2026-11-22 14:37 x.y.0 rule holds; neither tool ships a .1, so the developer decides (stable-release W10).
 - 29: Angular 22.2.5 asks TypeScript `>=6.0 <6.1` (npm registry, 2026-11-11).
-- 22: every dependent still asks `^10` in its latest release (eslint 10.14.0 of 2026-10-30, @eslint/config-array 0.23.5,
+- 22 (stale since 2026-11-13, kept for its reasoning; read again 2026-11-30 above): every dependent still asked `^10` in its latest release (eslint 10.14.0 of 2026-10-30, @eslint/config-array 0.23.5,
   @typescript-eslint/typescript-estree 8.72.1; npm registry, 2026-11-08), and GHSA-g3hv-75wg-m249 is fixed only in 11.0.1, no
   10.x patch. An npm override would break the range eslint declares; the alert's scope is development (eslint reads our own
   patterns). Read again at each eslint or typescript-eslint release.
