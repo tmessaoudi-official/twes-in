@@ -20,6 +20,10 @@ the developer's computer session's, in claude-code-setup.
 - [2026-11-27 23:11] ASSUMED (review): row 22 ran composer update with --with-all-dependencies, where the question named --with-dependencies, so doctrine/dbal 4.6.0 and monolog 3.13.0 (minors) and doctrine/collections, egulias/email-validator (patches) moved too — because every dependency is kept up to date always (2026-11-11 11:21). Alternatives: hold them back with --with-dependencies
 - [2026-11-27 23:30] ASSUMED (review): corrects 23:11: doctrine/dbal back to 4.5.1 and monolog/monolog to 3.12.1, held with --with, since the AGREED rule of 2026-11-22 14:37 holds every x.y.0 until its .1 and S5.67 (b) names dbal 4.6 and monolog 3.13; the 23:11 basis (keep current) was wrong, and --with-dependencies would have moved them too (dry run); docs/UPDATE.md gains the rule and the hold. Alternatives: none, the rule decides
 - [2026-11-30 17:23] ASSUMED (review): S1 (row 11) built as one interceptor, shared/session/session-answers-interceptor.ts, outermost in app.config: an answer is dropped as SessionLeft (marked for saidAlready, read through answersUnder) when the session's person or company changed while it was in flight, or when its URL names /api/companies/<id>/ and the session is not on that company when it answers; AuthApi's requests carry an exemption token (they ARE the session: AuthFacade.load signs out on any failure); requestState() forgets its error with the company; the root facades' own catch blocks say nothing for SessionLeft, held by a gate. Over the row's sketch (LatestRequest moved by the forget in each facade), because one point covers every facade and every call site, including invoices' loadSummary and loadInvoice, which the row did not name. Rule: a fix is a class; undo first does not apply. A dropped write's answer is accepted unsaid: the write was kept, the page that asked is gone, and its effect reaches the new screens through the live changes. Alternatives: hand guards per facade; hanging the answer (busy flags and spinners stuck).
+- [2026-11-30 18:04] ASSUMED (review): S1: a scan answered after the session moved is refused to the lent phone with scan.failed, neither logged nor said (rule: never silent toward the person who acted, nothing said of what the session no longer owns)
+- [2026-11-30 18:04] ASSUMED (review): S1: the import undo no longer says the demo's refusal a second time: it reads saidAlready before its own failure toast (rule: one canon per family, the demo interceptor already said it)
+- [2026-11-30 18:04] ASSUMED (review): S1: RequestState hands a SessionLeft to neither read's error, a write's failed callback, fail nor refuse; requestState() forgets its error with the company (rule: nothing said of what the session no longer owns)
+- [2026-11-30 18:04] ASSUMED (review): S1: rows 23 (restore toasts, P3) and 24 (16 component catch blocks speaking without saidAlready, P3) deferred to the next release (rule: a P2 or P3 finding becomes a deferred row, ruled 2026-11-10 23:42)
 
 ## Formal Plan
 
@@ -130,7 +134,26 @@ reports none. Facades' own catch blocks, found by
 Held by `scripts/gates/session-answers.sh` (its test, a floor of 50 blocks): a catch block in a file keeping
 `sessionSignal` values that writes (`.set(`, `.update(`) or speaks (`feedback.`) reads `sessionLeft(` or `saidAlready(`,
 or says `session-left: <why>`. Not seen by it: a write through a private method (delivery-notes' `fail`, written
-down here) and a screen's own catch. Sabotages: the interceptor without its company rule reds the `/api/me` case; the
+down here), a promise's `.catch(` or an rxjs `catchError`, and a screen's own catch (row 24).
+
+The session moves only through `AuthFacade.signedIn` / `signedOut`, which call `SessionData.heard` before the state
+signal is set (`auth-facade.ts:593`, `:606`), so a read an effect sends on the new `me()` is asked on the new company,
+and a request that changes the session (sign-in, a switch, a company's entry proof, sign-out) is answered before the
+move it causes: only another move in flight drops it, as it should. Ids in `/api/companies/<id>/` come from the session:
+the entry proof's from `asked` (`state.company.id`), a closed company's from `me.company`; platform reads use
+`/api/platform/companies/`, which the rule does not read; signup and invitations name no company path.
+
+The interceptors inside it (`app.config.ts`) see an answer before it is dropped, and still speak of it: the activity bar,
+the busy, storage-full, numbering, demo, support read-only and spent-budget toasts, the submission key, `X-Live-Changes`
+(a reload of the new screens, harmless), `X-Effects` (a true consequence of an act the person made), the company entry
+proof and the customer screen hold. Each says something true about an act this person made, and none writes into what
+the session forgot [Inferred: read from their names and roles in `app.config.ts`, not each one's code]. Placing this
+interceptor innermost instead would hand every one of them a `SessionLeft` they have no words for, said as a lost
+connection by the activity bar.
+
+Proved through the real chain and the real `AuthFacade` by `app-config.spec.ts`'s last case (an old company's read
+dropped, the read an effect sends on the new `me()` handed over); taking `session.heard(state)` out of `signedIn`
+reddens exactly its `SessionLeft` assertion (sabotage run 2026-11-30, the file restored byte for byte). Sabotages: the interceptor without its company rule reds the `/api/me` case; the
 reports facade without its read reds the gate at `reports-facade.ts:52`.
 
 ## Status
@@ -147,7 +170,7 @@ reports facade without its read reds the gate at `reports-facade.ts:52`.
 | 8 | Liveness of the setup's mark, a run leaving no log, one gate, push, CI read | S | done | 7860c7d5 | .claude/cloud-setup.sh scripts/cloud/** api/tests/** CLAUDE.md |
 | 9 | KEEP_IMAGES=1 through every sub-make (Docker Hub 429), the advice reworded | S | done | 858a6e325 | Makefile scripts/tests/** scripts/cloud/** .claude/rules/infra.md |
 | 10 | C1 + C1b of the 2026-11-27 audit: `make up-images` and `make up` start in a cloud session (the live overlay, run-time CA, live web as host user), gate extended | M | done | 76a5d0bc5 | compose.extra-ca.yaml compose.live-extra-ca.yaml Makefile scripts/gates/build-extra-ca.sh scripts/gates/tests/build-extra-ca.test.sh CLAUDE.md .claude/rules/infra.md |
-| 11 | S1 (P1) a late answer, or its refusal, handed to a session that moved: one interceptor drops it as `SessionLeft`, RequestState and the facades' own catch blocks say nothing of it, `requestState` forgets its error with the company; gate `session-answers.sh` | L | done | S1-SHA | web/src/app/** scripts/gates/** scripts/gate/licences.list .claude/rules/web.md |
+| 11 | S1 (P1) a late answer, or its refusal, handed to a session that moved: one interceptor drops it as `SessionLeft`, RequestState and the facades' own catch blocks say nothing of it, `requestState` forgets its error with the company; gate `session-answers.sh` | L | done | 55196bc2d | web/src/app/** scripts/gates/** scripts/gate/licences.list .claude/rules/web.md |
 | 12 | S2 (P2) five facades keep company data in plain signals (company, party and article settings, document design, platform), exempted in `session-forgotten.sh`: convert them, drop the exemptions | M | deferred | - | web/src/app/** scripts/gates/session-forgotten.sh |
 | 13 | S3 (P2) reference data read by several facades with no shared copy (custom fields, presentation/articles settings chains, groups and products): one holder each | M | deferred | - | web/src/app/** |
 | 14 | S4 (P3) facades hand-rolling busy/error beside `requestState` (survey-grade: recount first) | S | deferred | - | web/src/app/** |
@@ -160,6 +183,7 @@ reports facade without its read reds the gate at `reports-facade.ts:52`.
 | 21 | C7 (open) whether the environment cache keeps what the detached setup built: a session on a cached environment reads `docker images` before its bootstrap | S | todo | - | - |
 | 22 | Symfony 8.1.12 and Twig 3.31.1 inside the pins: `composer audit` found 28 advisories (11 packages) published after master last went green, which reddened the branch's CI at `make audit` | S | done | ff591bf45 | api/composer.json api/composer.lock THIRD-PARTY-NOTICES.md |
 | 23 | S1's leftover (P3): quotes' `restoreAttachment` and inventory's `restoreToLoss` return a code, so their toast says a refusal an interceptor said (the demo's) or an answer dropped because the session moved; return the refusal, as expenses' does, and read `saidAlready` | S | deferred | - | web/src/app/quotes/** web/src/app/inventory/** |
+| 24 | S1's screens (P3): 16 catch blocks in 13 components and services that speak (`feedback.`) without reading `saidAlready`, so they say the demo's refusal a second time and an answer dropped because the session moved: recurring-expenses-page (2), price-review-offer (2), data-erasure-page (2), record-deletes, recurring-page, phone-scanner-page, invoice-bulk-pay-dialog, invoice-actions, expense-page, erasure-banner, notification-choices, end-other-sessions, connected-devices (found by session-answers.sh's reader with `feedback.` alone over the files keeping no `sessionSignal`); then widen the gate to them | M | deferred | - | web/src/app/** scripts/gates/session-answers.sh |
 <!-- /progress-block -->
 ### Blocked
 ### Needs input

@@ -7,8 +7,10 @@ import { SessionData } from './session-data';
 import { SessionLeft } from './session-left';
 
 /**
- * Set on the requests that make or read the session itself (signing in, `/api/auth/me`): their answers decide the
- * session, so one is never dropped for the session having moved.
+ * Set on `/api/auth/me` alone: its answer is the session as the API holds it, read again after a move it may cross, so
+ * it is never dropped. The requests that move the session need no mark: nobody is signed in when a sign-in is asked, a
+ * switch and a sign-out name no company path, a company's entry proof names the session's own, and the move each causes
+ * comes after its answer.
  */
 export const SESSION_ITSELF = new HttpContextToken<boolean>(() => false);
 
@@ -23,7 +25,7 @@ const COMPANY_PATH = /^\/api\/companies\/([^/?#]+)\//;
  * way, or when its address names a company the session is not in once it answers (a request sent after a switch by a
  * screen still holding the old company). `saidAlready` reads it, so no screen says anything of it. Placed first, so it
  * judges the answer every other interceptor settled on (a request sent again, a proof asked). What is asked with nobody
- * signed in, and the session's own requests, are never dropped.
+ * signed in, and `/api/auth/me` (`SESSION_ITSELF`), are never dropped.
  */
 export const sessionAnswersInterceptor: HttpInterceptorFn = (request, next) => {
   if (request.context.get(SESSION_ITSELF)) return next(request);

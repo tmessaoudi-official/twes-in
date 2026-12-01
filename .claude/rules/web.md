@@ -253,8 +253,9 @@ the end of § Lessons here.
   its own moment from the answer (`WatchFacade.arm`). Two members left: `company-facade.ts` `readAgainWhenAGrantEnds`,
   `shared/time/deadline-clock.ts`. An answer arriving once the person or the company changed is dropped as `SessionLeft`
   by `sessionAnswersInterceptor` (`shared/session/`, first in `app.config.ts`); RequestState drops it unsaid, and a
-  facade's own catch block that writes or speaks reads `sessionLeft(error)` first (`session-answers.sh`). A request that
-  makes or reads the session itself carries `SESSION_ITSELF`, or a switch would drop its own answer (S1, 2026-11-30).
+  facade's own catch block that writes or speaks reads `sessionLeft(error)` first (`session-answers.sh`). Only
+  `/api/auth/me` carries `SESSION_ITSELF`; a request moving the session must name no company path but the session's own,
+  or its own answer is dropped before the move it causes (S1, 2026-11-30).
 - A step that swaps one form for another, or a refusal that empties a field, leaves the cursor on the button pressed,
   which the wait disables, so what is typed next is lost (the sign-in's code step, 2026-11-06). Focus the field typed
   next after the render (`afterNextRender`), a signed-out page's first field with `appTypedFirst` (`shared/a11y/typed-first.ts`;

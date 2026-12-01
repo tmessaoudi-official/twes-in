@@ -2,9 +2,12 @@
 
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { HttpClient } from '@angular/common/http';
+import { effect } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
+import type { Me } from './api/types.gen';
 import { appConfig } from './app.config';
+import { AuthFacade } from './auth/auth-facade';
 import { SessionData } from './shared/session/session-data';
 import { SessionLeft } from './shared/session/session-left';
 
@@ -43,4 +46,102 @@ describe('the application configuration', () => {
 
     expect(outcome).toBeInstanceOf(SessionLeft);
   });
+
+  it('drops the old company’s answer and hands over the new one’s, the session moved by the real signed-in state', async () => {
+    TestBed.configureTestingModule({
+      providers: [...appConfig.providers, provideHttpClientTesting()],
+    });
+    const auth = TestBed.inject(AuthFacade);
+    const http = TestBed.inject(HttpTestingController);
+    const client = TestBed.inject(HttpClient);
+    const asked = (url: string): { body?: unknown; error?: unknown } => {
+      const outcome: { body?: unknown; error?: unknown } = {};
+      client.get(url).subscribe({
+        next: (body) => (outcome.body = body),
+        error: (error) => (outcome.error = error),
+      });
+      return outcome;
+    };
+    // What a screen does on the session's change: read the company it now works in.
+    const readsOnChange: string[] = [];
+    let onChange: { body?: unknown; error?: unknown } = {};
+    TestBed.runInInjectionContext(() =>
+      effect(() => {
+        const company = auth.me()?.company?.id;
+        if (company === undefined) return;
+        readsOnChange.push(company);
+        onChange = asked(`/api/companies/${company}/first-steps`);
+      }),
+    );
+
+    const signedIn = auth.load();
+    http.expectOne('/api/auth/me').flush(meIn('x'));
+    await signedIn;
+    TestBed.tick();
+    http.expectOne('/api/companies/x/first-steps').flush({ steps: 'x' });
+    const late = asked('/api/companies/x/invoices/summary');
+
+    const moved = auth.load();
+    http.expectOne('/api/auth/me').flush(meIn('y'));
+    await moved;
+    TestBed.tick();
+
+    http.expectOne('/api/companies/x/invoices/summary').flush({ rows: 'x' });
+    expect(late.error).toBeInstanceOf(SessionLeft);
+    // Sent by the effect once the state said y, after SessionData heard it: asked for y, so handed over.
+    http.expectOne('/api/companies/y/first-steps').flush({ steps: 'y' });
+    expect(readsOnChange).toEqual(['x', 'y']);
+    expect(onChange).toEqual({ body: { steps: 'y' } });
+  });
 });
+
+/** The session's own document, working in `company`: what `/api/auth/me` answers. */
+function meIn(company: string): Me {
+  return {
+    user: {
+      id: 'ann',
+      email: 'ann@example.test',
+      displayName: 'Ann',
+      locale: 'fr',
+      isPlatformOperator: false,
+      demo: false,
+    },
+    company: {
+      id: company,
+      name: `Company ${company}`,
+      countryCode: 'TN',
+      currency: 'TND',
+      locale: 'fr',
+      timezone: 'Africa/Tunis',
+      status: 'active',
+      role: 'owner',
+      access: 'full',
+      subscription: null,
+      logoVersion: null,
+      closing: null,
+      refused: false,
+      suspensionReason: null,
+      recordsUndoableSeconds: 7200,
+    },
+    permissions: ['*'],
+    mfa: {
+      enrolled: false,
+      required: false,
+      totp: false,
+      passkeys: 0,
+      recoveryCodes: 0,
+      passkeySignIn: false,
+      passkeySignInAllowed: true,
+      passkeysElsewhere: 0,
+    },
+    modules: [],
+    plannedModules: [],
+    customerScreenCompanyId: null,
+    supportAccessUntil: null,
+    supportAccessReason: null,
+    companyProof: null,
+    support: { phone: null, whatsapp: null, email: null },
+    phonesOutsideRanges: 'refuse',
+    stepUpProof: { passkey: false, code: false, password: true },
+  };
+}
