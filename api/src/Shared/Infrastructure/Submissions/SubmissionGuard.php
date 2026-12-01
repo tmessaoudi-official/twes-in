@@ -95,7 +95,7 @@ final readonly class SubmissionGuard
         $event->setResponse(match (true) {
             $held['fingerprint'] !== $fingerprint => self::problem(Submissions::KEY_REUSED, Response::HTTP_UNPROCESSABLE_ENTITY, 'This Idempotency-Key was sent with another request: name each attempt with a key of its own.'),
             null !== $held['status'] && null !== $held['body'] => new Response($held['body'], $held['status'], [...$held['headers'], Submissions::REPLAYED_HEADER => 'true']),
-            $held['workDone'] => self::problem(Submissions::UNANSWERED, Response::HTTP_CONFLICT, 'This request was made, and its answer was lost: read the record again.'),
+            $held['workDone'] => self::problem(Submissions::UNANSWERED, Response::HTTP_CONFLICT, Submissions::UNANSWERED_DETAIL),
             default => self::problem(Submissions::IN_PROGRESS, Response::HTTP_CONFLICT, 'This request is still being worked on.'),
         });
     }

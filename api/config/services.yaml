@@ -403,6 +403,13 @@ when@test:
         App\Tenancy\Infrastructure\Platform\PlatformContents: '@App\Tests\Support\RecordingPlatformContents'
         # A module only the tests declare, needing customers: the dependency refusals go through the API with it.
         App\Tests\Support\RecordedLogs: ~
+        # Failures a case plans for its next request: before the work, and while its answer is built after a commit.
+        App\Tests\Support\FailingAnswers:
+            public: true
+            tags:
+                - { name: kernel.event_listener, event: kernel.controller, method: onController, priority: 1024 }
+                - { name: kernel.event_listener, event: kernel.response, method: onResponseEarly, priority: 1024 }
+                - { name: kernel.event_listener, event: kernel.response, method: onResponseLate, priority: -128 }
         App\Tests\Support\Module\LedgerFixtureModule:
             tags: ['app.modules.declarations']
         # FrameworkBundle hardcodes MOCKSESSID for the mock file session storage; the functional tests assert the

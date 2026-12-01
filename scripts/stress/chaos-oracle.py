@@ -28,22 +28,27 @@ def judge(folder: Path, floor: int) -> list[str]:
     checks = rows(folder / 'checks.tsv')
     facts = json.loads((folder / 'facts.json').read_text())
 
-    attempts = [r for r in ledger if r[2] != 'done']
+    # What a seller read after a step, not an attempt: `done` once paid, `unissued` when an issue said made left a draft.
+    attempts = [r for r in ledger if r[2] not in ('done', 'unissued')]
     done = {r[4]: Decimal(r[7]) for r in ledger if r[2] == 'done'}
 
     for r in attempts:
         if r[5] == '500':
             findings.append(f'seller {r[0]} sale {r[1]} {r[2]} attempt {r[3]} answered 500: a fault said as an unknown failure')
-    # A write sent again with its key may find the first still holding it, or made with its answer lost (the driver
-    # writes which 409 it read); a first attempt's key is new, so it never may.
-    resent = ('409:in-progress', '409:unanswered')
+    # A write sent again with its key may find the first still holding it (the driver writes which 409 it read); a first
+    # attempt's key is new, so it never may. Any attempt may be made and lose its answer as it is built: the API says it
+    # made it (409:unanswered), which the facts then hold to, as every made write is.
     for r in attempts:
-        if r[2] in ('draft', 'pay') and r[5] not in ('201', '000', '502', '503', '504') and not (r[5] in resent and r[3] != '1'):
+        if r[2] in ('draft', 'pay') and r[5] not in ('201', '409:unanswered', '000', '502', '503', '504') and not (r[5] == '409:in-progress' and r[3] != '1'):
             findings.append(f'seller {r[0]} sale {r[1]} {r[2]} attempt {r[3]} answered {r[5]}, neither made nor a fault')
     # An issue sent again after a lost answer may find its invoice issued already (409); a first one never should.
     for r in attempts:
-        if r[2] == 'issue' and r[5] not in ('200', '000', '502', '503', '504') and not (r[5] == '409' and r[3] != '1'):
+        if r[2] == 'issue' and r[5] not in ('200', '409:unanswered', '000', '502', '503', '504') and not (r[5] == '409' and r[3] != '1'):
             findings.append(f'seller {r[0]} sale {r[1]} issue attempt {r[3]} answered {r[5]}, neither issued nor a fault')
+
+    for r in ledger:
+        if r[2] == 'unissued':
+            findings.append(f'invoice {r[4]} was answered {r[5]} to its issue, yet read as a draft: said issued and never made')
 
     if len(done) < floor:
         findings.append(f'{len(done)} sales paid, under the floor of {floor}: the faults met too little work to judge')
@@ -106,6 +111,9 @@ def main() -> int:
     folder = Path(sys.argv[1])
     floor = int(sys.argv[2]) if len(sys.argv) > 2 else 30
     findings = judge(folder, floor)
+    # How often the run met the moment the work is made and its answer lost: told whatever the verdict.
+    lost = sum(1 for r in rows(folder / 'ledger.tsv') if r[2] != 'done' and r[3] == '1' and r[5] == '409:unanswered')
+    print(f'chaos-oracle: {lost} answer{"" if lost == 1 else "s"} lost after {"its" if lost == 1 else "their"} work was made, said as made on the first attempt')
     for finding in findings:
         print(f'chaos-oracle: {finding}')
     if not findings:

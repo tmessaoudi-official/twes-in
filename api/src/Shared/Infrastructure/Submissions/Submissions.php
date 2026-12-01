@@ -35,6 +35,7 @@ final class Submissions
     public const string KEY_REUSED = '/problems/submission-key-reused';
     public const string IN_PROGRESS = '/problems/submission-in-progress';
     public const string UNANSWERED = '/problems/submission-unanswered';
+    public const string UNANSWERED_DETAIL = 'This request was made, and its answer was lost: read the record again.';
 
     /** Whether the request's route takes part. */
     public static function guards(Request $request): bool

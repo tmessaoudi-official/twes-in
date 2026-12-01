@@ -79,6 +79,21 @@ check "a payment sent again while the first still held its key, then made, is gr
 d=$(run); sed -i 's/\tpay\t2\tk6\t201\t/\tpay\t2\tk6\t409:unanswered\t/' "$d/ledger.tsv"; out=$(judge "$d")
 check "a payment made whose answer was lost, read as made, is green" $? 0 "$out" "every sale kept once"
 
+d=$(run); sed -i 's/\tpay\t1\tk3\t201\t/\tpay\t1\tk3\t409:unanswered\t/' "$d/ledger.tsv"; out=$(judge "$d")
+check "a first payment made whose answer was lost, read as made, is green and counted" $? 0 "$out" "1 answer lost after its work was made"
+
+d=$(run); sed -i 's/\tpay\t1\tk3\t201\t/\tpay\t1\tk3\t409:unanswered\t/' "$d/ledger.tsv"; edit "$d" 'd["payments"].pop(0)'; out=$(judge "$d")
+check "a first payment said made whose answer was lost, but not in the database, is red" $? 1 "$out" "inv-1 holds 0 payments"
+
+d=$(run); sed -i 's/\tk5\t200\t/\tk5\t409:unanswered\t/' "$d/ledger.tsv"; out=$(judge "$d")
+check "a first issue made whose answer was lost, read as issued, is green" $? 0 "$out" "every sale kept once"
+
+d=$(run); printf '1\t3\tunissued\t0\tinv-9\t409:unanswered\t7000\t7000\t\n' >> "$d/ledger.tsv"; out=$(judge "$d")
+check "an issue said made whose invoice the seller then read as a draft is red" $? 1 "$out" "inv-9 was answered 409:unanswered to its issue, yet read as a draft"
+
+d=$(run); printf '1\t3\tdraft\t1\tk7\t409:unanswered\t7000\t7100\t\n' >> "$d/ledger.tsv"; out=$(judge "$d")
+check "a first draft made whose answer was lost is green: it stays a draft, which nothing judges" $? 0 "$out" "every sale kept once"
+
 d=$(run); sed -i 's/\tpay\t1\tk3\t201\t/\tpay\t1\tk3\t409:in-progress\t/' "$d/ledger.tsv"; out=$(judge "$d")
 check "a first payment answered as still being worked on is red: its key was new" $? 1 "$out" "pay attempt 1 answered 409:in-progress"
 

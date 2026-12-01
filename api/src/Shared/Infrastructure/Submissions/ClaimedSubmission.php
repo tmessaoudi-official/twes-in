@@ -67,6 +67,12 @@ final class ClaimedSubmission implements StagedUntilCommit, ResetInterface
         }
     }
 
+    /** Whether this request holds a key it has neither answered nor freed yet. */
+    public function holds(): bool
+    {
+        return null !== $this->held;
+    }
+
     /** Whether a unit of work of this request committed while it held its key. */
     public function made(): bool
     {

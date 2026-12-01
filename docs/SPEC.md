@@ -278,7 +278,11 @@ nothing is freed, and one older than `app.long_request.max_seconds` and never ma
 attempt, so a request whose claim was taken back never touches the one that took it. The request holding a claim holds a
 PostgreSQL session lock named by its attempt until it has answered or freed it, so a claim neither made nor answered whose
 lock is free belongs to a request that is gone (its api process killed) and is taken back at once, not after
-`app.long_request.max_seconds`, which stays the fallback for a lock left held (§ 8 S1.8g). A request whose claim was taken
+`app.long_request.max_seconds`, which stays the fallback for a lock left held (§ 8 S1.8g). Any write, keyed or not,
+whose work committed and whose answer then failed as it was built (its database lost at that moment, as the chaos run
+met) answers that same 409 `/problems/submission-unanswered` rather than a server error, with no `Retry-After`
+(`AnswerLostAfterCommit`, § 8 S1.8f): it was made, the screens showing it read it again, and nothing sends it again by
+itself; the web says it for every method. A request whose claim was taken
 back while it lived (its connection lost and found again, which ends the session holding the lock) finds no claim of its
 own when its work begins, so its work is refused inside its transaction and it answers 409 `submission-in-progress`: the
 write is made once, by the attempt holding the key. Keys are forgotten after
@@ -297,7 +301,8 @@ skipped; `make stress` races every workflow that numbers (`NumberingRaceTest`, `
 meet in the database (a typed number both took, which a unique index holds once; a deadlock; a lock waited on past its
 timeout), the transaction is rolled back and, when the request committed nothing before it (`CommittedWork`),
 `BusyListener` answers 409 `/problems/busy` with `Retry-After: 1` and no SQL text, unless the use case said it first in
-its own words; after a commit it stays the error it is, since sent again what committed would be made twice. The web's
+its own words; after a commit it is never answered to be sent again, since what committed would be made twice: a
+server error once the work committed is said as the write made with its answer lost (« One submission, one write »). The web's
 `busyInterceptor` (`shared/errors/`) sends such a request once more after its wait (1 s when none is named), unseen,
 and says the second refusal in a toast that `saidAlready` tells the screen not to repeat. The listener is certified by
 its unit test and the races by `make stress`; no test yet drives a real clash through API Platform's renderer to read

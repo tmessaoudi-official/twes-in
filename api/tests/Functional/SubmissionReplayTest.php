@@ -25,8 +25,12 @@ use App\Shared\Infrastructure\Submissions\SubmissionGuard;
 use App\Shared\Infrastructure\Submissions\Submissions;
 use App\Shared\Infrastructure\Submissions\SubmissionTakenBack;
 use App\Tenancy\Domain\Model\Company;
+use App\Tests\Support\FailingAnswers;
+use Doctrine\DBAL\Driver\AbstractException;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\ConnectionLost;
 use Doctrine\DBAL\Tools\DsnParser;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -305,6 +309,109 @@ final class SubmissionReplayTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame(Submissions::UNANSWERED, $this->json()['type']);
+    }
+
+    /** @return iterable<string, array{bool, bool}> */
+    public static function lostAnswers(): iterable
+    {
+        yield 'debug on, as development runs' => [true, false];
+        yield 'debug off, as a shop runs' => [false, false];
+        yield 'a later listener failing as well' => [true, true];
+    }
+
+    /**
+     * The database lost once the payment committed, while its answer was being built (the chaos run's finding): the
+     * person is told it was made and to read it again, never an unknown failure, and nothing sends it again by itself.
+     */
+    #[DataProvider('lostAnswers')]
+    public function testAWriteThatCommittedThenLostItsAnswerIsSaidMadeAndIsNeverMadeAgain(bool $debug, bool $laterToo): void
+    {
+        $this->switchDebug($debug);
+        $invoice = $this->issue('100');
+        $this->keptKernel()->failWhileAnswering(self::lostConnection(), $laterToo ? new \RuntimeException('The claim could not be let go.') : null);
+
+        $this->pay($invoice, '40', self::OTHER_KEY + ['HTTP_X_TAB' => 'tab-1']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(Submissions::UNANSWERED, $this->json()['type'] ?? null);
+        $headers = $this->client->getResponse()->headers;
+        self::assertFalse($headers->has('Retry-After'), 'nothing tells the screen to send it again');
+        self::assertStringNotContainsString('db.internal', (string) $this->client->getResponse()->getContent(), 'the host stays out of the answer');
+        self::assertTrue($headers->has(LiveChangesAnswer::HEADER), 'the tab that sent it reads the invoice again');
+
+        $this->pay($invoice, '40', self::OTHER_KEY);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(Submissions::UNANSWERED, $this->json()['type'] ?? null);
+        self::assertSame(['60.000', 1], $this->dueAndPayments($invoice));
+    }
+
+    /**
+     * The chaos run's own finding, on a write no key names: an issue whose unit committed as the database went away while
+     * its answer was built is said made, not an unknown failure. Sent again, it finds the invoice issued: that refusal
+     * reading as one is row S1.8k's.
+     */
+    public function testAnIssueThatCommittedThenLostItsAnswerIsSaidMade(): void
+    {
+        $this->postJson($this->companyPath().'/invoices', [
+            'customerId' => $this->customerId,
+            'documentTaxComponentIds' => [],
+            'lines' => [['description' => 'Prestation', 'quantity' => '1', 'unitId' => $this->unitId(), 'unitPriceNet' => '100', 'taxComponentIds' => []]],
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $invoice = $this->stringAt($this->json(), 'id');
+        $this->keptKernel()->failWhileAnswering(self::lostConnection());
+
+        $this->postJson($this->invoicePath($invoice).'/issue', null);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(Submissions::UNANSWERED, $this->json()['type'] ?? null);
+        self::assertFalse($this->client->getResponse()->headers->has('Retry-After'));
+        $this->getJson($this->invoicePath($invoice));
+        self::assertSame('issued', $this->json()['status'] ?? null);
+    }
+
+    /** Before anything committed, a failure stays the error it is, and the same key then makes the payment. */
+    public function testAWriteThatFailedBeforeItsWorkStaysAFailureAndIsMadeWhenSentAgain(): void
+    {
+        $invoice = $this->issue('100');
+        $this->keptKernel()->failBeforeTheWork(new \RuntimeException('Broken before the work.'));
+
+        $this->pay($invoice, '40', self::OTHER_KEY);
+        self::assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
+        self::assertSame(['100.000', 0], $this->dueAndPayments($invoice));
+
+        $this->pay($invoice, '40', self::OTHER_KEY);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame(['60.000', 1], $this->dueAndPayments($invoice));
+    }
+
+    private function switchDebug(bool $debug): void
+    {
+        if ($debug) {
+            return;
+        }
+        self::ensureKernelShutdown();
+        $this->client = static::createClient(['debug' => false]);
+        $this->client->setServerParameter('HTTP_ORIGIN', 'http://localhost');
+        $this->client->setServerParameter('HTTP_ACCEPT_LANGUAGE', 'fr');
+        $this->login('sales@twes.local', 'password-1234');
+        self::assertResponseIsSuccessful();
+    }
+
+    /** One kernel kept for the requests that follow, so the failures planned on it are the ones met. */
+    private function keptKernel(): FailingAnswers
+    {
+        $this->client->getKernel()->shutdown();
+        $this->client->getKernel()->boot();
+        $this->client->disableReboot();
+
+        return static::getContainer()->get(FailingAnswers::class);
+    }
+
+    private static function lostConnection(): ConnectionLost
+    {
+        return new ConnectionLost(new class('SQLSTATE[57P01]: terminating connection due to administrator command on db.internal', '57P01') extends AbstractException { }, null);
     }
 
     public function testAKeyIsEachAccountsOwn(): void

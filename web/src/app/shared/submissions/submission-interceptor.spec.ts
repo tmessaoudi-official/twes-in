@@ -102,6 +102,34 @@ describe('submissionInterceptor', () => {
       'feedback.submission_unanswered',
     ]);
   });
+
+  it.each(['PUT', 'PATCH', 'DELETE'])(
+    'says a %s made whose answer was lost, which no key names',
+    (method) => {
+      TestBed.inject(HttpClient)
+        .request(method, '/api/companies/a/invoices/i1', { body: {} })
+        .subscribe({ error: () => undefined });
+      const sent = TestBed.inject(HttpTestingController).expectOne('/api/companies/a/invoices/i1');
+      sent.flush({ type: SUBMISSION_UNANSWERED }, { status: 409, statusText: 'Conflict' });
+
+      expect(sent.request.headers.has(SUBMISSION_KEY_HEADER)).toBe(false);
+      expect(noticeToasts().map((toast) => toast.key)).toEqual(['feedback.submission_unanswered']);
+    },
+  );
+
+  it('says nothing about a read, nor about a file outside the API', () => {
+    const http = TestBed.inject(HttpClient);
+    const controller = TestBed.inject(HttpTestingController);
+    http.get('/api/companies/a/invoices').subscribe({ error: () => undefined });
+    http.put('/i18n/fr.json', {}).subscribe({ error: () => undefined });
+    for (const url of ['/api/companies/a/invoices', '/i18n/fr.json']) {
+      controller
+        .expectOne(url)
+        .flush({ type: SUBMISSION_UNANSWERED }, { status: 409, statusText: 'Conflict' });
+    }
+
+    expect(noticeToasts()).toEqual([]);
+  });
 });
 
 describe('SubmissionKeys', () => {

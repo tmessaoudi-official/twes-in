@@ -15,12 +15,26 @@ import {
 /**
  * Names every write this tab sends with a key (`SubmissionKeys`): the same write sent again before the API answered it
  * for good carries the same key, so a payment or a receipt sent twice is made once. The two answers about a key are
- * said here, wherever the write came from: one still being made, and one made whose answer was lost.
+ * said here, wherever the write came from: one still being made, and one made whose answer was lost, which the API
+ * also answers a change or a delete that committed before its answer failed.
  */
 export const submissionInterceptor: HttpInterceptorFn = (request, next) => {
-  if (request.method !== 'POST' || !request.url.startsWith('/api/')) return next(request);
-  const keys = inject(SubmissionKeys);
+  if (request.method === 'GET' || request.method === 'HEAD' || !request.url.startsWith('/api/')) {
+    return next(request);
+  }
   const feedback = inject(Feedback);
+  const say = (error: unknown): void => {
+    const problem = submissionProblemOf(error);
+    if (problem !== null) {
+      feedback.notice(
+        problem === SUBMISSION_IN_PROGRESS
+          ? 'feedback.submission_in_progress'
+          : 'feedback.submission_unanswered',
+      );
+    }
+  };
+  if (request.method !== 'POST') return next(request).pipe(tap({ error: say }));
+  const keys = inject(SubmissionKeys);
   const write = writeOf(request.urlWithParams, request.body);
   return next(request.clone({ setHeaders: { [SUBMISSION_KEY_HEADER]: keys.keyFor(write) } })).pipe(
     tap({
@@ -28,14 +42,7 @@ export const submissionInterceptor: HttpInterceptorFn = (request, next) => {
         if (event instanceof HttpResponse) keys.answered(write);
       },
       error: (error: unknown) => {
-        const problem = submissionProblemOf(error);
-        if (problem !== null) {
-          feedback.notice(
-            problem === SUBMISSION_IN_PROGRESS
-              ? 'feedback.submission_in_progress'
-              : 'feedback.submission_unanswered',
-          );
-        }
+        say(error);
         if (!stillUnanswered(error)) keys.answered(write);
       },
     }),

@@ -125,12 +125,17 @@ sell() {
     id=$(jq -r .id <<<"$BODY")
     key=$(uuid)
     asked "$seller" "$sale" issue POST "/api/companies/$COMPANY/invoices/$id/issue" 'null' "$key" || return 1
-    # The issue takes no Idempotency-Key: sent again after a lost answer, it finds the invoice issued already (409), and
-    # the seller reads the invoice as a person's screen would.
-    [[ "$CODE" == 200 || "$CODE" == 409 ]] || { echo "seller $seller sale $sale: the issue of $id answered $CODE: $BODY" >&2; continue; }
+    # The issue takes no Idempotency-Key: sent again after a lost answer, it finds the invoice issued already (409), or
+    # is said made with its answer lost (409:unanswered), and the seller reads the invoice as a person's screen would.
+    [[ "$CODE" == 200 || "$CODE" == 409 || "$CODE" == 409:unanswered ]] || { echo "seller $seller sale $sale: the issue of $id answered $CODE: $BODY" >&2; continue; }
     send GET "/api/companies/$COMPANY/invoices/$id"
     status=$(jq -r .status <<<"$BODY"); due=$(jq -r .amountDue <<<"$BODY"); day=$(jq -r .issueDate <<<"$BODY")
-    [[ "$status" != draft ]] || { echo "seller $seller sale $sale: $id still a draft after its issue" >&2; continue; }
+    # An issue answered as made whose invoice still reads as a draft was said made and never made: the oracle refuses it.
+    if [[ "$status" == draft ]]; then
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$seller" "$sale" unissued 0 "$id" "$CODE" "$(now)" "$(now)" >> "$LEDGER.$seller"
+      echo "seller $seller sale $sale: $id still a draft after its issue answered $CODE" >&2
+      continue
+    fi
     asked "$seller" "$sale" pay POST "/api/companies/$COMPANY/invoices/$id/payments" \
       "{\"date\":\"$day\",\"amount\":\"$due\",\"method\":\"cash\"}" "$(uuid)" || return 1
     [[ "$CODE" == 201 || "$CODE" == 409:unanswered ]] || { echo "seller $seller sale $sale: the payment of $id answered $CODE: $BODY" >&2; continue; }
