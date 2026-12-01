@@ -8,7 +8,7 @@ Base images and service containers (PostgreSQL, nginx, Gotenberg, Mailpit, Frank
 backup image installs (pgBackRest, MIT; restic, BSD-2-Clause; supercronic, MIT; curl, curl; see `docs/UPDATE.md`), are
 aggregated, not compiled into what we distribute, and are not listed here.
 
-## api (Composer) — 116 runtime, 54 dev
+## api (Composer) — 110 runtime, 54 dev
 
 | Package | Version | Licence | Role |
 |---|---|---|---|
@@ -143,12 +143,6 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | symfony/options-resolver | 8.2.0 | MIT | runtime |
 | symfony/password-hasher | 8.2.0 | MIT | runtime |
 | symfony/polyfill-deepclone | 1.43.2 | MIT | runtime |
-| symfony/polyfill-intl-grapheme | 1.43.3 | MIT | runtime |
-| symfony/polyfill-intl-idn | 1.43.0 | MIT | runtime |
-| symfony/polyfill-intl-normalizer | 1.43.0 | MIT | runtime |
-| symfony/polyfill-mbstring | 1.43.3 | MIT | runtime |
-| symfony/polyfill-php85 | 1.44.0 | MIT | runtime |
-| symfony/polyfill-php86 | 1.43.0 | MIT | runtime |
 | symfony/process | 8.2.0 | MIT | dev |
 | symfony/property-access | 8.2.0 | MIT | runtime |
 | symfony/property-info | 8.2.0 | MIT | runtime |

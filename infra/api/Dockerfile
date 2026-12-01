@@ -19,8 +19,9 @@ WORKDIR /app
 # photos are cut into thumbnails on the server, turned upright first as the phone that took them says.
 # pcntl: the workers hear the signal Docker stops a container with, finish the message they hold and leave, instead of
 # being killed in the middle of it once the grace runs out (WorkerStopsOnSignalTest).
-# mbstring: PHP's 8.6 images no longer build it in, as FrankenPHP's release notes say; composer.json requires ext-mbstring,
-# so an image without it refuses to install instead of running on symfony/polyfill-mbstring.
+# mbstring: PHP's 8.6 images no longer build it in, as FrankenPHP's release notes say. composer.json requires ext-mbstring
+# and ext-intl and replaces their polyfills (symfony/polyfill-mbstring, -intl-*), so an image without either refuses to
+# install instead of running without it.
 # Behind a proxy that re-terminates TLS (a cloud session), the build is handed its CA as the optional secret extra_ca
 # (compose.extra-ca.yaml), added to the system bundle for this step only (SSL_CERT_FILE, read by curl and Composer) on a
 # tmpfs, so it is in no layer; without it the step runs as it always did. TLS checks stay on.
