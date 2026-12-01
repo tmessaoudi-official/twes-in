@@ -566,6 +566,25 @@ describe('InvoicePage', () => {
     expect(facade.revise.mock.calls[0]![2]).toEqual(expect.objectContaining({ customerId: 'k1' }));
   });
 
+  // A refused save shows every error and puts the cursor where the first one is, the customer first, then the lines.
+  it('puts the cursor in the first field a save finds wrong: the customer, then a line', async () => {
+    await open(undefined);
+    q('document-action-save')!.click();
+    await settle();
+    expect(document.activeElement?.id).toBe('invoice-customer-input');
+
+    await pick('invoice-customer', 'CLI-2 · Méditerranée');
+    await pick('line-0-product', 'ART-1 · Conception');
+    type('line-0-quantity', '');
+    // What is typed is drawn before the next press, as it is in a page.
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+    expect(facade.create).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(q('line-0-quantity'));
+    expect(q('line-0-quantity-error')).not.toBeNull();
+  });
+
   it('asks for the customer under the heading of its own section', async () => {
     await open(undefined);
     q('document-action-save')!.click();

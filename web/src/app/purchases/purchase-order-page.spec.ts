@@ -328,6 +328,18 @@ describe('PurchaseOrderPage', () => {
     expect(successToasts()).toContain('purchases.saved');
   });
 
+  // A refused save shows every error and puts the cursor in the first wrong field, a line's included.
+  it('puts the cursor in the first line field a save finds wrong', async () => {
+    await open(undefined, 'v1');
+    await pick('purchase-line-0-product', 'VIS-6 · Vis 6 mm');
+    type('purchase-line-0-quantity', '');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+    expect(facade.create).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(q('purchase-line-0-quantity'));
+  });
+
   it('neither shows nor sends a price to whoever may not read costs', async () => {
     granted.delete('product.cost.read');
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

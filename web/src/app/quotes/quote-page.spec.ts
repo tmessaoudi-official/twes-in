@@ -475,6 +475,25 @@ describe('QuotePage', () => {
     expect(summary!.compareDocumentPosition(main!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  // A refused save shows every error and puts the cursor where the first one is, the customer first, then the lines.
+  it('puts the cursor in the customer field when a save finds none', async () => {
+    await open(undefined);
+    q('document-action-save')!.click();
+    await settle();
+    expect(document.activeElement?.id).toBe('quote-customer-input');
+  });
+
+  it('puts the cursor in the first line field a save finds wrong', async () => {
+    quote.set(draft);
+    await open('q1');
+    typeIn(q('line-0-quantity') as HTMLInputElement, '');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+    expect(facade.revise).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(q('line-0-quantity'));
+  });
+
   it('marks a draft sent only once asked, with the lines shown saved first', async () => {
     quote.set(draft);
     await open('q1');

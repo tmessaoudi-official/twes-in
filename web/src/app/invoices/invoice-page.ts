@@ -23,6 +23,7 @@ import { RecordHistory } from '../activity/record-history';
 import { documentOutcome } from '../shared/feedback/document-outcome';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { DescriptorForm } from '../shared/form/descriptor-form';
+import { revealInvalid } from '../shared/form/reveal-invalid';
 import type { FieldError } from '../shared/form/form-builder';
 import { refusedError } from '../shared/form/refusal-words';
 import { RefusalFigures } from '../shared/form/refusal-figures';
@@ -1386,12 +1387,15 @@ export class InvoicePage {
     const customerId = this.customer()?.id ?? '';
     this.customerMissing.set(customerId === '');
     const receiver = this.receiverAsked() ? this.receiver() : null;
-    if (form.invalid || lines.invalid || customerId === '' || receiver?.invalid === true) {
-      form.markAllAsTouched();
-      lines.markAllAsTouched();
-      receiver?.markAllAsTouched();
+    const missing = customerId === '' ? '#invoice-customer-input' : null;
+    if (
+      revealInvalid(
+        [form, lines, ...(receiver === null ? [] : [receiver])],
+        this.host.nativeElement,
+        missing,
+      )
+    )
       return null;
-    }
     return invoiceInput(
       form.getRawValue(),
       lines,

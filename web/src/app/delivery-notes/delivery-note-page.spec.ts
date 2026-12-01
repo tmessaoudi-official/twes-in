@@ -745,6 +745,23 @@ describe('DeliveryNotePage', () => {
     expect(q('delivery-note-customer-error')?.closest('fieldset')).toBe(section);
   });
 
+  // A refused save shows every error and puts the cursor where the first one is, the customer first, then the lines.
+  it('puts the cursor in the first field a save finds wrong: the customer, then a line', async () => {
+    await open(undefined);
+    q('document-action-save')!.click();
+    await settle();
+    expect(document.activeElement?.id).toBe('delivery-note-customer-input');
+
+    await pick('delivery-note-customer', 'CLI-1 · Carthage');
+    await pick('line-0-product', 'ART-1 · Portable 14"');
+    type('line-0-quantity', '');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+    expect(facade.create).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(q('line-0-quantity'));
+  });
+
   it('drafts a note for a customer with a line filled from a product, then opens it', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await open(undefined);

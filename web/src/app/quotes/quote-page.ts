@@ -47,6 +47,7 @@ import { documentOutcome } from '../shared/feedback/document-outcome';
 import { Feedback } from '../shared/feedback/feedback';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { DescriptorForm } from '../shared/form/descriptor-form';
+import { revealInvalid } from '../shared/form/reveal-invalid';
 import type { FieldError } from '../shared/form/form-builder';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
@@ -140,6 +141,7 @@ export const QUOTE_PLANNED: readonly PlannedAction[] = [
 })
 export class QuotePage {
   private readonly facade = inject(QuotesFacade);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly unsaved = inject(UnsavedChanges);
   private readonly dialog = inject(MatDialog);
   private readonly feedback = inject(Feedback);
@@ -1121,11 +1123,8 @@ export class QuotePage {
     }
     const customerId = this.customer()?.id ?? '';
     this.customerMissing.set(customerId === '');
-    if (form.invalid || lines.invalid || customerId === '') {
-      form.markAllAsTouched();
-      lines.markAllAsTouched();
-      return null;
-    }
+    const missing = customerId === '' ? '#quote-customer-input' : null;
+    if (revealInvalid([form, lines], this.host.nativeElement, missing)) return null;
     return quoteInput(form.getRawValue(), lines, customerId);
   }
 

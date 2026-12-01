@@ -23,6 +23,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { DescriptorForm } from '../shared/form/descriptor-form';
+import { revealInvalid } from '../shared/form/reveal-invalid';
 import type { FieldError } from '../shared/form/form-builder';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
@@ -1370,12 +1371,15 @@ export class DeliveryNotePage {
     const customerId = this.customer()?.id ?? '';
     this.customerMissing.set(customerId === '');
     const receiver = this.receiverAsked() ? this.receiver() : null;
-    if (form.invalid || lines.invalid || customerId === '' || receiver?.invalid === true) {
-      form.markAllAsTouched();
-      lines.markAllAsTouched();
-      receiver?.markAllAsTouched();
+    const missing = customerId === '' ? '#delivery-note-customer-input' : null;
+    if (
+      revealInvalid(
+        [form, lines, ...(receiver === null ? [] : [receiver])],
+        this.host.nativeElement,
+        missing,
+      )
+    )
       return null;
-    }
     return deliveryNoteInput(
       form.getRawValue(),
       lines,

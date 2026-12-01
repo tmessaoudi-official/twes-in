@@ -6,6 +6,7 @@ import {
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   input,
   signal,
@@ -29,6 +30,7 @@ import { documentOutcome } from '../shared/feedback/document-outcome';
 import { Feedback } from '../shared/feedback/feedback';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { DescriptorForm } from '../shared/form/descriptor-form';
+import { revealInvalid } from '../shared/form/reveal-invalid';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { RefusalLine } from '../shared/documents/refusal-line';
@@ -106,6 +108,7 @@ export const PURCHASE_ORDER_PLANNED: readonly PlannedAction[] = [
 })
 export class PurchaseOrderPage {
   private readonly facade = inject(PurchasesFacade);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly linesEditor = viewChild(PurchaseOrderLines);
   private readonly headerEditor = viewChild(DescriptorForm);
   private readonly unsaved = inject(UnsavedChanges);
@@ -806,11 +809,7 @@ export class PurchaseOrderPage {
     const form = this.form();
     const lines = this.lines();
     if (form === null || lines === null || this.busy()) return null;
-    if (form.invalid || lines.invalid) {
-      form.markAllAsTouched();
-      lines.markAllAsTouched();
-      return null;
-    }
+    if (revealInvalid([form, lines], this.host.nativeElement)) return null;
     return purchaseOrderInput(form.getRawValue(), lines, this.seesCost());
   }
 }
