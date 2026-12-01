@@ -99,7 +99,9 @@ tables, essay gotchas) was retired with the reset. What applies here:
 - On the developer's machine, autonomous `git add`, `commit` and `push` are authorised for CI-green, self-contained
   work on **`master`**, the only branch pushed from there. Plain `git push`, never `-u`. No `--force`, no history
   rewrite of master, no pull request. Parallel writers (docs/SPEC.md § 7, 2026-10-07 19:34) work on
-  local branches in their own worktrees, never pushed, which the main session rebases onto master.
+  local branches in their own worktrees, never pushed, which the main session rebases onto master. One exception
+  (docs/SPEC.md § 7, 2026-12-01 18:14): work left only in a worktree may be pushed as `wip/<worktree>-<row>-<date>`,
+  one unchecked commit on its own base, for a cloud session to carry onto its `claude/…` branch; no workflow runs on it.
 - Identity, verified including case before the first commit of a session:
   `Takieddine MESSAOUDI <takieddine.messaoudi.official@gmail.com>`. **Never a `Co-Authored-By`
   or `Claude-Session` trailer**; the developer's ruling overrides the harness.
