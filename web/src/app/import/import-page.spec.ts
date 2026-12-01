@@ -384,6 +384,22 @@ describe('ImportPage', () => {
     await vi.waitFor(() => expect(savedFiles).toEqual(['opening-stock.xlsx']));
   });
 
+  it('fetches a template once however often it is pressed while on its way, saying it is busy meanwhile', async () => {
+    const button = q('import-template-csv') as HTMLButtonElement;
+    button.click();
+    button.click();
+    await settle();
+
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.disabled).toBe(false);
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/companies/c1/import-templates/opening-stock.csv').flush(new Blob(['x']));
+    await vi.waitFor(() => expect(savedFiles).toEqual(['opening-stock.csv']));
+    await settle();
+    expect(button.getAttribute('aria-busy')).toBeNull();
+    http.verify();
+  });
+
   it('says a template the API could not prepare in the page, never as the API’s own error page', async () => {
     (q('import-template-csv') as HTMLButtonElement).click();
     TestBed.inject(HttpTestingController)
