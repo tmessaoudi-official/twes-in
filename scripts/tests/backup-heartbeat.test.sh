@@ -92,8 +92,9 @@ check "the start-up prepares the repositories under the steps' lock" $? 0 "$seen
 [[ "$seen" != *restic-unlocked* ]]; check "and never outside it" $? 0 "$seen" ""
 check "and the schedule starts with the lock let go" 0 0 "$seen" "schedule-unlocked"
 
-# A stop while a step runs: Docker sends the service TERM, then kills it after its grace. supercronic, on TERM, waits for
-# the job it runs and passes the signal on to nothing (probed on v0.2.51), so the step ran on until it was killed, its
+# A stop while a step runs: Docker sends the service SIGINT (the postgres image's STOPSIGNAL; TERM by hand), then kills it
+# after its grace. supercronic waits for
+# the job it runs and signals it nothing (probed on v0.2.51), so the step ran on until it was killed, its
 # outcome never written and its tools' locks left. The service now stops the step: written down as stopped, which the
 # schedule runs again and no alert reads as a failure, the monitor not told, and nothing else started after it.
 cat > "$TMPDIR/bin/supercronic" <<'EOF'
@@ -105,34 +106,35 @@ job=$!
 while [[ -e /proc/$job ]]; do wait "$job"; done
 EOF
 chmod +x "$TMPDIR/bin/supercronic"
-stopped() { # job
+# The service is started with SIGINT at its default: a bash started with `&` ignores it, and could not trap it.
+stopped() { # job signal
   rm -rf "$TMPDIR/outcome" "$TMPDIR/step.started" "$TMPDIR/curl.args"
   env PATH="$TMPDIR/bin:$PATH" MONITOR_URL=https://monitor.test MONITOR_HEARTBEAT_TOKEN=beat OUTCOME_DIRECTORY="$TMPDIR/outcome" \
-    BACKUP_LOCK="$TMPDIR/backup.lock" SCRIPT="$SCRIPT" JOB="$1" bash "$SCRIPT" run > "$TMPDIR/stop.out" 2>&1 &
+    BACKUP_LOCK="$TMPDIR/backup.lock" SCRIPT="$SCRIPT" JOB="$1" env --default-signal=INT bash "$SCRIPT" run > "$TMPDIR/stop.out" 2>&1 &
   local service=$! _
   for _ in {1..300}; do [[ -e "$TMPDIR/step.started" ]] && break; sleep 0.05; done
   started=$SECONDS
-  kill -TERM "$service"
+  kill -"$2" "$service"
   wait "$service"
   took=$((SECONDS - started))
 }
-stopped copy
-((took < 8)); check "a stop while a step runs ends the step, not the grace" $? 0 "$took s (the step hangs 12 s)" ""
+stopped copy INT
+((took < 8)); check "Docker's stop while a step runs ends the step, not the grace" $? 0 "$took s (the step hangs 12 s)" ""
 check "  its outcome written down as stopped" 0 0 "$(cat "$TMPDIR/outcome/copy" 2>/dev/null)" " stopped with the service"
 [[ ! -f "$TMPDIR/outcome/copy.ok" ]]; check "  never as done, so the schedule runs it again" $? 0 "$(ls "$TMPDIR/outcome" 2>&1)" ""
 [[ -z "$(called)" ]]; check "  and the monitor not told: no failure, and its missing heartbeat still alerts" $? 0 "$(called)" ""
-stopped due
-((took < 8)); check "the schedule's run stopped mid-step ends too" $? 0 "$took s" ""
+stopped due TERM
+((took < 8)); check "the schedule's run stopped mid-step by hand ends too" $? 0 "$took s" ""
 check "  the step written down as stopped" 0 0 "$(cat "$TMPDIR/outcome/full" 2>/dev/null)" " stopped with the service"
 [[ ! -e "$TMPDIR/outcome/copy" ]]; check "  and no later step started after the stop" $? 0 "$(ls "$TMPDIR/outcome" 2>&1)" ""
 # A stop while the service prepares the repositories: the preparation finishes (a repository cut short half made reads
 # as unreadable from then on), and no schedule starts, rather than the stop being lost and the service killed.
 rm -rf "$TMPDIR/outcome" "$TMPDIR/step.started"
 env PATH="$TMPDIR/bin:$PATH" MONITOR_URL= OUTCOME_DIRECTORY="$TMPDIR/outcome" BACKUP_LOCK="$TMPDIR/backup.lock" \
-  STEP_SLEEP=2 STEP_MARK="$TMPDIR/step.started" SCRIPT="$SCRIPT" JOB=copy bash "$SCRIPT" run > "$TMPDIR/stop.out" 2>&1 &
+  STEP_SLEEP=2 STEP_MARK="$TMPDIR/step.started" SCRIPT="$SCRIPT" JOB=copy env --default-signal=INT bash "$SCRIPT" run > "$TMPDIR/stop.out" 2>&1 &
 service=$!
 for _ in {1..300}; do [[ -e "$TMPDIR/step.started" ]] && break; sleep 0.05; done
-kill -TERM "$service"; wait "$service"; status=$?
+kill -INT "$service"; wait "$service"; status=$?
 check "a stop while the service starts lets it prepare, then starts no schedule" "$status" 0 "$(cat "$TMPDIR/stop.out")" "stopped while starting: the schedule not started"
 [[ "$(cat "$TMPDIR/stop.out")" != *schedule:* && ! -e "$TMPDIR/outcome" ]]; check "  no step run" $? 0 "$(cat "$TMPDIR/stop.out")" ""
 

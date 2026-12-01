@@ -60,7 +60,7 @@ services:
   backup:
     logging: *logging
     restart: unless-stopped
-    # A stop ends the step running (twes-backup's stop_steps). The init reaps what a step leaves behind, which
+    # A stop (SIGINT, the image's STOPSIGNAL) ends the step running (twes-backup's stop_steps). The init reaps what a step leaves behind, which
     # supercronic did while it was PID 1; the grace is the step's to write down that it was stopped and for its tools to
     # release their locks, which restic over the network takes seconds to do.
     init: true

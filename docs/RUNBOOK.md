@@ -235,12 +235,12 @@ Then read which it was:
   (`BACKUP_STEP_LIMIT`, 4 h; `BACKUP_OFFSITE_LIMIT`, 12 h), or fails as itself, which its own mail says, and the
   schedule tries it again at its next half hour. A step that keeps failing on its limit on a slow upload: raise
   `BACKUP_OFFSITE_LIMIT` in the values, then `twes start`.
-- **A step was stopped with the service.** Its line reads `stopped with the service`: the computer was switched off, or
-  the service stopped or recreated (`twes stop`, an update), while the step ran. The step was asked to stop at once,
+- **A step was stopped with the service.** Its line reads `stopped with the service`: the computer was switched off,
+  Docker stopped, or the service recreated (an update, `twes start` after the values changed), while the step ran. The step was asked to stop at once,
   wrote that down, and its tools were asked to let their locks go (untried with the real tools; the off-site
   repository keeps restic's, which the computer's key cannot remove and « Prune a shop's off-site copy » removes, as it
   does each copy's); it is no failure, sends no
-  mail, and the schedule runs it again at its next half hour. A step that reads so night after night stops before it
+  mail, and a shop's schedule runs it again at its next half hour (a server's, the next night). A step that reads so night after night stops before it
   ends: leave the computer on through one night, or run it now, `… exec backup twes-backup due`.
 - **The schedule itself died.** The age keeps growing with nothing running: `… ps backup` (restarting, or exited), then
   `… up -d backup` through `bash scripts/onprem/twes start`, and the logs' last lines for why.

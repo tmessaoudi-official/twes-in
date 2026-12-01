@@ -700,6 +700,10 @@ out=$(OUTCOMES="copy 2026-10-21T01:00:00Z failed copy exited 1\ndue $NOON ran\n"
 check "a failed backup step: the developer told" $? 0 "$(subject)" "Sauvegarde en échec : copy"
 check "  and the operators" 0 0 "$(told)" "installation.backup_failed step=copy"
 out=$(OUTCOMES="copy 2026-10-21T01:00:00Z failed copy exited 1\ndue $NOON ran\n" twes "$d" tick); [[ -z "$(told)" ]]; check "  once for that failure" $? 0 "$(told)" ""
+# A step stopped with its service (the computer switched off mid-copy) is no failure: the schedule runs it again.
+d=$(installed)
+out=$(OUTCOMES="offsite 2026-10-21T19:00:00Z stopped with the service\ndue $NOON ran\n" twes "$d" tick); [[ "$(told)" != *backup_failed* && "$(mailed)" != *Sauvegarde* ]]
+check "a backup step stopped with the service: no alert" $? 0 "$(told) $(mailed)" ""
 
 # A mail that does not leave (no internet that minute, a password revoked) is kept and sent by the next tick.
 d=$(installed)

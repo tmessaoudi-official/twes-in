@@ -237,7 +237,7 @@ heartbeat() { # endpoint step [status, when the trap ran something after the ste
   # past its interval still alerts when no later run succeeds.
   if [[ -n "${stopped_with_service:-}" ]]; then
     put "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ) stopped with the service" || say "the outcome of $2 could not be written under $OUTCOME_DIRECTORY"
-    say "$2 stopped with the service: it runs again when due"
+    say "$2 stopped with the service: the schedule runs it again"
     exit "$status"
   fi
   ((status == 0)) || { success=false; reason="$2 exited $status"; }
@@ -349,8 +349,9 @@ bounded() {
 
 hold() { exec 9> "$BACKUP_LOCK"; flock 9; }
 
-# The service's stop. supercronic, on TERM, starts nothing more and waits for the step it runs, passing the signal on to
-# none, so the step ran on until Docker killed it after its grace: its outcome never written, the monitor never told,
+# The service's stop: SIGINT from Docker (the postgres image's STOPSIGNAL), TERM by hand. supercronic, on either, starts
+# nothing more and waits for the step it runs, signalling it nothing, so the step ran on until Docker killed it after its
+# grace: its outcome never written, the monitor never told,
 # its tools' locks left. Here the schedule is sent TERM and each bounded step below this process SIGINT, through its
 # timeout, which passes it on to the step and the step's tools: SIGINT is the stop's own, which a step tells from its time
 # limit's TERM. Read from /proc, as not every image this runs in has procps.
