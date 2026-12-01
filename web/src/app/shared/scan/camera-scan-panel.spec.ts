@@ -137,6 +137,78 @@ describe('CameraScanPanel', () => {
     expect(q('camera-refused')?.textContent).toContain('scan.camera.refused.denied');
   });
 
+  /** A camera the browser opens only when told to: two choices in a row are both still opening. */
+  function opensLater(): { opened: MediaStream; stop: ReturnType<typeof vi.fn>; open: () => void } {
+    const made = stream();
+    let open = (): void => undefined;
+    camera.open.mockImplementationOnce(
+      () =>
+        new Promise<MediaStream>((resolve) => {
+          open = () => resolve(made.stream);
+        }),
+    );
+    return { opened: made.stream, stop: made.stop, open: () => open() };
+  }
+
+  async function chooseCamera(id: string): Promise<void> {
+    q('camera-choice')!.click();
+    await settle();
+    document.body.querySelector<HTMLElement>(`[data-testid="camera-choice-option-${id}"]`)!.click();
+    await settle();
+  }
+
+  it.each([
+    ['in the order asked', ['front', 'back']],
+    ['the last one first', ['back', 'front']],
+  ] as const)(
+    'keeps only the camera chosen last when two open %s, and lets the other go',
+    async (_, order) => {
+      camera.open.mockResolvedValueOnce(stream().stream);
+      await open();
+      const cameras = { front: opensLater(), back: opensLater() };
+      await chooseCamera('front');
+      await chooseCamera('back');
+      await vi.waitFor(() => expect(camera.open).toHaveBeenLastCalledWith('back'));
+
+      for (const id of order) {
+        cameras[id].open();
+        await settle();
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+
+      expect(cameras.front.stop).toHaveBeenCalled();
+      expect(cameras.back.stop).not.toHaveBeenCalled();
+      const video = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+      expect(video.srcObject).toBe(cameras.back.opened);
+    },
+  );
+
+  it('lets the screen sleep again when its wake lock is granted after the panel closed', async () => {
+    const release = vi.fn(async () => undefined);
+    let grant = (): void => undefined;
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: {
+        request: () =>
+          new Promise<{ release: () => Promise<void> }>((resolve) => {
+            grant = () => resolve({ release });
+          }),
+      },
+    });
+    try {
+      camera.open.mockResolvedValue(stream().stream);
+      await open();
+
+      fixture.destroy();
+      grant();
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(release).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (navigator as unknown as Record<string, unknown>)['wakeLock'];
+    }
+  });
+
   it('lets go of the camera when it closes', async () => {
     const opened = stream();
     camera.open.mockResolvedValue(opened.stream);

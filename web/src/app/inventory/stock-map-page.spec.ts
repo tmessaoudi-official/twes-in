@@ -3724,6 +3724,51 @@ describe('StockMapPage', () => {
       expect(exitFullscreen).not.toHaveBeenCalled();
     });
 
+    /** The browser grants its full screen a while after it is asked: F then Échap at once must not keep it. */
+    function browserGrantsLater(): () => void {
+      browserOffers();
+      let grant = (): void => undefined;
+      requestFullscreen.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            grant = () => {
+              page.fullscreenElement = document.documentElement;
+              resolve();
+            };
+          }),
+      );
+      return () => grant();
+    }
+
+    it('gives the browser its full screen back when it is granted after the map was left', async () => {
+      const grant = browserGrantsLater();
+      await consult();
+      await enter();
+      press('stock-map-full-leave');
+      await settle();
+      expect(full()).toBe(false);
+
+      grant();
+      await settle();
+
+      expect(exitFullscreen).toHaveBeenCalledTimes(1);
+      expect(page.fullscreenElement).toBeNull();
+    });
+
+    it('gives the browser its full screen back when it is granted after the page was left', async () => {
+      const grant = browserGrantsLater();
+      await consult();
+      await enter();
+      fixture.destroy();
+
+      grant();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(exitFullscreen).toHaveBeenCalledTimes(1);
+      expect(page.fullscreenElement).toBeNull();
+    });
+
     it('keeps its own full screen where the browser refuses, or has none (an iPhone)', async () => {
       browserOffers(false);
       await consult();

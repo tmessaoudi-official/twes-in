@@ -932,6 +932,7 @@ export class StockMapPage implements OnInit {
     this.document.addEventListener('fullscreenchange', browserLeft);
     this.destroyRef.onDestroy(() => {
       this.document.removeEventListener('fullscreenchange', browserLeft);
+      this.left = true;
       this.giveBrowserBack();
       this.immersive.set(false);
     });
@@ -2549,6 +2550,8 @@ export class StockMapPage implements OnInit {
    * the browser has one: an iPhone has none, and a frame or a policy may refuse it, and the page's own then stands.
    */
   private holdsBrowser = false;
+  /** The page was left: a full screen the browser grants afterwards is given back at once. */
+  private left = false;
 
   /** F, held one scan gap by the shell like every screen's key, so a code beginning with it opens nothing. */
   private readonly fullAction = computed<ScreenAction[]>(() => {
@@ -2571,7 +2574,12 @@ export class StockMapPage implements OnInit {
     const root = this.document.documentElement;
     if (!this.document.fullscreenEnabled || typeof root.requestFullscreen !== 'function') return;
     root.requestFullscreen().then(
-      () => (this.holdsBrowser = true),
+      // Granted a while after it was asked: a map left meanwhile, by Échap or by leaving the page, gives it back,
+      // or the browser keeps a full screen nothing on the page offers to leave.
+      () => {
+        if (this.full() && !this.left) this.holdsBrowser = true;
+        else if (this.document.fullscreenElement != null) void this.document.exitFullscreen();
+      },
       // Refused, by a frame or a policy: the ruled fallback is the page's own full screen, already shown.
       () => (this.holdsBrowser = false),
     );

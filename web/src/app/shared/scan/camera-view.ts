@@ -72,6 +72,8 @@ export class CameraView implements OnInit {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private reading = false;
   private closed = false;
+  /** Which opening is the latest: a camera the browser opens after another was chosen is let go, never shown. */
+  private opening = 0;
   private wakeLock: { release(): Promise<void> } | null = null;
   private readonly canvas = document.createElement('canvas');
   private readonly scanning = new CameraScanning({
@@ -109,19 +111,24 @@ export class CameraView implements OnInit {
 
   private async start(deviceId: string | null): Promise<void> {
     this.stop();
+    const asked = ++this.opening;
+    let opened: MediaStream;
     try {
-      this.stream = await this.camera.open(deviceId);
+      opened = await this.camera.open(deviceId);
     } catch (error) {
+      // A later choice is opening: its own answer is the one to say.
+      if (asked !== this.opening) return;
       const reason = error instanceof CameraRefused ? error.reason : 'unsupported';
       // The camera remembered is gone (unplugged, another device): any camera does.
       if (reason === 'none' && deviceId !== null) return this.start(null);
       this.refused.set(reason);
       return;
     }
-    if (this.closed) {
-      this.stop();
+    if (this.closed || asked !== this.opening) {
+      for (const track of opened.getTracks()) track.stop();
       return;
     }
+    this.stream = opened;
     this.refused.set(null);
     this.chosen.set(deviceId);
     const video = this.video().nativeElement;
@@ -173,7 +180,10 @@ export class CameraView implements OnInit {
       navigator as { wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void> }> } }
     ).wakeLock;
     try {
-      this.wakeLock = (await wakeLock?.request('screen')) ?? null;
+      const held = (await wakeLock?.request('screen')) ?? null;
+      // Granted once the panel had closed: the screen may sleep again.
+      if (this.closed) void held?.release().catch(() => undefined);
+      else this.wakeLock = held;
     } catch {
       // Refused (battery saver, an unsupported browser): the camera scans all the same.
       this.wakeLock = null;
