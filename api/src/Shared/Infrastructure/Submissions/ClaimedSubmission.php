@@ -54,12 +54,16 @@ final class ClaimedSubmission implements StagedUntilCommit, ResetInterface
         --$this->depth;
     }
 
-    /** The claim answered or freed: the lock it was held by goes, once. */
+    /**
+     * The claim answered or freed: the lock it was held by goes, once. Forgotten before the lock is asked for, so a
+     * connection lost on the way, whose session took the lock with it, is never asked again by a later reset.
+     */
     public function letGo(): void
     {
-        if (null !== $this->held) {
-            $this->claims->letGo($this->held);
-            $this->held = null;
+        $held = $this->held;
+        $this->held = null;
+        if (null !== $held) {
+            $this->claims->letGo($held);
         }
     }
 

@@ -92,10 +92,17 @@ final readonly class SubmissionClaims
         throw new \RuntimeException(\sprintf('The submission key was claimed and freed %d times while this request asked for it.', self::TURNS));
     }
 
-    /** Inside the work's transaction: the claim says the work was made exactly when the work is. */
+    /**
+     * Inside the work's transaction: the claim says the work was made exactly when the work is. A claim no longer this
+     * attempt's was taken back while the request lived, so its work is refused: the attempt holding the key makes it.
+     *
+     * @throws SubmissionTakenBack
+     */
     public function markDone(HeldClaim $claim): void
     {
-        $this->connection->executeStatement('UPDATE submission_claim SET work_done = true WHERE account_id = ? AND key = ? AND attempt = ?', self::named($claim));
+        if (0 === $this->connection->executeStatement('UPDATE submission_claim SET work_done = true WHERE account_id = ? AND key = ? AND attempt = ?', self::named($claim))) {
+            throw new SubmissionTakenBack();
+        }
     }
 
     /** @param array<string, string> $headers */

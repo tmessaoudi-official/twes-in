@@ -20,6 +20,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -97,6 +98,19 @@ final readonly class SubmissionGuard
             $held['workDone'] => self::problem(Submissions::UNANSWERED, Response::HTTP_CONFLICT, 'This request was made, and its answer was lost: read the record again.'),
             default => self::problem(Submissions::IN_PROGRESS, Response::HTTP_CONFLICT, 'This request is still being worked on.'),
         });
+    }
+
+    /** A claim taken back from this request refused its work: the attempt holding the key now is the one working on it. */
+    #[AsEventListener(event: KernelEvents::EXCEPTION, priority: 16)]
+    public function onException(ExceptionEvent $event): void
+    {
+        for ($seen = $event->getThrowable(); null !== $seen; $seen = $seen->getPrevious()) {
+            if ($seen instanceof SubmissionTakenBack) {
+                $event->setResponse(self::problem(Submissions::IN_PROGRESS, Response::HTTP_CONFLICT, 'This request is still being worked on.'));
+
+                return;
+            }
+        }
     }
 
     /** Last, once every other listener has written its headers. */

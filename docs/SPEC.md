@@ -278,7 +278,10 @@ nothing is freed, and one older than `app.long_request.max_seconds` and never ma
 attempt, so a request whose claim was taken back never touches the one that took it. The request holding a claim holds a
 PostgreSQL session lock named by its attempt until it has answered or freed it, so a claim neither made nor answered whose
 lock is free belongs to a request that is gone (its api process killed) and is taken back at once, not after
-`app.long_request.max_seconds`, which stays the fallback for a lock left held (§ 8 S1.8g). Keys are forgotten after
+`app.long_request.max_seconds`, which stays the fallback for a lock left held (§ 8 S1.8g). A request whose claim was taken
+back while it lived (its connection lost and found again, which ends the session holding the lock) finds no claim of its
+own when its work begins, so its work is refused inside its transaction and it answers 409 `submission-in-progress`: the
+write is made once, by the attempt holding the key. Keys are forgotten after
 `app.submissions.kept_hours` (24) by `PurgeSubmissionsEveryHour`. The web names every POST with a key
 (`shared/submissions/`), the same while the same write waits for a definite answer (no answer, a server error, still
 being made; for 15 minutes) and a new one after, and says the two 409s in a toast wherever they come from.

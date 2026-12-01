@@ -14,6 +14,7 @@ use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Fiscal\Domain\Repository\CustomerTaxRegimeRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Customers\Domain\Model\Customer;
+use App\Shared\Application\Transactions;
 use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Shared\Infrastructure\Realtime\LiveChangesAnswer;
 use App\Shared\Infrastructure\Scheduler\PurgeSubmissionsEveryHour;
@@ -22,12 +23,14 @@ use App\Shared\Infrastructure\Submissions\HeldClaim;
 use App\Shared\Infrastructure\Submissions\SubmissionClaims;
 use App\Shared\Infrastructure\Submissions\SubmissionGuard;
 use App\Shared\Infrastructure\Submissions\Submissions;
+use App\Shared\Infrastructure\Submissions\SubmissionTakenBack;
 use App\Tenancy\Domain\Model\Company;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Uid\Uuid;
@@ -244,6 +247,43 @@ final class SubmissionReplayTest extends ApiTestCase
         self::assertSame($first, (string) $this->client->getResponse()->getContent());
         self::assertSame('true', $this->client->getResponse()->headers->get(Submissions::REPLAYED_HEADER));
         self::assertSame(['60.000', 1], $this->dueAndPayments($invoice));
+    }
+
+    /**
+     * A request whose claim another attempt took back (its lock read free, its connection lost and found again) makes
+     * nothing: marking its claim done finds no claim of its own, its work is never run, and it answers that the key is
+     * being worked on, by the attempt holding it now.
+     */
+    public function testAWriteWhoseClaimWasTakenFromItMakesNothingAndSaysTheKeyIsWorkedOn(): void
+    {
+        $invoice = $this->issue('100');
+        $key = self::OTHER_KEY['HTTP_IDEMPOTENCY_KEY'];
+        $this->claim($key, $invoice, '40', 'now', false);
+        $claimed = static::getContainer()->get(ClaimedSubmission::class);
+        $claimed->hold(new HeldClaim($this->account(), Uuid::fromString($key), Uuid::v7()));
+        $ran = false;
+        $refused = null;
+        try {
+            static::getContainer()->get(Transactions::class)->run(static function () use (&$ran): void {
+                $ran = true;
+            });
+        } catch (SubmissionTakenBack $failure) {
+            $refused = $failure;
+        } finally {
+            $made = $claimed->made();
+            $claimed->reset();
+        }
+
+        self::assertNotNull($refused, 'a claim taken from the request refuses its work');
+        self::assertFalse($ran, 'and the work never runs');
+        self::assertFalse($made, 'nor is the claim said made');
+        $event = new ExceptionEvent(self::$kernel ?? throw new \LogicException('booted'), Request::create('/api/x', 'POST'), HttpKernelInterface::MAIN_REQUEST, new \RuntimeException('wrapped', 0, $refused));
+        static::getContainer()->get(SubmissionGuard::class)->onException($event);
+        $answer = $event->getResponse();
+        self::assertNotNull($answer, 'the refusal is answered');
+        self::assertSame(Response::HTTP_CONFLICT, $answer->getStatusCode());
+        self::assertSame(['type' => Submissions::IN_PROGRESS], array_intersect_key((array) json_decode((string) $answer->getContent(), true, flags: \JSON_THROW_ON_ERROR), ['type' => true]));
+        self::assertSame(['100.000', 0], $this->dueAndPayments($invoice));
     }
 
     public function testAWriteMadeButAnsweredWithAServerErrorIsNeverToldAsFailedAgain(): void
