@@ -459,6 +459,19 @@ Open (was core §7):
 
 - Angular facades: a private `xSignal` exposed as a readonly `x` (48 of 52 facades; the rest keep a `sessionSignal`). Moved from the angular pack for room.  [Source: git ls-files web/src/app/**/*-facade.ts, 2026-11-02]
 
+### 19.J Moved out of the core (2026-12-01): each stated where it bites, in CLAUDE.md or an area rules file
+Invariants (was core §2):
+- Refusals have two canons: what was SENT is refused as violations (`{violations: [{propertyPath, code, reason, params}]}`), the ACT or the session's state as `{error}` with its status (sign-in included). An answer a screen has no words for keeps its code and is never said as a lost connection.  [Ruled: user 2026-11-08 15:43, 18:37, 2026-11-09 11:44]
+- A test's day and the API's are read from one clock (Symfony's), held still in `setUp`.  [Ruled: user 2026-11-11 11:49]
+- The first page's ceiling is 986 kB (warning 979 kB) under the 1 MB wall; room is made by a lazy move, never by raising it; a dialog a first-page service opens goes through `LazyDialog`.  [Ruled: user 2026-11-10 21:59, 2026-11-11 14:41, 15:23]
+- A list whose address holds a filter the API refused names it and offers « Effacer ce filtre » beside « Effacer tout », on every list.  [Ruled: user 2026-11-08 15:43]
+Working style (was core §3):
+- Gates: `make gate` runs the halves in turn (the Lessons (CLAUDE.md and `.claude/rules/`) 2026-10-15); `make check` first; read each tool's own exit, never a pipe's.  [Observed: the Lessons (CLAUDE.md and `.claude/rules/`); contested, §5]
+Machine (was core §4):
+- `make up` is LIVE (source mounted); `make up-images` serves static builds. A stack down at resume is expected: `make up`, then `make fixtures`.  [Observed: 2026-09-16/27]
+Stale (was core §5):
+- Gates: `make gate` runs its halves in turn (CLAUDE.md, which wins on process, after side by side starved the suites on 2026-10-15); the 2026-10-14 15:13 "side by side" (SPEC:5189) is superseded in practice.  [Source: the Lessons (CLAUDE.md and `.claude/rules/`) 2026-10-15; SPEC:5189]
+
 ## Changes vs v2
 - DROPPED sections 2 (Rules R1-R18), 3 (Methodology) and 4 (Architecture at a glance): they restated CLAUDE.md, which is already loaded every session. v3 is the delta only.
 - FIXED: v2 section 5 said "Tunisia's cash-register rules: JORT n.125 has NOT been read". Round 2 (till-certification.md) records JORT 125 as now READ via republication (it sets scope and dates only); the scope/dates entry in section 15 replaces it, while accreditation details stay Unverified.

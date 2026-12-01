@@ -66,8 +66,6 @@ Architecture:
 - Delete classes: fiscal/legal never deleted; master data deletable while unnamed, else deactivated or merged (alias model: merged-away stays, deactivated, pointing at the survivor); every delete undoable 24 h.  [Ruled: user 2026-10-20 00:36, 01:32]
 - Update rollback runs the previous release on the current schema (migrations additive, one transaction); a failing start step only warns; nothing wiped.  [Ruled: user 2026-10-17 17:08, 2026-11-01 21:13]
 - Stack rewrite REJECTED; FrankenPHP worker mode everywhere.  [Ruled: user 2026-09-27, 2026-09-30]
-- Refusals have two canons: what was SENT is refused as violations (`{violations: [{propertyPath, code, reason, params}]}`), the ACT or the session's state as `{error}` with its status (sign-in included). An answer a screen has no words for keeps its code and is never said as a lost connection.  [Ruled: user 2026-11-08 15:43, 18:37, 2026-11-09 11:44]
-- A test's day and the API's are read from one clock (Symfony's), held still in `setUp`.  [Ruled: user 2026-11-11 11:49]
 UI and product:
 - Descriptors (`DataList`/`DescriptorForm`); money from the decimal STRING via pipes; status six tones. Design values are tokens in three places only (tailwind.css, shared/theme, the styles.scss root block); `design-tokens.sh` refuses any other literal.  [Ruled: user 2026-09-13/16, 2026-11-02 00:39]
 - Each record type declares its actions once (RecordAction); every surface reads it; no action offered to a role the API refuses. Annulable never asks (toast undo); définitif is red, last in ⋮.  [Ruled: user 2026-10-11 08:26, 2026-10-26 00:17]
@@ -75,8 +73,7 @@ UI and product:
 - Fonts and icons self-hosted; Angular i18n REFUSED; screen texts one file per language per feature, each with its own gzip budget.  [Ruled: user 2026-09-13, 2026-10-13 00:17]
 - Undo first, preview the rest; no "don't ask again"; no faked mockup element; logo raster only; RGAA; form-first.  [Ruled: user 2026-09-17/21/22/25, 2026-10-02]
 
-- The first page's ceiling is 986 kB (warning 979 kB) under the 1 MB wall; room is made by a lazy move, never by raising it; a dialog a first-page service opens goes through `LazyDialog`.  [Ruled: user 2026-11-10 21:59, 2026-11-11 14:41, 15:23]
-- A list whose address holds a filter the API refused names it and offers « Effacer ce filtre » beside « Effacer tout », on every list.  [Ruled: user 2026-11-08 15:43]
+- Moved to REFERENCE §19.J (stated where they bite: CLAUDE.md or `.claude/rules/api*.md`, `web.md`): the two refusal canons, the test clock, the first page's ceiling, the refused filter on every list.
 
 ## 3. Working style (REFERENCE §11)
 - The developer tags releases and picks the commit (Claude notifies at ready-to-tag and keeps going) [Inferred: SPEC:5647, 5708, 5736]. Before each tag: CI green, `make onprem-check` on that commit, the update rehearsed on the shop's real files.  [Ruled: user 2026-10-24 22:16, 2026-10-28 01:04]
@@ -84,7 +81,6 @@ UI and product:
 - A class the developer names is hunted whole and laid out before any fix starts.  [Ruled: user 2026-10-27 22:45]
 - Ideas mid-work are refined or rejected and re-asked; audit DDD/hexagonal layering every goal; judge by what people SEE and USE.  [Ruled: user 2026-09-16, 2026-09-22]
 - Sabotage the INVARIANT, not the diff. Reviewers write to disk and return ONE line; a lost lens is completed inline, disclosed.  [Ruled: user 2026-08-19; Observed: 2026-08-28]
-- Gates: `make gate` runs the halves in turn (the Lessons (CLAUDE.md and `.claude/rules/`) 2026-10-15); `make check` first; read each tool's own exit, never a pipe's.  [Observed: the Lessons (CLAUDE.md and `.claude/rules/`); contested, §5]
 
 - Every dependency is kept up to date always: an alert or an outdated package is a bump now. Symfony 8.2 (beta) and PHP 8.6.0 on FrankenPHP 1.14.0 set the « x.y.0 waits » rule aside for themselves; no release tag ships a pre-release.  [Ruled: user 2026-11-11 11:21, 2026-11-23 10:35]
 - A finding graded P2 or P3 becomes a next-release row (`deferred`) unless it breaks a law, loses data or opens a security hole.  [Ruled: user 2026-11-10 23:42]
@@ -92,11 +88,10 @@ UI and product:
 - npm install scripts are denied unless reviewed; every install says `--strict-allow-scripts`.  [Ruled: user 2026-11-23 18:45]
 
 ## 4. Machine facts that mislead (REFERENCE §12, §19)
-- `make up` is LIVE (source mounted); `make up-images` serves static builds. A stack down at resume is expected: `make up`, then `make fixtures`.  [Observed: 2026-09-16/27]
+- `make up` live vs `make up-images` static, and a stack down at resume: CLAUDE.md « Lessons », REFERENCE §19.J.
 
 ## 5. Known stale or contested (full list REFERENCE §17, §19)
 - The LATER entry wins; never cite ASSUMED (review) / DECIDED (revisit) / PROVISIONAL / TAKEN OVERNIGHT as AGREED.  [Source: r2-decisions]
-- Gates: `make gate` runs its halves in turn (CLAUDE.md, which wins on process, after side by side starved the suites on 2026-10-15); the 2026-10-14 15:13 "side by side" (SPEC:5189) is superseded in practice.  [Source: the Lessons (CLAUDE.md and `.claude/rules/`) 2026-10-15; SPEC:5189]
 - Release signing: GPG this release ("no cosign this release", 2026-10-31 21:14, the later entry, over cosign 2026-10-13); the tree verifies `infra/onprem/release-key.asc`.  [Ruled: user 2026-10-31 21:14]
 - Memories' resume state is likely stale: verify with `git log`, the plan file, SPEC §8.  [Source: r2-memories §4]
 - Rulings here reflect SPEC §7 up to its 2026-11-23 18:58 entry (refreshed 2026-11-23 19:08, AGREED entries only; EXPERTISE-REFERENCE.md and the domain packs were not refreshed then); read §7 after that stamp.  [Observed: refresh-20261123]
@@ -105,8 +100,8 @@ UI and product:
 | Task touches | Section |
 |---|---|
 | Product, modules, till, buying, legal pages | §2 |
-| Screens, design system, forms, a11y, scanner | §3 |
-| Layering, events, lists, PDFs, imports, performance | §4 (traps also §12) |
+| Screens, design system, forms, a11y, scanner | §3, §19.J |
+| Layering, events, lists, PDFs, imports, performance | §4, §19.J (traps also §12) |
 | Auth, MFA, passkeys, roles, support, secrets, shop access | §5, §13, §19 |
 | Tax, VAT, withholding, numbering, e-invoicing | §6, §14 |
 | Stock, inventory, barcodes, valuation | §7 |
