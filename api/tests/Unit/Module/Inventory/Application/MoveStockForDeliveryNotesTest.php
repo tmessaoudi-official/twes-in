@@ -430,6 +430,24 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         self::assertSame(['0.000', '0.000'], array_map(static fn ($level) => $level->quantity, $this->movements->levels($this->company->getId())));
     }
 
+    public function testTwoRunsOfOneCancellationAtOnceBringTheGoodsBackOnce(): void
+    {
+        // A retry beside a slow first run, or two workers: the other run returns the goods while this one waits for its
+        // lock, and this one finds that once it holds the lock rather than returning them again.
+        $noteId = Uuid::v7();
+        $this->move->validated($noteId, $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '2.000', $this->piece)]);
+        $otherRan = false;
+        $this->movements->whileWaitingForALock = function () use ($noteId, &$otherRan): void {
+            $otherRan = true;
+            $this->move->cancelled($noteId, $this->company->getId());
+        };
+
+        $this->move->cancelled($noteId, $this->company->getId());
+
+        self::assertTrue($otherRan, 'the return waits for the stock lock of what it brings back');
+        self::assertSame([['ART-001', '001', 'out', '-2.000'], ['ART-001', '001', 'in', '2.000']], $this->written(), 'the goods came back once');
+    }
+
     public function testANoteCancelledBeforeItsValidationsMoveRanTakesNothingOutWhicheverMoveRunsFirst(): void
     {
         $noteId = Uuid::v7();

@@ -570,7 +570,21 @@ final readonly class MoveStockForDeliveryNotes
         }
 
         $now = $this->clock->now();
-        $this->transactions->run(function () use ($taken, $now, $companyId): void {
+        $this->transactions->run(function () use ($taken, $now, $companyId, $deliveryNoteId): void {
+            // Every place the goods come back to is locked, in one fixed order, then the note's movements are read again:
+            // another run of the same cancellation that held the locks first (a retry, a second worker) has returned them.
+            $locks = [];
+            foreach ($taken as $delivery) {
+                $locks[$delivery->getProduct()->getId()->toRfc4122().' '.$delivery->getLocation()->getId()->toRfc4122()] = [$delivery->getProduct()->getId(), $delivery->getLocation()->getId()];
+            }
+            ksort($locks);
+            foreach ($locks as [$lockedProduct, $lockedPlace]) {
+                $this->movements->lockStockOf($lockedProduct, $lockedPlace);
+            }
+            $written = $this->movements->ofSource(StockMovement::SOURCE_DELIVERY_NOTE, $deliveryNoteId, $companyId);
+            if (array_any($written, static fn (StockMovement $movement): bool => StockMovementKind::In === $movement->getKind())) {
+                return;
+            }
             $returns = array_map(fn (StockMovement $delivery): StockMovement => StockMovement::returnOf($delivery, $now, $this->lotKept($delivery)), $taken);
             $this->movements->save(...$returns);
             $this->told('stock.cancelled', $companyId, ...$returns);
