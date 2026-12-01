@@ -30,16 +30,18 @@ export async function pickOption(
   await page.getByTestId(optionTestId).click();
 }
 
-/** Whether a Select holds the option a test id names: opened, read, closed. */
-export async function holds(
+/**
+ * That a Select holds the option a test id names: opened, waited for, closed. A page just loaded shows a setting's
+ * default until its chain is read, so a single read after a reload took the default for what was saved.
+ */
+export async function expectHolds(
   page: Page,
   selectTestId: string,
   optionTestId: string,
-): Promise<boolean> {
+): Promise<void> {
   await page.getByTestId(selectTestId).click();
-  const chosen = (await page.getByTestId(optionTestId).getAttribute('aria-selected')) === 'true';
+  await expect(page.getByTestId(optionTestId)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Escape');
-  return chosen;
 }
 
 /** Has a list facet's Select say how many rows an option would list: opened, the count read, closed. */

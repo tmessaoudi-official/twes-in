@@ -4,7 +4,7 @@ import { choiceSaved } from './presentation';
 import { inACompany, signIn } from './session';
 import { wcagViolations } from './axe';
 import { sidewaysOverflow } from './overflow';
-import { holds, pickOption } from './select';
+import { expectHolds, pickOption } from './select';
 import { chooseLanguage } from './language';
 
 // The sidebar's desktop state through the real stack: the [ key turns it into a rail of named icons, the choice is
@@ -518,7 +518,7 @@ test('a person chooses how days and figures read in Préférences, which outlive
   try {
     await page.goto('/account?tab=preferences');
     const preview = page.getByTestId('account-format-preview');
-    expect(await holds(page, 'account-date-format', 'account-date-format-option-auto')).toBe(true);
+    await expectHolds(page, 'account-date-format', 'account-date-format-option-auto');
     await expect(preview).toContainText(/\d{2}\/\d{2}\/\d{4}/);
 
     await pickOption(page, 'account-date-format', 'account-date-format-option-ymd');
@@ -528,9 +528,7 @@ test('a person chooses how days and figures read in Préférences, which outlive
     expect(await wcagViolations(page)).toEqual([]);
 
     await page.reload();
-    expect(
-      await holds(page, 'account-number-format', 'account-number-format-option-comma-dot'),
-    ).toBe(true);
+    await expectHolds(page, 'account-number-format', 'account-number-format-option-comma-dot');
     await expect(preview).toContainText(/\d{4}-\d{2}-\d{2}/);
     await expect(preview).toContainText('1,234.56');
   } finally {

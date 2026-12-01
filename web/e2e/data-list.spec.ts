@@ -5,7 +5,7 @@ import { aProduct, forget, stockKept } from './catalogue';
 import { choiceSaved, forgetPresentationChoices } from './presentation';
 import { OPERATOR_EMAIL as EMAIL, inACompany, signIn as logIn } from './session';
 import { sidewaysOverflow } from './overflow';
-import { holds, pickOption } from './select';
+import { expectHolds, pickOption } from './select';
 
 // G2b and G3b: presentation preferences survive a reload, and a fresh browser, through the API's presentation
 // chain, and the list chrome every screen shares stays accessible with its column chooser open, at desktop and
@@ -237,7 +237,7 @@ test('a saved view brings back its filters and columns after a reload', async ({
   await expect(page.getByTestId('list-column-toggle-role')).not.toBeChecked();
   await expect(page.getByTestId('list-header-role')).toHaveCount(0);
   await expect(page.getByTestId('list-filter')).toHaveValue('operator');
-  expect(await holds(page, 'list-facet-role', 'list-facet-role-owner')).toBe(true);
+  await expectHolds(page, 'list-facet-role', 'list-facet-role-owner');
   await expect(page.getByTestId(`member-${EMAIL}`)).toBeVisible();
 });
 
