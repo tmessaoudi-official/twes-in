@@ -140,6 +140,8 @@
       "at_most": "Expected: {{max}} at most.",
       "not_negative": "Expected: zero or more.",
       "at_least": "Expected: {{min}} or more.",
+      "text_length": "Text refused: {{min}} to {{max}} characters.",
+      "count_between": "Expected: {{min}} to {{max}} items.",
       "above_zero": "Expected: a number above zero.",
       "leaves_the_floor": "This rectangle would leave the plan on this side: bring it closer to the edge or turn it.",
       "piece_gone": "This building element was erased in the meantime: discard the changes touching it, then start again.",

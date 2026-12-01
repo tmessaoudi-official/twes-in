@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Fiscal\Application\Company\ProvisionCompany;
+use App\Fiscal\Domain\Model\Unit;
 use App\Tenancy\Domain\Model\Company;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
@@ -99,6 +100,26 @@ final class UnitsTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->getJson($this->path());
         self::assertNotContains('TNE', array_column($this->jsonList(), 'code'));
+    }
+
+    /**
+     * A constraint written with no reason of its own answers the one its kind defaults to, so the screen says what is
+     * wrong under the field rather than « Valeur refusée. »: these three carry none in the resource.
+     */
+    public function testAFieldRefusedByAConstraintWithNoReasonOfItsOwnSaysItsKindsReason(): void
+    {
+        $this->signedIn(['fiscal.read', 'fiscal.write']);
+
+        $this->postJson($this->path(), ['code' => 'TNE', 'name' => '', 'decimals' => 7, 'sortOrder' => 90]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['value_required', []], $this->refusalOf('name'));
+        self::assertSame(['whole_number_between', ['min' => 0, 'max' => Unit::MAX_DECIMALS]], $this->refusalOf('decimals'));
+
+        $this->postJson($this->path(), ['code' => 'TNE', 'name' => str_repeat('t', 61), 'decimals' => 3, 'sortOrder' => 90]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['invalid_text', ['max' => 60]], $this->refusalOf('name'));
     }
 
     public function testARevisionOfAVersionSavedSinceIsRefusedAsChangedAndWhatWasSavedStays(): void

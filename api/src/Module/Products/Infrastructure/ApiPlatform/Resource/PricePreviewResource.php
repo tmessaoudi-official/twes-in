@@ -46,7 +46,7 @@ final class PricePreviewResource
     /** Net of tax, up to four decimals. */
     #[ApiProperty(required: true, schema: ['type' => 'string', 'maxLength' => 16, 'example' => '100.5'])]
     #[Assert\NotBlank(groups: [self::WRITE])]
-    #[Assert\Regex('/^\d{1,10}(\.\d{1,4})?$/', groups: [self::WRITE])]
+    #[Assert\Regex('/^\d{1,10}(\.\d{1,4})?$/', groups: [self::WRITE], payload: ['reason' => 'invalid_price'])]
     #[Groups([self::WRITE])]
     public string $unitPriceNet = '';
 

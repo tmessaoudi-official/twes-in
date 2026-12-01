@@ -65,7 +65,7 @@ final class ClosedPeriodTest extends ApiTestCase
 
         $this->sendJson('PUT', $this->closingPath(), ['closedThrough' => '2026-13-45']);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'no such day');
-        self::assertSame([['propertyPath' => 'closedThrough', 'reason' => null, 'params' => []]], $this->refusals(), 'said on the day, by the day\'s own constraint');
+        self::assertSame([['propertyPath' => 'closedThrough', 'reason' => 'not_a_date', 'params' => []]], $this->refusals(), 'said on the day, in the words of its kind');
 
         $this->sendJson('PUT', $this->closingPath(), ['closedThrough' => $this->day(-5)]);
         self::assertResponseIsSuccessful();

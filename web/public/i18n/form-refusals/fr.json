@@ -140,6 +140,8 @@
       "at_most": "Attendu : {{max}} au plus.",
       "not_negative": "Attendu : zéro ou plus.",
       "at_least": "Attendu : {{min}} ou plus.",
+      "text_length": "Texte refusé : de {{min}} à {{max}} caractères.",
+      "count_between": "Attendu : de {{min}} à {{max}} éléments.",
       "above_zero": "Attendu : un nombre au-dessus de zéro.",
       "leaves_the_floor": "Ce rectangle sortirait du plan de ce côté : rapprochez-le du bord ou tournez-le.",
       "piece_gone": "Cet élément du bâtiment a été effacé entre-temps : abandonnez les changements qui le touchent, puis recommencez.",

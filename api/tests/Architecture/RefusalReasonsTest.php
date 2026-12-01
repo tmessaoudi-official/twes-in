@@ -14,12 +14,14 @@ use App\Module\Invoices\Application\FacturX\FacturXRefused;
 use App\Settings\Application\Rules\GovernsSetting;
 use App\Settings\Application\SettingCatalog;
 use App\Settings\Domain\ValueObject\SettingChain;
+use App\Shared\Infrastructure\Validation\ContactRule;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\Composite;
 use Symfony\Component\Validator\Constraints\Count;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\Range;
+use Symfony\Component\Validator\Constraints\Valid;
 use Symfony\Component\Validator\Mapping\ClassMetadata;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -65,13 +67,72 @@ final class RefusalReasonsTest extends KernelTestCase
                         if (null !== $max && (!($constraint instanceof Length || $constraint instanceof Range || $constraint instanceof Count) || $constraint->max !== $max)) {
                             $wrong[] = \sprintf('%s: a maximum of %s said, not the constraint\'s', $where, json_encode($max));
                         }
+                        // « un nombre entier » is said of whole bounds alone, so it must hold a whole number too.
+                        $type = $metadata->getReflectionClass()->getProperty($property)->getType();
+                        if ('whole_number_between' === $payload['reason'] && !($type instanceof \ReflectionNamedType && 'int' === $type->getName())) {
+                            $wrong[] = "$where: a whole number said of a property that is not one";
+                        }
                     }
                 }
             }
         }
 
-        self::assertGreaterThan(30, $reasons, 'the resources give their refusals a reason');
+        self::assertGreaterThan(590, $reasons, 'the resources give their refusals a reason, their own or their kind\'s');
         self::assertSame([], $wrong);
+    }
+
+    /**
+     * Constraints whose kind gives no reason that would be true of every use, each to be given its own: the screen says
+     * « Valeur refusée. » under the field until it is.
+     */
+    private const array UNWORDED = [
+        'App\CustomFields\Infrastructure\ApiPlatform\Resource\CustomFieldResource::$key Regex' => 'no text says a key\'s shape yet',
+        'App\Fiscal\Infrastructure\ApiPlatform\Resource\TaxComponentResource::$code Regex' => 'no text says a tax code\'s shape yet',
+        'App\Fiscal\Infrastructure\ApiPlatform\Resource\UnitResource::$code Regex' => 'no text says a unit code\'s shape yet',
+        'App\Module\Products\Infrastructure\ApiPlatform\Resource\PricePreviewResource::$quantities Regex' => 'no text says a previewed quantity\'s shape yet',
+        'App\Tenancy\Infrastructure\ApiPlatform\Resource\EstablishmentResource::$code Regex' => 'establishment_code needs its example, which the resource does not hold',
+    ];
+
+    /**
+     * A constraint written with no reason answers its kind's (`DefaultRefusalReasons`), so no field is refused in words
+     * that say nothing; one whose kind has none is given its own, or listed above with why.
+     */
+    public function testEveryResourceConstraintRefusesWithAReason(): void
+    {
+        self::bootKernel();
+        $container = static::getContainer();
+        $validator = $container->get(ValidatorInterface::class);
+
+        $unworded = [];
+        $read = 0;
+        foreach ($container->get(ResourceNameCollectionFactoryInterface::class)->create() as $class) {
+            $metadata = $validator->getMetadataFor($class);
+            self::assertInstanceOf(ClassMetadata::class, $metadata);
+            $members = ['' => [$metadata]];
+            foreach ($metadata->getConstrainedProperties() as $property) {
+                $members['::$'.$property] = $metadata->getPropertyMetadata($property);
+            }
+            foreach ($members as $where => $list) {
+                foreach ($list as $member) {
+                    foreach (self::flattened($member->getConstraints()) as $constraint) {
+                        // A composite refuses through what it holds; `Valid` through the object it descends into; a
+                        // contact rule writes each refusal's reason itself (`DomainRule::violation`).
+                        if ($constraint instanceof Composite || $constraint instanceof Valid || $constraint instanceof ContactRule) {
+                            continue;
+                        }
+                        ++$read;
+                        $payload = $constraint->payload;
+                        $named = $class.$where.' '.new \ReflectionClass($constraint)->getShortName();
+                        if ((!\is_array($payload) || !isset($payload['reason'])) && !\array_key_exists($named, self::UNWORDED)) {
+                            $unworded[] = $named;
+                        }
+                    }
+                }
+            }
+        }
+
+        self::assertGreaterThan(600, $read, 'every resource\'s constraints were read');
+        self::assertSame([], array_values(array_unique($unworded)));
     }
 
     /**

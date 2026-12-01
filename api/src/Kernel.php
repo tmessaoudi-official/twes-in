@@ -33,6 +33,7 @@ use App\Shared\Infrastructure\Http\LongRequestBounds;
 use App\Shared\Infrastructure\Http\RateLimitBounds;
 use App\Shared\Infrastructure\Realtime\RealtimeTokenBounds;
 use App\Shared\Infrastructure\Submissions\SubmissionRetryBounds;
+use App\Shared\Infrastructure\Validation\DefaultRefusalReasonsPass;
 use App\Tenancy\Infrastructure\Console\EarlierNumberingDaysBounds;
 use App\Tenancy\Infrastructure\Http\SupportVisitBounds;
 use App\Tenancy\Infrastructure\Http\SupportWindowBounds;
@@ -60,9 +61,13 @@ class Kernel extends BaseKernel
         parent::boot();
     }
 
-    /** A deployment whose operator parameters are out of their bounds is refused when its container is built. */
+    /**
+     * A deployment whose operator parameters are out of their bounds is refused when its container is built; every
+     * constraint written with no reason answers its kind's (`DefaultRefusalReasons`).
+     */
     protected function build(ContainerBuilder $container): void
     {
+        $container->addCompilerPass(new DefaultRefusalReasonsPass());
         $container->addCompilerPass(new StepUpBounds());
         $container->addCompilerPass(new SessionBounds());
         $container->addCompilerPass(new SupportVisitBounds());
