@@ -84,8 +84,15 @@ final class CustomFieldsTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'choices are a list, never a map');
         self::assertStringContainsString('choices', (string) $this->client->getResponse()->getContent());
 
+        $this->sendJson('POST', $this->path(), [...self::sector(), 'key' => 'Segment']);
+        self::assertSame([['propertyPath' => 'key', 'reason' => 'invalid_field_key', 'params' => []]], $this->refusals());
+
+        $this->sendJson('POST', $this->path(), [...self::sector(), 'key' => 'segment', 'type' => 'text']);
+        self::assertSame([['propertyPath' => 'choices', 'reason' => 'choices_need_choice_field', 'params' => []]], $this->refusals());
+
         $this->sendJson('PUT', $this->path($id), [...self::sector(), 'version' => 1, 'key' => 'segment']);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'key', 'reason' => 'field_shape_kept', 'params' => []]], $this->refusals());
     }
 
     public function testAnotherCompanysFieldIsNotFound(): void

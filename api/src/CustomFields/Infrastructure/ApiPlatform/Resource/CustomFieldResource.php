@@ -79,7 +79,7 @@ final class CustomFieldResource
     public string $entity = 'customer';
 
     /** Lowercase letters, digits and underscores, starting with a letter; fixed once declared. */
-    #[Assert\Regex(pattern: CustomFieldDefinition::KEY, groups: [self::WRITE])]
+    #[Assert\Regex(pattern: CustomFieldDefinition::KEY, groups: [self::WRITE], payload: ['reason' => 'invalid_field_key'])]
     #[Groups([self::READ, self::WRITE])]
     public string $key = '';
 

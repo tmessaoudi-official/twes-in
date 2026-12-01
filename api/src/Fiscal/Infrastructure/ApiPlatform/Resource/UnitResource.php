@@ -74,7 +74,7 @@ final class UnitResource
     public ?string $id = null;
 
     #[Assert\NotBlank(groups: [self::CREATE])]
-    #[Assert\Regex(pattern: Unit::CODE, groups: [self::CREATE])]
+    #[Assert\Regex(pattern: Unit::CODE, groups: [self::CREATE], payload: ['reason' => 'invalid_unit_code'])]
     #[Groups([self::READ, self::CREATE])]
     public string $code = '';
 

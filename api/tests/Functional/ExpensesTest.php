@@ -299,6 +299,8 @@ final class ExpensesTest extends ApiTestCase
     {
         $this->signedIn(['expense.read', 'expense.write']);
         [$vat, $reduced, $stamp] = [$this->taxId('TVA19'), $this->taxId('TVA7'), $this->taxId('TIMBRE')];
+        $vatName = $this->em()->getConnection()->fetchOne('SELECT name FROM tax_component WHERE id = ?', [$vat]);
+        self::assertIsString($vatName);
         $stampName = $this->em()->getConnection()->fetchOne('SELECT name FROM tax_component WHERE id = ?', [$stamp]);
         self::assertIsString($stampName);
         $absent = '01920000-0000-7000-8000-000000000000';
@@ -308,13 +310,18 @@ final class ExpensesTest extends ApiTestCase
             'description ' => [['description' => str_repeat('a', 201)], 'invalid_text', ['max' => 200]],
             'reference' => [['reference' => str_repeat('x', 65)], 'invalid_text', ['max' => 64]],
             'payee' => [['vendorId' => null, 'payee' => str_repeat('x', 161)], 'invalid_text', ['max' => 160]],
+            'payee ' => [['payee' => 'Parking Lafayette'], 'payee_with_vendor', []],
             'date' => [['date' => '15/09/2026'], 'not_a_date', []],
             'lines[0].amountNet' => [['lines' => $this->line('1.2345')], 'invalid_amount', ['decimals' => 3]],
             'lines[0].amountNet ' => [['lines' => $this->line('0')], 'invalid_amount', ['decimals' => 3]],
             'lines[0].taxComponentIds' => [['lines' => [['amountNet' => '100', 'taxComponentIds' => [$stamp]]]], 'tax_on_document', ['tax' => $stampName]],
             'lines[1].taxComponentIds' => [['lines' => [['amountNet' => '100', 'taxComponentIds' => [$vat]], ['amountNet' => '50', 'taxComponentIds' => [$vat, $reduced]]]], 'one_vat_rate', []],
             'lines[0].taxComponentIds ' => [['lines' => [['amountNet' => '100', 'taxComponentIds' => [$absent]]]], 'unknown_tax', []],
+            'lines[0].taxComponentIds  ' => [['lines' => [['amountNet' => '100', 'taxComponentIds' => [$vat, $vat]]]], 'tax_twice', ['tax' => $vatName]],
+            'lines[0].amountNet  ' => [['lines' => [['amountNet' => '99999999999', 'taxComponentIds' => [$vat]]]], 'amount_too_large', []],
             'documentTaxComponentIds' => [['documentTaxComponentIds' => [$absent]], 'unknown_tax', []],
+            'documentTaxComponentIds ' => [['documentTaxComponentIds' => [$vat]], 'tax_on_line', ['tax' => $vatName]],
+            'documentTaxComponentIds  ' => [['documentTaxComponentIds' => [$stamp, $stamp]], 'tax_twice', ['tax' => $stampName]],
             'printedTaxes' => [['printedTaxes' => [['code' => 'TVA19', 'amount' => '19.100']]], 'printed_tax_off', ['code' => 'TVA19', 'tolerance' => '0.001']],
             // A rate on two lines may print one unit of the last decimal off per line: the text says the bound checked.
             'printedTaxes ' => [['lines' => [['amountNet' => '100', 'taxComponentIds' => [$vat]], ['amountNet' => '50', 'taxComponentIds' => [$vat]]], 'printedTaxes' => [['code' => 'TVA19', 'amount' => '29.000']]], 'printed_tax_off', ['code' => 'TVA19', 'tolerance' => '0.002']],

@@ -43,8 +43,12 @@ final class ReferenceFormatTest extends TestCase
     #[DataProvider('refused')]
     public function testWhatCannotGiveAReferenceIsRefused(string $pattern): void
     {
-        $this->expectException(InvalidProduct::class);
-        new ReferenceFormat($pattern);
+        try {
+            new ReferenceFormat($pattern);
+            self::fail("\"$pattern\" was taken");
+        } catch (InvalidProduct $refused) {
+            self::assertSame('invalid_reference_format', $refused->reason, 'the setting\'s own words say what a format is');
+        }
     }
 
     public function testTheLongestFormatStillGivesAReferenceAtTheLargestNumber(): void

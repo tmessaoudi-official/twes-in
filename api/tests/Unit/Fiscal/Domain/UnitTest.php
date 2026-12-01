@@ -39,8 +39,8 @@ final class UnitTest extends TestCase
     /** @return iterable<string, array{string, string, int, int, string, string, array<string, int>}> */
     public static function refusals(): iterable
     {
-        yield 'a lower-case code' => ['kgm', 'Kilogramme', 3, 0, 'code', 'invalid_value', []];
-        yield 'a four-letter code' => ['KGMS', 'Kilogramme', 3, 0, 'code', 'invalid_value', []];
+        yield 'a lower-case code' => ['kgm', 'Kilogramme', 3, 0, 'code', 'invalid_unit_code', []];
+        yield 'a four-letter code' => ['KGMS', 'Kilogramme', 3, 0, 'code', 'invalid_unit_code', []];
         yield 'a blank name' => ['KGM', '  ', 3, 0, 'name', 'value_required', []];
         yield 'a name past 60 characters' => ['KGM', str_repeat('k', 61), 3, 0, 'name', 'invalid_text', ['max' => 60]];
         yield 'four decimals' => ['KGM', 'Kilogramme', 4, 0, 'decimals', 'whole_number_between', ['min' => 0, 'max' => 3]];

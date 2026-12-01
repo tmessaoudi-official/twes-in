@@ -227,7 +227,14 @@
       "company_closed_down": "Its owner closed this company down: only they can reopen it, within the days allowed.",
       "company_has_owners": "This company already has an owner, who invites the next ones.",
       "not_an_owner": "This account no longer owns a company: its password unlocks by itself at the time shown, or through the link it was sent.",
-      "suspension_reason_unchanged": "This company already has this reason: nothing changed and nobody was told."
+      "suspension_reason_unchanged": "This company already has this reason: nothing changed and nobody was told.",
+      "supplier_code_needs_cost": "Only someone who sees costs writes a vendor’s code: ask someone who does.",
+      "payee_with_vendor": "The vendor already says who was paid: empty the payee or remove the vendor.",
+      "invalid_field_key": "The key starts with a lowercase letter, then up to 39 unaccented lowercase letters, digits or underscores (example: colour_2).",
+      "choices_need_choice_field": "Only a choice field offers choices: remove them or pick that type.",
+      "field_shape_kept": "A field’s kind of record, key and type never change: declare another field.",
+      "invalid_establishment_code": "The code has 1 to 16 unaccented letters or digits, with no space (example: SHOP2).",
+      "invalid_tax_code": "The code starts with an unaccented capital letter, then up to 31 capitals, digits or underscores (example: VAT19)."
     }
   }
 }

@@ -80,7 +80,7 @@ final class TaxComponentTest extends TestCase
     /** @return iterable<string, array{string, string, ?string, int, string, string, array<string, int>}> */
     public static function textRefusals(): iterable
     {
-        yield 'a code in lower case and spaces' => ['tva 19', 'TVA', null, 0, 'code', 'invalid_value', []];
+        yield 'a code in lower case and spaces' => ['tva 19', 'TVA', null, 0, 'code', 'invalid_tax_code', []];
         yield 'a blank name' => ['X1', "  \u{200B}", null, 0, 'name', 'value_required', []];
         yield 'a name past 120 characters' => ['X1', str_repeat('T', 121), null, 0, 'name', 'invalid_text', ['max' => 120]];
         yield 'a mention past 500 characters' => ['X1', 'TVA', str_repeat('m', 501), 0, 'exemptionMention', 'invalid_text', ['max' => 500]];

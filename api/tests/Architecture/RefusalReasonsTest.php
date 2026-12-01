@@ -86,11 +86,7 @@ final class RefusalReasonsTest extends KernelTestCase
      * « Valeur refusée. » under the field until it is.
      */
     private const array UNWORDED = [
-        'App\CustomFields\Infrastructure\ApiPlatform\Resource\CustomFieldResource::$key Regex' => 'no text says a key\'s shape yet',
-        'App\Fiscal\Infrastructure\ApiPlatform\Resource\TaxComponentResource::$code Regex' => 'no text says a tax code\'s shape yet',
-        'App\Fiscal\Infrastructure\ApiPlatform\Resource\UnitResource::$code Regex' => 'no text says a unit code\'s shape yet',
         'App\Module\Products\Infrastructure\ApiPlatform\Resource\PricePreviewResource::$quantities Regex' => 'no text says a previewed quantity\'s shape yet',
-        'App\Tenancy\Infrastructure\ApiPlatform\Resource\EstablishmentResource::$code Regex' => 'establishment_code needs its example, which the resource does not hold',
     ];
 
     /**
@@ -250,7 +246,7 @@ final class RefusalReasonsTest extends KernelTestCase
      * guesses: a reason written in the call, spread from a helper that gives one, or carried from the refusal it
      * re-throws.
      */
-    public function testEveryRefusalOfADocumentNamesItsReason(): void
+    public function testEveryRefusalOfADocumentOrARecordNamesItsReason(): void
     {
         $root = \dirname(__DIR__, 2).'/src';
         $statements = 0;
@@ -259,16 +255,16 @@ final class RefusalReasonsTest extends KernelTestCase
         foreach ($files as $file) {
             \assert($file instanceof \SplFileInfo);
             $source = (string) file_get_contents($file->getPathname());
-            preg_match_all('/new (?:Invalid(?:Invoice|Quote|DeliveryNote|PurchaseOrder|StockMovement|StockLocation|FiscalValue|Venue)|QuoteInvoicingRefused|DeliveryNote(?:TransitionRefused|NotDraft)|Invoice(?:TransitionRefused|NotDraft)|Quote(?:TransitionRefused|NotDraft|TargetInvoiceNotDraft)|PurchaseOrderTransitionRefused|ExpenseTransitionRefused)(\(((?:[^()\'"]++|\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"|(?1))*)\))/s', $source, $found, \PREG_OFFSET_CAPTURE);
+            preg_match_all('/new (?:Invalid(?:Invoice|Quote|DeliveryNote|PurchaseOrder|StockMovement|StockLocation|FiscalValue|Venue|Product|ProductCategory|PriceList|Expense|Customer|CustomerGroup|Vendor|Contact|CompanyProfile|ReorderPoint|Schedule|RecurringInvoice|RecurringExpense|CustomFieldDefinition|CustomFieldValue|Numbering|Establishment)|QuoteInvoicingRefused|DeliveryNote(?:TransitionRefused|NotDraft)|Invoice(?:TransitionRefused|NotDraft)|Quote(?:TransitionRefused|NotDraft|TargetInvoiceNotDraft)|PurchaseOrderTransitionRefused|ExpenseTransitionRefused)(\(((?:[^()\'"]++|\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"|(?1))*)\))/s', $source, $found, \PREG_OFFSET_CAPTURE);
             foreach ($found[2] as [$arguments, $offset]) {
                 ++$statements;
-                if (1 === preg_match("/'[a-z]+(?:_[a-z]+)+'|\\.\\.\\.|->reason\\b/", $arguments)) {
+                if (1 === preg_match("/'[a-z]+(?:_[a-z]+)+'|\\.\\.\\.|->reason\\b|\\\$reason\\b/", $arguments)) {
                     continue;
                 }
                 $reasonless[] = \sprintf('%s:%d', substr($file->getPathname(), \strlen($root) + 1), substr_count($source, "\n", 0, $offset) + 1);
             }
         }
-        self::assertGreaterThan(230, $statements, 'the documents\' refusals are found');
+        self::assertGreaterThan(390, $statements, 'the documents\' and the records\' refusals are found');
         self::assertSame([], $reasonless);
     }
 

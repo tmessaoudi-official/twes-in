@@ -2904,7 +2904,9 @@
       "location_twice": "Cet emplacement est déjà dans la liste : retirez l’un des deux.",
       "establishment_kept": "Un emplacement reste dans son établissement : créez-en un dans l’autre établissement.",
       "receiver_required": "Nommez qui a reçu : ce document le demande.",
-      "receiver_off": "« Reçu par » est désactivé pour ce document : videz ce champ."
+      "receiver_off": "« Reçu par » est désactivé pour ce document : videz ce champ.",
+      "invalid_reference_format": "Lettres sans accent, chiffres et . _ / - autour d’un seul {SEQ} ou {SEQ:n}, n de 1 à 12 (exemple : ART-{SEQ:5}).",
+      "invalid_unit_code": "Un code d’unité compte 2 ou 3 lettres majuscules ou chiffres (exemple : C62 pour la pièce, KGM pour le kilogramme)."
     },
     "identifier_parts": {
       "number": "le numéro",

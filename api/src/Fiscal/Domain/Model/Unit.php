@@ -78,7 +78,7 @@ class Unit implements CompanyOwned
     private function __construct(Company $company, string $code, \DateTimeImmutable $now)
     {
         if (1 !== preg_match(self::CODE, $code)) {
-            throw new InvalidFiscalValue('code', \sprintf('"%s" is not a UN/ECE Recommendation 20 code: two or three capital letters or digits.', $code), 'invalid_value');
+            throw new InvalidFiscalValue('code', \sprintf('"%s" is not a UN/ECE Recommendation 20 code: two or three capital letters or digits.', $code), 'invalid_unit_code');
         }
         $this->id = Uuid::v7();
         $this->company = $company;

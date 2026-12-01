@@ -109,7 +109,7 @@ class TaxComponent implements CompanyOwned
     private function __construct(Company $company, string $code, TaxFamily $family, \DateTimeImmutable $now)
     {
         if (1 !== preg_match(self::CODE, $code)) {
-            throw new InvalidFiscalValue('code', \sprintf('"%s" is not a tax code: capital letters, digits and underscores, starting with a letter.', $code), 'invalid_value');
+            throw new InvalidFiscalValue('code', \sprintf('"%s" is not a tax code: capital letters, digits and underscores, starting with a letter.', $code), 'invalid_tax_code');
         }
         $this->id = Uuid::v7();
         $this->company = $company;

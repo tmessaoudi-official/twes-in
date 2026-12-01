@@ -67,7 +67,7 @@ final class EstablishmentResource
     public ?string $id = null;
 
     #[Assert\NotBlank(groups: [self::WRITE], payload: ['reason' => 'value_required'])]
-    #[Assert\Regex(pattern: Establishment::CODE, groups: [self::WRITE])]
+    #[Assert\Regex(pattern: Establishment::CODE, groups: [self::WRITE], payload: ['reason' => 'invalid_establishment_code'])]
     #[Groups([self::READ, self::WRITE])]
     public string $code = '';
 

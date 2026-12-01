@@ -131,7 +131,7 @@ class Establishment implements CompanyOwned
     {
         $code = TypedText::trimmed($code);
         if (1 !== preg_match(self::CODE, $code)) {
-            throw new InvalidEstablishment('code', \sprintf('"%s" is not an establishment code: 1 to 16 letters or digits.', $code));
+            throw new InvalidEstablishment('code', \sprintf('"%s" is not an establishment code: 1 to 16 letters or digits.', $code), 'invalid_establishment_code');
         }
 
         return $code;

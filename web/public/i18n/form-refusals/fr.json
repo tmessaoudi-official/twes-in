@@ -227,7 +227,14 @@
       "company_closed_down": "Son propriétaire a clôturé cette entreprise : lui seul peut la rouvrir, dans les jours prévus.",
       "company_has_owners": "Cette entreprise a déjà un propriétaire : c’est lui qui invite les suivants.",
       "not_an_owner": "Ce compte ne possède plus aucune entreprise : son mot de passe se déverrouille de lui-même à l’heure dite, ou par le lien envoyé.",
-      "suspension_reason_unchanged": "Cette entreprise a déjà ce motif : rien n’a changé et personne n’a été prévenu."
+      "suspension_reason_unchanged": "Cette entreprise a déjà ce motif : rien n’a changé et personne n’a été prévenu.",
+      "supplier_code_needs_cost": "Seule une personne qui voit les coûts écrit le code d’un fournisseur : demandez-le à qui les voit.",
+      "payee_with_vendor": "Le fournisseur dit déjà qui a été payé : videz le bénéficiaire ou retirez le fournisseur.",
+      "invalid_field_key": "La clé commence par une lettre minuscule, puis jusqu’à 39 lettres minuscules sans accent, chiffres ou soulignés (exemple : couleur_2).",
+      "choices_need_choice_field": "Seul un champ à choix propose des choix : retirez-les ou choisissez ce type.",
+      "field_shape_kept": "La fiche, la clé et le type d’un champ ne changent plus : déclarez un autre champ.",
+      "invalid_establishment_code": "Le code compte 1 à 16 lettres sans accent ou chiffres, sans espace (exemple : MAG2).",
+      "invalid_tax_code": "Le code commence par une majuscule sans accent, puis jusqu’à 31 majuscules, chiffres ou soulignés (exemple : TVA19)."
     }
   }
 }

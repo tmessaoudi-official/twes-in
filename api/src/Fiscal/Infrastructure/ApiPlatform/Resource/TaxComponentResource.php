@@ -81,7 +81,7 @@ final class TaxComponentResource
     public ?string $id = null;
 
     #[Assert\NotBlank(groups: [self::CREATE])]
-    #[Assert\Regex(pattern: TaxComponent::CODE, groups: [self::CREATE])]
+    #[Assert\Regex(pattern: TaxComponent::CODE, groups: [self::CREATE], payload: ['reason' => 'invalid_tax_code'])]
     #[Groups([self::READ, self::CREATE])]
     public string $code = '';
 

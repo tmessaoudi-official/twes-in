@@ -338,7 +338,7 @@ class Expense implements CompanyOwned
             throw new InvalidExpense('vendorId', 'An expense names an active vendor of its company.', 'unknown_choice');
         }
         if (null !== $vendor && null !== $details->payee) {
-            throw new InvalidExpense('payee', 'A vendor already names who was paid.');
+            throw new InvalidExpense('payee', 'A vendor already names who was paid.', 'payee_with_vendor');
         }
         if (null !== $category && (!$category->getCompany()->getId()->equals($this->company->getId()) || (!$category->isActive() && $category !== $this->category))) {
             throw new InvalidExpense('categoryId', 'An expense is filed under an active category of its company.', 'unknown_choice');
@@ -399,8 +399,11 @@ class Expense implements CompanyOwned
                 if (TaxKind::FixedDocument === $tax->getKind()) {
                     throw (new InvalidExpense('taxComponentIds', 'A fixed charge is carried by the bill, not by a line.', 'tax_on_document', ['tax' => $tax->getName()]))->within("lines[$at]");
                 }
-                if (TaxKind::PercentageLine !== $tax->getKind() || isset($taxes[$tax->getCode()])) {
-                    throw (new InvalidExpense('taxComponentIds', 'A line is taxed by rates on the net, each once.'))->within("lines[$at]");
+                if (TaxKind::PercentageLine !== $tax->getKind()) {
+                    throw (new InvalidExpense('taxComponentIds', 'A line is taxed by rates on the net.', 'tax_on_document', ['tax' => $tax->getName()]))->within("lines[$at]");
+                }
+                if (isset($taxes[$tax->getCode()])) {
+                    throw (new InvalidExpense('taxComponentIds', 'A line carries each rate once.', 'tax_twice', ['tax' => $tax->getName()]))->within("lines[$at]");
                 }
                 if (!$tax->entersVatBase() && ++$outsideVatBase > 1) {
                     throw (new InvalidExpense('taxComponentIds', 'A line carries one VAT rate: a bill at two rates has a line for each.', 'one_vat_rate'))->within("lines[$at]");
@@ -413,8 +416,14 @@ class Expense implements CompanyOwned
         }
         $charges = [];
         foreach ($amounts->charges as $charge) {
-            if (!$this->ownedAndActive($charge, $kept) || TaxKind::FixedDocument !== $charge->getKind() || isset($charges[$charge->getCode()])) {
-                throw new InvalidExpense('documentTaxComponentIds', 'A bill carries active fixed charges of its company, each once.', $this->ownedAndActive($charge, $kept) ? null : 'unknown_tax');
+            if (!$this->ownedAndActive($charge, $kept)) {
+                throw new InvalidExpense('documentTaxComponentIds', 'A bill carries active fixed charges of its company.', 'unknown_tax');
+            }
+            if (TaxKind::FixedDocument !== $charge->getKind()) {
+                throw new InvalidExpense('documentTaxComponentIds', 'A rate on the net is carried by the lines, not by the bill.', 'tax_on_line', ['tax' => $charge->getName()]);
+            }
+            if (isset($charges[$charge->getCode()])) {
+                throw new InvalidExpense('documentTaxComponentIds', 'A bill carries each fixed charge once.', 'tax_twice', ['tax' => $charge->getName()]);
             }
             $charges[$charge->getCode()] = TaxInput::fixed($charge->getCode(), $charge->getAmount() ?? '0');
             $components[$charge->getCode()] = $charge;
@@ -423,7 +432,7 @@ class Expense implements CompanyOwned
         try {
             $totals = new DocumentCalculator()->calculate(new DocumentInput($currencyScale, false, TaxBasis::Exclusive, $rounding, $lines, null, array_values($charges)));
         } catch (InvalidDocument|UnsupportedTaxCombination $refused) {
-            throw new InvalidExpense($refused->field('amountNet'), $refused->getMessage());
+            throw new InvalidExpense($refused->field('amountNet'), $refused->getMessage(), $refused->reason);
         }
 
         $unit = Decimal::of('1')->div(10 ** $currencyScale, $currencyScale);

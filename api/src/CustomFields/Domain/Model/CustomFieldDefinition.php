@@ -98,7 +98,7 @@ class CustomFieldDefinition implements CompanyOwned
     public static function create(Company $company, CustomFieldEntity $entity, string $key, string $label, CustomFieldType $type, bool $required, array $choices, int $sortOrder, \DateTimeImmutable $now): self
     {
         if (1 !== preg_match(self::KEY, $key)) {
-            throw new InvalidCustomFieldDefinition('key', \sprintf('"%s" is not a key: a lowercase letter, then up to 39 lowercase letters, digits or underscores.', $key));
+            throw new InvalidCustomFieldDefinition('key', \sprintf('"%s" is not a key: a lowercase letter, then up to 39 lowercase letters, digits or underscores.', $key), 'invalid_field_key');
         }
         $field = new self($company, $entity, $key, $type, $now);
         $field->label = self::label($label);
@@ -168,7 +168,7 @@ class CustomFieldDefinition implements CompanyOwned
         $choices = array_map(TypedText::trimmed(...), $choices);
         if (CustomFieldType::Choice !== $type) {
             if ([] !== $choices) {
-                throw new InvalidCustomFieldDefinition('choices', 'Only a choice field has choices.');
+                throw new InvalidCustomFieldDefinition('choices', 'Only a choice field has choices.', 'choices_need_choice_field');
             }
 
             return [];

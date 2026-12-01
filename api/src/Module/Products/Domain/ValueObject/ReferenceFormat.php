@@ -30,7 +30,7 @@ final readonly class ReferenceFormat
     public function __construct(string $pattern)
     {
         if (\strlen($pattern) > self::MAX_LENGTH || 1 !== preg_match(self::PATTERN, $pattern)) {
-            throw new InvalidProduct('reference', \sprintf('"%s" is not a reference format: up to %d letters, digits, ".", "_", "/" or "-" around one {SEQ} or {SEQ:n}.', $pattern, self::MAX_LENGTH));
+            throw new InvalidProduct('reference', \sprintf('"%s" is not a reference format: up to %d letters, digits, ".", "_", "/" or "-" around one {SEQ} or {SEQ:n}.', $pattern, self::MAX_LENGTH), 'invalid_reference_format');
         }
         $this->pattern = $pattern;
     }

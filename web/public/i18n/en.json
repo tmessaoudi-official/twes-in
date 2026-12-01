@@ -2904,7 +2904,9 @@
       "location_twice": "This location is already in the list: remove one of the two.",
       "establishment_kept": "A location stays in its establishment: create one in the other establishment.",
       "receiver_required": "Name who received: this document asks for it.",
-      "receiver_off": "“Received by” is switched off for this document: clear this field."
+      "receiver_off": "“Received by” is switched off for this document: clear this field.",
+      "invalid_reference_format": "Unaccented letters, digits and . _ / - around exactly one {SEQ} or {SEQ:n}, n from 1 to 12 (example: ART-{SEQ:5}).",
+      "invalid_unit_code": "A unit code has 2 or 3 capital letters or digits (example: C62 for a piece, KGM for a kilogram)."
     },
     "identifier_parts": {
       "number": "the number",

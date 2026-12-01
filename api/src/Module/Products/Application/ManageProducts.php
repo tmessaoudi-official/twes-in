@@ -340,7 +340,7 @@ final readonly class ManageProducts implements DeclaresAuditActions
             self::notMergedAway($product);
             // A vendor's own code is read and written with costs; the vendor's name, with the product.
             if (null !== $code && !$seesCosts) {
-                throw new InvalidProduct('barcodes', 'A supplier\'s code is written by someone who may read costs.');
+                throw new InvalidProduct('barcodes', 'A supplier\'s code is written by someone who may read costs.', 'supplier_code_needs_cost');
             }
             [$vendor] = $this->vendorsNamed($company, [$vendorId]);
             $now = $this->clock->now();

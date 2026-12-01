@@ -92,13 +92,13 @@ final readonly class ManageCustomFields implements DeclaresAuditActions
                 $this->versions->expect($field, $version);
             }
             if ($input->entity !== $field->getEntity()) {
-                throw new InvalidCustomFieldDefinition('entity', "A field's kind of record never changes: declare another field.");
+                throw new InvalidCustomFieldDefinition('entity', "A field's kind of record never changes: declare another field.", 'field_shape_kept');
             }
             if ($input->key !== $field->getKey()) {
-                throw new InvalidCustomFieldDefinition('key', "A field's key never changes: declare another field.");
+                throw new InvalidCustomFieldDefinition('key', "A field's key never changes: declare another field.", 'field_shape_kept');
             }
             if ($input->type !== $field->getType()) {
-                throw new InvalidCustomFieldDefinition('type', "A field's type never changes: declare another field.");
+                throw new InvalidCustomFieldDefinition('type', "A field's type never changes: declare another field.", 'field_shape_kept');
             }
 
             $changed = $field->revise($input->label, $input->required, $input->choices, $input->sortOrder, $input->isActive, $this->clock->now());
