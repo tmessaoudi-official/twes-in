@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { DestroyRef, DOCUMENT, inject, Injectable } from '@angular/core';
+import { sessionLeft } from '../shared/errors/said-already';
 import { WatchApi } from './watch-api';
 import {
   WatchSubjectGone,
@@ -74,6 +75,7 @@ export class WatchFacade {
       this.summarySignal.set(summary);
       this.errorSignal.set(null);
       this.arm(companyId, summary.readAgainIn * 1000);
+      // session-left: the count SessionData's forget moves on drops a late answer, a refusal included.
     } catch {
       if (session === this.session) this.errorSignal.set('unavailable');
     }
@@ -92,6 +94,8 @@ export class WatchFacade {
         page: await this.api.rows(companyId, kind, pageIndex, pageSize),
       });
     } catch (error) {
+      // An answer for a session that moved is not this one's: what is shown stays.
+      if (sessionLeft(error)) return;
       // 404 is the API's one answer for a subject that is not there: dealt with, switched off or not for this role.
       this.rowsSignal.set({
         status: error instanceof WatchSubjectGone ? 'gone' : 'unavailable',

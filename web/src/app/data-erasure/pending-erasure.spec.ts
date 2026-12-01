@@ -3,6 +3,8 @@
 import { TestBed } from '@angular/core/testing';
 import { DataErasureApi, ErasureRefused, type Erasure } from './data-erasure-api';
 import { PendingErasure } from './pending-erasure';
+import { refusedFor } from '../shared/errors/said-already';
+import { SessionLeft } from '../shared/session/session-left';
 
 describe('PendingErasure', () => {
   const pending = vi.fn<(companyId: string) => Promise<Erasure | null>>();
@@ -32,5 +34,19 @@ describe('PendingErasure', () => {
     pending.mockRejectedValue(new ErasureRefused('owner_only'));
     await banner.load('c1');
     expect(banner.erasure()).toBeNull();
+  });
+
+  it.each([
+    ['as it came', new SessionLeft('/api/companies/c1/erasures/pending')],
+    [
+      'under the refusal read from it',
+      refusedFor(new SessionLeft('/x'), new ErasureRefused('owner_only')),
+    ],
+  ])('keeps the banner for an answer dropped because the session moved, %s', async (_, left) => {
+    const banner = TestBed.inject(PendingErasure);
+    banner.shown(shown);
+    pending.mockRejectedValue(left);
+    await banner.load('c1');
+    expect(banner.erasure()).toBe(shown);
   });
 });

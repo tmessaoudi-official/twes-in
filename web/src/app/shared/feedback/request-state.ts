@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { computed, inject, type Signal, signal, untracked } from '@angular/core';
+import { computed, DestroyRef, inject, type Signal, signal, untracked } from '@angular/core';
 import { refusedFilterIn, type RefusedFilter } from '../errors/filter-refused';
-import { saidAlready } from '../errors/said-already';
+import { saidAlready, sessionLeft } from '../errors/said-already';
 import type { FieldRefusal } from '../form/field-refusals';
+import { SessionData } from '../session/session-data';
 import { QuietReads } from './quiet-reads';
 
 /**
@@ -37,7 +38,10 @@ export interface WriteOptions<E> {
  * nobody asked for (another member's change heard) is no act of the person, so it clears and replaces only what a read
  * said, and a refused save stays on the screen until they act again. A failure an interceptor
  * has already said in words (`saidAlready`: the demo's refusal, a write still being made or whose answer was lost)
- * sets no error, so the screen never says it a second time, nor something else; `failed` still runs.
+ * sets no error, so the screen never says it a second time, nor something else; `failed` still runs. An answer
+ * dropped because the session moved while it was on its way (`SessionLeft`) is not this screen's at all: it sets nothing
+ * and runs no `failed`, which would write into what the session just forgot; the error left from the company it was
+ * asked in is forgotten with that company (`requestState`).
  */
 export class RequestState<E> {
   private readonly busySignal = signal(false);
@@ -84,7 +88,8 @@ export class RequestState<E> {
       await load();
       return options.current?.() ?? true;
     } catch (error) {
-      if (options.current?.() === false) return false;
+      // An answer for a session that moved is no longer this screen's, as one no longer the latest is not.
+      if (options.current?.() === false || sessionLeft(error)) return false;
       if (!keepsRefusal) this.sayRead(error);
       options.failed?.(error);
       return false;
@@ -135,6 +140,7 @@ export class RequestState<E> {
 
   /** A failure outside a marked request, such as a picker's search: said, busy left as it is. */
   fail(error: unknown): void {
+    if (sessionLeft(error)) return;
     this.sayRead(error);
   }
 
@@ -143,6 +149,7 @@ export class RequestState<E> {
    * nobody asked for leaves it on the screen.
    */
   refuse(error: unknown): void {
+    if (sessionLeft(error)) return;
     this.say(this.shown(error, this.code), true);
   }
 
@@ -159,6 +166,7 @@ export class RequestState<E> {
     try {
       return { kept: true, answer: await call() };
     } catch (error) {
+      if (sessionLeft(error)) return { kept: false };
       this.say(this.shown(error, options.code ?? this.code), true);
       options.failed?.(error);
       return { kept: false };
@@ -204,7 +212,10 @@ export class RequestState<E> {
 
 /** A facade's request state, made where it is injected: `private readonly state = requestState(codeOf);`. */
 export function requestState<E>(code: (error: unknown) => E | null): RequestState<E> {
-  return new RequestState(inject(QuietReads), code);
+  const state = new RequestState(inject(QuietReads), code);
+  // What a read or a save was refused for belongs to the company it was asked in, as the values it sits beside do.
+  inject(SessionData).keep(() => state.clearError(), 'company', inject(DestroyRef));
+  return state;
 }
 
 /**

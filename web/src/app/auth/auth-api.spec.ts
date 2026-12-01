@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { Me } from '../api/types.gen';
+import { SESSION_ITSELF } from '../shared/session/session-answers-interceptor';
 import { AuthApi, AuthRefused } from './auth-api';
 
 const owner: Me = {
@@ -95,6 +96,14 @@ describe('AuthApi', () => {
       { key: 'quotes', planned: 'v1' },
       { key: 'zakat', planned: 'later' },
     ]);
+  });
+
+  it('marks the read of the session as the session itself, which no move of it drops', async () => {
+    const pending = api.me();
+    const request = http.expectOne('/api/auth/me');
+    expect(request.request.context.get(SESSION_ITSELF)).toBe(true);
+    request.flush(owner);
+    await pending;
   });
 
   it('says a closed company’s terms, and none for one that works', async () => {

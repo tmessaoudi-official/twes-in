@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { inject, Injectable, Injector } from '@angular/core';
+import { sessionLeft } from '../shared/errors/said-already';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { FORM_REFUSAL_TEXTS } from '../shared/form/form-refusal-texts';
 import { TextsParts } from '../shared/i18n/texts-part';
@@ -48,8 +49,9 @@ export class ReportsFacade {
     try {
       this.catalogueSignal.set(await this.api.catalogue(companyId));
       this.catalogueFailedSignal.set(false);
-    } catch {
-      this.catalogueFailedSignal.set(true);
+    } catch (error) {
+      // An answer for a session that moved is not this one's: what is shown stays, and nothing is said.
+      if (!sessionLeft(error)) this.catalogueFailedSignal.set(true);
     }
   }
 
@@ -60,6 +62,7 @@ export class ReportsFacade {
     try {
       state = { status: 'ready', result: await this.api.report(companyId, key, query) };
     } catch (error) {
+      if (sessionLeft(error)) return;
       state =
         error instanceof ReportGone
           ? { status: 'gone' }

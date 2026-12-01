@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { DestroyRef, inject, Injectable, type Signal, signal } from '@angular/core';
+import { sessionLeft } from '../errors/said-already';
 import { Feedback } from '../feedback/feedback';
 import { sessionSignal } from '../session/session-data';
 
@@ -108,8 +109,10 @@ export class ScanBus {
     let outcome: ScanOutcome;
     try {
       outcome = handler === undefined ? { kind: 'unclaimed' } : await handler(scan);
-    } catch {
+    } catch (error) {
       outcome = { kind: 'refused', key: 'scan.failed' };
+      // An answer for a session that moved is not this one's: the log it would join was forgotten, and nothing is said.
+      if (sessionLeft(error)) return outcome;
     }
 
     const entry: ScanLogEntry = {

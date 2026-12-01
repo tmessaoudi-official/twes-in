@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { TestBed } from '@angular/core/testing';
+import { refusedFor } from '../shared/errors/said-already';
+import { SessionLeft } from '../shared/session/session-left';
+import { refusedByTheDemo } from '../shared/testing/said-answers';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { WEB_PARAMETERS_UNTIL_TOLD, WebParameters } from '../shared/build/web-parameters';
 import { Feedback } from '../shared/feedback/feedback';
@@ -358,6 +361,19 @@ describe('ImportFacade', () => {
 
       expect(stepUp.request).toHaveBeenCalledWith('step_up.intro_change');
       expect(api.undo).toHaveBeenCalledTimes(2);
+    });
+
+    it('says nothing of an undo whose answer an interceptor said, or which was dropped because the session moved', async () => {
+      api.undo.mockRejectedValueOnce(refusedByTheDemo(new ImportRefused('network')));
+      expect(await facade.undo('c1', 'r1')).toBe(false);
+      expect(api.recent).toHaveBeenCalledTimes(1);
+
+      api.undo.mockRejectedValueOnce(
+        refusedFor(new SessionLeft('/x'), new ImportRefused('network')),
+      );
+      expect(await facade.undo('c1', 'r1')).toBe(false);
+      expect(api.recent).toHaveBeenCalledTimes(1);
+      expect(failureToasts()).toEqual([]);
     });
 
     it('says why an undo was refused, and reads the list again', async () => {

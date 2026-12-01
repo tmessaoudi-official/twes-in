@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { TestBed } from '@angular/core/testing';
+import { SessionLeft } from '../shared/session/session-left';
 import { WatchApi } from './watch-api';
 import { WatchFacade } from './watch-facade';
 import { SessionData } from '../shared/session/session-data';
@@ -118,5 +119,13 @@ describe('WatchFacade', () => {
       document.dispatchEvent(new Event('visibilitychange'));
       expect(api.summary).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('keeps the page shown when its answer is dropped because the session moved', async () => {
+    api.rows.mockResolvedValueOnce({ rows: [], total: 7 });
+    await facade.loadRows('k1', 'a', 0, 25);
+    api.rows.mockRejectedValueOnce(new SessionLeft('/api/companies/k1/watch/a'));
+    await facade.loadRows('k1', 'a', 0, 25);
+    expect(facade.rows()).toEqual({ status: 'ready', page: { rows: [], total: 7 } });
   });
 });

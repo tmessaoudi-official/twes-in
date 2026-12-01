@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Feedback } from '../feedback/feedback';
 import { provideQuietFeedback, type RecordedFeedback } from '../testing/feedback';
 import { type Scan, ScanBus, type ScanHandler } from './scan-bus';
+import { SessionLeft } from '../session/session-left';
 
 @Component({ selector: 'app-scanning-screen', template: '' })
 class ScanningScreen {
@@ -141,5 +142,16 @@ describe('ScanBus', () => {
 
     expect(bus.log()).toHaveLength(20);
     expect(bus.log()[0].code).toBe('CODE24');
+  });
+
+  it('neither says nor logs a scan whose answer was dropped because the session moved', async () => {
+    ScanningScreen.handler = () => Promise.reject(new SessionLeft('/api/companies/c1/x'));
+    TestBed.createComponent(ScanningScreen);
+
+    const outcome = await bus.receive('ABCD', 'wedge');
+
+    expect(outcome.kind).toBe('refused');
+    expect(feedback.said).toEqual([]);
+    expect(bus.log()).toEqual([]);
   });
 });

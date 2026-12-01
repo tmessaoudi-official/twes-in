@@ -7,6 +7,7 @@ import { Feedback } from '../shared/feedback/feedback';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { CompanyApi, CompanyRefused } from './company-api';
 import type { CompanyError, CompanyOption } from './company-types';
+import { sessionLeft } from '../shared/errors/said-already';
 import { sessionSignal } from '../shared/session/session-data';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 
@@ -56,6 +57,8 @@ export class CompanyFacade {
       this.readAgainWhenAGrantEnds(companies);
       return companies;
     } catch (error) {
+      // An answer for a session that moved is not this one's: what is shown stays, and nothing is said.
+      if (sessionLeft(error)) return this.companiesSignal();
       this.companiesSignal.set([]);
       this.errorSignal.set(error instanceof CompanyRefused ? error.code : 'network');
       return [];
@@ -100,6 +103,7 @@ export class CompanyFacade {
     try {
       await this.api.pinAtSignIn(companyId);
     } catch (error) {
+      if (sessionLeft(error)) return false;
       this.errorSignal.set(error instanceof CompanyRefused ? error.code : 'network');
       return false;
     }
@@ -125,6 +129,7 @@ export class CompanyFacade {
       await this.auth.load();
       return true;
     } catch (error) {
+      if (sessionLeft(error)) return false;
       // Said here, for every caller: the menu closes and the bar still names the company the session stayed in. The
       // list is read again, so a company suspended or a membership removed since it was read is no longer offered;
       // what stays in error is the switch, not that read.
@@ -150,7 +155,8 @@ export class CompanyFacade {
       await this.api.leave();
       await this.auth.load();
       return true;
-    } catch {
+    } catch (error) {
+      if (sessionLeft(error)) return false;
       this.feedback.failure('company.switch_failed');
       return false;
     } finally {

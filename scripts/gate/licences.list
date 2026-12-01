@@ -60,6 +60,7 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/list-
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/read-retry.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/flow-outcomes-forgotten.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/session-forgotten.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/session-answers.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/signed-out-exits.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/signed-out-follows.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/refusals-said.test.sh
@@ -185,6 +186,7 @@ gate parallel bash scripts/gates/list-retry.sh
 gate parallel bash scripts/gates/read-retry.sh
 gate parallel bash scripts/gates/flow-outcomes-forgotten.sh
 gate parallel bash scripts/gates/session-forgotten.sh
+gate parallel bash scripts/gates/session-answers.sh
 gate parallel bash scripts/gates/signed-out-exits.sh
 gate parallel bash scripts/gates/signed-out-follows.sh
 gate parallel bash scripts/gates/refusals-said.sh

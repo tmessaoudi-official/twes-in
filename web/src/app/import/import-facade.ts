@@ -19,6 +19,7 @@ import type {
   ImportUndone,
   TextEncoding,
 } from './import-types';
+import { saidAlready, sessionLeft } from '../shared/errors/said-already';
 import { sessionSignal } from '../shared/session/session-data';
 import { refusalKey, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
@@ -177,13 +178,17 @@ export class ImportFacade {
         await this.loadRecent(companyId);
         return true;
       } catch (error) {
-        // `import_final` names the time to undo, the operator's.
-        const said = refusalKey('import.errors', codeOf(error));
-        this.feedback.failure(said.key, {
-          duration: this.durations.recordsUndoable(),
-          ...(error instanceof ImportRefused ? error.params : {}),
-          ...said.params,
-        });
+        // An answer for a session that moved is not this one's; one an interceptor said is not said again.
+        if (sessionLeft(error)) return false;
+        if (!saidAlready(error)) {
+          // `import_final` names the time to undo, the operator's.
+          const said = refusalKey('import.errors', codeOf(error));
+          this.feedback.failure(said.key, {
+            duration: this.durations.recordsUndoable(),
+            ...(error instanceof ImportRefused ? error.params : {}),
+            ...said.params,
+          });
+        }
         await this.loadRecent(companyId);
         return false;
       }

@@ -9,6 +9,8 @@ import { failureToasts, provideQuietFeedback } from '../shared/testing/feedback'
 import { CompanyApi, CompanyRefused } from './company-api';
 import { CompanyFacade } from './company-facade';
 import type { CompanyOption } from './company-types';
+import { refusedFor } from '../shared/errors/said-already';
+import { SessionLeft } from '../shared/session/session-left';
 
 const acme: CompanyOption = {
   id: 'c1',
@@ -269,5 +271,26 @@ describe('CompanyFacade', () => {
 
     expect(facade.error()).toBe('forbidden');
     expect(facade.companies()).toEqual([acme, globex]);
+  });
+
+  it('keeps what it shows when an answer is dropped because the session moved, saying nothing', async () => {
+    const left = () =>
+      refusedFor(new SessionLeft('/api/me/companies'), new CompanyRefused('network'));
+    api.companies.mockResolvedValue([acme, globex]);
+    await facade.load();
+    api.companies.mockRejectedValue(left());
+    api.pinAtSignIn.mockRejectedValue(left());
+    api.switchTo.mockRejectedValue(left());
+    api.leave.mockRejectedValue(left());
+
+    await facade.load();
+    expect(await facade.pinAtSignIn('c2')).toBe(false);
+    expect(await facade.switchTo('c2')).toBe(false);
+    expect(await facade.leave()).toBe(false);
+
+    expect(facade.companies()).toEqual([acme, globex]);
+    expect(facade.error()).toBeNull();
+    expect(failureToasts()).toEqual([]);
+    expect(facade.switching()).toBe(false);
   });
 });

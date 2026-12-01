@@ -4,12 +4,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, ErrorHandler, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BuildInfo } from '../build/build-info';
+import { SessionLeft } from '../session/session-left';
 import { WEB_PARAMETERS_UNTIL_TOLD, WebParameters } from '../build/web-parameters';
 import {
   MAX_REPORTS_PER_PAGE,
   REPORT_CLIENT_ERROR,
   ReportingErrorHandler,
 } from './reporting-error-handler';
+import { refusedFor } from './said-already';
 
 // An error in the browser reaches the error tracker through the API (docs/START.md § 15), a few per page at most.
 describe('ReportingErrorHandler', () => {
@@ -98,6 +100,13 @@ describe('ReportingErrorHandler', () => {
 
   it('leaves an answer from the API to the API, which already knows it', async () => {
     handler.handleError(new HttpErrorResponse({ status: 500, url: '/api/invoices' }));
+    await settle();
+
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it('reports no answer dropped because the session moved, which is no fault', async () => {
+    handler.handleError(refusedFor(new SessionLeft('/api/companies/x/a'), new Error('network')));
     await settle();
 
     expect(report).not.toHaveBeenCalled();

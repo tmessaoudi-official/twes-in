@@ -2,6 +2,7 @@
 
 import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
+import { SessionLeft } from '../shared/session/session-left';
 import { NotificationsApi } from './notifications-api';
 import { NotificationsFacade } from './notifications-facade';
 import type { InboxEntry, InboxPage } from './notifications-types';
@@ -212,6 +213,16 @@ describe('NotificationsFacade', () => {
 
     expect(api.markAllRead).toHaveBeenCalledOnce();
     expect(facade.unread()).toBe(0);
+  });
+  it('says nothing of an answer dropped because the session moved, a read or a mark', async () => {
+    api.list.mockRejectedValueOnce(new SessionLeft('/api/me/notifications'));
+    await facade.refresh();
+    expect(facade.error()).toBe(false);
+
+    api.markRead.mockRejectedValueOnce(new SessionLeft('/api/me/notifications/n1'));
+    await facade.markRead('n1');
+    expect(facade.markFailed()).toBe(false);
+    expect(api.list).toHaveBeenCalledTimes(1);
   });
 });
 

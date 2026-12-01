@@ -8,6 +8,8 @@ import { refusedFor } from '../errors/said-already';
 import type { FieldRefusal } from '../form/field-refusals';
 import { SUBMISSION_IN_PROGRESS, SUBMISSION_UNANSWERED } from '../submissions/submission-keys';
 import { demoAnswer, submissionAnswer } from '../testing/said-answers';
+import { SessionData } from '../session/session-data';
+import { SessionLeft } from '../session/session-left';
 import { QuietReads } from './quiet-reads';
 import { LatestRequest, requestState, type RequestState } from './request-state';
 
@@ -45,6 +47,53 @@ describe('requestState', () => {
     TestBed.resetTestingModule();
     quiet = TestBed.inject(QuietReads);
     state = TestBed.runInInjectionContext(() => requestState(codeOf));
+  });
+
+  it("forgets what a read or a save was refused for once the session leaves the company, as the facade's values are", async () => {
+    const session = TestBed.inject(SessionData);
+    session.heard({ user: { id: 'ann' }, company: { id: 'x' } });
+    await state.write(() => Promise.reject(new Refused('held')));
+    expect(state.error()).toBe('network');
+
+    session.heard({ user: { id: 'ann' }, company: { id: 'y' } });
+
+    expect(state.error()).toBeNull();
+    expect(state.readFailed()).toBe(false);
+  });
+
+  it('says nothing of an answer dropped because the session moved, a read or a save', async () => {
+    expect(await state.read(() => Promise.reject(new SessionLeft('/api/companies/x/a')))).toBe(
+      false,
+    );
+    expect(state.error()).toBeNull();
+    expect(state.readFailed()).toBe(false);
+    expect(
+      await state.write(() =>
+        Promise.reject(refusedFor(new SessionLeft('/x'), new Refused('held'))),
+      ),
+    ).toBe(false);
+    expect(state.error()).toBeNull();
+  });
+
+  it("runs no facade's failure for an answer dropped because the session moved, which would write into what was forgotten", async () => {
+    const failed = vi.fn();
+    await state.read(() => Promise.reject(new SessionLeft('/api/companies/x/a')), { failed });
+    await state.write(
+      () => Promise.reject(refusedFor(new SessionLeft('/x'), new Refused('held'))),
+      {
+        failed,
+      },
+    );
+    expect(failed).not.toHaveBeenCalled();
+    await state.read(() => Promise.reject(new Refused('not_found')), { failed });
+    expect(failed).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the error as it is for a dropped answer a facade says itself, which is the session's next company's", async () => {
+    await state.read(() => Promise.reject(new Refused('not_found')));
+    state.fail(new SessionLeft('/api/companies/x/a'));
+    state.refuse(refusedFor(new SessionLeft('/x'), new Refused('held')));
+    expect(state.error()).toBe('not_found');
   });
 
   it('marks a read busy while it runs, and says whether it was answered', async () => {

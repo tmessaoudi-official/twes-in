@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, Observable } from 'rxjs';
 import type {
@@ -36,6 +36,7 @@ import type {
 } from './auth-types';
 import { LOGIN_ERRORS } from './auth-types';
 import { refusedFor } from '../shared/errors/said-already';
+import { SESSION_ITSELF } from '../shared/session/session-answers-interceptor';
 import { refusalsIn } from '../shared/form/field-refusals';
 import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
@@ -70,7 +71,9 @@ export class AuthApi {
 
   /** Who the session belongs to; rejects with AuthRefused("authentication_required") when nobody. */
   async me(): Promise<SignedInState> {
-    return toState(await send(this.http.get<Me>('/api/auth/me')));
+    // The session itself: never dropped for the session having moved, as its failure signs the person out.
+    const context = new HttpContext().set(SESSION_ITSELF, true);
+    return toState(await send(this.http.get<Me>('/api/auth/me', { context })));
   }
 
   /** Signs in, or answers "second_factor" when the password was right and a code is still owed. */

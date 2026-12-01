@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { isDemoRefused } from '../demo/demo-refused-interceptor';
+import { SessionLeft } from '../session/session-left';
 import { submissionProblemOf } from '../submissions/submission-interceptor';
 import { isBusy } from './busy-interceptor';
 import { isNumberingRefused } from './numbering-refused-interceptor';
@@ -24,7 +25,8 @@ export function refusedFor<R extends Error>(answer: unknown, refusal: R): R {
 
 /**
  * Whether an interceptor has already said this failure in words, wherever it was asked from: the demo's refusal, a
- * write still being made or made with its answer lost, and a full disk. A screen then shows no error of its own, which would say it a
+ * write still being made or made with its answer lost, a full disk, and an answer dropped because the session moved
+ * while it was on its way (`SessionLeft`, said by nobody). A screen then shows no error of its own, which would say it a
  * second time or, worse, say something else (a 409 read as « someone changed this »). Read through the answers a
  * refusal was built from.
  */
@@ -35,8 +37,14 @@ export function saidAlready(error: unknown): boolean {
       submissionProblemOf(seen) !== null ||
       isBusy(seen) ||
       isNumberingRefused(seen) ||
-      isStorageFull(seen),
+      isStorageFull(seen) ||
+      seen instanceof SessionLeft,
   );
+}
+
+/** Whether this failure is an answer dropped because the session moved while it was on its way (`SessionLeft`). */
+export function sessionLeft(error: unknown): boolean {
+  return answersUnder(error).some((seen) => seen instanceof SessionLeft);
 }
 
 /**

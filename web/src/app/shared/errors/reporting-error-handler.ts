@@ -3,6 +3,7 @@
 import { DOCUMENT, ErrorHandler, inject, Injectable, InjectionToken } from '@angular/core';
 import { BuildInfo } from '../build/build-info';
 import { WEB_PARAMETERS_UNTIL_TOLD, WebParameters } from '../build/web-parameters';
+import { sessionLeft } from './said-already';
 
 /** What the API is told of an error in the browser: what broke, where and in which build. */
 export interface ClientErrorReport {
@@ -39,7 +40,8 @@ export const REPORT_CLIENT_ERROR = new InjectionToken<(report: ClientErrorReport
 
 /**
  * Angular's own handler, which writes the error to the console, plus a report to the API (docs/START.md § 15), which
- * carries it on to the error tracker scrubbed. An answer from the API is left out: the API logged it already.
+ * carries it on to the error tracker scrubbed. An answer from the API is left out: the API logged it already; so is an
+ * answer dropped because the session moved while it was on its way, which is no fault.
  */
 @Injectable()
 export class ReportingErrorHandler extends ErrorHandler {
@@ -51,7 +53,12 @@ export class ReportingErrorHandler extends ErrorHandler {
 
   override handleError(error: unknown): void {
     super.handleError(error);
-    if (isApiAnswer(error) || this.sent >= this.parameters.errorReportsPerPage()) return;
+    if (
+      isApiAnswer(error) ||
+      sessionLeft(error) ||
+      this.sent >= this.parameters.errorReportsPerPage()
+    )
+      return;
     this.sent++;
     // A report that cannot be sent is let go: raising it would only be one more error to report.
     this.report({

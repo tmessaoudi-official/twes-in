@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { inject, Injectable } from '@angular/core';
+import { sessionLeft } from '../shared/errors/said-already';
 import { sessionSignal } from '../shared/session/session-data';
 import { DataErasureApi, ErasureRefused, type Erasure } from './data-erasure-api';
 
@@ -22,6 +23,7 @@ export class PendingErasure {
     try {
       this.erasureSignal.set(await this.api.pending(companyId));
     } catch (error) {
+      if (sessionLeft(error)) return;
       if (
         !(error instanceof ErasureRefused) ||
         (error.code !== 'network' && typeof error.code === 'string')
@@ -49,6 +51,7 @@ export class PendingErasure {
       const undone = await this.api.undo(companyId, erasure.id);
       this.erasureSignal.set(null);
       return undone;
+      // session-left: only the API's own erasure_final takes the banner down, which a dropped answer never carries.
     } catch (error) {
       if (error instanceof ErasureRefused && error.code === 'erasure_final') {
         this.erasureSignal.set(null);

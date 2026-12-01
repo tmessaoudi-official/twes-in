@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { DOCUMENT } from '@angular/common';
+import { sessionLeft } from '../shared/errors/said-already';
 import { inject, Injectable } from '@angular/core';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import {
@@ -53,8 +54,9 @@ export class NotificationsFacade {
       this.unreadSignal.set(page.unread);
       this.errorSignal.set(false);
       this.markFailedSignal.set(false);
-    } catch {
-      this.errorSignal.set(true);
+    } catch (error) {
+      // An answer for a session that moved is not this one's: what is shown stays, and nothing is said.
+      if (!sessionLeft(error)) this.errorSignal.set(true);
     }
     // Secondary to the bell: when only this request fails, the switcher keeps the counts it last had and the bell is
     // not marked in error, since the list it draws did load.
@@ -105,8 +107,8 @@ export class NotificationsFacade {
   private async guarded(call: () => Promise<void>): Promise<void> {
     try {
       await call();
-    } catch {
-      this.markFailedSignal.set(true);
+    } catch (error) {
+      if (!sessionLeft(error)) this.markFailedSignal.set(true);
       return;
     }
     this.markFailedSignal.set(false);

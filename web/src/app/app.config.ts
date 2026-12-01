@@ -41,6 +41,7 @@ import { supportReadOnlyInterceptor } from './shared/support/support-read-only-i
 import { demoRefusedInterceptor } from './shared/demo/demo-refused-interceptor';
 import { spentBudgetInterceptor } from './shared/errors/spent-budget-interceptor';
 import { csrfInterceptor } from './auth/csrf-interceptor';
+import { sessionAnswersInterceptor } from './shared/session/session-answers-interceptor';
 import { busyInterceptor } from './shared/errors/busy-interceptor';
 import { storageFullInterceptor } from './shared/errors/storage-full-interceptor';
 import { numberingRefusedInterceptor } from './shared/errors/numbering-refused-interceptor';
@@ -71,6 +72,8 @@ export const appConfig: ApplicationConfig = {
     // The API uses Symfony stateless CSRF (header only), not the cookie Angular built-in XSRF support echoes.
     provideHttpClient(
       withInterceptors([
+        // First, so it judges the answer the rest settled on: one arriving for a session that moved is dropped.
+        sessionAnswersInterceptor,
         csrfInterceptor,
         busyInterceptor,
         storageFullInterceptor,

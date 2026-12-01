@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { TestBed } from '@angular/core/testing';
+import { SessionLeft } from '../shared/session/session-left';
 import { FORM_REFUSAL_TEXTS } from '../shared/form/form-refusal-texts';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { ReportsApi } from './reports-api';
@@ -96,5 +97,16 @@ describe('ReportsFacade', () => {
     await facade.loadReport('k1', 'takings', QUERY);
     facade.forgetReport();
     expect(facade.report()).toEqual({ status: 'loading' });
+  });
+
+  it('keeps what it shows when an answer is dropped because the session moved', async () => {
+    catalogue.mockRejectedValueOnce(new SessionLeft('/api/companies/k1/reports'));
+    await facade.loadCatalogue('k1');
+    expect(facade.catalogueFailed()).toBe(false);
+
+    const before = facade.report();
+    report.mockRejectedValueOnce(new SessionLeft('/api/companies/k1/reports/takings'));
+    await facade.loadReport('k1', 'takings', QUERY);
+    expect(facade.report()).toBe(before);
   });
 });

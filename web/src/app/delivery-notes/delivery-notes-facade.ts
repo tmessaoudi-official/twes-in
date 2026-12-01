@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { type FormAnswer, LatestRequest, requestState } from '../shared/feedback/request-state';
+import { sessionLeft } from '../shared/errors/said-already';
 import { inject, Injectable } from '@angular/core';
 import { DeliveryNotesApi, DeliveryNotesRefused } from './delivery-notes-api';
 import type { PickAsked } from '../shared/form/pick-api';
@@ -386,6 +387,8 @@ export class DeliveryNotesFacade {
 
   /** A failure outside a marked request, said with its own refusals. */
   private fail(error: unknown): void {
+    // An answer for a session that moved is not this one's: the refusals shown stay, as the error does.
+    if (sessionLeft(error)) return;
     this.state.fail(error);
     this.keepRefusalsOf(error);
   }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { inject, Injectable } from '@angular/core';
+import { sessionLeft } from '../shared/errors/said-already';
 import { CustomersApi, CustomersRefused } from './customers-api';
 import type { CustomerAccount, CustomersError } from './customers-types';
 import { sessionSignal } from '../shared/session/session-data';
@@ -25,7 +26,8 @@ export class CustomerAccountFacade {
       const account = await this.api.account(companyId, customerId);
       if (request === this.request) this.accountSignal.set(account);
     } catch (error) {
-      if (request !== this.request) return;
+      // An answer for a session that moved is not this one's, as an earlier customer's is not.
+      if (request !== this.request || sessionLeft(error)) return;
       this.accountSignal.set(null);
       this.errorSignal.set(error instanceof CustomersRefused ? error.code : 'network');
     }

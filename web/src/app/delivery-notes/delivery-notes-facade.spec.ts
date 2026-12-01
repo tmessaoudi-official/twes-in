@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { TestBed } from '@angular/core/testing';
+import { SessionLeft } from '../shared/session/session-left';
+import { refusedFor } from '../shared/errors/said-already';
 import { DeliveryNotesApi, DeliveryNotesRefused } from './delivery-notes-api';
 import { DeliveryNotesFacade } from './delivery-notes-facade';
 import type {
@@ -240,6 +242,22 @@ describe('DeliveryNotesFacade', () => {
     api.invoice.mockRejectedValue(new DeliveryNotesRefused('conflict'));
     expect(await facade.invoice('c1', 'n1')).toBeNull();
     expect(facade.error()).toBe('conflict');
+  });
+
+  it('keeps the refusals shown for an answer dropped because the session moved', async () => {
+    const lines = [{ field: 'lines[0].quantity', reason: 'invalid_quantity', params: {} }];
+    api.revise.mockRejectedValueOnce(new DeliveryNotesRefused('invalid', lines));
+    await facade.revise('c1', 'n1', input, 1);
+
+    api.left.mockRejectedValueOnce(
+      refusedFor(
+        new SessionLeft('/api/companies/c1/delivery-notes/n1/left'),
+        new DeliveryNotesRefused('network'),
+      ),
+    );
+    expect(await facade.left('c1', 'n1')).toBeNull();
+    // The error was cleared as the request began, as every request clears it; the refusals stay.
+    expect([facade.error(), facade.refusals()]).toEqual([null, lines]);
   });
 
   it('keeps with every error the refusals that came with it, never those of an earlier step', async () => {

@@ -28,6 +28,11 @@ export class SessionData {
   private person: string | null = null;
   private company: string | null = null;
 
+  /** Who is signed in and the company the session works in, as last heard; both null once nobody is. */
+  now(): { readonly person: string | null; readonly company: string | null } {
+    return { person: this.person, company: this.company };
+  }
+
   /** Puts `forget` among what is forgotten, until whatever kept it is destroyed. */
   keep(forget: () => void, reach: SessionReach, destroyRef: DestroyRef): void {
     this.forgets.set(forget, reach);

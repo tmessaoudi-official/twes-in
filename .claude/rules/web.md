@@ -62,6 +62,7 @@ the end of § Lessons here.
   - `read-retry.sh` (a page that could not read something says so through the one shared line, `<app-read-failed>`, `shared/feedback/read-failed.ts`, which binds `(retry)` on its tag to a method reading as on opening and offers « Réessayer » only after a read failed, `[retryable]="readFailed()"` where a refused save sets the same error; no page draws its own `'feedback.retry'` button but the shared line, DataList, the activity bar and a home panel (`feedback.retry_panel`); a line offering no retry says `<!-- read-retry: <why> -->`; a floor of 44, today's count)
   - `flow-outcomes-forgotten.sh` (a root facade keeping a flow's outcome, « link sent », « signup finished », offers `forget()`, and every page injecting it calls it on entry, so a page opened again starts on its form)
   - `session-forgotten.sh` (every value a root facade keeps is a `sessionSignal`, `shared/session/session-data.ts`, which `SessionData` puts back when the session ends, or leaves its company for the `company` reach, as `AuthFacade` tells it; a plain `signal(` there says `session-kept: <why>`)
+  - `session-answers.sh` (an answer for a session that moved is said nowhere: in a file keeping `sessionSignal` values, every catch block that writes (`.set(`, `.update(`) or speaks (`feedback.`) reads `sessionLeft(` or `saidAlready(`, `shared/errors/said-already.ts`, or says `session-left: <why>` on its line or the one above; a write through a private method is not seen; a floor of 50 blocks)
   - `signed-out-exits.sh` (every page drawing `<app-signed-out-layout` offers its way out under the card, `twesAuthAfter`, or names the one its card draws with `way-out: <where>`: outside the shell there is no menu to leave by)
   - `signed-out-follows.sh` (every such page reading the session, `me()`, `company()`, `companyClosed()`, asks again on focus through `leaveOnceOpen`, or says why with `session-followed: <why>`: outside the shell no live change arrives)
   - `refusals-said.sh` (a matInput carrying `required`, `min`, `max` or `pattern`, or a button disabled on a wrong value, says the refusal beside it: a `<mat-error>` in the field, shown once left or on a save that `shared/form/reveal-invalid.ts` turns into every error shown and the first wrong field focused, a line of its own just after it, or `refusal-said: <where>`; never a greyed-out button alone, never a value put back within its limit unsaid; a field the screen refuses without a form control is marked as a form's is, `[appRefused]` on its input and a `<mat-error>`, `shared/form/refused-field.ts`, never `aria-invalid` set by hand or a hint in red)
@@ -250,8 +251,10 @@ the end of § Lessons here.
 - A timer armed from a moment the server sent, read against `Date.now()`, fires early or late by the browser's clock
   skew, and loops when the moment reads as past: the API says seconds from itself (`readAgainIn`) and the browser counts
   its own moment from the answer (`WatchFacade.arm`). Two members left: `company-facade.ts` `readAgainWhenAGrantEnds`,
-  `shared/time/deadline-clock.ts`. A facade's late answer for a company the session left is dropped by a count its
-  forget moves on (`WatchFacade.load`); the other `sessionSignal` facades are not yet (2026-11-06).
+  `shared/time/deadline-clock.ts`. An answer arriving once the person or the company changed is dropped as `SessionLeft`
+  by `sessionAnswersInterceptor` (`shared/session/`, first in `app.config.ts`); RequestState drops it unsaid, and a
+  facade's own catch block that writes or speaks reads `sessionLeft(error)` first (`session-answers.sh`). A request that
+  makes or reads the session itself carries `SESSION_ITSELF`, or a switch would drop its own answer (S1, 2026-11-30).
 - A step that swaps one form for another, or a refusal that empties a field, leaves the cursor on the button pressed,
   which the wait disables, so what is typed next is lost (the sign-in's code step, 2026-11-06). Focus the field typed
   next after the render (`afterNextRender`), a signed-out page's first field with `appTypedFirst` (`shared/a11y/typed-first.ts`;
