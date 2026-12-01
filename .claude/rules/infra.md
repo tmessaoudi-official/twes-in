@@ -143,3 +143,7 @@ the end of § Lessons here.
   `composer install`), where a fixed image uid (the live web's 1000) also cannot write a cloud tree, root's, nor read its
   0600 CA. Both live in `compose.live-extra-ca.yaml`, held by `build-extra-ca.sh`; `npm ci` runs only on a lock change, so
   prove it on an empty `web-node-modules` volume (2026-11-27).
+- Probe a service's stop with `docker stop` on a throwaway container at each moment it can be in (starting, serving, mid-job):
+  a start script as PID 1 hears no TERM (glitchtip while migrating: killed at 10 s), and supercronic on TERM waits for its
+  job and passes nothing on, so `twes-backup run` stops its steps itself (`stop_steps`); a stop during its start-up was
+  lost until it trapped TERM before the init. `make tools` has no procps: walk `/proc` (2026-12-01, S1.8c).

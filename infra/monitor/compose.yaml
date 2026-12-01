@@ -76,6 +76,9 @@ services:
     # The web server and the worker in one process, with no Valkey: the database is the cache and the queue, which is
     # enough for one instance's errors.
     command: ./bin/start.sh
+    # Its start script, as PID 1, hears no stop while it migrates: killed after ten seconds. Under an init it stops at
+    # once, and the next start takes the migrations up again.
+    init: true
     environment:
       DATABASE_URL: "postgres://glitchtip:${GLITCHTIP_DB_PASSWORD:?set GLITCHTIP_DB_PASSWORD}@glitchtip-db:5432/glitchtip"
       SECRET_KEY: "${GLITCHTIP_SECRET_KEY:?set GLITCHTIP_SECRET_KEY}"

@@ -232,6 +232,14 @@ check_down() {
 # a failure is reported with the status it exited on.
 heartbeat() { # endpoint step [status, when the trap ran something after the step]
   local status=${3:-$?} endpoint=$1 success=true reason=''
+  # Stopped with the service (run's stop_steps): written down as stopped, which due runs again and twes tick reads as no
+  # failure, as a shop's computer switched off mid-copy is no failure. The monitor is not told: its heartbeat missing
+  # past its interval still alerts when no later run succeeds.
+  if [[ -n "${stopped_with_service:-}" ]]; then
+    put "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ) stopped with the service" || say "the outcome of $2 could not be written under $OUTCOME_DIRECTORY"
+    say "$2 stopped with the service: it runs again when due"
+    exit "$status"
+  fi
   ((status == 0)) || { success=false; reason="$2 exited $status"; }
   # The step's own status is what it exits with: an outcome that cannot be written is said, and due runs the step again.
   if if ((status == 0)); then
@@ -265,7 +273,7 @@ since() {
 due() {
   # The off-site copy's period: what a lost computer loses (docs/START.md § 16). Fifty minutes, since the schedule runs
   # every half hour and an hour's period read a second early would wait the next half hour.
-  local failed=0 day=$((20 * 3600)) week=$((7 * 86400)) month=$((30 * 86400)) every=${OFFSITE_EVERY:-3000} keeper
+  local failed=0 day=$((20 * 3600)) week=$((7 * 86400)) month=$((30 * 86400)) every=${OFFSITE_EVERY:-3000} keeper stopping=''
   [[ "$every" =~ ^[0-9]+$ ]] || { say "OFFSITE_EVERY=$every: a number of seconds"; return 1; }
   # That the schedule is alive, whatever ran: a shop's twes tick alerts when this goes quiet while the application runs.
   # While a step runs (the first off-site copy may take hours) it says so every five minutes, naming the step; each step
@@ -298,13 +306,19 @@ due() {
   kill "$keeper"
   wait "$keeper" || true # the keeper ends on the signal just sent; its status says only that
   put due "$(date +%s) ran"
+  [[ -z "$stopping" ]] || { say "due: stopped with the service, the rest left for its next run"; return 130; }
   ((failed == 0)) || { say "due: a step failed, written down under $OUTCOME_DIRECTORY"; return 1; }
 }
 
-# One step of the schedule in its own process, named for the keeper.
+# One step of the schedule in its own process, named for the keeper. A step stopped with the service (130) ends the run:
+# a step started after it would only be stopped in turn, or outlive the service's grace and be killed.
 due_step() {
+  [[ -z "$stopping" ]] || return 130
   put due.step "$1"
-  bash "${BASH_SOURCE[0]}" "$1"
+  local status=0
+  bash "${BASH_SOURCE[0]}" "$1" || status=$?
+  ((status != 130)) || stopping=1
+  return "$status"
 }
 
 # How long a step may take, waiting for the lock included: what a shop's machine needs on a slow disk, with room. The
@@ -335,6 +349,33 @@ bounded() {
 
 hold() { exec 9> "$BACKUP_LOCK"; flock 9; }
 
+# The service's stop. supercronic, on TERM, starts nothing more and waits for the step it runs, passing the signal on to
+# none, so the step ran on until Docker killed it after its grace: its outcome never written, the monitor never told,
+# its tools' locks left. Here the schedule is sent TERM and each bounded step below this process SIGINT, through its
+# timeout, which passes it on to the step and the step's tools: SIGINT is the stop's own, which a step tells from its time
+# limit's TERM. Read from /proc, as not every image this runs in has procps.
+stop_steps() { # the schedule's pid
+  local file pid name parent key value
+  local -A parent_of=()
+  local -a timeouts=()
+  kill -TERM "$1" || say "the schedule had ended before the stop"
+  for file in /proc/[0-9]*/status; do
+    pid=${file#/proc/} name='' parent=''
+    pid=${pid%/status}
+    # A process ending between the listing and the read has nothing to stop.
+    { while read -r key value; do
+        case "$key" in Name:) name=$value ;; PPid:) parent=$value; break ;; esac
+      done < "$file"; } || continue
+    parent_of[$pid]=$parent
+    [[ "$name" != timeout ]] || timeouts+=("$pid")
+  done
+  for pid in "${timeouts[@]}"; do
+    parent=${parent_of[$pid]}
+    while [[ -n "$parent" && "$parent" != 0 && "$parent" != "$$" ]]; do parent=${parent_of[$parent]:-}; done
+    [[ "$parent" != "$$" ]] || kill -INT "$pid" || say "a step had ended before the stop"
+  done
+}
+
 main() {
   case "${1:-}" in
     run)
@@ -344,16 +385,35 @@ main() {
         due) schedule=/etc/twes-backup/crontab.due ;;
         *) echo "BACKUP_SCHEDULE=$BACKUP_SCHEDULE: nightly or due, nothing else" >&2; exit 1 ;;
       esac
+      local scheduler heard=0 seen=-1 ended=0
+      # A stop while the service starts lets the preparation finish, as a repository cut short half made would read as
+      # unreadable from then on, and then starts no schedule.
+      trap 'heard=$((heard + 1))' TERM INT
       # Under the steps' lock, as a step started while the service starts (a drill's, an update's) would otherwise find
       # restic's repository locked by this one; in a subshell, so the schedule does not inherit the lock held.
       (hold; init)
-      exec supercronic -passthrough-logs "$schedule" ;;
+      ((heard == 0)) || { say "stopped while starting: the schedule not started"; exit 0; }
+      # Not exec'd, so that a stop reaches the steps (stop_steps). A signal ends a wait at once while the schedule still
+      # waits for the steps just stopped: the wait is taken again until one returns with no signal heard during it.
+      supercronic -passthrough-logs "$schedule" &
+      scheduler=$!
+      trap 'heard=$((heard + 1)); stop_steps "$scheduler"' TERM INT
+      while ((seen != heard)); do
+        seen=$heard ended=0
+        wait "$scheduler" || ended=$?
+      done
+      exit "$ended" ;;
     init) hold; init ;;
     # Every step bounded, the lock's wait included; once bounded, the step itself, which a stop sent at its limit ends as
     # a failure: left to bash, the exit trap would read the status 0 and write the step down, and tell the monitor, as
     # done, and the schedule would not run it again for a day.
     full|diff|copy|verify|restore-check|offsite|before-update)
-      if [[ -n "${TWES_BACKUP_BOUNDED:-}" ]]; then trap 'exit 143' TERM; else bounded "$1"; fi ;;&
+      # The service's stop (SIGINT, stop_steps) ends it as stopped, not failed. Once ending, a second signal is ignored:
+      # it would cut the exit trap short, its outcome half written.
+      if [[ -n "${TWES_BACKUP_BOUNDED:-}" ]]; then
+        trap 'trap "" INT TERM; exit 143' TERM
+        trap 'trap "" INT TERM; stopped_with_service=1; exit 130' INT
+      else bounded "$1"; fi ;;&
     # Each name is the step's line on the public status page (infra/monitor/gatus.yaml), unaccented: Gatus takes no
     # heartbeat for a name with an accent.
     full|diff) hold; trap "heartbeat Base $1" EXIT; base_backup "$1" ;;
