@@ -736,7 +736,8 @@ on (§ 16). Without a destination the layer archives nowhere, so every command b
   encrypted, into the same bucket under its own prefix, in one snapshot holding every file the dump names (a file
   removed between the dump and the files has both taken again). Whatever is older than 14 days is removed by each tool. Once a
   week both read their repository back whole. Its schedule is `infra/postgres/backup/crontab`; every step is
-  `twes-backup <step>` (`run`, `init`, `full`, `diff`, `copy`, `verify`, and a shop's monthly `restore-check`, § 16), which runs by hand the same way:
+  `twes-backup <step>` (`run`, `init`, `full`, `diff`, `copy`, `verify`, and a shop's monthly `restore-check`, § 16; `due`
+  runs those past their period, `late` names them), which runs by hand the same way:
   `docker compose exec backup twes-backup full`.
 - A deployment storing files in a bucket (`FILES_STORAGE=s3`) has an empty files volume: its files rest on that
   bucket's own versioning and replication, which its provider configures. `deploy.sh` refuses `FILES_STORAGE=s3` until
@@ -1108,7 +1109,7 @@ warning until Caddy next checked them.
 | `twes policy notify` / `off` | a release out is told to each company's owners in the application, and `ALERT_EMAIL` is mailed at once when it mends a security defect, for `twes update` by hand; or nothing |
 | `twes offsite on` / `off` | the hourly off-site copy of the backups, once the bucket's values are given |
 | `twes tick` | a new address, alerts held back, the deep health (failing, the installation started again once, the developer told only if that did not mend it, never within ten minutes of a start), the backups' outcomes and schedule, the signs of an attack over the hour before (sign-ins refused and accounts locked, from the application's journal; 429s and 5xx at the web tier), each mailed to `ALERT_EMAIL` past its threshold at most once an hour (`ALERT_SIGN_IN_FAILURES` 20, `ALERT_LOCKOUTS` 2, `ALERT_REFUSED` 100, `ALERT_SERVER_ERRORS` 10 an hour by default, each a value the shop's file may set), then the policy |
-| `twes status` | the release, the address, the policy, where the backups are and whether a copy leaves the computer, the health, how often `tick` started it again, and the backups |
+| `twes status` | the release, the address, the policy, where the backups are and whether a copy leaves the computer, the health, how often `tick` started it again, and the backups, a step late past its period included |
 | `twes restore-commands` | what takes the installation back to the backup made before the last update (docs/RUNBOOK.md, « Restore a shop ») |
 | `twes hold on` / `off` | a restore under way: `tick` and `update` act on nothing and `twes start` refuses, the start at boot included, until `twes hold off`; `twes status` shows the hold; the restore commands hold and end it themselves |
 | `twes install` | asks for the shop's facts, and whether the computer stays on at night, and proposes the daily update window from that (02:00-05:00, otherwise the hour after closing, never across midnight) for `twes policy auto`; pins the release key once its fingerprint is confirmed, installs the newest release and makes the operator; on Linux and under `-Engine Wsl`, schedules as well |
@@ -1134,7 +1135,10 @@ time, the wait for another step included (`BACKUP_STEP_LIMIT`, 14,400 s by defau
 as the first off-site copy sends the whole folder): a step past it is stopped and fails, which `twes tick` mails, and
 the schedule tries it again at its next half hour. While a step runs, the schedule says every five minutes that it is
 alive. `twes tick` alerts when the schedule stays silent for an hour and a half of the time the computer is awake: the
-time it slept or was off is never counted, and every check timed from a start waits as long after a waking. Both
+time it slept or was off is never counted, and every check timed from a start waits as long after a waking. It also
+mails a step late past its period (`twes-backup late`) once the time the computer was on while it was late, the schedule
+running it or nothing, passes the step's own limit and an hour: a step stopped at each switching off, or never started,
+which no failure tells (`twes status`, `late:`). Both
 repositories are encrypted under the values' passphrases. An update always backs up first, locally, and keeps that backup's label.
 
 **What a shop can lose.** The database archives its changes into the backups' folder within five minutes

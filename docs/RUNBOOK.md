@@ -241,7 +241,16 @@ Then read which it was:
   repository keeps restic's, which the computer's key cannot remove and « Prune a shop's off-site copy » removes, as it
   does each copy's); it is no failure, sends no
   mail, and a shop's schedule runs it again at its next half hour (a server's, the next night). A step that reads so night after night stops before it
-  ends: leave the computer on through one night, or run it now, `… exec backup twes-backup due`.
+  ends: leave the computer on through one night, or run it now, `… exec backup twes-backup due`. A shop's ticks then
+  mail « Sauvegarde en retard » (below).
+- **« Sauvegarde en retard : <step> ».** The step's last success is older than its period (20 hours for the base backup
+  and the copy, a week for the read-back and a full backup, a month for the restore check, `BACKUP_OFFSITE_EVERY` for
+  the off-site copy), and the time the computer was on while it was late, the schedule running it or nothing, passed
+  its own time limit and an hour: it had a whole try and did not succeed, without failing, so no « Sauvegarde en échec »
+  came. `twes status` lists it, `late: <step>, due for N h` (or `never done`), and its line says why: `stopped with the
+  service`, the computer switched off before it ends each time (leave it on through one night); no line at all, it never
+  started (the logs' `due` lines, and `… exec backup twes-backup late`, which prints what the schedule reads). Once a
+  day per step while it lasts; untried on a shop's computer.
 - **The schedule itself died.** The age keeps growing with nothing running: `… ps backup` (restarting, or exited), then
   `… up -d backup` through `bash scripts/onprem/twes start`, and the logs' last lines for why.
 - **The two clocks disagree.** `date -u` on the computer and `… exec -T backup date -u` minutes apart (Docker Desktop's

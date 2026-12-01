@@ -86,6 +86,10 @@ case "$mode" in
         [[ "${EMPTY_EXIT:-0}" != 0 ]] || echo '{"scope":"installation","mode":"in-place","tables":40,"files":3}'; exit "${EMPTY_EXIT:-0}" ;;
       "run -T --rm --no-deps restore sh -c"*) script=${*: -1}; sh -c "${script//\/backup/$BACKUP_TREE}" ;;
       "exec -T backup twes-backup init") exit "${INIT_EXIT:-0}" ;;
+      # The steps past their period (LATE, `<step> <seconds> <limit>` a line); LATE_EXIT, an image that has no late yet.
+      "exec -T backup twes-backup late")
+        [[ -z "${LATE_EXIT:-}" ]] || { echo "usage: twes-backup run|init|full|diff|copy|verify" >&2; exit "$LATE_EXIT"; }
+        printf '%b' "${LATE:-}" ;;
       "exec -T backup sh -c"*)
         [[ -z "${OUTCOMES_DOWN:-}" ]] || exit 1
         # OUTCOME_DIR: twes's own script run against that folder, on the clock of whatever runs it, as the container does.
@@ -770,6 +774,51 @@ out=$(OUTCOMES_DOWN=1 twes "$d" tick); [[ "$(told)" != *backup_stopped* ]]; chec
 d=$(installed); echo $((NOON - 10800)) > "$d/etc/state/last-tick"
 out=$(ALL_BAD=1 twes "$d" tick); [[ "$(deployed)" != *--again* && "$(told)" != *installation.unhealthy* ]]
 check "  unhealthy as it wakes: left to settle, as after a start" $? 0 "$(deployed)" ""
+
+# A step past its period is late. The time it is late is counted while this computer is awake and the schedule runs that
+# step or none, summed over the ticks, and once it passes the step's own limit and an hour (here 4 h + 1 h) the step had
+# a whole try and did not succeed, stopped at each switching off or never started: told once a day.
+late_ticks() { # the shop, the first tick, the last tick, then the schedule's line and the late lines
+  local k; for ((k = $2; k <= $3; k++)); do out=$(AT=$((NOON + 900 * k)) OUTCOMES="$4" LATE="$5" twes "$1" tick); seen+=$(told); done
+}
+d=$(installed); seen=''
+out=$(OUTCOMES="due-age 6000 ran\n" LATE="copy 90000 14400\n" twes "$d" tick)
+check "a schedule silent and a step late: the schedule told first" $? 0 "$(told)" "installation.backup_stopped step=due"
+late_ticks "$d" 1 20 "due-age 60 ran\n" "copy 90000 14400\n"
+[[ "$seen" != *step=copy* ]]; check "  the step late for five hours awake, its limit and an hour: not told" $? 0 "$seen" ""
+late_ticks "$d" 21 21 "due-age 60 ran\n" "copy 90000 14400\n"
+check "  a quarter hour more: told, beside the schedule's own alert that day" $? 0 "$(told)" "installation.backup_stopped step=copy"
+check "  the developer mailed, naming the step" 0 0 "$(subject)" "Sauvegarde en retard : copy"
+check "  saying how long the computer was on, and what to do" 0 0 "$(mailed)" "5 h"
+check "  and where to read more" 0 0 "$(mailed)" "RUNBOOK"
+seen=''; late_ticks "$d" 22 30 "due-age 60 ran\n" "copy 90000 14400\n"
+[[ "$seen" != *step=copy* ]]; check "  once a day" $? 0 "$seen" ""
+out=$(AT=$((NOON + 86400)) OUTCOMES="due-age 60 ran\n" LATE="copy 176400 14400\n" twes "$d" tick)
+check "  and again the next day while it lasts" $? 0 "$(told)" "installation.backup_stopped step=copy"
+d=$(installed); seen=''
+late_ticks "$d" 0 10 "due-age 60 ran\n" "copy 90000 14400\n"
+late_ticks "$d" 22 32 "due-age 60 ran\n" "copy 90000 14400\n"
+[[ "$seen" != *step=copy* ]]; check "  the time the computer slept is never counted" $? 0 "$seen" ""
+late_ticks "$d" 33 33 "due-age 60 ran\n" "copy 90000 14400\n"
+check "  only the time awake, summed over the startings" $? 0 "$(told)" "installation.backup_stopped step=copy"
+d=$(installed); seen=''
+late_ticks "$d" 0 22 "due-age 60 running full\n" "full 900000 14400\ncopy 90000 14400\n"
+[[ "$seen" != *step=copy* ]]; check "  a step waiting behind another one is not counted" $? 0 "$seen" ""
+check "  while the one running is" 0 0 "$seen" "installation.backup_stopped step=full"
+d=$(installed); seen=''
+late_ticks "$d" 0 15 "due-age 60 ran\n" "copy 90000 14400\n"
+late_ticks "$d" 16 16 "due-age 60 ran\n" ""
+late_ticks "$d" 17 32 "due-age 60 ran\n" "copy 90000 14400\n"
+[[ "$seen" != *step=copy* ]]; check "  a step that succeeded is counted afresh when next late" $? 0 "$seen" ""
+d=$(installed); seen=''
+late_ticks "$d" 0 22 "due-age 60 ran\n" "offsite 90000 43200\n"
+[[ "$seen" != *step=offsite* ]]; check "  the off-site copy under its own limit, twelve hours" $? 0 "$seen" ""
+d=$(installed)
+out=$(LATE_EXIT=64 twes "$d" tick); status=$?; [[ "$(told)" != *backup_stopped* ]]
+check "a backup service too old to say which steps are late: no alert" $? 0 "$(told)" ""
+check "  the tick goes on" "$status" 0 "$out" ""
+check "  and its log says so" 0 0 "$(cat "$d/etc/state/twes.log")" "does not say which backup steps are late"
+check "twes status names a late step" 0 0 "$(LATE="copy 90000 14400\n" twes "$d" status)" "late:     copy, due for 25 h"
 
 d=$(OFFSITE_UNTOLD=1 installed)
 out=$(twes "$d" tick); check "no copy off the computer: the developer mailed" $? 0 "$(subject)" "Aucune copie des sauvegardes hors de cet ordinateur"

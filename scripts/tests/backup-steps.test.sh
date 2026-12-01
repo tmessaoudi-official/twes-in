@@ -296,6 +296,47 @@ out=$(STEP=due run); [[ "$(calls)" != *"--pg1-path"* ]]; check "  a check that f
 done_ago restore-check-tried 25
 out=$(STEP=due run); check "  and runs again the next day" $? 0 "$(calls)" "--pg1-path=$C"
 
+# A shop's twes tick asks late which steps are past their period: each with the seconds since it fell due and its own
+# time limit, read where due reads them. It takes no lock: a tick must never wait behind a twelve-hour off-site copy.
+OFF=s3:https://bucket.test:443/b/offsite
+rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 30; done_ago verify 200; done_ago restore-check 240
+out=$(STEP=late run); [[ "$out" =~ (^|$'\n')copy\ 3600[0-2]\ 14400($'\n'|$) ]]
+check "late names a step past its period, the seconds since it fell due and its time limit" $? 0 "$out" ""
+[[ "$out" =~ (^|$'\n')verify\ 11520[0-2]\ 14400($'\n'|$) ]]; check "  the week's read-back too" $? 0 "$out" ""
+[[ "$out" != *full* && "$out" != *diff* && "$out" != *restore-check* ]]; check "  and no step within its period" $? 0 "$out" ""
+rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago verify 30; done_ago restore-check 240; done_ago offsite 2
+out=$(STEP=late run OFFSITE_REPOSITORY=$OFF); [[ "$out" =~ (^|$'\n')offsite\ 420[0-2]\ 43200($'\n'|$) ]]
+check "  the off-site copy switched on, under its own limit" $? 0 "$out" ""
+out=$(STEP=late run); [[ -z "$out" ]]; check "  nothing while it is off and every other step is within its period" $? 0 "$out" ""
+out=$(STEP=late run OFFSITE_REPOSITORY=$OFF OFFSITE_EVERY=soon); check "  a period that is no number: refused" $? 1 "$out" "OFFSITE_EVERY"
+rm -rf "$O"; out=$(STEP=late run BACKUP_STEP_LIMIT=60); [[ "$out" =~ (^|$'\n')copy\ [0-9]+\ 60($'\n'|$) ]]
+check "  a step never done is late, under the limit the values set" $? 0 "$out" ""
+( exec 9> "$TMPDIR/lock"; flock 9; sleep 20 ) & holder=$!
+for _ in {1..100}; do flock -n "$TMPDIR/lock" true 2>/dev/null || break; sleep 0.05; done
+started=$SECONDS; out=$(STEP=late run); status=$?; kill "$holder"; wait "$holder" 2>/dev/null
+((SECONDS - started < 5)); check "  answered at once while a step holds the steps' lock" $? 0 "$status $out" "copy"
+# late and due read the same periods and conditions: in each case the steps late names are exactly the steps due runs.
+agree() { # the case, then the run's values
+  local named ran before f
+  named=$(STEP=late run "${@:2}" | cut -d' ' -f1 | sort | tr '\n' ' ')
+  before=$(cd "$O" 2>/dev/null && grep -H . -- *.ok)
+  STEP=due run "${@:2}" > /dev/null
+  # A step ran when its last success changed (a success dated after now stays as it was when its step does not run).
+  ran=$(cd "$O" && for f in *.ok; do grep -qxF -e "$f:$(< "$f")" <<<"$before" || basename "$f" .ok; done | grep -vx restore-check-tried | sort | tr '\n' ' ')
+  [[ "$named" == "$ran" ]]; check "late and due agree: $1" $? 0 "late: $named; due: $ran" ""
+}
+rm -rf "$O"; agree "a shop never backed up" OFFSITE_REPOSITORY=$OFF
+rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 30; done_ago verify 200; done_ago restore-check 240
+agree "a day's copy and the week's read-back"
+rm -rf "$O"; done_ago full 200; done_ago diff 2; done_ago copy 2; done_ago verify 30; done_ago restore-check 240
+agree "a full backup a week old"
+rm -rf "$O"; done_ago full 30; done_ago diff 30; done_ago copy 2; done_ago verify 30; done_ago restore-check 744
+agree "a differential and the month's restore check"
+rm -rf "$O"; done_ago full 30; done_ago diff 2; done_ago copy 2; done_ago verify 30; done_ago restore-check 240; done_ago offsite 2
+agree "the off-site copy" OFFSITE_REPOSITORY=$OFF
+rm -rf "$O"; done_ago full -720; done_ago diff -720; done_ago copy -720; done_ago verify -720
+agree "successes dated after now"
+
 out=$(STEP=run run BACKUP_SCHEDULE=due)
 check "a shop's schedule runs due every half hour" $? 0 "$(calls)" "supercronic -passthrough-logs /etc/twes-backup/crontab.due"
 out=$(STEP=run run)

@@ -15,6 +15,8 @@
 #                             a restore to the moment before an update names (scripts/onprem/twes update)
 #   twes-backup due           each step whose last success is older than its period: a shop's computer is off at night,
 #                             so its schedule (BACKUP_SCHEDULE=due, compose.backup-local.yaml) asks every half hour
+#   twes-backup late          the steps due now, the seconds since each fell due and its time limit: read by a shop's
+#                             twes tick, which tells a step late for longer than a whole try while the computer was on
 # pgBackRest runs as postgres, whose data it reads; restic runs as root, which can read the files the api wrote as
 # its own user. Output goes to the container's log; a failure exits non-zero, which supercronic logs as such.
 #
@@ -268,13 +270,32 @@ since() {
   echo $((now - t))
 }
 
+# The steps due now, in the order due runs them, as `<step> <seconds since it fell due>` a line: the one place the
+# periods and their conditions live, read by due, which runs them, and by late, which a shop's twes tick reads.
+lateness() {
+  # The off-site copy's period: what a lost computer loses (docs/START.md § 16). Fifty minutes, since the schedule runs
+  # every half hour and an hour's period read a second early would wait the next half hour.
+  local day=$((20 * 3600)) week=$((7 * 86400)) month=$((30 * 86400)) every=${OFFSITE_EVERY:-3000} full diff check tried
+  [[ "$every" =~ ^[0-9]+$ ]] || { say "OFFSITE_EVERY=$every: a number of seconds" >&2; return 1; }
+  full=$(since full) diff=$(since diff)
+  if ((full >= week)); then
+    echo "full $((full - week))"
+  elif ((full >= day && diff >= day)); then
+    echo "diff $(((full < diff ? full : diff) - day))"
+  fi
+  (($(since copy) < day)) || echo "copy $(($(since copy) - day))"
+  if [[ -n "${OFFSITE_REPOSITORY:-}" ]] && (($(since offsite) >= every)); then echo "offsite $(($(since offsite) - every))"; fi
+  (($(since verify) < week)) || echo "verify $(($(since verify) - week))"
+  # Keyed on the last try as well as the last success: a check that fails runs again the next day, not every half hour.
+  check=$(since restore-check) tried=$(since restore-check-tried)
+  if ((check >= month && tried >= day)); then echo "restore-check $(((check - month < tried - day ? check - month : tried - day)))"; fi
+}
+
 # Each step in its own process, as the schedule runs it, so it writes its outcome and takes the lock itself. A failed
 # step leaves the others to run: a base backup that fails is no reason to skip the night's copy.
 due() {
-  # The off-site copy's period: what a lost computer loses (docs/START.md § 16). Fifty minutes, since the schedule runs
-  # every half hour and an hour's period read a second early would wait the next half hour.
-  local failed=0 day=$((20 * 3600)) week=$((7 * 86400)) month=$((30 * 86400)) every=${OFFSITE_EVERY:-3000} keeper stopping=''
-  [[ "$every" =~ ^[0-9]+$ ]] || { say "OFFSITE_EVERY=$every: a number of seconds"; return 1; }
+  local failed=0 keeper stopping='' steps step _
+  steps=$(lateness) || return 1
   # That the schedule is alive, whatever ran: a shop's twes tick alerts when this goes quiet while the application runs.
   # While a step runs (the first off-site copy may take hours) it says so every five minutes, naming the step; each step
   # ends within its time, so a step that hangs is a failed step, never a schedule gone quiet.
@@ -293,16 +314,10 @@ due() {
     done
   ) &
   keeper=$!
-  if (($(since full) >= week)); then
-    due_step full || failed=1
-  elif (($(since full) >= day && $(since diff) >= day)); then
-    due_step diff || failed=1
-  fi
-  (($(since copy) < day)) || due_step copy || failed=1
-  if [[ -n "${OFFSITE_REPOSITORY:-}" ]] && (($(since offsite) >= every)); then due_step offsite || failed=1; fi
-  (($(since verify) < week)) || due_step verify || failed=1
-  # Keyed on the last try as well as the last success: a check that fails runs again the next day, not every half hour.
-  if (($(since restore-check) >= month && $(since restore-check-tried) >= day)); then due_step restore-check || failed=1; fi
+  # Read on descriptor 7, as a step reading its input must not take the next line.
+  while read -r -u 7 step _; do
+    [[ -z "$step" ]] || due_step "$step" || failed=1
+  done 7<<<"$steps"
   kill "$keeper"
   wait "$keeper" || true # the keeper ends on the signal just sent; its status says only that
   put due "$(date +%s) ran"
@@ -427,6 +442,16 @@ main() {
     before-update) hold; before_update ;;
     prune-offsite) hold; prune_offsite ;;
     due) due ;;
+    # The steps due now, how long since each fell due and its time limit, for a shop's twes tick. It reads only: no lock,
+    # as the tick waits for it and a step may hold the lock for hours.
+    late)
+      local steps step seconds _ limit
+      steps=$(lateness) || exit 1
+      while read -r step seconds; do
+        [[ -n "$step" ]] || continue
+        read -r _ limit <<<"$(limit_of "$step")"
+        echo "$step $seconds $limit"
+      done <<<"$steps" ;;
     # Which compose secrets this container read, by the variable each became: their values are never said.
     secrets)
       local path variable
@@ -435,7 +460,7 @@ main() {
         variable=$(basename "$path" | tr 'a-z' 'A-Z')
         if [[ -n "${!variable:-}" ]]; then echo "secrets read: $variable"; else echo "secret not read: $variable"; fi
       done ;;
-    *) echo "usage: twes-backup run|init|full|diff|copy|verify|restore-check|offsite|prune-offsite|before-update|due|secrets" >&2; exit 64 ;;
+    *) echo "usage: twes-backup run|init|full|diff|copy|verify|restore-check|offsite|prune-offsite|before-update|due|late|secrets" >&2; exit 64 ;;
   esac
 }
 

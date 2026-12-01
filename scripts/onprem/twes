@@ -13,8 +13,8 @@
 #                                  mends a security defect; or nothing
 #   twes offsite on | off          the off-site copy of the backups (its bucket's values given first)
 #   twes tick                      every quarter hour: a new network address, alerts held back, deep health (failing, the
-#                                  installation started again once before anyone is told), the backups' outcomes and their
-#                                  schedule, the signs of an attack over the hour before, then the update policy
+#                                  installation started again once before anyone is told), the backups' outcomes, their
+#                                  schedule and the steps late past their period, the signs of an attack over the hour before, then the update policy
 #   twes status                    what runs, its policy, address, health and backups
 #   twes restore-commands          what takes the installation back to the backup made before the last update
 #   twes hold on | off             a restore under way: tick and update act on nothing and start refuses, the start at
@@ -830,6 +830,37 @@ backup_stopped() { # why
   echo "$day" > "$state/backup-stopped"
   alert installation.backup_stopped "Les sauvegardes ne tournent plus" "$1" "step=due"
 }
+# A step whose last success is older than its period (the backup service's late, read on its own clock) is late. The
+# time it is late is counted while this computer is awake and the schedule runs that step or none, never queued behind
+# another, summed over the ticks under state/backup-late-<step>; past the step's own time limit and an hour it had a
+# whole try and did not succeed, stopped at each switching off or never started, which no failure tells: told once a day.
+backup_late() { # the step the schedule runs, empty when none; the seconds awake since the tick before
+  local lines step seconds limit counted day file since
+  if ! lines=$(compose exec -T backup twes-backup late 2>/dev/null); then
+    say "the backup service does not say which backup steps are late (an image older than this script): not checked"
+    return 0
+  fi
+  for file in "$state"/backup-late-*; do
+    [[ -f "$file" && "$file" != *-told ]] || continue
+    step=${file##*/backup-late-}
+    grep -q -e "^$step " <<<"$lines" || rm -f "$file" "$file-told"
+  done
+  while read -r step seconds limit; do
+    [[ "$step" =~ ^[a-z-]+$ && "$seconds" =~ ^[0-9]+$ && "$limit" =~ ^[0-9]+$ ]] || continue
+    counted=$(recall "backup-late-$step" 0)
+    [[ "$counted" =~ ^[0-9]+$ ]] || counted=0
+    [[ -n "$1" && "$1" != "$step" ]] || counted=$((counted + $2))
+    echo "$counted" > "$state/backup-late-$step"
+    ((counted > limit + 3600)) || continue
+    day=$(shop_day "$(now)")
+    [[ "$(recall "backup-late-$step-told")" != "$day" ]] || continue
+    echo "$day" > "$state/backup-late-$step-told"
+    if ((seconds > 31536000)); then since="n'a jamais abouti"; else since="est en retard depuis $((seconds / 3600)) h"; fi
+    alert installation.backup_stopped "Sauvegarde en retard : $step" \
+      "La sauvegarde « $step » $since, dont plus de $((counted / 3600)) h ordinateur allumé : elle est arrêtée à chaque extinction avant sa fin, ou ne démarre pas. Laisser l'ordinateur allumé jusqu'à ce qu'elle aboutisse, ou suivre docs/RUNBOOK.md « A shop's backups say they stopped »." \
+      "step=$step"
+  done <<<"$lines"
+}
 
 # The backups' folder on a second disk is named by an identity, written in it and in the values the first time it is
 # there; a folder without it, or gone, is a drive unplugged (or another one), never a place to start backing up into.
@@ -922,7 +953,7 @@ clock_off() { # when the computer has been awake since
 }
 
 tick() {
-  local address failing line step t policy window newest current day outcomes why last awake
+  local address failing line step t policy window newest current day outcomes why last awake running awake_for
   exec 8> "$state/update.lock"
   flock -n 8 || return 0
   [[ -f "$state/lan-host" ]] || { say "not started yet: twes start"; return 0; }
@@ -979,11 +1010,13 @@ tick() {
   # The schedule runs every half hour, and says so every five minutes while a step runs (each step is bounded): silent
   # for an hour and a half of the time this computer has been awake, it stopped. The time asleep is never counted.
   if outcomes=$(backup_outcomes); then
+    running=''
     while IFS= read -r line; do
       [[ -n "$line" ]] || continue
       step=${line%% *}
       if [[ "$step" == due-age ]]; then
         t=${line#due-age }
+        [[ "$t" != *" running "* ]] || running=${t#* running }
         t=${t%% *}
         # Its last word dated after now was written on a clock since set back: silent from the tick that first read it so.
         if [[ "$t" =~ ^-[0-9]+$ ]]; then
@@ -1000,6 +1033,13 @@ tick() {
         alert installation.backup_failed "Sauvegarde en échec : $step" "La sauvegarde « $step » a échoué : ${line#* }." "step=$step"
       fi
     done <<<"$outcomes"
+    # The time since the tick before, while this computer was awake: none after a sleep, nor on a clock set back since,
+    # a quarter hour at most.
+    [[ "$last" =~ ^[0-9]+$ ]] || last=0
+    awake_for=$(($(now) - last))
+    ((last > 0 && awake_for > 0 && awake_for <= 1500)) || awake_for=0
+    ((awake_for <= 900)) || awake_for=900
+    backup_late "$running" "$awake_for"
   elif (($(now) - awake > 3600)); then
     backup_stopped "Le service des sauvegardes ne répond pas alors que l'ordinateur et l'application tournent depuis plus d'une heure."
   fi
@@ -1210,6 +1250,11 @@ status() {
   fi
   echo "backups:"
   backup_outcomes | sed 's/^/  /' || echo "  (the backup service does not answer)"
+  local step seconds limit
+  while read -r step seconds limit; do
+    [[ "$step" =~ ^[a-z-]+$ && "$seconds" =~ ^[0-9]+$ ]] || continue
+    if ((seconds > 31536000)); then echo "late:     $step, never done"; else echo "late:     $step, due for $((seconds / 3600)) h"; fi
+  done < <(compose exec -T backup twes-backup late 2>/dev/null)
   [[ ! -s "$state/pending-alerts" ]] || echo "held back: $(wc -l < "$state/pending-alerts") alert(s)"
   (($(held_mails) == 0)) || echo "held back: $(held_mails) mail(s)"
 }
