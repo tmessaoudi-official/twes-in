@@ -96,4 +96,35 @@ final class SearchIndexesTest extends KernelTestCase
         self::assertSame('CREATE INDEX idx_product_name ON public.product USING btree (lower((name)::text))', $definition);
         self::assertMatchesRegularExpression('/\b(\w+)\.company_id = \? AND LOWER\(\1\.name\) = LOWER\(\?\)/', $sql);
     }
+
+    /**
+     * The orders list's words also take the orders of the vendors it shows by those words. The OR stays on the order's own
+     * columns, so each half keeps its index: the words their trigram one, the vendors the order's vendor one; a half no
+     * index answers would read the table whole, which no result would show.
+     */
+    public function testTheOrdersWordsOrTheirVendorsAreAnsweredByTheirTwoIndexes(): void
+    {
+        self::bootKernel();
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $sql = $em->createQueryBuilder()->select('o.id')->from(PurchaseOrder::class, 'o')
+            ->where(DoctrinePurchaseOrderRepository::MATCHES_WORDS_OR_VENDORS)
+            ->getQuery()->getSQL();
+        self::assertIsString($sql);
+        self::assertSame(2, substr_count($sql, '?'), $sql);
+        $sql = preg_replace('/\?/', "'carthage'", $sql, 1);
+        $sql = preg_replace('/\?/', "'019a0000-0000-7000-8000-000000000001'", (string) $sql, 1);
+        $connection = $em->getConnection();
+
+        $connection->beginTransaction();
+        try {
+            $connection->executeStatement('SET LOCAL enable_seqscan = off');
+            $plan = implode("\n", array_map(static fn (mixed $line): string => \is_string($line) ? $line : '', $connection->fetchFirstColumn('EXPLAIN '.$sql)));
+        } finally {
+            $connection->rollBack();
+        }
+
+        self::assertStringContainsString('idx_purchase_order_search', $plan, $plan);
+        self::assertStringContainsString('idx_purchase_order_vendor', $plan, $plan);
+        self::assertStringNotContainsString('Seq Scan', $plan, $plan);
+    }
 }

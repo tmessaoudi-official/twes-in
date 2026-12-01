@@ -18,6 +18,7 @@ use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
 use App\Shared\Infrastructure\Doctrine\Intervals;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
+use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Shared\Infrastructure\Doctrine\SearchText;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\LockMode;
@@ -34,6 +35,11 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
      * its goods; `SearchIndexesTest` proves the pair.
      */
     public const string MATCHES_WORDS = "SEARCH_TEXT(o.number, o.vendorName, o.receivers) LIKE CONCAT('%', SEARCH_TEXT(:text), '%')";
+    /**
+     * The words, or the vendors the list shows by them: an OR on the order's own columns, each half answered by its own
+     * index (idx_purchase_order_search, idx_purchase_order_vendor), as `SearchIndexesTest` holds.
+     */
+    public const string MATCHES_WORDS_OR_VENDORS = '('.self::MATCHES_WORDS.' OR o.vendorId IN (:vendorsNamed))';
 
     private const array SORTED_BY = [
         'number' => 'o.number',
@@ -88,13 +94,13 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
 
     public function vendorIds(Uuid $companyId): array
     {
-        /** @var list<Uuid> $ids the column is mapped to a Uuid */
+        // A single column is handed back as the database gives it, its type never converted: the id's text.
         $ids = $this->entityManager->createQueryBuilder()
             ->select('DISTINCT o.vendorId')->from(PurchaseOrder::class, 'o')
             ->where('o.company = :company')->setParameter('company', $companyId, 'uuid')
             ->getQuery()->getSingleColumnResult();
 
-        return $ids;
+        return array_values(array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $ids));
     }
 
     /**
@@ -136,8 +142,7 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
             ->where('o.company = :company')->setParameter('company', $companyId, 'uuid');
         $words = TypedText::trimmed($search->text ?? '');
         if (mb_strlen($words) >= SearchText::SHORTEST && [] !== $search->vendorsNamed) {
-            // Also by the name the list shows, through the vendor index beside the trigram one.
-            $query->andWhere('('.self::MATCHES_WORDS.' OR o.vendorId IN (:vendorsNamed))')->setParameter('text', SearchText::escapeLike($words))
+            $query->andWhere(self::MATCHES_WORDS_OR_VENDORS)->setParameter('text', SearchText::escapeLike($words))
                 ->setParameter('vendorsNamed', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->vendorsNamed), ArrayParameterType::STRING);
         } elseif (mb_strlen($words) >= SearchText::SHORTEST) {
             $query->andWhere(self::MATCHES_WORDS)->setParameter('text', SearchText::escapeLike($words));

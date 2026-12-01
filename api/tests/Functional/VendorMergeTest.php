@@ -14,6 +14,7 @@ use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
+use App\Module\Purchases\Domain\Repository\PurchaseOrderRepository;
 use App\Module\Vendors\Domain\Model\Vendor;
 use App\Module\Vendors\Domain\ValueObject\VendorProfile;
 use App\Settings\Application\ChangeSettings;
@@ -376,6 +377,9 @@ final class VendorMergeTest extends ApiTestCase
         self::assertSame([[$sud, 'Atlas Visserie'], [$sfax, 'Sotumag']], $this->ordersByVendor('asc'));
         self::assertSame([[$sfax, 'Sotumag'], [$sud, 'Atlas Visserie']], $this->ordersByVendor('desc'));
         self::assertSame([$sfax => 'Sotumag', $sud => 'Atlas Visserie'], $this->lateOrderVendors());
+        // The vendors the sort names, read as the ids the port is asked for: a text in their place stops the closure.
+        $vendors = array_map(static fn (Uuid $id): string => $id->toRfc4122(), static::getContainer()->get(PurchaseOrderRepository::class)->vendorIds($this->company->getId()));
+        self::assertSame(self::sorted([$merged, $renamed]), self::sorted($vendors));
 
         $company = $this->em()->find(Company::class, $this->company->getId());
         self::assertNotNull($company);

@@ -105,7 +105,7 @@ final readonly class DoctrineVendorRepository implements VendorRepository
         if (mb_strlen($words) < SearchText::SHORTEST) {
             return [];
         }
-        // An identifier selected alone hydrates as its text.
+        // A single column is handed back as the database gives it, its type never converted: the id's text.
         $ids = $this->entityManager->createQueryBuilder()
             ->select('v.id')->from(Vendor::class, 'v')
             ->where('v.company = :company')->setParameter('company', $companyId, 'uuid')
