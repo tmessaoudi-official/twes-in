@@ -131,4 +131,46 @@ test('a manager of the team without the settings is offered the roles it may giv
   await expect(page.getByRole('option', { name: `barista-${run}` })).toBeVisible();
   await expect(page.getByRole('option', { name: `caisse-${run}` })).toHaveCount(0);
   await expect(page.getByRole('option', { name: /administrateur/i })).toHaveCount(0);
+
+  // Demo is shared by every scenario: the member and the three roles made here go, the member first, as a role
+  // someone holds is kept.
+  await page.keyboard.press('Escape');
+  await page.context().clearCookies();
+  await signInAsOperator(page);
+  await inACompany(page, CSRF);
+  const listed = async (what: string): Promise<Record<string, unknown>[]> => {
+    const answer = await sendProving(
+      page,
+      OPERATOR_PASSWORD,
+      'GET',
+      `/api/companies/${companyId}/${what}`,
+    );
+    expect(answer.status).toBe(200);
+    // A request naming no format may be answered as JSON-LD, its rows under `member`.
+    const body = answer.body as Record<string, unknown>[] | { member: Record<string, unknown>[] };
+    return Array.isArray(body) ? body : body.member;
+  };
+  const member = (await listed('members')).find((row) => row['email'] === address);
+  expect(member).toBeDefined();
+  const removed = await sendProving(
+    page,
+    OPERATOR_PASSWORD,
+    'DELETE',
+    `/api/companies/${companyId}/members/${String(member?.['userId'])}`,
+  );
+  expect(removed.status).toBe(204);
+  for (const made of (await listed('roles')).filter((row) =>
+    String(row['name']).endsWith(`-${run}`),
+  )) {
+    const gone = await sendProving(
+      page,
+      OPERATOR_PASSWORD,
+      'DELETE',
+      `/api/companies/${companyId}/roles/${String(made['id'])}?version=${String(made['version'])}`,
+    );
+    expect(gone.status).toBe(204);
+  }
+  expect((await listed('roles')).filter((row) => String(row['name']).endsWith(`-${run}`))).toEqual(
+    [],
+  );
 });
