@@ -50,6 +50,18 @@ describe('RolesFacade', () => {
     facade = TestBed.inject(RolesFacade);
   });
 
+  it('reads the roles alone for the members page, which a manager of the team reads without the catalogue', async () => {
+    // The catalogue the roles page ticks from is the settings' right; a manager of the team without it still needs
+    // the roles its invitation form and role dialog offer.
+    api.permissionGroups.mockRejectedValue(new Error('404'));
+
+    await facade.loadRoles('c1');
+
+    expect(facade.roles()).toEqual([seller]);
+    expect(api.permissionGroups).not.toHaveBeenCalled();
+    expect(facade.error()).toBeNull();
+  });
+
   it('reads the signed-in state again after a role changed, because that can be your own rights', async () => {
     // Nothing else tells the shell: a live change never comes back to the tab that made it, so without this the
     // menu and every permission-gated control stay as they were until the browser is refreshed (2026-09-20).

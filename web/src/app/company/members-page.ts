@@ -333,10 +333,10 @@ export class MembersPage implements OnInit {
       this.live.reloadOn(
         // Who may give which role moves with the company's choice, the roles and the reader's own role.
         ['setting', 'role', 'membership'],
-        () => this.rolesFacade.load(companyId),
+        () => this.rolesFacade.loadRoles(companyId),
         this.destroyRef,
       );
-      await Promise.all([this.members.load(companyId), this.rolesFacade.load(companyId)]);
+      await Promise.all([this.members.load(companyId), this.rolesFacade.loadRoles(companyId)]);
     }
   }
 

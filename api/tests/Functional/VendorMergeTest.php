@@ -356,6 +356,59 @@ final class VendorMergeTest extends ApiTestCase
         }
     }
 
+    /**
+     * The orders list sorts by the vendor name it shows, and « À surveiller »'s late orders name it: the vendor kept for
+     * one merged away, a vendor renamed by its name now, or each order's own when the company names the vendor recorded.
+     */
+    public function testOrdersAreSortedAndWatchedByTheVendorNameTheListShows(): void
+    {
+        $this->signedIn();
+        [$kept, $merged, $renamed] = [$this->vendorId('F-001'), $this->vendorId('F-002'), $this->vendorId('F-004')];
+        $sfax = $this->anOrder($merged, sent: true);
+        $sud = $this->anOrder($renamed, sent: true);
+        // A sent order awaited since yesterday is late; its number and day written here, as sending is not what is tested.
+        $this->em()->getConnection()->executeStatement("UPDATE purchase_order SET expected_on = ?, number = 'BC-' || left(id::text, 13) WHERE id IN (?, ?)", [self::dayOf($this->company, '-1 day'), $sfax, $sud]);
+        $this->merged($kept, [$merged]);
+        // Renamed since: « Visserie du Sud » is now « Atlas Visserie ».
+        $this->em()->getConnection()->executeStatement('UPDATE vendor SET name = ? WHERE id = ?', ['Atlas Visserie', $renamed]);
+
+        // Shown: « Sotumag » (kept) and « Atlas Visserie »; saved: « Sotumag Sfax » and « Visserie du Sud ».
+        self::assertSame([[$sud, 'Atlas Visserie'], [$sfax, 'Sotumag']], $this->ordersByVendor('asc'));
+        self::assertSame([[$sfax, 'Sotumag'], [$sud, 'Atlas Visserie']], $this->ordersByVendor('desc'));
+        self::assertSame([$sfax => 'Sotumag', $sud => 'Atlas Visserie'], $this->lateOrderVendors());
+
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($company), 'vendors.merged_names_on_screens', SettingLevel::Company, 'recorded', null);
+
+        self::assertSame([[$sfax, 'Sotumag Sfax'], [$sud, 'Visserie du Sud']], $this->ordersByVendor('asc'));
+        self::assertSame([[$sud, 'Visserie du Sud'], [$sfax, 'Sotumag Sfax']], $this->ordersByVendor('desc'));
+        self::assertSame([$sfax => 'Sotumag Sfax', $sud => 'Visserie du Sud'], $this->lateOrderVendors());
+    }
+
+    /** @return list<array{mixed, mixed}> each order's id and the vendor it names, in the list sorted by vendor */
+    private function ordersByVendor(string $direction): array
+    {
+        $this->getJson($this->path("purchase-orders?order[vendor]=$direction"));
+        self::assertResponseIsSuccessful();
+
+        return array_map(static fn (array $row): array => [$row['id'] ?? null, $row['vendorName'] ?? null], $this->jsonList());
+    }
+
+    /** @return array<string, mixed> the vendor each late order names, by order */
+    private function lateOrderVendors(): array
+    {
+        $this->getJson($this->path('watch/purchase_order.to_receive'));
+        self::assertResponseIsSuccessful();
+        $vendors = [];
+        foreach ($this->jsonList() as $row) {
+            $vendors[$this->stringAt($row, 'subjectId')] = \is_array($row['params'] ?? null) ? $row['params']['vendor'] ?? null : null;
+        }
+        ksort($vendors);
+
+        return $vendors;
+    }
+
     /** An order sent before the merge is the vendor merged away's: its goods are still received, naming it as the order does. */
     public function testAnOrderSentBeforeTheMergeIsStillReceived(): void
     {

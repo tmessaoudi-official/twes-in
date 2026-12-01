@@ -51,7 +51,7 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
     {
         $query = $this->filtered($companyId, $search)->select('o');
         // A draft has no number and no issue day, so neither can settle a tie: the newest first, and the id last.
-        ListOrder::apply($query, $search->order, self::SORTED_BY, ['number', 'issueDate', 'expectedOn'], 'o.createdAt', \SortDirection::Descending)
+        ListOrder::apply($query, $search->order, $this->sortedBy($query, $search), ['number', 'issueDate', 'expectedOn'], 'o.createdAt', \SortDirection::Descending)
             ->addOrderBy('o.id', \SortDirection::Descending)
             ->setFirstResult($page->offset())->setMaxResults($page->size);
 
@@ -61,6 +61,40 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
         $this->loadWhatARowShows($orders);
 
         return new Page($orders, \count($paginator), $page);
+    }
+
+    /**
+     * What each sort reads: a vendor by the name the screens give it when the search carries those names, each order's
+     * saved one otherwise, which is also what a vendor the names leave out falls back to.
+     *
+     * @return array<string, string>
+     */
+    private function sortedBy(QueryBuilder $query, PurchaseOrderSearch $search): array
+    {
+        if ([] === $search->vendorNames || !$search->sortsByVendor()) {
+            return self::SORTED_BY;
+        }
+        $when = [];
+        $index = 0;
+        foreach ($search->vendorNames as $id => $name) {
+            $when[] = "WHEN o.vendorId = :shown_vendor_$index THEN :shown_name_$index";
+            $query->setParameter("shown_vendor_$index", $id, 'uuid')->setParameter("shown_name_$index", $name);
+            ++$index;
+        }
+        $query->addSelect('CASE '.implode(' ', $when).' ELSE o.vendorName END AS HIDDEN vendor_shown');
+
+        return ['vendor' => 'vendor_shown'] + self::SORTED_BY;
+    }
+
+    public function vendorIds(Uuid $companyId): array
+    {
+        /** @var list<Uuid> $ids the column is mapped to a Uuid */
+        $ids = $this->entityManager->createQueryBuilder()
+            ->select('DISTINCT o.vendorId')->from(PurchaseOrder::class, 'o')
+            ->where('o.company = :company')->setParameter('company', $companyId, 'uuid')
+            ->getQuery()->getSingleColumnResult();
+
+        return $ids;
     }
 
     /**

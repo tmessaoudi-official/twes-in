@@ -5,7 +5,7 @@ import { DELIVERY_NOTES_LIST } from './delivery-notes/delivery-note-forms';
 import { INVOICES_LIST } from './invoices/invoice-forms';
 import { PORTFOLIO_LIST } from './invoices/portfolio-forms';
 import { PRODUCTS_LIST } from './products/product-forms';
-import { PURCHASES_LIST } from './purchases/purchase-order-forms';
+import { purchasesList } from './purchases/purchase-order-forms';
 import { QUOTES_LIST } from './quotes/quote-forms';
 import { VENDORS_LIST } from './vendors/vendor-forms';
 import { WATCH_SUBJECTS } from './watch/watch-subjects';
@@ -28,7 +28,9 @@ const LISTS: readonly ListDescriptor<never>[] = [
   INVOICES_LIST,
   QUOTES_LIST,
   DELIVERY_NOTES_LIST,
-  PURCHASES_LIST,
+  // As the page builds it: what an order comes to only for a reader of costs.
+  purchasesList(false),
+  purchasesList(true),
   PRODUCTS_LIST,
   PORTFOLIO_LIST,
   ...Object.values(WATCH_SUBJECTS).map((subject) => subject.list),

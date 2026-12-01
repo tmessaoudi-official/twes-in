@@ -3,6 +3,7 @@
 import {
   PURCHASES_LIST,
   lineGroup,
+  purchasesList,
   linesArray,
   plainDecimal,
   purchaseOrderInput,
@@ -60,6 +61,22 @@ describe('purchase order forms', () => {
     expect(plainDecimal('2.5000')).toBe('2.5');
     expect(plainDecimal('100')).toBe('100');
     expect(plainDecimal('0.050')).toBe('0.05');
+  });
+
+  it('shows what an order comes to only to a reader of costs, as the API answers it to nobody else', () => {
+    // The API withholds an order's totals from whoever lacks product.cost.read: the column and the phone card's amount
+    // would stand empty on every row.
+    const plain = purchasesList(false);
+    expect(plain.columns.map((column) => column.id)).not.toContain('totalNet');
+    expect(plain.cardAmount).toBeUndefined();
+    const costs = purchasesList(true);
+    expect(costs.columns.find((column) => column.id === 'totalNet')).toMatchObject({
+      priority: 'high',
+    });
+    expect(costs.cardAmount).toEqual(['totalNet']);
+    expect(costs.columns.map((column) => column.id)).toEqual(
+      PURCHASES_LIST.columns.map((column) => column.id),
+    );
   });
 
   it('lists who received each order last, wrapping, and leaves the cell empty where nobody was named', () => {

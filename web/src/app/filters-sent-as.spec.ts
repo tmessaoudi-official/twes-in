@@ -32,7 +32,7 @@ import {
 import { productSearch, productsList } from './products/product-forms';
 import { ProductsApi } from './products/products-api';
 import { PRODUCT_CHECK_REASONS } from './products/products-types';
-import { PURCHASES_LIST, purchaseOrderSearch } from './purchases/purchase-order-forms';
+import { purchaseOrderSearch, purchasesList } from './purchases/purchase-order-forms';
 import { PurchasesApi } from './purchases/purchases-api';
 import { QUOTES_LIST, quoteSearch } from './quotes/quote-forms';
 import { QuotesApi } from './quotes/quotes-api';
@@ -123,7 +123,7 @@ const LISTS: readonly Paged[] = [
   },
   {
     name: 'purchases',
-    descriptor: PURCHASES_LIST as ListDescriptor<never>,
+    descriptor: purchasesList(false) as ListDescriptor<never>,
     read: (query) => TestBed.inject(PurchasesApi).orders('c1', purchaseOrderSearch(query)),
   },
   {

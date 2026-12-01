@@ -28,7 +28,7 @@ import { PRESENTATION } from '../shared/settings/settings-registry';
 import type { StatusTone } from '../shared/theme/accent-theme';
 import { withdrawn } from '../shared/theme/lifecycle-tones';
 import { StatusBadge } from '../shared/ui/status-badge';
-import { PURCHASES_LIST, purchaseOrderSearch } from './purchase-order-forms';
+import { purchaseOrderSearch, purchasesList } from './purchase-order-forms';
 import { PurchasesFacade } from './purchases-facade';
 import {
   PURCHASE_ORDER_STATUS_STAGES,
@@ -61,7 +61,10 @@ export class PurchasesPage implements OnInit {
   protected readonly facade = inject(PurchasesFacade);
   private readonly auth = inject(AuthFacade);
 
-  protected readonly list = PURCHASES_LIST;
+  /** What an order comes to is shown only to a reader of costs, as the API answers it. */
+  protected readonly list = computed(() =>
+    purchasesList(this.auth.hasPermission('product.cost.read')),
+  );
   /** A list cell's row is untyped, so the tone is looked up through a typed function. */
   protected readonly struckOf = (status: PurchaseOrderStatus): boolean =>
     withdrawn(PURCHASE_ORDER_STATUS_STAGES[status]);

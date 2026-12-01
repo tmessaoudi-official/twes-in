@@ -15,6 +15,7 @@ use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Fiscal\Domain\Repository\UnitRepository;
+use App\Module\Purchases\Application\VendorNames\VendorNamesShown;
 use App\Module\Purchases\Domain\Exception\InvalidPurchaseOrder;
 use App\Module\Purchases\Domain\Exception\PurchaseOrderTransitionRefused;
 use App\Module\Purchases\Domain\Model\PurchaseOrder;
@@ -57,6 +58,7 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
         private AuditTrail $audit,
         private ClockInterface $clock,
         private RecordVersions $versions,
+        private VendorNamesShown $vendorNames,
     ) {
     }
 
@@ -67,7 +69,14 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
      */
     public function search(Company $company, PurchaseOrderSearch $search, PageRequest $page): Page
     {
-        return $this->orders->search($company->getId(), $this->takingInMergedAway($company, $search), $page);
+        $search = $this->takingInMergedAway($company, $search);
+        if ($search->sortsByVendor()) {
+            // Sorted by the name the list shows, which the order's saved name is not once its vendor was merged or renamed.
+            $names = $this->vendorNames->of($company, $this->orders->vendorIds($company->getId()));
+            $search = null === $names ? $search : $search->withVendorNames($names);
+        }
+
+        return $this->orders->search($company->getId(), $search, $page);
     }
 
     /** @return array{all: int, statuses: array<string, int>} */

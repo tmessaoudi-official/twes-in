@@ -442,6 +442,40 @@ final class RolesTest extends ApiTestCase
         $em->flush();
     }
 
+    public function testAManagerOfTheTeamReadsTheRolesTheyMayGiveWithoutTheSettings(): void
+    {
+        // A company's own role managing its members but not its settings: the invitation form and the role dialog offer
+        // what the roles list says this reader may give, so the list answers them too.
+        $this->signedIn([MemberPermission::READ, MemberPermission::WRITE, 'company.read', 'customer.read']);
+        $em = $this->em();
+        $company = $em->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $em->persist(new Role('barista', ['customer.read'], $company, self::heldNow()));
+        $em->persist(new Role('cashier', ['customer.read', 'invoice.issue'], $company, self::heldNow()));
+        $em->flush();
+
+        $this->getJson($this->path());
+        self::assertResponseIsSuccessful();
+        $rows = $this->jsonList();
+        self::assertTrue($this->roleNamed($rows, 'barista')['grantable'], 'a role carrying only what theirs grants');
+        self::assertFalse($this->roleNamed($rows, 'cashier')['grantable'], 'one carrying a permission theirs does not');
+        self::assertFalse($this->roleNamed($rows, Role::ADMIN)['grantable'], 'a built-in role is given by an owner or an admin');
+        self::assertFalse($this->roleNamed($rows, Role::MEMBER)['grantable']);
+
+        // What the list says is what an invitation meets.
+        $members = \sprintf('/api/companies/%s/members', $this->company->getId()->toRfc4122());
+        $this->postJson($members, ['email' => 'barista@twes.local', 'role' => 'barista']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($members, ['email' => 'cashier@twes.local', 'role' => 'cashier']);
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+
+        // Making or changing a role stays the settings' right, and so does the catalogue the roles page ticks from.
+        $this->postJson($this->path(), ['name' => 'pastry', 'permissions' => ['customer.read']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->getJson(\sprintf('/api/companies/%s/permission-groups', $this->company->getId()->toRfc4122()));
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
     public function testEditingRolesNeedsTheRightThatEditingSettingsNeeds(): void
     {
         // A refusal is 404, the guard's rule: a permission not held tells a stranger nothing about what exists.

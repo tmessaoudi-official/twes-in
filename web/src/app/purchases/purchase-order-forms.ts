@@ -154,6 +154,20 @@ export const PURCHASES_LIST: ListDescriptor<PurchaseOrderRow> = {
   ],
 };
 
+/**
+ * The orders list as a reader sees it: what an order comes to, its column and the phone card's amount, only for a reader
+ * of costs, since the API answers an order's totals to nobody else.
+ */
+export function purchasesList(costs: boolean): ListDescriptor<PurchaseOrderRow> {
+  if (costs) return PURCHASES_LIST;
+  const list: ListDescriptor<PurchaseOrderRow> = {
+    ...PURCHASES_LIST,
+    columns: PURCHASES_LIST.columns.filter((column) => column.id !== 'totalNet'),
+  };
+  delete list.cardAmount;
+  return list;
+}
+
 /** The order's header: who it goes to and when the goods are expected, then what is printed and what is kept. */
 export function purchaseOrderForm(): FormDescriptor {
   return {

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Purchases\Infrastructure\Watch;
 
+use App\Module\Purchases\Application\VendorNames\VendorNamesShown;
 use App\Module\Purchases\Domain\ValueObject\PurchaseOrderStatus;
 use App\Module\Purchases\Infrastructure\ApiPlatform\Security\PurchaseOrderPermission;
 use App\Module\Purchases\Infrastructure\Module\PurchasesModule;
@@ -20,6 +21,7 @@ use App\Watch\Application\DeclaresWatch;
 use App\Watch\Application\WatchItem;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * The orders whose goods are due, for whoever receives them: the person who sent an order and the one at the door are
@@ -34,7 +36,7 @@ final readonly class PurchaseOrderWatch implements DeclaresWatch
     /** What due means, shared by the count and the rows so the number on the home is the number of rows behind it. */
     private const string DUE = 'po.company_id = :company AND po.status IN (:open) AND po.expected_on <= :today';
 
-    public function __construct(private Connection $connection)
+    public function __construct(private Connection $connection, private VendorNamesShown $vendorNames)
     {
     }
 
@@ -79,7 +81,7 @@ final readonly class PurchaseOrderWatch implements DeclaresWatch
         }
         [$params, $types] = self::bindings($company, $today);
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT po.id, po.number, po.vendor_name, po.expected_on
+            'SELECT po.id, po.number, po.vendor_id, po.vendor_name, po.expected_on
                FROM purchase_order po
               WHERE '.self::DUE.'
               ORDER BY po.expected_on, po.id
@@ -88,12 +90,17 @@ final readonly class PurchaseOrderWatch implements DeclaresWatch
             $types,
         );
 
-        return new Page(array_map(static function (array $row) use ($today): WatchItem {
+        // Each order named by the vendor the orders list shows for it.
+        $vendors = array_values(array_unique(array_map(static fn (array $row): string => Rows::text($row['vendor_id']), $rows)));
+        $shown = $this->vendorNames->of($company, array_map(static fn (string $id): Uuid => Uuid::fromString($id), $vendors));
+        $shown = null === $shown ? [] : $shown;
+
+        return new Page(array_map(static function (array $row) use ($today, $shown): WatchItem {
             $expected = Rows::text($row['expected_on']);
 
             return new WatchItem(self::TO_RECEIVE, Rows::text($row['id']), [
                 'number' => Rows::text($row['number']),
-                'vendor' => Rows::text($row['vendor_name']),
+                'vendor' => $shown[Rows::text($row['vendor_id'])] ?? Rows::text($row['vendor_name']),
                 'expectedOn' => $expected,
                 'days' => (int) new \DateTimeImmutable($expected)->diff($today)->days,
             ]);

@@ -23,6 +23,9 @@ interface PurchaseOrderRepository
     /** @return array{all: int, statuses: array<string, int>} how many orders the search finds whatever their status, and by status */
     public function statusCounts(Uuid $companyId, PurchaseOrderSearch $search): array;
 
+    /** @return list<Uuid> every vendor the company's orders name, each once */
+    public function vendorIds(Uuid $companyId): array;
+
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?PurchaseOrder;
 
     /** Held until the transaction ends and read as it stands: a status check on it cannot be overtaken by another request. */

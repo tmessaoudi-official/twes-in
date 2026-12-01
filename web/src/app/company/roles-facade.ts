@@ -46,6 +46,15 @@ export class RolesFacade {
     );
   }
 
+  /**
+   * The roles alone, for the members page: a manager of the team reads them for what each `grantable` says they may
+   * give, without the catalogue the roles page ticks from, which is the settings' right.
+   */
+  async loadRoles(companyId: string): Promise<void> {
+    this.heldSignal.set(null);
+    await this.state.read(async () => this.rolesSignal.set(await this.api.list(companyId)));
+  }
+
   /** True when the API accepted it; the list is read again so a count or a name that moved is the API's answer. */
   async create(companyId: string, name: string, permissions: readonly string[]): Promise<boolean> {
     return this.write(companyId, () => this.api.create(companyId, name, permissions));

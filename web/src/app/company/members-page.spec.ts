@@ -148,7 +148,7 @@ describe('MembersPage', () => {
     error: signal(null).asReadonly(),
     readFailed: signal(false).asReadonly(),
     detail: signal('').asReadonly(),
-    load: vi.fn(),
+    loadRoles: vi.fn(),
     refresh: vi.fn(async () => undefined),
     create: vi.fn(),
     revise: vi.fn(),
@@ -177,7 +177,7 @@ describe('MembersPage', () => {
       role('member', true),
       role('barista', false),
     ]);
-    roles.load.mockReset().mockResolvedValue(undefined);
+    roles.loadRoles.mockReset().mockResolvedValue(undefined);
 
     TestBed.configureTestingModule({
       imports: [MembersPage],
@@ -220,11 +220,11 @@ describe('MembersPage', () => {
   it.each(['setting', 'role', 'membership'])(
     'reads the roles again on a %s change, which moves who may give which',
     async (kind) => {
-      roles.load.mockClear();
+      roles.loadRoles.mockClear();
 
       await announceSaved(kind, 'x1');
 
-      expect(roles.load).toHaveBeenCalledExactlyOnceWith('c1');
+      expect(roles.loadRoles).toHaveBeenCalledExactlyOnceWith('c1');
     },
   );
 
