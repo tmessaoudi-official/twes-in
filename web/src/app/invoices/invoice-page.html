@@ -570,38 +570,19 @@
                           payment.amount | amount: scale()
                         }}</span>
                         @if (mayPay()) {
-                          @if (confirmingPaymentDelete() === payment.id) {
-                            <button
-                              mat-button
-                              type="button"
-                              (click)="confirmingPaymentDelete.set(null)"
-                              [attr.data-testid]="'payment-' + payment.id + '-keep'"
-                            >
-                              {{ 'invoices.payments.keep' | translate }}
-                            </button>
-                            <button
-                              mat-flat-button
-                              type="button"
-                              [disabled]="busy()"
-                              (click)="deletePayment(payment)"
-                              [attr.data-testid]="'payment-' + payment.id + '-delete-confirm'"
-                            >
-                              {{ 'invoices.payments.confirm_delete' | translate }}
-                            </button>
-                          } @else {
-                            <button
-                              mat-button
-                              type="button"
-                              (click)="confirmingPaymentDelete.set(payment.id)"
-                              [attr.data-testid]="'payment-' + payment.id + '-delete'"
-                              [attr.aria-label]="
-                                'invoices.payments.delete'
-                                  | translate: { amount: (payment.amount | amount: scale()) }
-                              "
-                            >
-                              {{ 'invoices.payments.delete_short' | translate }}
-                            </button>
-                          }
+                          <button
+                            mat-button
+                            type="button"
+                            [disabled]="busy()"
+                            (click)="askDeletePayment(payment)"
+                            [attr.data-testid]="'payment-' + payment.id + '-delete'"
+                            [attr.aria-label]="
+                              'invoices.payments.delete'
+                                | translate: { amount: (payment.amount | amount: scale()) }
+                            "
+                          >
+                            {{ 'invoices.payments.delete_short' | translate }}
+                          </button>
                         }
                       </span>
                     </li>

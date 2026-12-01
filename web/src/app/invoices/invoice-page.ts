@@ -88,6 +88,8 @@ import { DocumentActions } from '../shared/ui/document-actions';
 import type { PlannedAction } from '../shared/actions/planned-actions';
 import { onRecord } from '../shared/actions/record-action';
 import { kindAmong, type ActionConfirm, type ScreenAction } from '../shared/actions/screen-action';
+import { runAction } from '../shared/actions/run-action';
+import { ConfirmDialog } from '../shared/ui/confirm-dialog';
 import { InvoiceActions, invoiceMay, isOpen, isZero } from './invoice-actions';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { CreditExcessDialog, type CreditExcessDialogData } from './credit-excess-dialog';
@@ -224,7 +226,6 @@ export class InvoicePage {
   protected readonly mayCredit = computed(() => this.auth.hasPermission('invoice.credit'));
   /** The invoice's « Historique », for a reader of the activity journal. */
   protected readonly mayHistory = computed(() => this.auth.hasPermission('audit.read'));
-  protected readonly confirmingPaymentDelete = signal<string | null>(null);
 
   /** Null while a new invoice is filled in; undefined until the document asked for has been read. */
   protected readonly current = computed(() => {
@@ -1107,7 +1108,6 @@ export class InvoicePage {
       const companyId = this.company()?.id;
       const id = this.id();
       untracked(() => {
-        this.confirmingPaymentDelete.set(null);
         if (companyId) {
           void this.facade.loadInvoice(companyId, id);
         }
@@ -1349,16 +1349,43 @@ export class InvoicePage {
     if (companyId && id !== null) await this.facade.loadInvoice(companyId, id);
   }
 
-  protected async deletePayment(payment: Payment): Promise<void> {
+  /**
+   * A payment goes only once the shared question is answered, in a dialog away from the button: an inline
+   * « Confirmer » drawn where « Supprimer » stood took a double click's second press as the answer. It is corrected
+   * rather than undone, by recording the payment again, so the question and the toast say « corrigeable ».
+   */
+  protected askDeletePayment(payment: Payment): void {
+    if (this.busy()) return;
+    const amount = this.format.amount(payment.amount, this.scale());
+    runAction(
+      {
+        run: () => void this.deletePayment(payment, amount),
+        confirm: {
+          kind: 'corrigeable',
+          title: 'invoices.payments.ask_delete.title',
+          message: 'invoices.payments.ask_delete.message',
+          messageParams: { amount },
+          confirmLabel: 'invoices.payments.confirm_delete',
+          keepLabel: 'invoices.payments.keep',
+        },
+      },
+      (confirm) =>
+        this.dialog
+          .open<ConfirmDialog, ActionConfirm, boolean>(ConfirmDialog, {
+            data: confirm,
+            autoFocus: 'dialog',
+          })
+          .afterClosed(),
+    );
+  }
+
+  private async deletePayment(payment: Payment, amount: string): Promise<void> {
     const companyId = this.company()?.id;
     const id = this.id();
-    this.confirmingPaymentDelete.set(null);
     if (!companyId || id === null || this.busy()) return;
     if (await this.facade.deletePayment(companyId, id, payment.id)) {
       // The row goes and the amount due rises, out of sight on a phone: both are said.
-      this.feedback.success('invoices.payments.deleted', {
-        amount: this.format.amount(payment.amount, this.scale()),
-      });
+      this.feedback.effect('invoices.payments.deleted', { amount }, 'corrigeable');
     }
   }
 

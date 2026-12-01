@@ -419,7 +419,8 @@ test('an invoice is drafted, issued, printed, paid, and corrected by a credit no
 
     const payment = page.locator('[data-testid^="payment-"][data-testid$="-delete"]');
     await payment.click();
-    await page.locator('[data-testid$="-delete-confirm"]').click();
+    await expect(page.getByTestId('confirm-kind')).toHaveAttribute('data-kind', 'corrigeable');
+    await page.getByTestId('confirm-run').click();
     await expect(toast(page)).toContainText('est supprimé');
     await expect(page.getByTestId('invoice-payments-none')).toBeVisible();
     await expect(page.getByTestId('invoice-status')).toContainText(/Émise|Issued/);

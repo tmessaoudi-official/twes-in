@@ -1346,6 +1346,10 @@
       "delete_short": "Delete",
       "confirm_delete": "Confirm deletion",
       "keep": "Keep the payment",
+      "ask_delete": {
+        "title": "Delete this payment?",
+        "message": "The {{amount}} payment is taken off the invoice, and what it settled is due again."
+      },
       "cancel": "Close",
       "methods": {
         "transfer": "Transfer",

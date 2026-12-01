@@ -1346,6 +1346,10 @@
       "delete_short": "Supprimer",
       "confirm_delete": "Confirmer la suppression",
       "keep": "Garder le paiement",
+      "ask_delete": {
+        "title": "Supprimer ce paiement ?",
+        "message": "Le paiement de {{amount}} est retiré de la facture et ce qu’il réglait redevient dû."
+      },
       "cancel": "Fermer",
       "methods": {
         "transfer": "Virement",

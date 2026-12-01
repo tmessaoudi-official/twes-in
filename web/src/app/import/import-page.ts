@@ -75,6 +75,16 @@ const SET_ASIDE = '*set-aside';
 /** No pairing at all: the page's first, which the guide's first offer replaces. */
 const NO_PAIRING: readonly ImportPairing[] = [];
 
+/**
+ * The list each subject whose import sets a doubtful cell aside marks its records « À vérifier » on, filtered on that
+ * mark by `toCheck` (the customer, product and vendor imports, `SetAside` in the API).
+ */
+const TO_CHECK_LISTS: Readonly<Record<string, string>> = {
+  customers: '/customers',
+  products: '/products',
+  vendors: '/vendors',
+};
+
 /** A heading as the file writes it, compared as the API compares it: trimmed, whatever its case. */
 const sameHeading = (one: string, other: string): boolean =>
   typedText(one).toLowerCase() === typedText(other).toLowerCase();
@@ -227,6 +237,13 @@ export class ImportPage {
    */
   protected readonly subjectKey = computed(() => this.subject().replace(/-/g, '_'));
   protected readonly compact = computed(() => this.windowClass() === 'compact');
+  /** Where the records a stored import marked « À vérifier » are listed; null when it marked none. */
+  protected readonly toCheckList = computed(() => {
+    const report = this.report();
+    const list = TO_CHECK_LISTS[this.subject()];
+    if (report === null || !report.committed || list === undefined) return null;
+    return report.notes.some((note) => note.code === 'set_aside') ? list : null;
+  });
   /** Each column a preview changes, with how many lines change it, in the order the changes come. */
   protected readonly changedColumns = computed(() => {
     const lines = new Map<string, Set<number>>();

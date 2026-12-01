@@ -2154,16 +2154,35 @@ describe('InvoicePage', () => {
     expect(over('document-menu-record-overpayment')).toBeNull();
   });
 
-  it('deletes a payment only once confirmed', async () => {
+  // The question opens in a dialog, away from the button pressed: an inline « Confirmer » drawn where « Supprimer »
+  // stood took a double click's second press as the answer, and deleted the payment unasked.
+  it('deletes a payment only once confirmed in the shared question, which names it and says it can be corrected', async () => {
     invoice.set(issued);
     await open('i1');
     q('payment-y1-delete')!.click();
     await settle();
     expect(facade.deletePayment).not.toHaveBeenCalled();
-    q('payment-y1-delete-confirm')!.click();
+    expect(document.querySelectorAll('[data-testid="confirm-title"]')).toHaveLength(1);
+    expect(over('confirm-title')?.textContent).toContain('invoices.payments.ask_delete.title');
+    expect(over('confirm-kind')?.getAttribute('data-kind')).toBe('corrigeable');
+    over('confirm-run')!.click();
     await settle();
+    expect(facade.deletePayment).toHaveBeenCalledTimes(1);
     expect(facade.deletePayment).toHaveBeenCalledWith('c1', 'i1', 'y1');
-    expect(successToasts()).toContain('invoices.payments.deleted');
+    await vi.waitFor(() =>
+      expect(effectToasts()).toEqual(['invoices.payments.deleted:corrigeable']),
+    );
+  });
+
+  it('keeps the payment when the question is answered no', async () => {
+    invoice.set(issued);
+    await open('i1');
+    q('payment-y1-delete')!.click();
+    await settle();
+    over('confirm-keep')!.click();
+    await settle();
+    expect(facade.deletePayment).not.toHaveBeenCalled();
+    expect(q('payment-y1-delete')).not.toBeNull();
   });
 
   it("says nothing was deleted when the payment's delete is refused", async () => {
@@ -2172,8 +2191,10 @@ describe('InvoicePage', () => {
     await open('i1');
     q('payment-y1-delete')!.click();
     await settle();
-    q('payment-y1-delete-confirm')!.click();
+    over('confirm-run')!.click();
     await settle();
+    expect(facade.deletePayment).toHaveBeenCalled();
+    expect(effectToasts()).toEqual([]);
     expect(successToasts()).not.toContain('invoices.payments.deleted');
   });
 

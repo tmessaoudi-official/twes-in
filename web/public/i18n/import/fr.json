@@ -256,6 +256,7 @@
       "invalid_pairing": "Ces en-têtes étaient associés à une colonne qui n’existe plus : {{columns}}. Associez-les de nouveau dans « Vos en-têtes »."
     },
     "notes_title": "À savoir",
+    "notes_to_check": "Voir les fiches à vérifier",
     "notes": {
       "reference_given": "Référence donnée : {{reference}}.",
       "name_shared": "Un produit porte déjà ce nom ({{reference}}) : sans référence ni code-barres, cette ligne en crée un autre.",

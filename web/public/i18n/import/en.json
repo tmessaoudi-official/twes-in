@@ -256,6 +256,7 @@
       "invalid_pairing": "These headings were paired with a column that no longer exists: {{columns}}. Pair them again under “Your headings”."
     },
     "notes_title": "Good to know",
+    "notes_to_check": "See the records to check",
     "notes": {
       "reference_given": "Reference given: {{reference}}.",
       "name_shared": "A product already has this name ({{reference}}): with neither a reference nor a barcode, this row makes another one.",

@@ -406,6 +406,17 @@
             </tbody>
           </table>
         </div>
+        @if (toCheckList(); as list) {
+          <p>
+            <a
+              [routerLink]="list"
+              [queryParams]="{ toCheck: 'yes' }"
+              class="underline"
+              data-testid="import-to-check"
+              >{{ 'import.notes_to_check' | translate }}</a
+            >
+          </p>
+        }
       }
 
       @if (report.rejected.length > 0) {

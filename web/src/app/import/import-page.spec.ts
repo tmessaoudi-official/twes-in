@@ -889,6 +889,60 @@ describe('ImportPage', () => {
     expect((q('import-store') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  // A note set aside says the record is marked « À vérifier »: once stored, it leads there, the list of what this
+  // import's subject marks, filtered on that mark.
+  it.each([
+    ['customers', '/customers'],
+    ['products', '/products'],
+    ['vendors', '/vendors'],
+  ])(
+    'leads a stored %s import that set a cell aside to its list of records to check',
+    async (subject, list) => {
+      fixture.componentRef.setInput('subject', subject);
+      await settle();
+      chooseFile();
+      await settle();
+      const aside = {
+        line: 2,
+        column: 'iban',
+        code: 'set_aside',
+        params: { value: 'TN00 1234', reason: 'invalid_iban' },
+      };
+      facade.run.mockImplementation(async () => report.set({ ...CLEAN, notes: [aside] }));
+      await click('import-preview');
+      expect(q('import-to-check')).toBeNull();
+
+      report.set({ ...CLEAN, committed: true, notes: [aside] });
+      await settle();
+      const link = q('import-to-check') as HTMLAnchorElement | null;
+      expect(link?.getAttribute('href')).toBe(`${list}?toCheck=yes`);
+      expect(link?.textContent).toContain('import.notes_to_check');
+    },
+  );
+
+  it('offers no list of records to check when no cell was set aside, nor for a subject with no such list', async () => {
+    chooseFile();
+    await settle();
+    const aside = {
+      line: 2,
+      column: 'reference',
+      code: 'set_aside',
+      params: { value: 'x', reason: 'invalid_barcode' },
+    };
+    report.set({ ...CLEAN, committed: true, notes: [aside] });
+    await settle();
+    expect(q('import-to-check')).toBeNull();
+
+    fixture.componentRef.setInput('subject', 'customers');
+    report.set({
+      ...CLEAN,
+      committed: true,
+      notes: [{ line: 2, column: 'name', code: 'from_tomorrow', params: {} }],
+    });
+    await settle();
+    expect(q('import-to-check')).toBeNull();
+  });
+
   it('keeps the import shut when the preview rejected a row, and says why in the person’s words', async () => {
     chooseFile();
     await settle();
