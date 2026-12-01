@@ -122,6 +122,18 @@ final class PaymentDeclarationTest extends TestCase
         self::assertSame(Stage::Held, $oneDay->stage, 'a hold of one day still holds its last instant');
     }
 
+    /** A hold of one day ends at the declaration's hour the next day on the company's clock, summer time or not. */
+    public function testAHoldCountsDaysOnTheCompanysCalendar(): void
+    {
+        $subscription = $this->subscription(paidUntil: '2026-03-01T00:00:00+00:00', holdDays: 1, timezone: 'Europe/Paris');
+        $defaults = new LicensingDefaults(3, UnpaidMode::Locked, 7);
+        // Declared on 28 March at noon in Paris; summer time starts on the 29th, so the hold ends at 10:00 UTC.
+        $declaredAt = new \DateTimeImmutable('2026-03-28T11:00:00+00:00');
+
+        self::assertSame(Stage::Held, $subscription->standingAt(new \DateTimeImmutable('2026-03-29T10:00:00+00:00'), $defaults, $declaredAt)->stage);
+        self::assertSame(Stage::Unpaid, $subscription->standingAt(new \DateTimeImmutable('2026-03-29T10:30:00+00:00'), $defaults, $declaredAt)->stage);
+    }
+
     public function testADeclarationChangesNothingWhileTheSubscriptionIsStillCovered(): void
     {
         $subscription = $this->subscription(paidUntil: '2026-12-31T00:00:00+00:00');
@@ -138,6 +150,30 @@ final class PaymentDeclarationTest extends TestCase
         $subscription->coverPeriods(2, new \DateTimeImmutable(self::NOW));
 
         self::assertSame('2026-11-30T23:59:59+00:00', $subscription->getTerms()->paidUntil?->format(\DATE_ATOM));
+    }
+
+    /**
+     * Months are counted on the company's calendar: paid at 00:28 on 1 December in Tunis, still 30 November in UTC, two
+     * months reach 1 February, not 31 January.
+     */
+    public function testPeriodsAreCountedOnTheCompanysCalendarNotUtcs(): void
+    {
+        $subscription = $this->subscription(paidUntil: '2026-06-17T12:00:00+00:00');
+
+        $subscription->coverPeriods(2, new \DateTimeImmutable('2026-11-30T23:28:00+00:00'));
+
+        self::assertSame('2027-02-01T00:28:00+01:00', $subscription->getTerms()->paidUntil?->setTimezone(new \DateTimeZone('Africa/Tunis'))->format(\DATE_ATOM));
+    }
+
+    /** A covered day's last second in Paris stays that day's last second across a change of summer time. */
+    public function testACoveredDaysEndStaysItsEndAcrossSummerTime(): void
+    {
+        // 28 February, 23:59:59 in Paris (winter time).
+        $subscription = $this->subscription(paidUntil: '2026-02-28T22:59:59+00:00', timezone: 'Europe/Paris');
+
+        $subscription->coverPeriods(2, new \DateTimeImmutable('2026-02-01T12:00:00+00:00'));
+
+        self::assertSame('2026-04-28T23:59:59+02:00', $subscription->getTerms()->paidUntil?->setTimezone(new \DateTimeZone('Europe/Paris'))->format(\DATE_ATOM));
     }
 
     public function testCoveringFromTodayWhenTheCoveredTimeIsLongPast(): void
@@ -158,9 +194,9 @@ final class PaymentDeclarationTest extends TestCase
         return new PaymentDeclaration($company, $payment, Uuid::v7(), new \DateTimeImmutable(self::NOW));
     }
 
-    private function subscription(?string $paidUntil = null, ?int $holdDays = null): Subscription
+    private function subscription(?string $paidUntil = null, ?int $holdDays = null, string $timezone = 'Africa/Tunis'): Subscription
     {
-        $company = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
+        $company = new Company('Acme', 'TN', 'TND', 'fr', $timezone, new \DateTimeImmutable());
         $terms = new SubscriptionTerms(
             new BillingPeriod(1, PeriodUnit::Month),
             null,

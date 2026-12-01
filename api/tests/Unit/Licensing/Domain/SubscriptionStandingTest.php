@@ -149,13 +149,11 @@ final class SubscriptionStandingTest extends TestCase
         }
     }
 
-    public function testAPeriodMovesADateByItsLengthInItsUnit(): void
+    public function testAPeriodIsAShiftByItsLengthInItsUnit(): void
     {
-        $from = new \DateTimeImmutable('2026-01-31T10:00:00+01:00');
-
-        self::assertSame('2026-02-14T10:00:00+01:00', new BillingPeriod(14, PeriodUnit::Day)->after($from)->format(\DATE_ATOM));
-        self::assertSame('2026-07-31T10:00:00+02:00', new BillingPeriod(6, PeriodUnit::Month)->after($from->setTimezone(new \DateTimeZone('Europe/Paris')))->format(\DATE_ATOM));
-        self::assertSame('2032-01-31T10:00:00+01:00', new BillingPeriod(3, PeriodUnit::Year)->after($from, 2)->format(\DATE_ATOM));
+        self::assertSame('+14 day', new BillingPeriod(14, PeriodUnit::Day)->shift());
+        self::assertSame('+6 month', new BillingPeriod(6, PeriodUnit::Month)->shift());
+        self::assertSame('+6 year', new BillingPeriod(3, PeriodUnit::Year)->shift(2));
     }
 
     public function testFullAccessPermitsEverythingTheRoleGrants(): void
@@ -185,9 +183,20 @@ final class SubscriptionStandingTest extends TestCase
         self::assertFalse(Access::Locked->permits('company.read'));
     }
 
-    private function subscription(?string $trialEndsAt = null, ?string $paidUntil = null, ?int $graceDays = null, ?UnpaidMode $unpaidMode = null): Subscription
+    /** The grace counts days on the company's calendar: across summer time it still ends at the covered day's hour. */
+    public function testTheGraceEndsOnTheCompanysCalendarAcrossSummerTime(): void
     {
-        $company = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', $this->now());
+        // Covered until 28 March, 23:59:59 in Paris (winter time); summer time starts on the 29th.
+        $subscription = $this->subscription(paidUntil: '2026-03-28T22:59:59+00:00', timezone: 'Europe/Paris');
+
+        $standing = $subscription->standingAt(new \DateTimeImmutable('2026-03-20T12:00:00+00:00'), $this->defaults(graceDays: 7));
+
+        self::assertSame('2026-04-04T23:59:59+02:00', $standing->graceEndsAt->setTimezone(new \DateTimeZone('Europe/Paris'))->format(\DATE_ATOM));
+    }
+
+    private function subscription(?string $trialEndsAt = null, ?string $paidUntil = null, ?int $graceDays = null, ?UnpaidMode $unpaidMode = null, string $timezone = 'Africa/Tunis'): Subscription
+    {
+        $company = new Company('Acme', 'TN', 'TND', 'fr', $timezone, $this->now());
         $terms = new SubscriptionTerms(
             new BillingPeriod(1, PeriodUnit::Month),
             null === $trialEndsAt ? null : new \DateTimeImmutable($trialEndsAt),

@@ -110,7 +110,8 @@ final class LockSitesRaceTest extends SaleRaceTestCase
         self::assertSame(1, $this->rows("SELECT count(*) FROM audit_log WHERE action = 'subscription.payment_confirmed' AND entity_id = ?", $declaration->getId()->toRfc4122()), 'decided once');
         $this->em()->clear();
         self::assertNotNull($before->paidUntil);
-        self::assertEquals($before->period->after($before->paidUntil, 1), $this->subscription()->getTerms()->paidUntil, 'one period carried forward, not two');
+        $oneMore = $before->paidUntil->setTimezone(new \DateTimeZone($this->company->getTimezone()))->modify($before->period->shift());
+        self::assertEquals($oneMore, $this->subscription()->getTerms()->paidUntil, 'one period carried forward, not two');
     }
 
     /**

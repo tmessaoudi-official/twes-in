@@ -109,7 +109,7 @@ class Subscription implements CompanyOwned
     {
         $terms = $this->getTerms();
         $coveredUntil = $terms->coveredUntil();
-        $graceEndsAt = $coveredUntil->modify(\sprintf('+%d days', $terms->graceDays ?? $defaults->graceDays));
+        $graceEndsAt = $this->onTheCompanysCalendar($coveredUntil, \sprintf('+%d days', $terms->graceDays ?? $defaults->graceDays));
 
         if ($now <= $coveredUntil) {
             $stage = null !== $terms->paidUntil && $terms->paidUntil >= $coveredUntil ? Stage::Paid : Stage::Trial;
@@ -122,7 +122,7 @@ class Subscription implements CompanyOwned
         $holdDays = $terms->holdDays ?? $defaults->holdDays;
         // A hold of zero days is no hold: its end would be the declaration's own instant, which a read in that second meets.
         if (null !== $declaredAt && $holdDays > 0) {
-            $heldUntil = $declaredAt->modify(\sprintf('+%d days', $holdDays));
+            $heldUntil = $this->onTheCompanysCalendar($declaredAt, \sprintf('+%d days', $holdDays));
             if ($now <= $heldUntil) {
                 return new Standing(Stage::Held, Access::Full, $coveredUntil, $graceEndsAt, self::daysBetween($now, $heldUntil));
             }
@@ -146,8 +146,18 @@ class Subscription implements CompanyOwned
         }
         $terms = $this->getTerms();
         $from = max($terms->coveredUntil(), $now);
-        $this->paidUntil = $terms->period->after($from, $periods);
+        $this->paidUntil = $this->onTheCompanysCalendar($from, $terms->period->shift($periods));
         $this->updatedAt = $now;
+    }
+
+    /**
+     * A moment moved by days, months or years as the company's calendar counts them, given back in the zone it came in:
+     * on a UTC instant, a payment at 00:28 on 1 December in Tunis counted its months from 30 November, and a day ending
+     * at 23:59:59 in Paris ended an hour into the next once summer time began.
+     */
+    private function onTheCompanysCalendar(\DateTimeImmutable $moment, string $shift): \DateTimeImmutable
+    {
+        return $moment->setTimezone(new \DateTimeZone($this->company->getTimezone()))->modify($shift)->setTimezone($moment->getTimezone());
     }
 
     public function getVersion(): int

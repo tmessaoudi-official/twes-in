@@ -25,9 +25,12 @@ final readonly class BillingPeriod
         }
     }
 
-    /** The instant this period, repeated a number of times, ends when it starts at the one given. */
-    public function after(\DateTimeImmutable $from, int $times = 1): \DateTimeImmutable
+    /**
+     * This period repeated a number of times, as a calendar shift (« +3 month »): applied in the company's zone, since a
+     * month counted on a UTC instant can end a day short where the company's day already began.
+     */
+    public function shift(int $times = 1): string
     {
-        return $from->modify(\sprintf('+%d %s', $this->count * $times, $this->unit->value));
+        return \sprintf('+%d %s', $this->count * $times, $this->unit->value);
     }
 }
