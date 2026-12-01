@@ -1,6 +1,6 @@
 ---
 name: domain-identifiers
-description: Use when a task validates, normalises, imports, prints or tests a business identifier in twes-in (Tunisian matricule fiscal or RIB, IBAN, BIC, EAN/UPC/GTIN barcode, phone, e-mail, SIREN/SIRET/NIC, French or EU VAT number, postal code). Structure, normalisation, check algorithm, computed valid and invalid examples, refusal wording and the gaps in today's code, each rule with its source and grade.
+description: Use when a task validates, normalises, imports, prints or tests a business identifier in twes-in (Tunisian matricule fiscal or RIB, IBAN, BIC, EAN/UPC/GTIN barcode, phone, e-mail, SIREN/SIRET/NIC, French or EU VAT number, postal code). Structure, normalisation, check algorithm, computed valid/invalid examples, refusal wording, today's gaps; each rule sourced and graded.
 ---
 Review date: 2026-11-02 22:30   Validation mode: advisory   Core: .claude/rules/expertise-core.md
 
