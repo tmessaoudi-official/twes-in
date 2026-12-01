@@ -437,8 +437,11 @@ final class MoveStockForDeliveryNotesTest extends TestCase
 
         $this->move->cancelled($noteId, $this->company->getId());
         $skipped = $this->move->validated($noteId, $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '2.000', $this->piece)]);
+        $allLeftOut = Uuid::v7();
+        $this->cancelledNotes->cancelled[] = $allLeftOut;
+        $said = $this->move->validated($allLeftOut, $this->company->getId(), $this->depot->getId(), [$this->line($this->flour, '1.000', $this->piece)]);
 
-        self::assertSame([[], []], [$skipped, $this->written()], 'a cancelled note\'s goods never leave, whichever of its two moves runs first');
+        self::assertSame([[], [], []], [$skipped, $said, $this->written()], 'a cancelled note\'s goods never leave, whichever of its two moves runs first, and none of its lines is said left out');
     }
 
     public function testACreditNoteReturnsGoodsToTheLotsTheSaleTookThemFromAtTheirCostOnceOnly(): void

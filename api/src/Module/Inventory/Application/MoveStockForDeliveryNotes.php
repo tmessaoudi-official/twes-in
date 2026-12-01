@@ -127,6 +127,10 @@ final readonly class MoveStockForDeliveryNotes
         if (!$this->modules->isEnabled($companyId, self::MODULE) || [] !== $this->movements->ofSource($sourceType, $sourceId, $companyId)) {
             return [];
         }
+        // A note cancelled before this move ran takes nothing out, nor says a line was left out: asked again under the locks.
+        if ($this->cancelledNote($sourceType, $sourceId, $companyId)) {
+            return [];
+        }
 
         [$out, $skipped] = $this->grouped($companyId, $lines);
         if ([] === $out) {
@@ -172,7 +176,7 @@ final readonly class MoveStockForDeliveryNotes
             }
             // A note cancelled before this move ran: its cancellation's move found nothing taken, so nothing may leave now,
             // whichever of the two ran first.
-            if (StockMovement::SOURCE_DELIVERY_NOTE === $sourceType && $this->cancelledNotes->isCancelled($sourceId, $companyId)) {
+            if ($this->cancelledNote($sourceType, $sourceId, $companyId)) {
                 return [];
             }
             if (null !== $underLocks) {
@@ -547,6 +551,11 @@ final readonly class MoveStockForDeliveryNotes
 
         return $this->lots->ofCode($standing->getId(), $lot->getCode())
             ?? throw new \LogicException(\sprintf('%s was merged into %s, which was given no lot %s.', $sale->getProduct()->getReference(), $standing->getReference(), $lot->getCode()));
+    }
+
+    private function cancelledNote(string $sourceType, Uuid $sourceId, Uuid $companyId): bool
+    {
+        return StockMovement::SOURCE_DELIVERY_NOTE === $sourceType && $this->cancelledNotes->isCancelled($sourceId, $companyId);
     }
 
     public function cancelled(Uuid $deliveryNoteId, Uuid $companyId): void

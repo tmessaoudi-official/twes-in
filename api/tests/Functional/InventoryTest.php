@@ -15,6 +15,7 @@ use App\Fiscal\Domain\Repository\CustomerTaxRegimeRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\DeliveryNotes\Domain\Repository\DeliveryNoteRepository;
+use App\Module\Inventory\Application\CancelledDeliveryNotes;
 use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
 use App\Module\Inventory\Domain\Model\StockLocation;
 use App\Module\Inventory\Domain\Model\StockMovement;
@@ -615,6 +616,12 @@ final class InventoryTest extends ApiTestCase
 
         self::assertSame([], $skipped);
         self::assertSame(['10.000'], array_column($this->levels(), 'quantity'), 'the cancelled note\'s goods stay, though its validation\'s move ran last');
+
+        $held = static::getContainer()->get(DeliveryNoteRepository::class)->ofIdInCompany(Uuid::fromString($other = $this->validatedNote($customerId, '1')), $this->company()->getId());
+        self::assertNotNull($held);
+        // issue-shortcut: the database must change under a note this unit of work holds, which a cancel through the API cannot do
+        $this->em()->getConnection()->executeStatement("UPDATE delivery_note SET status = 'cancelled' WHERE id = ?", [$other]);
+        self::assertTrue(static::getContainer()->get(CancelledDeliveryNotes::class)->isCancelled($held->getId(), $this->company()->getId()), 'read from the database, not from the note this unit of work holds');
     }
 
     public function testADirectInvoiceTakesItsGoodsOutWhenIssuedAndOneBuiltFromANoteTakesNothingMore(): void
