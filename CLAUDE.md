@@ -56,7 +56,7 @@ tables, essay gotchas) was retired with the reset. What applies here:
   appears, its context filled in and changeable; every outcome shown at once in every tab; guide but never choose a fiscal
   or legal answer; data over code; one canon per family, then a parameter where a business would choose otherwise, for values and behaviours alike (docs/SPEC.md § 1, line 6); undo first; a fix is a class); when none does,
   pick only if `advisor()` agrees, else park it and move on. Every pick is logged `ASSUMED (review)` naming its rule.
-- Craft lessons go to the rules file of their area, `.claude/rules/{api,web,infra,gate-scripts}.md`, or under
+- Craft lessons go to the rules file of their area, `.claude/rules/{api,api-tests,web,infra,gate-scripts}.md`, or under
   § "Lessons" below when they apply before any file is read (running a command, the stack, the gates, git); five
   lines at most, only when they change what to do next time. A rules file past about 300 lines, or these Lessons past
   about 150, is split or pruned.
@@ -174,7 +174,7 @@ tables, essay gotchas) was retired with the reset. What applies here:
 - `var/claude/**` — transient review output, gitignored.
 - `.claude/settings.json` — `defaultMode: auto`, allow-list, empty `deny`, no `ask`; one
   `PostToolUse` hook (`.claude/hooks/lint-on-write.sh`) running `php -l` / `bash -n` on writes.
-- `.claude/rules/expertise-core.md` (loads at session start; the area rules files beside it, `api.md`, `web.md`,
+- `.claude/rules/expertise-core.md` (loads at session start; the area rules files beside it, `api.md`, `api-tests.md`, `web.md`,
   `infra.md` and `gate-scripts.md`, load with their folders), `.claude/EXPERTISE-REFERENCE.md` (read by section) and the four
   `domain-*` skills in `.claude/skills/` — what a generic engineer gets wrong here, the evidence surfaces and a trigger -> lesson
   table routing to the packs. Curated from the recorded decisions, memories and docs, dated (`Review date:`); do not hand-append:
@@ -234,7 +234,7 @@ Still on the host, by design: `make`, `bash`, `git`, `docker`, and what the Make
 ## Lessons
 
 The lessons of one area are in its rules file, which loads when you read a file there: the API's in `.claude/rules/api.md`
-(`api/**`), the web's in `web.md` (`web/**`), the images', deploying's and a shop's in `infra.md`, writing a gate or its
+(`api/**`) and, for writing its tests, `api-tests.md` (`api/tests/**`), the web's in `web.md` (`web/**`), the images', deploying's and a shop's in `infra.md`, writing a gate or its
 test in `gate-scripts.md` (`scripts/gates/**`, `scripts/tests/**`). Here: what applies before any file is read.
 
 - Read a build's or download's exit code on its own (`cmd >log 2>&1; echo exit=$?`), never through `| tail`: the pipe's

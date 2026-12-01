@@ -1,6 +1,6 @@
 # EXPERTISE - twes-in   (L4 core; loaded every session in this project)
 Review date: 2026-11-23 19:08   Validation mode: advisory   Packs (project skills in .claude/skills/): domain-twes-business-fiscal, domain-symfony-api-platform, domain-angular-web, domain-quality-gates-ci, domain-identifiers
-Scope: the DELTA over CLAUDE.md (Process, Licensing invariants, Git, its Lessons: loaded every session) and the area rules files beside this one (`api.md`, `web.md`, `infra.md`, `gate-scripts.md`: their layout, gates and Lessons, loaded with their folders); neither is repeated here. This core keeps what prevents the worst mistakes; EXPERTISE-REFERENCE.md holds the rest: read only the section the pointer table (§6) names. Tags: [Ruled: user <date>] = AGREED in SPEC §7 (`<date>` finds the entry); [Source: ...]; [Observed: ...]; [Unverified].
+Scope: the DELTA over CLAUDE.md (Process, Licensing invariants, Git, its Lessons: loaded every session) and the area rules files beside this one (`api.md`, `api-tests.md`, `web.md`, `infra.md`, `gate-scripts.md`: their layout, gates and Lessons, loaded with their folders); neither is repeated here. This core keeps what prevents the worst mistakes; EXPERTISE-REFERENCE.md holds the rest: read only the section the pointer table (§6) names. Tags: [Ruled: user <date>] = AGREED in SPEC §7 (`<date>` finds the entry); [Source: ...]; [Observed: ...]; [Unverified].
 
 ## Domains this project touches
 | Domain | Pack | REFERENCE |

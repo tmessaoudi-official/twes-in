@@ -6,7 +6,8 @@ paths:
 
 What a session needs while working in `api/`, beside CLAUDE.md, which keeps the process, the licensing
 invariants, git, the commands and the lessons that apply before any file is read. A new lesson of this area goes at
-the end of § Lessons here.
+the end of § Lessons here; one about writing a test goes to
+`.claude/rules/api-tests.md`, which loads when you read a file under `api/tests/` (this file loads then too).
 
 ## Where things live
 
@@ -198,14 +199,6 @@ The gates holding the API and the web together (`effect-kinds.sh`, `typed-emails
   after construction implements `ResetInterface`, or it reaches the next person's request; `WorkerModeTest` runs requests
   on one kernel as the worker does (2026-09-27, row 167), and `StatefulServicesTest` reds on any service of the test, dev
   or production container writing a property outside its constructor that neither resets nor is listed with its reason.
-- Never name a PHPUnit helper `run()`, `count()` or `name()`: all are final on `TestCase` and the whole file fails to load.
-- `\DomainException` extends `\LogicException`, so a test catching `\LogicException` also passes on every domain refusal
-  (`InvalidInvoice` and the like): assert the refusal is not the domain one, or the guard under test can vanish unseen
-  (2026-09-15: a credit note of another invoice looked refused while only its amount was). `NamedLogicRefusalsTest` now
-  refuses an expected or caught `\LogicException` that is not named by its message.
-- BrowserKit adds a same-origin `Referer` from its history to every request, and Symfony's CSRF manager accepts it
-  as origin proof: a functional test of a cross-site request must set `Sec-Fetch-Site: cross-site` and a foreign
-  Referer, and a "no origin at all" request needs `getHistory()->clear()` as well as empty server parameters.
 - An array under `api_platform.defaults` (`output_formats`, `normalization_context`…) is MERGED into an operation's own
   value, never replaced by it: a default `output_formats: json` left a list declared JSON-LD answering plain JSON first.
   Restrict per operation, or through a metadata factory decorator (`JsonLdOnlyWhereNamed`, 2026-09-17).
@@ -218,10 +211,6 @@ The gates holding the API and the web together (`effect-kinds.sh`, `typed-emails
   (2026-09-14; `PdfTemplateMarginsTest` pins it).
 - A mutated migration mutates its `down()` too: migrate the test database down before applying the mutant, and down with the
   mutant before restoring it, or what the mutant removed never leaves the schema (2026-09-15: a dropped CHECK stayed, and read green).
-- `KernelTestCase::ensureKernelShutdown()` BOOTS the kernel to read its container for the cache directories, so a kernel a
-  refusal left assigned but unbooted is booted again by the teardown — and refused there, turning a passing case into an
-  error in a method that never asked for a kernel. Drop it instead (`static::$kernel = null; static::$booted = false;`)
-  when testing anything that refuses to boot (2026-09-16, `DevelopmentKeysTest`).
 - A Doctrine inverse `OneToMany` is filled by a LOAD, so an in-memory repository never fills it and a unit test reads it
   empty. A domain rule that reads an entity's siblings — what a credit note's withholding leaves for the next one —
   needs the inverse side maintained in the entity beside the owning assignment, as the other collections here are
@@ -230,15 +219,9 @@ The gates holding the API and the web together (`effect-kinds.sh`, `typed-emails
 - php-cs-fixer rewrites a `/** @var */` above a `static $x = []` inside a method into `/* @var */`, and PHPStan then
   ignores it and reports `return.type` on what the method returns. Cache in a typed `private static array` property
   instead of a static variable (2026-09-20).
-- `audit_log.at` is a `timestamp(0)`, so several writes inside one second tie: assert the SET of audit actions, never
-  their order, or the case passes or fails by the second it happened to run in (2026-09-20).
 - An audit entry is also the realtime signal — `DoctrineAuditTrail` stages each one as a live change whose kind is the
   entity type. A use case that records nothing leaves `reloadOn([...])` on its screen permanently dead, with no error
   anywhere (2026-09-20, `ManageRoles`).
-- Assigning to a typed public array property (`$recorder->staged = []`) narrows PHPStan's view of it to `array{}`, and
-  the next method call widens it back to the NATIVE `array` — the `@var list<X>` is gone, so every read after that is
-  `mixed` and a `$x->id?->toRfc4122()` on it errors while the identical line in a test that never reset reads fine.
-  Assert over what is there rather than clearing first (2026-09-21, `KeepStockTest`).
 - A promoted `public readonly ?string $code` on an `\Exception` subclass is a FATAL redeclaration at class-load time
   (`\Exception::$code` is not readonly), reported nowhere near where it is written — and rtk condensed that fatal to
   `PHPUnit: ok`. Name it anything else, and read a suite's own tally through `rtk proxy` before believing a pass.
@@ -268,27 +251,12 @@ The gates holding the API and the web together (`effect-kinds.sh`, `typed-emails
   must not change places (2026-10-16; flagged for the next expertise refresh).
 - Doctrine reads `Query::HINT_REFRESH` with `isset()`: `setHint(HINT_REFRESH, false)` still refreshes, so a mutant flipping it
   to false is equivalent and survives. Sabotage a locked re-read by removing the hint line (2026-10-17).
-- A test placing a row on a clock the database reads with `now()` must use that clock: inside the test's transaction it
-  stands at the transaction's start, which DAMA opened at the previous test's teardown, before PHP's clock. A TIMESTAMP(0)
-  column rounds half a second up: cut with `date_trunc('second', now())`. DeepHealthTest failed 4 runs in 10 on both (2026-10-18). The reverse holds too: a row a test writes « after » an API request is stamped `self::apiNow()` (`ApiTestCase`), never
-  `now()`, which reads as before a request made in the next second (`ProductMergeTest` red one run in three, 2026-10-21).
 - Symfony's `Request::create`, under every BrowserKit test request, sends `Accept-Language: en-us,en;q=0.5`, and the API now
   answers in the language a request names: `ApiTestCase` sends `fr` as the web does, and a test of another language sets it
   per request. A screen word the API writes follows the request, never `User.locale`, which only mails read (2026-10-19).
 - A default added to a shared declaration reaches every declaration written before it: `RecordSubject`'s merged-away
   default of « alias » made every product delete ask for a column products lack, and only the product suite saw it.
   Run the suites of the existing declarers, not only the new one's; prefer a default that does nothing (2026-10-20).
-- A day a test sends or counts from is the company's, `ApiTestCase::dayOf($company, '-3 days')`, never PHP's `date()` or
-  `new \DateTimeImmutable('today')`: between 23:00 and 00:00 UTC Tunis is already on the next day, the API reads the
-  company's, and five suites went red on CI only in that hour. Run the whole API suite inside that window to find the
-  class's members (2026-10-21). A test's day helper reads the clock once per test (`$this->today ??= …`): read again
-  for the expectation, it crossed midnight in Tunis after the request and expected the next day (2026-10-26).
-  `test-clock.sh` refuses any other read of a day in `api/tests`. Reading once is not enough: the API reads its own
-  clock when the request arrives, and a case that read 10 November just before 23:00:00 UTC had it closed as yesterday
-  (CI only, 2026-11-10). So every functional case runs on a clock `ApiTestCase::setUp` holds still on a whole second
-  (`ClockSensitiveTrait`), and what a test computes beside the API reads it: `dayOf`, `apiNow`, `heldNow`, an
-  authenticator's code (`authenticatorCode`). Move it with `$this->moveClock('+16 minutes')`, back with `clockBack()`:
-  `self::mockTime('+…')` counts from the clock as it stands, so a case's second move added to its first.
 - Measure a request's memory with `memory_reset_peak_usage()` first and `memory_get_peak_usage()` (not `true`) after: a
   FrankenPHP worker thread keeps the memory earlier requests took, so the real size read 123 MB for 39 rows. In development
   the profiler's collectors (Doctrine's queries, Monolog's records) hold most of a long request; they are capped now, and
@@ -298,8 +266,6 @@ The gates holding the API and the web together (`effect-kinds.sh`, `typed-emails
   on CI only, 2ccf0bb7). Before giving an endpoint a limiter, list every endpoint already on it and run every e2e walking
   more than one of them (`git grep` the limiter's name over `api/src`, the routes over `web/e2e`) (2026-10-25).
   `LimiterPathsTest` declares every method spending each limiter with its family, and reds on one undeclared.
-- A numbering series' row lock already serializes two sales of one kind, so a race of two notes cannot tell whether the
-  stock's own lock is held: race a delivery note against an invoice (two series) to prove it (2026-11-01, S1.2).
 - A container compiled without debug is never checked against the source, and `bin/console` reads no test bootstrap:
   the race harness clears its cache with `APP_CACHE_DIR` passed in, or racers boot the last run's container (2026-11-01).
   The suite's own debug-off cases met the same: `tests/bootstrap.php` now removes `App_KernelTestContainer.php` at every
@@ -308,14 +274,6 @@ The gates holding the API and the web together (`effect-kinds.sh`, `typed-emails
   one and its session reads empty, and the browser deletes by NAME, so a read sent before a sign-in and answered after it
   signed the person out (CI-only, the trace's cookies showed it; `KeepSessionCookieListener` now drops every deletion).
   Read a lost-session e2e through the trace's Cookie and Set-Cookie headers per request, never the screenshot (2026-11-07).
-- To find a clock race, pin `ApiTestCase`'s held instant (uncommitted) at a past 23:30 UTC, already the next day in Tunis,
-  and run the whole suite: a pin in the FUTURE answers 401 everywhere, as the absolute session limit compares the held
-  clock with `MetadataBag`'s `time()`. A relative shift passed through a helper's variable (`entry(…, '-2 days')`,
-  `openedSandbox('TN', '-2 hours')`) escapes `test-clock.sh`: read every `new \DateTimeImmutable($x)` (2026-11-12).
-  Pin it a day or more back, not hours: the company's day must differ from the database's `CURRENT_DATE` (UTC's, the
-  wall's) for a date read off the database to red. Local storage dates bytes by the machine's clock, never the held one:
-  move the API's clock from the `$written` the storage lists (`DataCheckMembersTest`), not from `new MockClock()`, which
-  reads the held clock through `DatePoint` (2026-11-12).
 - A `file` row deleted in SQL leaves its bytes: `make scale-data` grew 100k invoices, then its closing `files.stored` check
   refused the 33 PDFs renumbering dropped, and the VACUUM never ran. Its test passed because that check leaves bytes younger
   than the longest request, and a test's always are: assert a company's stored keys against its rows through
@@ -328,10 +286,6 @@ The gates holding the API and the web together (`effect-kinds.sh`, `typed-emails
   catalog): the catalog then recurses into itself, and the OpenAPI export, PHPUnit and the web's types all go red at once.
   A reader goes in a class of its own (`RecordsUndoWindow` beside `RecordsUndoSettings`), or a static method taking
   `ReadSetting`, as `QuoteSettings` does (2026-11-17, B56).
-- Since Symfony 8.2 the mailer assertions see the mails of every request a test made, not only the last one's: a
-  `getMailerMessage()` after a second request reads the first request's mail, and `assertEmailCount(0)` counts them all.
-  Ten cases went red and others could pass on the wrong mail. Read what one step sent through `ApiTestCase::mailMark()`
-  taken before it and `mailsSince($mark)`, or the test's last mail through `newestMail()` (2026-11-28, Symfony 8.2 RC1).
 - A resource constraint needs no payload: `Shared/Infrastructure/Validation/DefaultRefusalReasons` (handed to
   `validator.builder`) gives it its kind's reason; write one only where the form already says better (`lines_required`).
   A `Regex` has no default: give it its own reason or list it in `RefusalReasonsTest::UNWORDED` with why. Never name the
@@ -340,3 +294,7 @@ The gates holding the API and the web together (`effect-kinds.sh`, `typed-emails
   December in Tunis (23:28 UTC on 30 November) counted its two months to 31 January, and in Paris a day's last second
   ended an hour into the next once summer time began. Shift in the company's zone and give the moment back in its own
   (`Subscription::onTheCompanysCalendar`); CI ran it in that hour only (2026-12-01, S0.10z2).
+- Doctrine's `getSingleColumnResult()` hands each value back as the database gives it, its type never converted
+  (`ScalarColumnHydrator` is `fetchFirstColumn()`): a uuid column comes back as its text under a `@var list<Uuid>`
+  nobody checks. Read it through `Uuid::fromString(Rows::text($id))`; `PurchaseOrderRepository::vendorIds` and
+  `VendorRepository::idsNamed` do (2026-12-01, S0.10t-po2).
