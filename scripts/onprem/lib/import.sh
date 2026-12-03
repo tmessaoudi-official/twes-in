@@ -16,12 +16,12 @@ import_installation() { # archive
   # An import cut short once it began writing left its marker: the same command takes it again from the start.
   [[ ! -f "$values" || -z "$(running)" || -f "$state/import-in-progress" ]] \
     || refuse "an installation runs here: twes import sets up a computer that has none; nothing imported"
-  import_archive=$archive
   export_readable "$archive"
+  import_archive=$(realpath "$archive")
   # Where its log goes from the first line it says, the values' folder readable by this account alone.
   mkdir -p "$state"; chmod 700 "$(dirname "$values")"
   # Its plain parts (the values, the authority) live in this computer's TMPDIR while they are put in place.
-  trap 'rm -rf "$export_check_work" "$import_work"' EXIT
+  trap 'import_ended $?' EXIT
   import_work=$(mktemp -d -t twes-import.XXXXXX)
   passphrase=$(ask "The export's passphrase:" secret) || exit 1
   export_check "$archive" "$passphrase"
@@ -67,10 +67,13 @@ import_installation() { # archive
   export_open "$passphrase" <(tar -xOf "$archive" values.env.gpg) "$opened" || refuse "the values could not be opened; nothing imported"
   [[ "$(awk 'index($0, "TWES_INSTALL=") == 1 { v = substr($0, 14) } END { print v }' "$opened")" == onprem ]] \
     || refuse "the archive's values are not a shop's (TWES_INSTALL=onprem); nothing imported"
+  # The move to the archive's release would carry local changes along or stop half way; deploy.sh refuses them anyway.
+  [[ -z "$(git -C "$root" status --porcelain --untracked-files=no)" ]] \
+    || refuse "this checkout has local changes (git -C $root status): the move to $tag would stop on them; nothing imported"
   # From here on it writes: held, so no tick, update or start acts on half an installation (its own start, which
   # `importing` names, passes), until the checks below have passed.
-  echo "$tag $(basename "$archive")" > "$state/import-in-progress"
   hold on > /dev/null
+  printf '%s\n%s\n' "$tag" "$import_archive" > "$state/import-in-progress"
   [[ ! -f "$values" ]] || cp -p "$values" "$values.before-import-$(date -u -d "@$(now)" +%Y%m%d-%H%M%S)"
   # twes defines install() (the shop's setup), which a bare `install` would run: coreutils' is asked for by name.
   command install -m 600 "$opened" "$values"
@@ -130,5 +133,11 @@ What is left by hand, in this order:
   5. Tailscale or the public address, if the shop had one: sign this computer in, and point the name at it.
 EOF
 }
-import_work='' import_archive=''
-import_cut() { refuse "$1: the installation is held, half set up; twes import $import_archive again takes it from the start"; }
+import_work='' import_archive='' import_told=''
+import_cut() { import_told=1; refuse "$1: the installation is held, half set up; twes import $import_archive again takes it from the start"; }
+# Any other step failing once it wrote (set -e, or a refusal inside start) says the same, from the EXIT trap.
+import_ended() { # exit status
+  rm -rf "$export_check_work" "$import_work"
+  (($1 == 0)) || [[ -n "$import_told" || ! -f "$state/import-in-progress" ]] \
+    || echo "twes: refused — the import stopped half way: the installation is held, half set up; twes import $import_archive again takes it from the start" >&2
+}

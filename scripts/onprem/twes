@@ -560,6 +560,7 @@ start() {
   local address why
   [[ -n "$(running)" ]] || refuse "nothing is deployed here yet: twes update installs the newest release"
   # twes import holds the installation while it sets it up, and starts it itself (`importing`, its local).
+  [[ -n "${importing:-}" || ! -f "$state/import-in-progress" ]] || refuse "$(import_cut_said)"
   ! on_hold || [[ -n "${importing:-}" ]] || refuse "$(hold_said): once the restore is done, twes hold off, then twes start"
   # The boot's start, tick's and a shortcut clicked twice would otherwise run compose over each other: one waits for the
   # other, which ends within Docker's tries and a compose up.
@@ -591,6 +592,9 @@ on_hold() {
   [[ -f "$state/hold" ]]
 }
 hold_said() { echo "held for a restore since $(shop_day "$(recall hold)") $(shop_time "$(recall hold)")"; }
+# Said by start and hold off while a twes import is cut short (scripts/onprem/lib/import.sh): started half set up, the
+# next import would restore over whatever it did meanwhile.
+import_cut_said() { echo "an import was cut short here: twes import $(sed -n 2p "$state/import-in-progress") again takes it from the start"; }
 hold() {
   case "$1" in
     on)
@@ -602,7 +606,9 @@ hold() {
       now > "$state/hold"
       exec 8>&- 9>&-
       say "held: tick and update act on nothing and twes start refuses until twes hold off" ;;
-    off) rm -f "$state/hold"; say "hold ended: tick and update act again; twes start starts the installation" ;;
+    off)
+      [[ ! -f "$state/import-in-progress" ]] || refuse "$(import_cut_said)"
+      rm -f "$state/hold"; say "hold ended: tick and update act again; twes start starts the installation" ;;
     *) usage ;;
   esac
 }

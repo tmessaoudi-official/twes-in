@@ -1203,10 +1203,26 @@ out=$(printf '%s\n' "$PASS" | DATA_EXIT=1 importing "$n" import "$a"); check "  
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
 out=$(printf '%s\n' "$PASS" | RESTORE_EXIT=1 importing "$n" import "$a"); check "  a restore that fails: held, said how to go on" $? 1 "$out" "the database could not be restored from the backup $LABEL: the installation is held, half set up; twes import $a again takes it from the start"
 check "  held" 0 0 "[$( [[ -f "$n/etc/state/hold" ]] && echo held)]" "[held]"
-out=$(twes "$n" start); check "  its start refused meanwhile" $? 1 "$out" "held for a restore"
+out=$(twes "$n" start); check "  its start refused meanwhile" $? 1 "$out" "an import was cut short here"
 out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "  the same import again: done" $? 0 "$out" "imported: $OLD"
 check "  no longer held" 0 0 "[$( [[ -f "$n/etc/state/hold" || -f "$n/etc/state/import-in-progress" ]] && echo held)]" "[]"
+# Cut short, its start and hold off point back at the import: started half set up, the next import would restore over
+# what it issued meanwhile.
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+printf '%s\n' "$PASS" | RESTORE_EXIT=1 importing "$n" import "$a" > /dev/null 2>&1
+out=$(twes "$n" start); check "  cut short, its start points at the import" $? 1 "$out" "an import was cut short here: twes import $a again takes it from the start"
+out=$(twes "$n" hold off); check "  and hold off refused" $? 1 "$out" "an import was cut short here: twes import $a again takes it from the start"
+check "  still held" 0 0 "[$( [[ -f "$n/etc/state/hold" ]] && echo held)]" "[held]"
+# A step after the first write failing on its own (a file where the releases' folder goes) says how to go on too.
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d); mkdir -p "$n/etc"; touch "$n/etc/releases"
+out=$(printf '%s\n' "$PASS" | importing "$n" import "$a" 2>&1); check "  any step failing once it writes: held, said how to go on" $? 1 "$out" "half set up; twes import $a again takes it from the start"
+# A checkout with local changes: the move to the archive's release would fail half way, so refused before any write.
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d); echo changed >> "$n/twes-in/infra/postgres/Dockerfile"
+out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "  a checkout with local changes refused" $? 1 "$out" "local changes"
+check "  nothing written" 0 0 "[$(imported_nothing "$n")]" "[]"
 out=$(twes "$n" import); check "  no archive named: its usage" $? 2 "$out" "import <archive>"
 
+# The import cases run after the release keys' own check: a link left by any case is seen here.
+leftover=$(compgen -G '/tmp/twes-gpg.*'); check "no link to the keys left behind by any case" $? 1 "$leftover" ""
 echo "twes: $pass passed, $fail failed"
 ((fail == 0))
