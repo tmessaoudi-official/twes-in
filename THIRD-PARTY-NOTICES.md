@@ -177,7 +177,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | webmozart/assert | 2.5.1 | MIT | runtime |
 | willdurand/negotiation | 3.1.0 | MIT | runtime |
 
-## web (npm) — 41 runtime, 556 dev
+## web (npm) — 41 runtime, 557 dev
 
 | Package | Version | Licence | Role |
 |---|---|---|---|
@@ -258,7 +258,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | @esbuild/win32-x64 | 0.28.2 | MIT | dev |
 | @eslint-community/eslint-utils | 4.10.1 | MIT | dev |
 | @eslint-community/regexpp | 4.12.3 | MIT | dev |
-| @eslint/config-array | 0.23.5 | Apache-2.0 | dev |
+| @eslint/config-array | 0.23.7 | Apache-2.0 | dev |
 | @eslint/config-helpers | 0.7.0 | Apache-2.0 | dev |
 | @eslint/core | 1.2.1 | Apache-2.0 | dev |
 | @eslint/js | 10.0.1 | MIT | dev |
@@ -294,6 +294,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | @inquirer/select | 5.3.0 | MIT | dev |
 | @inquirer/type | 4.1.1 | MIT | dev |
 | @inquirer/type | 4.3.0 | MIT | dev |
+| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 | dev |
 | @jridgewell/gen-mapping | 0.3.13 | MIT | dev |
 | @jridgewell/gen-mapping | 0.4.0-beta.0 | MIT | dev |
 | @jridgewell/remapping | 2.3.5 | MIT | dev |
@@ -435,16 +436,16 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | @types/stats.js | 0.17.4 | MIT | dev |
 | @types/three | 0.187.0 | MIT | dev |
 | @types/webxr | 0.5.24 | MIT | dev |
-| @typescript-eslint/eslint-plugin | 8.72.2 | MIT | dev |
-| @typescript-eslint/parser | 8.72.2 | MIT | dev |
-| @typescript-eslint/project-service | 8.72.2 | MIT | dev |
-| @typescript-eslint/scope-manager | 8.72.2 | MIT | dev |
-| @typescript-eslint/tsconfig-utils | 8.72.2 | MIT | dev |
-| @typescript-eslint/type-utils | 8.72.2 | MIT | dev |
-| @typescript-eslint/types | 8.72.2 | MIT | dev |
-| @typescript-eslint/typescript-estree | 8.72.2 | MIT | dev |
-| @typescript-eslint/utils | 8.72.2 | MIT | dev |
-| @typescript-eslint/visitor-keys | 8.72.2 | MIT | dev |
+| @typescript-eslint/eslint-plugin | 8.74.0 | MIT | dev |
+| @typescript-eslint/parser | 8.74.0 | MIT | dev |
+| @typescript-eslint/project-service | 8.74.0 | MIT | dev |
+| @typescript-eslint/scope-manager | 8.74.0 | MIT | dev |
+| @typescript-eslint/tsconfig-utils | 8.74.0 | MIT | dev |
+| @typescript-eslint/type-utils | 8.74.0 | MIT | dev |
+| @typescript-eslint/types | 8.74.0 | MIT | dev |
+| @typescript-eslint/typescript-estree | 8.74.0 | MIT | dev |
+| @typescript-eslint/utils | 8.74.0 | MIT | dev |
+| @typescript-eslint/visitor-keys | 8.74.0 | MIT | dev |
 | @vitejs/plugin-basic-ssl | 2.3.0 | MIT | dev |
 | @vitest/mocker | 5.1.1 | MIT | dev |
 | @vitest/spy | 5.1.1 | MIT | dev |
@@ -495,7 +496,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | confbox | 0.3.2 | MIT | dev |
 | convert-source-map | 1.9.0 | MIT | dev |
 | convert-source-map | 2.0.0 | MIT | dev |
-| cross-spawn | 7.0.6 | MIT | dev |
+| cross-spawn | 7.1.2 | MIT | dev |
 | css-select | 7.0.0 | BSD-2-Clause | dev |
 | css-what | 8.0.0 | BSD-2-Clause | dev |
 | data-urls | 8.0.0 | MIT | dev |
@@ -524,7 +525,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | esbuild | 0.28.2 | MIT | dev |
 | escalade | 3.2.0 | MIT | dev |
 | escape-string-regexp | 4.0.0 | MIT | dev |
-| eslint | 10.14.0 | MIT | dev |
+| eslint | 10.16.0 | MIT | dev |
 | eslint-scope | 9.1.2 | BSD-2-Clause | dev |
 | eslint-visitor-keys | 3.4.3 | Apache-2.0 | dev |
 | eslint-visitor-keys | 5.0.1 | Apache-2.0 | dev |
@@ -627,7 +628,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | material-symbols | 0.48.3 | Apache-2.0 | runtime |
 | meshoptimizer | 1.1.1 | MIT | dev |
 | mimic-function | 5.0.1 | MIT | dev |
-| minimatch | 10.2.6 | BlueOak-1.0.0 | dev |
+| minimatch | 11.0.10 | BlueOak-1.0.0 | dev |
 | mrmime | 2.0.1 | MIT | dev |
 | ms | 2.1.3 | MIT | dev |
 | msgpackr | 1.12.1 | MIT | dev |
@@ -745,7 +746,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | type-check | 0.4.0 | MIT | dev |
 | type-fest | 5.10.0 | (MIT OR CC0-1.0) | runtime |
 | typescript | 6.0.3 | Apache-2.0 | dev |
-| typescript-eslint | 8.72.2 | MIT | dev |
+| typescript-eslint | 8.74.0 | MIT | dev |
 | undici | 8.12.4 | MIT | dev |
 | undici-types | 8.9.0 | MIT | runtime |
 | update-browserslist-db | 1.3.4 | MIT | dev |
