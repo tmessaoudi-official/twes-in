@@ -595,6 +595,8 @@ hold_said() { echo "held for a restore since $(shop_day "$(recall hold)") $(shop
 # Said by start and hold off while a twes import is cut short (scripts/onprem/lib/import.sh): started half set up, the
 # next import would restore over whatever it did meanwhile.
 import_cut_said() { echo "an import was cut short here: twes import $(sed -n 2p "$state/import-in-progress") again takes it from the start"; }
+# Why it is held, then what waits (its argument): a cut import names its own way on, as twes hold off refuses then.
+held_why() { if [[ -f "$state/import-in-progress" ]]; then import_cut_said; else echo "$(hold_said): $1"; fi; }
 hold() {
   case "$1" in
     on)
@@ -640,7 +642,7 @@ restore_last() {
 
 update() {
   local auto=${1:-} newest current previous='' label='' failure address why
-  ! on_hold || refuse "$(hold_said): no update until twes hold off"
+  ! on_hold || refuse "$(held_why "no update until twes hold off")"
   exec 8> "$state/update.lock"
   flock -n 8 || { say "an update is already running"; return 0; }
   resume_cut_update held
@@ -978,7 +980,7 @@ tick() {
   fi
   now > "$state/last-tick"
   awake=$(awake_since)
-  if on_hold; then say "$(hold_said): nothing done until twes hold off"; return 0; fi
+  if on_hold; then say "$(held_why "nothing done until twes hold off")"; return 0; fi
   resume_cut_update held
   address=$(lan_address)
   if [[ "$address" != "$(recall lan-host)" ]]; then
@@ -1247,7 +1249,7 @@ status() {
   echo "address:  https://localhost, https://$(recall lan-host '(not started)')"
   outside_said
   echo "updates:  $(value UPDATE_POLICY) $(value UPDATE_WINDOW)"
-  ! on_hold || echo "held:     $(hold_said | sed 's/^held //'): twes hold off once it is done"
+  ! on_hold || echo "held:     $(held_why "twes hold off once it is done" | sed 's/^held //')"
   echo "backups to: $(backups_place)"
   if [[ "$(value BACKUP_OFFSITE)" == on ]]; then
     echo "off site: on, copied every hour"

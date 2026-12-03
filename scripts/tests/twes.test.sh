@@ -1213,6 +1213,18 @@ printf '%s\n' "$PASS" | RESTORE_EXIT=1 importing "$n" import "$a" > /dev/null 2>
 out=$(twes "$n" start); check "  cut short, its start points at the import" $? 1 "$out" "an import was cut short here: twes import $a again takes it from the start"
 out=$(twes "$n" hold off); check "  and hold off refused" $? 1 "$out" "an import was cut short here: twes import $a again takes it from the start"
 check "  still held" 0 0 "[$( [[ -f "$n/etc/state/hold" ]] && echo held)]" "[held]"
+out=$(twes "$n" tick); check "  its tick names the import" $? 0 "$out" "an import was cut short here: twes import $a again"
+out=$(twes "$n" update); check "  its update refused naming the import" $? 1 "$out" "an import was cut short here: twes import $a again"
+out=$(twes "$n" status); check "  its status names the import" "$?" "$?" "$out" "held:     an import was cut short here: twes import $a again"
+out=$(twes "$n" export "$(mktemp -d)" < /dev/null); check "  its export refused naming the import" $? 1 "$out" "an import was cut short here: twes import $a again"
+# Cut inside its own start (the stack up, or back at boot): the retry stops every container before it restores, as
+# docs/RUNBOOK.md « Restore a shop » does, never under a running database.
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+out=$(printf '%s\n' "$PASS" | AGAIN_EXIT=1 importing "$n" import "$a" 2>&1); check "  cut inside its start: held, said how to go on" $? 1 "$out" "twes import $a again takes it from the start"
+: > "$TMPDIR/deploy.calls"
+out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "  the same import again: done" $? 0 "$out" "imported: $OLD"
+order=$(grep -oE -- '--compose (stop|run --rm --no-deps restore gosu postgres pgbackrest)' "$TMPDIR/deploy.calls" | sed 's/--compose //; s/run.*/restore/' | uniq | tr '\n' ' ')
+check "  every container stopped before the database restored" 0 0 "[$order]" "[stop restore ]"
 # A step after the first write failing on its own (a file where the releases' folder goes) says how to go on too.
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d); mkdir -p "$n/etc"; touch "$n/etc/releases"
 out=$(printf '%s\n' "$PASS" | importing "$n" import "$a" 2>&1); check "  any step failing once it writes: held, said how to go on" $? 1 "$out" "half set up; twes import $a again takes it from the start"

@@ -66,7 +66,7 @@ export_ready() { # folder, what is refused (« no export », « no reset »)
   local why
   [[ -d "$1" && -w "$1" ]] || refuse "$1 is not a folder this account can write: $2"
   [[ -n "$(running)" ]] || refuse "nothing is deployed here: $2"
-  ! on_hold || refuse "$(hold_said): $2 until twes hold off"
+  ! on_hold || refuse "$(held_why "$2 until twes hold off")"
   # Its record would travel in state.tar, and the new computer's first start would take it back to this one's backup.
   [[ ! -s "$state/update-in-progress" ]] || refuse "an update was cut short here, which twes start takes back first: $2"
   why=$(backup_folder_ready) || refuse "$why: $2 without it, as an export backs up first"

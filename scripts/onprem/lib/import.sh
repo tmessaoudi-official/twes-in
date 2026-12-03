@@ -90,6 +90,9 @@ import_installation() { # archive
   tar -xOf "$archive" state.tar | tar -C "$state" -xf -
   git -C "$root" checkout --quiet --detach "$commit"
   echo "$(lan_address)" > "$state/lan-host"
+  # Taken again after a cut inside its start, the stack is up (or back at boot): every container stopped first, as
+  # docs/RUNBOOK.md « Restore a shop » does, never restored under a running database. Nothing to stop the first time.
+  compose stop < /dev/null || import_cut "the containers could not be stopped for the restore"
 
   compose run -T --rm --no-deps restore sh -c 'tar -C /backup -xf -' < <(tar -xOf "$archive" backup.tar) \
     || import_cut "the backups could not be put in their folder"
