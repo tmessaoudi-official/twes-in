@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# twes import, sourced by scripts/onprem/twes after scripts/onprem/lib/export.sh: the installation an archive of
+# twes export carries, set up on this computer as it ran on the other one.
+#
+# The archive is read back first with its passphrase (export_check: the sealed MANIFEST is its MAC, every member's
+# sha256). Refused before anything is written: a release this checkout does not hold or that is newer than it (update
+# the checkout first), a PostgreSQL major other than that release's database image, no images in the archive while
+# the registry does not answer, and an installation already running here. Then that release, and no other, is set up:
+# the release keys, the values, the deployment record and the state put back, the checkout moved to it, the backups'
+# folder, the edge's authority, the database (pgBackRest, to the archive's final backup) and the files (restic)
+# restored, the installation started, its documents' chains verified, its data checked, its counts compared with the
+# MANIFEST's. A check that fails holds the installation. What a person does by hand after a move ends it, as a list.
+
+import_installation() { # archive
+  local archive=$1 passphrase release tag commit major want label counts now_counts image images=() opened code why importing=1
+  # An import cut short once it began writing left its marker: the same command takes it again from the start.
+  [[ ! -f "$values" || -z "$(running)" || -f "$state/import-in-progress" ]] \
+    || refuse "an installation runs here: twes import sets up a computer that has none; nothing imported"
+  import_archive=$archive
+  export_readable "$archive"
+  # Where its log goes from the first line it says, the values' folder readable by this account alone.
+  mkdir -p "$state"; chmod 700 "$(dirname "$values")"
+  # Its plain parts (the values, the authority) live in this computer's TMPDIR while they are put in place.
+  trap 'rm -rf "$export_check_work" "$import_work"' EXIT
+  import_work=$(mktemp -d -t twes-import.XXXXXX)
+  passphrase=$(ask "The export's passphrase:" secret) || exit 1
+  export_check "$archive" "$passphrase"
+
+  release=$(sed -n 's/^release //p' <<<"$export_manifest")
+  tag=${release%% *} commit=${release#* }
+  major=$(sed -n 's/^postgres-major //p' <<<"$export_manifest")
+  label=$(sed -n 's/^backup-label //p' <<<"$export_manifest")
+  counts=$(sed -n 's/^counts //p' <<<"$export_manifest")
+  [[ "$tag" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$ && "$commit" =~ ^[0-9a-f]{40}$ ]] \
+    || refuse "the archive's installation ran no release ($release): only a release is set up again; nothing imported"
+  if [[ "$(git -C "$root" rev-parse -q --verify "refs/tags/$tag^{commit}")" != "$commit" ]]; then
+    git -C "$root" fetch --quiet --tags origin || say "the releases could not be read (no network?): the tags already here decide"
+  fi
+  [[ "$(git -C "$root" rev-parse -q --verify "refs/tags/$tag^{commit}")" == "$commit" ]] \
+    || refuse "the archive comes from $tag, which this checkout does not hold: git fetch --tags with the network, then twes import again; nothing imported"
+  git -C "$root" merge-base --is-ancestor "$commit" HEAD \
+    || refuse "the archive comes from $tag, newer than this checkout ($(git -C "$root" describe --tags --always HEAD)): git pull it first, then twes import again; nothing imported"
+  want=$(git -C "$root" show "$commit:infra/postgres/Dockerfile" | sed -n 's/^FROM postgres:\([0-9][0-9]*\)[.-].*/\1/p' | head -n 1)
+  [[ -n "$major" && "$major" == "$want" ]] \
+    || refuse "the archive's database is PostgreSQL ${major:-?}, and $tag runs PostgreSQL ${want:-?}: its data cannot be read there; nothing imported"
+
+  # The keys the archive carries are the ones its installation pinned, sealed in with the rest: the release is taken
+  # only if they verify it.
+  mkdir -m 700 "$import_work/keys"
+  tar -xOf "$archive" release-keys.tar | tar -C "$import_work/keys" -xf - || refuse "the release keys could not be read; nothing imported"
+  why=$(keys=$import_work/keys; unsigned "$tag")
+  [[ -z "$why" ]] || refuse "$why: nothing imported"
+
+  if tar -tf "$archive" images.tar > /dev/null 2>&1; then
+    tar -xOf "$archive" images.tar | docker load > /dev/null || refuse "docker could not load the archive's images; nothing imported"
+  else
+    mapfile -t images < <(git -C "$root" for-each-ref --format='%(contents)' "refs/tags/$tag" | sed -n 's/^TWES_\(API\|WEB\|DATABASE\)_IMAGE=//p')
+    ((${#images[@]} == 3)) || refuse "$tag names no images; nothing imported"
+    for image in "${images[@]}"; do
+      docker pull -q "$image" > /dev/null \
+        || refuse "the archive holds no images and the registry did not give $image: twes export --with-images on the other computer, or the network here; nothing imported"
+    done
+  fi
+
+  say "import: $tag, PostgreSQL $major, the backup $label"
+  opened=$import_work/values.env
+  export_open "$passphrase" <(tar -xOf "$archive" values.env.gpg) "$opened" || refuse "the values could not be opened; nothing imported"
+  [[ "$(awk 'index($0, "TWES_INSTALL=") == 1 { v = substr($0, 14) } END { print v }' "$opened")" == onprem ]] \
+    || refuse "the archive's values are not a shop's (TWES_INSTALL=onprem); nothing imported"
+  # From here on it writes: held, so no tick, update or start acts on half an installation (its own start, which
+  # `importing` names, passes), until the checks below have passed.
+  echo "$tag $(basename "$archive")" > "$state/import-in-progress"
+  hold on > /dev/null
+  [[ ! -f "$values" ]] || cp -p "$values" "$values.before-import-$(date -u -d "@$(now)" +%Y%m%d-%H%M%S)"
+  # twes defines install() (the shop's setup), which a bare `install` would run: coreutils' is asked for by name.
+  command install -m 600 "$opened" "$values"
+  rm -f "$opened"
+  # The other computer's backups' folder (a drive of its own) is not this one's: the backups go to this computer's
+  # Docker volume until a folder is named here again.
+  if [[ -n "$(value BACKUP_DIRECTORY)" ]]; then
+    set_value BACKUP_DIRECTORY ''
+    set_value BACKUP_FOLDER_ID ''
+  fi
+  mkdir -p "$keys" "$records"; chmod 700 "$keys"
+  cp -a "$import_work/keys/." "$keys/"
+  tar -xOf "$archive" releases.tar | tar -C "$records" -xf -
+  tar -xOf "$archive" state.tar | tar -C "$state" -xf -
+  git -C "$root" checkout --quiet --detach "$commit"
+  echo "$(lan_address)" > "$state/lan-host"
+
+  compose run -T --rm --no-deps restore sh -c 'tar -C /backup -xf -' < <(tar -xOf "$archive" backup.tar) \
+    || import_cut "the backups could not be put in their folder"
+  if tar -tf "$archive" ca.tar.gpg > /dev/null 2>&1; then
+    export_open "$passphrase" <(tar -xOf "$archive" ca.tar.gpg) "$import_work/ca.tar" || import_cut "the edge's authority could not be opened"
+    compose run -T --rm --no-deps edge sh -c 'mkdir -p /data/caddy/pki/authorities && tar -C /data/caddy/pki/authorities -xf -' < "$import_work/ca.tar" \
+      || import_cut "the edge's authority could not be put back"
+    rm -f "$import_work/ca.tar"
+  fi
+  compose run --rm --no-deps restore gosu postgres pgbackrest --stanza=twes --spool-path=/tmp "--set=$label" --type=immediate \
+    --target-action=promote --delta restore < /dev/null || import_cut "the database could not be restored from the backup $label"
+  compose run --rm --no-deps restore restic restore latest --tag before-update --host twes --include /files --target / < /dev/null \
+    || import_cut "the files could not be restored"
+  start
+
+  why=''
+  compose exec -T api bin/console app:invoices:verify-chain --no-interaction || why="the issued documents' chains do not verify"
+  [[ -n "$why" ]] || compose exec -T api bin/console app:data:check --no-interaction || why="the data check found something"
+  if [[ -z "$why" ]]; then
+    code=0
+    now_counts=$(compose exec -T api bin/console app:fiscal:inventory --summary --no-interaction) || code=$?
+    ((code == 0 || code == 3)) && [[ "$now_counts" == "$counts" ]] \
+      || why="the database holds ${now_counts:-what could not be counted}, the archive ${counts:-no count}"
+  fi
+  if [[ -n "$why" ]]; then
+    # Set up whole, so no longer an import to take again; still held, as it has been since it began writing.
+    rm -f "$state/import-in-progress"
+    refuse "imported, but $why: the installation is held until it is understood (twes hold off then); the other computer still has it all"
+  fi
+  rm -f "$state/import-in-progress" "$state/hold"
+  echo "$(date -u -d "@$(now)" +%Y-%m-%dT%H:%M:%SZ) imported $tag from $(sed -n 's/^host //p' <<<"$export_manifest") $(basename "$archive")" >> "$state/imports"
+  say "imported: $tag, $counts, the chains verified and the data checked"
+  cat >&2 <<EOF
+What is left by hand, in this order:
+  1. Switch the other computer's installation off for good (on it: twes hold on): two installations would number the
+     same series twice.
+  2. The shop's phones and tills: open https://$(cat "$state/lan-host") once; the authority they trust came along.
+  3. Schedule the start at boot and the quarter-hour tick here: twes schedule (Windows: install.ps1).
+  4. The backups now go to this computer's Docker volume: name a second disk with BACKUP_DIRECTORY in $values, then
+     twes start; the off-site copy follows as it was (twes status says it).
+  5. Tailscale or the public address, if the shop had one: sign this computer in, and point the name at it.
+EOF
+}
+import_work='' import_archive=''
+import_cut() { refuse "$1: the installation is held, half set up; twes import $import_archive again takes it from the start"; }

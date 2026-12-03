@@ -67,6 +67,8 @@ export_ready() { # folder, what is refused (« no export », « no reset »)
   [[ -d "$1" && -w "$1" ]] || refuse "$1 is not a folder this account can write: $2"
   [[ -n "$(running)" ]] || refuse "nothing is deployed here: $2"
   ! on_hold || refuse "$(hold_said): $2 until twes hold off"
+  # Its record would travel in state.tar, and the new computer's first start would take it back to this one's backup.
+  [[ ! -s "$state/update-in-progress" ]] || refuse "an update was cut short here, which twes start takes back first: $2"
   why=$(backup_folder_ready) || refuse "$why: $2 without it, as an export backs up first"
   [[ " $(export_key_slots) " == *" APP_MFA_KEY "* ]] || refuse "the values hold no APP_MFA_KEY: an export without it loses every authenticator: $2"
 }
@@ -75,7 +77,7 @@ export_ready() { # folder, what is refused (« no export », « no reset »)
 # (reset-record.json) as one more member the MANIFEST names.
 export_archive=''
 export_write() { # folder, --with-images or nothing, passphrase, a record to carry or nothing
-  local folder=$1 images=$2 passphrase=$3 record=${4:-} present=() list=() commit tag label major migration counts code slots stamp work archive member
+  local folder=$1 images=$2 passphrase=$3 record=${4:-} present=() list=() commit tag label major migration counts summary code slots stamp work archive member
   commit=$(running)
   tag=$(tag_of "$commit")
   slots=$(export_key_slots)
@@ -95,6 +97,11 @@ export_write() { # folder, --with-images or nothing, passphrase, a record to car
   counts=$(compose exec -T api bin/console app:fiscal:inventory --json --no-interaction) || code=$?
   ((code == 0 || code == 3)) || refuse "the database could not be counted (app:fiscal:inventory exited $code): nothing exported"
   printf '%s\n' "$counts" > "$work/counts.json"
+  # The same counts in one line the shell reads, which twes import compares once it has restored.
+  code=0
+  summary=$(compose exec -T api bin/console app:fiscal:inventory --summary --no-interaction) || code=$?
+  ((code == 0 || code == 3)) && [[ "$summary" =~ ^fiscal-records=[0-9]+\ fiscal-companies=[0-9]+\ companies=[0-9]+$ ]] \
+    || refuse "the database could not be counted (app:fiscal:inventory --summary exited $code): nothing exported"
 
   compose exec -T backup tar -C /backup -cf - . > "$work/backup.tar" || refuse "the backup folder could not be read: nothing exported"
   # Nothing secret is ever written plain where the archive goes, a USB stick as often as not, where neither a mode nor
@@ -127,6 +134,7 @@ export_write() { # folder, --with-images or nothing, passphrase, a record to car
     echo "migration $migration"
     echo "backup-label $label"
     echo "key-slots $slots"
+    echo "counts $summary"
     for member in "${export_members[@]}" "${export_optional[@]}"; do
       [[ ! -f "$work/$member" ]] || echo "sha256 $(sha256sum "$work/$member" | cut -d' ' -f1) $member"
     done
@@ -160,7 +168,7 @@ export_readable() { # archive
 }
 # Read back by whoever holds the passphrase already, as twes reset does with the archive it just wrote; its folder in
 # TMPDIR is in export_check_work for its caller's EXIT trap, as a refusal ends the script.
-export_check_work=''
+export_check_work='' export_manifest=''
 export_check() { # archive, passphrase
   local archive=$1 passphrase=$2 work member name sum inside=() listed=() problems=()
   mapfile -t inside < <(tar -tf "$archive") && ((${#inside[@]})) || refuse "$archive is not an archive tar reads"
@@ -189,6 +197,7 @@ export_check() { # archive, passphrase
     refuse "$archive does not verify: ${#problems[@]} problem(s) above"
   fi
   grep -v '^sha256 ' "$work/MANIFEST.opened"
+  export_manifest=$(cat "$work/MANIFEST.opened")
   rm -rf "$work"
   export_check_work=''
   say "verified: $archive, ${#listed[@]} members as sealed"

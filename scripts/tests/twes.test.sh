@@ -33,6 +33,8 @@ sign() { # repository, tag, by whom (SIGN_NEW for the newest: dev, the default, 
 }
 OLD=v2026.10.20.1 NEW=v2026.10.21.1
 LABEL=20261020-101500F_20261021-120000I
+# What a release tag's message names, as scripts/release/tag-release.sh writes it.
+IMAGES=$(for p in api web database; do printf 'TWES_%s_IMAGE=ghcr.io/x/twes-in-%s@sha256:%064d\n' "${p^^}" "$p" 0; done)
 # 2026-10-21 12:30 UTC, 13:30 in Tunis.
 NOON=1792585800
 
@@ -90,6 +92,12 @@ case "$mode" in
       "exec -T backup twes-backup late")
         [[ -z "${LATE_EXIT:-}" ]] || { echo "usage: twes-backup run|init|full|diff|copy|verify" >&2; exit "$LATE_EXIT"; }
         printf '%b' "${LATE:-}" ;;
+      # twes import: the edge's authority put back under EDGE_DIR as the container would, the database and files
+      # restored (written down, RESTORE_EXIT), the chains (CHAIN_EXIT) and the data check (DATA_EXIT).
+      "run -T --rm --no-deps edge sh -c"*) script=${*: -1}; sh -c "${script//\/data\/caddy/$EDGE_DIR}" ;;
+      "run --rm --no-deps restore gosu postgres pgbackrest"* | "run --rm --no-deps restore restic restore"*) echo "$*" >> "$TMPDIR/restored"; exit "${RESTORE_EXIT:-0}" ;;
+      "exec -T api bin/console app:invoices:verify-chain"*) exit "${CHAIN_EXIT:-0}" ;;
+      "exec -T api bin/console app:data:check"*) exit "${DATA_EXIT:-0}" ;;
       "exec -T backup sh -c"*)
         [[ -z "${OUTCOMES_DOWN:-}" ]] || exit 1
         # OUTCOME_DIR: twes's own script run against that folder, on the clock of whatever runs it, as the container does.
@@ -149,6 +157,9 @@ EOF
 # names DOCKER_OS, Docker Engine's Ubuntu by default.
 cat > "$TMPDIR/bin/docker" <<'EOF'
 #!/usr/bin/env bash
+# The images: loaded from an archive (kept), or pulled from the registry, which PULL_EXIT says does not answer.
+if [[ "$1" == load ]]; then cat > "$TMPDIR/docker.loaded"; exit 0; fi
+if [[ "$1" == pull ]]; then echo "${*: -1}" >> "$TMPDIR/docker.pulled"; exit "${PULL_EXIT:-0}"; fi
 if [[ "$1" == save ]]; then echo "$*" > "$TMPDIR/docker.save"; echo images > "$3"; exit "${SAVE_EXIT:-0}"; fi
 # Its volumes: each of VOLUMES there, removed one by one as asked (written down).
 if [[ "$1" == volume ]]; then
@@ -177,11 +188,12 @@ chmod +x "$TMPDIR/bin/"* "$TMPDIR/stand-ins/deploy.sh"
 # An origin with two releases, each carrying this script and the stand-in deploy.sh, and a shop's clone of it at none.
 origin() {
   local w; w=$(mktemp -d)
-  mkdir -p "$w/scripts/onprem" "$w/scripts/deploy" "$w/infra/onprem"
+  mkdir -p "$w/scripts/onprem" "$w/scripts/deploy" "$w/infra/onprem" "$w/infra/postgres"
+  echo 'FROM postgres:18.6-trixie' > "$w/infra/postgres/Dockerfile"
   cp "$HERE/onprem/twes" "$w/scripts/onprem/twes"; cp -r "$HERE/onprem/lib" "$w/scripts/onprem/lib"; cp "$TMPDIR/stand-ins/deploy.sh" "$w/scripts/deploy/deploy.sh"
   cp "$HERE/deploy/new-instance.sh" "$w/scripts/deploy/new-instance.sh"; cp "$TMPDIR/release-key.asc" "$w/infra/onprem/release-key.asc"
-  git -C "$w" init -q -b master && git -C "$w" add -A && git -C "$w" commit -qm one && sign "$w" "$OLD"
-  echo two > "$w/two"; git -C "$w" add -A && git -C "$w" commit -qm two && sign "$w" "$NEW" "${SIGN_NEW:-dev}" "${SECURITY_NEW:+SECURITY=$SECURITY_NEW}"
+  git -C "$w" init -q -b master && git -C "$w" add -A && git -C "$w" commit -qm one && sign "$w" "$OLD" dev "$IMAGES"
+  echo two > "$w/two"; git -C "$w" add -A && git -C "$w" commit -qm two && sign "$w" "$NEW" "${SIGN_NEW:-dev}" "$IMAGES${SECURITY_NEW:+$'\n'SECURITY=$SECURITY_NEW}"
   # PATCH: a patch on the old release's own branch (the maintenance lane), tagged after the newest, master left as it is.
   if [[ -n "${PATCH:-}" ]]; then
     git -C "$w" checkout -q -b "release/${OLD:1:10}" "$OLD"; echo patch > "$w/patch"; git -C "$w" add -A
@@ -221,7 +233,7 @@ installed() { # a shop running the old release
   [[ -n "${OFFSITE_UNTOLD:-}" ]] || echo 2026-10-21 > "$d/etc/state/offsite-told"
   echo "$d"
 }
-bare() { local d; d=$(mktemp -d); git clone -q "$(origin)" "$d/twes-in"; echo "$d"; } # a clone, nothing else yet
+bare() { local d; d=$(mktemp -d); git clone -q "${1:-$(origin)}" "$d/twes-in"; echo "$d"; } # a clone of the origin named, or of a new one; nothing else yet
 value_of() { awk -F= -v k="$2" '$1 == k { v = substr($0, length(k) + 2) } END { print v }' "$1/etc/install.env"; }
 FPR=$(GNUPGHOME=$TMPDIR/dev-gnupg gpg --batch --with-colons --list-keys "$DEV" | awk -F: '$1 == "fpr" { print $10; exit }')
 # NIGHT: whether the computer stays on at night; no asks the closing hour (CLOSING); WINDOW: what is typed at the window
@@ -1062,7 +1074,12 @@ out=$(printf '%s\n%s\n' "$PASS" "$PASS" | SEAL_FAILS=ca.tar.gpg EDGE_CA=$TMPDIR/
 check "  its plain copy gone from TMPDIR, nothing left in the folder" 0 0 "[$(compgen -G "$TMPDIR/twes-export-ca.*")$(ls -A "$o")]" "[]"
 out=$(printf '%s\n%s\n' "$PASS" "$PASS" | exported "$d" export "$o/none"); check "  a folder that is not there refused" $? 1 "$out" "is not a folder this account can write"
 twes "$d" hold on >/dev/null; out=$(printf '%s\n%s\n' "$PASS" "$PASS" | exported "$d" export "$o"); check "  on hold refused" $? 1 "$out" "no export until twes hold off"
-twes "$d" hold off >/dev/null; sed -i 's/^APP_MFA_KEY=.*/APP_MFA_KEY=/' "$d/etc/install.env"
+twes "$d" hold off >/dev/null
+# A cut update's record would travel in state.tar, and the new computer's first start would take it back to a backup of
+# this one's.
+echo "$NEW $(git -C "$d/twes-in" rev-parse HEAD) $LABEL" > "$d/etc/state/update-in-progress"
+out=$(printf '%s\n%s\n' "$PASS" "$PASS" | exported "$d" export "$o"); check "  an update cut short refused" $? 1 "$out" "an update was cut short here, which twes start takes back first: no export"
+rm "$d/etc/state/update-in-progress"; sed -i 's/^APP_MFA_KEY=.*/APP_MFA_KEY=/' "$d/etc/install.env"
 out=$(printf '%s\n%s\n' "$PASS" "$PASS" | exported "$d" export "$o"); check "  no APP_MFA_KEY refused" $? 1 "$out" "the values hold no APP_MFA_KEY"
 check "  none of them wrote anything" 0 0 "[$(ls -A "$o")]" "[]"
 out=$(twes "$d" export); check "  no folder named: its usage" $? 2 "$out" "export <folder> [--with-images]"
@@ -1127,6 +1144,69 @@ d=$(installed); echo op@shop.test > "$d/etc/state/operator"; tree=$(mktemp -d)
 out=$(printf 'twes-in\npw\npw\n%s\n%s\n' "$PASS" "$PASS" | EMPTY_EXIT=3 resetting "$d" reset); check "  app:platform:reset refusing stops it, held" $? 1 "$out" "app:platform:reset did not empty the installation"
 check "  nothing stopped after it" 0 0 "[$(held "$d")$(steps | grep -o down)]" "[held]"
 out=$(twes "$d" reset --everything); check "  an unknown option: its usage" $? 2 "$out" "reset [--with-issued-documents]"
+
+# twes import: on a computer with none, the installation an export carries, at its release, restored and checked.
+exporting() { # shop folder, then export's arguments: over a backups' folder of its own, the authority, the label
+  local t; t=$(mktemp -d); mkdir -p "$t/pgbackrest"; echo wal > "$t/pgbackrest/archive"
+  printf '%s\n%s\n' "$PASS" "$PASS" | BACKUP_TREE=$t BACKUP_LABEL=$LABEL EDGE_CA=$TMPDIR/edge-ca twes "$@" > /dev/null
+}
+importing() { # a clone, then import's arguments: into the backups' folder $into and the edge's data $edge
+  rm -f "$TMPDIR/restored" "$TMPDIR/docker.loaded" "$TMPDIR/docker.pulled"
+  BACKUP_TREE=$into EDGE_DIR=$edge twes "$@"
+}
+imported_nothing() { [[ -f "$1/etc/install.env" || -d "$1/etc/release-keys" || -d "$1/etc/releases" ]] && echo written; }
+src=$(installed); o=$(mktemp -d); exporting "$src" export "$o"; a=$(archive_in "$o")
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "import: the installation set up on a computer with none" $? 0 "$out" "imported: $OLD, fiscal-records=0 fiscal-companies=0 companies=1, the chains verified and the data checked"
+check "  its values, those of the computer it left" 0 0 "$(cmp "$src/etc/install.env" "$n/etc/install.env" && stat -c %a "$n/etc/install.env")" "600"
+check "  at that release, its keys pinned as the other computer pinned them" 0 0 "$(at_tag "$n")[$(diff -r --exclude='S.*' "$src/etc/release-keys" "$n/etc/release-keys" > /dev/null && echo same)]" "$OLD[same]"
+check "  the backups in their folder, the authority in the edge's" 0 0 "$(cat "$into/pgbackrest/archive")$(cat "$edge/pki/authorities/local/root.crt")" "walroot"
+check "  the database to the archive's backup, then the files" 0 0 "$(tr '\n' '|' < "$TMPDIR/restored")" "--set=$LABEL --type=immediate --target-action=promote --delta restore|run --rm --no-deps restore restic restore latest --tag before-update"
+check "  backups and authority put back, restored, started, then checked, in that order" 0 0 "$(deployed | tr '|' '\n' | sed -n 's/.*\(restore sh\|edge sh\|pgbackrest\|restic restore\|--again\|verify-chain\|app:data:check\|--summary\).*/\1/p' | tr '\n' ' ')" \
+  "restore sh edge sh pgbackrest restic restore --again verify-chain app:data:check --summary "
+check "  the release's three images from the registry, the archive holding none" 0 0 "$(wc -l < "$TMPDIR/docker.pulled")" "3"
+check "  what is left by hand listed, the other computer first" 0 0 "$out" "1. Switch the other computer's installation off for good"
+check "  written down" 0 0 "$(cat "$n/etc/state/imports")" "imported $OLD from $(uname -n) $(basename "$a")"
+check "  not held" 0 0 "[$( [[ -f "$n/etc/state/hold" ]] && echo held)]" "[]"
+n=$(bare "$src/twes-in"); out=$(printf 'not it\n' | importing "$n" import "$a"); check "  a wrong passphrase refused" $? 1 "$out" "the passphrase does not open the MANIFEST"
+check "  nothing written" 0 0 "[$(imported_nothing "$n")]" "[]"
+cp "$a" "$o/forged.tar"; repacked "$o/forged.tar" 'sed -i "s/^postgres-major 18$/postgres-major 17/" MANIFEST'
+n=$(bare "$src/twes-in"); out=$(printf '%s\n' "$PASS" | importing "$n" import "$o/forged.tar"); check "  a MANIFEST changed without the passphrase refused" $? 1 "$out" "the MANIFEST was changed after it was sealed"
+check "  nothing written" 0 0 "[$(imported_nothing "$n")]" "[]"
+d=$(installed); o2=$(mktemp -d); PG_MAJOR=17 exporting "$d" export "$o2"
+n=$(bare "$d/twes-in"); out=$(printf '%s\n' "$PASS" | importing "$n" import "$(archive_in "$o2")"); check "  another PostgreSQL major than the release's refused" $? 1 "$out" "the archive's database is PostgreSQL 17, and $OLD runs PostgreSQL 18"
+check "  nothing written" 0 0 "[$(imported_nothing "$n")]" "[]"
+d=$(installed); git -C "$d/twes-in" checkout -q --detach "$NEW"; echo "t deployed $(git -C "$d/twes-in" rev-parse HEAD) release" >> "$d/etc/releases/history"
+o3=$(mktemp -d); exporting "$d" export "$o3"
+n=$(bare "$d/twes-in"); git -C "$n/twes-in" checkout -q --detach "$OLD"
+out=$(printf '%s\n' "$PASS" | importing "$n" import "$(archive_in "$o3")"); check "  a release newer than this checkout refused" $? 1 "$out" "the archive comes from $NEW, newer than this checkout ($OLD)"
+check "  nothing written" 0 0 "[$(imported_nothing "$n")]" "[]"
+n=$(bare "$src/twes-in"); out=$(printf '%s\n' "$PASS" | PULL_EXIT=1 importing "$n" import "$a"); check "  no images in the archive and no registry refused" $? 1 "$out" "the archive holds no images and the registry did not give"
+check "  nothing written" 0 0 "[$(imported_nothing "$n")]" "[]"
+n=$(bare "$src/twes-in"); git -C "$n/twes-in" tag -d "$OLD" > /dev/null; git -C "$n/twes-in" remote set-url origin "$TMPDIR/no-such-origin"
+out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "  a release this checkout does not hold, with no network, refused" $? 1 "$out" "the archive comes from $OLD, which this checkout does not hold"
+check "  said the releases could not be read" 0 0 "$out" "the releases could not be read (no network?)"
+check "  nothing written" 0 0 "[$(imported_nothing "$n")]" "[]"
+d=$(installed); o4=$(mktemp -d); EXPORT_FOLDER=$o4 exporting "$d" export "$o4" --with-images
+n=$(bare "$d/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+out=$(printf '%s\n' "$PASS" | PULL_EXIT=1 importing "$n" import "$(archive_in "$o4")"); check "  the archive's images loaded when the registry does not answer" $? 0 "$(cat "$TMPDIR/docker.loaded")[$(cat "$TMPDIR/docker.pulled" 2>/dev/null)]" "images[]"
+out=$(printf '%s\n' "$PASS" | importing "$src" import "$a"); check "  a computer already running an installation refused" $? 1 "$out" "an installation runs here"
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+out=$(printf '%s\n' "$PASS" | SUMMARY='fiscal-records=0 fiscal-companies=0 companies=2' importing "$n" import "$a"); check "  counts other than the archive's: held, said" $? 1 "$out" "imported, but the database holds fiscal-records=0 fiscal-companies=0 companies=2, the archive fiscal-records=0 fiscal-companies=0 companies=1"
+check "  held" 0 0 "[$( [[ -f "$n/etc/state/hold" ]] && echo held)]" "[held]"
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+out=$(printf '%s\n' "$PASS" | CHAIN_EXIT=1 importing "$n" import "$a"); check "  chains that do not verify: held, said" $? 1 "$out" "imported, but the issued documents' chains do not verify"
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+out=$(printf '%s\n' "$PASS" | DATA_EXIT=1 importing "$n" import "$a"); check "  a data check that finds something: held, said" $? 1 "$out" "imported, but the data check found something"
+# Cut short once it began writing: held, so no tick, update or start acts on half an installation, and taken again
+# from the start by the same command.
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+out=$(printf '%s\n' "$PASS" | RESTORE_EXIT=1 importing "$n" import "$a"); check "  a restore that fails: held, said how to go on" $? 1 "$out" "the database could not be restored from the backup $LABEL: the installation is held, half set up; twes import $a again takes it from the start"
+check "  held" 0 0 "[$( [[ -f "$n/etc/state/hold" ]] && echo held)]" "[held]"
+out=$(twes "$n" start); check "  its start refused meanwhile" $? 1 "$out" "held for a restore"
+out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "  the same import again: done" $? 0 "$out" "imported: $OLD"
+check "  no longer held" 0 0 "[$( [[ -f "$n/etc/state/hold" || -f "$n/etc/state/import-in-progress" ]] && echo held)]" "[]"
+out=$(twes "$n" import); check "  no archive named: its usage" $? 2 "$out" "import <archive>"
 
 echo "twes: $pass passed, $fail failed"
 ((fail == 0))

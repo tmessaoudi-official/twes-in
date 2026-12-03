@@ -32,6 +32,10 @@
 #                                  passphrase asked twice, the release keys, its record and state, the authority, the
 #                                  images if asked; held while it reads (scripts/onprem/lib/export.sh)
 #   twes verify-export <archive>   the archive read back with its passphrase: every member as the MANIFEST sealed it
+#   twes import <archive>         on a computer with no installation, the one an export carries: read back with its
+#                                  passphrase, refused for a release this checkout does not hold or a PostgreSQL major
+#                                  its database image does not run, set up at that release, restored, its chains,
+#                                  data and counts checked, then what is left by hand listed (scripts/onprem/lib/import.sh)
 #   twes reset [--with-issued-documents]  the installation taken back to a new one, its operator made again: held, an
 #                                  export kept aside and read back first, the backups moved aside and never deleted;
 #                                  issued documents only with the flag, the name and their counts typed, its volumes
@@ -44,7 +48,7 @@
 # checkout carries, which whoever forged a tag could change too.
 set -euo pipefail
 usage() {
-  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | export <folder> [--with-images] | verify-export <archive> | reset [--with-issued-documents]" >&2
+  echo "Usage: twes install | start | update | policy (auto HH:MM-HH:MM | notify | off) | offsite (on | off) | tick | status | restore-commands | hold (on | off) | pin-key <file> | schedule | doctor --network | export <folder> [--with-images] | verify-export <archive> | import <archive> | reset [--with-issued-documents]" >&2
   exit 2
 }
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -104,7 +108,8 @@ if [[ "${1:-}" == install && ! -f "$values" ]]; then
   bash "$root/scripts/deploy/new-instance.sh" --onprem "$values" >&2
 fi
 # twes doctor reads the network before anything is installed, and writes nothing.
-if [[ "${1:-}" != doctor ]]; then
+# twes import on a computer with none brings its own, from the archive.
+if [[ "${1:-}" != doctor && ! ( "${1:-}" == import && ! -f "$values" ) ]]; then
   [[ -f "$values" ]] || refuse "no values at $values (twes install writes them; TWES_VALUES names another)"
   [[ "$(value TWES_INSTALL)" == onprem ]] || refuse "$values are not a shop's (TWES_INSTALL=onprem)"
   mkdir -p "$state"
@@ -554,7 +559,8 @@ as_root() { if [[ "$(id -u)" == 0 ]]; then command "$@"; else sudo "$@"; fi; }
 start() {
   local address why
   [[ -n "$(running)" ]] || refuse "nothing is deployed here yet: twes update installs the newest release"
-  ! on_hold || refuse "$(hold_said): once the restore is done, twes hold off, then twes start"
+  # twes import holds the installation while it sets it up, and starts it itself (`importing`, its local).
+  ! on_hold || [[ -n "${importing:-}" ]] || refuse "$(hold_said): once the restore is done, twes hold off, then twes start"
   # The boot's start, tick's and a shortcut clicked twice would otherwise run compose over each other: one waits for the
   # other, which ends within Docker's tries and a compose up.
   exec 9> "$state/start.lock"
@@ -1274,6 +1280,8 @@ case "${1:-}" in
   doctor) [[ $# -eq 2 && "$2" == --network ]] || usage; doctor_network ;;
   export) [[ $# -eq 2 || ($# -eq 3 && "$3" == --with-images) ]] || usage; source "$root/scripts/onprem/lib/export.sh"; export_installation "$2" "${3:-}" ;;
   verify-export) [[ $# -eq 2 ]] || usage; source "$root/scripts/onprem/lib/export.sh"; verify_export "$2" ;;
+  import) [[ $# -eq 2 ]] || usage
+    source "$root/scripts/onprem/lib/export.sh"; source "$root/scripts/onprem/lib/import.sh"; import_installation "$2" ;;
   reset) [[ $# -eq 1 || ($# -eq 2 && "$2" == --with-issued-documents) ]] || usage
     source "$root/scripts/onprem/lib/export.sh"; source "$root/scripts/onprem/lib/reset.sh"; reset_installation "${2:-}" ;;
   *) usage ;;
