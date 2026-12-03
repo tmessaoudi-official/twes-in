@@ -38,8 +38,8 @@
                     [mfa]="status"
                     [passkeysSupported]="passkeysSupported()"
                     [passkeysElsewhere]="passkeysElsewhere()"
-                    (addPasskey)="toTwoFactor()"
-                    (newCodes)="toTwoFactor()"
+                    (addPasskey)="toTwoFactor('passkey')"
+                    (newCodes)="toTwoFactor('codes')"
                   />
                 }
 

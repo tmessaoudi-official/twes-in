@@ -35,6 +35,7 @@ const mfa = (status: Partial<MfaStatus>): MfaStatus => ({
     [mfa]="status()"
     [passkeysSupported]="supported()"
     [passkeysElsewhere]="elsewhere()"
+    [offers]="offers()"
     (addPasskey)="added = added + 1"
     (newCodes)="renewed = renewed + 1"
   />`,
@@ -43,6 +44,7 @@ class Host {
   readonly status = signal(mfa({}));
   readonly supported = signal(true);
   readonly elsewhere = signal<string | null>(null);
+  readonly offers = signal(true);
   added = 0;
   renewed = 0;
 }
@@ -139,11 +141,17 @@ describe('MfaLockout', () => {
     });
   });
 
-  async function render(status: MfaStatus, supported = true, elsewhere: string | null = null) {
+  async function render(
+    status: MfaStatus,
+    supported = true,
+    elsewhere: string | null = null,
+    offers = true,
+  ) {
     const fixture = TestBed.createComponent(Host);
     fixture.componentInstance.status.set(status);
     fixture.componentInstance.supported.set(supported);
     fixture.componentInstance.elsewhere.set(elsewhere);
+    fixture.componentInstance.offers.set(offers);
     fixture.detectChanges();
     await fixture.whenStable();
     const q = (id: string): HTMLElement | null =>
@@ -175,7 +183,7 @@ describe('MfaLockout', () => {
     expect(q('mfa-lockout-new-codes')).not.toBeNull();
   });
 
-  it('names the installation host for an account its company requires the check of', async () => {
+  it('says who restores access to an account its company requires the check of', async () => {
     const { q } = await render(mfa({ required: true }));
 
     expect(q('mfa-lockout-required')?.textContent).toContain('mfa_lockout.required');
@@ -194,7 +202,7 @@ describe('MfaLockout', () => {
       false,
     );
 
-    expect(q('mfa-lockout-said')?.textContent).toContain('mfa_lockout.single_device');
+    expect(q('mfa-lockout-said')?.textContent?.trim()).toBe('mfa_lockout.single_device_no_codes');
     expect(q('mfa-lockout-add-passkey')).toBeNull();
     expect(q('mfa-lockout-new-codes')).toBeNull();
   });
@@ -209,6 +217,37 @@ describe('MfaLockout', () => {
     expect(q('mfa-lockout-said')?.textContent).toContain('mfa_lockout.single_device_elsewhere');
     expect(q('mfa-lockout-add-passkey')).toBeNull();
     expect(q('mfa-lockout-new-codes')).not.toBeNull();
+  });
+
+  // One device and no code left: losing it locks the account now, which is said before anything else.
+  it.each([
+    [null, 'mfa_lockout.single_device_no_codes'],
+    ['https://localhost', 'mfa_lockout.single_device_no_codes_elsewhere'],
+  ])(
+    'says first that no code is left on an account one device away (passkeys at %s)',
+    async (elsewhere, said) => {
+      const { q } = await render(
+        mfa({ recoveryCodes: 0, passkeySignIn: false, passkeySignInAllowed: false }),
+        elsewhere === null,
+        elsewhere,
+      );
+
+      expect(q('mfa-lockout-said')?.textContent?.trim()).toBe(said);
+      expect(q('mfa-lockout-new-codes')).not.toBeNull();
+    },
+  );
+
+  it('keeps its words and offers nothing where its actions would leave the page', async () => {
+    const { q } = await render(
+      mfa({ recoveryCodes: 10, passkeySignIn: false, passkeySignInAllowed: false }),
+      true,
+      null,
+      false,
+    );
+
+    expect(q('mfa-lockout-said')?.textContent?.trim()).toBe('mfa_lockout.single_device');
+    expect(q('mfa-lockout-add-passkey')).toBeNull();
+    expect(q('mfa-lockout-new-codes')).toBeNull();
   });
 
   it('shows nothing to an account that holds several ways in', async () => {

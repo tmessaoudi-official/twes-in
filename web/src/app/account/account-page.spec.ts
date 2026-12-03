@@ -33,6 +33,7 @@ import { provideKnownPasswordRule } from '../shared/testing/password-rule';
 import { NotificationsFacade } from '../notifications/notifications-facade';
 import { AccountPage } from './account-page';
 import { NotificationChoicesApi } from './notification-choices-api';
+import { PasskeyClient } from '../auth/passkey-client';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -357,13 +358,20 @@ describe('AccountPage', () => {
       },
       user: { demo: false },
     });
+    // A browser that can make a passkey here, so the warning offers to add one.
+    TestBed.overrideProvider(PasskeyClient, {
+      useValue: { supported: () => true, elsewhere: () => null },
+    });
     const root = await render('security');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 
     expect(byTestId(root, 'mfa-lockout-said')?.textContent).toContain('mfa_lockout.single_device');
     expect(byTestId(root, 'mfa-lockout-required')?.textContent).toContain('mfa_lockout.required');
+    // Each action lands on its own field there, never at the page's top to be pressed again.
     byTestId(root, 'mfa-lockout-new-codes')!.click();
-    expect(navigate).toHaveBeenCalledWith('/two-factor');
+    expect(navigate).toHaveBeenCalledWith('/two-factor?to=codes');
+    byTestId(root, 'mfa-lockout-add-passkey')!.click();
+    expect(navigate).toHaveBeenLastCalledWith('/two-factor?to=passkey');
 
     me.set({
       mfa: {

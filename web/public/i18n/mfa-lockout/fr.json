@@ -2,9 +2,11 @@
   "mfa_lockout": {
     "single_device": "Votre compte dépend d’un seul appareil : ajoutez une clé d’accès et gardez vos codes de secours ({count, plural, one {il en reste {{count}}} other {il en reste {{count}}}}). Sans eux, perdre cet appareil bloque le compte.",
     "single_device_elsewhere": "Votre compte dépend d’un seul appareil : gardez vos codes de secours ({count, plural, one {il en reste {{count}}} other {il en reste {{count}}}}) et ajoutez une clé d’accès sur l’ordinateur où l’application est installée, à l’adresse {{address}}. Sans eux, perdre cet appareil bloque le compte.",
+    "single_device_no_codes": "Il ne vous reste aucun code de secours et votre compte dépend d’un seul appareil : le perdre bloquerait le compte dès maintenant. Demandez de nouveaux codes et ajoutez une clé d’accès.",
+    "single_device_no_codes_elsewhere": "Il ne vous reste aucun code de secours et votre compte dépend d’un seul appareil : le perdre bloquerait le compte dès maintenant. Demandez de nouveaux codes et ajoutez une clé d’accès sur l’ordinateur où l’application est installée, à l’adresse {{address}}.",
     "codes_none": "Il ne vous reste aucun code de secours : demandez-en de nouveaux.",
     "codes_low": "{count, plural, one {Il ne vous reste qu’un code de secours} other {Il ne vous reste que {{count}} codes de secours}} : demandez-en de nouveaux avant d’en manquer.",
-    "required": "Votre entreprise exige cette vérification : sans appareil ni code de secours, contactez l’hébergeur de votre installation, seul à pouvoir rétablir l’accès.",
+    "required": "Votre entreprise exige cette vérification. Sans appareil ni code de secours, seule la personne qui administre votre installation peut rétablir l’accès : votre hébergeur, ou celle qui a installé l’application sur l’ordinateur de votre commerce.",
     "add_passkey": "Ajouter une clé d’accès",
     "new_codes": "Nouveaux codes de secours"
   }

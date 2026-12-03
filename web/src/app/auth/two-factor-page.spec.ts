@@ -90,6 +90,7 @@ describe('TwoFactorPage', () => {
       begin: ReturnType<typeof vi.fn>,
       proof: ReturnType<typeof vi.fn>,
     ) => unknown = () => undefined,
+    to?: string,
   ) {
     facade = {
       me: signal<SignedInState | null>(signedIn(mfa)),
@@ -136,6 +137,7 @@ describe('TwoFactorPage', () => {
       ],
     });
     const fixture = TestBed.createComponent(TwoFactorPage);
+    if (to !== undefined) fixture.componentRef.setInput('to', to);
     await settle(fixture);
     const el = fixture.nativeElement as HTMLElement;
     const query = <T extends HTMLElement>(id: string) =>
@@ -876,10 +878,15 @@ describe('TwoFactorPage', () => {
     await settle(rendered.fixture);
 
     expect(dialog.open.mock.calls.map(([, config]) => config.data)).toEqual([
-      expect.objectContaining({ kind: 'definitif', title: 'auth.two_factor.app_remove_title' }),
+      expect.objectContaining({
+        kind: 'definitif',
+        title: 'auth.two_factor.app_remove_title',
+        message: 'auth.two_factor.app_remove_message',
+      }),
       expect.objectContaining({
         kind: 'definitif',
         title: 'auth.two_factor.passkey_remove_title',
+        message: 'auth.two_factor.passkey_remove_message',
         messageParams: { name: 'Work laptop' },
       }),
     ]);
@@ -888,6 +895,128 @@ describe('TwoFactorPage', () => {
     expect(stepUp.request).not.toHaveBeenCalled();
     expect(rendered.query('two-factor-app-remove')).not.toBeNull();
     expect(listed(rendered)).toEqual(['Work laptop']);
+  });
+
+  // The last factor of an account nothing requires it of: removing it turns the check off, said before and after.
+  it.each([
+    [
+      'its authenticator',
+      { totp: true, passkeys: 0 },
+      'two-factor-app-remove',
+      'auth.two_factor.app_remove_last_message',
+    ],
+    [
+      'its one passkey',
+      { totp: false, passkeys: 1 },
+      'two-factor-passkey-remove',
+      'auth.two_factor.passkey_remove_last_message',
+    ],
+  ] as const)(
+    'says removing %s turns the check off, then that it is off',
+    async (_, factors, button, message) => {
+      const rendered = await render(
+        {
+          enrolled: true,
+          required: false,
+          ...factors,
+          recoveryCodes: 10,
+          passkeySignIn: false,
+          passkeySignInAllowed: false,
+          passkeysElsewhere: 0,
+        },
+        [laptop],
+      );
+      const off = async () => {
+        facade.me.set(
+          signedIn({
+            enrolled: false,
+            required: false,
+            totp: false,
+            passkeys: 0,
+            recoveryCodes: 0,
+            passkeySignIn: false,
+            passkeySignInAllowed: false,
+            passkeysElsewhere: 0,
+          }),
+        );
+        return { ok: true };
+      };
+      facade.removeAuthenticator.mockImplementation(off);
+      facade.removePasskey.mockImplementation(off);
+
+      rendered.query<HTMLButtonElement>(button)?.click();
+      await settle(rendered.fixture);
+
+      expect(dialog.open.mock.calls.map(([, config]) => config.data.message)).toEqual([message]);
+      expect((TestBed.inject(Feedback) as RecordedFeedback).said).toContainEqual(
+        expect.objectContaining({ kind: 'success', key: 'auth.two_factor.check_off_done' }),
+      );
+    },
+  );
+
+  // Mon compte's warning sends its action here: the cursor lands where it is done, and nothing is done for the person.
+  it.each([
+    ['passkey', { totp: true, passkeys: 0 }, 'two-factor-passkey-name-input'],
+    ['codes', { totp: true, passkeys: 0 }, 'two-factor-regenerate-code-input'],
+    ['codes', { totp: false, passkeys: 1 }, 'two-factor-passkey-recovery'],
+  ] as const)('opened for « %s », lands on its field', async (to, factors, field) => {
+    const rendered = await render(
+      {
+        enrolled: true,
+        required: false,
+        ...factors,
+        recoveryCodes: 10,
+        passkeySignIn: false,
+        passkeySignInAllowed: false,
+        passkeysElsewhere: 0,
+      },
+      [laptop],
+      () => undefined,
+      to,
+    );
+
+    expect(document.activeElement?.id).toBe(field);
+    expect(facade.regenerateRecoveryCodesWithPasskey).not.toHaveBeenCalled();
+    rendered.fixture.destroy();
+  });
+
+  // Right after the first authenticator, the account is one device away: the codes step says so, offering nothing
+  // that would leave the codes before they are written down.
+  it('warns on the recovery codes step of an account one device away', async () => {
+    const rendered = await render({
+      enrolled: false,
+      required: false,
+      totp: false,
+      passkeys: 0,
+      recoveryCodes: 0,
+      passkeySignIn: false,
+      passkeySignInAllowed: false,
+      passkeysElsewhere: 0,
+    });
+    facade.confirmTotpEnrolment.mockImplementation(async () => {
+      facade.me.set(
+        signedIn({
+          enrolled: true,
+          required: false,
+          totp: true,
+          passkeys: 0,
+          recoveryCodes: 2,
+          passkeySignIn: false,
+          passkeySignInAllowed: false,
+          passkeysElsewhere: 0,
+        }),
+      );
+      return { ok: true, recoveryCodes: ['aaaa-bbbb', 'cccc-dddd'] };
+    });
+
+    await submitCode(rendered, '123456');
+
+    expect(rendered.query('two-factor-recovery-codes')).not.toBeNull();
+    expect(rendered.query('mfa-lockout-said')?.textContent?.trim()).toBe(
+      'mfa_lockout.single_device',
+    );
+    expect(rendered.query('mfa-lockout-add-passkey')).toBeNull();
+    expect(rendered.query('mfa-lockout-new-codes')).toBeNull();
   });
 
   it('removes a passkey from the list, and says why the last one stays', async () => {

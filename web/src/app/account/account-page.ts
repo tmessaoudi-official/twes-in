@@ -328,8 +328,9 @@ export class AccountPage implements OnInit {
     void this.passwordRule.read();
   }
 
-  protected toTwoFactor(): void {
-    void this.router.navigateByUrl('/two-factor');
+  /** The warning's actions land on their own field of the two-step page, never at its top to be pressed again. */
+  protected toTwoFactor(to: 'passkey' | 'codes'): void {
+    void this.router.navigateByUrl(`/two-factor?to=${to}`);
   }
 
   ngOnInit(): void {

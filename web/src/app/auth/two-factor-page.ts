@@ -2,11 +2,14 @@
 
 import { Location } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
   inject,
+  Injector,
+  input,
   signal,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -60,6 +63,8 @@ import { RefusalPipe } from '../shared/errors/refusal-pipe';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TwoFactorPage {
+  /** What Mon compte's warning opened the page for (`?to=passkey`, `?to=codes`). */
+  readonly to = input<string>();
   private readonly auth = inject(AuthFacade);
   /** When a spent budget may be tried again, which its refusal says. */
   protected readonly budget = inject(SpentBudget);
@@ -69,6 +74,7 @@ export class TwoFactorPage {
   private readonly dialog = inject(MatDialog);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly feedback = inject(Feedback);
+  private readonly injector = inject(Injector);
 
   /**
    * The account must carry a second factor: an operator's, or a member's of any company requiring one. Read live, so a
@@ -140,7 +146,28 @@ export class TwoFactorPage {
     if (!this.enrolled()) {
       void this.begin();
     }
-    void this.loadPasskeys();
+    // Once the passkeys are read, read or not, the « Nouveaux codes » of a passkey-only account is on the page.
+    void this.loadPasskeys().then(() => this.land());
+  }
+
+  /**
+   * Opened from Mon compte's warning: the cursor goes where its action is done. Nothing is done for the person, a
+   * passkey's prompt least of all, which a page should never open unasked.
+   */
+  private land(): void {
+    afterNextRender(
+      () => {
+        const to = this.to();
+        if (to === 'passkey') {
+          this.toPasskeyName();
+        } else if (to === 'codes') {
+          this.focus(
+            this.totp() ? 'two-factor-regenerate-code-input' : 'two-factor-passkey-recovery',
+          );
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   protected async confirm(): Promise<void> {
@@ -263,7 +290,9 @@ export class TwoFactorPage {
     const sure = await this.confirmed({
       kind: 'definitif',
       title: 'auth.two_factor.app_remove_title',
-      message: 'auth.two_factor.app_remove_message',
+      message: this.lastFactor()
+        ? 'auth.two_factor.app_remove_last_message'
+        : 'auth.two_factor.app_remove_message',
       confirmLabel: 'auth.two_factor.app_remove',
       keepLabel: 'auth.two_factor.keep',
     });
@@ -277,6 +306,7 @@ export class TwoFactorPage {
     if (outcome.ok) {
       this.regenerateForm.reset();
       if (!this.enrolled()) {
+        this.feedback.success('auth.two_factor.check_off_done');
         await this.begin();
       }
     } else if (outcome.error !== 'step_up_required') {
@@ -336,7 +366,9 @@ export class TwoFactorPage {
     const sure = await this.confirmed({
       kind: 'definitif',
       title: 'auth.two_factor.passkey_remove_title',
-      message: 'auth.two_factor.passkey_remove_message',
+      message: this.lastFactor()
+        ? 'auth.two_factor.passkey_remove_last_message'
+        : 'auth.two_factor.passkey_remove_message',
       messageParams: { name: passkey.name },
       confirmLabel: 'auth.two_factor.passkey_remove',
       keepLabel: 'auth.two_factor.keep',
@@ -352,11 +384,21 @@ export class TwoFactorPage {
       this.passkeys.update((list) => list.filter((item) => item.id !== passkey.id));
       // That was the last factor: the page is back where an account with none starts.
       if (!this.enrolled()) {
+        this.feedback.success('auth.two_factor.check_off_done');
         await this.begin();
       }
     } else if (outcome.error !== 'step_up_required') {
       this.passkeyError.set(outcome.error);
     }
+  }
+
+  /**
+   * The one factor of an account nothing requires the check of: removing it turns the check off, which its question
+   * says. Where a company requires it, the API refuses that removal and says why.
+   */
+  private lastFactor(): boolean {
+    const status = this.mfa();
+    return status !== null && !status.required && (status.totp ? 1 : 0) + status.passkeys === 1;
   }
 
   /** The warning's « Ajouter une clé d'accès »: the cursor goes to the name a new passkey is given, on this page. */

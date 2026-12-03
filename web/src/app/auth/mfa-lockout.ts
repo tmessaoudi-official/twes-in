@@ -44,7 +44,12 @@ export function lockoutRisk(mfa: MfaStatus): LockoutRisk | null {
         data-testid="mfa-lockout"
       >
         <p class="m-0" data-testid="mfa-lockout-said">
-          @if (risk.singleDevice && passkeysElsewhere(); as address) {
+          <!-- No code left behind one device: losing it locks the account now, said before anything else. -->
+          @if (risk.singleDevice && risk.codesLeft === 0 && passkeysElsewhere(); as address) {
+            {{ 'mfa_lockout.single_device_no_codes_elsewhere' | translate: { address } }}
+          } @else if (risk.singleDevice && risk.codesLeft === 0) {
+            {{ 'mfa_lockout.single_device_no_codes' | translate }}
+          } @else if (risk.singleDevice && passkeysElsewhere(); as address) {
             {{
               'mfa_lockout.single_device_elsewhere' | translate: { count: risk.codesLeft, address }
             }}
@@ -61,28 +66,30 @@ export function lockoutRisk(mfa: MfaStatus): LockoutRisk | null {
             {{ 'mfa_lockout.required' | translate }}
           </p>
         }
-        <div class="flex flex-wrap gap-2">
-          @if (risk.singleDevice && passkeysSupported()) {
-            <button
-              mat-stroked-button
-              type="button"
-              (click)="addPasskey.emit()"
-              data-testid="mfa-lockout-add-passkey"
-            >
-              {{ 'mfa_lockout.add_passkey' | translate }}
-            </button>
-          }
-          @if (codesRenewable()) {
-            <button
-              mat-stroked-button
-              type="button"
-              (click)="newCodes.emit()"
-              data-testid="mfa-lockout-new-codes"
-            >
-              {{ 'mfa_lockout.new_codes' | translate }}
-            </button>
-          }
-        </div>
+        @if (offers()) {
+          <div class="flex flex-wrap gap-2">
+            @if (risk.singleDevice && passkeysSupported()) {
+              <button
+                mat-stroked-button
+                type="button"
+                (click)="addPasskey.emit()"
+                data-testid="mfa-lockout-add-passkey"
+              >
+                {{ 'mfa_lockout.add_passkey' | translate }}
+              </button>
+            }
+            @if (codesRenewable()) {
+              <button
+                mat-stroked-button
+                type="button"
+                (click)="newCodes.emit()"
+                data-testid="mfa-lockout-new-codes"
+              >
+                {{ 'mfa_lockout.new_codes' | translate }}
+              </button>
+            }
+          </div>
+        }
       </section>
     }
   `,
@@ -93,6 +100,8 @@ export class MfaLockout {
   readonly passkeysSupported = input(true);
   /** the address the installation's passkeys work at, when this page's is not one: the warning says where to add one */
   readonly passkeysElsewhere = input<string | null>(null);
+  /** Whether the warning offers its actions; the recovery codes step shows its words alone. */
+  readonly offers = input(true);
   /**
    * New codes take an authenticator code or a passkey this browser can use: an account with passkeys only, on a browser
    * that cannot use them, is not offered what it cannot do here.
