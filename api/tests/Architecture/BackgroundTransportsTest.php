@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace App\Tests\Architecture;
 
 use App\Demo\Infrastructure\Messenger\SandboxToBuild;
+use App\Shared\Infrastructure\Events\ListenerToRun;
+use App\Tenancy\Infrastructure\Signup\SignupAsked;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
 
@@ -47,6 +49,27 @@ final class BackgroundTransportsTest extends TestCase
         foreach (self::consumers('compose.yaml') as $service => $transports) {
             if (\in_array($builds, $transports, true)) {
                 self::assertSame([$builds], $transports, $service.' consumes the builds and nothing else');
+            }
+        }
+    }
+
+    /**
+     * Messenger takes its receivers in the order they are named, the next only once the one before is empty: a mail a
+     * person waits for (a signup link, a password reset) goes before the outbox's effects, or it waits behind every PDF
+     * the worker has to render (CI's signup scenario lost its link that way while 79 PDFs were being stored).
+     */
+    public function testAMailAPersonWaitsForIsTakenBeforeTheOutbox(): void
+    {
+        $routing = self::routing();
+        $mails = $routing[SignupAsked::class] ?? self::fail('the signup mail is routed');
+        $outbox = $routing[ListenerToRun::class] ?? self::fail('the outbox is routed');
+        foreach (['compose.yaml', 'compose.live.yaml'] as $file) {
+            foreach (self::consumers($file) as $service => $transports) {
+                if (\in_array($outbox, $transports, true)) {
+                    $first = array_search($mails, $transports, true);
+                    self::assertIsInt($first, "$file: $service consumes the mails beside the outbox");
+                    self::assertLessThan(array_search($outbox, $transports, true), $first, "$file: $service takes the mails before the outbox");
+                }
             }
         }
     }

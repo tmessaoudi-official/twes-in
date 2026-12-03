@@ -87,7 +87,7 @@ services:
       - -c
       - >-
         trap 'kill -TERM $$consumer; wait $$consumer; exit 0' TERM INT;
-        while :; do php bin/console messenger:consume events async scheduler_default --time-limit=60 --memory-limit=96M --keepalive=30 & consumer=$$!; wait $$consumer; done
+        while :; do php bin/console messenger:consume async events scheduler_default --time-limit=60 --memory-limit=96M --keepalive=30 & consumer=$$!; wait $$consumer; done
     volumes:
       - ./api:/app
       - api-vendor:/app/vendor
