@@ -535,7 +535,8 @@ ask the lawyer before the pilot what is owed and to whom [unverified: not resear
 
 ## Forget the journal's old values
 
-Untried on an instance; `OwnerJournalValuesTest` runs it on a database of its own. The journal holds names only: an
+Steps 1 and 3 were run as written on a development stack of images, and `OwnerJournalValuesTest` runs them on a
+database of its own; step 2 needs a shop's stack, the one with the `backup` service. The journal holds names only: an
 entry names a person or a business by its id, never by an address, a phone, an IBAN or a name. Entries written before
 that may still hold one, and no migration rewrites the journal's history. On an installation that ran before it, you
 make each such value « erased », as an erased account's address already is, nothing else of an entry changed:
@@ -546,7 +547,8 @@ make each such value « erased », as an erased account's address already is, no
    `docker compose … run --rm --no-deps migrate bin/console app:audit:forget-values --backup-label <the label>`: it
    counts again and asks you to type that count; only then is every value rewritten, in one transaction. It runs in
    `migrate`, the one service holding the schema owner's address, as the application's own role cannot rewrite the
-   journal. Run again, it finds nothing left.
+   journal. Run again, it finds nothing left. Started with its input closed, it still gets a terminal from Compose,
+   so it stops at the question with « Aborted. » and changes nothing: run it again from a terminal.
 
 ## The monitor alerts
 
