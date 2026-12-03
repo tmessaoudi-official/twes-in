@@ -75,6 +75,7 @@ final readonly class InvoiceView
      */
     public function page(Company $company, array $invoices, bool $withCosts): array
     {
+        $this->totals->prepare($company);
         $notes = $this->notesOf($company, $invoices);
         $deliveries = $this->deliveriesOf($company, $invoices);
         $deleteAlone = $this->deleteAlone($company, $invoices);

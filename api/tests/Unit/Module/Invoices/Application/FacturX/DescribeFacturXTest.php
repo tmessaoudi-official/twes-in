@@ -69,7 +69,7 @@ final class DescribeFacturXTest extends TestCase
         $this->company = $this->provisioned(new Company('Atelier Durand', 'FR', 'EUR', 'fr', 'Europe/Paris', new \DateTimeImmutable()));
         $this->company->reviseProfile(self::sellerProfile(), new \DateTimeImmutable());
         $this->invoices = new InMemoryInvoices();
-        $this->totals = new InvoiceTotals(ShippedFiscalPresets::presets(), ShippedFiscalPresets::scales());
+        $this->totals = new InvoiceTotals(ShippedFiscalPresets::scales(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::stampOnCorrections());
         $this->describe = new DescribeFacturX($this->invoices, $this->totals, ShippedFiscalPresets::presets(), ShippedFiscalPresets::scales());
     }
 

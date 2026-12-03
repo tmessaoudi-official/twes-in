@@ -16,12 +16,14 @@ use App\Fiscal\Application\CurrencyScales;
 use App\Module\Products\Application\Check\ProductCheckScopes;
 use App\Module\Products\Application\ManageProducts;
 use App\Module\Products\Application\Photo\ProductPhotos;
+use App\Module\Products\Application\ProductPriceSettings;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductSearch;
 use App\Module\Products\Infrastructure\ApiPlatform\Output\ProductGrossPrice;
 use App\Module\Products\Infrastructure\ApiPlatform\Payload\ProductSearchReader;
 use App\Module\Products\Infrastructure\ApiPlatform\Resource\ProductResource;
 use App\Module\Products\Infrastructure\ApiPlatform\Security\ProductPermission;
+use App\Settings\Application\ReadSetting;
 use App\Shared\Infrastructure\ApiPlatform\Payload\Paging;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
@@ -34,7 +36,7 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class ProductCollectionProvider implements ProviderInterface
 {
-    public function __construct(private ManageProducts $manage, private CompanyGuard $guard, private Paging $paging, private ProductPhotos $photos, private CurrencyScales $scales, private ProductCheckScopes $checkScopes, private ProductGrossPrice $gross)
+    public function __construct(private ManageProducts $manage, private CompanyGuard $guard, private Paging $paging, private ProductPhotos $photos, private CurrencyScales $scales, private ReadSetting $settings, private ProductCheckScopes $checkScopes, private ProductGrossPrice $gross)
     {
     }
 
@@ -48,6 +50,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
         $search = $this->checkScopes->scoped($company, $search, $withCosts);
         $scope = $search->checkScope ?? $this->checkScopes->of($company, $withCosts);
         $scale = $this->scales->of($company->getCurrency());
+        $kept = ProductPriceSettings::marginKept($this->settings, $company);
 
         $page = $this->manage->search($company, $search, $this->paging->request($operation, $context));
         // The page's main photos in one read rather than one per row.
@@ -55,7 +58,7 @@ final readonly class ProductCollectionProvider implements ProviderInterface
 
         return $this->paging->paginator(
             $page,
-            fn (Product $product): ProductResource => ProductResource::of($product, $scope, $scale, $photos[$product->getId()->toRfc4122()] ?? null, $this->gross->of($product)),
+            fn (Product $product): ProductResource => ProductResource::of($product, $scope, $scale, $kept, $photos[$product->getId()->toRfc4122()] ?? null, $this->gross->of($product)),
         );
     }
 }

@@ -55,7 +55,7 @@ final class TwigQuoteTemplateTest extends KernelTestCase
             new QuoteLineDetails(null, 'Réglage', '2', $unit, '150', '10', [$vat]),
             new QuoteLineDetails(null, 'Pose', '1', $unit, '80', null, [$vat], discountAmount: '12.5'),
         ], $now);
-        $totals = new QuoteTotals(ShippedFiscalPresets::presets(), ShippedFiscalPresets::scales());
+        $totals = new QuoteTotals(ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::scales());
 
         $html = static::getContainer()->get(QuoteTemplate::class)->html(new QuotePage(
             $quote,
@@ -108,7 +108,7 @@ final class TwigQuoteTemplateTest extends KernelTestCase
         $quote = Quote::create($company, $establishments->ofCompany($company->getId())[0], $customer, new QuoteHeader(), [
             new QuoteLineDetails(null, 'Réglage', '2', $unit, '150', null, [$vat]),
         ], $now);
-        $totals = new QuoteTotals(ShippedFiscalPresets::presets(), ShippedFiscalPresets::scales());
+        $totals = new QuoteTotals(ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::scales());
         $html = static fn (?string $name): string => static::getContainer()->get(QuoteTemplate::class)->html(new QuotePage(
             $quote,
             $totals->of($quote),
@@ -144,7 +144,7 @@ final class TwigQuoteTemplateTest extends KernelTestCase
         $quote = Quote::create($company, $establishments->ofCompany($company->getId())[0], $customer, new QuoteHeader(), [
             new QuoteLineDetails(null, 'Soins', '1', $unit, '80', null, []),
         ], $now);
-        $totals = new QuoteTotals(ShippedFiscalPresets::presets(), ShippedFiscalPresets::scales());
+        $totals = new QuoteTotals(ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::scales());
         $page = static fn (?string $reference): QuotePage => new QuotePage(
             $quote,
             $totals->of($quote),

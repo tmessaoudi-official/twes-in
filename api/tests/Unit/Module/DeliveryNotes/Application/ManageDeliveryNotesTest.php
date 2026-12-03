@@ -93,7 +93,7 @@ final class ManageDeliveryNotesTest extends TestCase
         $this->products = new InMemoryProducts();
         $transactions = new FakeTransactions();
         $this->audit = new InMemoryAuditTrail($transactions);
-        $this->totals = new DeliveryNoteTotals(ShippedFiscalPresets::presets(), ShippedFiscalPresets::scales());
+        $this->totals = new DeliveryNoteTotals(ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::scales());
         $settings = new InMemorySettings();
         $catalog = new SettingCatalog([new BusinessDefaultSettings(ShippedLanguages::catalogue()), new DeliveryNoteSettings()]);
         $resolve = new ResolveSettings($catalog, $settings);

@@ -25,11 +25,18 @@ final readonly class PriceReview
     }
 
     /**
-     * The price that keeps the margin the product had: the price scaled by the cost's move, worked out in full and rounded
-     * once, so a margin read off a rounded rate never drifts it.
+     * The price that keeps the margin the product had: its rate, the price scaled by the cost's move, worked out in full
+     * and rounded once, so a margin read off a rounded rate never drifts it; or its amount, the price moved by what the
+     * cost moved. A price never goes below nothing: where keeping the amount would take it there, the rate is kept.
      */
-    public function suggestedPrice(int $scale): string
+    public function suggestedPrice(int $scale, MarginKept $kept = MarginKept::Rate): string
     {
+        if (MarginKept::Amount === $kept) {
+            $moved = Decimal::of($this->price)->add(Decimal::of($this->cost))->sub(Decimal::of($this->previousCost));
+            if ($moved->compare(Decimal::zero()) >= 0) {
+                return Decimal::format($moved, $scale);
+            }
+        }
         $scaled = Decimal::of($this->price)
             ->mul(Decimal::of($this->cost), Decimal::WORKING_SCALE)
             ->div(Decimal::of($this->previousCost), Decimal::WORKING_SCALE);

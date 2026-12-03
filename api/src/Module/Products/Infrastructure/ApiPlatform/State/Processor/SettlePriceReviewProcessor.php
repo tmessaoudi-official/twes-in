@@ -17,12 +17,14 @@ use App\Module\Products\Application\NothingToReview;
 use App\Module\Products\Application\Photo\ProductPhotos;
 use App\Module\Products\Application\ProductMergedAway;
 use App\Module\Products\Application\ProductNotFound;
+use App\Module\Products\Application\ProductPriceSettings;
 use App\Module\Products\Application\ReviewProductPrice;
 use App\Module\Products\Domain\ValueObject\PriceReviewDecision;
 use App\Module\Products\Infrastructure\ApiPlatform\Output\ProductGrossPrice;
 use App\Module\Products\Infrastructure\ApiPlatform\Resource\ProductPriceReviewResource;
 use App\Module\Products\Infrastructure\ApiPlatform\Resource\ProductResource;
 use App\Module\Products\Infrastructure\ApiPlatform\Security\ProductPermission;
+use App\Settings\Application\ReadSetting;
 use App\Shared\Infrastructure\ApiPlatform\Output\RecordChangedProblem;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
@@ -36,7 +38,7 @@ final readonly class SettlePriceReviewProcessor implements ProcessorInterface
         private ReviewProductPrice $review,
         private CompanyGuard $guard,
         private ProductPhotos $photos,
-        private CurrencyScales $scales,
+        private CurrencyScales $scales, private ReadSetting $settings,
         private ProductCheckScopes $checkScopes,
         private ProductGrossPrice $gross,
     ) {
@@ -63,6 +65,6 @@ final readonly class SettlePriceReviewProcessor implements ProcessorInterface
             throw new ConflictHttpException($settled->getMessage(), $settled);
         }
 
-        return ProductResource::of($product, $this->checkScopes->of($company, true), $this->scales->of($company->getCurrency()), $this->photos->mainPhotoIdsOf($company, [$product->getId()])[$product->getId()->toRfc4122()] ?? null, unitPriceGross: $this->gross->of($product));
+        return ProductResource::of($product, $this->checkScopes->of($company, true), $this->scales->of($company->getCurrency()), ProductPriceSettings::marginKept($this->settings, $company), $this->photos->mainPhotoIdsOf($company, [$product->getId()])[$product->getId()->toRfc4122()] ?? null, unitPriceGross: $this->gross->of($product));
     }
 }

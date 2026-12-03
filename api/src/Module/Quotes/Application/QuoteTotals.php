@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace App\Module\Quotes\Application;
 
 use App\Fiscal\Application\CurrencyScales;
-use App\Fiscal\Application\Preset\FiscalPresets;
+use App\Fiscal\Application\Rounding\VatRoundingPoints;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Calculation\DocumentCalculator;
 use App\Fiscal\Domain\Calculation\DocumentInput;
@@ -18,6 +18,7 @@ use App\Fiscal\Domain\Calculation\DocumentTotals;
 use App\Fiscal\Domain\Calculation\InvalidDocument;
 use App\Fiscal\Domain\Calculation\LineInput;
 use App\Fiscal\Domain\Calculation\Rate;
+use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\Calculation\TaxInput;
 use App\Fiscal\Domain\Calculation\UnsupportedTaxCombination;
@@ -25,6 +26,8 @@ use App\Module\Quotes\Domain\Exception\InvalidQuote;
 use App\Module\Quotes\Domain\Model\Quote;
 use App\Module\Quotes\Domain\Model\QuoteLine;
 use App\Module\Quotes\Domain\Model\QuoteLineTax;
+use App\Module\Quotes\Domain\ValueObject\QuoteStatus;
+use App\Tenancy\Domain\Model\Company;
 
 /**
  * What a quote comes to, worked out by the calculator every document shares, the way the invoice it becomes will:
@@ -34,7 +37,7 @@ use App\Module\Quotes\Domain\Model\QuoteLineTax;
  */
 final readonly class QuoteTotals
 {
-    public function __construct(private FiscalPresets $presets, private CurrencyScales $scales)
+    public function __construct(private VatRoundingPoints $points, private CurrencyScales $scales)
     {
     }
 
@@ -114,9 +117,21 @@ final readonly class QuoteTotals
             $this->scales->of($company->getCurrency()),
             false,
             TaxBasis::Exclusive,
-            $this->presets->get($company->getFiscalPreset())->vatRoundingPoint,
+            $this->points->ofDocument($company, $quote->getVatRoundingPoint(), QuoteStatus::Draft === $quote->getStatus()),
             $lines,
             $documentDiscount,
         ));
+    }
+
+    /** Where the quote's VAT is rounded: where it was when sent, else, for a draft, the company's choice today. */
+    /** Reads once what each of a company's drafts on a page will ask, so a page costs the same whatever its rows. */
+    public function prepare(Company $company): void
+    {
+        $this->points->ofCompany($company);
+    }
+
+    public function pointOf(Quote $quote): RoundingPoint
+    {
+        return $this->points->ofDocument($quote->getCompany(), $quote->getVatRoundingPoint(), QuoteStatus::Draft === $quote->getStatus());
     }
 }

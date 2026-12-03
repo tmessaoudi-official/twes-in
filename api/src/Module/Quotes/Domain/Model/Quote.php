@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Quotes\Domain\Model;
 
+use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\ValueObject\PrintedNames;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\CustomerSnapshot;
@@ -98,6 +99,10 @@ class Quote implements CompanyOwned
     /** @var array<string, mixed>|null SellerSnapshot::toArray(), written by sending */
     #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
     private ?array $sellerSnapshot = null;
+
+    /** Where its VAT was rounded, kept when it was sent; null on a draft and on one sent before documents kept it. */
+    #[ORM\Column(length: 16, nullable: true, enumType: RoundingPoint::class)]
+    private ?RoundingPoint $vatRoundingPoint = null;
 
     /** @var array<string, mixed>|null QuotePrint::toArray(), written by sending */
     #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
@@ -226,7 +231,7 @@ class Quote implements CompanyOwned
      * @throws QuoteNotDraft
      * @throws InvalidQuote
      */
-    public function send(string $number, \DateTimeImmutable $issueDate, int $validityDays, QuotePrint $print, PrintedNames $names, \DateTimeImmutable $now): void
+    public function send(string $number, \DateTimeImmutable $issueDate, int $validityDays, QuotePrint $print, PrintedNames $names, \DateTimeImmutable $now, ?RoundingPoint $vatRoundingPoint = null): void
     {
         $this->assertDraft('is sent', sending: true);
         if ($this->lines->isEmpty()) {
@@ -250,6 +255,7 @@ class Quote implements CompanyOwned
         $this->sellerSnapshot = SellerSnapshot::of($this->company, $this->establishment)->toArray();
         $this->printSettings = $print->toArray();
         $this->printedNames = $names->toArray();
+        $this->vatRoundingPoint = $vatRoundingPoint;
         $this->status = QuoteStatus::Sent;
         $this->number = $number;
         $this->issueDate = self::day($issueDate);
@@ -617,5 +623,11 @@ class Quote implements CompanyOwned
     public function getUpdatedAt(): \DateTimeImmutable
     {
         return $this->updatedAt;
+    }
+
+    /** Where its VAT was rounded when it was sent; null on a draft and on one sent before documents kept it. */
+    public function getVatRoundingPoint(): ?RoundingPoint
+    {
+        return $this->vatRoundingPoint;
     }
 }

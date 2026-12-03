@@ -82,7 +82,7 @@ final readonly class ChangeSettings implements DeclaresAuditActions
             throw new InvalidSettingValue([$key => $refusal]);
         }
         [$value, $refusal] = $this->phoneKept($definition, $address, $key, $definition->normalize($value));
-        $refusal ??= $this->ruleOf($key)?->refusal($value);
+        $refusal ??= $this->ruleOf($key)?->refusal($value, $context);
         if (null !== $refusal) {
             throw new InvalidSettingValue([$key => $refusal]);
         }
@@ -128,7 +128,7 @@ final readonly class ChangeSettings implements DeclaresAuditActions
                 continue;
             }
             [$value, $refusal] = $this->phoneKept($definition, $address, $change->key, $definition->normalize($change->value));
-            $refusal ??= $this->ruleOf($change->key)?->refusal($value);
+            $refusal ??= $this->ruleOf($change->key)?->refusal($value, $context);
             if (null !== $refusal) {
                 $refused[$change->key] = $refusal;
                 continue;
@@ -200,7 +200,7 @@ final readonly class ChangeSettings implements DeclaresAuditActions
             }
             // Going back puts the declared default in force: a change for the setting's rule, unless the row held it already.
             $rule = $setting->getValue() === $definition->default ? null : $this->ruleOf($key);
-            $refusal = $rule?->refusal($definition->default);
+            $refusal = $rule?->refusal($definition->default, $context);
             if (null !== $refusal) {
                 throw new InvalidSettingValue([$key => $refusal]);
             }

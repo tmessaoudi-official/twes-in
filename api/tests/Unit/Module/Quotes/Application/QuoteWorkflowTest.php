@@ -94,7 +94,7 @@ final class QuoteWorkflowTest extends TestCase
             $this->quotes = new InMemoryQuotes(),
             new AllocateNumber($series, $transactions, $this->clock),
             $transactions,
-            new QuoteTotals(ShippedFiscalPresets::presets(), ShippedFiscalPresets::scales()),
+            new QuoteTotals(ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::scales()),
             $this->audit,
             $this->clock,
             new ReadSetting($resolve),

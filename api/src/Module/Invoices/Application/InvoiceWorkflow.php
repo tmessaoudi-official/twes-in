@@ -38,6 +38,7 @@ use App\Module\Invoices\Domain\Model\InvoiceLine;
 use App\Module\Invoices\Domain\Repository\CustomerCreditRepository;
 use App\Module\Invoices\Domain\Repository\InvoiceRepository;
 use App\Module\Invoices\Domain\ValueObject\ChainSeries;
+use App\Module\Invoices\Domain\ValueObject\CreditNoteCost;
 use App\Module\Invoices\Domain\ValueObject\InvoiceFigures;
 use App\Module\Invoices\Domain\ValueObject\InvoiceIssue;
 use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
@@ -190,6 +191,8 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
                     $mentions->parameters,
                     $operations,
                     $vatOnDebits,
+                    $this->totals->pointOf($invoice),
+                    null === $corrected ? CreditNoteCost::AtIssue : CreditNoteCost::from($this->settings->text(new SettingContext($company), CreditNoteSettings::COST)),
                 ),
                 fn (Invoice $issuing): InvoiceFigures => null === $corrected ? $this->totals->issued($issuing) : $corrected->fitsCredit($this->totals->issued($issuing)),
                 $now = $this->clock->now(),

@@ -165,6 +165,24 @@ final class ProductPriceReviewTest extends ApiTestCase
         self::assertContains(['costPrice', 'unitPriceNet'], $this->revisedFields());
     }
 
+    /** A company keeping the margin's amount (article.price_follow_keeps) is offered, and followed at, the price plus the cost's move. */
+    public function testACompanyKeepingTheMarginsAmountMovesThePriceByWhatTheCostMoved(): void
+    {
+        $this->em()->persist(new Setting(SettingAddress::company($this->company), 'article.price_follow_keeps', 'amount', self::heldNow()));
+        $this->em()->flush();
+        $this->signedIn(['company.read', 'product.read', 'product.write', 'product.cost.read', 'stock.read', 'stock.write']);
+        $this->receive('1000');
+        $this->receive('1100');
+
+        $this->getJson($this->path());
+        self::assertSame('1350.000', \is_array($review = $this->review()) ? $review['suggestedPrice'] ?? null : null, '1250 + (1100 − 1000), where the rate offers 1375');
+
+        $this->companyChooses($this->company, 'article.price_on_cost_change', 'follow');
+        $this->receive('1200');
+        $this->getJson($this->path());
+        self::assertSame(['1200.0000', '1450.0000'], [$this->json()['costPrice'] ?? null, $this->json()['unitPriceNet'] ?? null], 'followed by the amount: 1250 + (1200 − 1000)');
+    }
+
     /**
      * « Annuler » on a price that followed its cost puts back the price the receipt replaced, checked by the server: the
      * last follow only, once, and never a price nobody's receipt moved.

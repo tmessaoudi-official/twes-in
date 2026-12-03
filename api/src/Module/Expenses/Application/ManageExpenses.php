@@ -20,7 +20,7 @@ use App\Files\Application\StoredFileCorrupted;
 use App\Files\Application\StoredFileMissing;
 use App\Files\Domain\Model\Attachment;
 use App\Fiscal\Application\CurrencyScales;
-use App\Fiscal\Application\Preset\FiscalPresets;
+use App\Fiscal\Application\Rounding\VatRoundingPoints;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Model\TaxComponent;
 use App\Fiscal\Domain\Repository\TaxComponentRepository;
@@ -84,7 +84,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
         private ClockInterface $clock,
         private Transactions $transactions,
         private ModuleStates $modules,
-        private FiscalPresets $presets,
+        private VatRoundingPoints $points,
         private RecordVersions $versions,
         private ReadSetting $settings,
     ) {
@@ -191,7 +191,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
                 $this->versions->expect($expense, $version);
             }
             $expense->assertDraft('revised');
-            $changed = $expense->revise($input->details, $this->amounts($company, $input), $this->vendor($company, $input->vendorId, $expense->getVendor()), $this->category($company, $input->categoryId), $this->scales->of($company->getCurrency()), $this->presets->get($company->getFiscalPreset())->vatRoundingPoint, $this->clock->now());
+            $changed = $expense->revise($input->details, $this->amounts($company, $input), $this->vendor($company, $input->vendorId, $expense->getVendor()), $this->category($company, $input->categoryId), $this->scales->of($company->getCurrency()), $this->points->ofCompany($company), $this->clock->now());
             if ([] !== $changed) {
                 $this->expenses->save($expense);
                 $this->record($company, $expense->getId(), self::REVISED, ['fields' => $changed], $actorUserId);
@@ -456,7 +456,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
      */
     private function made(Company $company, ExpenseInput $input, ?Uuid $actorUserId, array $origin, bool $amountToCheck): Expense
     {
-        $expense = Expense::create($company, $input->details, $this->amounts($company, $input), $this->vendor($company, $input->vendorId, null), $this->category($company, $input->categoryId), $this->scales->of($company->getCurrency()), $this->presets->get($company->getFiscalPreset())->vatRoundingPoint, $this->clock->now());
+        $expense = Expense::create($company, $input->details, $this->amounts($company, $input), $this->vendor($company, $input->vendorId, null), $this->category($company, $input->categoryId), $this->scales->of($company->getCurrency()), $this->points->ofCompany($company), $this->clock->now());
         if ($amountToCheck) {
             $expense->askAmountChecked();
         }

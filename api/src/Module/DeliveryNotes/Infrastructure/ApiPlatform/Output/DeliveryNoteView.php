@@ -61,6 +61,7 @@ final readonly class DeliveryNoteView
             return [];
         }
         $company = $notes[0]->getCompany();
+        $this->totals->prepare($company);
         $lines = array_merge(...array_map(static fn (DeliveryNote $note): array => array_map(static fn (DeliveryNoteLine $line): Uuid => $line->getId(), $note->getLines()), $notes));
         $mayOpen = $this->modules->isEnabled($company->getId(), self::INVOICES) && $this->guard->may($company, InvoicePermission::READ);
         $carrying = [] === $lines || !$mayOpen ? [] : $this->invoiced->carrying($company->getId(), $lines);

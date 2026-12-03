@@ -18,12 +18,14 @@ use App\Module\Products\Application\Photo\ProductPhotos;
 use App\Module\Products\Application\ProductBarcodeTaken;
 use App\Module\Products\Application\ProductMergedAway;
 use App\Module\Products\Application\ProductNotFound;
+use App\Module\Products\Application\ProductPriceSettings;
 use App\Module\Products\Application\ProductReferenceTaken;
 use App\Module\Products\Domain\Exception\InvalidProduct;
 use App\Module\Products\Infrastructure\ApiPlatform\Output\BarcodeConflict;
 use App\Module\Products\Infrastructure\ApiPlatform\Output\ProductGrossPrice;
 use App\Module\Products\Infrastructure\ApiPlatform\Resource\ProductResource;
 use App\Module\Products\Infrastructure\ApiPlatform\Security\ProductPermission;
+use App\Settings\Application\ReadSetting;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Shared\Infrastructure\ApiPlatform\Output\RecordChangedProblem;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
@@ -34,7 +36,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /** @implements ProcessorInterface<ProductResource, ProductResource> */
 final readonly class ReviseProductProcessor implements ProcessorInterface
 {
-    public function __construct(private ManageProducts $manage, private CompanyGuard $guard, private ProductPhotos $photos, private CurrencyScales $scales, private ProductCheckScopes $checkScopes, private ProductGrossPrice $gross)
+    public function __construct(private ManageProducts $manage, private CompanyGuard $guard, private ProductPhotos $photos, private CurrencyScales $scales, private ReadSetting $settings, private ProductCheckScopes $checkScopes, private ProductGrossPrice $gross)
     {
     }
 
@@ -58,6 +60,6 @@ final readonly class ReviseProductProcessor implements ProcessorInterface
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }
 
-        return ProductResource::of($product, $this->checkScopes->of($company, $seesCosts), $this->scales->of($company->getCurrency()), $this->photos->mainPhotoIdsOf($company, [$product->getId()])[$product->getId()->toRfc4122()] ?? null, unitPriceGross: $this->gross->of($product));
+        return ProductResource::of($product, $this->checkScopes->of($company, $seesCosts), $this->scales->of($company->getCurrency()), ProductPriceSettings::marginKept($this->settings, $company), $this->photos->mainPhotoIdsOf($company, [$product->getId()])[$product->getId()->toRfc4122()] ?? null, unitPriceGross: $this->gross->of($product));
     }
 }

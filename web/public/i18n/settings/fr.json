@@ -61,7 +61,9 @@
       "inactive_party_at_issue": "Client ou fournisseur désactivé depuis le brouillon",
       "inactive_party_at_issue_hint": "Un avoir est toujours émis ; un client ou un fournisseur fusionné est toujours refusé.",
       "drafts_offer_cancel": "Proposer d’abandonner un brouillon",
-      "drafts_offer_cancel_hint": "Abandonner, classer sans suite ou annuler garde la trace du brouillon ; un brouillon qu’un autre document nomme ne peut être que gardé ainsi."
+      "drafts_offer_cancel_hint": "Abandonner, classer sans suite ou annuler garde la trace du brouillon ; un brouillon qu’un autre document nomme ne peut être que gardé ainsi.",
+      "vat_rounding_point": "Arrondi de la TVA",
+      "vat_rounding_point_hint": "« Une fois par taux » : la TVA de chaque taux est calculée sur la somme des lignes à ce taux, puis arrondie une seule fois, comme le fait la norme européenne de facture électronique (EN 16931) ; c’est le seul arrondi proposé en France. « Ligne par ligne » : chaque ligne arrondit sa TVA, puis on additionne ; l’écart est de quelques millimes. Aucun texte tunisien ne tranche : voyez avec votre comptable. Seuls les documents rédigés ensuite changent ; une facture émise, un devis envoyé ou un bon validé garde son arrondi, et un avoir rend la TVA de sa facture."
     },
     "credit": {
       "limit": "Plafond de crédit du client",
@@ -82,6 +84,8 @@
       "price_on_cost_change_hint": "Quand une réception change le prix de revient d’un article sous son prix de vente : proposer d’ajuster le prix (la marge s’affiche jusqu’à ce que quelqu’un décide), garder le prix, ou suivre la marge.",
       "after_price_restore": "Après « Annuler » d’un prix qui a suivi son coût",
       "after_price_restore_hint": "Quand on remet le prix qu’un nouveau coût avait fait suivre : garder ce prix et clore la revue, comme « Garder le prix », ou rouvrir la revue face au coût contre lequel ce prix avait été fixé, pour décider plus tard.",
+      "price_follow_keeps": "Ce que garde un prix qui suit son coût",
+      "price_follow_keeps_hint": "Quand un prix est ajusté à un nouveau coût, ou le suit tout seul : garder le taux de marge, le prix étant multiplié comme le coût, ou garder le montant de marge, le prix bougeant d’autant que le coût. Un prix ne descend jamais sous zéro : là où garder le montant l’y mènerait, le taux est gardé.",
       "check_left_out": "Raisons non signalées",
       "check_left_out_hint": "Ce qu’un article ne signale pas dans « À vérifier » : rien n’est coché par défaut. Une unité, un prix ou un stock qu’un import n’a pas pu confirmer reste toujours signalé.",
       "photo_strip_metadata": "Photos sans leurs métadonnées",
@@ -200,6 +204,10 @@
           "close": "Clore la revue",
           "reopen": "Rouvrir la revue"
         },
+        "price_follow_keeps": {
+          "rate": "Le taux de marge",
+          "amount": "Le montant de marge"
+        },
         "check_left_out": {
           "price_missing": "Prix de vente manquant",
           "vendor_missing": "Fournisseur manquant",
@@ -237,6 +245,10 @@
         "drafts_offer_cancel": {
           "always": "Toujours, avec Supprimer",
           "when_delete_refused": "Seulement s’il ne peut pas être supprimé"
+        },
+        "vat_rounding_point": {
+          "per_rate_group": "Une fois par taux",
+          "per_line": "Ligne par ligne"
         }
       },
       "presentation": {
@@ -418,6 +430,16 @@
           "lowest": "Le prix le plus bas",
           "highest": "Le prix le plus haut"
         }
+      },
+      "credit_note": {
+        "stamp": {
+          "given_back_once": "Rendu une fois",
+          "kept": "Gardé"
+        },
+        "cost": {
+          "at_issue": "À l’émission de l’avoir",
+          "as_credited": "Celui de la facture"
+        }
       }
     },
     "overrides": {
@@ -574,7 +596,11 @@
     },
     "credit_note": {
       "returned_by_default": "Retour en stock coché d’office sur les avoirs",
-      "returned_by_default_hint": "Activé, chaque ligne de marchandises d’un nouvel avoir commence cochée « Les marchandises sont revenues en stock », jamais une prestation. Chaque ligne se décoche avant l’émission."
+      "returned_by_default_hint": "Activé, chaque ligne de marchandises d’un nouvel avoir commence cochée « Les marchandises sont revenues en stock », jamais une prestation. Chaque ligne se décoche avant l’émission.",
+      "stamp": "Timbre de la facture sur un avoir",
+      "stamp_hint": "Ce que devient le timbre fixe d’une facture (en Tunisie, le droit de timbre de 1 dinar) quand on l’annule par avoir. « Rendu une fois » : l’avoir qui termine la facture rend tout son timbre, un avoir partiel n’en rend rien, et le timbre n’est jamais rendu deux fois. « Gardé » : aucun avoir ne le rend, puisque le timbre est dû dès l’émission de la facture. Aucun texte tunisien ne tranche : voyez avec votre comptable. Seuls les avoirs rédigés ensuite changent ; un avoir émis garde ce qu’il a fait.",
+      "cost": "Coût repris par un avoir",
+      "cost_hint": "Le coût d’achat qu’une ligne d’avoir reprend, pour la marge seulement. « À l’émission de l’avoir » : le coût du produit le jour où l’avoir est émis. « Celui de la facture » : le coût que la ligne de facture avait figé, de sorte qu’un avoir de toute la vente rend exactement sa marge. Le stock revient toujours au coût de sa sortie. Seuls les avoirs émis ensuite changent."
     },
     "price_list": {
       "same_kind_tie": "Deux listes de prix du même type",

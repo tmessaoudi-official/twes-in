@@ -10,8 +10,8 @@ declare(strict_types=1);
 namespace App\Module\Products\Application;
 
 use App\Fiscal\Application\CurrencyScales;
-use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Fiscal\Application\Regime\ExcludedTaxFamilies;
+use App\Fiscal\Application\Rounding\VatRoundingPoints;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Calculation\DocumentCalculator;
 use App\Fiscal\Domain\Calculation\DocumentInput;
@@ -50,7 +50,7 @@ final readonly class CustomerPrice
 
     public function __construct(
         private TaxComponentRepository $taxes,
-        private FiscalPresets $presets,
+        private VatRoundingPoints $points,
         private CurrencyScales $scales,
         private ExcludedTaxFamilies $excluded,
     ) {
@@ -234,7 +234,7 @@ final readonly class CustomerPrice
             $this->scales->of($company->getCurrency()),
             false,
             TaxBasis::Exclusive,
-            $this->presets->get($company->getFiscalPreset())->vatRoundingPoint,
+            $this->points->ofCompany($company),
             [new LineInput($quantity, $unitPriceNet, null, $taxes)],
         ));
     }

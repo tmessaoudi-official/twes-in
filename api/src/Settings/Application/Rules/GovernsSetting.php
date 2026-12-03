@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Settings\Application\Rules;
 
+use App\Settings\Application\SettingContext;
 use App\Shared\Domain\ValueObject\Refusal;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 
@@ -23,8 +24,8 @@ interface GovernsSetting
     /** The setting it governs. */
     public function key(): string;
 
-    /** Why the setting may not take this value now, or null. */
-    public function refusal(mixed $value): ?Refusal;
+    /** Why the setting may not take this value now, for whom it is set (a company's country may allow less), or null. */
+    public function refusal(mixed $value, SettingContext $context): ?Refusal;
 
     /**
      * Every refusal it can answer, with the parameters its text is given, which the screens' texts are held to.

@@ -11,6 +11,7 @@ namespace App\Module\Invoices\Domain\Model;
 
 use App\Files\Domain\Model\StoredFile;
 use App\Fiscal\Domain\Calculation\Decimal;
+use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\Model\TaxComponent;
 use App\Fiscal\Domain\ValueObject\PrintedNames;
 use App\Fiscal\Domain\ValueObject\TaxKind;
@@ -21,6 +22,7 @@ use App\Module\Invoices\Domain\Exception\InvalidInvoice;
 use App\Module\Invoices\Domain\Exception\InvoiceNotDraft;
 use App\Module\Invoices\Domain\Exception\InvoiceTransitionRefused;
 use App\Module\Invoices\Domain\Service\InvoiceChain;
+use App\Module\Invoices\Domain\ValueObject\CreditNoteCost;
 use App\Module\Invoices\Domain\ValueObject\InvoicedQuantity;
 use App\Module\Invoices\Domain\ValueObject\InvoiceFigures;
 use App\Module\Invoices\Domain\ValueObject\InvoiceHeader;
@@ -205,6 +207,10 @@ class Invoice implements CompanyOwned
     /** Whether the company had opted to pay VAT on the débits when it was issued; null on a draft and where the law asks nothing. */
     #[ORM\Column(nullable: true)]
     private ?bool $vatOnDebits = null;
+
+    /** Where its VAT was rounded, kept when it was issued; null on a draft and on one issued before documents kept it. */
+    #[ORM\Column(length: 16, nullable: true, enumType: RoundingPoint::class)]
+    private ?RoundingPoint $vatRoundingPoint = null;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $issuedAt = null;
@@ -741,13 +747,15 @@ class Invoice implements CompanyOwned
         }
 
         $this->retakeTaxes();
+        // Kept before its figures are asked, so they are counted where it will say it was rounded.
+        $this->vatRoundingPoint = $issue->vatRoundingPoint ?? $this->vatRoundingPoint;
         $fixed = $figures($this);
         $lines = $this->getLines();
         if (\count($fixed->lines) !== \count($lines)) {
             throw new \LogicException(\sprintf('Figures for %d lines were given to an invoice of %d.', \count($fixed->lines), \count($lines)));
         }
         foreach ($lines as $index => $line) {
-            $line->fix($fixed->lines[$index]);
+            $line->fix($fixed->lines[$index], CreditNoteCost::AsCredited === $issue->creditNoteCost ? $this->creditedLine($line) : null);
         }
         $this->subtotalNet = $fixed->subtotalNet;
         $this->documentDiscount = $fixed->documentDiscount;
@@ -780,6 +788,22 @@ class Invoice implements CompanyOwned
         $this->issuedBy = $issue->issuedBy;
         $this->updatedAt = $now;
         $this->events[] = $this->issuedEvent();
+    }
+
+    /** The invoice line a credit note's line gives back; null for any other line. */
+    private function creditedLine(InvoiceLine $line): ?InvoiceLine
+    {
+        $id = $line->getCreditedLineId();
+        if (null === $id) {
+            return null;
+        }
+        foreach ($this->correctsInvoice?->getLines() ?? [] as $credited) {
+            if ($credited->getId()->equals($id)) {
+                return $credited;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -1864,5 +1888,11 @@ class Invoice implements CompanyOwned
     public function getUpdatedAt(): \DateTimeImmutable
     {
         return $this->updatedAt;
+    }
+
+    /** Where its VAT was rounded when it was issued; null on a draft and on one issued before documents kept it. */
+    public function getVatRoundingPoint(): ?RoundingPoint
+    {
+        return $this->vatRoundingPoint;
     }
 }

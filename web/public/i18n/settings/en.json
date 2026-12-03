@@ -61,7 +61,9 @@
       "inactive_party_at_issue": "Customer or vendor deactivated since the draft",
       "inactive_party_at_issue_hint": "A credit note is always issued; a merged customer or vendor is always refused.",
       "drafts_offer_cancel": "Offer to abandon a draft",
-      "drafts_offer_cancel_hint": "Abandoning, closing as not pursued or cancelling keeps a record of the draft; a draft another document names can only be kept that way."
+      "drafts_offer_cancel_hint": "Abandoning, closing as not pursued or cancelling keeps a record of the draft; a draft another document names can only be kept that way.",
+      "vat_rounding_point": "VAT rounding",
+      "vat_rounding_point_hint": "“Once per rate”: each rate’s VAT is worked out on the sum of the lines at that rate, then rounded once, as the European e-invoicing standard (EN 16931) does; it is the only rounding offered in France. “Line by line”: each line rounds its VAT, then they are added up; the two differ by a few thousandths. No Tunisian text decides it: check with your accountant. Only documents drafted afterwards change; an issued invoice, a sent quote or a validated note keeps its rounding, and a credit note gives back its invoice’s VAT."
     },
     "credit": {
       "limit": "Customer credit limit",
@@ -82,6 +84,8 @@
       "price_on_cost_change_hint": "When a receipt changes a product’s cost price under its selling price: offer to adjust the price (the margin shows until someone decides), keep the price, or keep the margin.",
       "after_price_restore": "After undoing a price that followed its cost",
       "after_price_restore_hint": "When the price a new cost moved is put back: keep that price and close the review, as “Keep the price” does, or open the review again against the cost that price was set against, to decide later.",
+      "price_follow_keeps": "What a price following its cost keeps",
+      "price_follow_keeps_hint": "When a price is set to a new cost, or follows it by itself: keep the margin rate, the price multiplied as the cost was, or keep the margin amount, the price moving by as much as the cost. A price never goes below zero: where keeping the amount would take it there, the rate is kept.",
       "check_left_out": "Reasons not flagged",
       "check_left_out_hint": "What a product does not flag in “To check”: nothing is ticked by default. A unit, a price or a stock an import could not confirm is always flagged.",
       "photo_strip_metadata": "Photos without their metadata",
@@ -200,6 +204,10 @@
           "close": "Close the review",
           "reopen": "Reopen the review"
         },
+        "price_follow_keeps": {
+          "rate": "The margin rate",
+          "amount": "The margin amount"
+        },
         "check_left_out": {
           "price_missing": "Selling price missing",
           "vendor_missing": "Vendor missing",
@@ -237,6 +245,10 @@
         "drafts_offer_cancel": {
           "always": "Always, beside Delete",
           "when_delete_refused": "Only when it cannot be deleted"
+        },
+        "vat_rounding_point": {
+          "per_rate_group": "Once per rate",
+          "per_line": "Line by line"
         }
       },
       "presentation": {
@@ -418,6 +430,16 @@
           "lowest": "The lower price",
           "highest": "The higher price"
         }
+      },
+      "credit_note": {
+        "stamp": {
+          "given_back_once": "Given back once",
+          "kept": "Kept"
+        },
+        "cost": {
+          "at_issue": "At the credit note’s issue",
+          "as_credited": "The invoice’s"
+        }
       }
     },
     "overrides": {
@@ -574,7 +596,11 @@
     },
     "credit_note": {
       "returned_by_default": "Credit notes start with goods back in stock",
-      "returned_by_default_hint": "When on, each goods line of a new credit note starts ticked “The goods came back to stock”, never a service. Any line can be unticked before it is issued."
+      "returned_by_default_hint": "When on, each goods line of a new credit note starts ticked “The goods came back to stock”, never a service. Any line can be unticked before it is issued.",
+      "stamp": "Invoice stamp on a credit note",
+      "stamp_hint": "What happens to an invoice’s fixed stamp (in Tunisia, the 1 dinar stamp duty) when a credit note cancels it. “Given back once”: the credit note completing the invoice gives all its stamp back, a partial one gives none, and the stamp is never given back twice. “Kept”: no credit note gives it back, since the stamp is due as soon as the invoice is issued. No Tunisian text decides: check with your accountant. Only credit notes drafted afterwards change; an issued credit note keeps what it did.",
+      "cost": "Cost a credit note takes back",
+      "cost_hint": "The purchase cost a credit note’s line takes back, for margin only. “At the credit note’s issue”: the product’s cost on the day the credit note is issued. “The invoice’s”: the cost the invoice line froze, so a credit note of the whole sale gives back exactly its margin. Stock always comes back at the cost it left at. Only credit notes issued afterwards change."
     },
     "price_list": {
       "same_kind_tie": "Two price lists of the same kind",

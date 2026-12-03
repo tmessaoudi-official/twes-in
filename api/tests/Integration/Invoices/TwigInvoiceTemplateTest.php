@@ -76,7 +76,7 @@ final class TwigInvoiceTemplateTest extends KernelTestCase
         self::assertNotNull($unit);
         self::assertNotNull($vat);
         $this->invoice = Invoice::create($company, $establishments->ofCompany($company->getId())[0], $customer, new InvoiceHeader(), [new InvoiceLineDetails(null, 'Réglage du tour', '2', $unit, '150', null, [$vat])], [], $now);
-        $this->totals = new InvoiceTotals(ShippedFiscalPresets::presets(), ShippedFiscalPresets::scales());
+        $this->totals = new InvoiceTotals(ShippedFiscalPresets::scales(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::stampOnCorrections());
     }
 
     public function testEveryLayoutPrintsEveryMentionFilledAndTheWatermark(): void

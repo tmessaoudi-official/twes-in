@@ -159,6 +159,38 @@ final class DocumentPreviewTest extends ApiTestCase
         self::assertSame([], $this->json()['chargesLeftOut'], 'an invoice charges what it is given');
     }
 
+    /**
+     * What a credit note does with its invoice's stamp is the company's choice (accountant packet Q2), starting from its
+     * preset's « given back once »: a company keeping it gives it back on no credit note, and a credit note already
+     * issued keeps what it did whatever is chosen afterwards.
+     */
+    public function testACompanyMayKeepTheStampAndAnIssuedCreditNoteKeepsWhatItDid(): void
+    {
+        $this->signedIn([...self::WRITER, 'company.read', 'company.settings']);
+        $this->getJson($this->companyPath().'/settings?chain=parties');
+        self::assertResponseIsSuccessful();
+        $row = array_values(array_filter($this->jsonList(), static fn (array $row): bool => 'credit_note.stamp' === $row['key']))[0] ?? null;
+        self::assertNotNull($row, 'the setting is offered with the parties');
+        self::assertSame(['given_back_once', 'given_back_once', ['given_back_once', 'kept']], [$row['value'], $row['default'], $row['choices']]);
+
+        $line = ['description' => 'Pose', 'quantity' => '2', 'unitId' => $this->unitId('C62'), 'unitPriceNet' => '50', 'taxComponentIds' => [$this->taxId('TVA19')]];
+        $stamped = ['documentTaxComponentIds' => [$this->taxId('TIMBRE')]] + $this->invoiceBody([$line]);
+        $issued = $this->creditNoteOf($stamped);
+        $this->postJson($this->companyPath().'/invoices/'.$issued.'/issue', []);
+        self::assertResponseIsSuccessful();
+        $draft = $this->creditNoteOf($stamped);
+
+        $this->companyChooses($this->company, 'credit_note.stamp', 'kept');
+
+        $this->postJson($this->companyPath().'/invoices/'.$draft.'/preview', $stamped);
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->json()['fixedTaxes'], 'the note completing the invoice keeps the stamp with it');
+        self::assertSame([['code' => 'TIMBRE', 'reason' => 'kept']], $this->json()['chargesLeftOut']);
+        $this->getJson($this->companyPath().'/invoices/'.$issued);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['TIMBRE'], array_column($this->rows($this->json(), 'fixedTaxes'), 'code'), 'issued while the stamp was given back, it still gives it back');
+    }
+
     public function testWhatASaveWouldRefuseIsRefusedWithItsField(): void
     {
         $this->signedIn(self::WRITER);

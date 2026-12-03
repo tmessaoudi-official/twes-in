@@ -207,15 +207,19 @@ closed set, and France has no suspended regime in this preset.
 ## 7. Rounding
 
 EN 16931 BR-CO-17 computes the VAT of each category on the category's taxable amount and rounds the result, not the
-sum of rounded line amounts [9]. The preset rounds half-up to the cent, once per rate group (`per_rate_group`).
-Unvalidated.
+sum of rounded line amounts [9]. The preset rounds half-up to the cent, once per rate group (`per_rate_group`), and
+allows no other point (`rounding.vat_points`): issuing electronic invoices becomes mandatory (§ 9, [7]), and an EN 16931
+invoice whose VAT was summed line by line can break BR-CO-17 (the Factur-X description already reports
+`vat_rounding_differs`). A French company is therefore refused « Ligne par ligne » in « Arrondi de la TVA »
+(`document.vat_rounding_point`), where a Tunisian one may choose it (TN.md § 10). Unvalidated.
 
 ## 7a. A stamp on a credit note
 
 The preset ships no stamp component: no stamp duty on French invoices was found to model. A company may still add a
 fixed charge per document of its own, so the preset states what a credit note does with such a charge: `given_back_once`,
 the credit note completing the invoice gives it back once, as the Tunisian preset does (docs/fiscal/TN.md § 4a). No
-French text was looked for, as no French stamp is modelled; this is the preset's choice. Unvalidated.
+French text was looked for, as no French stamp is modelled; this is the preset's choice, and the starting value of the
+company setting « Timbre de la facture sur un avoir » (`credit_note.stamp`), which may say `kept` instead. Unvalidated.
 
 ## 8. Numbering and languages
 

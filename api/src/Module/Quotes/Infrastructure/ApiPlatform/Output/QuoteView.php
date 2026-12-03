@@ -67,6 +67,7 @@ final readonly class QuoteView
             return [];
         }
         $company = $quotes[0]->getCompany();
+        $this->totals->prepare($company);
         $counts = $this->manage->attachmentCounts($company, $quotes);
         $deposits = $this->invoices->depositsOf($company, array_map(static fn (Quote $quote) => $quote->getId(), $quotes));
         $deliveries = $this->deliveriesOf($quotes);

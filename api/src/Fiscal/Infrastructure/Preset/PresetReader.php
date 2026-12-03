@@ -80,13 +80,19 @@ final readonly class PresetReader
         }
 
         $rounding = $this->node($config, 'rounding', 'rounding');
+        $vatPoint = RoundingPoint::from($this->string($rounding, 'vat_point', 'rounding.vat_point'));
+        $vatPoints = array_map(static fn (string $point): RoundingPoint => RoundingPoint::from($point), $this->strings($rounding, 'vat_points', 'rounding.vat_points'));
+        if (!\in_array($vatPoint, $vatPoints, true)) {
+            $this->refuse('rounding.vat_points', 'must allow the default vat_point, '.$vatPoint->value);
+        }
 
         return new FiscalPreset(
             $country,
             $currency,
             $minorUnit,
             $languages,
-            RoundingPoint::from($this->string($rounding, 'vat_point', 'rounding.vat_point')),
+            $vatPoint,
+            $vatPoints,
             TaxBasis::from($this->string($rounding, 'tax_basis', 'rounding.tax_basis')),
             $this->identifiers($this->node($config, 'identifiers', 'identifiers'), $country),
             $this->components($this->node($config, 'tax_components', 'tax_components'), $minorUnit),

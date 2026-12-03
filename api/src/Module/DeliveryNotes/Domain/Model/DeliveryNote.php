@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Module\DeliveryNotes\Domain\Model;
 
 use App\Files\Domain\Model\StoredFile;
+use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\ValueObject\PrintedNames;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\CustomerSnapshot;
@@ -131,6 +132,10 @@ class DeliveryNote implements CompanyOwned
     #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
     private ?array $sellerSnapshot = null;
 
+    /** Where its VAT was rounded, kept when it was validated; null on a draft and on one validated before documents kept it. */
+    #[ORM\Column(length: 16, nullable: true, enumType: RoundingPoint::class)]
+    private ?RoundingPoint $vatRoundingPoint = null;
+
     /** @var array<string, mixed>|null DeliveryNotePrint::toArray(), written by validation */
     #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
     private ?array $printSettings = null;
@@ -246,7 +251,7 @@ class DeliveryNote implements CompanyOwned
      * @throws DeliveryNoteNotDraft
      * @throws InvalidDeliveryNote
      */
-    public function validate(string $number, \DateTimeImmutable $issueDate, DeliveryNotePrint $print, PrintedNames $names, \DateTimeImmutable $now, ?Receiver $receiver = null, ReceiverRule $rule = ReceiverRule::Optional, ?Uuid $actorId = null): void
+    public function validate(string $number, \DateTimeImmutable $issueDate, DeliveryNotePrint $print, PrintedNames $names, \DateTimeImmutable $now, ?Receiver $receiver = null, ReceiverRule $rule = ReceiverRule::Optional, ?Uuid $actorId = null, ?RoundingPoint $vatRoundingPoint = null): void
     {
         $this->assertDraft('is validated', validating: true);
         $refused = ReceiverRule::Off === $rule ? $rule->refusal($receiver) : null;
@@ -280,6 +285,7 @@ class DeliveryNote implements CompanyOwned
             $this->receive($receiver);
         }
         $this->printedReceiverName = $this->receivedByName;
+        $this->vatRoundingPoint = $vatRoundingPoint;
         $this->status = DeliveryNoteStatus::Validated;
         $this->number = $number;
         $this->issueDate = self::day($issueDate);
@@ -671,5 +677,11 @@ class DeliveryNote implements CompanyOwned
     public function getUpdatedAt(): \DateTimeImmutable
     {
         return $this->updatedAt;
+    }
+
+    /** Where its VAT was rounded when it was validated; null on a draft and on one validated before documents kept it. */
+    public function getVatRoundingPoint(): ?RoundingPoint
+    {
+        return $this->vatRoundingPoint;
     }
 }

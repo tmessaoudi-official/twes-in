@@ -153,12 +153,19 @@ class InvoiceLine implements CompanyOwned
      * @internal issuing writes what the line comes to, never recomputed afterwards
      *
      * @param array{net: string, tax: string, gross: string} $figures
+     * @param self|null                                      $credited the invoice line a credit note's line gives back,
+     *                                                                 whose frozen cost it takes back (credit_note.cost)
      */
-    public function fix(array $figures): void
+    public function fix(array $figures, ?self $credited = null): void
     {
         $this->lineNet = $figures['net'];
         $this->lineTax = $figures['tax'];
         $this->lineGross = $figures['gross'];
+        if (null !== $credited) {
+            $this->unitCost = $credited->getUnitCost();
+
+            return;
+        }
         $product = $this->product;
         $this->unitCost = null !== $product && $product->getUnit()->getId()->equals($this->unit->getId()) ? $product->getDetails()->costPrice : null;
     }

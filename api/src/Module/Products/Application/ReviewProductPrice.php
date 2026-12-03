@@ -68,7 +68,7 @@ final readonly class ReviewProductPrice implements DeclaresAuditActions
             }
             $now = $this->clock->now();
             match ($decision) {
-                PriceReviewDecision::Adjust => $product->adjustPriceToReview($this->scales->of($company->getCurrency()), $now),
+                PriceReviewDecision::Adjust => $product->adjustPriceToReview($this->scales->of($company->getCurrency()), $now, ProductPriceSettings::marginKept($this->settings, $company)),
                 PriceReviewDecision::Keep => $product->closePriceReview($now),
                 PriceReviewDecision::Restore => $product->restoreFollowedPrice($now, 'reopen' === $this->settings->value(new SettingContext($company), ProductPriceSettings::AFTER_RESTORE)),
             };

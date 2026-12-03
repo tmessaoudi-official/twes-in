@@ -122,7 +122,7 @@ final class DeliveryNoteWorkflowTest extends TestCase
             new RepositoryInvoicedLines($this->invoices),
             new AllocateNumber($this->series, $this->transactions, $this->clock),
             $this->transactions,
-            new DeliveryNoteTotals(ShippedFiscalPresets::presets(), ShippedFiscalPresets::scales()),
+            new DeliveryNoteTotals(ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::scales()),
             $this->events,
             $this->audit,
             $this->clock,

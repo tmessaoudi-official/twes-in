@@ -11,6 +11,7 @@ namespace App\Tests\Unit\Module\Products\Domain;
 
 use App\Fiscal\Domain\Model\Unit;
 use App\Module\Products\Domain\Model\Product;
+use App\Module\Products\Domain\ValueObject\MarginKept;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Tenancy\Domain\Model\Company;
@@ -42,6 +43,31 @@ final class ProductPriceReviewTest extends TestCase
         self::assertSame(['35.0', '29.6'], [$review->previousMargin(), $review->margin()]);
         // (18.462 − 12) ÷ 12 and (18.462 − 13) ÷ 13, as percentages of the cost: the markup, for whoever reads that.
         self::assertSame(['53.9', '42.0'], [$review->previousMarkup(), $review->markup()]);
+    }
+
+    /** A company keeping the margin's amount (article.price_follow_keeps) moves the price by what the cost moved. */
+    public function testKeepingTheMarginsAmountMovesThePriceByWhatTheCostMoved(): void
+    {
+        $product = $this->product('18.462', '12');
+        $product->reviseCost('13', $this->now);
+        $product->openPriceReview('12.0000', $this->now);
+        $review = $product->priceReview();
+        self::assertNotNull($review);
+
+        self::assertSame('19.462', $review->suggestedPrice(3, MarginKept::Amount), '18.462 + (13 − 12)');
+        self::assertSame('20.001', $review->suggestedPrice(3, MarginKept::Rate));
+        self::assertSame('19.462', $product->followCostWithPrice(3, $this->now, MarginKept::Amount));
+        self::assertSame('19.4620', $product->getDetails()->unitPriceNet);
+    }
+
+    /** A price never goes below nothing: where keeping the amount would take it there, the rate is kept. */
+    public function testAnAmountThatWouldTakeThePriceBelowNothingKeepsTheRate(): void
+    {
+        $product = $this->product('5', '10');
+        $product->reviseCost('2', $this->now);
+        $product->openPriceReview('10.0000', $this->now);
+
+        self::assertSame('1.000', $product->priceReview()?->suggestedPrice(3, MarginKept::Amount), '5 + (2 − 10) is −3, so 5 ÷ 10 × 2');
     }
 
     public function testACostAboveThePriceIsANegativeMargin(): void

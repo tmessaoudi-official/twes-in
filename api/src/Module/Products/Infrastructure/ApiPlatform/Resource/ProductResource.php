@@ -21,6 +21,7 @@ use App\Module\Products\Application\ProductInput;
 use App\Module\Products\Domain\Exception\InvalidProduct;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\Margin;
+use App\Module\Products\Domain\ValueObject\MarginKept;
 use App\Module\Products\Domain\ValueObject\ProductCheckReason;
 use App\Module\Products\Domain\ValueObject\ProductCheckScope;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
@@ -306,9 +307,10 @@ final class ProductResource
     /**
      * @param ProductCheckScope $scope          what the caller may be told: the cost only with product.cost.read
      * @param int               $priceScale     the decimals of the company's currency, which a suggested price is given at
+     * @param MarginKept        $kept           what a suggested price keeps of the margin (article.price_follow_keeps)
      * @param string|null       $unitPriceGross what one unit sells for taxes included (CustomerPrice), when counted
      */
-    public static function of(Product $product, ProductCheckScope $scope, int $priceScale, ?string $mainPhotoId = null, ?string $unitPriceGross = null): self
+    public static function of(Product $product, ProductCheckScope $scope, int $priceScale, MarginKept $kept, ?string $mainPhotoId = null, ?string $unitPriceGross = null): self
     {
         $withCosts = $scope->seesCosts;
         $details = $product->getDetails();
@@ -329,7 +331,7 @@ final class ProductResource
         $resource->marginPercent = $margin?->percent;
         $resource->markupPercent = $margin?->markup;
         $review = $withCosts ? $product->priceReview() : null;
-        $resource->priceReview = null === $review ? null : ['previousCost' => $review->previousCost, 'cost' => $review->cost, 'price' => $review->price, 'suggestedPrice' => $review->suggestedPrice($priceScale), 'previousMargin' => $review->previousMargin(), 'margin' => $review->margin(), 'previousMarkup' => $review->previousMarkup(), 'markup' => $review->markup()];
+        $resource->priceReview = null === $review ? null : ['previousCost' => $review->previousCost, 'cost' => $review->cost, 'price' => $review->price, 'suggestedPrice' => $review->suggestedPrice($priceScale, $kept), 'previousMargin' => $review->previousMargin(), 'margin' => $review->margin(), 'previousMarkup' => $review->previousMarkup(), 'markup' => $review->markup()];
         $resource->categoryId = $product->getCategory()?->getId()->toRfc4122();
         $resource->substitutionGroup = $details->substitutionGroup;
         $resource->barcodes = ProductBarcodeRow::listOf($product, $withCosts);

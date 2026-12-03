@@ -60,6 +60,8 @@ final class YamlFiscalPresetsTest extends TestCase
         self::assertSame('Africa/Tunis', $tn->timezone);
         self::assertSame(3, $tn->minorUnit);
         self::assertSame(RoundingPoint::PerRateGroup, $tn->vatRoundingPoint);
+        self::assertSame([RoundingPoint::PerRateGroup, RoundingPoint::PerLine], $tn->vatRoundingPoints, 'no Tunisian text says where VAT is rounded');
+        self::assertSame([RoundingPoint::PerRateGroup], $presets->get('FR')->vatRoundingPoints, 'EN 16931 rounds once per category');
         self::assertSame(TaxBasis::Exclusive, $tn->taxBasis);
 
         $fodec = $tn->component('FODEC');
@@ -257,6 +259,10 @@ final class YamlFiscalPresetsTest extends TestCase
         yield 'a unit with more decimals than a quantity holds' => ['units.0.decimals', 4, 'decimals'];
         yield 'a unit code used twice' => ['units.1.code', 'C62', 'C62'];
         yield 'a rounding point that does not exist' => ['rounding.vat_point', 'per_document', 'vat_point'];
+        yield 'an allowed rounding point that does not exist' => ['rounding.vat_points', ['per_rate_group', 'per_document'], 'vat_points'];
+        yield 'no rounding point allowed' => ['rounding.vat_points', [], 'vat_points'];
+        yield 'no list of the rounding points allowed' => ['rounding.vat_points', self::REMOVE, 'vat_points'];
+        yield 'a default rounding point the preset does not allow' => ['rounding.vat_points', ['per_line'], 'vat_points'];
         yield 'a stamp rule on corrections that does not exist' => ['corrections.stamp', 'refunded', 'stamp'];
         yield 'no stamp rule on corrections' => ['corrections', self::REMOVE, 'corrections'];
         yield 'a document language the product does not speak' => ['document_languages', ['de'], 'document_languages'];

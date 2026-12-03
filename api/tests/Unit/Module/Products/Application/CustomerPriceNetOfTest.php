@@ -46,7 +46,7 @@ final class CustomerPriceNetOfTest extends TestCase
     protected function setUp(): void
     {
         $this->taxes = new InMemoryTaxComponents();
-        $this->prices = new CustomerPrice($this->taxes, ShippedFiscalPresets::presets(), ShippedFiscalPresets::scales(), new ExcludedTaxFamilies(ShippedFiscalPresets::presets()));
+        $this->prices = new CustomerPrice($this->taxes, ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::scales(), new ExcludedTaxFamilies(ShippedFiscalPresets::presets()));
     }
 
     public function testTheNetPriceIsTheOneTheWholeSearchFinds(): void

@@ -447,6 +447,44 @@ final class InvoicesTest extends ApiTestCase
         self::assertSame([null], $this->costs($this->jsonList()[0]));
     }
 
+    /**
+     * A credit note's lines take back the product's cost at the note's own issue, as they always have, or, where the
+     * company chose `credit_note.cost` « as credited », the cost the invoice's line froze, so crediting a whole sale
+     * gives back its margin exactly. Margin is all it moves: stock comes back at the sale movement's cost either way.
+     */
+    public function testACreditNoteTakesBackTheCostOfItsIssueOrTheCostItsInvoiceFroze(): void
+    {
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit', 'product.cost.read', 'company.read', 'company.settings']);
+        $this->getJson('/api/companies/'.$this->company->getId()->toRfc4122().'/settings?chain=parties');
+        $row = array_values(array_filter($this->jsonList(), static fn (array $row): bool => 'credit_note.cost' === $row['key']))[0] ?? null;
+        self::assertNotNull($row, 'the choice is offered with the parties');
+        self::assertSame(['at_issue', 'at_issue', ['at_issue', 'as_credited']], [$row['value'], $row['default'], $row['choices']]);
+
+        $sold = [];
+        foreach ([1, 2] as $each) {
+            $this->postJson($this->path(), $this->invoice(['lines' => [['productId' => $this->productId, 'quantity' => '1']]]));
+            $sold[$each] = $this->stringAt($this->json(), 'id');
+            $this->postJson($this->path($sold[$each]).'/issue', null);
+            self::assertSame(['900.5000'], $this->costs($this->json()));
+        }
+        $this->em()->getConnection()->executeStatement('UPDATE product SET cost_price = ? WHERE id = ?', ['1000.0000', $this->productId]);
+
+        self::assertSame(['1000.0000'], $this->costs($this->issuedCreditNoteOf($sold[1])), 'by default, the cost at the credit note\'s issue');
+        $this->companyChooses($this->company, 'credit_note.cost', 'as_credited');
+        self::assertSame(['900.5000'], $this->costs($this->issuedCreditNoteOf($sold[2])), 'as credited, the cost its invoice froze');
+    }
+
+    /** @return array<string, mixed> the credit note of the whole invoice, issued */
+    private function issuedCreditNoteOf(string $invoice): array
+    {
+        $this->postJson($this->path($invoice).'/credit-notes', ['creditNoteReason' => 'Retour']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->path($this->stringAt($this->json(), 'id')).'/issue', null);
+        self::assertResponseIsSuccessful();
+
+        return $this->json();
+    }
+
     public function testALineNamesALotOnlyForAProductTrackedByOne(): void
     {
         // docs/SPEC.md § 7, 2026-09-24 12:40 row 5.
@@ -1649,7 +1687,10 @@ final class InvoicesTest extends ApiTestCase
         // the notes handing over the issued invoices' goods, once a page whatever its rows: whether the delivery notes
         // module is on, then the notes themselves (their sums only when a note delivers any). One more for whether the
         // company offers a draft's cancel only once its delete is refused (document.drafts_offer_cancel), once a page.
-        self::assertLessThanOrEqual(18, $statements[6]);
+        // Two more for the company's fiscal choices its drafts are totalled under, where their VAT is rounded
+        // (document.vat_rounding_point) and what a credit note does with its invoice's stamp (credit_note.stamp),
+        // each read once a page.
+        self::assertLessThanOrEqual(20, $statements[6]);
     }
 
     /**

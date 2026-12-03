@@ -172,11 +172,13 @@ function valueAt(row: SettingRow, level: SettingLevel): unknown {
  * every field after it into the other column. The watermark's spread follows its strength and copies, a pair, and
  * leaves the logo's width and height side by side; whether a customer deactivated since its draft is still issued,
  * which main contact a merge of customers keeps, whether a credit note starts with its goods back in stock, which of
- * two price lists of one kind wins, whether an order prints for whoever may not read costs, how screens name a
- * merged vendor, when a draft offers to be abandoned, what deleting a category others are filed under does, whether
- * admins give the admin role, how long a delete stays undoable, how a report's file is headed, what putting back a
- * followed price leaves of its review, which « À vérifier » reasons a product leaves out and whether a photo keeps
- * what its camera wrote, are declared last and close their section on a row each.
+ * two price lists of one kind wins, whether an order prints for whoever may not read costs, how screens name a merged
+ * vendor, when a draft offers to be abandoned, what deleting a category others are filed under does, whether admins
+ * give the admin role, how long a delete stays undoable, how a report's file is headed, what putting back a followed
+ * price leaves of its review, what a price following its cost keeps of its margin, which « À vérifier » reasons a
+ * product leaves out, whether a photo keeps what its camera wrote, where a document's VAT is rounded, what a credit
+ * note does with its invoice's stamp and which cost it takes back, are declared last and close their section on a row
+ * each.
  */
 const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'document.watermark_spread',
@@ -193,8 +195,12 @@ const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'records.undoable_for',
   'reports.export_headers',
   'article.after_price_restore',
+  'article.price_follow_keeps',
   'article.check_left_out',
   'article.photo_strip_metadata',
+  'document.vat_rounding_point',
+  'credit_note.stamp',
+  'credit_note.cost',
 ]);
 
 /**

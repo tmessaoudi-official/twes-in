@@ -103,7 +103,7 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
             }
             $printing = QuotePrinting::today($this->settings, $quote);
             $units = array_map(static fn (QuoteLine $line): Unit => $line->getUnit(), $quote->getLines());
-            $quote->send($allocated->number, $allocated->issueDate, QuotePrinting::validityDays($this->settings, $quote), $printing, $this->names->now($company, $printing->language, $units), $this->clock->now());
+            $quote->send($allocated->number, $allocated->issueDate, QuotePrinting::validityDays($this->settings, $quote), $printing, $this->names->now($company, $printing->language, $units), $this->clock->now(), $this->totals->pointOf($quote));
             $this->quotes->save($quote);
             $this->record($company, $quote, self::SENT, ['number' => $allocated->number], $actorUserId);
 

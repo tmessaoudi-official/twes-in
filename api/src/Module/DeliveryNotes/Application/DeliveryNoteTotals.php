@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace App\Module\DeliveryNotes\Application;
 
 use App\Fiscal\Application\CurrencyScales;
-use App\Fiscal\Application\Preset\FiscalPresets;
+use App\Fiscal\Application\Rounding\VatRoundingPoints;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Calculation\DocumentCalculator;
 use App\Fiscal\Domain\Calculation\DocumentInput;
@@ -18,6 +18,7 @@ use App\Fiscal\Domain\Calculation\DocumentTotals;
 use App\Fiscal\Domain\Calculation\InvalidDocument;
 use App\Fiscal\Domain\Calculation\LineInput;
 use App\Fiscal\Domain\Calculation\Rate;
+use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\Calculation\TaxInput;
 use App\Fiscal\Domain\Calculation\UnsupportedTaxCombination;
@@ -25,6 +26,8 @@ use App\Module\DeliveryNotes\Domain\Exception\InvalidDeliveryNote;
 use App\Module\DeliveryNotes\Domain\Model\DeliveryNote;
 use App\Module\DeliveryNotes\Domain\Model\DeliveryNoteLine;
 use App\Module\DeliveryNotes\Domain\Model\DeliveryNoteLineTax;
+use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteStatus;
+use App\Tenancy\Domain\Model\Company;
 
 /**
  * What a delivery note's lines come to, worked out by the calculator every document shares: prices net of tax, the
@@ -33,7 +36,7 @@ use App\Module\DeliveryNotes\Domain\Model\DeliveryNoteLineTax;
  */
 final readonly class DeliveryNoteTotals
 {
-    public function __construct(private FiscalPresets $presets, private CurrencyScales $scales)
+    public function __construct(private VatRoundingPoints $points, private CurrencyScales $scales)
     {
     }
 
@@ -71,7 +74,7 @@ final readonly class DeliveryNoteTotals
             $this->scales->of($company->getCurrency()),
             false,
             TaxBasis::Exclusive,
-            $this->presets->get($company->getFiscalPreset())->vatRoundingPoint,
+            $this->pointOf($note),
             $lines,
         ));
     }
@@ -82,5 +85,17 @@ final readonly class DeliveryNoteTotals
         $left = Decimal::of($line->getQuantity())->sub(Decimal::of($taken[$line->getId()->toRfc4122()] ?? '0'));
 
         return Decimal::format($left->compare(0) > 0 ? $left : Decimal::zero(), 3);
+    }
+
+    /** Where the note's VAT is rounded: where it was when validated, else, for a draft, the company's choice today. */
+    /** Reads once what each of a company's drafts on a page will ask, so a page costs the same whatever its rows. */
+    public function prepare(Company $company): void
+    {
+        $this->points->ofCompany($company);
+    }
+
+    public function pointOf(DeliveryNote $note): RoundingPoint
+    {
+        return $this->points->ofDocument($note->getCompany(), $note->getVatRoundingPoint(), DeliveryNoteStatus::Draft === $note->getStatus());
     }
 }

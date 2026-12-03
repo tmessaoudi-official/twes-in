@@ -13,6 +13,7 @@ use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Model\Unit;
 use App\Module\Products\Domain\Exception\InvalidProduct;
 use App\Module\Products\Domain\ValueObject\BarcodeLine;
+use App\Module\Products\Domain\ValueObject\MarginKept;
 use App\Module\Products\Domain\ValueObject\PriceReview;
 use App\Module\Products\Domain\ValueObject\ProductCheckReason;
 use App\Module\Products\Domain\ValueObject\ProductCheckScope;
@@ -497,14 +498,15 @@ class Product implements CompanyOwned
     }
 
     /**
-     * Sets the price that keeps the margin the product had, rounded to `$scale`, and closes the review.
+     * Sets the price that keeps the margin the product had, its rate or its amount as `$kept` says, rounded to `$scale`,
+     * and closes the review.
      *
      * @return string the price set, at `$scale`
      */
-    public function adjustPriceToReview(int $scale, \DateTimeImmutable $now): string
+    public function adjustPriceToReview(int $scale, \DateTimeImmutable $now, MarginKept $kept = MarginKept::Rate): string
     {
         $review = $this->priceReview() ?? throw new \LogicException('No price waits for a review on this product.');
-        $price = $review->suggestedPrice($scale);
+        $price = $review->suggestedPrice($scale, $kept);
         $this->apply($this->getDetails()->withUnitPriceNet($price));
         $this->priceReviewCost = null;
         $this->updatedAt = $now;
@@ -517,11 +519,11 @@ class Product implements CompanyOwned
      *
      * @return string the price set, at `$scale`
      */
-    public function followCostWithPrice(int $scale, \DateTimeImmutable $now): string
+    public function followCostWithPrice(int $scale, \DateTimeImmutable $now, MarginKept $kept = MarginKept::Rate): string
     {
         $before = $this->unitPriceNet;
         $cost = $this->priceReviewCost;
-        $price = $this->adjustPriceToReview($scale, $now);
+        $price = $this->adjustPriceToReview($scale, $now, $kept);
         $this->priceFollowedFrom = Decimal::format(Decimal::of($before), 4);
         $this->priceFollowedCost = $cost;
 

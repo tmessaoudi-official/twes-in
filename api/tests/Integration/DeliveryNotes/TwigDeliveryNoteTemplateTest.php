@@ -68,7 +68,7 @@ final class TwigDeliveryNoteTemplateTest extends KernelTestCase
             new DeliveryNoteLineDetails(null, 'Portable <14">', '2', $piece, '1250', [$levy]),
         ], $now);
         $this->note->validate('BL-2026-00001', new \DateTimeImmutable('2026-09-15'), new DeliveryNotePrint('fr', true, true, new PrintSettings('', 'auto', 'auto')), KeptNames::of($this->note), $now);
-        $this->totals = new DeliveryNoteTotals(ShippedFiscalPresets::presets(), ShippedFiscalPresets::scales());
+        $this->totals = new DeliveryNoteTotals(ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::scales());
     }
 
     public function testAValidatedNotePrintsWhatItNamesWithItsFiguresAndItsCustomersMentionInFrench(): void

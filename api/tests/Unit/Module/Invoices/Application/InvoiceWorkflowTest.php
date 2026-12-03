@@ -25,6 +25,7 @@ use App\Module\Invoices\Application\Chain\SealInvoiceChains;
 use App\Module\Invoices\Application\Credit\CreditAccountsHeld;
 use App\Module\Invoices\Application\Credit\CreditAlerts;
 use App\Module\Invoices\Application\Credit\TellCreditWatchers;
+use App\Module\Invoices\Application\CreditNoteSettings;
 use App\Module\Invoices\Application\DeliveryNoteRoom;
 use App\Module\Invoices\Application\InvoiceNotFound;
 use App\Module\Invoices\Application\InvoiceTotals;
@@ -133,7 +134,7 @@ final class InvoiceWorkflowTest extends TestCase
         $this->audit = new InMemoryAuditTrail($this->transactions);
         $this->events = new RecordingDomainEvents($this->transactions);
         $settings = new InMemorySettings();
-        $catalog = new SettingCatalog([new BusinessDefaultSettings(\App\Tests\Support\ShippedLanguages::catalogue()), new PresentationSettings(\App\Tests\Support\ShippedLanguages::catalogue()), new InvoiceReceiverSettings()]);
+        $catalog = new SettingCatalog([new BusinessDefaultSettings(\App\Tests\Support\ShippedLanguages::catalogue()), new PresentationSettings(\App\Tests\Support\ShippedLanguages::catalogue()), new InvoiceReceiverSettings(), new CreditNoteSettings()]);
         $resolve = new ResolveSettings($catalog, $settings);
         $this->read = new ReadSetting($resolve);
         $this->change = new ChangeSettings($catalog, $settings, $resolve, new InMemoryAuditTrail($settingTransactions = new FakeTransactions()), $this->clock, $settingTransactions, new RecordingDomainEvents(), new \App\Shared\Application\Phones\TypedPhones(new \App\Shared\Infrastructure\Intl\LibPhoneNumbers(new \Symfony\Component\Translation\IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new \App\Tests\Support\RecordingLiveChanges());
@@ -142,14 +143,14 @@ final class InvoiceWorkflowTest extends TestCase
             $this->invoices,
             $numbers,
             $this->transactions,
-            new InvoiceTotals(ShippedFiscalPresets::presets(), ShippedFiscalPresets::scales()),
+            new InvoiceTotals(ShippedFiscalPresets::scales(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::stampOnCorrections()),
             new InvoiceMentions(ShippedFiscalPresets::presets(), new ExcludedTaxFamilies(ShippedFiscalPresets::presets()), ShippedMentionWording::wording(), new ReadSetting($resolve)),
             new ReadSetting($resolve),
             $this->events,
             $this->audit,
             $this->clock,
             new InMemoryCustomerCredits(),
-            ShippedDepositDeductions::of($this->invoices, new InvoiceTotals(ShippedFiscalPresets::presets(), ShippedFiscalPresets::scales())),
+            ShippedDepositDeductions::of($this->invoices, new InvoiceTotals(ShippedFiscalPresets::scales(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::stampOnCorrections())),
             new PartyIdentity(ShippedFiscalPresets::presets()),
             ShippedFiscalPresets::presets(),
             $this->quotes = new InMemoryDepositQuotes(),
@@ -489,7 +490,7 @@ final class InvoiceWorkflowTest extends TestCase
             new InvoiceLineDetails(null, 'Pièce', '1', $line->getUnit(), '2000', null, array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes())),
         ], array_map(static fn (InvoiceTax $tax): TaxComponent => $tax->getTaxComponent(), $credit->getDocumentTaxes()), $this->clock->now());
 
-        self::assertSame([], new InvoiceTotals(ShippedFiscalPresets::presets(), ShippedFiscalPresets::scales())->of($credit)->withholdings);
+        self::assertSame([], new InvoiceTotals(ShippedFiscalPresets::scales(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::stampOnCorrections())->of($credit)->withholdings);
     }
 
     /**
@@ -500,7 +501,7 @@ final class InvoiceWorkflowTest extends TestCase
     {
         $invoice = $this->workflow->issue($this->company, $this->withholdingDraft(['100'])->getId(), null);
         $credit = Invoice::creditNoteFor($invoice, 'Retour', $this->clock->now());
-        self::assertSame([], new InvoiceTotals(ShippedFiscalPresets::presets(), ShippedFiscalPresets::scales())->chargesLeftOut($credit), 'the whole invoice gives its stamp back');
+        self::assertSame([], new InvoiceTotals(ShippedFiscalPresets::scales(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::stampOnCorrections())->chargesLeftOut($credit), 'the whole invoice gives its stamp back');
 
         $presets = sys_get_temp_dir().'/fiscal-kept-'.bin2hex(random_bytes(4));
         mkdir($presets);
@@ -509,7 +510,7 @@ final class InvoiceWorkflowTest extends TestCase
                 $yaml = (string) file_get_contents($file);
                 file_put_contents($presets.'/'.basename($file), 'TN.yaml' === basename($file) ? str_replace('stamp: given_back_once', 'stamp: kept', $yaml) : $yaml);
             }
-            $kept = new InvoiceTotals(new YamlFiscalPresets($presets, \App\Tests\Support\ShippedLanguages::catalogue()), ShippedFiscalPresets::scales());
+            $kept = new InvoiceTotals(ShippedFiscalPresets::scales(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::stampOnCorrections(new YamlFiscalPresets($presets, \App\Tests\Support\ShippedLanguages::catalogue())));
             self::assertSame([], $kept->of($credit)->fixedCharges);
             self::assertSame(['TIMBRE' => ChargeLeftOut::Kept], $kept->chargesLeftOut($credit));
         } finally {

@@ -105,8 +105,11 @@ art. 119-I 7°, which makes the duty due at issue. Art. 74, which makes duties �
 d'un événement postérieur » restituable, sits in the registration part of the same code [21]; whether it reaches a stamp
 paid on an invoice later credited was not found. Nothing is built on either.
 
-**What twes-in does, until an accountant reads this section.** The preset says `corrections.stamp: given_back_once`: a
-credit note gives the invoice's stamp back once at most, all of it on the credit note completing the invoice (the one
+**What twes-in does, until an accountant reads this section.** The preset says `corrections.stamp: given_back_once`,
+the starting value of the company setting « Timbre de la facture sur un avoir » (`credit_note.stamp`), which a company
+may set to `kept` after asking its accountant (Q2); a change reaches only the credit notes drafted afterwards, since an
+issued one keeps the figures it was issued with. Under `given_back_once`, a credit note gives the invoice's stamp back
+once at most, all of it on the credit note completing the invoice (the one
 crediting at least what the invoice's lines came to, less what its credit notes already issued credited), and none on a
 partial one, whose editor says under the charges that the completing credit note gives it back (the preview names
 why a chosen stamp is left out, so a note of an invoice that charged none promises nothing). That keeps the full
@@ -217,8 +220,11 @@ wording (no text prescribes one), and which turnover keeps a retailer in the reg
 ## 10. Rounding
 
 No official rounding rule was found. The preset uses half-up to the millime and rounds each tax once per rate group
-(`per_rate_group`), the order EN 16931 BR-CO-17 prescribes for a VAT category [14]. A company may choose `per_line`
-once the settings engine carries the choice (G3b). Unvalidated.
+(`per_rate_group`), the order EN 16931 BR-CO-17 prescribes for a VAT category [14]. Since no Tunisian text decides
+it, the preset allows both points (`rounding.vat_points`) and a company may choose `per_line` in its settings (« Arrondi
+de la TVA », `document.vat_rounding_point`); the preset's point is where it starts. An invoice, a quote and a delivery
+note keep the point they were issued, sent or validated under, and a credit note rounds as its invoice did, so a change
+moves only what is drafted afterwards. FODEC follows the same point (§ 3). Unvalidated (accountant packet Q16).
 
 ## 11. Numbering and languages
 

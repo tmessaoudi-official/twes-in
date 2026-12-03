@@ -22,6 +22,7 @@ final readonly class FiscalPreset
 {
     /**
      * @param list<string>                   $documentLanguages
+     * @param list<RoundingPoint>            $vatRoundingPoints  the points a company there may choose, its default among them
      * @param list<PresetIdentifier>         $identifiers
      * @param list<PresetTaxComponent>       $taxComponents
      * @param list<PresetRegime>             $customerTaxRegimes
@@ -42,6 +43,7 @@ final readonly class FiscalPreset
         public int $minorUnit,
         public array $documentLanguages,
         public RoundingPoint $vatRoundingPoint,
+        public array $vatRoundingPoints,
         public TaxBasis $taxBasis,
         public array $identifiers,
         public array $taxComponents,

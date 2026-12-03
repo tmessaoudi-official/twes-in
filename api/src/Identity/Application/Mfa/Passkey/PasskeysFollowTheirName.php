@@ -13,6 +13,7 @@ use App\Identity\Application\Security\SecurityChange;
 use App\Identity\Application\Security\SecurityNotices;
 use App\Identity\Domain\Repository\PasskeyRepository;
 use App\Settings\Application\Rules\GovernsSetting;
+use App\Settings\Application\SettingContext;
 use App\Shared\Domain\ValueObject\Refusal;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -41,7 +42,7 @@ final readonly class PasskeysFollowTheirName implements GovernsSetting
         return PasskeyHostSettings::ON_TAILNET_NAME;
     }
 
-    public function refusal(mixed $value): ?Refusal
+    public function refusal(mixed $value, SettingContext $context): ?Refusal
     {
         if (true === $value && '' === $this->tailnet) {
             return self::noTailnetName();

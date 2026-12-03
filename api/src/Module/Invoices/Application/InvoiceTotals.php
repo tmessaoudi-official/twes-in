@@ -9,8 +9,9 @@ declare(strict_types=1);
 
 namespace App\Module\Invoices\Application;
 
+use App\Fiscal\Application\Corrections\StampOnCorrections;
 use App\Fiscal\Application\CurrencyScales;
-use App\Fiscal\Application\Preset\FiscalPresets;
+use App\Fiscal\Application\Rounding\VatRoundingPoints;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Calculation\DocumentCalculator;
 use App\Fiscal\Domain\Calculation\DocumentInput;
@@ -18,6 +19,7 @@ use App\Fiscal\Domain\Calculation\DocumentTotals;
 use App\Fiscal\Domain\Calculation\InvalidDocument;
 use App\Fiscal\Domain\Calculation\LineInput;
 use App\Fiscal\Domain\Calculation\Rate;
+use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\Calculation\TaxInput;
 use App\Fiscal\Domain\Calculation\UnsupportedTaxCombination;
@@ -29,7 +31,9 @@ use App\Module\Invoices\Domain\Model\Invoice;
 use App\Module\Invoices\Domain\Model\InvoiceLine;
 use App\Module\Invoices\Domain\Model\InvoiceLineTax;
 use App\Module\Invoices\Domain\ValueObject\InvoiceFigures;
+use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
+use App\Tenancy\Domain\Model\Company;
 use BcMath\Number;
 use Symfony\Component\Uid\Uuid;
 
@@ -42,7 +46,7 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class InvoiceTotals
 {
-    public function __construct(private FiscalPresets $presets, private CurrencyScales $scales)
+    public function __construct(private CurrencyScales $scales, private VatRoundingPoints $points, private StampOnCorrections $stamps)
     {
     }
 
@@ -321,14 +325,14 @@ final readonly class InvoiceTotals
     }
 
     /**
-     * What a credit note gives back of the stamp its invoice charged, by code: per the company's fiscal preset, once,
-     * all of it from the credit note completing the invoice (docs/fiscal/TN.md § 4a), or never.
+     * What a credit note gives back of the stamp its invoice charged, by code: per its rule (`stampRuleOf`), once, all
+     * of it from the credit note completing the invoice (docs/fiscal/TN.md § 4a), or never.
      *
      * @return array<string, string>
      */
     private function stampsGivenBack(Invoice $corrected, Invoice $correction, bool $completes): array
     {
-        if (!$completes || StampOnCorrection::GivenBackOnce !== $this->presets->get($corrected->getCompany()->getFiscalPreset())->stampOnCorrection) {
+        if (!$completes || StampOnCorrection::GivenBackOnce !== $this->stampRuleOf($correction)) {
             return [];
         }
 
@@ -349,7 +353,7 @@ final readonly class InvoiceTotals
         }
         $siblings = self::issuedSiblings($corrected, $invoice);
         $completes = self::completes($corrected, $siblings, $this->calculate($invoice, null)->subtotalNet);
-        $kept = StampOnCorrection::Kept === $this->presets->get($corrected->getCompany()->getFiscalPreset())->stampOnCorrection;
+        $kept = StampOnCorrection::Kept === $this->stampRuleOf($invoice);
         $left = self::stampsLeft($corrected, $siblings);
         $out = [];
         foreach ($invoice->getDocumentTaxes() as $tax) {
@@ -438,7 +442,7 @@ final readonly class InvoiceTotals
             $this->scales->of($company->getCurrency()),
             InvoiceType::CreditNote === $invoice->getType(),
             TaxBasis::Exclusive,
-            $this->presets->get($company->getFiscalPreset())->vatRoundingPoint,
+            $this->pointOf($invoice),
             $lines,
             $documentDiscount,
             $documentTaxes,
@@ -502,5 +506,35 @@ final readonly class InvoiceTotals
         }
 
         return $left;
+    }
+
+    /** Reads once what each of a company's drafts on a page will ask, so a page costs the same whatever its rows. */
+    public function prepare(Company $company): void
+    {
+        $this->points->ofCompany($company);
+        $this->stamps->ofCompany($company);
+    }
+
+    /**
+     * Where the document's VAT is rounded: where it was when issued; for a credit note, where its invoice's was, so it
+     * gives back what that invoice charged; for a draft invoice, the company's choice today.
+     */
+    public function pointOf(Invoice $invoice): RoundingPoint
+    {
+        $corrected = $invoice->getCorrectedInvoice();
+        if (null !== $corrected) {
+            return $invoice->getVatRoundingPoint() ?? $this->points->ofDocument($corrected->getCompany(), $corrected->getVatRoundingPoint(), false);
+        }
+
+        return $this->points->ofDocument($invoice->getCompany(), $invoice->getVatRoundingPoint(), InvoiceStatus::Draft === $invoice->getStatus());
+    }
+
+    /**
+     * What a credit note does with its invoice's stamp: the company's choice. Only a draft is worked out again; an issued
+     * credit note reads the figures it was issued with, so changing the choice never moves one.
+     */
+    public function stampRuleOf(Invoice $creditNote): StampOnCorrection
+    {
+        return $this->stamps->ofCompany($creditNote->getCompany());
     }
 }

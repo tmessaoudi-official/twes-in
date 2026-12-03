@@ -458,8 +458,10 @@ final class ProductsTest extends ApiTestCase
         // the read of whether the person ended this session (the connected devices screen), made on every signed-in request;
         // plus one: the page's main photos, read for all its rows at once; plus one: whether the company keeps stock, which
         // decides whether « à compter » may be said on the page's rows; plus one: which « À vérifier » reasons the company
-        // leaves out (article.check_left_out), once a page.
-        self::assertLessThanOrEqual(16, $statements[6]);
+        // leaves out (article.check_left_out), once a page; plus one: where the company rounds VAT, which a row's price with
+        // taxes is counted under (document.vat_rounding_point), once a page; plus one: what a suggested price keeps of the
+        // margin (article.price_follow_keeps), once a page.
+        self::assertLessThanOrEqual(18, $statements[6]);
     }
 
     public function testARevisionIsAuditedWithTheNamesOfTheFieldsItChanged(): void

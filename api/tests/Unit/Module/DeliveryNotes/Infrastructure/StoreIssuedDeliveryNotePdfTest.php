@@ -66,7 +66,7 @@ final class StoreIssuedDeliveryNotePdfTest extends TestCase
         $renderer = new FakePdfRenderer();
         $print = new PrintDeliveryNote(
             $notes,
-            new DeliveryNoteTotals(ShippedFiscalPresets::presets(), ShippedFiscalPresets::scales()),
+            new DeliveryNoteTotals(ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::scales()),
             new RecordingDeliveryNoteTemplate(),
             $renderer,
             new Files(new InMemoryFileStorage(), $records, $clock),
