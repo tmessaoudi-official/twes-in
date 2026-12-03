@@ -12,6 +12,7 @@ namespace App\Tests\Unit\Module\Inventory\Infrastructure;
 use App\Fiscal\Domain\Model\Unit;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\ValueObject\Email;
+use App\Module\Inventory\Application\IssuedInvoices;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Application\Location\ManageStockLocations;
 use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
@@ -77,6 +78,8 @@ final class MoveStockOnInvoicesTest extends TestCase
     private Product $fitting;
     private Product $oldLaptop;
     private Unit $piece;
+    /** @var list<InvoiceIssued> the credit notes the invoices' port answers for any invoice */
+    private array $creditNotes = [];
 
     public function testAnInvoiceTakesWhatItSoldOutOfTheEstablishmentsStockOnceNamingItself(): void
     {
@@ -173,6 +176,29 @@ final class MoveStockOnInvoicesTest extends TestCase
         self::assertTrue($invoiceId->equals($back->getReversesSourceId()));
         self::assertSame([], $this->notifications->published);
         self::assertSame([], $this->effects->said, 'what moved as it should is the document\'s own outcome');
+    }
+
+    public function testACreditNoteHandledBeforeItsInvoicesSaleReturnsItsGoodsOnceTheSaleIsMovedAndIsNotSaidAgain(): void
+    {
+        $invoiceId = Uuid::v7();
+        [$listener] = $this->listener(new FakeTransactions());
+        $note = $this->issued([], type: InvoiceType::CreditNote, corrects: $invoiceId, returned: [new InvoicedQuantity($this->laptop->getId(), '2.000', $this->piece->getId())]);
+        $listener($note);
+        self::assertCount(0, $this->movements->movements, 'no sale yet to bring the goods back against');
+        self::assertSame([TellStockKeepers::CREDIT_LINES_NOT_RETURNED], array_map(static fn ($n) => $n->type, $this->notifications->published));
+        $this->notifications->published = [];
+        $this->creditNotes = [$note];
+
+        $sale = $this->issued([new InvoicedQuantity($this->laptop->getId(), '5.000', $this->piece->getId())], $invoiceId);
+        $listener($sale);
+        $listener($sale);
+
+        self::assertSame(
+            [[StockMovementKind::Out, '-5.000', StockMovement::SOURCE_INVOICE, null], [StockMovementKind::In, '2.000', StockMovement::SOURCE_CREDIT_NOTE, $invoiceId->toRfc4122()]],
+            array_map(static fn (StockMovement $movement): array => [$movement->getKind(), $movement->getQuantity(), $movement->getSourceType(), $movement->getReversesSourceId()?->toRfc4122()], $this->movements->movements),
+            'the sale, then its credit note\'s return counted against the invoice it corrects, each once',
+        );
+        self::assertNotContains(TellStockKeepers::CREDIT_LINES_NOT_RETURNED, array_map(static fn ($n) => $n->type, $this->notifications->published), 'what the return could not do was said when it ran');
     }
 
     /**
@@ -298,7 +324,26 @@ final class MoveStockOnInvoicesTest extends TestCase
             }
         };
 
-        return [new MoveStockOnInvoices($move, new TellStockKeepers($memberships, $this->notifications, $this->effects), $logger, $notes, $this->recorded()), $logger];
+        // The credit notes correcting an invoice are the invoices' to say; InventoryTest runs it through the real one.
+        $creditNotes = fn (): array => $this->creditNotes;
+        $invoices = new class($creditNotes) implements IssuedInvoices {
+            /** @param \Closure(): list<InvoiceIssued> $creditNotes */
+            public function __construct(private \Closure $creditNotes)
+            {
+            }
+
+            public function issued(Uuid $companyId, Uuid $invoiceId): ?InvoiceIssued
+            {
+                return null;
+            }
+
+            public function creditNotesOf(Uuid $companyId, Uuid $invoiceId): array
+            {
+                return ($this->creditNotes)();
+            }
+        };
+
+        return [new MoveStockOnInvoices($move, new TellStockKeepers($memberships, $this->notifications, $this->effects), $logger, $notes, $this->recorded(), $invoices), $logger];
     }
 
     /**

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Module\Inventory\Infrastructure\Invoices;
 
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveredQuantity;
+use App\Module\Inventory\Application\IssuedInvoices;
 use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
 use App\Module\Inventory\Application\Replay\StockMoveFailures;
 use App\Module\Inventory\Application\SourceDeliveryNotes;
@@ -28,12 +29,14 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
  * the people who keep the company's stock and to whoever issued it; only a failure that could not be recorded throws, so
  * the worker sends the message again rather than lose the only trace a person could act on. A credit note takes nothing out, and an invoice takes nothing a delivery note
  * already handed over. Where « Sortie sans stock enregistré » refuses or asks, the sale was taken out inside the issue,
- * under the stock's locks (SaleStock::takeOut): this move finds it and takes nothing more.
+ * under the stock's locks (SaleStock::takeOut): this move finds it and takes nothing more. Nothing orders the worker's
+ * messages, so a credit note's return can run before its invoice's sale was moved, find no sale and bring nothing back:
+ * the sale, once moved, runs again the return of every credit note correcting it.
  */
 #[AsEventListener(event: InvoiceIssued::class)]
 final readonly class MoveStockOnInvoices
 {
-    public function __construct(private MoveStockForDeliveryNotes $move, private TellStockKeepers $tell, private LoggerInterface $logger, private SourceDeliveryNotes $notes, private StockMoveFailures $failures)
+    public function __construct(private MoveStockForDeliveryNotes $move, private TellStockKeepers $tell, private LoggerInterface $logger, private SourceDeliveryNotes $notes, private StockMoveFailures $failures, private IssuedInvoices $invoices)
     {
     }
 
@@ -66,9 +69,14 @@ final readonly class MoveStockOnInvoices
         if ([] !== $reasons) {
             $this->told(fn () => $this->tell->invoiceLeftLinesOut($event->companyId, $event->invoiceId, $event->number, $event->actorId));
         }
+        // A return already made finds its goods back and brings nothing twice; what one could not return was said when
+        // it ran, and is not said again here.
+        foreach ($this->invoices->creditNotesOf($event->companyId, $event->invoiceId) as $credit) {
+            $this->returned($credit, sayLeftOut: false);
+        }
     }
 
-    private function returned(InvoiceIssued $event): void
+    private function returned(InvoiceIssued $event, bool $sayLeftOut = true): void
     {
         if (null === $event->correctsInvoiceId || [] === $event->returnedLines) {
             return;
@@ -86,7 +94,7 @@ final readonly class MoveStockOnInvoices
         foreach ($reasons as $reason) {
             $this->logger->warning('Credit note {number} was issued, but {reason}.', ['number' => $event->number, 'reason' => $reason]);
         }
-        if ([] !== $reasons) {
+        if ([] !== $reasons && $sayLeftOut) {
             $this->told(fn () => $this->tell->creditLinesNotReturned($event->companyId, $event->invoiceId, $event->number, $event->actorId));
         }
     }

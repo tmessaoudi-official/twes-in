@@ -11,6 +11,7 @@ namespace App\Module\Invoices\Infrastructure\Inventory;
 
 use App\Module\Inventory\Application\IssuedInvoices;
 use App\Module\Invoices\Domain\Event\InvoiceIssued;
+use App\Module\Invoices\Domain\Model\Invoice;
 use App\Module\Invoices\Domain\Repository\InvoiceRepository;
 use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use Symfony\Component\Uid\Uuid;
@@ -30,5 +31,16 @@ final readonly class RepositoryIssuedInvoices implements IssuedInvoices
         }
 
         return $invoice->issuedEvent();
+    }
+
+    public function creditNotesOf(Uuid $companyId, Uuid $invoiceId): array
+    {
+        $invoice = $this->invoices->ofIdInCompany($invoiceId, $companyId);
+        if (null === $invoice) {
+            return [];
+        }
+        $issued = array_filter($invoice->getCorrections(), static fn (Invoice $credit): bool => !\in_array($credit->getStatus(), [InvoiceStatus::Draft, InvoiceStatus::Cancelled], true));
+
+        return array_values(array_map(static fn (Invoice $credit): InvoiceIssued => $credit->issuedEvent(), $issued));
     }
 }

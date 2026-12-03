@@ -18,9 +18,11 @@ use App\Module\DeliveryNotes\Domain\Event\DeliveryNoteCancelled;
 use App\Module\DeliveryNotes\Domain\Event\DeliveryNoteValidated;
 use App\Module\DeliveryNotes\Domain\Repository\DeliveryNoteRepository;
 use App\Module\Inventory\Application\CancelledDeliveryNotes;
+use App\Module\Inventory\Application\IssuedInvoices;
 use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
 use App\Module\Inventory\Domain\Model\StockLocation;
 use App\Module\Inventory\Domain\Model\StockMovement;
+use App\Module\Inventory\Infrastructure\Invoices\MoveStockOnInvoices;
 use App\Module\Invoices\Domain\Event\InvoiceIssued;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\Model\ProductCategory;
@@ -628,6 +630,42 @@ final class InventoryTest extends ApiTestCase
         // issue-shortcut: the database must change under a note this unit of work holds, which a cancel through the API cannot do
         $this->em()->getConnection()->executeStatement("UPDATE delivery_note SET status = 'cancelled' WHERE id = ?", [$other]);
         self::assertTrue(static::getContainer()->get(CancelledDeliveryNotes::class)->isCancelled($held->getId(), $this->company()->getId()), 'read from the database, not from the note this unit of work holds');
+    }
+
+    public function testACreditNotesReturnHandledBeforeItsInvoicesSaleComesBackOnceTheSaleIsMoved(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->laptopId, 'locationId' => $this->defaultLocationId(), 'quantity' => '10']);
+        $customerId = $this->customer();
+        // The invoice's sale not moved yet when its credit note's return runs: a worker holding the sale back, or its
+        // move failed and waits for its replay.
+        $this->em()->persist(ModuleState::of($this->company(), 'inventory', false, self::heldNow()));
+        $this->em()->flush();
+        $invoice = $this->issuedInvoice($customerId, [['productId' => $this->laptopId, 'quantity' => '3']]);
+        $state = $this->em()->getRepository(ModuleState::class)->findOneBy(['company' => $this->company(), 'key' => 'inventory']);
+        self::assertNotNull($state);
+        $this->em()->remove($state);
+        $this->em()->flush();
+        $this->postJson($this->path('invoices', $invoice).'/credit-notes', ['creditNoteReason' => 'Retour']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $credit = $this->stringAt($this->json(), 'id');
+        $this->sendJson('PUT', $this->path('invoices', $credit), ['version' => $this->storedVersion('invoice', $credit), 'customerId' => $customerId, 'establishmentId' => null, 'supplyDate' => null, 'paymentTermsDays' => null, 'customerReference' => null, 'notesPrinted' => null, 'notesInternal' => null, 'discountAmount' => null, 'documentTaxComponentIds' => null, 'lines' => [['productId' => $this->laptopId, 'quantity' => '2', 'returned' => true]]]);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->path('invoices', $credit).'/issue', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertSame(['10.000'], array_column($this->levels(), 'quantity'), 'the return found no sale to bring back');
+
+        $issued = static::getContainer()->get(IssuedInvoices::class)->issued($this->company()->getId(), Uuid::fromString($invoice));
+        self::assertNotNull($issued);
+        static::getContainer()->get(MoveStockOnInvoices::class)($issued);
+
+        self::assertSame(['9.000'], array_column($this->levels(), 'quantity'), 'three out, then the two its credit note returned come back');
+        self::assertSame(
+            [['quantity' => '2.000', 'reverses_source_id' => $invoice]],
+            $this->em()->getConnection()->fetchAllAssociative("SELECT quantity, reverses_source_id FROM stock_movement WHERE source_type = 'credit_note' AND source_id = ?", [$credit]),
+        );
+        static::getContainer()->get(MoveStockOnInvoices::class)($issued);
+        self::assertSame(['9.000'], array_column($this->levels(), 'quantity'), 'the sale moved again brings nothing back twice');
     }
 
     public function testADirectInvoiceTakesItsGoodsOutWhenIssuedAndOneBuiltFromANoteTakesNothingMore(): void

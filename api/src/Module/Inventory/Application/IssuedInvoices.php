@@ -20,4 +20,12 @@ interface IssuedInvoices
 {
     /** Null for a document of another company, or one never issued, which moves no stock. */
     public function issued(Uuid $companyId, Uuid $invoiceId): ?InvoiceIssued;
+
+    /**
+     * What each issued credit note correcting this invoice said when it was issued, so a sale moved after them can bring
+     * back what their returns found no sale for. Empty for an invoice of another company.
+     *
+     * @return list<InvoiceIssued>
+     */
+    public function creditNotesOf(Uuid $companyId, Uuid $invoiceId): array;
 }
