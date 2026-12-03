@@ -567,6 +567,28 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         ), 'one return per place, at 2 × 700 and 3 × 887.5 over 5, the second given what the first left');
     }
 
+    public function testACreditNoteHandledBeforeItsInvoicesOwnSaleReturnsTheRestWhenRunAgainAfterIt(): void
+    {
+        $depot = $this->manage->defaultOf($this->depot)->getId();
+        $this->keep->receive($this->company, $this->laptop->getId(), $depot, '10', null, null, '700');
+        $note = Uuid::v7();
+        $this->move->validated($note, $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '1.000', $this->piece)]);
+        $invoice = Uuid::v7();
+        $creditNote = Uuid::v7();
+        $lines = [$this->line($this->laptop, '3.000', $this->piece)];
+        $sold = \count($this->movements->movements);
+
+        $early = $this->move->returned($creditNote, $invoice, $this->company->getId(), $lines, [$note]);
+        $this->move->invoiced($invoice, $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '2.000', $this->piece)]);
+        $late = $this->move->returned($creditNote, $invoice, $this->company->getId(), $lines, [$note]);
+        $again = $this->move->returned($creditNote, $invoice, $this->company->getId(), $lines, [$note]);
+
+        self::assertCount(1, $early, 'what the note alone could not give back is said');
+        self::assertSame([[], []], [$late, $again]);
+        $returned = array_filter(\array_slice($this->movements->movements, $sold), static fn (StockMovement $movement): bool => StockMovement::SOURCE_CREDIT_NOTE === $movement->getSourceType());
+        self::assertSame(['1.000', '2.000'], array_values(array_map(static fn (StockMovement $movement): string => $movement->getQuantity(), $returned)), 'first what the note took out, then what the invoice took out itself once it was sold, nothing twice');
+    }
+
     public function testWithoutItsDeliveryNotesAnInvoiceThatSoldNothingItselfReturnsNothing(): void
     {
         $note = Uuid::v7();

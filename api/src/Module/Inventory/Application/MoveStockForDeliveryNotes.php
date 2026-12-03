@@ -415,7 +415,8 @@ final readonly class MoveStockForDeliveryNotes
     /**
      * What a credit note returns of an invoice's sale goes back to the lots and the location the sale took it from,
      * worth what it left at, once per credit note, and never more than the sale took out less what earlier credit notes
-     * of the same invoice already brought back. An invoice built from delivery notes sold what those notes took out, so
+     * of the same invoice already brought back. Run again, a credit note brings back only what it has not yet: handled
+     * while only its delivery notes' share had left, it brings back the invoice's own once that sale is moved. An invoice built from delivery notes sold what those notes took out, so
      * their movements count as its sale (docs/SPEC.md § 7, audit 2026-10-06 E-5). Like a cancelled note's return, it does
      * not ask whether the module or the product's tracking are still on: the sale is the proof that stock was kept.
      *
@@ -426,7 +427,7 @@ final readonly class MoveStockForDeliveryNotes
      */
     public function returned(Uuid $creditNoteId, Uuid $invoiceId, Uuid $companyId, array $lines, array $deliveryNoteIds = []): array
     {
-        if ([] === $lines || [] !== $this->movements->ofSource(StockMovement::SOURCE_CREDIT_NOTE, $creditNoteId, $companyId)) {
+        if ([] === $lines) {
             return [];
         }
         $sources = [$this->movements->ofSource(StockMovement::SOURCE_INVOICE, $invoiceId, $companyId)];
@@ -458,9 +459,14 @@ final readonly class MoveStockForDeliveryNotes
         if ([] === $asked) {
             return $skipped;
         }
+        $lined = $asked;
+        $asked = self::stillToReturn($lined, $this->movements->ofSource(StockMovement::SOURCE_CREDIT_NOTE, $creditNoteId, $companyId));
+        if ([] === $asked) {
+            return [];
+        }
         $now = $this->clock->now();
 
-        return $this->transactions->run(function () use ($asked, $sales, $creditNoteId, $invoiceId, $companyId, $now, $skipped): array {
+        return $this->transactions->run(function () use ($lined, $asked, $sales, $creditNoteId, $invoiceId, $companyId, $now, $skipped): array {
             // Locked as a sale is, so two credit notes of one invoice cannot both be told the same goods are left to return.
             $locks = [];
             foreach ($sales as $sale) {
@@ -474,7 +480,9 @@ final readonly class MoveStockForDeliveryNotes
             foreach ($locks as [$productId, $locationId]) {
                 $this->movements->lockStockOf($productId, $locationId);
             }
-            if ([] !== $this->movements->ofSource(StockMovement::SOURCE_CREDIT_NOTE, $creditNoteId, $companyId)) {
+            // Read again under the locks: another run of this credit note may have brought some back meanwhile.
+            $asked = self::stillToReturn($lined, $this->movements->ofSource(StockMovement::SOURCE_CREDIT_NOTE, $creditNoteId, $companyId));
+            if ([] === $asked) {
                 return [];
             }
 
@@ -526,6 +534,50 @@ final readonly class MoveStockForDeliveryNotes
 
             return $skipped;
         });
+    }
+
+    /**
+     * What a credit note's lines still ask for once what it already brought back is counted, per product and lot: a line
+     * naming its lot is met by that lot's returns first, a line naming none by whatever the product's returns leave.
+     *
+     * @param array<string, array{Product, Number, ?string}> $asked
+     * @param list<StockMovement>                            $given this credit note's returns so far
+     *
+     * @return array<string, array{Product, Number, ?string}>
+     */
+    private static function stillToReturn(array $asked, array $given): array
+    {
+        $back = [];
+        foreach ($given as $movement) {
+            $product = $movement->getProduct()->standingFor()->getId()->toRfc4122();
+            $lot = 'lot:'.mb_strtolower((string) $movement->getLot()?->getCode());
+            $back[$product][$lot] = ($back[$product][$lot] ?? new Number(0))->add($movement->getQuantity());
+        }
+        $want = [];
+        foreach ([true, false] as $naming) {
+            foreach ($asked as $key => [$product, $quantity, $lot]) {
+                if ($naming !== (null !== $lot)) {
+                    continue;
+                }
+                $id = $product->getId()->toRfc4122();
+                $still = $quantity;
+                foreach (null === $lot ? array_keys($back[$id] ?? []) : ['lot:'.mb_strtolower($lot)] as $bucket) {
+                    $had = $back[$id][$bucket] ?? new Number(0);
+                    $take = 1 === $had->compare($still) ? $still : $had;
+                    $back[$id][$bucket] = $had->sub($take);
+                    $still = $still->sub($take);
+                }
+                $want[$key] = $still;
+            }
+        }
+        $left = [];
+        foreach ($asked as $key => [$product, , $lot]) {
+            if (1 === $want[$key]->compare(0)) {
+                $left[$key] = [$product, $want[$key], $lot];
+            }
+        }
+
+        return $left;
     }
 
     /**

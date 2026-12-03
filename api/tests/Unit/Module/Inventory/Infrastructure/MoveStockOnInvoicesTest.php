@@ -178,6 +178,24 @@ final class MoveStockOnInvoicesTest extends TestCase
         self::assertSame([], $this->effects->said, 'what moved as it should is the document\'s own outcome');
     }
 
+    public function testASaleHandledAgainAfterItsMoveStillBringsBackACreditNoteTheFirstRunDidNotSee(): void
+    {
+        $invoiceId = Uuid::v7();
+        [$listener] = $this->listener(new FakeTransactions());
+        $note = $this->issued([], type: InvoiceType::CreditNote, corrects: $invoiceId, returned: [new InvoicedQuantity($this->laptop->getId(), '2.000', $this->piece->getId())]);
+        $listener($note);
+        $sale = $this->issued([new InvoicedQuantity($this->laptop->getId(), '5.000', $this->piece->getId())], $invoiceId);
+        $listener($sale);
+        $this->creditNotes = [$note];
+        $listener($sale);
+
+        self::assertSame(
+            [[StockMovementKind::Out, '-5.000'], [StockMovementKind::In, '2.000']],
+            array_map(static fn (StockMovement $movement): array => [$movement->getKind(), $movement->getQuantity()], $this->movements->movements),
+            'a sale handled again once its move was made, a worker stopped before its returns ran, still runs them',
+        );
+    }
+
     public function testACreditNoteHandledBeforeItsInvoicesSaleReturnsItsGoodsOnceTheSaleIsMovedAndIsNotSaidAgain(): void
     {
         $invoiceId = Uuid::v7();
