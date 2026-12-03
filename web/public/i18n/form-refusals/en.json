@@ -162,6 +162,7 @@
       "note_no_longer_draft": "Delivery note “{{reference}}” is no longer a draft: only a draft is changed.",
       "note_validated_already": "Delivery note “{{reference}}” is no longer a draft: it was validated, or cancelled, already.",
       "receiver_named_as_drafted": "A draft’s receiver is named as it is saved, and a cancelled note delivers nothing.",
+      "contacts_not_writable": "Adding this name to the customer’s contacts takes the right “Create and edit customers”: untick the box, or ask someone who has it.",
       "note_on_draft_invoice": "Delivery note “{{reference}}” is on a draft invoice: cancel that draft first.",
       "note_of_issued_invoice": "Delivery note “{{reference}}” hands over the goods of an issued invoice, which billed them already: it is never invoiced again.",
       "nothing_left_to_invoice": "Nothing is left to invoice on these delivery notes.",

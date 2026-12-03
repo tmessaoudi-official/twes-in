@@ -161,7 +161,7 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
             if (null !== $refused) {
                 throw new InvalidDeliveryNote('receivedBy', $refused->message, $refused->reason, $refused->params);
             }
-            if ($note->correctReceiver($receiver, $this->clock->now())) {
+            if ($note->correctReceiver($receiver, $this->clock->now(), $actorUserId)) {
                 $this->notes->save($note);
                 $this->record($company, $note, self::RECEIVER_CORRECTED, ['fields' => ['receivedBy']], $actorUserId);
             }

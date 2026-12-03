@@ -366,7 +366,7 @@ final class DeliveryNoteTest extends TestCase
             'invoice a draft' => [static fn () => $draft->markInvoiced(Uuid::v7(), $later), 'note_draft_not_invoiceable', []],
             'deliver an abandoned draft' => [static fn () => $abandoned->deliver($later, $later, ReceiverRule::Optional), 'note_draft_cancelled', []],
             'invoice an abandoned draft' => [static fn () => $abandoned->markInvoiced(Uuid::v7(), $later), 'note_draft_cancelled', []],
-            'name the receiver of a draft' => [static fn () => $draft->correctReceiver(Receiver::named('Ahmed Ben Salah'), $later), 'receiver_named_as_drafted', []],
+            'name the receiver of a draft' => [static fn () => $draft->correctReceiver(Receiver::named('Ahmed Ben Salah'), $later, null), 'receiver_named_as_drafted', []],
         ] as $case => [$attempt, $reason, $params]) {
             try {
                 $attempt();
@@ -462,13 +462,18 @@ final class DeliveryNoteTest extends TestCase
 
         $later = $this->now->modify('+1 hour');
         $full = Receiver::named('Ahmed Ben Salah');
-        self::assertTrue($required->correctReceiver($full, $later));
+        $clerk = Uuid::v7();
+        self::assertTrue($required->correctReceiver($full, $later, $clerk));
         self::assertEquals([$full, $later], [$required->getHeader()->receivedBy, $required->getUpdatedAt()]);
-        self::assertFalse($required->correctReceiver(Receiver::named('Ahmed Ben Salah'), $later), 'the same name changes nothing');
-        self::assertTrue($required->correctReceiver(null, $later), 'a receiver recorded by mistake is taken away');
+        self::assertFalse($required->correctReceiver(Receiver::named('Ahmed Ben Salah'), $later, null), 'the same name changes nothing');
+        self::assertTrue($required->correctReceiver(null, $later, null), 'a receiver recorded by mistake is taken away');
         self::assertNull($required->getHeader()->receivedBy);
+        self::assertSame([
+            ['previous' => 'Ahmed', 'previousContactId' => null, 'correctedAt' => $later->format(\DATE_ATOM), 'correctedBy' => $clerk->toRfc4122()],
+            ['previous' => 'Ahmed Ben Salah', 'previousContactId' => null, 'correctedAt' => $later->format(\DATE_ATOM), 'correctedBy' => null],
+        ], $required->getReceiverCorrections(), 'every name a correction replaced is kept, with when and by whom; one changing nothing adds none');
         $this->expectException(DeliveryNoteTransitionRefused::class);
-        $draft->correctReceiver($full, $later);
+        $draft->correctReceiver($full, $later, null);
     }
 
     public function testTheIssuedPrintNamesWhoReceivedAsTheNoteWasValidatedWhateverIsCorrectedSince(): void
@@ -479,7 +484,7 @@ final class DeliveryNoteTest extends TestCase
 
         $chosen = $this->validated($this->customer, new DeliveryNoteHeader(receivedBy: $ahmed));
         self::assertSame('Ahmed Ben Salah', $chosen->getPrintedReceiverName());
-        $chosen->correctReceiver(Receiver::named('Sami'), $this->now);
+        $chosen->correctReceiver(Receiver::named('Sami'), $this->now, null);
         $chosen->deliver($this->now, $this->now, ReceiverRule::Optional, Receiver::named('Mounir'));
         self::assertSame(['Mounir', 'Ahmed Ben Salah'], [$chosen->getHeader()->receivedBy?->name, $chosen->getPrintedReceiverName()]);
 

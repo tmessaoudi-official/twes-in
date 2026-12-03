@@ -532,6 +532,14 @@ final class QuotesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'an answer refused for its day');
         self::assertSame(1, $this->rows('SELECT count(*) FROM contact WHERE customer_id = \''.$this->customer->getId()->toRfc4122().'\''), 'a refused answer adds nobody to the contacts');
         $this->postJson($this->path($refused).'/refuse', ['receivedBy' => ['name' => ' Sami Trabelsi ', 'addToContacts' => true]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'adding to the contacts writes the customer, which this clerk may not');
+        self::assertSame('contacts_not_writable', $this->refusalOf('receivedBy')[0]);
+        self::assertSame(1, $this->rows('SELECT count(*) FROM contact WHERE customer_id = \''.$this->customer->getId()->toRfc4122().'\''), 'nobody added');
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $this->createUser('counter@twes.local', 'password-1234', $company, [...self::WRITER, 'customer.write'], 'counter');
+        $this->login('counter@twes.local', 'password-1234');
+        $this->postJson($this->path($refused).'/refuse', ['receivedBy' => ['name' => ' Sami Trabelsi ', 'addToContacts' => true]]);
         self::assertResponseIsSuccessful();
         $receivedBy = $this->json()['receivedBy'];
         self::assertIsArray($receivedBy);
@@ -544,6 +552,7 @@ final class QuotesTest extends ApiTestCase
         $this->postJson($this->path($refused).'/receiver', $correct);
         self::assertResponseIsSuccessful();
         self::assertSame(['name' => 'Sami Trabelsy', 'contactId' => null], $this->json()['receivedBy']);
+        self::assertSame('["Sami Trabelsi"]', $this->em()->getConnection()->fetchOne("SELECT jsonb_path_query_array(receiver_corrections, '$[*].previous')::text FROM quote WHERE id = ?", [$refused]), 'beside the journal, every name a correction replaced is kept on the quote');
         $this->postJson($this->path($refused).'/receiver', $correct);
         self::assertResponseIsSuccessful();
         $corrections = $this->em()->getConnection()->fetchFirstColumn("SELECT changes::text FROM audit_log WHERE action = 'quote.receiver_corrected'");

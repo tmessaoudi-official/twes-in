@@ -14,7 +14,8 @@ use App\Shared\Domain\ValueObject\Receiver;
 
 /**
  * Who received a document, as a person chose it: one of the customer's contacts, or a name typed, which may be added to
- * the customer's contacts as it is recorded. A contact chosen wins over a name typed beside it.
+ * the customer's contacts as it is recorded. A contact chosen wins over a name typed beside it. Adding is writing the
+ * customer, which the caller says whether the person may do: nobody may unless it says so.
  */
 final readonly class ReceiverChoice
 {
@@ -22,6 +23,7 @@ final readonly class ReceiverChoice
         public ?string $contactId = null,
         public ?string $name = null,
         public bool $addToContacts = false,
+        public bool $mayAddContacts = false,
     ) {
     }
 

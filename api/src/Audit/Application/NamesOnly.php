@@ -27,15 +27,28 @@ final class NamesOnly
      *
      * @return list<string>
      */
-    public static function found(array $changes, string $under = ''): array
+    public static function found(array $changes): array
+    {
+        return array_map(static fn (array $keys): string => implode('.', $keys), self::heldAt($changes));
+    }
+
+    /**
+     * The keys leading to every such key in the changes, each list a path, as a JSON path reads it.
+     *
+     * @param array<array-key, mixed> $changes
+     * @param list<string>            $under
+     *
+     * @return list<list<string>>
+     */
+    public static function heldAt(array $changes, array $under = []): array
     {
         $found = [];
         foreach ($changes as $key => $value) {
-            $path = '' === $under ? (string) $key : $under.'.'.$key;
+            $path = [...$under, (string) $key];
             if (\is_string($key) && \in_array($key, self::HELD_BY_THE_RECORD, true)) {
                 $found[] = $path;
             } elseif (\is_array($value)) {
-                array_push($found, ...self::found($value, $path));
+                array_push($found, ...self::heldAt($value, $path));
             }
         }
 

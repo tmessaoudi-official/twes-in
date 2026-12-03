@@ -365,10 +365,10 @@ final class ManageInvoicesTest extends TestCase
         $this->manage->revise($this->company, $invoice->getId(), $this->input($customer, $lines, receivedBy: new ReceiverChoice($ahmed->toRfc4122(), 'Ahmed Ben Salah')), null);
         self::assertSame('Ahmed Ben Salah', $invoice->getHeader()->receivedBy?->name, 'sent back as read, the name the draft copied is kept');
 
-        $this->manage->preview($this->company, $this->input($customer, $lines, receivedBy: new ReceiverChoice(name: 'Sami', addToContacts: true)), $invoice->getId());
+        $this->manage->preview($this->company, $this->input($customer, $lines, receivedBy: new ReceiverChoice(name: 'Sami', addToContacts: true, mayAddContacts: true)), $invoice->getId());
         self::assertSame([], $this->contacts->added, 'a preview writes no contact');
 
-        $this->manage->revise($this->company, $invoice->getId(), $this->input($customer, $lines, receivedBy: new ReceiverChoice(name: ' Sami ', addToContacts: true)), null);
+        $this->manage->revise($this->company, $invoice->getId(), $this->input($customer, $lines, receivedBy: new ReceiverChoice(name: ' Sami ', addToContacts: true, mayAddContacts: true)), null);
         self::assertSame(['Sami', [[$customer->getId()->toRfc4122(), 'Sami']]], [$invoice->getHeader()->receivedBy->name, $this->contacts->added]);
         $last = array_last($this->audit->entries);
         self::assertNotNull($last);
@@ -385,7 +385,7 @@ final class ManageInvoicesTest extends TestCase
         $this->manage->create($this->company, $this->input($customer, $lines), null);
 
         $this->change->change($atCustomer, InvoiceReceiverSettings::RECEIVER, SettingLevel::Customer, 'off', null);
-        $this->assertRefusedFor('receiver_off', fn () => $this->manage->create($this->company, $this->input($customer, $lines, receivedBy: new ReceiverChoice(name: 'Sami', addToContacts: true)), null), 'the customer\'s invoices name nobody');
+        $this->assertRefusedFor('receiver_off', fn () => $this->manage->create($this->company, $this->input($customer, $lines, receivedBy: new ReceiverChoice(name: 'Sami', addToContacts: true, mayAddContacts: true)), null), 'the customer\'s invoices name nobody');
         $this->assertRefusedFor('receiver_off', fn () => $this->manage->preview($this->company, $this->input($customer, $lines, receivedBy: new ReceiverChoice(name: 'Sami')), null), 'nor does a preview');
         $this->assertRefusedFor('unknown_choice', fn () => $this->manage->create($this->company, $this->input($customer, $lines, receivedBy: new ReceiverChoice(Uuid::v7()->toRfc4122())), null), 'a contact of no customer');
         self::assertCount(1, $this->contacts->added, 'nobody added by a refusal');

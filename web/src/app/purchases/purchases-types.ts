@@ -102,6 +102,8 @@ export interface Receipt {
   supplierReference: string | null;
   /** Who of the shop received the goods, as the receipt copied them; null while nobody is named. */
   receivedBy: Receiver | null;
+  /** A member received them whose account was deleted since: the name is forgotten, said as the journal says it. */
+  receivedByDeletedAccount: boolean;
   lines: ReceiptLine[];
 }
 

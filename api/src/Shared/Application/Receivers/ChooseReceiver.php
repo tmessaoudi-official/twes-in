@@ -17,8 +17,9 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * Who received a document, from what a person chose: a contact of the document's customer, its name copied as it is
- * now, or a name typed, added to the customer's contacts when asked, in the caller's transaction, so a document refused
- * afterwards takes the new contact back with it. Each document's module says a refusal in its own words for the field.
+ * now, or a name typed, added to the customer's contacts when asked by someone who may change customers, in the caller's
+ * transaction, so a document refused afterwards takes the new contact back with it. Each document's module says a
+ * refusal in its own words for the field.
  */
 final readonly class ChooseReceiver
 {
@@ -48,6 +49,9 @@ final readonly class ChooseReceiver
         }
         if (!$choice?->addToContacts) {
             return Receiver::named($typed);
+        }
+        if (!$choice->mayAddContacts) {
+            return new Refusal('contacts_not_writable', 'Adding to the customer\'s contacts takes the right to change customers: untick it, or ask someone who has that right.');
         }
         $added = $this->contacts->add($company, $customerId, Receiver::named($typed)->name, $actorUserId);
 

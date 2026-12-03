@@ -188,6 +188,21 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
         return $order instanceof PurchaseOrder ? $order : null;
     }
 
+    public function namingMember(Uuid $memberId): array
+    {
+        $rows = $this->entityManager->getConnection()->fetchAllAssociative(
+            <<<'SQL'
+                SELECT DISTINCT r.purchase_order_id::text AS id, r.company_id::text AS company_id FROM goods_receipt r
+                WHERE (r.received_by_member_id = :member AND r.received_by_name IS NOT NULL)
+                   OR jsonb_path_exists(r.receiver_corrections, '$[*] ? (@.previousContactId == $member && @.previous != null)', jsonb_build_object('member', CAST(:member AS text)))
+                ORDER BY 1
+                SQL,
+            ['member' => $memberId->toRfc4122()],
+        );
+
+        return array_map(static fn (array $row): array => ['id' => Uuid::fromString(Rows::text($row['id'])), 'companyId' => Uuid::fromString(Rows::text($row['company_id']))], $rows);
+    }
+
     public function numberTaken(Uuid $companyId, string $number): bool
     {
         return null !== $this->entityManager->getRepository(PurchaseOrder::class)->findOneBy(['company' => $companyId, 'number' => $number]);

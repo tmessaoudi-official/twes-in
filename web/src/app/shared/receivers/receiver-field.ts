@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -8,6 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
 import { lengthSaidOf } from '../form/length-said';
+import { Session } from '../session/session';
 import { type ReceiverContact, type ReceiverForm } from './receiver';
 import { typedText } from '../form/typed-text';
 
@@ -18,9 +19,10 @@ function sameName(name: string): string {
 
 /**
  * « Reçu par »: one of the customer's contacts (or, for goods received from a vendor, the company's members), offered
- * as the person types, or any name typed, which a tick adds to the customer's contacts as the document is recorded;
- * left empty, nobody. A contact picked is copied by name; typing
- * over its name makes it a name typed. A refusal the API answers is set on the name as `refused`.
+ * as the person types, or any name typed, which a tick adds to the customer's contacts as the document is recorded,
+ * offered only to someone who may change customers, as the API refuses it to anyone else; left empty, nobody. A
+ * contact picked is copied by name; typing over its name makes it a name typed. A refusal the API answers is set on
+ * the name as `refused`.
  */
 @Component({
   selector: 'app-receiver-field',
@@ -97,6 +99,7 @@ export class ReceiverField {
   /** Whether a name typed may be added to the list it was not in; a company's members are never added this way. */
   readonly offersAdding = input(true);
   protected readonly lengthSaidOf = lengthSaidOf;
+  private readonly session = inject(Session);
 
   /** The contacts whose name holds what is typed, whatever its case; all of them before anything is. */
   protected offered(): readonly ReceiverContact[] {
@@ -107,14 +110,16 @@ export class ReceiverField {
   }
 
   /**
-   * A name typed that is not a contact, which the person may add to the customer's contacts. One typed in full that
-   * already is one, case and spaces aside, is not offered: added, the customer would hold the person twice.
+   * A name typed that is not a contact, which the person may add to the customer's contacts if they may change
+   * customers. One typed in full that already is one, case and spaces aside, is not offered: added, the customer
+   * would hold the person twice.
    */
   protected addable(): boolean {
     const { name, contactId } = this.form().controls;
     const typed = sameName(name.value);
     return (
       this.offersAdding() &&
+      this.session.hasPermission('customer.write') &&
       contactId.value === null &&
       typed !== '' &&
       !this.contacts().some((contact) => sameName(contact.name) === typed)

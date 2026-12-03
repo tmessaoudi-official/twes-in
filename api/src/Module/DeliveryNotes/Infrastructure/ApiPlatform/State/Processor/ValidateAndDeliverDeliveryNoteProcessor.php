@@ -11,6 +11,7 @@ namespace App\Module\DeliveryNotes\Infrastructure\ApiPlatform\State\Processor;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use App\Module\Customers\Infrastructure\ApiPlatform\Security\CustomerPermission;
 use App\Module\DeliveryNotes\Application\DeliveryNoteNotFound;
 use App\Module\DeliveryNotes\Application\DeliveryNoteNumberTaken;
 use App\Module\DeliveryNotes\Application\DeliveryNoteWorkflow;
@@ -51,7 +52,7 @@ final readonly class ValidateAndDeliverDeliveryNoteProcessor implements Processo
         }
 
         try {
-            $note = $this->workflow->validateAndDeliver($company, CompanyPath::identifier($uriVariables, 'deliveryNoteId'), $this->guard->account()->getId(), $data instanceof DeliveryNoteResource ? $data->receiverChoice() : null, $this->consents->of($company, $context));
+            $note = $this->workflow->validateAndDeliver($company, CompanyPath::identifier($uriVariables, 'deliveryNoteId'), $this->guard->account()->getId(), $data instanceof DeliveryNoteResource ? $data->receiverChoice($this->guard->may($company, CustomerPermission::WRITE)) : null, $this->consents->of($company, $context));
         } catch (DeliveryNoteNotFound $absent) {
             throw new NotFoundHttpException('No such delivery note.', $absent);
         } catch (DeliveryNoteNotDraft|DeliveryNoteTransitionRefused $conflict) {

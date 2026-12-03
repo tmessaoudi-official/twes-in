@@ -31,7 +31,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class FiscalGuardTest extends ApiTestCase
 {
     /** The columns of an issued invoice the application still writes, every other one being guarded. */
-    private const array FREE = ['status', 'amount_paid', 'amount_due', 'amount_credited', 'updated_at', 'version', 'received_by_name', 'received_by_contact_id', 'notes_internal'];
+    private const array FREE = ['status', 'amount_paid', 'amount_due', 'amount_credited', 'updated_at', 'version', 'received_by_name', 'received_by_contact_id', 'receiver_corrections', 'notes_internal'];
     /** Written once, from nothing to a value: the stored PDF and the seal. */
     private const array SEALED_ONCE = ['pdf_file_id', 'chain_position', 'chain_previous', 'chain_hash', 'chain_version'];
 
@@ -111,6 +111,8 @@ final class FiscalGuardTest extends ApiTestCase
         foreach ([
             "UPDATE invoice SET amount_paid = '50.000', amount_due = amount_due - 50, status = 'partially_paid', version = version + 1 WHERE id = :id", // issue-shortcut: a settlement the guard must let through
             "UPDATE invoice SET received_by_name = 'Sami', notes_internal = 'livré au dépôt' WHERE id = :id",
+            // Who received put right keeps the name it replaced beside it.
+            "UPDATE invoice SET receiver_corrections = '[{\"previous\": \"Sammi\"}]' WHERE id = :id",
             "UPDATE invoice SET amount_credited = '10.000', amount_due = amount_due - 10, status = 'partially_paid' WHERE id = :id", // issue-shortcut: a settlement the guard must let through
             "UPDATE invoice SET amount_paid = total_gross - withholding_amount, amount_due = 0, status = 'paid' WHERE id = :id", // issue-shortcut: a settlement the guard must let through
         ] as $statement) {

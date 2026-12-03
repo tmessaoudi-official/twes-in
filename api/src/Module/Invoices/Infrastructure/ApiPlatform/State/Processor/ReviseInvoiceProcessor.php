@@ -11,6 +11,7 @@ namespace App\Module\Invoices\Infrastructure\ApiPlatform\State\Processor;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use App\Module\Customers\Infrastructure\ApiPlatform\Security\CustomerPermission;
 use App\Module\Invoices\Application\InvoiceNotFound;
 use App\Module\Invoices\Application\ManageInvoices;
 use App\Module\Invoices\Domain\Exception\InvalidInvoice;
@@ -37,7 +38,7 @@ final readonly class ReviseInvoiceProcessor implements ProcessorInterface
         $this->creditNotes->check($company, CompanyPath::identifier($uriVariables, 'invoiceId'));
 
         try {
-            $invoice = $this->manage->revise($company, CompanyPath::identifier($uriVariables, 'invoiceId'), $data->input(), $this->guard->account()->getId(), $data->version);
+            $invoice = $this->manage->revise($company, CompanyPath::identifier($uriVariables, 'invoiceId'), $data->input($this->guard->may($company, CustomerPermission::WRITE)), $this->guard->account()->getId(), $data->version);
         } catch (InvoiceNotFound $absent) {
             throw new NotFoundHttpException('No such invoice.', $absent);
         } catch (InvoiceNotDraft $fixed) {

@@ -13,6 +13,7 @@ import { formatDay } from '../shared/i18n/format';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { NOBODY } from '../shared/receivers/receiver';
 import { DeliverDialog, type DeliverDialogData } from './deliver-dialog';
+import { Session } from '../shared/session/session';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -54,6 +55,14 @@ describe('DeliverDialog', () => {
           loader: provideTranslateLoader(() => new StaticLoader()),
         }),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        {
+          provide: Session,
+          useValue: {
+            me: () => null,
+            hasPermission: (permission: string) => permission === 'customer.write',
+            hasModule: () => true,
+          },
+        },
         {
           provide: MAT_DIALOG_DATA,
           useValue: { zone: 'Africa/Tunis', deliver: delivered, receiver, dropped },

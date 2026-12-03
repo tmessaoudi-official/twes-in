@@ -11,6 +11,7 @@ namespace App\Module\Invoices\Infrastructure\ApiPlatform\State\Processor;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use App\Module\Customers\Infrastructure\ApiPlatform\Security\CustomerPermission;
 use App\Module\Invoices\Application\ManageInvoices;
 use App\Module\Invoices\Domain\Exception\InvalidInvoice;
 use App\Module\Invoices\Infrastructure\ApiPlatform\Output\InvoiceView;
@@ -32,7 +33,7 @@ final readonly class CreateInvoiceProcessor implements ProcessorInterface
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), InvoicePermission::WRITE);
 
         try {
-            $invoice = $this->manage->create($company, $data->input(), $this->guard->account()->getId());
+            $invoice = $this->manage->create($company, $data->input($this->guard->may($company, CustomerPermission::WRITE)), $this->guard->account()->getId());
         } catch (InvalidInvoice $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }

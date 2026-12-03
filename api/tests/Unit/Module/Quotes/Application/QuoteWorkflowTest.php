@@ -120,7 +120,7 @@ final class QuoteWorkflowTest extends TestCase
         self::assertEquals(Receiver::named('Sami Trabelsi'), $refused->getReceivedBy(), 'a name typed, trimmed, names no contact');
         self::assertSame([], $this->contacts->added, 'nothing is added to the contacts unless asked');
 
-        $added = $this->workflow->accept($this->company, $this->sent()->getId(), null, $this->actor, new ReceiverChoice(name: 'Leila Mansour', addToContacts: true));
+        $added = $this->workflow->accept($this->company, $this->sent()->getId(), null, $this->actor, new ReceiverChoice(name: 'Leila Mansour', addToContacts: true, mayAddContacts: true));
         self::assertSame([[$this->customer->getId()->toRfc4122(), 'Leila Mansour']], $this->contacts->added);
         self::assertNotNull($added->getReceivedBy()?->contactId, 'the contact added is the one named');
 
@@ -170,6 +170,7 @@ final class QuoteWorkflowTest extends TestCase
 
         $this->workflow->correctReceiver($this->company, $quote->getId(), new ReceiverChoice(name: 'Sami Trabelsi'), $this->actor);
         self::assertEquals(Receiver::named('Sami Trabelsi'), $quote->getReceivedBy());
+        self::assertSame([['Sami Trabelsy', $this->actor->toRfc4122()]], array_map(static fn (array $was): array => [$was['previous'], $was['correctedBy']], $quote->getReceiverCorrections()), 'the name replaced is kept with whoever replaced it');
         $this->workflow->correctReceiver($this->company, $quote->getId(), new ReceiverChoice(name: 'Sami Trabelsi'), $this->actor);
         $corrections = array_values(array_filter($this->audit->entries, static fn ($entry): bool => QuoteWorkflow::RECEIVER_CORRECTED === $entry->action));
         self::assertCount(1, $corrections, 'sent again unchanged, nothing is recorded');

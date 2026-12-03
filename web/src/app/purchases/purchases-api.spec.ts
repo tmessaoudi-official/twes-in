@@ -48,6 +48,7 @@ const answered = {
       id: 'r1',
       receivedOn: '2026-10-12',
       supplierReference: 'BL 77',
+      receivedByDeletedAccount: false,
       lines: [
         {
           orderLineId: 'l1',
@@ -193,13 +194,17 @@ describe('PurchasesApi', () => {
       receipts: [
         { ...answered.receipts[0], receivedBy: { name: 'Sami Ben Ali', memberId: 'u7' } },
         { ...answered.receipts[0], id: 'r2', receivedBy: null },
+        { ...answered.receipts[0], id: 'r3', receivedBy: null, receivedByDeletedAccount: true },
       ],
     });
     const order = await pending;
 
-    expect(order.receipts.map((receipt) => receipt.receivedBy)).toEqual([
-      { name: 'Sami Ben Ali', contactId: 'u7' },
-      null,
+    expect(
+      order.receipts.map((receipt) => [receipt.receivedBy, receipt.receivedByDeletedAccount]),
+    ).toEqual([
+      [{ name: 'Sami Ben Ali', contactId: 'u7' }, false],
+      [null, false],
+      [null, true],
     ]);
     expect([order.receivers, order.receiverRule, order.printable]).toEqual([
       'Sami Ben Ali',

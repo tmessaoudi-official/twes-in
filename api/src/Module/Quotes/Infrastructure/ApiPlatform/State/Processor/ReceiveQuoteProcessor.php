@@ -11,6 +11,7 @@ namespace App\Module\Quotes\Infrastructure\ApiPlatform\State\Processor;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use App\Module\Customers\Infrastructure\ApiPlatform\Security\CustomerPermission;
 use App\Module\Quotes\Application\QuoteNotFound;
 use App\Module\Quotes\Application\QuoteWorkflow;
 use App\Module\Quotes\Domain\Exception\InvalidQuote;
@@ -39,7 +40,7 @@ final readonly class ReceiveQuoteProcessor implements ProcessorInterface
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), QuotePermission::WRITE);
 
         try {
-            $quote = $this->workflow->correctReceiver($company, CompanyPath::identifier($uriVariables, 'quoteId'), $data->receiverChoice(), $this->guard->account()->getId());
+            $quote = $this->workflow->correctReceiver($company, CompanyPath::identifier($uriVariables, 'quoteId'), $data->receiverChoice($this->guard->may($company, CustomerPermission::WRITE)), $this->guard->account()->getId());
         } catch (QuoteNotFound $absent) {
             throw new NotFoundHttpException('No such quote.', $absent);
         } catch (QuoteTransitionRefused $conflict) {

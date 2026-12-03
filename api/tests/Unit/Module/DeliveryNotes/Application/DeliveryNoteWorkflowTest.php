@@ -361,12 +361,13 @@ final class DeliveryNoteWorkflowTest extends TestCase
         self::assertEquals(Receiver::named('Ahmed Ben Salah', $ahmed), $note->getHeader()->receivedBy);
 
         $validated = $this->workflow->validate($this->company, $this->draft()->getId(), $actor);
-        $delivered = $this->workflow->deliver($this->company, $validated->getId(), null, $actor, new ReceiverChoice(name: 'Sami Trabelsi', addToContacts: true));
+        $delivered = $this->workflow->deliver($this->company, $validated->getId(), null, $actor, new ReceiverChoice(name: 'Sami Trabelsi', addToContacts: true, mayAddContacts: true));
         self::assertSame('Sami Trabelsi', $delivered->getHeader()->receivedBy?->name);
         self::assertSame([[$this->customer->getId()->toRfc4122(), 'Sami Trabelsi']], $this->contacts->added);
 
         $corrected = $this->workflow->correctReceiver($this->company, $delivered->getId(), new ReceiverChoice(name: 'Sami Trabelsy'), $actor);
         self::assertSame('Sami Trabelsy', $corrected->getHeader()->receivedBy?->name);
+        self::assertSame([['Sami Trabelsi', $actor->toRfc4122()]], array_map(static fn (array $was): array => [$was['previous'], $was['correctedBy']], $corrected->getReceiverCorrections()), 'the name replaced is kept with whoever replaced it');
         $last = array_last($this->audit->entries);
         self::assertNotNull($last);
         self::assertSame([DeliveryNoteWorkflow::RECEIVER_CORRECTED, ['fields' => ['receivedBy']], $actor], [$last->action, $last->changes, $last->actorUserId]);
@@ -403,7 +404,7 @@ final class DeliveryNoteWorkflowTest extends TestCase
         self::assertSame([null, null], [$validated->getPrintedReceiverName(), $validated->getHeader()->receivedBy]);
 
         try {
-            $this->workflow->validateAndDeliver($this->company, $this->draft()->getId(), null, new ReceiverChoice(name: 'Sami', addToContacts: true));
+            $this->workflow->validateAndDeliver($this->company, $this->draft()->getId(), null, new ReceiverChoice(name: 'Sami', addToContacts: true, mayAddContacts: true));
             self::fail('a receiver was taken at validation for a customer whose setting is off');
         } catch (InvalidDeliveryNote $refused) {
             self::assertSame(['receivedBy', 'receiver_off'], [$refused->field, $refused->reason]);

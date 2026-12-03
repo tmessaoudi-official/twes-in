@@ -261,6 +261,14 @@
                           >{{ 'receivers.received_by' | translate }}
                           <bdi>{{ receivedBy.name }}</bdi></span
                         >
+                      } @else if (receipt.receivedByDeletedAccount) {
+                        <span
+                          [attr.data-testid]="
+                            'purchase-order-receipt-' + receipt.id + '-received-by'
+                          "
+                          >{{ 'receivers.received_by' | translate }}
+                          {{ 'activity.deleted_account' | translate }}</span
+                        >
                       }
                     </p>
                     @if (receiverCorrectable(receipt)) {

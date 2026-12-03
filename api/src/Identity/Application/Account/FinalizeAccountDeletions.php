@@ -22,15 +22,17 @@ use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Shared\Application\Transactions;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
  * Deletes the accounts whose deletion was asked for longer ago than the days the platform sets, each in a transaction of
  * its own. What is only the account's goes with it in the database (sessions, factors, memberships, its notifications),
  * its preferences go too, and its address leaves the journal; every entry about it stays, under an id that no longer
- * names anyone. The records a company keeps (an invoice issued, a payment recorded) keep that id as well. An account that
- * has become a company's only owner since it asked is kept, for that company would be left with no one to run it: tried
- * again the next night, or, where the platform says so, its request withdrawn and the
- * person told which companies keep them (`account.deletion_withdrawn_when_sole_owner`).
+ * names anyone. The records a company keeps (an invoice issued, a payment recorded) keep that id as well, and a record
+ * that copied its name beside the id forgets the name unless an issued document printed it (`KeepsAccountNames`). An
+ * account that has become a company's only owner since it asked is kept, for that company would be left with no one to
+ * run it: tried again the next night, or, where the platform says so, its request withdrawn and the person told which
+ * companies keep them (`account.deletion_withdrawn_when_sole_owner`).
  */
 final readonly class FinalizeAccountDeletions implements DeclaresAuditActions
 {
@@ -38,6 +40,7 @@ final readonly class FinalizeAccountDeletions implements DeclaresAuditActions
     /** A deletion the nightly run gave up on: the account became a company's only owner and the platform withdraws then. */
     public const string WITHDRAWN = 'account.deletion_withdrawn';
 
+    /** @param iterable<KeepsAccountNames> $names */
     public function __construct(
         private UserRepository $users,
         private CompaniesOwnedAlone $ownedAlone,
@@ -48,6 +51,7 @@ final readonly class FinalizeAccountDeletions implements DeclaresAuditActions
         private Transactions $transactions,
         private ClockInterface $clock,
         private AccountDeletionMailer $mailer,
+        #[AutowireIterator(KeepsAccountNames::TAG)] private iterable $names,
     ) {
     }
 
@@ -82,6 +86,9 @@ final readonly class FinalizeAccountDeletions implements DeclaresAuditActions
                 }
                 $address = $user->getEmail()->value;
                 $this->settings->at(SettingAddress::user($userId));
+                foreach ($this->names as $keeper) {
+                    $keeper->forgetNameOf($userId);
+                }
                 $this->users->remove($user);
                 $this->audit->record(new AuditEntry(ManageAccounts::ENTITY_TYPE, $userId, self::DELETED, null));
                 $this->journal->erase($address);

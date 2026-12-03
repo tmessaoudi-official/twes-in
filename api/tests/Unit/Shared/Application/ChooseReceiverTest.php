@@ -62,7 +62,7 @@ final class ChooseReceiverTest extends TestCase
         self::assertEquals(Receiver::named('Sami'), $this->choose->receiver($this->company, $this->customer, new ReceiverChoice(name: ' Sami '), null));
         self::assertSame([], $this->contacts->added);
 
-        $added = $this->choose->receiver($this->company, $this->customer, new ReceiverChoice(name: ' Sami Trabelsi ', addToContacts: true), null);
+        $added = $this->choose->receiver($this->company, $this->customer, new ReceiverChoice(name: ' Sami Trabelsi ', addToContacts: true, mayAddContacts: true), null);
 
         self::assertInstanceOf(Receiver::class, $added);
         self::assertSame([[$this->customer->toRfc4122(), 'Sami Trabelsi']], $this->contacts->added);
@@ -94,8 +94,26 @@ final class ChooseReceiverTest extends TestCase
         self::assertSame([], $this->contacts->added, 'nothing is added for a name refused');
 
         $this->contacts->refuseAdding = new ReceiverContactRefused('invalid_text', 'At most 100 characters.', ['max' => 100]);
-        $refused = $this->choose->receiver($this->company, $this->customer, new ReceiverChoice(name: 'Sami', addToContacts: true), null);
+        $refused = $this->choose->receiver($this->company, $this->customer, new ReceiverChoice(name: 'Sami', addToContacts: true, mayAddContacts: true), null);
         self::assertInstanceOf(Refusal::class, $refused);
         self::assertSame(['invalid_text', ['max' => 100]], [$refused->reason, $refused->params]);
+    }
+
+    /**
+     * Adding to a customer's contacts is writing the customer: asked by someone who may not, the document is refused with
+     * why, never saved with the name quietly left out of the contacts. A contact chosen or a name kept off them needs no
+     * such right.
+     */
+    public function testANameIsAddedToTheContactsOnlyBySomeoneWhoMayWriteThem(): void
+    {
+        $refused = $this->choose->receiver($this->company, $this->customer, new ReceiverChoice(name: 'Sami', addToContacts: true), null);
+
+        self::assertInstanceOf(Refusal::class, $refused);
+        self::assertSame('contacts_not_writable', $refused->reason);
+        self::assertSame([], $this->contacts->added, 'nobody added');
+        self::assertEquals(Receiver::named('Sami'), $this->choose->receiver($this->company, $this->customer, new ReceiverChoice(name: 'Sami'), null), 'a name kept off the contacts');
+        $ahmed = Uuid::v7();
+        $this->contacts->contacts[$this->customer->toRfc4122()][$ahmed->toRfc4122()] = 'Ahmed Ben Salah';
+        self::assertEquals(Receiver::named('Ahmed Ben Salah', $ahmed), $this->choose->receiver($this->company, $this->customer, new ReceiverChoice($ahmed->toRfc4122()), null), 'a contact chosen');
     }
 }

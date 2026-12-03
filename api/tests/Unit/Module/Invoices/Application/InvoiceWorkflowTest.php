@@ -248,12 +248,13 @@ final class InvoiceWorkflowTest extends TestCase
         self::assertSame($invoice, $correct->correct($this->company, $invoice->getId(), new ReceiverChoice($sami->toRfc4122()), $actor));
         self::assertEquals(Receiver::named('Sami Trabelsi', $sami), $invoice->getHeader()->receivedBy);
         self::assertSame('Mauvais 4821', $invoice->getPrintedReceiverName());
+        self::assertSame([['Mauvais 4821', $actor->toRfc4122()]], array_map(static fn (array $was): array => [$was['previous'], $was['correctedBy']], $invoice->getReceiverCorrections()), 'the name replaced is kept with whoever replaced it');
         $correct->correct($this->company, $invoice->getId(), new ReceiverChoice($sami->toRfc4122()), $actor);
         self::assertCount(1, $corrections(), 'sent again unchanged, nothing is recorded');
         $entry = $corrections()[0];
         self::assertEquals(['invoice', $invoice->getId(), $actor, ['fields' => ['receivedBy']], $this->company->getId()], [$entry->entityType, $entry->entityId, $entry->actorUserId, $entry->changes, $entry->companyId], 'the journal keeps the field, never the name');
 
-        $correct->correct($this->company, $invoice->getId(), new ReceiverChoice(name: ' Leila Ben Ali ', addToContacts: true), $actor);
+        $correct->correct($this->company, $invoice->getId(), new ReceiverChoice(name: ' Leila Ben Ali ', addToContacts: true, mayAddContacts: true), $actor);
         self::assertEquals(Receiver::named('Leila Ben Ali', $invoice->getHeader()->receivedBy?->contactId), $invoice->getHeader()->receivedBy);
         self::assertSame([[$customer->getId()->toRfc4122(), 'Leila Ben Ali']], $contacts->added, 'added to the customer\'s contacts when asked');
 

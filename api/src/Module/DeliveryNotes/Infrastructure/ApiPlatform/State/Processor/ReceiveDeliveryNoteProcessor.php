@@ -11,6 +11,7 @@ namespace App\Module\DeliveryNotes\Infrastructure\ApiPlatform\State\Processor;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use App\Module\Customers\Infrastructure\ApiPlatform\Security\CustomerPermission;
 use App\Module\DeliveryNotes\Application\DeliveryNoteNotFound;
 use App\Module\DeliveryNotes\Application\DeliveryNoteWorkflow;
 use App\Module\DeliveryNotes\Domain\Exception\DeliveryNoteTransitionRefused;
@@ -40,7 +41,7 @@ final readonly class ReceiveDeliveryNoteProcessor implements ProcessorInterface
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), DeliveryNotePermission::WRITE);
 
         try {
-            $note = $this->workflow->correctReceiver($company, CompanyPath::identifier($uriVariables, 'deliveryNoteId'), $data->receiverChoice(), $this->guard->account()->getId());
+            $note = $this->workflow->correctReceiver($company, CompanyPath::identifier($uriVariables, 'deliveryNoteId'), $data->receiverChoice($this->guard->may($company, CustomerPermission::WRITE)), $this->guard->account()->getId());
         } catch (DeliveryNoteNotFound $absent) {
             throw new NotFoundHttpException('No such delivery note.', $absent);
         } catch (DeliveryNoteTransitionRefused $conflict) {

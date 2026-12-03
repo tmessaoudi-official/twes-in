@@ -175,7 +175,7 @@ final readonly class PurchaseOrderWorkflow implements DeclaresAuditActions
             $order = $this->locked($company, $id);
             $receipt = $order->receipt($receiptId) ?? throw new GoodsReceiptNotFound('No such receipt of this order.');
             $receiver = $this->receiver($company, $receivedBy, $receipt->receiver());
-            if ($order->correctReceiver($receiptId, PurchaseReceiptSettings::receiverRule($this->settings, $company), $receiver, $this->clock->now())) {
+            if ($order->correctReceiver($receiptId, PurchaseReceiptSettings::receiverRule($this->settings, $company), $receiver, $this->clock->now(), $actorUserId)) {
                 $this->orders->save($order);
                 $this->record($company, $order, self::RECEIVER_CORRECTED, ['fields' => ['receivedBy']], $actorUserId);
             }

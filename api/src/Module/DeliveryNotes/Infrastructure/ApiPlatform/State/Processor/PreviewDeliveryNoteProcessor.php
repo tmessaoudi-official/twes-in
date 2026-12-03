@@ -13,6 +13,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Fiscal\Application\CurrencyScales;
 use App\Fiscal\Infrastructure\ApiPlatform\Output\DocumentPreview;
+use App\Module\Customers\Infrastructure\ApiPlatform\Security\CustomerPermission;
 use App\Module\DeliveryNotes\Application\DeliveryNoteNotFound;
 use App\Module\DeliveryNotes\Application\ManageDeliveryNotes;
 use App\Module\DeliveryNotes\Domain\Exception\DeliveryNoteNotDraft;
@@ -41,7 +42,7 @@ final readonly class PreviewDeliveryNoteProcessor implements ProcessorInterface
         $id = isset($uriVariables['deliveryNoteId']) ? CompanyPath::identifier($uriVariables, 'deliveryNoteId') : null;
 
         try {
-            $totals = $this->manage->preview($company, $data->input(), $id);
+            $totals = $this->manage->preview($company, $data->input($this->guard->may($company, CustomerPermission::WRITE)), $id);
         } catch (DeliveryNoteNotFound $absent) {
             throw new NotFoundHttpException('No such delivery note.', $absent);
         } catch (DeliveryNoteNotDraft $conflict) {

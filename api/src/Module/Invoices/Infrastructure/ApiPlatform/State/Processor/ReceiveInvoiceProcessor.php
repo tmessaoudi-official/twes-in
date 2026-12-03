@@ -11,6 +11,7 @@ namespace App\Module\Invoices\Infrastructure\ApiPlatform\State\Processor;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use App\Module\Customers\Infrastructure\ApiPlatform\Security\CustomerPermission;
 use App\Module\Invoices\Application\InvoiceNotFound;
 use App\Module\Invoices\Application\Receiver\CorrectInvoiceReceiver;
 use App\Module\Invoices\Domain\Exception\InvalidInvoice;
@@ -40,7 +41,7 @@ final readonly class ReceiveInvoiceProcessor implements ProcessorInterface
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), InvoicePermission::WRITE);
 
         try {
-            $invoice = $this->correct->correct($company, CompanyPath::identifier($uriVariables, 'invoiceId'), $data->receiverChoice(), $this->guard->account()->getId());
+            $invoice = $this->correct->correct($company, CompanyPath::identifier($uriVariables, 'invoiceId'), $data->receiverChoice($this->guard->may($company, CustomerPermission::WRITE)), $this->guard->account()->getId());
         } catch (InvoiceNotFound $absent) {
             throw new NotFoundHttpException('No such invoice.', $absent);
         } catch (InvoiceTransitionRefused $conflict) {

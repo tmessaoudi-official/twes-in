@@ -173,7 +173,7 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
             if (null !== $refused) {
                 throw new InvalidQuote('receivedBy', $refused->message, $refused->reason, $refused->params);
             }
-            if ($quote->correctReceiver($receiver, $this->clock->now())) {
+            if ($quote->correctReceiver($receiver, $this->clock->now(), $actorUserId)) {
                 $this->quotes->save($quote);
                 $this->record($company, $quote, self::RECEIVER_CORRECTED, ['fields' => ['receivedBy']], $actorUserId);
             }

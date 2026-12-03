@@ -51,6 +51,7 @@ import type { ReceiverDialogData } from '../shared/receivers/receiver-dialog';
 class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
+      activity: { deleted_account: 'Compte supprimé' },
       import: {
         rejections: {
           lines_required: 'Ajoutez au moins une ligne.',
@@ -121,6 +122,7 @@ function orderIn(status: PurchaseOrderStatus): PurchaseOrderRow {
               receivedOn: '2026-10-12',
               supplierReference: 'BL 77',
               receivedBy: { name: 'Sami Ben Ali', contactId: 'u7' },
+              receivedByDeletedAccount: false,
               lines: [
                 {
                   orderLineId: 'l1',
@@ -668,6 +670,22 @@ describe('PurchaseOrderPage', () => {
       expect(q('purchase-order-receipt-r1-received-by')?.textContent).toContain('Sami Ben Ali');
       expect(q('purchase-order-receipt-r1-received-by')?.querySelector('bdi')).not.toBeNull();
       expect(q('purchase-order-receipt-r1-correct-receiver')).not.toBeNull();
+    });
+
+    it('says a member whose account was deleted received, as the journal says it, never their name', async () => {
+      const received = orderIn('partly_received');
+      order.set({
+        ...received,
+        receipts: received.receipts.map((receipt) => ({
+          ...receipt,
+          receivedBy: null,
+          receivedByDeletedAccount: true,
+        })),
+      });
+      await open('o1');
+
+      expect(q('purchase-order-receipt-r1-received-by')?.textContent).toContain('Compte supprimé');
+      expect(q('purchase-order-receipt-r1-received-by')?.textContent).not.toContain('Sami');
     });
 
     it('offers nothing to put right to whoever does not receive goods', async () => {

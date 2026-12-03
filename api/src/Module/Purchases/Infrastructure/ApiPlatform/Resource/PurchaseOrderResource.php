@@ -278,7 +278,7 @@ final class PurchaseOrderResource
         'type' => 'array',
         'items' => [
             'type' => 'object',
-            'required' => ['id', 'receivedOn', 'supplierReference', 'receivedBy', 'lines'],
+            'required' => ['id', 'receivedOn', 'supplierReference', 'receivedBy', 'receivedByDeletedAccount', 'lines'],
             'properties' => [
                 'id' => self::ID,
                 'receivedOn' => self::DAY,
@@ -292,6 +292,7 @@ final class PurchaseOrderResource
                         'memberId' => ['type' => ['string', 'null'], 'format' => 'uuid'],
                     ],
                 ],
+                'receivedByDeletedAccount' => ['type' => 'boolean', 'description' => 'A member received the goods whose account was deleted since: their name is forgotten, so receivedBy is null.'],
                 'lines' => [
                     'type' => 'array',
                     'items' => [
@@ -391,6 +392,7 @@ final class PurchaseOrderResource
             'receivedOn' => $receipt->getReceivedOn()->format('Y-m-d'),
             'supplierReference' => $receipt->getSupplierReference(),
             'receivedBy' => self::receivedBy($receipt),
+            'receivedByDeletedAccount' => $receipt->receivedByDeletedAccount(),
             'lines' => array_map(static fn (GoodsReceiptLine $line): array => [
                 'orderLineId' => $line->getOrderLine()->getId()->toRfc4122(),
                 'locationId' => $line->getLocationId()->toRfc4122(),

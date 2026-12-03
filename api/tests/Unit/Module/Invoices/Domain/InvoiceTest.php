@@ -448,8 +448,8 @@ final class InvoiceTest extends TestCase
         foreach ([
             'a cancelled draft cancelled again' => [fn () => $cancelled->cancel($this->now), 'invoice_cancelled_already', []],
             'an issued invoice cancelled' => [fn () => $issued->cancel($this->now), 'invoice_not_cancellable', $reference],
-            'a draft\'s receiver put right' => [fn () => $draft->correctReceiver(Receiver::named('Sami'), $this->now), 'invoice_receiver_as_drafted', []],
-            'a cancelled draft\'s receiver put right' => [fn () => $cancelled->correctReceiver(Receiver::named('Sami'), $this->now), 'invoice_receiver_as_drafted', []],
+            'a draft\'s receiver put right' => [fn () => $draft->correctReceiver(Receiver::named('Sami'), $this->now, null), 'invoice_receiver_as_drafted', []],
+            'a cancelled draft\'s receiver put right' => [fn () => $cancelled->correctReceiver(Receiver::named('Sami'), $this->now, null), 'invoice_receiver_as_drafted', []],
             'a draft credited' => [fn () => Invoice::creditNoteFor($draft, 'Retour', $this->now), 'credit_note_of_draft', []],
             'a cancelled draft credited' => [fn () => Invoice::creditNoteFor($cancelled, 'Retour', $this->now), 'credit_note_of_draft', []],
             'a credit note credited' => [fn () => Invoice::creditNoteFor($credit, 'Retour', $this->now), 'credit_note_not_credited', []],
@@ -752,39 +752,44 @@ final class InvoiceTest extends TestCase
         $customer = $this->customer($this->company);
         $goods = [$this->pieceLine($this->product($this->company))];
         $draft = Invoice::create($this->company, $this->establishment(), $customer, new InvoiceHeader(receivedBy: Receiver::named('Mauvais 4821')), $goods, [], $this->now);
-        $this->assertTransitionRefused(fn () => $draft->correctReceiver(Receiver::named('Sami'), $this->now), 'a draft names its receiver as it is revised');
+        $this->assertTransitionRefused(fn () => $draft->correctReceiver(Receiver::named('Sami'), $this->now, null), 'a draft names its receiver as it is revised');
 
         $invoice = $this->issuedWith($draft);
         self::assertSame('Mauvais 4821', $invoice->getPrintedReceiverName(), 'frozen as it is issued');
         $later = $this->now->modify('+1 hour');
         $sami = Receiver::named('Sami Trabelsi', Uuid::v7());
 
-        self::assertTrue($invoice->correctReceiver($sami, $later));
+        $clerk = Uuid::v7();
+        self::assertTrue($invoice->correctReceiver($sami, $later, $clerk));
         self::assertTrue($invoice->getHeader()->receivedBy?->equals($sami), 'the screen says the corrected name');
         self::assertSame('Mauvais 4821', $invoice->getPrintedReceiverName(), 'what it was issued naming stays');
         self::assertEquals($later, $invoice->getUpdatedAt());
-        self::assertFalse($invoice->correctReceiver(Receiver::named('Sami Trabelsi', $sami->contactId), $this->now->modify('+2 hours')), 'the same receiver changes nothing');
+        self::assertFalse($invoice->correctReceiver(Receiver::named('Sami Trabelsi', $sami->contactId), $this->now->modify('+2 hours'), null), 'the same receiver changes nothing');
         self::assertEquals($later, $invoice->getUpdatedAt());
-        self::assertTrue($invoice->correctReceiver(null, $later), 'someone named by mistake is taken away');
+        self::assertTrue($invoice->correctReceiver(null, $later, null), 'someone named by mistake is taken away');
         self::assertNull($invoice->getHeader()->receivedBy);
-        self::assertFalse($invoice->correctReceiver(null, $later));
+        self::assertFalse($invoice->correctReceiver(null, $later, null));
+        self::assertSame([
+            ['previous' => 'Mauvais 4821', 'previousContactId' => null, 'correctedAt' => $later->format(\DATE_ATOM), 'correctedBy' => $clerk->toRfc4122()],
+            ['previous' => 'Sami Trabelsi', 'previousContactId' => $sami->contactId?->toRfc4122(), 'correctedAt' => $later->format(\DATE_ATOM), 'correctedBy' => null],
+        ], $invoice->getReceiverCorrections(), 'every name a correction replaced is kept, with when and by whom; one changing nothing adds none');
 
         $invoice->recordPayment(new PaymentDetails(new \DateTimeImmutable('2026-09-15'), '12.900', PaymentMethod::Cash, null, null), new \DateTimeImmutable('2026-09-15'), 3, null, $this->now);
         self::assertSame(InvoiceStatus::Paid, $invoice->getStatus());
-        self::assertTrue($invoice->correctReceiver(Receiver::named('Sami'), $later), 'paid, it was still handed over');
+        self::assertTrue($invoice->correctReceiver(Receiver::named('Sami'), $later, null), 'paid, it was still handed over');
 
         $cancelled = Invoice::create($this->company, $this->establishment(), $customer, new InvoiceHeader(), $goods, [], $this->now);
         $cancelled->cancel($this->now);
-        $this->assertTransitionRefused(static fn () => $cancelled->correctReceiver(Receiver::named('Sami'), $later), 'a cancelled draft hands nothing over');
+        $this->assertTransitionRefused(static fn () => $cancelled->correctReceiver(Receiver::named('Sami'), $later, null), 'a cancelled draft hands nothing over');
 
         $services = $this->issuedWith(Invoice::create($this->company, $this->establishment(), $customer, new InvoiceHeader(), [$this->pieceLine()], [], $this->now));
-        $this->assertRefusedFor('receivedBy', 'receiver_off', static fn () => $services->correctReceiver(Receiver::named('Sami'), $later), 'an invoice of services');
-        self::assertFalse($services->correctReceiver(null, $later), 'naming nobody on it changes nothing');
+        $this->assertRefusedFor('receivedBy', 'receiver_off', static fn () => $services->correctReceiver(Receiver::named('Sami'), $later, null), 'an invoice of services');
+        self::assertFalse($services->correctReceiver(null, $later, null), 'naming nobody on it changes nothing');
         $credit = $this->issuedCreditNote($invoice, '-12.900');
-        $this->assertRefusedFor('receivedBy', 'receiver_off', static fn () => $credit->correctReceiver(Receiver::named('Sami'), $later), 'a credit note');
+        $this->assertRefusedFor('receivedBy', 'receiver_off', static fn () => $credit->correctReceiver(Receiver::named('Sami'), $later, null), 'a credit note');
         self::assertNull($credit->getPrintedReceiverName());
         $deposit = $this->issuedWith(Invoice::create($this->company, $this->establishment(), $customer, new InvoiceHeader(), $goods, [], $this->now, deposit: true));
-        $this->assertRefusedFor('receivedBy', 'receiver_off', static fn () => $deposit->correctReceiver(Receiver::named('Sami'), $later), 'a deposit');
+        $this->assertRefusedFor('receivedBy', 'receiver_off', static fn () => $deposit->correctReceiver(Receiver::named('Sami'), $later, null), 'a deposit');
     }
 
     private function issuedWith(Invoice $draft): Invoice

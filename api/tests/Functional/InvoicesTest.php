@@ -2273,7 +2273,16 @@ final class InvoicesTest extends ApiTestCase
         $this->getJson($this->path($nobody));
         $draft = $this->json();
         self::assertSame(['draft', null, 'required'], [$draft['status'], $draft['number'], $draft['receiverRule']]);
-        $this->sendJson('PUT', $this->path($nobody), $this->invoice(['version' => $draft['version'], 'lines' => $goods, 'receivedBy' => ['name' => ' Sami Trabelsi ', 'addToContacts' => true]]));
+        $addSami = $this->invoice(['version' => $draft['version'], 'lines' => $goods, 'receivedBy' => ['name' => ' Sami Trabelsi ', 'addToContacts' => true]]);
+        $this->sendJson('PUT', $this->path($nobody), $addSami);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'adding to the contacts writes the customer, which this clerk may not');
+        self::assertSame('contacts_not_writable', $this->refusalOf('receivedBy')[0]);
+        self::assertEquals(1, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM contact WHERE customer_id = ?', [$this->customerId]), 'nobody added');
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $this->createUser('counter@twes.local', 'password-1234', $company, ['invoice.read', 'invoice.write', 'invoice.issue', 'customer.write'], 'counter');
+        $this->login('counter@twes.local', 'password-1234');
+        $this->sendJson('PUT', $this->path($nobody), $addSami);
         self::assertResponseIsSuccessful();
         $this->postJson($this->path($nobody).'/issue', null);
         self::assertResponseIsSuccessful();
@@ -2371,6 +2380,7 @@ final class InvoicesTest extends ApiTestCase
 
         $corrections = $this->em()->getConnection()->fetchFirstColumn("SELECT changes::text FROM audit_log WHERE action = 'invoice.receiver_corrected' AND entity_id = ?", [$id]);
         self::assertSame(['{"fields": ["receivedBy"]}', '{"fields": ["receivedBy"]}'], $corrections, 'twice changed, once sent back unchanged; the field, never the name');
+        self::assertSame('["Mauvais 4821", "Ahmed Ben Salah"]', $this->em()->getConnection()->fetchOne("SELECT jsonb_path_query_array(receiver_corrections, '$[*].previous')::text FROM invoice WHERE id = ?", [$id]), 'beside the journal, every name a correction replaced is kept on the invoice');
         self::assertEquals(0, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM audit_log WHERE changes::text LIKE '%Sami%' OR changes::text LIKE '%Ahmed%' OR changes::text LIKE '%Mauvais%'"));
 
         $this->postJson($this->path($id).'/receiver', ['receivedBy' => ['name' => ['Sami']]]);

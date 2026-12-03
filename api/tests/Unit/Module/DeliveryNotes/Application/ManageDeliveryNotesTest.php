@@ -281,10 +281,10 @@ final class ManageDeliveryNotesTest extends TestCase
         $this->manage->revise($this->company, $note->getId(), $this->input($customer, $lines, receivedBy: new ReceiverChoice($ahmed->toRfc4122(), 'Ahmed Ben Salah')), null);
         self::assertSame('Ahmed Ben Salah', $note->getHeader()->receivedBy?->name, 'sent back as read, the name the draft copied is kept');
 
-        $this->manage->preview($this->company, $this->input($customer, $lines, receivedBy: new ReceiverChoice(name: 'Sami', addToContacts: true)), $note->getId());
+        $this->manage->preview($this->company, $this->input($customer, $lines, receivedBy: new ReceiverChoice(name: 'Sami', addToContacts: true, mayAddContacts: true)), $note->getId());
         self::assertSame([], $this->contacts->added, 'a preview writes no contact');
 
-        $this->manage->revise($this->company, $note->getId(), $this->input($customer, $lines, receivedBy: new ReceiverChoice(name: ' Sami ', addToContacts: true)), null);
+        $this->manage->revise($this->company, $note->getId(), $this->input($customer, $lines, receivedBy: new ReceiverChoice(name: ' Sami ', addToContacts: true, mayAddContacts: true)), null);
         self::assertSame(['Sami', [[$customer->getId()->toRfc4122(), 'Sami']]], [$note->getHeader()->receivedBy->name, $this->contacts->added]);
         $last = array_last($this->audit->entries);
         self::assertNotNull($last);

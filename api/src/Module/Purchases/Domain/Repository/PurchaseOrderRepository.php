@@ -31,6 +31,14 @@ interface PurchaseOrderRepository
     /** Held until the transaction ends and read as it stands: a status check on it cannot be overtaken by another request. */
     public function lockedOfIdInCompany(Uuid $id, Uuid $companyId): ?PurchaseOrder;
 
+    /**
+     * Every order, in any company, with a receipt that still names the member's account by name: as the one who received,
+     * or as the one a correction replaced. An account is no company's, so its deletion reads them all.
+     *
+     * @return list<array{id: Uuid, companyId: Uuid}>
+     */
+    public function namingMember(Uuid $memberId): array;
+
     public function numberTaken(Uuid $companyId, string $number): bool;
 
     public function save(PurchaseOrder $order): void;

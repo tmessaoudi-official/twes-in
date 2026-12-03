@@ -22,6 +22,7 @@ use App\Module\Quotes\Domain\ValueObject\QuoteStatus;
 use App\Shared\Domain\Service\CompanyOwned;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\Receiver;
+use App\Shared\Domain\ValueObject\ReceiverCorrection;
 use App\Shared\Domain\ValueObject\ReceiverRule;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
@@ -120,6 +121,15 @@ class Quote implements CompanyOwned
 
     #[ORM\Column(type: 'uuid', nullable: true)]
     private ?Uuid $receivedByContactId = null;
+
+    /**
+     * Whom each correction of who received replaced, oldest first, with when and by whose account (ReceiverCorrection):
+     * the journal names the field alone.
+     *
+     * @var list<array{previous: string|null, previousContactId: string|null, correctedAt: string, correctedBy: string|null}>
+     */
+    #[ORM\Column(type: Types::JSON, options: ['jsonb' => true, 'default' => '[]'])]
+    private array $receiverCorrections = [];
 
     /** The invoice the accepted quote was drafted into. An id rather than an association: invoices are their own module. */
     #[ORM\Column(type: 'uuid', nullable: true)]
@@ -290,22 +300,30 @@ class Quote implements CompanyOwned
 
     /**
      * Who answered for the customer, put right once the quote is answered: a name misspelt, the wrong contact, or someone
-     * named by mistake. Nobody answers a draft or a sent quote, and a cancelled one was never answered.
+     * named by mistake. Nobody answers a draft or a sent quote, and a cancelled one was never answered. The receiver it
+     * replaced is kept beside it, with when and by whom.
      *
      * @return bool whether it changed
      *
      * @throws QuoteTransitionRefused
      */
-    public function correctReceiver(?Receiver $receiver, \DateTimeImmutable $now): bool
+    public function correctReceiver(?Receiver $receiver, \DateTimeImmutable $now, ?Uuid $by): bool
     {
         $this->assertAnswered();
         if (null === $receiver ? null === $this->receivedByName : $receiver->equals($this->getReceivedBy())) {
             return false;
         }
+        $this->receiverCorrections[] = ReceiverCorrection::entry($this->getReceivedBy(), $now, $by);
         $this->receive($receiver);
         $this->updatedAt = $now;
 
         return true;
+    }
+
+    /** @return list<array{previous: string|null, previousContactId: string|null, correctedAt: string, correctedBy: string|null}> */
+    public function getReceiverCorrections(): array
+    {
+        return $this->receiverCorrections;
     }
 
     /** @throws QuoteTransitionRefused unless the customer accepted or refused the quote */

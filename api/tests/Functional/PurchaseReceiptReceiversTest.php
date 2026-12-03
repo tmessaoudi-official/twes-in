@@ -11,6 +11,7 @@ namespace App\Tests\Functional;
 
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Domain\Repository\UnitRepository;
+use App\Identity\Application\Account\FinalizeAccountDeletions;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
@@ -21,6 +22,7 @@ use App\Settings\Application\SettingContext;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Settings\Domain\ValueObject\SettingLevel;
+use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -163,6 +165,7 @@ final class PurchaseReceiptReceiversTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $corrections = $this->corrections();
         self::assertSame([['fields' => ['receivedBy']]], $corrections, 'once, by the field, never the name');
+        self::assertSame('["Owner"]', $this->em()->getConnection()->fetchOne("SELECT jsonb_path_query_array(receiver_corrections, '$[*].previous')::text FROM goods_receipt WHERE id = ?", [$receipt]), 'beside the journal, every name a correction replaced is kept on the receipt');
         self::assertEquals(0, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM audit_log WHERE changes::text LIKE '%Sotumag%' OR changes::text LIKE '%Owner%'"));
 
         $this->postJson($this->receiptPath($id, $receipt), ['receivedBy' => ['memberId' => $this->owner]]);
@@ -178,6 +181,60 @@ final class PurchaseReceiptReceiversTest extends ApiTestCase
         $this->postJson($this->receiptPath($id, $receipt), ['receivedBy' => null]);
         self::assertResponseIsSuccessful('switched off, a name recorded by mistake is taken away');
         self::assertSame([null, null], [$this->receipts($this->json())[0]['receivedBy'], $this->json()['receivers']]);
+    }
+
+    public function testADeletedAccountsNameIsForgottenOnTheReceiptsAndInTheListTheAccountStayingBesideIt(): void
+    {
+        $id = $this->sentAs('buyer', self::BUYER);
+        $buyer = $this->em()->getConnection()->fetchOne("SELECT id::text FROM \"user\" WHERE email = 'buyer@twes.local'");
+        self::assertIsString($buyer);
+        $this->receive($id, '4', ['memberId' => $buyer]);
+        $this->receive($id, '1', ['memberId' => $buyer]);
+        [$kept, $corrected] = array_column($this->receipts($this->json()), 'id');
+        self::assertIsString($corrected);
+        $this->postJson($this->receiptPath($id, $corrected), ['receivedBy' => ['name' => 'Le chauffeur']]);
+        self::assertResponseIsSuccessful();
+        self::assertSame('Buyer, Le chauffeur', $this->json()['receivers']);
+
+        $this->em()->getConnection()->executeStatement("UPDATE \"user\" SET deletion_requested_at = '2000-01-01' WHERE id = ?", [$buyer]);
+        $this->em()->clear();
+        self::assertSame(1, static::getContainer()->get(FinalizeAccountDeletions::class)->handle()['deleted']);
+
+        $this->login('owner@twes.local', self::PASSWORD);
+        $this->getJson($this->path($id));
+        self::assertResponseIsSuccessful();
+        self::assertSame(
+            [[null, true], [['name' => 'Le chauffeur', 'memberId' => null], false]],
+            array_map(static fn (array $receipt): array => [$receipt['receivedBy'], $receipt['receivedByDeletedAccount']], $this->receipts($this->json())),
+        );
+        self::assertSame('Le chauffeur', $this->json()['receivers']);
+        $connection = $this->em()->getConnection();
+        self::assertSame([null, $buyer], array_values($connection->fetchAssociative('SELECT received_by_name, received_by_member_id::text FROM goods_receipt WHERE id = ?', [$kept]) ?: []), 'the account stays beside the name forgotten');
+        $corrections = json_decode(Rows::text($connection->fetchOne('SELECT receiver_corrections FROM goods_receipt WHERE id = ?', [$corrected])), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($corrections);
+        self::assertSame([[null, $buyer]], array_map(static fn (mixed $correction): array => \is_array($correction) ? [$correction['previous'] ?? null, $correction['previousContactId'] ?? null] : [], $corrections), 'the name a correction replaced goes, its account stays');
+        self::assertEquals(0, $connection->fetchOne("SELECT count(*) FROM goods_receipt WHERE received_by_name = 'Buyer' OR receiver_corrections::text LIKE '%Buyer%'"));
+        $this->getJson($this->path().'?q=buyer');
+        self::assertSame([], $this->jsonList(), 'the list no longer finds the account by its name');
+    }
+
+    /**
+     * A deletion the nightly run withdraws (the account became the company's only owner) deletes nothing, so the name it
+     * copied onto a receipt stays: only a deletion carried out forgets it.
+     */
+    public function testADeletionWithdrawnAsTheOnlyOwnerLeavesTheNameOnTheReceipts(): void
+    {
+        $id = $this->sentAs('buyer', self::BUYER);
+        $this->receive($id, '4', ['memberId' => $this->owner]);
+        $connection = $this->em()->getConnection();
+        $named = $connection->fetchOne('SELECT received_by_name FROM goods_receipt WHERE received_by_member_id = ?', [$this->owner]);
+        self::assertIsString($named);
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext(), 'account.deletion_withdrawn_when_sole_owner', SettingLevel::Platform, true, null);
+        $connection->executeStatement("UPDATE \"user\" SET deletion_requested_at = '2000-01-01' WHERE id = ?", [$this->owner]);
+        $this->em()->clear();
+
+        self::assertSame(['deleted' => 0, 'kept' => 1], static::getContainer()->get(FinalizeAccountDeletions::class)->handle());
+        self::assertSame($named, $connection->fetchOne('SELECT received_by_name FROM goods_receipt WHERE received_by_member_id = ?', [$this->owner]));
     }
 
     public function testAReceiptIsPutRightOnlyThroughItsOwnOrderInItsOwnCompanyByWhoeverReceives(): void

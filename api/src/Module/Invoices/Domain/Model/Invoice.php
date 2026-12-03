@@ -38,6 +38,7 @@ use App\Shared\Domain\Service\CompanyOwned;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\PrintSettings;
 use App\Shared\Domain\ValueObject\Receiver;
+use App\Shared\Domain\ValueObject\ReceiverCorrection;
 use App\Shared\Domain\ValueObject\ReceiverRule;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
@@ -151,6 +152,15 @@ class Invoice implements CompanyOwned
 
     #[ORM\Column(type: 'uuid', nullable: true)]
     private ?Uuid $receivedByContactId = null;
+
+    /**
+     * Whom each correction of who received replaced, oldest first, with when and by whose account (ReceiverCorrection):
+     * the journal names the field alone.
+     *
+     * @var list<array{previous: string|null, previousContactId: string|null, correctedAt: string, correctedBy: string|null}>
+     */
+    #[ORM\Column(type: Types::JSON, options: ['jsonb' => true, 'default' => '[]'])]
+    private array $receiverCorrections = [];
 
     /** Who received, as its print as issued names them: the receiver the day it was issued, kept as it was then. */
     #[ORM\Column(length: Receiver::NAME_MAX, nullable: true)]
@@ -797,14 +807,14 @@ class Invoice implements CompanyOwned
      * Who received the goods an issued invoice handed over itself, put right: a name misspelt, the wrong contact, or
      * someone named by mistake. Who took the goods is no mention the law asks of an invoice, so nothing it states
      * fiscally moves, and its print as issued keeps the name it was issued with; its page and its up-to-date copy say
-     * the corrected one.
+     * the corrected one. The receiver it replaced is kept beside it, with when and by whom.
      *
      * @return bool whether it changed
      *
      * @throws InvoiceTransitionRefused when it is a draft, which names its receiver as it is revised, or a cancelled draft
      * @throws InvalidInvoice           on `receivedBy` naming someone on a document handing no goods over itself
      */
-    public function correctReceiver(?Receiver $receiver, \DateTimeImmutable $now): bool
+    public function correctReceiver(?Receiver $receiver, \DateTimeImmutable $now, ?Uuid $by): bool
     {
         if (!$this->isIssued()) {
             throw new InvoiceTransitionRefused(\sprintf('The %s %s is %s: a draft names who received as it is revised, and a cancelled draft hands nothing over.', $this->documentType->value, $this->reference(), $this->status->value), 'invoice_receiver_as_drafted');
@@ -815,11 +825,18 @@ class Invoice implements CompanyOwned
         if (null === $receiver ? null === $this->receivedByName : $receiver->equals($this->receiver())) {
             return false;
         }
+        $this->receiverCorrections[] = ReceiverCorrection::entry($this->receiver(), $now, $by);
         $this->receivedByName = $receiver?->name;
         $this->receivedByContactId = $receiver?->contactId;
         $this->updatedAt = $now;
 
         return true;
+    }
+
+    /** @return list<array{previous: string|null, previousContactId: string|null, correctedAt: string, correctedBy: string|null}> */
+    public function getReceiverCorrections(): array
+    {
+        return $this->receiverCorrections;
     }
 
     /**

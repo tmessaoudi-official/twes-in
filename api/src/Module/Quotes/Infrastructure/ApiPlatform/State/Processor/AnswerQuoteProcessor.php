@@ -12,6 +12,7 @@ namespace App\Module\Quotes\Infrastructure\ApiPlatform\State\Processor;
 use ApiPlatform\Metadata\HttpOperation;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use App\Module\Customers\Infrastructure\ApiPlatform\Security\CustomerPermission;
 use App\Module\Quotes\Application\QuoteNotFound;
 use App\Module\Quotes\Application\QuoteWorkflow;
 use App\Module\Quotes\Domain\Exception\InvalidQuote;
@@ -42,7 +43,7 @@ final readonly class AnswerQuoteProcessor implements ProcessorInterface
         $id = CompanyPath::identifier($uriVariables, 'quoteId');
         $on = null === $data->answeredOn ? null : new \DateTimeImmutable($data->answeredOn, new \DateTimeZone('UTC'));
         $actor = $this->guard->account()->getId();
-        $receivedBy = $data->receiverChoice();
+        $receivedBy = $data->receiverChoice($this->guard->may($company, CustomerPermission::WRITE));
 
         try {
             $quote = $operation instanceof HttpOperation && str_ends_with($operation->getUriTemplate() ?? '', '/refuse')

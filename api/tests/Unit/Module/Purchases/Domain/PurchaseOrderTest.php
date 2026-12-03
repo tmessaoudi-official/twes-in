@@ -301,17 +301,48 @@ final class PurchaseOrderTest extends TestCase
         self::assertSame(PurchaseOrderStatus::Received, $order->getStatus());
         $later = $this->now->modify('+1 hour');
 
-        self::assertTrue($order->correctReceiver($first->getId(), ReceiverRule::Optional, Receiver::named('Sami Ben Ali'), $later));
+        $clerk = Uuid::v7();
+        self::assertTrue($order->correctReceiver($first->getId(), ReceiverRule::Optional, Receiver::named('Sami Ben Ali'), $later, $clerk));
         self::assertSame(['Sami Ben Ali', 'Sami Ben Ali, Le chauffeur'], [$first->receiver()?->name, $order->getReceivers()]);
         self::assertEquals($later, $order->getUpdatedAt());
-        self::assertFalse($order->correctReceiver($first->getId(), ReceiverRule::Optional, Receiver::named('Sami Ben Ali'), $later), 'the same receiver again changes nothing');
+        self::assertFalse($order->correctReceiver($first->getId(), ReceiverRule::Optional, Receiver::named('Sami Ben Ali'), $later, null), 'the same receiver again changes nothing');
 
-        $this->assertRefused('receivedBy', static fn () => $order->correctReceiver($first->getId(), ReceiverRule::Required, null, $later));
-        $this->assertRefused('receivedBy', static fn () => $order->correctReceiver($first->getId(), ReceiverRule::Off, Receiver::named('Sami'), $later));
-        self::assertTrue($order->correctReceiver($first->getId(), ReceiverRule::Off, null, $later), 'switched off, a name recorded by mistake is taken away');
+        $this->assertRefused('receivedBy', static fn () => $order->correctReceiver($first->getId(), ReceiverRule::Required, null, $later, null));
+        $this->assertRefused('receivedBy', static fn () => $order->correctReceiver($first->getId(), ReceiverRule::Off, Receiver::named('Sami'), $later, null));
+        self::assertTrue($order->correctReceiver($first->getId(), ReceiverRule::Off, null, $later, null), 'switched off, a name recorded by mistake is taken away');
         self::assertSame([null, 'Le chauffeur'], [$first->receiver(), $order->getReceivers()]);
+        self::assertSame([
+            ['previous' => 'Sammi', 'previousContactId' => null, 'correctedAt' => $later->format(\DATE_ATOM), 'correctedBy' => $clerk->toRfc4122()],
+            ['previous' => 'Sami Ben Ali', 'previousContactId' => null, 'correctedAt' => $later->format(\DATE_ATOM), 'correctedBy' => null],
+        ], $first->getReceiverCorrections(), 'every name a correction replaced is kept, with when and by whom; one changing or refusing nothing adds none');
         self::assertTrue($order->hasReceipt($first->getId()));
         self::assertFalse($order->hasReceipt(Uuid::v7()));
+    }
+
+    public function testADeletedAccountsNameIsForgottenWhereverAReceiptKeptItAndItsAccountStaysBesideIt(): void
+    {
+        $order = $this->sent();
+        [$screws, $wire] = $order->getLines();
+        $sami = Uuid::v7();
+        $first = $order->receive(new \DateTimeImmutable('2026-10-12'), new \DateTimeImmutable('2026-10-12'), null, [new ReceivedGoods($screws->getId(), $this->shelf, '4')], null, $this->now, ReceiverRule::Optional, Receiver::named('Sami Ben Ali', $sami));
+        $second = $order->receive(new \DateTimeImmutable('2026-10-13'), new \DateTimeImmutable('2026-10-13'), null, [new ReceivedGoods($wire->getId(), $this->shelf, '1')], null, $this->now, ReceiverRule::Optional, Receiver::named('Sami Ben Ali', $sami));
+        $typed = $order->receive(new \DateTimeImmutable('2026-10-14'), new \DateTimeImmutable('2026-10-14'), null, [new ReceivedGoods($wire->getId(), $this->shelf, '1')], null, $this->now, ReceiverRule::Optional, Receiver::named('Sami Ben Ali'));
+        $order->correctReceiver($second->getId(), ReceiverRule::Optional, Receiver::named('Le chauffeur'), $this->now, null);
+        $updated = $order->getUpdatedAt();
+
+        self::assertTrue($order->forgetMember($sami));
+
+        self::assertSame([null, true], [$first->receiver(), $first->receivedByDeletedAccount()], 'the receipt says someone received, whose account was deleted');
+        self::assertSame([null, $sami->toRfc4122()], [$second->getReceiverCorrections()[0]['previous'], $second->getReceiverCorrections()[0]['previousContactId']]);
+        self::assertSame(['Le chauffeur', false], [$second->receiver()?->name, $second->receivedByDeletedAccount()]);
+        self::assertSame(['Sami Ben Ali', false], [$typed->receiver()?->name, $typed->receivedByDeletedAccount()], 'a name typed names no account, and stays');
+        self::assertSame('Le chauffeur, Sami Ben Ali', $order->getReceivers(), 'the list no longer finds the account by its name');
+        self::assertSame($updated, $order->getUpdatedAt(), 'nobody changed the order');
+        self::assertFalse($order->forgetMember($sami), 'forgotten once');
+        self::assertFalse($order->forgetMember(Uuid::v7()));
+
+        self::assertTrue($order->correctReceiver($first->getId(), ReceiverRule::Optional, null, $this->now, null), 'naming nobody takes the deleted account away too');
+        self::assertSame([null, false], [$first->receiver(), $first->receivedByDeletedAccount()]);
     }
 
     private function draft(): PurchaseOrder

@@ -665,12 +665,14 @@ export class PurchaseOrderPage {
 
   /**
    * Whether a receipt's « Reçu par » can be put right here: by whoever receives goods, while the company's receipts
-   * name someone, or to take away a name recorded before they were switched off.
+   * name someone, or to take away a receiver recorded before they were switched off, a deleted account's included.
    */
   protected receiverCorrectable(receipt: Receipt): boolean {
     return (
       this.mayReceive() &&
-      ((this.current()?.receiverRule ?? 'optional') !== 'off' || receipt.receivedBy !== null)
+      ((this.current()?.receiverRule ?? 'optional') !== 'off' ||
+        receipt.receivedBy !== null ||
+        receipt.receivedByDeletedAccount)
     );
   }
 

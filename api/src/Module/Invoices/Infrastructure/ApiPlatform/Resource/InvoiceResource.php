@@ -392,8 +392,9 @@ final class InvoiceResource
      * POST .../receiver: `{contactId}` names one of the customer's contacts (GET
      * .../invoice-options/customers/{customerId}/receivers), whose name is copied as it reads now; `{name,
      * addToContacts}` a name typed, added to the customer's contacts when asked; null, nobody. Sent back as read, the
-     * receiver is kept as it was copied. Refused naming `receivedBy`: `unknown_choice`, `invalid_text`, `receiver_off`
-     * where the customer's invoices name nobody or the document hands no goods over itself, and, at issue,
+     * receiver is kept as it was copied. Refused naming `receivedBy`: `unknown_choice`, `invalid_text`,
+     * `contacts_not_writable` for a name to add asked without customer.write, `receiver_off` where the customer's
+     * invoices name nobody or the document hands no goods over itself, and, at issue,
      * `receiver_required` for an invoice handing goods over that names nobody where they must name someone.
      *
      * @var array<string, mixed>|null
@@ -403,7 +404,7 @@ final class InvoiceResource
         'properties' => [
             'contactId' => ['type' => ['string', 'null'], 'format' => 'uuid'],
             'name' => ['type' => ['string', 'null'], 'maxLength' => Receiver::NAME_MAX],
-            'addToContacts' => ['type' => 'boolean', 'writeOnly' => true, 'description' => 'Adds the name typed to the customer\'s contacts as it is recorded.'],
+            'addToContacts' => ['type' => 'boolean', 'writeOnly' => true, 'description' => 'Adds the name typed to the customer\'s contacts as it is recorded; asked without customer.write, refused as `contacts_not_writable`.'],
         ],
     ])]
     #[Assert\Collection(fields: [
@@ -769,7 +770,7 @@ final class InvoiceResource
     }
 
     /** @throws InvalidInvoice */
-    public function input(): InvoiceInput
+    public function input(bool $mayAddContacts): InvoiceInput
     {
         $lines = [];
         foreach ($this->lines as $line) {
@@ -806,12 +807,12 @@ final class InvoiceResource
             ),
             $lines,
             null === $this->documentTaxComponentIds ? null : self::uuids($this->documentTaxComponentIds),
-            $this->receiverChoice(),
+            $this->receiverChoice($mayAddContacts),
         );
     }
 
-    /** Who the request named as receiver; null for nobody. */
-    public function receiverChoice(): ?ReceiverChoice
+    /** Who the request named as receiver, added to the contacts only by someone who may change customers; null for nobody. */
+    public function receiverChoice(bool $mayAddContacts): ?ReceiverChoice
     {
         if (null === $this->receivedBy) {
             return null;
@@ -819,7 +820,7 @@ final class InvoiceResource
         $contactId = $this->receivedBy['contactId'] ?? null;
         $name = $this->receivedBy['name'] ?? null;
 
-        return new ReceiverChoice(\is_string($contactId) ? $contactId : null, \is_string($name) ? $name : null, true === ($this->receivedBy['addToContacts'] ?? false));
+        return new ReceiverChoice(\is_string($contactId) ? $contactId : null, \is_string($name) ? $name : null, true === ($this->receivedBy['addToContacts'] ?? false), $mayAddContacts);
     }
 
     /**

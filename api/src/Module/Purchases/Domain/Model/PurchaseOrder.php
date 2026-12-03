@@ -313,11 +313,11 @@ class PurchaseOrder implements CompanyOwned
      *
      * @throws InvalidPurchaseOrder
      */
-    public function correctReceiver(Uuid $receiptId, ReceiverRule $rule, ?Receiver $receiver, \DateTimeImmutable $now): bool
+    public function correctReceiver(Uuid $receiptId, ReceiverRule $rule, ?Receiver $receiver, \DateTimeImmutable $now, ?Uuid $by): bool
     {
         $receipt = $this->receiptOfThisOrder($receiptId) ?? throw new \LogicException('A receipt is put right through the order it came against.');
         self::receiverAllowed($rule, $receiver);
-        if (!$receipt->name($receiver)) {
+        if (!$receipt->correctReceiver($receiver, $now, $by)) {
             return false;
         }
         $this->receivers = $this->receiversNamed();
@@ -344,6 +344,25 @@ class PurchaseOrder implements CompanyOwned
         }
 
         return null;
+    }
+
+    /**
+     * A deleted account's name forgotten on every receipt of the order that kept it, and so in the list of who received;
+     * nobody changed the order, so it keeps the moment it was last changed.
+     *
+     * @return bool whether a name was forgotten
+     */
+    public function forgetMember(Uuid $memberId): bool
+    {
+        $forgotten = false;
+        foreach ($this->receipts as $receipt) {
+            $forgotten = $receipt->forgetMember($memberId) || $forgotten;
+        }
+        if ($forgotten) {
+            $this->receivers = $this->receiversNamed();
+        }
+
+        return $forgotten;
     }
 
     /** Each receipt's receiver once, in the order the goods came (as the receipts are read back), or null for nobody. */

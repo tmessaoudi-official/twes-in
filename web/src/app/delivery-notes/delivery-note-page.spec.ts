@@ -806,6 +806,13 @@ describe('DeliveryNotePage', () => {
     await pick('line-0-product', 'ART-1 · Portable 14"');
     type('delivery-note-receiver-name', ' Karim Jaziri ');
     await settle();
+    expect(
+      q('delivery-note-receiver-add'),
+      'adding to the contacts takes the right to change customers',
+    ).toBeNull();
+    granted.add('customer.write');
+    type('delivery-note-receiver-name', ' Karim Jaziri ');
+    await settle();
     const add = q('delivery-note-receiver-add')?.querySelector('input');
     expect(add, 'a name that is no contact may be added to them').toBeTruthy();
     add!.click();

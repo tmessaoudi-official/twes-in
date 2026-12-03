@@ -533,6 +533,21 @@ ask the lawyer before the pilot what is owed and to whom [unverified: not resear
 7. Tell the companies now and notify within the 72 hours where twes-in is controller, then write what happened and what
    changed here.
 
+## Forget the journal's old values
+
+Untried on an instance; `OwnerJournalValuesTest` runs it on a database of its own. The journal holds names only: an
+entry names a person or a business by its id, never by an address, a phone, an IBAN or a name. Entries written before
+that may still hold one, and no migration rewrites the journal's history. On an installation that ran before it, you
+make each such value « erased », as an erased account's address already is, nothing else of an entry changed:
+
+1. Count them, changing nothing: `docker compose … run --rm --no-deps migrate bin/console app:audit:forget-values --dry-run < /dev/null`.
+2. Take a backup, the only way back: `docker compose … exec -T backup twes-backup before-update` prints its label.
+3. <!-- run-input: it asks for the count typed back, so it is run alone from a terminal, never pasted with others -->
+   `docker compose … run --rm --no-deps migrate bin/console app:audit:forget-values --backup-label <the label>`: it
+   counts again and asks you to type that count; only then is every value rewritten, in one transaction. It runs in
+   `migrate`, the one service holding the schema owner's address, as the application's own role cannot rewrite the
+   journal. Run again, it finds nothing left.
+
 ## The monitor alerts
 
 The monitor check proves the readings, not the alerts (`make monitor-check`).

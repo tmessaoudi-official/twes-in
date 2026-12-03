@@ -28,6 +28,7 @@ use App\Shared\Domain\Event\DomainEvent;
 use App\Shared\Domain\Model\PostalAddress;
 use App\Shared\Domain\Service\CompanyOwned;
 use App\Shared\Domain\ValueObject\Receiver;
+use App\Shared\Domain\ValueObject\ReceiverCorrection;
 use App\Shared\Domain\ValueObject\ReceiverRule;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
@@ -108,6 +109,15 @@ class DeliveryNote implements CompanyOwned
 
     #[ORM\Column(type: 'uuid', nullable: true)]
     private ?Uuid $receivedByContactId = null;
+
+    /**
+     * Whom each correction of who received replaced, oldest first, with when and by whose account (ReceiverCorrection):
+     * the journal names the field alone.
+     *
+     * @var list<array{previous: string|null, previousContactId: string|null, correctedAt: string, correctedBy: string|null}>
+     */
+    #[ORM\Column(type: Types::JSON, options: ['jsonb' => true, 'default' => '[]'])]
+    private array $receiverCorrections = [];
 
     /** Who received, as the note's issued print names them: the receiver when it was validated, kept as it was then. */
     #[ORM\Column(length: Receiver::NAME_MAX, nullable: true)]
@@ -339,12 +349,13 @@ class DeliveryNote implements CompanyOwned
     /**
      * Who received a numbered note's goods, put right: a name misspelt, the wrong contact, or someone recorded by mistake.
      * The PDF the note was issued with stays as it was; the note's page and its delivered copy say the corrected name.
+     * The receiver it replaced is kept beside it, with when and by whom.
      *
      * @return bool whether it changed
      *
      * @throws DeliveryNoteTransitionRefused
      */
-    public function correctReceiver(?Receiver $receiver, \DateTimeImmutable $now): bool
+    public function correctReceiver(?Receiver $receiver, \DateTimeImmutable $now, ?Uuid $by): bool
     {
         if (DeliveryNoteStatus::Draft === $this->status || DeliveryNoteStatus::Cancelled === $this->status) {
             throw new DeliveryNoteTransitionRefused(\sprintf('The delivery note %s is %s: a draft names its receiver as it is revised, and a cancelled note delivers nothing.', $this->reference(), $this->status->value), 'receiver_named_as_drafted');
@@ -352,10 +363,17 @@ class DeliveryNote implements CompanyOwned
         if (null === $receiver ? null === $this->receivedByName : $receiver->equals($this->receiver())) {
             return false;
         }
+        $this->receiverCorrections[] = ReceiverCorrection::entry($this->receiver(), $now, $by);
         $this->receive($receiver);
         $this->updatedAt = $now;
 
         return true;
+    }
+
+    /** @return list<array{previous: string|null, previousContactId: string|null, correctedAt: string, correctedBy: string|null}> */
+    public function getReceiverCorrections(): array
+    {
+        return $this->receiverCorrections;
     }
 
     /**

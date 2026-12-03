@@ -162,6 +162,7 @@
       "note_no_longer_draft": "Le bon « {{reference}} » n’est plus un brouillon : seul un brouillon se modifie.",
       "note_validated_already": "Le bon « {{reference}} » n’est plus un brouillon : il a déjà été validé, ou annulé.",
       "receiver_named_as_drafted": "Le réceptionnaire d’un brouillon se nomme en l’enregistrant, et un bon annulé ne livre rien.",
+      "contacts_not_writable": "Ajouter ce nom aux contacts du client demande le droit « Créer et modifier les clients » : décochez la case, ou demandez-le à quelqu’un qui a ce droit.",
       "note_on_draft_invoice": "Le bon « {{reference}} » est sur un brouillon de facture : annulez d’abord ce brouillon.",
       "note_of_issued_invoice": "Le bon « {{reference}} » remet les articles d’une facture émise, qui les a déjà facturés : il ne se facture jamais de nouveau.",
       "nothing_left_to_invoice": "Il ne reste rien à facturer sur ces bons.",

@@ -13,6 +13,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Fiscal\Application\CurrencyScales;
 use App\Fiscal\Infrastructure\ApiPlatform\Output\DocumentPreview;
+use App\Module\Customers\Infrastructure\ApiPlatform\Security\CustomerPermission;
 use App\Module\Invoices\Application\InvoiceNotFound;
 use App\Module\Invoices\Application\ManageInvoices;
 use App\Module\Invoices\Domain\Exception\InvalidInvoice;
@@ -46,7 +47,7 @@ final readonly class PreviewInvoiceProcessor implements ProcessorInterface
         }
 
         try {
-            $previewed = $this->manage->preview($company, $data->input(), $id);
+            $previewed = $this->manage->preview($company, $data->input($this->guard->may($company, CustomerPermission::WRITE)), $id);
         } catch (InvoiceNotFound $absent) {
             throw new NotFoundHttpException('No such invoice.', $absent);
         } catch (InvoiceNotDraft $fixed) {

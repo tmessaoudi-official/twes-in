@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FormAnswer } from '../feedback/request-state';
 import type { ReceiverChoice } from './receiver';
 import { ReceiverDialog, type ReceiverDialogData } from './receiver-dialog';
+import { Session } from '../session/session';
 
 describe('ReceiverDialog', () => {
   let fixture: ComponentFixture<ReceiverDialog>;
@@ -35,6 +36,14 @@ describe('ReceiverDialog', () => {
       providers: [
         provideTranslateService(),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        {
+          provide: Session,
+          useValue: {
+            me: () => null,
+            hasPermission: (permission: string) => permission === 'customer.write',
+            hasModule: () => true,
+          },
+        },
         { provide: MatDialogRef, useValue: { close } },
         {
           provide: MAT_DIALOG_DATA,

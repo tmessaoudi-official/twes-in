@@ -9,6 +9,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type ReceiverContact, receiverChoice, receiverForm } from './receiver';
 import { ReceiverField } from './receiver-field';
+import { Session } from '../session/session';
 
 const CONTACTS: readonly ReceiverContact[] = [
   { contactId: 'k1', name: 'Ahmed Ben Salah' },
@@ -36,6 +37,7 @@ class Host {
 
 describe('ReceiverField', () => {
   let fixture: ComponentFixture<Host>;
+  const granted = new Set<string>();
 
   const q = (id: string): HTMLElement | null =>
     document.body.querySelector(`[data-testid="${id}"]`);
@@ -53,10 +55,20 @@ describe('ReceiverField', () => {
   };
 
   beforeEach(async () => {
+    granted.clear();
+    granted.add('customer.write');
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        {
+          provide: Session,
+          useValue: {
+            me: () => null,
+            hasPermission: (permission: string) => granted.has(permission),
+            hasModule: () => true,
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(Host);
@@ -105,6 +117,17 @@ describe('ReceiverField', () => {
     expect(q('receiver-add')).toBeNull();
     await type('Ahmed Ben Salah Junior');
     expect(q('receiver-add')).not.toBeNull();
+  });
+
+  it('offers no adding to someone who may not change customers, as the API would refuse it', async () => {
+    granted.delete('customer.write');
+    await type('Someone new');
+    expect(q('receiver-add')).toBeNull();
+    expect(receiverChoice(fixture.componentInstance.form())).toEqual({
+      contactId: null,
+      name: 'Someone new',
+      addToContacts: false,
+    });
   });
 
   it('opens the contacts above the field, never over the buttons a dialog has below it', () => {

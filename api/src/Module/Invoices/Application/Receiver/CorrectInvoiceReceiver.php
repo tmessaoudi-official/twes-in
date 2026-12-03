@@ -71,7 +71,7 @@ final readonly class CorrectInvoiceReceiver implements DeclaresAuditActions
                     throw new InvalidInvoice('receivedBy', $refused->message, $refused->reason, $refused->params);
                 }
             }
-            if ($invoice->correctReceiver($receiver, $this->clock->now())) {
+            if ($invoice->correctReceiver($receiver, $this->clock->now(), $actorUserId)) {
                 $this->invoices->save($invoice);
                 $this->audit->record(new AuditEntry(ManageInvoices::ENTITY_TYPE, $invoice->getId(), self::RECEIVER_CORRECTED, $actorUserId, ['fields' => ['receivedBy']], $company->getId()));
             }

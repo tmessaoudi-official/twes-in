@@ -335,7 +335,8 @@ final class DeliveryNoteResource
      * POST .../receiver: `{contactId}` names one of the customer's contacts, whose name is copied as it reads now;
      * `{name, addToContacts}` a name typed, added to the customer's contacts when asked; null, nobody. Sent back as
      * read, the receiver is kept as it was copied. Refused naming `receivedBy`: `unknown_choice`, `invalid_text`,
-     * `receiver_off` where the customer's notes name nobody, `receiver_required` at a delivery naming nobody where they
+     * `contacts_not_writable` for a name to add asked without customer.write, `receiver_off` where the customer's notes
+     * name nobody, `receiver_required` at a delivery naming nobody where they
      * must name someone.
      *
      * @var array<string, mixed>|null
@@ -345,7 +346,7 @@ final class DeliveryNoteResource
         'properties' => [
             'contactId' => ['type' => ['string', 'null'], 'format' => 'uuid'],
             'name' => ['type' => ['string', 'null'], 'maxLength' => Receiver::NAME_MAX],
-            'addToContacts' => ['type' => 'boolean', 'writeOnly' => true, 'description' => 'Adds the name typed to the customer\'s contacts as it is recorded.'],
+            'addToContacts' => ['type' => 'boolean', 'writeOnly' => true, 'description' => 'Adds the name typed to the customer\'s contacts as it is recorded; asked without customer.write, refused as `contacts_not_writable`.'],
         ],
     ])]
     #[Assert\Collection(fields: [
@@ -558,7 +559,7 @@ final class DeliveryNoteResource
     }
 
     /** @throws InvalidDeliveryNote */
-    public function input(): DeliveryNoteInput
+    public function input(bool $mayAddContacts): DeliveryNoteInput
     {
         $lines = [];
         foreach ($this->lines as $line) {
@@ -587,12 +588,12 @@ final class DeliveryNoteResource
                 $this->notesInternal,
             ),
             $lines,
-            $this->receiverChoice(),
+            $this->receiverChoice($mayAddContacts),
         );
     }
 
-    /** Who the request named as receiver; null for nobody. */
-    public function receiverChoice(): ?ReceiverChoice
+    /** Who the request named as receiver, added to the contacts only by someone who may change customers; null for nobody. */
+    public function receiverChoice(bool $mayAddContacts): ?ReceiverChoice
     {
         if (null === $this->receivedBy) {
             return null;
@@ -600,7 +601,7 @@ final class DeliveryNoteResource
         $contactId = $this->receivedBy['contactId'] ?? null;
         $name = $this->receivedBy['name'] ?? null;
 
-        return new ReceiverChoice(\is_string($contactId) ? $contactId : null, \is_string($name) ? $name : null, true === ($this->receivedBy['addToContacts'] ?? false));
+        return new ReceiverChoice(\is_string($contactId) ? $contactId : null, \is_string($name) ? $name : null, true === ($this->receivedBy['addToContacts'] ?? false), $mayAddContacts);
     }
 
     /** @param array<string, mixed> $line */

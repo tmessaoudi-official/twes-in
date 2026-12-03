@@ -407,6 +407,7 @@ function toOrder(
         receipt.receivedBy == null
           ? null
           : { name: receipt.receivedBy.name, contactId: receipt.receivedBy.memberId ?? null },
+      receivedByDeletedAccount: receipt.receivedByDeletedAccount,
       lines: receipt.lines.map((line) => ({ ...line })),
     })),
     receivers: raw.receivers ?? null,

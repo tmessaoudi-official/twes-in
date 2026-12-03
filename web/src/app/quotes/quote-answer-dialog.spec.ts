@@ -12,6 +12,7 @@ import { of } from 'rxjs';
 import { formatDay } from '../shared/i18n/format';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { QuoteAnswerDialog, type QuoteAnswerDialogData } from './quote-answer-dialog';
+import { Session } from '../shared/session/session';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -50,6 +51,14 @@ describe('QuoteAnswerDialog', () => {
           loader: provideTranslateLoader(() => new StaticLoader()),
         }),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        {
+          provide: Session,
+          useValue: {
+            me: () => null,
+            hasPermission: (permission: string) => permission === 'customer.write',
+            hasModule: () => true,
+          },
+        },
         { provide: MAT_DIALOG_DATA, useValue: { ...data, answer } },
         { provide: MatDialogRef, useValue: ref },
         {
