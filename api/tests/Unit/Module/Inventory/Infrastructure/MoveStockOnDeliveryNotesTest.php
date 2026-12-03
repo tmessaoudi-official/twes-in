@@ -21,6 +21,7 @@ use App\Module\Inventory\Application\Replay\StockMoveFailures;
 use App\Module\Inventory\Application\TellStockKeepers;
 use App\Module\Inventory\Domain\ValueObject\FailedMove;
 use App\Module\Inventory\Infrastructure\DeliveryNotes\MoveStockOnDeliveryNotes;
+use App\Module\Inventory\Infrastructure\Invoices\MoveStockOnInvoices;
 use App\Module\Inventory\Infrastructure\Module\InventoryModule;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
@@ -55,6 +56,8 @@ use App\Tests\Support\InMemoryStockLocations;
 use App\Tests\Support\InMemoryStockLots;
 use App\Tests\Support\InMemoryStockMoveFailures;
 use App\Tests\Support\InMemoryStockMovements;
+use App\Tests\Support\NoIssuedInvoices;
+use App\Tests\Support\NoSourceDeliveryNotes;
 use App\Tests\Support\RecordingLiveChanges;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
@@ -170,7 +173,10 @@ final class MoveStockOnDeliveryNotesTest extends TestCase
             }
         };
 
-        return [new MoveStockOnDeliveryNotes($move, new TellStockKeepers($memberships, $this->notifications, $this->effects), $logger, $this->recorded()), $logger];
+        $tell = new TellStockKeepers($memberships, $this->notifications, $this->effects);
+        $invoices = new MoveStockOnInvoices($move, $tell, $logger, new NoSourceDeliveryNotes(), $this->recorded(), new NoIssuedInvoices());
+
+        return [new MoveStockOnDeliveryNotes($move, $tell, $logger, $this->recorded(), $invoices), $logger];
     }
 
     /** @param list<DeliveredQuantity> $lines */

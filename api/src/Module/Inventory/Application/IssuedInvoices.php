@@ -28,4 +28,14 @@ interface IssuedInvoices
      * @return list<InvoiceIssued>
      */
     public function creditNotesOf(Uuid $companyId, Uuid $invoiceId): array;
+
+    /**
+     * What each issued credit note correcting an invoice built from these delivery note lines said when it was issued,
+     * so a note's move made after them can bring back what their returns found no sale for.
+     *
+     * @param list<Uuid> $deliveryNoteLineIds
+     *
+     * @return list<InvoiceIssued>
+     */
+    public function creditNotesOfDeliveredLines(Uuid $companyId, array $deliveryNoteLineIds): array;
 }

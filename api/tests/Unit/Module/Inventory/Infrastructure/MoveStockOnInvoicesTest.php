@@ -340,6 +340,11 @@ final class MoveStockOnInvoicesTest extends TestCase
             {
                 return [];
             }
+
+            public function linesOf(Uuid $deliveryNoteId, Uuid $companyId): array
+            {
+                return [];
+            }
         };
 
         // The credit notes correcting an invoice are the invoices' to say; InventoryTest runs it through the real one.
@@ -358,6 +363,11 @@ final class MoveStockOnInvoicesTest extends TestCase
             public function creditNotesOf(Uuid $companyId, Uuid $invoiceId): array
             {
                 return ($this->creditNotes)();
+            }
+
+            public function creditNotesOfDeliveredLines(Uuid $companyId, array $deliveryNoteLineIds): array
+            {
+                return [];
             }
         };
 

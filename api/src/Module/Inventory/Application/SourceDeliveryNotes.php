@@ -24,4 +24,9 @@ interface SourceDeliveryNotes
      * @return list<Uuid> the company's delivery notes those lines belong to, each once
      */
     public function ofLines(array $lineIds, Uuid $companyId): array;
+
+    /**
+     * @return list<Uuid> the lines of the company's delivery note, empty for a note of another company
+     */
+    public function linesOf(Uuid $deliveryNoteId, Uuid $companyId): array;
 }

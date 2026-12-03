@@ -21,6 +21,7 @@ use App\Module\Invoices\Domain\ValueObject\InvoicedQuantity;
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * Takes an invoice's own goods out of stock when it is issued, and brings back what a credit note's returned lines name
@@ -72,6 +73,17 @@ final readonly class MoveStockOnInvoices
         // A return already made finds its goods back and brings nothing twice; what one could not return was said when
         // it ran, and is not said again here.
         foreach ($this->invoices->creditNotesOf($event->companyId, $event->invoiceId) as $credit) {
+            $this->returned($credit, sayLeftOut: false);
+        }
+    }
+
+    /**
+     * A delivery note's move made after the credit notes of an invoice built from it: what their returns found no sale
+     * for comes back now, once, and is not said again.
+     */
+    public function afterDeliveryNoteMoved(Uuid $companyId, Uuid $deliveryNoteId): void
+    {
+        foreach ($this->invoices->creditNotesOfDeliveredLines($companyId, $this->notes->linesOf($deliveryNoteId, $companyId)) as $credit) {
             $this->returned($credit, sayLeftOut: false);
         }
     }

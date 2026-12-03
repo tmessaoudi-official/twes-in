@@ -36,9 +36,18 @@ final readonly class RepositoryIssuedInvoices implements IssuedInvoices
     public function creditNotesOf(Uuid $companyId, Uuid $invoiceId): array
     {
         $invoice = $this->invoices->ofIdInCompany($invoiceId, $companyId);
-        if (null === $invoice) {
-            return [];
-        }
+
+        return null === $invoice ? [] : self::issuedCorrections($invoice);
+    }
+
+    public function creditNotesOfDeliveredLines(Uuid $companyId, array $deliveryNoteLineIds): array
+    {
+        return array_merge([], ...array_map(self::issuedCorrections(...), $this->invoices->carryingDeliveryNoteLines($companyId, $deliveryNoteLineIds)));
+    }
+
+    /** @return list<InvoiceIssued> */
+    private static function issuedCorrections(Invoice $invoice): array
+    {
         $issued = array_filter($invoice->getCorrections(), static fn (Invoice $credit): bool => !\in_array($credit->getStatus(), [InvoiceStatus::Draft, InvoiceStatus::Cancelled], true));
 
         return array_values(array_map(static fn (Invoice $credit): InvoiceIssued => $credit->issuedEvent(), $issued));

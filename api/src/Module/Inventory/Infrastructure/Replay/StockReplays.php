@@ -75,6 +75,7 @@ final readonly class StockReplays implements StockMoveReplays
             return true;
         }
         $this->move->validated($note->getId(), $company, $note->getEstablishment()->getId(), $note->deliveredQuantities());
+        $this->moveInvoice->afterDeliveryNoteMoved($company, $note->getId());
 
         return [] !== $this->written(StockMovement::SOURCE_DELIVERY_NOTE, $note->getId(), $company);
     }

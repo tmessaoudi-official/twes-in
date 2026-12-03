@@ -15,6 +15,7 @@ use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
 use App\Module\Inventory\Application\Replay\StockMoveFailures;
 use App\Module\Inventory\Application\TellStockKeepers;
 use App\Module\Inventory\Domain\ValueObject\FailedMove;
+use App\Module\Inventory\Infrastructure\Invoices\MoveStockOnInvoices;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
@@ -31,7 +32,7 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 #[AsEventListener(event: DeliveryNoteCancelled::class, method: 'onCancelled')]
 final readonly class MoveStockOnDeliveryNotes
 {
-    public function __construct(private MoveStockForDeliveryNotes $move, private TellStockKeepers $tell, private LoggerInterface $logger, private StockMoveFailures $failures)
+    public function __construct(private MoveStockForDeliveryNotes $move, private TellStockKeepers $tell, private LoggerInterface $logger, private StockMoveFailures $failures, private MoveStockOnInvoices $invoices)
     {
     }
 
@@ -52,6 +53,8 @@ final readonly class MoveStockOnDeliveryNotes
         if ([] !== $reasons) {
             $this->told(fn () => $this->tell->deliveryNoteLeftLinesOut($event->companyId, $event->deliveryNoteId, $event->number, $event->actorId));
         }
+        // Nothing orders the worker's messages: a credit note of an invoice built from this note may have run first.
+        $this->invoices->afterDeliveryNoteMoved($event->companyId, $event->deliveryNoteId);
     }
 
     public function onCancelled(DeliveryNoteCancelled $event): void

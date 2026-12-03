@@ -41,4 +41,21 @@ final readonly class DeliveryNotesOfLines implements SourceDeliveryNotes
 
         return array_map(static fn (array $row): Uuid => $row['id'], $rows);
     }
+
+    public function linesOf(Uuid $deliveryNoteId, Uuid $companyId): array
+    {
+        /** @var list<array{id: Uuid}> $rows */
+        $rows = $this->entityManager->createQueryBuilder()
+            ->select('l.id AS id')
+            ->from(DeliveryNoteLine::class, 'l')
+            ->join('l.deliveryNote', 'n')
+            ->where('n.id = :note')
+            ->andWhere('n.company = :company')
+            ->setParameter('note', $deliveryNoteId, 'uuid')
+            ->setParameter('company', $companyId, 'uuid')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map(static fn (array $row): Uuid => $row['id'], $rows);
+    }
 }

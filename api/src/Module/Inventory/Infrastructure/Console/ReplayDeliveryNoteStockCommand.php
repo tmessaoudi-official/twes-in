@@ -15,6 +15,7 @@ use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
 use App\Module\Inventory\Application\Replay\SettleStockMoveFailures;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\Repository\StockMovementRepository;
+use App\Module\Inventory\Infrastructure\Invoices\MoveStockOnInvoices;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -36,6 +37,7 @@ final class ReplayDeliveryNoteStockCommand extends Command
         private readonly StockMovementRepository $movements,
         private readonly SettleStockMoveFailures $failures,
         private readonly MoveStockForDeliveryNotes $move,
+        private readonly MoveStockOnInvoices $invoices,
     ) {
         parent::__construct();
     }
@@ -78,6 +80,8 @@ final class ReplayDeliveryNoteStockCommand extends Command
             foreach ($this->move->validated($note->getId(), $company, $note->getEstablishment()->getId(), $note->deliveredQuantities()) as $reason) {
                 $io->warning($reason);
             }
+            // A credit note of an invoice built from this note may have run while its stock had not moved.
+            $this->invoices->afterDeliveryNoteMoved($company, $note->getId());
         } else {
             $io->error('A draft delivery note moves no stock.');
 
