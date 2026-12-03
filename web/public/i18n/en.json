@@ -659,6 +659,8 @@
       "stock_invoice_moved_no_stock": "The stock of invoice {{number}} could not be updated. Nothing moved: update it from “To watch”.",
       "stock_credit_lines_not_returned": "Credit note {{number}} is issued, but some of the goods it marks as returned did not come back to stock (neither sold by that invoice nor delivered by its delivery notes, or already returned).",
       "stock_credit_moved_no_stock": "The goods of credit note {{number}} could not be returned to stock. Nothing moved: update the stock from “To watch”.",
+      "stock_document_lines_left_out": "Some lines of {{number}} did not update the stock: another unit than the product’s, or no quantity. The stock keepers are told.",
+      "stock_document_moved_no_stock": "The stock of {{number}} could not be updated. The stock keepers are told.",
       "unknown": "New notification.",
       "subscription_payment_declared": "{{company}} declared a payment of {{amount}} {{currency}}.",
       "subscription_payment_decided": "Your payment of {{amount}} {{currency}} was answered.",
@@ -709,6 +711,8 @@
       "stock_invoice_moved_no_stock": "Invoice: stock not updated",
       "stock_credit_lines_not_returned": "Credit note: goods not back in stock",
       "stock_credit_moved_no_stock": "Credit note: stock not updated",
+      "stock_document_lines_left_out": "Document: lines that moved no stock",
+      "stock_document_moved_no_stock": "Document: stock not updated",
       "stock_count_difference": "Count difference",
       "stock_low": "Stock under its reorder point",
       "invoice_credit_limit_passed": "Credit limit passed",
@@ -3854,6 +3858,7 @@
     "inventory_serials": "Serial numbers in stock",
     "files_stored": "Stored files",
     "submissions_stuck": "Submissions left unanswered",
+    "events_not_run": "Effects left undone",
     "texts_forms": "Forms of reworded texts"
   },
   "support_access": {

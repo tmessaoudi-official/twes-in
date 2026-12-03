@@ -9,7 +9,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Shared;
 
+use App\DataHealth\Application\DataFinding;
 use App\Shared\Application\Transactions;
+use App\Shared\Infrastructure\DataHealth\EventListenerChecks;
+use App\Shared\Infrastructure\Doctrine\CommittedWork;
 use App\Shared\Infrastructure\Events\ListenerNames;
 use App\Shared\Infrastructure\Events\ListenerToRun;
 use App\Shared\Infrastructure\Events\OutboxDomainEvents;
@@ -19,9 +22,12 @@ use App\Tests\Support\Events\SomethingHappened;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
+use Symfony\Component\Messenger\Transport\TransportInterface;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * The outbox (docs/SPEC.md § 7, 2026-11-15 23:06): what a change's events must still cause is written to the `events`
@@ -64,10 +70,24 @@ final class OutboxDomainEventsTest extends KernelTestCase
         self::assertSame(0, $this->queued());
     }
 
+    /** A publish outside any unit of work would be stored on its own, after or without the change: it is refused. */
+    public function testAPublishOutsideAChangesTransactionIsRefused(): void
+    {
+        [$outbox] = $this->outboxWithTwoListeners();
+
+        try {
+            $outbox->publish(new SomethingHappened('alone'));
+            self::fail('a publish outside a transaction is refused');
+        } catch (\LogicException $refused) {
+            self::assertStringContainsString('inside the transaction', $refused->getMessage());
+        }
+        self::assertSame(0, $this->queued());
+    }
+
     public function testEachMessageRunsTheOneListenerItNamesOnce(): void
     {
         [$outbox, $first, $second] = $this->outboxWithTwoListeners();
-        $outbox->publish(new SomethingHappened('both'));
+        static::getContainer()->get(Transactions::class)->run(static fn () => $outbox->publish(new SomethingHappened('both')));
 
         $receiver = static::getContainer()->get('messenger.transport.events');
         self::assertInstanceOf(ReceiverInterface::class, $receiver);
@@ -97,6 +117,30 @@ final class OutboxDomainEventsTest extends KernelTestCase
         $run(new ListenerToRun(new SomethingHappened('orphan'), RecordingListener::class.'::gone'));
     }
 
+    /**
+     * A listener whose retries are spent is set aside on the failed transport, its effect missing while its change stands:
+     * the data check counts each one under the company its event names, and whatever else failed is not its business.
+     */
+    public function testAListenerSetAsideForGoodIsFoundUnderItsCompany(): void
+    {
+        self::bootKernel();
+        $failed = static::getContainer()->get('messenger.transport.failed');
+        self::assertInstanceOf(TransportInterface::class, $failed);
+        $acme = Uuid::v7();
+        $listener = RecordingListener::class.'::onHappened';
+        $failed->send(new Envelope(new ListenerToRun(new SomethingHappened('first', $acme), $listener)));
+        $failed->send(new Envelope(new ListenerToRun(new SomethingHappened('second', $acme), $listener)));
+        $failed->send(new Envelope(new ListenerToRun(new SomethingHappened('of nobody'), $listener)));
+        $failed->send(new Envelope(new \stdClass()));
+
+        $findings = [...static::getContainer()->get(EventListenerChecks::class)->findings(EventListenerChecks::NOT_RUN)];
+
+        self::assertSame([
+            [$acme->toRfc4122(), '2 runs of '.$listener],
+            [null, '1 runs of '.$listener],
+        ], array_map(static fn (DataFinding $finding): array => [$finding->companyId?->toRfc4122(), strstr($finding->detail, ' set aside', true)], $findings));
+    }
+
     /** @return array{OutboxDomainEvents, RecordingListener, RecordingListener} */
     private function outboxWithTwoListeners(): array
     {
@@ -109,7 +153,7 @@ final class OutboxDomainEventsTest extends KernelTestCase
         $dispatcher->addListener(SomethingHappened::class, [$second, 'alsoOnHappened']);
         self::assertNotSame(ListenerNames::of([$first, 'onHappened']), ListenerNames::of([$second, 'alsoOnHappened']));
 
-        return [new OutboxDomainEvents($dispatcher, static::getContainer()->get(MessageBusInterface::class)), $first, $second];
+        return [new OutboxDomainEvents($dispatcher, static::getContainer()->get(MessageBusInterface::class), static::getContainer()->get(CommittedWork::class)), $first, $second];
     }
 
     private function queued(): int

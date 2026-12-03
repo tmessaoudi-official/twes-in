@@ -21,7 +21,9 @@ use Symfony\Component\Uid\Uuid;
  * Tells the people who keep a company's stock (its members whose role grants `stock.write`) what a delivery note did not
  * move: the note is already committed, so a log line alone would reach nobody. Each is
  * told on their own channel, so a member who cannot act on it never sees it. What a document did not move is said to
- * whoever issued, validated or cancelled it too, in their request's answer, whether or not they keep the stock.
+ * whoever issued, validated or cancelled it too: in their request's answer where it was found inside that request, and
+ * otherwise, the move having run in the worker once the document was stored (the outbox), in their notifications, once,
+ * unless they keep the stock and were told with the keepers already.
  */
 final readonly class TellStockKeepers
 {
@@ -49,6 +51,10 @@ final readonly class TellStockKeepers
 
     /** A document's stock did not all move (`outcome` left_out) or did not move at all (failed), said to whoever acted. */
     public const string DOCUMENT_NOT_MOVED = 'stock.document_not_moved';
+    /** The same, told to whoever acted when no request answers it and they do not keep the stock: some lines moved none. */
+    public const string DOCUMENT_LINES_LEFT_OUT = 'stock.document_lines_left_out';
+    /** The same: nothing moved. */
+    public const string DOCUMENT_MOVED_NO_STOCK = 'stock.document_moved_no_stock';
 
     public function __construct(private MembershipRepository $memberships, private Notifications $notifications, private Effects $effects)
     {
@@ -72,49 +78,58 @@ final readonly class TellStockKeepers
         $this->tellAll($companyId, self::LOW, $payload, null);
     }
 
-    public function deliveryNoteLeftLinesOut(Uuid $companyId, Uuid $deliveryNoteId, string $number): void
+    public function deliveryNoteLeftLinesOut(Uuid $companyId, Uuid $deliveryNoteId, string $number, ?Uuid $actor = null): void
     {
         $this->tell($companyId, self::LINES_LEFT_OUT, $deliveryNoteId, $number);
-        $this->notMoved($deliveryNoteId, 'delivery_note', 'left_out', $number);
+        $this->notMoved($companyId, $deliveryNoteId, 'delivery_note', 'left_out', $number, $actor);
     }
 
-    public function deliveryNoteMovedNoStock(Uuid $companyId, Uuid $deliveryNoteId, string $number): void
+    public function deliveryNoteMovedNoStock(Uuid $companyId, Uuid $deliveryNoteId, string $number, ?Uuid $actor = null): void
     {
         $this->tell($companyId, self::MOVED_NO_STOCK, $deliveryNoteId, $number);
-        $this->notMoved($deliveryNoteId, 'delivery_note', 'failed', $number);
+        $this->notMoved($companyId, $deliveryNoteId, 'delivery_note', 'failed', $number, $actor);
     }
 
-    public function invoiceLeftLinesOut(Uuid $companyId, Uuid $invoiceId, string $number): void
+    public function invoiceLeftLinesOut(Uuid $companyId, Uuid $invoiceId, string $number, ?Uuid $actor = null): void
     {
         $this->tellAll($companyId, self::INVOICE_LINES_LEFT_OUT, ['invoice_id' => $invoiceId->toRfc4122(), 'number' => $number], null);
-        $this->notMoved($invoiceId, 'invoice', 'left_out', $number);
+        $this->notMoved($companyId, $invoiceId, 'invoice', 'left_out', $number, $actor);
     }
 
-    public function invoiceMovedNoStock(Uuid $companyId, Uuid $invoiceId, string $number): void
+    public function invoiceMovedNoStock(Uuid $companyId, Uuid $invoiceId, string $number, ?Uuid $actor = null): void
     {
         $this->tellAll($companyId, self::INVOICE_MOVED_NO_STOCK, ['invoice_id' => $invoiceId->toRfc4122(), 'number' => $number], null);
-        $this->notMoved($invoiceId, 'invoice', 'failed', $number);
+        $this->notMoved($companyId, $invoiceId, 'invoice', 'failed', $number, $actor);
     }
 
-    public function creditLinesNotReturned(Uuid $companyId, Uuid $creditNoteId, string $number): void
+    public function creditLinesNotReturned(Uuid $companyId, Uuid $creditNoteId, string $number, ?Uuid $actor = null): void
     {
         $this->tellAll($companyId, self::CREDIT_LINES_NOT_RETURNED, ['invoice_id' => $creditNoteId->toRfc4122(), 'number' => $number], null);
-        $this->notMoved($creditNoteId, 'credit_note', 'left_out', $number);
+        $this->notMoved($companyId, $creditNoteId, 'credit_note', 'left_out', $number, $actor);
     }
 
-    public function creditMovedNoStock(Uuid $companyId, Uuid $creditNoteId, string $number): void
+    public function creditMovedNoStock(Uuid $companyId, Uuid $creditNoteId, string $number, ?Uuid $actor = null): void
     {
         $this->tellAll($companyId, self::CREDIT_MOVED_NO_STOCK, ['invoice_id' => $creditNoteId->toRfc4122(), 'number' => $number], null);
-        $this->notMoved($creditNoteId, 'credit_note', 'failed', $number);
+        $this->notMoved($companyId, $creditNoteId, 'credit_note', 'failed', $number, $actor);
     }
 
     /**
      * @param 'invoice'|'credit_note'|'delivery_note' $document
      * @param 'left_out'|'failed'                     $outcome
      */
-    private function notMoved(Uuid $documentId, string $document, string $outcome, string $number): void
+    private function notMoved(Uuid $companyId, Uuid $documentId, string $document, string $outcome, string $number, ?Uuid $actor): void
     {
         $this->effects->said(new Effect(self::DOCUMENT_NOT_MOVED, $documentId, ['document' => $document, 'outcome' => $outcome, 'number' => $number]));
+        if (null === $actor) {
+            return;
+        }
+        foreach ($this->memberships->ofCompany($companyId) as $membership) {
+            if ($membership->getUser()->getId()->equals($actor) && !$membership->getRole()->grants(self::PERMISSION)) {
+                $type = 'failed' === $outcome ? self::DOCUMENT_MOVED_NO_STOCK : self::DOCUMENT_LINES_LEFT_OUT;
+                $this->notifications->publish(new Notification('user:'.$actor->toRfc4122(), $type, ['document' => $document, 'document_id' => $documentId->toRfc4122(), 'number' => $number, 'company' => self::company($membership)], $companyId->toRfc4122()));
+            }
+        }
     }
 
     private function tell(Uuid $companyId, string $type, Uuid $deliveryNoteId, string $number): void

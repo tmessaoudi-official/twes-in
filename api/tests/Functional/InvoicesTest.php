@@ -2297,7 +2297,9 @@ final class InvoicesTest extends ApiTestCase
         $this->client->request('GET', $this->path($nobody).'/pdf');
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('<bdi>Sami Trabelsi</bdi>', (string) $this->client->getResponse()->getContent(), 'the stored PDF says who received');
-        $this->sendJson('PUT', $this->path($nobody), $this->invoice(['version' => $issued['version'], 'lines' => $goods, 'receivedBy' => ['name' => 'Sami Trabelsy']]));
+        // The version as it stands: the worker's storing of the PDF counted a save after the issue answered.
+        $this->getJson($this->path($nobody));
+        $this->sendJson('PUT', $this->path($nobody), $this->invoice(['version' => $this->json()['version'] ?? null, 'lines' => $goods, 'receivedBy' => ['name' => 'Sami Trabelsy']]));
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'an issued invoice is never changed');
         self::assertSame(['invoice_no_longer_draft', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');
         $this->getJson($this->path($nobody));

@@ -14,6 +14,8 @@ use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Fiscal\Domain\Repository\CustomerTaxRegimeRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Customers\Domain\Model\Customer;
+use App\Module\DeliveryNotes\Domain\Event\DeliveryNoteCancelled;
+use App\Module\DeliveryNotes\Domain\Event\DeliveryNoteValidated;
 use App\Module\DeliveryNotes\Domain\Repository\DeliveryNoteRepository;
 use App\Module\Inventory\Application\CancelledDeliveryNotes;
 use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
@@ -30,8 +32,12 @@ use App\Module\Vendors\Domain\ValueObject\VendorProfile;
 use App\ModuleRegistry\Domain\Model\ModuleState;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
+use App\Shared\Infrastructure\Events\ListenerNames;
+use App\Shared\Infrastructure\Events\ListenerToRun;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
+use App\Tests\Support\Events\FailingListener;
+use App\Tests\Support\Events\HandOverEvents;
 use App\Tests\Support\MakesPictures;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
@@ -648,6 +654,51 @@ final class InventoryTest extends ApiTestCase
         self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM stock_movement WHERE source_type = 'invoice'"));
     }
 
+    /**
+     * The worker may hand a listener's message over twice, when its consumer died after the work and before the
+     * acknowledgement: every listener of the documents' events then does its work once. Each runs twice here, and what
+     * the documents left (movements, files, links, failures, notifications and the mails queued) is read before and after.
+     */
+    public function testEveryDocumentListenerHandedOverTwiceDoesItsWorkOnce(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'delivery_note.read', 'delivery_note.write', 'delivery_note.validate', 'invoice.read', 'invoice.write', 'invoice.issue']);
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->laptopId, 'locationId' => $this->defaultLocationId(), 'quantity' => '10']);
+        $customerId = $this->customer();
+        $this->issuedInvoice($customerId, [['productId' => $this->laptopId, 'quantity' => '3']]);
+        $note = $this->validatedNote($customerId, '2');
+        $this->postJson($this->path('invoices/from-delivery-notes'), ['deliveryNoteIds' => [$note]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->path('invoices', $this->stringAt($this->json(), 'id')).'/issue', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        $cancelled = $this->validatedNote($customerId, '1');
+        $this->postJson($this->path('delivery-notes', $cancelled).'/cancel', null);
+        self::assertResponseIsSuccessful();
+        $left = fn (): array => array_map(fn (string $sql): mixed => $this->em()->getConnection()->fetchAllNumeric($sql), [
+            'SELECT kind, source_type, source_id, quantity FROM stock_movement ORDER BY id',
+            'SELECT id, pdf_file_id FROM invoice ORDER BY id',
+            'SELECT id, pdf_file_id, invoiced_by_invoice_id FROM delivery_note ORDER BY id',
+            'SELECT count(*) FROM file',
+            'SELECT count(*) FROM stock_move_failure',
+            'SELECT count(*) FROM inbox_item',
+            "SELECT count(*) FROM messenger_messages WHERE queue_name <> 'events'",
+        ]);
+        $before = $left();
+        self::assertSame(['5.000'], array_column($this->levels(), 'quantity'));
+
+        $again = static::getContainer()->get(HandOverEvents::class)->again();
+
+        self::assertSame($before, $left(), 'nothing done twice');
+        self::assertSame(['5.000'], array_column($this->levels(), 'quantity'));
+        $dispatcher = static::getContainer()->get('event_dispatcher');
+        self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
+        $listeners = array_merge(...array_map(static fn (string $event): array => array_map(ListenerNames::of(...), $dispatcher->getListeners($event)), [InvoiceIssued::class, DeliveryNoteValidated::class, DeliveryNoteCancelled::class]));
+        $handed = array_map(static fn (object $message): string => $message instanceof ListenerToRun ? $message->listener : $message::class, $again);
+        sort($listeners);
+        $handed = array_values(array_unique($handed));
+        sort($handed);
+        self::assertSame($listeners, $handed, 'every listener of the three events was handed over twice');
+    }
+
     public function testAnIssuedInvoiceStillTakesItsGoodsOutWhenAnotherOfItsListenersFails(): void
     {
         $this->signedIn(['stock.read', 'stock.write', 'invoice.read', 'invoice.write', 'invoice.issue']);
@@ -657,12 +708,11 @@ final class InventoryTest extends ApiTestCase
         $this->client->disableReboot();
         $dispatcher = static::getContainer()->get('event_dispatcher');
         self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
-        $dispatcher->addListener(InvoiceIssued::class, static function (): never {
-            throw new \RuntimeException('the file storage is down');
-        }, 1000);
+        $dispatcher->addListener(InvoiceIssued::class, [new FailingListener('the file storage is down'), 'onEvent'], 1000);
 
         $direct = $this->issuedInvoice($customerId, [['productId' => $this->laptopId, 'quantity' => '3']]);
 
+        self::assertSame([FailingListener::class.'::onEvent: the file storage is down'], $this->listenerFailures(), 'each listener is a message of its own');
         self::assertSame(['7.000'], array_column($this->levels(), 'quantity'), 'the issue is committed, and so is what it moves');
         self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM stock_movement WHERE source_type = 'invoice' AND source_id = ?", [$direct]));
     }

@@ -313,8 +313,10 @@ aggregate is valid before it is persisted. Value objects where an invariant exis
 money, tax rate); they are stored through custom DBAL types or embeddables, Doctrine's documented ways.
 Money and quantity are not value objects yet: amounts and quantities are numeric strings each entity
 checks, until the composite products goal builds `Quantity` and `Money` with unit conversion (§ 7, 2026-09-16).
-Entities are not `final` (Doctrine proxies). Domain events are plain objects recorded by the aggregate
-and dispatched in-process after the use case commits; no message bus, no event sourcing, no read models.
+Entities are not `final` (Doctrine proxies). Domain events are plain objects recorded by the aggregate and
+published inside the use case's own transaction: each listener an event has is written as one message to Messenger's
+Doctrine `events` transport (the outbox, § 7 2026-11-15 23:06), stored with the change or not at all, and the worker
+runs it once committed, retrying it; no event sourcing, no read models.
 Thin contexts (vendors, units) may have a use case that only calls the repository; the layers stay, the
 ceremony does not. Every timestamp is UTC (`date.timezone=UTC` in the image and the test bootstrap;
 `datetime_immutable` columns).

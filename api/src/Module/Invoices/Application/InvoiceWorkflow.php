@@ -224,10 +224,10 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
             // Last, after the series' and the stock's locks: whether this invoice took its customer past their credit
             // limit is read from what was owed before it, under the account's hold, and told once this commits.
             $this->creditWatchers->whileIssuing($company, $invoice);
+            $this->events->publish(...$invoice->releaseEvents());
 
             return $invoice;
         });
-        $this->events->publish(...$invoice->releaseEvents());
 
         return $invoice;
     }

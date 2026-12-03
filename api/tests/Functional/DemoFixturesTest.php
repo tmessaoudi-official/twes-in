@@ -254,6 +254,8 @@ final class DemoFixturesTest extends ApiTestCase
         $application->setAutoExit(false);
         $tester = new ApplicationTester($application);
         $tester->run(['command' => 'doctrine:fixtures:load', '--append' => true], ['interactive' => false]);
+        // The worker's part once the load is over: what the dataset left in the outbox runs, as it would after a load.
+        $this->handOverEvents();
 
         return $tester;
     }

@@ -80,12 +80,16 @@ async function soldWithoutStock(page: Page, productId: string, number: string): 
         ],
       })) as { id: string };
       await send('POST', `${base}/delivery-notes/${note.id}/validate`, null);
+      // The worker moves the stock once the validation is committed (the outbox), so the movement is waited for.
       // The list answers JSON-LD alone: asked for plain JSON it refuses, and its refusal holds no rows.
-      const listed = await fetch(`${base}/stock-movements?productId[]=${id}`);
-      if (!listed.ok) throw new Error(`the movements list answered ${listed.status}`);
-      const [first] = ((await listed.json()) as { member: { locationId: string }[] }).member;
-      if (!first) throw new Error('the note moved no stock');
-      return first.locationId;
+      for (const until = Date.now() + 15_000; Date.now() < until;) {
+        const listed = await fetch(`${base}/stock-movements?productId[]=${id}`);
+        if (!listed.ok) throw new Error(`the movements list answered ${listed.status}`);
+        const [first] = ((await listed.json()) as { member: { locationId: string }[] }).member;
+        if (first) return first.locationId;
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+      throw new Error('the note moved no stock');
     },
     [CSRF, productId, number, SOLD] as const,
   );

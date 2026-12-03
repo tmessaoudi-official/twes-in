@@ -104,6 +104,17 @@ sleep 5
 wait "$driver" || fail "the sellers stopped (see $CHAOS_OUT/driver.log)"
 step "$(tail -n 1 "$CHAOS_OUT/driver.log")"
 
+# What the sales left in the outbox is the worker's to run once they are committed: a message a killed worker held comes
+# back once its redelivery time is over (messenger.yaml, 120 s), so the run waits for the queue to empty, a bounded
+# wait, before reading anything back. One set aside for good is the data check's events.not_run, never a wait.
+waited=0
+until [[ "$(dc exec -T postgres psql -U twes -d twes -At -c "SELECT count(*) FROM messenger_messages WHERE queue_name = 'events'" </dev/null)" == 0 ]]; do
+  ((waited >= 300)) && fail "the worker left the outbox unrun after ${waited} s"
+  sleep 5
+  waited=$((waited + 5))
+done
+step "the outbox run by the worker (${waited} s after the sellers stopped)"
+
 : > "$CHAOS_OUT/checks.tsv"
 for check in app:data:check app:invoices:verify-chain; do
   code=0

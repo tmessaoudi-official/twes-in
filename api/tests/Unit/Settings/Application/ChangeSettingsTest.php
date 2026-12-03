@@ -128,7 +128,7 @@ final class ChangeSettingsTest extends TestCase
         self::assertSame([], $this->audit->entries);
     }
 
-    public function testAPersonsOwnChoiceIsToldOnceCommittedAndASharedOneIsNot(): void
+    public function testAPersonsOwnChoiceIsToldInsideItsTransactionAndASharedOneIsNot(): void
     {
         $this->change->change($this->context, 'presentation.language', SettingLevel::User, 'en', $this->userId);
         $this->change->change($this->context, 'presentation.language', SettingLevel::User, 'en', $this->userId);
@@ -141,7 +141,7 @@ final class ChangeSettingsTest extends TestCase
             new PersonalSettingChanged($this->userId, 'presentation.density', 'compact'),
             new PersonalSettingChanged($this->userId, 'presentation.language', null, 'fr'),
         ], $this->events->published, 'the same value again changes nothing, and a company default is no person\'s');
-        self::assertSame([false, false, false], $this->events->whileInTransaction);
+        self::assertSame([true, true, true], $this->events->whileInTransaction, 'published inside the transaction, stored with the change (the outbox)');
     }
 
     public function testChangingAgainRevisesTheSameRow(): void

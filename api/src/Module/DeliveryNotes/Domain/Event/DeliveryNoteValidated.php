@@ -24,6 +24,7 @@ final readonly class DeliveryNoteValidated implements DomainEvent
         public string $number,
         public \DateTimeImmutable $issueDate,
         public array $lines,
+        public ?Uuid $actorId = null,
     ) {
     }
 }

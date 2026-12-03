@@ -16,6 +16,7 @@ use App\Kernel;
 use App\Module\Invoices\Application\FacturX\CiiInvoiceXml;
 use App\Shared\Infrastructure\Intl\CatalogueLanguages;
 use App\Shared\Infrastructure\Logging\ChannelStreams;
+use App\Tests\Support\Events\HandOverEvents;
 use App\Tests\Support\FailingAnswers;
 use App\Tests\Support\FakeFacturXPdf;
 use App\Tests\Support\FakePdfRenderer;
@@ -52,6 +53,7 @@ final class StatefulServicesTest extends TestCase
         ChannelStreams::class => 'a Monolog handler keeping one open file per channel and day, for every request alike; the logger it serves resets it through Monolog\'s own reset()',
         CiiInvoiceXml::class => 'the document of one write(), made anew at its start before anything reads it',
         Kernel::class => 'the kernel itself: its bundles and container are what every request runs on',
+        HandOverEvents::class => 'the tests only: the listener failures of a whole case, across the kernels its requests reboot, which the case reads and forgets in its setUp and teardown',
         FakePdfRenderer::class => 'a test\'s recorder, read by the test after its requests; no worker runs it',
         FakeFacturXPdf::class => 'a test\'s recorder, read by the test after its requests; no worker runs it',
         RecordedLogs::class => 'a test\'s recorder, read by the test after its requests; no worker runs it',

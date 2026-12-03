@@ -290,7 +290,7 @@ final class InvoiceWorkflowTest extends TestCase
         }
     }
 
-    public function testIssuingNumbersTheInvoiceWithWhatItsCustomerAndCompanySayAndTellsOnceItIsStored(): void
+    public function testIssuingNumbersTheInvoiceWithWhatItsCustomerAndCompanySayAndTellsInsideItsTransaction(): void
     {
         $customer = $this->customer('export', 'fiscal.mention.tn.export');
         $atCustomer = new SettingContext($this->company, customerId: $customer->getId());
@@ -316,7 +316,7 @@ final class InvoiceWorkflowTest extends TestCase
         $event = $this->events->published[0];
         self::assertInstanceOf(InvoiceIssued::class, $event);
         self::assertSame([$invoice->getId(), InvoiceType::Invoice, 'FAC-2026-09-00001', '2026-09-15'], [$event->invoiceId, $event->type, $event->number, $event->issueDate->format('Y-m-d')]);
-        self::assertSame([false], $this->events->whileInTransaction, 'published once the transaction is over');
+        self::assertSame([true], $this->events->whileInTransaction, 'published inside the transaction, stored with the change (the outbox)');
 
         self::assertSame('FAC-2026-09-00002', $this->workflow->issue($this->company, $this->draft($customer)->getId(), null)->getNumber());
     }

@@ -37,6 +37,8 @@ final class DataCheckMembersTest extends ApiTestCase
         $application->setAutoExit(false);
         $tester = new ApplicationTester($application);
         $tester->run(['command' => 'doctrine:fixtures:load', '--append' => true], ['interactive' => false]);
+        // The worker's part once the load is over: what the dataset left in the outbox runs, as it would after a load.
+        $this->handOverEvents();
         self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
         $this->company = $this->text($this->db()->fetchOne("SELECT id FROM company WHERE name = 'Carthage Conseil'"));
     }

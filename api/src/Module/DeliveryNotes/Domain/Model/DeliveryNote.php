@@ -246,7 +246,7 @@ class DeliveryNote implements CompanyOwned
      * @throws DeliveryNoteNotDraft
      * @throws InvalidDeliveryNote
      */
-    public function validate(string $number, \DateTimeImmutable $issueDate, DeliveryNotePrint $print, PrintedNames $names, \DateTimeImmutable $now, ?Receiver $receiver = null, ReceiverRule $rule = ReceiverRule::Optional): void
+    public function validate(string $number, \DateTimeImmutable $issueDate, DeliveryNotePrint $print, PrintedNames $names, \DateTimeImmutable $now, ?Receiver $receiver = null, ReceiverRule $rule = ReceiverRule::Optional, ?Uuid $actorId = null): void
     {
         $this->assertDraft('is validated', validating: true);
         $refused = ReceiverRule::Off === $rule ? $rule->refusal($receiver) : null;
@@ -291,6 +291,7 @@ class DeliveryNote implements CompanyOwned
             $number,
             $this->issueDate,
             $this->deliveredQuantities(),
+            $actorId,
         );
     }
 
@@ -400,7 +401,7 @@ class DeliveryNote implements CompanyOwned
      *
      * @throws DeliveryNoteTransitionRefused
      */
-    public function cancel(\DateTimeImmutable $now): void
+    public function cancel(\DateTimeImmutable $now, ?Uuid $actorId = null): void
     {
         $was = $this->status;
         if (DeliveryNoteStatus::Draft !== $was && DeliveryNoteStatus::Validated !== $was) {
@@ -411,7 +412,7 @@ class DeliveryNote implements CompanyOwned
         $this->status = DeliveryNoteStatus::Cancelled;
         $this->updatedAt = $now;
         if (DeliveryNoteStatus::Validated === $was) {
-            $this->events[] = new DeliveryNoteCancelled($this->id, $this->company->getId(), $this->establishment->getId(), $this->number ?? throw new \LogicException('A validated delivery note has a number.'));
+            $this->events[] = new DeliveryNoteCancelled($this->id, $this->company->getId(), $this->establishment->getId(), $this->number ?? throw new \LogicException('A validated delivery note has a number.'), $actorId);
         }
     }
 

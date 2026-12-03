@@ -94,8 +94,7 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
     {
         // Held until this transaction ends and read as it stands, before the series: a request that read the draft
         // before another validated it is refused here, and takes no number.
-        $note = $this->transactions->run(fn (): DeliveryNote => $this->numbered($company, $this->locked($company, $id), $actorUserId, null, $consent));
-        $this->events->publish(...$note->releaseEvents());
+        $note = $this->transactions->run(fn (): DeliveryNote => $this->told($this->numbered($company, $this->locked($company, $id), $actorUserId, null, $consent)));
 
         return $note;
     }
@@ -121,9 +120,8 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
             $receiver = null === $receivedBy ? null : $this->receiver($company, $note, $receivedBy, $actorUserId);
             $note = $this->numbered($company, $note, $actorUserId, $receiver, $consent);
 
-            return $this->delivered($company, $note, null, null, $actorUserId);
+            return $this->told($this->delivered($company, $note, null, null, $actorUserId));
         });
-        $this->events->publish(...$note->releaseEvents());
 
         return $note;
     }
@@ -138,8 +136,7 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
      */
     public function deliver(Company $company, Uuid $id, ?\DateTimeImmutable $deliveredAt, ?Uuid $actorUserId, ?ReceiverChoice $receivedBy = null): DeliveryNote
     {
-        $note = $this->transactions->run(fn (): DeliveryNote => $this->delivered($company, $this->locked($company, $id), $deliveredAt, $receivedBy, $actorUserId));
-        $this->events->publish(...$note->releaseEvents());
+        $note = $this->transactions->run(fn (): DeliveryNote => $this->told($this->delivered($company, $this->locked($company, $id), $deliveredAt, $receivedBy, $actorUserId)));
 
         return $note;
     }
@@ -186,12 +183,19 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
                 // An issued invoice is named by its number; a draft has none yet, and is what can be cancelled first.
                 throw null === $invoice->number ? new DeliveryNoteTransitionRefused(\sprintf('The delivery note %s is on a draft invoice: cancel that draft first.', $reference), 'note_on_draft_invoice', ['reference' => $reference]) : new DeliveryNoteTransitionRefused(\sprintf('The delivery note %s is on the invoice %s, which is not cancelled.', $reference, $invoice->number), 'note_on_invoice', ['reference' => $reference, 'invoice' => $invoice->number]);
             }
-            $note->cancel($this->clock->now());
+            $note->cancel($this->clock->now(), $actorUserId);
             $this->notes->save($note);
             $this->record($company, $note, self::CANCELLED, [], $actorUserId);
 
-            return $note;
+            return $this->told($note);
         });
+
+        return $note;
+    }
+
+    /** The note's events go out inside its change's transaction, stored with it (the outbox). */
+    private function told(DeliveryNote $note): DeliveryNote
+    {
         $this->events->publish(...$note->releaseEvents());
 
         return $note;
@@ -215,7 +219,7 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
         }
         $printing = DeliveryNotePrinting::today($this->settings, $note);
         $units = array_map(static fn (DeliveryNoteLine $line): Unit => $line->getUnit(), $note->getLines());
-        $note->validate($allocated->number, $allocated->issueDate, $printing, $this->names->now($company, $printing->language, $units), $this->clock->now(), $receiver, DeliveryNoteSettings::receiverRule($this->settings, $note));
+        $note->validate($allocated->number, $allocated->issueDate, $printing, $this->names->now($company, $printing->language, $units), $this->clock->now(), $receiver, DeliveryNoteSettings::receiverRule($this->settings, $note), $actorUserId);
         $this->totals->checked($note);
         $this->notes->save($note);
         // The read above answers at once and takes no lock; what decides is read again under the stock's locks here, so

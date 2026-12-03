@@ -412,6 +412,12 @@ when@test:
                 - { name: kernel.event_listener, event: kernel.response, method: onResponseLate, priority: -128 }
         App\Tests\Support\Module\LedgerFixtureModule:
             tags: ['app.modules.declarations']
+        # The worker's part: what a request left in the outbox runs once it has answered, below the company filter's lift.
+        App\Tests\Support\Events\HandOverEvents:
+            public: true
+            autowire: true
+            tags:
+                - { name: kernel.event_listener, event: kernel.terminate, method: onTerminate, priority: -2048 }
         # FrameworkBundle hardcodes MOCKSESSID for the mock file session storage; the functional tests assert the
         # cookie the browser will actually see, name included, so the test factory carries the real name.
         session.storage.factory.mock_file:

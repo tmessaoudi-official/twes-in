@@ -45,6 +45,16 @@ final class CommittedWork implements StagedUntilCommit, ResetInterface
         --$this->depth;
     }
 
+    /**
+     * Whether a unit of work is open here now. The connection's own answer cannot say it: under the tests every case runs
+     * inside a transaction of its own, so it always answers yes, and a guard reading it would never catch a write made
+     * outside its change.
+     */
+    public function open(): bool
+    {
+        return $this->depth > 0;
+    }
+
     /** Whether an outermost unit of work of this request committed. */
     public function any(): bool
     {

@@ -89,8 +89,9 @@ final readonly class ChangeSettings implements DeclaresAuditActions
 
         // A single key is a person's own choice or a value set from a script: the last word is the intent, and holding
         // the row keeps two of them from meeting at the version check of a flush.
-        $told = $this->transactions->run(fn (): array => $this->store($address, $key, $value, $this->settings->lockedFind($address, $key), $actorUserId));
-        $this->events->publish(...$told);
+        $this->transactions->run(function () use ($address, $key, $value, $actorUserId): void {
+            $this->events->publish(...$this->store($address, $key, $value, $this->settings->lockedFind($address, $key), $actorUserId));
+        });
 
         return $this->resolve->one($context, $key);
     }
@@ -138,7 +139,7 @@ final readonly class ChangeSettings implements DeclaresAuditActions
             throw new InvalidSettingValue($refused);
         }
 
-        $told = $this->transactions->run(function () use ($located, $actorUserId): array {
+        $this->transactions->run(function () use ($located, $actorUserId): void {
             $told = [];
             foreach ($located as $key => [$address, $value, $version]) {
                 $setting = $this->settings->lockedFind($address, $key);
@@ -147,10 +148,8 @@ final readonly class ChangeSettings implements DeclaresAuditActions
                 }
                 array_push($told, ...$this->store($address, $key, $value, $setting, $actorUserId));
             }
-
-            return $told;
+            $this->events->publish(...$told);
         });
-        $this->events->publish(...$told);
     }
 
     /**
@@ -170,7 +169,7 @@ final readonly class ChangeSettings implements DeclaresAuditActions
         return [$kept->phone ?? '', $kept->refusal];
     }
 
-    /** @return list<PersonalSettingChanged> what to tell once the transaction has committed */
+    /** @return list<PersonalSettingChanged> what to tell, inside the same transaction */
     private function store(SettingAddress $address, string $key, mixed $value, ?Setting $setting, ?Uuid $actorUserId): array
     {
         $now = $this->clock->now();
@@ -194,10 +193,10 @@ final readonly class ChangeSettings implements DeclaresAuditActions
     public function reset(SettingContext $context, string $key, SettingLevel $level, ?Uuid $actorUserId): ResolvedSetting
     {
         [$definition, $address] = $this->locate($context, $key, $level);
-        $removed = $this->transactions->run(function () use ($definition, $address, $key, $actorUserId): bool {
+        $this->transactions->run(function () use ($context, $definition, $address, $key, $actorUserId): void {
             $setting = $this->settings->lockedFind($address, $key);
             if (null === $setting) {
-                return false;
+                return;
             }
             // Going back puts the declared default in force: a change for the setting's rule, unless the row held it already.
             $rule = $setting->getValue() === $definition->default ? null : $this->ruleOf($key);
@@ -208,15 +207,11 @@ final readonly class ChangeSettings implements DeclaresAuditActions
             $this->settings->remove($setting);
             $this->record(self::RESET, $setting, $address, $actorUserId);
             $rule?->changed($definition->default);
-
-            return true;
+            // What is in force once the row is gone, read inside the change: the row's removal is already flushed.
+            $this->events->publish(...self::personal($address, $key, null, $this->resolve->one($context, $key)->value));
         });
-        $resolved = $this->resolve->one($context, $key);
-        if ($removed) {
-            $this->events->publish(...self::personal($address, $key, null, $resolved->value));
-        }
 
-        return $resolved;
+        return $this->resolve->one($context, $key);
     }
 
     private function ruleOf(string $key): ?GovernsSetting

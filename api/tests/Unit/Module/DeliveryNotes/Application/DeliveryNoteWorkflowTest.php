@@ -173,7 +173,7 @@ final class DeliveryNoteWorkflowTest extends TestCase
         self::assertSame('معلوم الطابع الجبائي', $note->getPrintedNames()?->taxes['TIMBRE'] ?? null);
     }
 
-    public function testValidationNumbersTheNoteInOneTransactionAndTellsOnlyOnceItIsStored(): void
+    public function testValidationNumbersTheNoteInOneTransactionAndTellsInsideIt(): void
     {
         $first = $this->draft();
         $actor = Uuid::v7();
@@ -192,7 +192,7 @@ final class DeliveryNoteWorkflowTest extends TestCase
         self::assertInstanceOf(DeliveryNoteValidated::class, $event);
         self::assertSame([$first->getId(), 'BL-2026-09-00001'], [$event->deliveryNoteId, $event->number]);
         self::assertEquals([new DeliveredQuantity(null, '2.000', $this->unit('C62')->getId())], $event->lines);
-        self::assertSame([false], $this->events->whileInTransaction, 'published once the transaction is over');
+        self::assertSame([true], $this->events->whileInTransaction, 'published inside the transaction, stored with the change (the outbox)');
 
         self::assertSame('BL-2026-09-00002', $this->workflow->validate($this->company, $this->draft()->getId(), null)->getNumber());
     }
@@ -306,7 +306,7 @@ final class DeliveryNoteWorkflowTest extends TestCase
 
         self::assertSame([[DeliveryNoteStatus::Cancelled, 'BL-2026-09-00002'], [DeliveryNoteStatus::Cancelled, null]], [[$validated->getStatus(), $validated->getNumber()], [$draft->getStatus(), $draft->getNumber()]]);
         self::assertEquals([
-            new DeliveryNoteCancelled($validated->getId(), $this->company->getId(), $validated->getEstablishment()->getId(), 'BL-2026-09-00002'),
+            new DeliveryNoteCancelled($validated->getId(), $this->company->getId(), $validated->getEstablishment()->getId(), 'BL-2026-09-00002', $actor),
         ], \array_slice($this->events->published, 2), 'a cancelled draft announced nothing and tells nothing');
         self::assertSame(
             [['delivery_note.cancelled', [], $validated->getId()], ['delivery_note.cancelled', [], $draft->getId()]],
@@ -334,7 +334,7 @@ final class DeliveryNoteWorkflowTest extends TestCase
             array_map(static fn ($entry): array => [$entry->action, $entry->changes, $entry->actorUserId], $this->audit->entries),
         );
         self::assertInstanceOf(DeliveryNoteValidated::class, $this->events->published[0]);
-        self::assertNotContains(true, $this->events->whileInTransaction, 'published once the transaction is over');
+        self::assertNotContains(false, $this->events->whileInTransaction, 'published inside the transaction, stored with the change (the outbox)');
     }
 
     /**

@@ -659,6 +659,8 @@
       "stock_invoice_moved_no_stock": "تعذّر تحديث مخزون الفاتورة {{number}}. لم يتحرك شيء: حدّثه من « للمتابعة ».",
       "stock_credit_lines_not_returned": "صدرت الفاتورة التعديلية {{number}}، لكن جزءًا من البضائع التي تعتبرها مُرجعة لم يعد إلى المخزون (لم تبعه هذه الفاتورة ولم تسلّمه وصول تسليمها، أو أُرجع من قبل).",
       "stock_credit_moved_no_stock": "تعذّرت إعادة بضائع الفاتورة التعديلية {{number}} إلى المخزون. لم يتحرك شيء: حدّث المخزون من « للمتابعة ».",
+      "stock_document_lines_left_out": "بعض أسطر {{number}} لم تحدّث المخزون: وحدة قيس غير وحدة قيس المنتج، أو بلا كمية. أُعلِم المسؤولون عن المخزون.",
+      "stock_document_moved_no_stock": "تعذّر تحديث مخزون {{number}}. أُعلِم المسؤولون عن المخزون.",
       "unknown": "إشعار جديد.",
       "subscription_payment_declared": "صرّحت {{company}} بدفع مبلغ {{amount}} {{currency}}.",
       "subscription_payment_decided": "تلقّى دفعك بمبلغ {{amount}} {{currency}} ردًّا.",
@@ -709,6 +711,8 @@
       "stock_invoice_moved_no_stock": "فاتورة: المخزون لم يُحدَّث",
       "stock_credit_lines_not_returned": "فاتورة تعديلية: بضائع لم تعد إلى المخزون",
       "stock_credit_moved_no_stock": "فاتورة تعديلية: المخزون لم يُحدَّث",
+      "stock_document_lines_left_out": "مستند: أسطر دون تحديث المخزون",
+      "stock_document_moved_no_stock": "مستند: المخزون لم يُحدَّث",
       "stock_count_difference": "فارق في العدّ",
       "stock_low": "مخزون دون عتبة إعادة التزوّد",
       "invoice_credit_limit_passed": "تجاوز حدّ الائتمان",
@@ -3854,6 +3858,7 @@
     "inventory_serials": "الأرقام التسلسلية في المخزون",
     "files_stored": "الملفات المحفوظة",
     "submissions_stuck": "إرسالات بقيت دون ردّ",
+    "events_not_run": "آثار بقيت دون تنفيذ",
     "texts_forms": "صيغ النصوص المعدّلة"
   },
   "support_access": {

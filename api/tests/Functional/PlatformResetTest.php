@@ -36,6 +36,8 @@ final class PlatformResetTest extends ApiTestCase
     {
         $this->createUser('operator@twes.local', 'operator-secret', operator: true);
         $load = $this->console(['command' => 'doctrine:fixtures:load', '--append' => true]);
+        // The worker's part once the load is over: what the dataset left in the outbox runs, as it would after a load.
+        $this->handOverEvents();
         self::assertSame(0, $load->getStatusCode(), $load->getDisplay());
 
         $tester = $this->reset(['--force' => true, '--installation' => 'twes-in'], ['twes-in']);

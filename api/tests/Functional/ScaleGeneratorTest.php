@@ -270,6 +270,8 @@ final class ScaleGeneratorTest extends ApiTestCase
         $application->setAutoExit(false);
         $loaded = new ApplicationTester($application);
         $loaded->run(['command' => 'doctrine:fixtures:load', '--append' => true], ['interactive' => false]);
+        // The worker's part once the load is over: what the dataset left in the outbox runs, as it would after a load.
+        $this->handOverEvents();
         self::assertSame(0, $loaded->getStatusCode(), $loaded->getDisplay());
 
         return $this->invoices();

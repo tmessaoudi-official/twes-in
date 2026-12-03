@@ -157,6 +157,28 @@ async function cancel(page: Page, noteId: string): Promise<void> {
   );
 }
 
+/**
+ * Waits until the product has this many movements: the worker moves the stock once a note's validation or cancellation is
+ * committed (the outbox), so a page read straight after the answer could still show the stock before it.
+ */
+async function movementsReach(page: Page, productId: string, count: number): Promise<void> {
+  await page.evaluate(
+    async ([id, wanted]) => {
+      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
+      for (const until = Date.now() + 15_000; Date.now() < until;) {
+        const listed = await fetch(
+          `/api/companies/${me.company.id}/stock-movements?productId[]=${id}`,
+        );
+        if (!listed.ok) throw new Error(`the movements list answered ${listed.status}`);
+        if (((await listed.json()) as { member: unknown[] }).member.length >= wanted) return;
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+      throw new Error(`the product never reached ${wanted} movements`);
+    },
+    [productId, count] as const,
+  );
+}
+
 /** Deactivates the run's product and customer, forgets its stock setting, and deletes its empty location. */
 async function retire(
   page: Page,
@@ -356,11 +378,13 @@ test('stock received at a location leaves with a validated delivery note and ret
     expect(await wcagViolations(page)).toEqual([]);
 
     const noteId = await deliver(page, fixture);
+    await movementsReach(page, fixture.productId, 2);
     await page.reload();
     await find();
     await expect(quantity(row)).toHaveText('7');
 
     await cancel(page, noteId);
+    await movementsReach(page, fixture.productId, 3);
     await page.reload();
     await find();
     await expect(quantity(row)).toHaveText('10');

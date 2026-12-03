@@ -46,6 +46,8 @@ final class FiscalInventoryTest extends ApiTestCase
         $this->createUser('operator@twes.local', 'operator-secret', operator: true);
         $empty = $this->createCompany('Vide');
         $load = $this->console(['command' => 'doctrine:fixtures:load', '--append' => true]);
+        // The worker's part once the load is over: what the dataset left in the outbox runs, as it would after a load.
+        $this->handOverEvents();
         self::assertSame(0, $load->getStatusCode(), $load->getDisplay());
         $id = $this->text($this->em()->getConnection()->fetchOne('SELECT id FROM company WHERE name = ?', [self::CARTHAGE]));
 

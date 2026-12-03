@@ -36,6 +36,7 @@ final readonly class InvoiceIssued implements DomainEvent
         public ?Uuid $correctsInvoiceId = null,
         public array $returnedLines = [],
         public array $correctedSourceLineIds = [],
+        public ?Uuid $actorId = null,
     ) {
     }
 }

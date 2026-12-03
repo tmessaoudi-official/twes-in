@@ -19,9 +19,10 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
 /**
- * Moves stock when a delivery note is validated or cancelled. The note is already committed, so nothing here throws
- * (docs/SPEC.md § 7, 2026-09-16): a line that moved no stock, or a move that failed, is logged and told to the people
- * who keep the company's stock, and `app:stock:replay-delivery-note` moves a failed note again.
+ * Moves stock when a delivery note is validated or cancelled, run by the worker from the outbox once the note is stored.
+ * A line that moved no stock, or a move that failed, is logged and told to the people who keep the company's stock and
+ * to whoever acted, and `app:stock:replay-delivery-note` moves a failed note again. Only a failure that could not be
+ * recorded throws, so the worker sends the message again rather than lose the only trace a person could act on.
  *
  * Where « Sortie sans stock enregistré » refuses or asks, the sale was taken out inside the validation, under the stock's
  * locks (SaleStock::takeOut): this move finds it and takes nothing more.
@@ -40,8 +41,8 @@ final readonly class MoveStockOnDeliveryNotes
             $reasons = $this->move->validated($event->deliveryNoteId, $event->companyId, $event->establishmentId, $event->lines);
         } catch (\Throwable $failure) {
             $this->logger->error('Delivery note {number} was validated, but its stock could not be moved: {failure}.', ['number' => $event->number, 'failure' => $failure->getMessage(), 'exception' => $failure]);
-            $this->told(fn () => $this->failures->record($event->companyId, FailedMove::DeliveryNote, $event->deliveryNoteId, $event->number));
-            $this->told(fn () => $this->tell->deliveryNoteMovedNoStock($event->companyId, $event->deliveryNoteId, $event->number));
+            $this->failures->record($event->companyId, FailedMove::DeliveryNote, $event->deliveryNoteId, $event->number);
+            $this->told(fn () => $this->tell->deliveryNoteMovedNoStock($event->companyId, $event->deliveryNoteId, $event->number, $event->actorId));
 
             return;
         }
@@ -49,7 +50,7 @@ final readonly class MoveStockOnDeliveryNotes
             $this->logger->warning('Delivery note {number} was validated, but {reason}.', ['number' => $event->number, 'reason' => $reason]);
         }
         if ([] !== $reasons) {
-            $this->told(fn () => $this->tell->deliveryNoteLeftLinesOut($event->companyId, $event->deliveryNoteId, $event->number));
+            $this->told(fn () => $this->tell->deliveryNoteLeftLinesOut($event->companyId, $event->deliveryNoteId, $event->number, $event->actorId));
         }
     }
 
@@ -59,12 +60,12 @@ final readonly class MoveStockOnDeliveryNotes
             $this->move->cancelled($event->deliveryNoteId, $event->companyId);
         } catch (\Throwable $failure) {
             $this->logger->error('Delivery note {number} was cancelled, but its stock could not be returned: {failure}.', ['number' => $event->number, 'failure' => $failure->getMessage(), 'exception' => $failure]);
-            $this->told(fn () => $this->failures->record($event->companyId, FailedMove::DeliveryNoteCancelled, $event->deliveryNoteId, $event->number));
-            $this->told(fn () => $this->tell->deliveryNoteMovedNoStock($event->companyId, $event->deliveryNoteId, $event->number));
+            $this->failures->record($event->companyId, FailedMove::DeliveryNoteCancelled, $event->deliveryNoteId, $event->number);
+            $this->told(fn () => $this->tell->deliveryNoteMovedNoStock($event->companyId, $event->deliveryNoteId, $event->number, $event->actorId));
         }
     }
 
-    /** Recording and telling are best effort too: what cannot be written leaves the log line as the record. */
+    /** Telling is best effort: the failure is recorded already, and « À surveiller » shows it. */
     private function told(\Closure $tell): void
     {
         try {

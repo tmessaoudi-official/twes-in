@@ -659,6 +659,8 @@
       "stock_invoice_moved_no_stock": "Le stock de la facture {{number}} n’a pas pu être mis à jour. Rien n’a bougé : remettez-le à jour depuis « À surveiller ».",
       "stock_credit_lines_not_returned": "L’avoir {{number}} est émis, mais une partie des marchandises qu’il marque comme retournées n’est pas revenue en stock (ni vendue par cette facture ni livrée par ses bons de livraison, ou déjà retournée).",
       "stock_credit_moved_no_stock": "Les marchandises de l’avoir {{number}} n’ont pas pu être remises en stock. Rien n’a bougé : remettez le stock à jour depuis « À surveiller ».",
+      "stock_document_lines_left_out": "Certaines lignes de {{number}} n’ont pas mis à jour le stock : une autre unité que celle du produit, ou aucune quantité. Les responsables du stock sont prévenus.",
+      "stock_document_moved_no_stock": "Le stock de {{number}} n’a pas pu être mis à jour. Les responsables du stock sont prévenus.",
       "unknown": "Nouvelle notification.",
       "subscription_payment_declared": "{{company}} a déclaré un règlement de {{amount}} {{currency}}.",
       "subscription_payment_decided": "Votre règlement de {{amount}} {{currency}} a reçu une réponse.",
@@ -709,6 +711,8 @@
       "stock_invoice_moved_no_stock": "Facture : stock non mis à jour",
       "stock_credit_lines_not_returned": "Avoir : marchandises non revenues en stock",
       "stock_credit_moved_no_stock": "Avoir : stock non mis à jour",
+      "stock_document_lines_left_out": "Document : lignes sans mise à jour du stock",
+      "stock_document_moved_no_stock": "Document : stock non mis à jour",
       "stock_count_difference": "Écart de comptage",
       "stock_low": "Stock sous le seuil de réapprovisionnement",
       "invoice_credit_limit_passed": "Limite de crédit dépassée",
@@ -3854,6 +3858,7 @@
     "inventory_serials": "Numéros de série en stock",
     "files_stored": "Fichiers enregistrés",
     "submissions_stuck": "Envois restés sans réponse",
+    "events_not_run": "Effets restés à faire",
     "texts_forms": "Formes des textes modifiés"
   },
   "support_access": {

@@ -10,7 +10,10 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Identity\Infrastructure\Password\PasswordResetAsked;
+use App\Shared\Infrastructure\Events\ListenerToRun;
 use App\Tenancy\Infrastructure\Invitation\InvitationToMail;
+use App\Tests\Support\Events\RecordingListener;
+use App\Tests\Support\Events\SomethingHappened;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Transport\TransportInterface;
@@ -35,13 +38,14 @@ final class FailedMessagesTest extends ApiTestCase
         $failed->send(new Envelope(new InvitationToMail('0199a1b2-0000-7000-8000-000000000001')));
         $failed->send(new Envelope(new PasswordResetAsked('someone@example.tn', null)));
         $failed->send(new Envelope(new PasswordResetAsked('someone-else@example.tn', 'fr')));
+        $failed->send(new Envelope(new ListenerToRun(new SomethingHappened('stranded'), RecordingListener::class.'::onHappened')));
 
         $this->getJson('/api/platform/failed-messages');
         self::assertResponseIsSuccessful();
         self::assertSame(
-            ['total' => 3, 'kinds' => [['kind' => 'PasswordResetAsked', 'count' => 2], ['kind' => 'InvitationToMail', 'count' => 1]]],
+            ['total' => 4, 'kinds' => [['kind' => 'PasswordResetAsked', 'count' => 2], ['kind' => 'InvitationToMail', 'count' => 1], ['kind' => 'RecordingListener', 'count' => 1]]],
             $this->failed(),
-            'the most first, each by the name of what it was',
+            'the most first, each by the name of what it was: a domain event\'s listener by the listener, which is what did not happen',
         );
     }
 

@@ -12,6 +12,7 @@ namespace App\Shared\Infrastructure\ApiPlatform\State\Provider;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\Shared\Infrastructure\ApiPlatform\Resource\FailedMessages;
+use App\Shared\Infrastructure\Events\ListenerToRun;
 use App\Shared\Infrastructure\Messenger\FailedMessageKind;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
@@ -37,7 +38,9 @@ final readonly class FailedMessagesProvider implements ProviderInterface
         }
         $counts = [];
         foreach ($this->failed->all() as $envelope) {
-            $class = $envelope->getMessage()::class;
+            $message = $envelope->getMessage();
+            // A domain event's listener is named by the listener, which is what did not happen, not by the outbox's message.
+            $class = $message instanceof ListenerToRun ? strstr($message->listener, '::', true) ?: $message->listener : $message::class;
             $kind = substr($class, (int) strrpos($class, '\\') + 1);
             $counts[$kind] = ($counts[$kind] ?? 0) + 1;
         }

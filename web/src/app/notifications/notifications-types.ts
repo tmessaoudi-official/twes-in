@@ -38,6 +38,8 @@ export const KNOWN_NOTIFICATION_TYPES = [
   'stock.invoice_moved_no_stock',
   'stock.credit_lines_not_returned',
   'stock.credit_moved_no_stock',
+  'stock.document_lines_left_out',
+  'stock.document_moved_no_stock',
   'stock.count_difference',
   'stock.imported',
   'stock.low',
@@ -160,6 +162,10 @@ const RECORDS = new Map<string, NotificationRecord>([
     'stock.credit_moved_no_stock',
     { icon: 'inventory_2', route: '/watch/stock.move_failed', permission: 'stock.read' },
   ],
+  // The same, told to whoever acted on the document without keeping the stock: the sentence names it and says the
+  // keepers know, who move it again; there is nothing here for this reader to open.
+  ['stock.document_lines_left_out', { icon: 'inventory_2', route: null, permission: null }],
+  ['stock.document_moved_no_stock', { icon: 'inventory_2', route: null, permission: null }],
   // A count that found a difference leads to the movements, where the adjustment it wrote is; a product fallen to its
   // reorder point leads to the stock it is reordered from.
   [

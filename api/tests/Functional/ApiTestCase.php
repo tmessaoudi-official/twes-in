@@ -31,6 +31,7 @@ use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Model\Role;
 use App\Tenancy\Domain\ValueObject\CompanyProfile;
 use App\Tenancy\Domain\ValueObject\Permission;
+use App\Tests\Support\Events\HandOverEvents;
 use App\Tests\Support\PastFiscalGuard;
 use Doctrine\Bundle\DoctrineBundle\DataCollector\DoctrineDataCollector;
 use Doctrine\ORM\EntityManagerInterface;
@@ -92,6 +93,31 @@ abstract class ApiTestCase extends WebTestCase
         $this->client->setServerParameter('HTTP_ACCEPT_LANGUAGE', 'fr');
         // The login limiter's counters live in a filesystem pool that outlives the transaction dama rolls back.
         static::getContainer()->get('cache.rate_limiter')->clear();
+        HandOverEvents::forget();
+    }
+
+    /** A listener the outbox ran that failed reds the case, unless the case read it through listenerFailures(). */
+    protected function assertPostConditions(): void
+    {
+        parent::assertPostConditions();
+        self::assertSame([], HandOverEvents::takeFailures(), 'a listener the outbox ran failed, which the worker would retry and then set aside');
+    }
+
+    /**
+     * The listeners that failed since the case began or this was last read, by name and what they threw: a case planning
+     * a failure reads it here, and so expects it.
+     *
+     * @return list<string>
+     */
+    protected function listenerFailures(): array
+    {
+        return HandOverEvents::takeFailures();
+    }
+
+    /** Runs what the outbox holds, as the worker would, for a change a case made without a request; how many ran. */
+    protected function handOverEvents(): int
+    {
+        return static::getContainer()->get(HandOverEvents::class)->run();
     }
 
     protected function em(): EntityManagerInterface

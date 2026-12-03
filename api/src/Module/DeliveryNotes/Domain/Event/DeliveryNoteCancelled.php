@@ -18,7 +18,7 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class DeliveryNoteCancelled implements DomainEvent
 {
-    public function __construct(public Uuid $deliveryNoteId, public Uuid $companyId, public Uuid $establishmentId, public string $number)
+    public function __construct(public Uuid $deliveryNoteId, public Uuid $companyId, public Uuid $establishmentId, public string $number, public ?Uuid $actorId = null)
     {
     }
 }
