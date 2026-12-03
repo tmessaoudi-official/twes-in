@@ -126,6 +126,12 @@ EOF
   done >> "$d/compose.live-extra-ca.yaml"
   printf 'web-tools-image:\n\tdocker build -q --load $(EXTRA_CA_SECRET) -f infra/web/tools.Dockerfile infra/web\n' > "$d/Makefile"
   printf 'LIVE_CA := $(if $(EXTRA_CA),compose.live-extra-ca.yaml)\n' >> "$d/Makefile"
+  # Seven checks building through compose with files of their own, each adding the overlay as the Makefile does.
+  mkdir -p "$d/scripts/drill"
+  local n
+  for n in 1 2 3 4 5 6 7; do
+    printf '#!/usr/bin/env bash\nexport COMPOSE_FILE="$root/compose.yaml"\nif [[ -n "${CCS_EXTRA_CA_FILE:-}" && -f "$CCS_EXTRA_CA_FILE" ]]; then COMPOSE_FILE+=":$root/compose.extra-ca.yaml"; fi\ndocker compose up -d --build --wait\n' > "$d/scripts/drill/check$n.sh"
+  done
   echo "$d"
 }
 # Removes one service's block from an overlay: the line naming it at two spaces and every deeper line after it.
@@ -223,5 +229,27 @@ out=$(run "$d"); check "a missing overlay is refused, not skipped" $? 1 "$out" "
 
 d=$(tree); rm -r "$d/infra"
 out=$(run "$d"); check "no Dockerfile at all is refused, not skipped" $? 1 "$out" "found no"
+
+# A check that builds through compose with files of its own replaces the Makefile's COMPOSE_FILE, overlay included.
+d=$(tree); printf '#!/usr/bin/env bash\ndc() { docker compose -f compose.yaml "$@"; }\ndc build api\n' > "$d/scripts/drill/bare.sh"
+out=$(run "$d"); check "a script building through compose without the CA overlay is refused with its line" $? 1 "$out" "scripts/drill/bare.sh:3 builds through compose without"
+
+d=$(tree); printf '#!/usr/bin/env bash\ndocker compose -f compose.yaml \\\n  -f publish.yaml build api web\n' > "$d/scripts/drill/publish.sh"
+out=$(run "$d"); check "a build continued over lines is refused at its first line" $? 1 "$out" "scripts/drill/publish.sh:2 builds through compose without"
+
+d=$(tree); printf '#!/usr/bin/env bash\nCOMPOSE_FILE+=":$root/compose.extra-ca.yaml"\ndocker compose up --build\n' > "$d/scripts/drill/always.sh"
+out=$(run "$d"); check "the overlay added whatever the machine is refused: compose stops on it without the file" $? 1 "$out" "scripts/drill/always.sh:2 names compose.extra-ca.yaml without testing"
+
+d=$(tree); printf '#!/usr/bin/env bash\nif [[ -f "$CCS_EXTRA_CA_FILE" ]]; then COMPOSE_FILE+=":$root/compose.extra-ca.yaml"; fi\nexport COMPOSE_FILE="$root/compose.yaml"\ndocker compose up --build\n' > "$d/scripts/drill/early.sh"
+out=$(run "$d"); check "the overlay added before COMPOSE_FILE is set again is refused" $? 1 "$out" "scripts/drill/early.sh: COMPOSE_FILE is set again"
+
+d=$(tree); printf '#!/usr/bin/env bash\n# extra-ca: a server builds here, never a cloud session\ndocker compose up -d --build\n' > "$d/scripts/drill/server.sh"
+out=$(run "$d"); check "a build saying why it needs no CA passes" $? 0 "$out" "OK"
+
+d=$(tree); mkdir -p "$d/scripts/tests"; printf '#!/usr/bin/env bash\ndocker compose up --build\n' > "$d/scripts/tests/fixture.test.sh"
+out=$(run "$d"); check "a test's own fixture is not read" $? 0 "$out" "OK"
+
+d=$(tree); rm "$d/scripts/drill/check5.sh" "$d/scripts/drill/check6.sh"
+out=$(run "$d"); check "fewer scripts building through compose than the floor is refused, not read as fewer to check" $? 1 "$out" "fewer than 7"
 
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

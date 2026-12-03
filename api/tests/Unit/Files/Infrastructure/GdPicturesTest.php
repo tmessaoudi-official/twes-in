@@ -87,6 +87,133 @@ final class GdPicturesTest extends TestCase
         self::assertSame(127, (imagecolorat($image, 50, 50) >> 24) & 0x7F);
     }
 
+    public function testAJpegLosesWhatItsCameraWroteAndKeepsItsPixelsAsSent(): void
+    {
+        $sent = self::jpegFullOfMetadata(400, 200);
+        $kept = new GdPictures()->withoutMetadata($sent);
+
+        self::assertNotNull($kept);
+        self::assertSame([], self::metadataWordsIn($kept), 'no place, no XMP, no IPTC, no comment, no thumbnail, nothing after the end');
+        self::assertSame(['image/jpeg', 400, 200], [new GdPictures()->inspect($kept)?->mime, new GdPictures()->inspect($kept)?->width, new GdPictures()->inspect($kept)?->height]);
+        self::assertSame(self::scanOf($sent), self::scanOf($kept), 'the pixels are the bytes sent, never encoded again');
+        self::assertStringContainsString('ICC_PROFILE', $kept, 'the colours keep their profile');
+        $exif = self::exifOf($kept);
+        self::assertArrayNotHasKey('GPSLatitudeRef', $exif);
+        self::assertArrayNotHasKey('ImageDescription', $exif);
+    }
+
+    public function testAJpegKeepsHowThePhoneWasHeldAndNothingElseOfItsExif(): void
+    {
+        $kept = new GdPictures()->withoutMetadata(self::jpegFullOfMetadata(400, 200, orientation: 6));
+
+        self::assertNotNull($kept);
+        self::assertSame([200, 400], [new GdPictures()->inspect($kept)?->width, new GdPictures()->inspect($kept)?->height], 'still read upright');
+        $exif = self::exifOf($kept);
+        self::assertSame(6, $exif['Orientation'] ?? null);
+        self::assertArrayNotHasKey('GPSLatitudeRef', $exif);
+        self::assertSame([], self::metadataWordsIn($kept));
+    }
+
+    public function testAPngLosesItsTextsItsExifAndItsTime(): void
+    {
+        $sent = self::pngFullOfMetadata(40, 20);
+        $kept = new GdPictures()->withoutMetadata($sent);
+
+        self::assertNotNull($kept);
+        self::assertSame([], self::metadataWordsIn($kept));
+        self::assertSame([], array_values(array_intersect(self::pngChunksOf($kept), ['tEXt', 'iTXt', 'zTXt', 'eXIf', 'tIME'])));
+        self::assertSame(array_values(array_diff(self::pngChunksOf($sent), ['tEXt', 'iTXt', 'zTXt', 'eXIf', 'tIME'])), self::pngChunksOf($kept), 'every other chunk kept, in its order');
+        self::assertSame([40, 20], self::sizeOf($kept));
+    }
+
+    public function testAWebpLosesItsExifAndXmpAndSaysItHoldsNeither(): void
+    {
+        $kept = new GdPictures()->withoutMetadata(self::webpFullOfMetadata(40, 20));
+
+        self::assertNotNull($kept);
+        self::assertSame([], self::metadataWordsIn($kept));
+        self::assertSame(['VP8X', 'VP8 '], self::webpChunksOf($kept));
+        self::assertSame(0, \ord($kept[20]) & (0x08 | 0x04), 'the extended header no longer says EXIF or XMP');
+        self::assertSame(\strlen($kept) - 8, self::number('V', substr($kept, 4, 4)), 'the RIFF says its new length');
+        self::assertSame(['image/webp', 40, 20], [new GdPictures()->inspect($kept)?->mime, new GdPictures()->inspect($kept)?->width, new GdPictures()->inspect($kept)?->height]);
+    }
+
+    public function testAPictureWhoseBlocksDoNotAddUpIsNotWalkedPast(): void
+    {
+        $pictures = new GdPictures();
+        $jpeg = self::jpegFullOfMetadata(40, 20);
+        // The EXIF block's length now runs far past the end.
+        $exifAt = (int) strpos($jpeg, "\xFF\xE1");
+        $cut = substr($jpeg, 0, $exifAt + 2)."\xFF\xF0".substr($jpeg, $exifAt + 4);
+        $png = self::pngFullOfMetadata(40, 20);
+        // The first block after the header, its length now past the end.
+        $pngCut = substr($png, 0, 33).pack('N', 0x7FFFFFF0).substr($png, 37);
+
+        self::assertNull($pictures->withoutMetadata($cut), 'a JPEG');
+        self::assertNull($pictures->withoutMetadata($pngCut), 'a PNG');
+        self::assertNull($pictures->withoutMetadata(substr(self::webpFullOfMetadata(40, 20), 0, 30)), 'a WebP');
+        // Its scan cut before the end marker: still a picture to inspect(), never one walked to its end.
+        $unended = substr($jpeg, 0, (int) strrpos($jpeg, "\xFF\xD9"));
+        self::assertNotNull($pictures->inspect($unended), 'a JPEG cut short is still seen as a picture');
+        self::assertNull($pictures->withoutMetadata($unended), 'a JPEG cut short');
+    }
+
+    /** The entropy-coded picture, from its first scan to its end marker. */
+    private static function scanOf(string $jpeg): string
+    {
+        $from = (int) strpos($jpeg, "\xFF\xDA");
+
+        return substr($jpeg, $from, (int) strrpos($jpeg, "\xFF\xD9") + 2 - $from);
+    }
+
+    /** @return array<mixed> what exif_read_data reads, none for a picture holding no EXIF */
+    private static function exifOf(string $jpeg): array
+    {
+        $stream = fopen('php://memory', 'r+');
+        self::assertNotFalse($stream);
+        fwrite($stream, $jpeg);
+        rewind($stream);
+        $exif = @exif_read_data($stream);
+        fclose($stream);
+
+        return \is_array($exif) ? $exif : [];
+    }
+
+    /** @return list<string> the PNG's chunk types, in order */
+    private static function pngChunksOf(string $png): array
+    {
+        $types = [];
+        for ($at = 8; $at + 8 <= \strlen($png); $at += 12 + self::number('N', substr($png, $at, 4))) {
+            $types[] = substr($png, $at + 4, 4);
+            if ('IEND' === end($types)) {
+                break;
+            }
+        }
+
+        return $types;
+    }
+
+    /** @return list<string> the WebP's chunk types, in order */
+    private static function webpChunksOf(string $webp): array
+    {
+        [$types, $size] = [[], 0];
+        for ($at = 12; $at + 8 <= \strlen($webp); $at += 8 + $size + $size % 2) {
+            $types[] = substr($webp, $at, 4);
+            $size = self::number('V', substr($webp, $at + 4, 4));
+        }
+
+        return $types;
+    }
+
+    private static function number(string $format, string $bytes): int
+    {
+        $read = unpack($format, $bytes);
+        self::assertIsArray($read);
+        self::assertIsInt($read[1] ?? null);
+
+        return $read[1];
+    }
+
     private static function colourAt(\GdImage $image, int $x, int $y): string
     {
         $rgb = imagecolorat($image, $x, $y);

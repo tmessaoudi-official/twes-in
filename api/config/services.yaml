@@ -317,6 +317,9 @@ parameters:
     app.products.photo_max_megapixels: 16
     app.products.photo_small_side: 160
     app.products.photo_large_side: 960
+    # How long a browser keeps a photo's pictures without asking again, in seconds: a year, since a picture never
+    # changes under its id; 0 asks again each time it is shown. Checked when the container is built (PhotoCacheBounds).
+    app.products.photo_cache_max_age: 31536000
 
 services:
     # default configuration for services in *this* file

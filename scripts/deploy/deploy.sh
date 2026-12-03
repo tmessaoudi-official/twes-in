@@ -191,6 +191,7 @@ if [[ "$mode" == --build ]]; then
   source <(bash "$root/scripts/build-version.sh" --root "$root" --env)
   set +a
   cd "$root"
+  # extra-ca: a server's own build from its tag, never a cloud session's (no deploy from the cloud)
   exec docker compose --env-file "$values" "${files[@]}" up -d --build --wait
 fi
 

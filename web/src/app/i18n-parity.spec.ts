@@ -452,6 +452,14 @@ describe('translation files', () => {
     expect(Object.values(SETTING_HINTS).filter((key) => !keys.has(key))).toEqual([]);
   });
 
+  it('shows every setting hint written, none left in the texts with no setting naming it', () => {
+    // The other way round: a hint the settings texts hold but SETTING_HINTS never names is never shown.
+    const named = new Set(Object.values(SETTING_HINTS));
+    const written = keysOf(frSettings).filter((key) => key.endsWith('_hint'));
+    expect(written.length).toBeGreaterThan(20);
+    expect(written.filter((key) => !named.has(key))).toEqual([]);
+  });
+
   it('French punctuation is held to its word by the right no-break space', () => {
     expect(textsOf(load('fr')).filter((text) => LOOSE_FRENCH.test(text))).toEqual([]);
   });

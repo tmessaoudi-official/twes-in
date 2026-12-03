@@ -24,4 +24,12 @@ interface Pictures
      * bytes: a copy that carries no metadata of the original, where a phone writes where a photo was taken.
      */
     public function fitted(string $bytes, int $longestSide): string;
+
+    /**
+     * The picture as sent, without what its camera or an editor wrote about it (where and when it was taken, with
+     * what, by whom, a thumbnail of what it was before, any bytes after its end); its pixels are the bytes sent, never
+     * encoded again, and it keeps what drawing it needs: its colour profile and how the phone was held. Null when its
+     * blocks do not add up, so nothing is kept unread.
+     */
+    public function withoutMetadata(string $bytes): ?string;
 }

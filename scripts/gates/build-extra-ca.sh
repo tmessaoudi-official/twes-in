@@ -20,6 +20,10 @@
 #   - every toolchain service (compose.yaml, profile `tools`) is handed the file at run time too, mounted read-only at
 #     /etc/ccs-ca.crt with the variable each tool reads pointed at it, since composer install, npm ci and git run there
 #     (git through GIT_SSL_CAINFO: Debian builds it on GnuTLS, which never reads SSL_CERT_FILE).
+#   - every script under scripts/ that builds through compose with files of its own (`export COMPOSE_FILE=…`, a `-f`
+#     list), which replaces the Makefile's COMPOSE_FILE and the overlay with it, adds compose.extra-ca.yaml on a line
+#     testing CCS_EXTRA_CA_FILE, after its last COMPOSE_FILE=, or says `# extra-ca: <why>` on its build or the line
+#     above (a server's own build, a sourced file using its caller's compose); a floor of 7 such scripts.
 # A script's own `docker run` is not read here: most reach nothing; scripts/security/image-scan.sh's trivy, which does,
 # mounts the file itself (its test holds it).
 # Not seen, by design: an `ADD <url>` (infra/postgres's supercronic), which BuildKit fetches itself, outside any RUN, so
@@ -248,6 +252,49 @@ if os.path.exists(mp):
         if re.search(r'\bdocker run\b', run) and not run.lstrip().startswith('#') \
                 and '$(EXTRA_CA_RUN)' not in run and not re.search(r'--network[ =]none\b', run):
             print('Makefile:%d runs docker run without $(EXTRA_CA_RUN): a proxy re-terminating TLS refuses what it downloads' % start)
+
+# A check that builds through compose with files of its own (`export COMPOSE_FILE=…`, a `-f` list) replaces the
+# Makefile's COMPOSE_FILE and the overlay with it: the restore drill's composer install died on the proxy's
+# certificate. Each adds compose.extra-ca.yaml as the Makefile does, only where CCS_EXTRA_CA_FILE names a file, or says
+# `# extra-ca: <why>` on its build or the line above (a server's own build). A test's fixture is not read.
+BUILDS = re.compile(r'(?:\bdocker compose\b|(?<![\w-])dc\b)[^#\n]*?(?:\s--build\b|\sbuild\b)')
+SCRIPT_FLOOR = 7
+building = 0
+for dp, dn, fn in os.walk(os.path.join(root, 'scripts')):
+    dn[:] = sorted(x for x in dn if x != 'tests')
+    for f in sorted(fn):
+        if not f.endswith('.sh'):
+            continue
+        path = os.path.join(dp, f)
+        rel = os.path.relpath(path, root)
+        lines = open(path, encoding='utf-8', errors='replace').read().split('\n')
+        builds, excused_any, i = [], False, 0
+        while i < len(lines):
+            start, joined = i, lines[i]
+            while joined.rstrip().endswith('\\') and i + 1 < len(lines):
+                i += 1
+                joined = joined.rstrip()[:-1] + ' ' + lines[i]
+            i += 1
+            if not joined.lstrip().startswith('#') and BUILDS.search(joined):
+                excused = 'extra-ca:' in lines[start] or (start > 0 and 'extra-ca:' in lines[start - 1])
+                if excused:
+                    excused_any = True
+                else:
+                    builds.append(start + 1)
+        if builds or excused_any:
+            building += 1
+        if not builds:
+            continue
+        adds = [n for n, l in enumerate(lines, 1) if 'compose.extra-ca.yaml' in l and not l.lstrip().startswith('#')]
+        for n in adds:
+            if 'CCS_EXTRA_CA_FILE' not in lines[n - 1]:
+                print('%s:%d names compose.extra-ca.yaml without testing CCS_EXTRA_CA_FILE on that line: a computer, CI and a server have no such file and compose stops on it' % (rel, n))
+        if not adds:
+            print('%s:%d builds through compose without compose.extra-ca.yaml: add it where CCS_EXTRA_CA_FILE names a file, as the Makefile does, or say # extra-ca: <why>' % (rel, builds[0]))
+        elif any(re.match(r'\s*(export\s+)?COMPOSE_FILE=', l) for l in lines[adds[-1]:]):
+            print('%s: COMPOSE_FILE is set again after compose.extra-ca.yaml is added, which drops it' % rel)
+if building < SCRIPT_FLOOR:
+    print('found %d script(s) under scripts/ building through compose, fewer than %d: the reading broke, or the floor is out of date' % (building, SCRIPT_FLOOR))
 PY
 )
 
@@ -256,4 +303,4 @@ if ((${#problems[@]})); then
   printf '  %s\n' "${problems[@]}"
   exit 1
 fi
-printf 'build-extra-ca: OK — every download in a build mounts the optional proxy CA, every built service, docker build and docker run is handed it, every toolchain run too, no TLS check is off\n'
+printf 'build-extra-ca: OK — every download in a build mounts the optional proxy CA, every built service, docker build, docker run and script building through compose is handed it, every toolchain run too, no TLS check is off\n'

@@ -14,7 +14,10 @@ use App\Files\Application\Files;
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Products\Application\Photo\LetRemovedPhotosGo;
+use App\Module\Products\Application\Photo\ProductPhotoSettings;
 use App\Module\Products\Domain\Repository\ProductPhotoRepository;
+use App\Settings\Domain\Model\Setting;
+use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\MakesPictures;
@@ -92,8 +95,9 @@ final class ProductPhotosTest extends ApiTestCase
         self::assertSame('image/webp', $this->client->getResponse()->headers->get('Content-Type'));
         self::assertSame([160, 107], self::sizeOf((string) $this->client->getResponse()->getContent()));
         self::assertSame('nosniff', $this->client->getResponse()->headers->get('X-Content-Type-Options'));
-        self::assertStringContainsString('immutable', (string) $this->client->getResponse()->headers->get('Cache-Control'));
-        self::assertStringContainsString('private', (string) $this->client->getResponse()->headers->get('Cache-Control'));
+        $cached = $this->client->getResponse()->headers;
+        self::assertSame('31536000', $cached->getCacheControlDirective('max-age'), 'the operator\'s year, as shipped');
+        self::assertTrue($cached->hasCacheControlDirective('private') && $cached->hasCacheControlDirective('immutable'));
 
         $this->getJson($this->photos($product)."/$photo/content?size=large");
         self::assertSame([960, 640], self::sizeOf((string) $this->client->getResponse()->getContent()));
@@ -104,6 +108,56 @@ final class ProductPhotosTest extends ApiTestCase
 
         $this->getJson($this->photos($product)."/$photo/content?size=huge");
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
+    public function testTheOriginalKeepsWhatItsCameraWroteByDefault(): void
+    {
+        $this->signedIn(['product.read', 'product.write']);
+        $product = $this->aProduct();
+        $sent = self::jpegFullOfMetadata(400, 200);
+        $photo = $this->added($product, $sent);
+
+        $this->getJson($this->photos($product)."/$photo/content?size=original");
+
+        self::assertSame($sent, $this->client->getResponse()->getContent(), 'as sent, as before the setting existed');
+    }
+
+    public function testACompanyMayKeepItsPhotosWithoutWhatTheCameraWroteAboutThem(): void
+    {
+        $this->stripsMetadata();
+        $this->signedIn(['product.read', 'product.write']);
+        $product = $this->aProduct();
+        $photo = $this->added($product, self::jpegFullOfMetadata(400, 200, orientation: 6));
+        $png = $this->added($product, self::pngFullOfMetadata(40, 20));
+
+        $this->getJson($this->photos($product)."/$photo/content?size=original");
+        $original = (string) $this->client->getResponse()->getContent();
+        self::assertSame('image/jpeg', $this->client->getResponse()->headers->get('Content-Type'));
+        self::assertSame([], self::metadataWordsIn($original), 'no place, no XMP, no IPTC, no comment, no thumbnail');
+        $this->getJson($this->photos($product)."/$png/content?size=original");
+        self::assertSame([], self::metadataWordsIn((string) $this->client->getResponse()->getContent()));
+
+        $this->getJson($this->photos($product));
+        self::assertSame([200, 400], [$this->jsonList()[0]['width'], $this->jsonList()[0]['height']], 'still upright');
+        $this->getJson($this->photos($product)."/$photo/content?size=small");
+        self::assertSame([80, 160], self::sizeOf((string) $this->client->getResponse()->getContent()));
+        $kept = $this->em()->getConnection()->fetchOne('SELECT f.size FROM product_photo p JOIN file f ON f.id = p.original_file_id WHERE p.id = ?', [$photo]);
+        self::assertEquals(\strlen($original), $kept, 'what the company keeps counts the original as kept');
+    }
+
+    public function testAPhotoThatCannotBeReadToItsEndIsRefusedOnlyWhereItsMetadataIsLeftOut(): void
+    {
+        $this->signedIn(['product.read', 'product.write']);
+        $product = $this->aProduct();
+        // A JPEG cut before its end marker: its header reads, its scan never ends.
+        $cut = substr(self::jpeg(40, 20), 0, -2);
+        $this->added($product, $cut);
+
+        $this->stripsMetadata();
+        $this->uploadFile($this->photos($product), 'photo.jpg', $cut);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'file', 'reason' => 'unreadable', 'params' => []]], $this->refusals());
     }
 
     public function testAPhoneHeldSidewaysGivesAnUprightPhoto(): void
@@ -460,6 +514,13 @@ final class ProductPhotosTest extends ApiTestCase
         }
 
         return $main;
+    }
+
+    private function stripsMetadata(): void
+    {
+        $company = $this->em()->find(Company::class, $this->company->getId()) ?? $this->company;
+        $this->em()->persist(new Setting(SettingAddress::company($company), ProductPhotoSettings::STRIP_METADATA, true, self::heldNow()));
+        $this->em()->flush();
     }
 
     private function aProduct(): string

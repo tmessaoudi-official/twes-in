@@ -35,9 +35,11 @@ done > "$placeholders"
   echo "TWES_SOURCE=$(git -C "$root" config --get remote.origin.url || true)"
 } >> "$placeholders"
 
+# The agent proxy's CA, as the Makefile adds it: only where CCS_EXTRA_CA_FILE names a file (scripts/gates/build-extra-ca.sh).
+extra_ca=(); if [[ -n "${CCS_EXTRA_CA_FILE:-}" && -f "$CCS_EXTRA_CA_FILE" ]]; then extra_ca=(-f compose.extra-ca.yaml); fi
 echo "publish: building $revision"
 (cd "$root" && docker compose --env-file "$placeholders" -p twes-release -f compose.yaml -f compose.prod.yaml \
-  -f compose.backup.yaml -f scripts/release/publish.compose.yaml build api web postgres)
+  -f compose.backup.yaml -f scripts/release/publish.compose.yaml "${extra_ca[@]}" build api web postgres)
 
 declare -A local_image=([api]="twes-release-api:$revision" [web]="twes-release-web:$revision" [database]="twes-release-database:$revision")
 parts=(api web database)

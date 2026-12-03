@@ -2093,6 +2093,7 @@
         "too_large": "A photo is at most {{megabytes}} MB.",
         "too_many_pixels": "A photo is at most {{maxMegapixels}} megapixels.",
         "too_many_photos": "A product has at most {{max}} {max, plural, one {photo} other {photos}}.",
+        "unreadable": "The photo cannot be read to its end: save it again, then send it.",
         "changed": "The photos changed meanwhile; they are up to date now.",
         "not_found": "This photo no longer exists.",
         "network": "The server is not answering. Try again in a moment."

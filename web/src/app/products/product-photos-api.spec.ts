@@ -104,6 +104,12 @@ describe('ProductPhotosApi', () => {
       { bytes: 8388608 },
       { code: 'too_large', params: { maxBytes: 8388608, megabytes: 8 } },
     ],
+    [
+      'a picture that cannot be read to its end',
+      'unreadable',
+      {},
+      { code: 'unreadable', params: {} },
+    ],
   ] as const)('says %s in the photo’s own words', async (_case, reason, params, said) => {
     const pending = api.add('c 1', 'p1', new File(['x'], 'x.jpg'));
     http

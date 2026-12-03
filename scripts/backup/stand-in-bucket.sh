@@ -8,6 +8,7 @@
 # here, or the one given (make staging-check builds nothing, and passes the published image by its digest).
 stand_in_bucket_keys() {
   local image=${1:-}
+  # extra-ca: the caller's dc, whose compose files add the proxy's CA overlay themselves
   if [[ -z "$image" ]]; then dc build -q postgres; image=twes-in-postgres-backup; fi
   mkdir -p "$DRILL_DIR/certs"
   docker run --rm -u "$(id -u):$(id -g)" -v "$DRILL_DIR/certs:/c" -w /c --entrypoint sh "$image" -c '

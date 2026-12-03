@@ -181,6 +181,7 @@ export const SETTING_HINTS: Readonly<Record<string, string>> = {
   'article.reference_format': 'settings.article.reference_format_hint',
   'article.price_on_cost_change': 'settings.article.price_on_cost_change_hint',
   'article.check_left_out': 'settings.article.check_left_out_hint',
+  'article.photo_strip_metadata': 'settings.article.photo_strip_metadata_hint',
   'delivery_note.mixed_customers_invoicing':
     'settings.delivery_note.mixed_customers_invoicing_hint',
   'purchase_order.print_for_non_cost_readers':
@@ -209,7 +210,7 @@ export const SETTING_HINTS: Readonly<Record<string, string>> = {
  * leaves the logo's width and height side by side; whether a customer deactivated since its draft is still issued,
  * which main contact a merge of customers keeps, whether an order prints for whoever may not read costs, how screens
  * name a merged vendor, when a draft offers to be abandoned, what deleting a category others are filed under does,
- * whether admins give the admin role, how long a delete stays undoable, how a report's file is headed and which « À vérifier » reasons a product leaves out, are declared
+ * whether admins give the admin role, how long a delete stays undoable, how a report's file is headed, which « À vérifier » reasons a product leaves out and whether a photo keeps what its camera wrote, are declared
  * last and close their section on a row each.
  */
 const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
@@ -225,6 +226,7 @@ const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'records.undoable_for',
   'reports.export_headers',
   'article.check_left_out',
+  'article.photo_strip_metadata',
 ]);
 
 function fieldOf(row: SettingRow): FormField {

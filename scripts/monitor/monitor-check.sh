@@ -29,10 +29,12 @@ app_values=$CHECK_DIR/deploy.env mon_values=$CHECK_DIR/monitor.env
 started=$(date +%s); step_started=$started
 step() { local now; now=$(date +%s); printf 'monitor-check: %-62s %4ss\n' "$1" "$((now - step_started))"; step_started=$now; }
 fail() { echo "monitor-check: FAIL — $*" >&2; exit 1; }
+# The agent proxy's CA, as the Makefile adds it: only where CCS_EXTRA_CA_FILE names a file (scripts/gates/build-extra-ca.sh).
+extra_ca=(); if [[ -n "${CCS_EXTRA_CA_FILE:-}" && -f "$CCS_EXTRA_CA_FILE" ]]; then extra_ca=(-f compose.extra-ca.yaml); fi
 dc() {
   (cd "$root" && env COMPOSE_PROFILES= docker compose -p "$APP" --env-file "$app_values" -f compose.yaml -f compose.prod.yaml \
     -f compose.backup.yaml -f compose.backup-bucket.yaml -f compose.deploy.yaml -f scripts/backup/drill.compose.yaml -f scripts/deploy/check.compose.yaml \
-    -f scripts/monitor/instance.compose.yaml "$@")
+    -f scripts/monitor/instance.compose.yaml "${extra_ca[@]}" "$@")
 }
 mon() { (cd "$root" && docker compose -p "$MON" --env-file "$mon_values" -f infra/monitor/compose.yaml -f scripts/monitor/monitor.compose.yaml "$@"); }
 

@@ -20,6 +20,7 @@ use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Shared\Infrastructure\Http\ReceivedFile;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -38,8 +39,12 @@ use Symfony\Component\Routing\Attribute\Route;
 #[AsController]
 final readonly class ProductPhotosController
 {
-    public function __construct(private ProductPhotos $photos, private CompanyGuard $guard)
-    {
+    public function __construct(
+        private ProductPhotos $photos,
+        private CompanyGuard $guard,
+        #[Autowire(param: PhotoCacheBounds::MAX_AGE)]
+        private int $cacheMaxAge,
+    ) {
     }
 
     #[Route('/api/companies/{companyId}/products/{productId}/photos', name: 'api_product_photo_upload', methods: ['POST'], defaults: ['_api_respond' => true])]
@@ -92,7 +97,7 @@ final readonly class ProductPhotosController
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         }
 
-        return self::picture($mime, $contents);
+        return $this->picture($mime, $contents);
     }
 
     /**
@@ -114,19 +119,19 @@ final readonly class ProductPhotosController
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         }
 
-        return self::picture($mime, $contents);
+        return $this->picture($mime, $contents);
     }
 
-    private static function picture(string $mime, string $contents): Response
+    private function picture(string $mime, string $contents): Response
     {
         return new Response($contents, Response::HTTP_OK, [
             'Content-Type' => $mime,
             'X-Content-Type-Options' => 'nosniff',
             // What a person uploaded is shown, never run: no script, no request, no form from it.
             'Content-Security-Policy' => "default-src 'none'; img-src 'self'; sandbox",
-            // A photo's pictures never change under its id, and a list shows many at once: the browser keeps them.
-            // Private, since only who may read the product may see them.
-            'Cache-Control' => 'private, max-age=31536000, immutable',
+            // A photo's pictures never change under its id, and a list shows many at once: the browser keeps them as
+            // long as the operator says, a year as shipped. Private, since only who may read the product may see them.
+            'Cache-Control' => 0 === $this->cacheMaxAge ? 'private, no-cache' : \sprintf('private, max-age=%d, immutable', $this->cacheMaxAge),
         ]);
     }
 }

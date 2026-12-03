@@ -24,6 +24,8 @@ use App\Module\Products\Domain\Model\ProductPhoto;
 use App\Module\Products\Domain\Repository\ProductPhotoRepository;
 use App\Module\Products\Domain\Repository\ProductRepository;
 use App\Module\Products\Domain\ValueObject\PhotoSize;
+use App\Settings\Application\ReadSetting;
+use App\Settings\Application\SettingContext;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Model\Company;
 use Psr\Clock\ClockInterface;
@@ -33,7 +35,8 @@ use Symfony\Component\Uid\Uuid;
 /**
  * A product's photos. A photo is a picture read from its bytes, never from its name: a JPEG, a PNG or a WebP. Its
  * size is checked from its header before anything decodes it, and the server cuts the small and large copies once,
- * when it arrives; the original is kept as it was sent. The first photo of a product is its main one until another is
+ * when it arrives; the original is kept as it was sent, or without what its camera wrote about it where the company
+ * chose so (article.photo_strip_metadata). The first photo of a product is its main one until another is
  * marked; removing the main one makes the first of the rest main. Every limit is a parameter (services.yaml). Each
  * stored picture is a file of the company, so photos count in what the company keeps. Audited on the product, which
  * is also the live signal its screens reload on, with no value but the field's name.
@@ -54,6 +57,7 @@ final readonly class ProductPhotos implements DeclaresAuditActions
         private AuditTrail $audit,
         private Transactions $transactions,
         private ClockInterface $clock,
+        private ReadSetting $settings,
         #[Autowire(param: 'app.products.photos_per_product')]
         private int $perProduct,
         #[Autowire(param: 'app.products.photo_max_bytes')]
@@ -115,6 +119,9 @@ final readonly class ProductPhotos implements DeclaresAuditActions
         $picture = $this->pictures->inspect($bytes) ?? throw new ProductPhotoRefused('A photo is a JPEG, PNG or WebP picture.', ProductPhotoRefused::NOT_A_PICTURE);
         if ($picture->pixels() > $this->maxMegapixels * 1_000_000) {
             throw new ProductPhotoRefused(\sprintf('A photo is at most %d megapixels.', $this->maxMegapixels), ProductPhotoRefused::TOO_MANY_PIXELS, ['maxMegapixels' => $this->maxMegapixels]);
+        }
+        if (true === $this->settings->value(new SettingContext($company), ProductPhotoSettings::STRIP_METADATA)) {
+            $bytes = $this->pictures->withoutMetadata($bytes) ?? throw new ProductPhotoRefused('The photo could not be read to its end: save it again, then send it.', ProductPhotoRefused::UNREADABLE);
         }
         // Cut before the transaction: decoding is the slow part, and it holds no lock.
         $small = $this->pictures->fitted($bytes, $this->smallSide);

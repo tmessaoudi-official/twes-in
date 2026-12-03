@@ -22,6 +22,7 @@ use App\Identity\Infrastructure\StepUp\StepUpBounds;
 use App\Inbox\Infrastructure\Mail\MailStopKeysBounds;
 use App\Licensing\Infrastructure\Scheduler\LapseNoticeBounds;
 use App\Module\DeliveryNotes\Infrastructure\Watch\DraftWatchBounds;
+use App\Module\Products\Infrastructure\Http\PhotoCacheBounds;
 use App\Module\Products\Infrastructure\Scheduler\RemovedPhotosBounds;
 use App\Records\Infrastructure\Http\RecordUndoBounds;
 use App\Records\Infrastructure\Http\RestoreStepUpBounds;
@@ -96,6 +97,7 @@ class Kernel extends BaseKernel
         $container->addCompilerPass(new LapseNoticeBounds());
         $container->addCompilerPass(new UnnamedBytesBounds());
         $container->addCompilerPass(new RemovedPhotosBounds());
+        $container->addCompilerPass(new PhotoCacheBounds());
         $container->addCompilerPass(new EarlierNumberingDaysBounds());
         $container->addCompilerPass(new RateLimitBounds());
     }

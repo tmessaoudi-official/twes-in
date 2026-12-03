@@ -28,6 +28,8 @@ case "$mode" in
   *) echo "Usage: restore-drill.sh [bucket|local]" >&2; exit 2 ;;
 esac
 export COMPOSE_FILE="$root/compose.yaml:$root/compose.prod.yaml:$root/compose.backup.yaml:$destination:$root/scripts/backup/drill.compose.yaml"
+# The agent proxy's CA, as the Makefile adds it: only where CCS_EXTRA_CA_FILE names a file (scripts/gates/build-extra-ca.sh).
+if [[ -n "${CCS_EXTRA_CA_FILE:-}" && -f "$CCS_EXTRA_CA_FILE" ]]; then COMPOSE_FILE+=":$root/compose.extra-ca.yaml"; fi
 export COMPOSE_PROFILES=
 DRILL_DIR=$(mktemp -d); export DRILL_DIR
 VOLUMES=(twes-drill-pg-a twes-drill-pg-t twes-drill-pg-b twes-drill-pg-u)

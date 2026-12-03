@@ -70,6 +70,18 @@ final readonly class GdPictures implements Pictures
         return (string) ob_get_clean();
     }
 
+    public function withoutMetadata(string $bytes): ?string
+    {
+        $picture = $this->inspect($bytes);
+
+        return match ($picture?->mime) {
+            'image/jpeg' => PictureBlocks::jpeg($bytes, self::orientation($bytes, 'image/jpeg')),
+            'image/png' => PictureBlocks::png($bytes),
+            'image/webp' => PictureBlocks::webp($bytes),
+            default => null,
+        };
+    }
+
     /** How the camera was held, 1 to 8 as EXIF counts it; 1, as stored, when the photo says nothing readable. */
     private static function orientation(string $bytes, string $mime): int
     {

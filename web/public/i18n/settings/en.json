@@ -62,7 +62,9 @@
       "price_on_cost_change": "Price after a new cost",
       "price_on_cost_change_hint": "When a receipt changes a product’s cost price under its selling price: offer to adjust the price (the margin shows until someone decides), keep the price, or keep the margin.",
       "check_left_out": "Reasons not flagged",
-      "check_left_out_hint": "What a product does not flag in “To check”: nothing is ticked by default. A unit, a price or a stock an import could not confirm is always flagged."
+      "check_left_out_hint": "What a product does not flag in “To check”: nothing is ticked by default. A unit, a price or a stock an import could not confirm is always flagged.",
+      "photo_strip_metadata": "Photos without their metadata",
+      "photo_strip_metadata_hint": "Removes from an added photo what the camera wrote in it: where it was taken, when, the device, a comment. The picture stays the same. Photos already added do not change; the copies shown never carry any."
     },
     "stock": {
       "cost_on_receive": "What a stock receipt does to a product's cost",

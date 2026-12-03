@@ -2093,6 +2093,7 @@
         "too_large": "Une photo pèse au plus {{megabytes}} Mo.",
         "too_many_pixels": "Une photo compte au plus {{maxMegapixels}} mégapixels.",
         "too_many_photos": "Un article a au plus {{max}} {max, plural, one {photo} other {photos}}.",
+        "unreadable": "La photo ne se lit pas jusqu’au bout : enregistrez-la à nouveau, puis envoyez-la.",
         "changed": "Les photos ont changé entre-temps ; elles sont à jour maintenant.",
         "not_found": "Cette photo n’existe plus.",
         "network": "Le serveur ne répond pas. Réessayez dans un instant."

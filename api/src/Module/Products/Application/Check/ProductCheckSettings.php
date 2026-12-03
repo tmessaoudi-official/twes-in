@@ -21,7 +21,7 @@ use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
  * says everything it lacks. A list of what is left out rather than of what is kept, so a reason a later release adds is
  * said by every company until it chooses otherwise. What an import's doubt leaves is never offered
  * (`ProductCheckReason::mayBeLeftOut`). The key and the choices are written out because the label gate reads them from
- * the source; `ProductCheckSettingsTest` holds them to the reasons. Declared last of its section.
+ * the source; `ProductCheckSettingsTest` holds them to the reasons. Declared before whether a photo keeps what its camera wrote (-231), which closes the section.
  */
 #[AsTaggedItem(priority: -230)]
 final readonly class ProductCheckSettings implements DeclaresSettings

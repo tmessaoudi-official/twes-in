@@ -32,6 +32,7 @@ export type ProductPhotoError =
   | 'too_large'
   | 'too_many_pixels'
   | 'too_many_photos'
+  | 'unreadable'
   | 'changed'
   | 'not_found'
   | 'network';
@@ -42,6 +43,7 @@ export const PHOTO_REFUSALS: readonly ProductPhotoError[] = [
   'too_large',
   'too_many_pixels',
   'too_many_photos',
+  'unreadable',
 ];
 
 /** A refusal and what it says in numbers: the size, megapixels or count it went over. */
