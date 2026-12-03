@@ -438,6 +438,11 @@ check "  and the health read through the edge with the token from a file, never 
 grep -q "$(awk -F= '$1=="MONITOR_TOKEN"{print $2}' "$d/etc/install.env")" "$TMPDIR/curl.calls"; check "  (the token is in no argument)" $? 1 "" ""
 out=$(BACKUP_LABEL=$LABEL twes "$d" update); check "up to date: nothing done" $? 0 "$out" "up to date: $NEW"
 [[ "$out" != *"[1/"* ]]; check "  and no step said" $? 0 "$out" ""
+# Years of releases: git lists the tags in more than one write, and a reader leaving at the first line would cut it off
+# (SIGPIPE), which pipefail and set -e turn into an update that stops. 3,000 older tags, over 40 KB of names.
+h=$(git -C "$d/twes-in" rev-parse HEAD)
+for ((i = 0; i < 3000; i++)); do echo "create refs/tags/v2025.$(printf %02d $((i % 12 + 1))).$(printf %02d $((i % 28 + 1))).$i $h"; done | git -C "$d/twes-in" update-ref --stdin
+out=$(BACKUP_LABEL=$LABEL twes "$d" update); check "  years of releases later, the newest still read" $? 0 "$out" "up to date: $NEW"
 
 # A patch tagged after a release it does not hold would take that release's shops back onto older code: refused there.
 d=$(PATCH=v2026.10.22.1 installed); git -C "$d/twes-in" checkout -q --detach "$NEW"

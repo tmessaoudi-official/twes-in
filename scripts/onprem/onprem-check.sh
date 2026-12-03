@@ -215,7 +215,7 @@ code=$(deep); [[ "$code" == 200 ]] || fail "$A started again answers its deep he
 signs_in "rolled back"
 [[ "$(sql "SELECT count(*) FROM inbox_item WHERE type = 'installation.rolled_back'")" == 1 ]] || fail "the operator was not told of the rollback in the application"
 label=$(awk '{ print $3 }' "$state/last-update")
-dc exec -T backup twes-secrets gosu postgres pgbackrest --stanza=twes info | grep -q "$label" || fail "the backup made before $B, $label, is not in the repository"
+dc exec -T backup twes-secrets gosu postgres pgbackrest --stanza=twes info | grep -F -- "$label" >/dev/null || fail "the backup made before $B, $label, is not in the repository"
 step "$B unhealthy: $A again on $B's schema, told, nothing lost"
 
 twes restore-commands > "$WORK/restore.txt" || fail "twes restore-commands printed nothing to run"

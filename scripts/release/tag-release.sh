@@ -62,7 +62,7 @@ if ! git -C "$root" merge-base --is-ancestor "$revision" refs/remotes/origin/mas
     day=${branch#refs/remotes/origin/release/}
     [[ "$day" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}$ ]] || continue
     git -C "$root" merge-base --is-ancestor "$revision" "$branch" || continue
-    base=$(git -C "$root" tag --list "v$day.*" --merged "$revision" --sort=-v:refname | head -n 1)
+    base=$(git -C "$root" tag --list "v$day.*" --merged "$revision" --sort=-v:refname | sed -n 1p)
     [[ -n "$base" ]] || continue
     lane="release/$day"; break
   done < <(git -C "$root" for-each-ref --format='%(refname)' refs/remotes/origin/release/)

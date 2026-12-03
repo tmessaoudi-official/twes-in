@@ -26,7 +26,7 @@ OPERATOR=operator@update-rehearsal.twes.test
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 FILES=${1:?usage: update-rehearsal.sh <files directory> [FROM tag] [TO commit]}
 FILES=$(cd "$FILES" && pwd)
-A=${2:-$(git -C "$root" tag --list 'v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].[0-9]*' --sort=-v:refname | head -n 1)}
+A=${2:-$(git -C "$root" tag --list 'v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].[0-9]*' --sort=-v:refname | sed -n 1p)}
 to=${3:-HEAD}
 [[ "${COMPOSE_PROJECT_NAME:-$PROJECT}" == "$PROJECT" ]] || { echo "update-rehearsal: refuses COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME, it runs as $PROJECT only" >&2; exit 2; }
 export COMPOSE_PROJECT_NAME=$PROJECT COMPOSE_PROFILES=

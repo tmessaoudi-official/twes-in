@@ -49,3 +49,8 @@ the end of § Lessons here.
 - A gate that reads `scripts/` reads its own source: `npm-install-scripts.sh` first went red on the tree on its own refusal
   message, which spelled out the npm flag it refuses. Print the match (`bypass.group(0)`) rather than the literal, and run
   a new gate on the real tree, not only on its test's fixtures, before gating (2026-11-23).
+- Under pipefail a reader that leaves early fails its producer once the output passes one pipe write: `head -n 1`, `grep -q`,
+  an awk `exit` (the backup copy's `dump_keys` failed 141 one run in a few, and `twes update` 4 runs in 50 at 300 release
+  tags, every run at 3,000). It passes on a small fixture: what fails is a producer still writing in several pieces when the reader leaves, so a
+  test gives it a long tail after the match (`DUMP_TAIL`, 3,000 tags, a log of 20,000 lines). Read to
+  the end (`sed -n 1p`, an awk that skips rather than exits); `git-pipe-readers.sh` holds git listings to it (2026-12-02).

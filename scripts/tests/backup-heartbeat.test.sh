@@ -10,7 +10,8 @@ check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo 
 mkdir -p "$TMPDIR/bin"
 # STEP_SLEEP makes each call hang that long first, as a network gone mid-upload does; with STEP_MARK, only the first
 # call hangs, and says it started by making that file.
-for tool in gosu restic; do printf '#!/usr/bin/env bash\n[[ -z "${STEP_SLEEP:-}" ]] || [[ -n "${STEP_MARK:-}" && -e "${STEP_MARK:-}" ]] || { [[ -z "${STEP_MARK:-}" ]] || : > "$STEP_MARK"; sleep "$STEP_SLEEP"; }\n%s\nexit "${STEP_STATUS:-0}"\n' \
+# The wait for a server that takes writes is answered first, as a running primary: what these cases fail is the step.
+for tool in gosu restic; do printf '#!/usr/bin/env bash\ncase " $* " in *" pg_isready "*) exit 0 ;; *pg_is_in_recovery*) echo f; exit 0 ;; esac\n[[ -z "${STEP_SLEEP:-}" ]] || [[ -n "${STEP_MARK:-}" && -e "${STEP_MARK:-}" ]] || { [[ -z "${STEP_MARK:-}" ]] || : > "$STEP_MARK"; sleep "$STEP_SLEEP"; }\n%s\nexit "${STEP_STATUS:-0}"\n' \
   "[[ \" \$* \" != *' backup --json '* ]] || echo '{\"message_type\":\"summary\",\"snapshot_id\":\"5a1\"}'" > "$TMPDIR/bin/$tool"; done
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "%s/curl.args"\nexit "${CURL_STATUS:-0}"\n' "$TMPDIR" > "$TMPDIR/bin/curl"
 chmod +x "$TMPDIR/bin/"*

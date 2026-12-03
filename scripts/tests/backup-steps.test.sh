@@ -48,6 +48,8 @@ echo "pg_restore $*" >> "$TMPDIR/calls"
 printf 'SET statement_timeout = 0;\n\nCOPY public.file (id, company_id, storage_key, original_name, mime) FROM stdin;\n'
 for key in ${DUMP_KEYS:-}; do printf '01a1\t01b2\t%s\tfacture 1.pdf\tapplication/pdf\n' "$key"; done
 printf '\\.\n\n'
+# What a real dump writes after the table's rows, DUMP_TAIL lines of it: more than a pipe holds.
+for ((line = 0; line < ${DUMP_TAIL:-0}; line++)); do printf 'SELECT pg_catalog.setval(%s, 1, true);\n' "$line"; done
 EOF
 for tool in pg_isready pg_dump curl supercronic; do printf '#!/usr/bin/env bash\necho "%s $*" >> "$TMPDIR/calls"\n' "$tool" > "$TMPDIR/bin/$tool"; done
 # mv stands in for the dump's move, whose file the stand-in pg_dump never wrote; an outcome, written beside its file and
@@ -75,7 +77,10 @@ cat > "$TMPDIR/bin/psql" <<'EOF'
 #!/usr/bin/env bash
 echo "psql $*" >> "$TMPDIR/calls"
 [[ "$*" == *pg_database_size* ]] && echo "${DB_SIZE:-1000}"
-[[ "$*" == *pg_is_in_recovery* ]] && echo f
+# A server restored from a backup answers while it replays its WAL: RECOVERING_FOR checks say it is still in recovery.
+if [[ "$*" == *pg_is_in_recovery* ]]; then
+  (($(grep -c pg_is_in_recovery "$TMPDIR/calls") <= ${RECOVERING_FOR:-0})) && echo t || echo f
+fi
 exit 0
 EOF
 cat > "$TMPDIR/bin/pg_amcheck" <<'EOF'
@@ -185,6 +190,8 @@ check "the copy: the dump and the files in one snapshot" $? 0 "$(calls)" "restic
 check "  every file the dump names looked for in that snapshot" 0 0 "$(calls)" "pg_restore --data-only --table=file --file=- /var/lib/twes-backup/dump/twes.dump|restic -o s3.bucket-lookup=dns ls --recursive 5a1 /files|"
 [[ "$(count ' backup --json')" == 1 ]]; check "  found, taken once" $? 0 "$(calls)" ""
 check "  then what is past 14 days pruned" 0 0 "$(calls)" "forget --host twes --keep-within 14d --prune"
+rm -rf "$O"; out=$(STEP=copy run DUMP_KEYS="companies/c1/f1" SNAP_HOLDS="companies/c1/f1" DUMP_TAIL=20000)
+check "a dump with more after the files' rows than a pipe holds: read to its end, the copy done" $? 0 "$out" "dump and files copied"
 rm -rf "$O"; out=$(STEP=copy run DUMP_KEYS="companies/c1/f1 companies/c1/f2" SNAP_HOLDS_1="companies/c1/f1" SNAP_HOLDS="companies/c1/f1 companies/c1/f2")
 check "a file the dump names gone from the snapshot: the dump and the files taken again" $? 0 "$out" "1 file the dump names was removed before the files were read: copied again"
 [[ "$(count ' backup --json')" == 2 && "$(count 'pg_dump ')" == 2 ]]; check "  the dump with them" $? 0 "$(calls)" ""
@@ -204,6 +211,22 @@ check "a step that worked is written down as such" $? 0 "$(cat "$O/full" 2>&1)" 
 out=$(STEP=diff run PGBR_STATUS=2)
 check "a step that failed is written down with why" 0 0 "$(cat "$O/diff" 2>&1)" "failed diff exited 2"
 [[ ! -e "$O/diff.ok" ]]; check "  and no success is claimed for it" $? 0 "" ""
+
+# A server restored from a backup answers pg_isready while it replays its WAL, and takes no backup, dump or stanza until
+# it is promoted: every step that reads the live database waits for one that takes writes. The wait's seconds pass at once.
+printf '#!/usr/bin/env bash\necho "sleep $*" >> "$TMPDIR/calls"\n' > "$TMPDIR/bin/sleep"; chmod +x "$TMPDIR/bin/sleep"
+for step in full diff copy before-update init; do
+  rm -rf "$O"; out=$(STEP=$step run RECOVERING_FOR=3 DUMP_KEYS= SNAP_HOLDS= INFO_JSON='[{"backup":[{"label":"20261202-010000F"}]}]')
+  check "$step on a server still replaying: waits until it takes writes" $? 0 "$(calls)" "pg_is_in_recovery()|sleep 1|"
+  first=$(calls | tr '|' '\n' | grep -n -m1 -E 'pgbackrest --stanza=twes (--type|stanza-create)|pg_dump' | cut -d: -f1)
+  # The fourth check is the first to find it taking writes; before-update checks again for its own copy, later.
+  writable=$(calls | tr '|' '\n' | grep -n pg_is_in_recovery | sed -n 4p | cut -d: -f1)
+  [[ -n "$first" && -n "$writable" && "$writable" -lt "$first" ]]; check "  and only then reads it" $? 0 "$(calls)" ""
+done
+rm -rf "$O"; out=$(STEP=full run RECOVERING_FOR=999)
+check "a server replaying past the wait: the step fails, saying why" $? 1 "$out" "still replaying"
+[[ "$(calls)" != *"--type=full"* ]]; check "  and takes no backup of it" $? 0 "$(calls)" ""
+rm -f "$TMPDIR/bin/sleep"
 
 # due: what a computer switched off at night runs once it is on, each step once its last success is older than its period.
 rm -rf "$O"; before=$(date +%s); out=$(STEP=due run)

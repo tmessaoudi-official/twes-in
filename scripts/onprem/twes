@@ -647,7 +647,9 @@ update() {
   flock -n 8 || { say "an update is already running"; return 0; }
   resume_cut_update held
   git -C "$root" fetch --quiet --tags origin || { say "the releases could not be read (no network?): nothing changed"; return 1; }
-  newest=$(git -C "$root" tag --list "$release_tags" --sort=-v:refname | head -n 1)
+  # The whole list read, its first line kept: head leaving at the first line cut git off mid-write once the list passed
+  # one write (about 300 tags), and pipefail with set -e stopped the update on its SIGPIPE.
+  newest=$(git -C "$root" tag --list "$release_tags" --sort=-v:refname | sed -n 1p)
   [[ -n "$newest" ]] || { say "no release published yet"; return 0; }
   previous=$(running)
   current=''
@@ -1067,7 +1069,7 @@ tick() {
     off) return 0 ;;
     notify)
       git -C "$root" fetch --quiet --tags origin || return 0
-      newest=$(git -C "$root" tag --list "$release_tags" --sort=-v:refname | head -n 1)
+      newest=$(git -C "$root" tag --list "$release_tags" --sort=-v:refname | sed -n 1p)
       current=$(tag_of "$(running)")
       if [[ -n "$newest" && "$newest" != "$current" ]] && verified "$newest" "$current" once && ! listed "$newest" notified; then
         echo "$newest" >> "$state/notified"
@@ -1081,7 +1083,7 @@ tick() {
       # A release mending a security defect does not wait for the window: its mark is read only once its tag verifies.
       # The releases unread (no network), the window's own update says so when it comes.
       if git -C "$root" fetch --quiet --tags origin; then
-        newest=$(git -C "$root" tag --list "$release_tags" --sort=-v:refname | head -n 1)
+        newest=$(git -C "$root" tag --list "$release_tags" --sort=-v:refname | sed -n 1p)
         current=$(tag_of "$(running)")
         if [[ -n "$newest" && "$newest" != "$current" ]] && verified "$newest" "$current" once \
           && why=$(security_mark "$newest") && [[ -n "$why" ]]; then
@@ -1149,7 +1151,7 @@ sign_past() { # its name, its count over the hour (empty: not read), the value n
 # A release its tag marks as mending a security defect (tag-release.sh --security): the mark's why, or nothing. Read
 # from a tag whose signature verified, since the mark is the tag's message, which anyone could write on a forged one.
 security_mark() {
-  git -C "$root" for-each-ref --format='%(contents)' "refs/tags/$1" | awk 'index($0, "SECURITY=") == 1 { print substr($0, 10); exit }'
+  git -C "$root" for-each-ref --format='%(contents)' "refs/tags/$1" | awk '!found && index($0, "SECURITY=") == 1 { print substr($0, 10); found = 1 }'
 }
 
 # A security release applied outside the window, as the window's are: never in the first half hour after a start or a

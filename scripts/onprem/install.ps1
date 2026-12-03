@@ -234,7 +234,7 @@ if ((Invoke-Ubuntu "test -d ~/twes-in/.git || git clone --quiet '$Repository' ~/
 }
 # The installer runs released code: the checkout moves to the newest release tag, whose signature twes checks from then on.
 # A checkout with changes of its own is left as it is, and the check below refuses it.
-$atRelease = 'cd ~/twes-in && git fetch --quiet --tags origin && t=$(git tag --list ''v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].*'' --sort=-v:refname | head -n 1) && case $t in v*) ;; *) exit 1 ;; esac && { git diff --quiet HEAD || exit 0; git checkout --quiet --detach $t; }'
+$atRelease = 'cd ~/twes-in && git fetch --quiet --tags origin && t=$(git tag --list ''v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].*'' --sort=-v:refname | sed -n 1p) && case $t in v*) ;; *) exit 1 ;; esac && { git diff --quiet HEAD || exit 0; git checkout --quiet --detach $t; }'
 if ((Invoke-Ubuntu $atRelease) -ne 0) { Stop-Install "no release is published at $Repository yet, or it could not be read." }
 # The tag is verified here, against the fingerprint this installer carries, before anything from the checkout runs: twes
 # install shows the checkout's own key to confirm, and a forged tag's twes could show any. A tag signed by a key a forged

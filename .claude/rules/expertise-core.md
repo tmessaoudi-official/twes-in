@@ -1,6 +1,6 @@
 # EXPERTISE - twes-in   (L4 core; loaded every session in this project)
 Review date: 2026-12-02 09:40   Validation mode: advisory   Packs (project skills in .claude/skills/): domain-twes-business-fiscal, domain-symfony-api-platform, domain-angular-web, domain-quality-gates-ci, domain-identifiers
-Scope: the DELTA over CLAUDE.md (Process, Licensing invariants, Git, its Lessons: loaded every session) and the area rules files beside this one (`api.md`, `api-tests.md`, `web.md`, `infra.md`, `gate-scripts.md`: their layout, gates and Lessons, loaded with their folders); neither is repeated here. This core keeps what prevents the worst mistakes; EXPERTISE-REFERENCE.md holds the rest: read only the section the pointer table (§6) names. Tags: [Ruled: user <date>] = AGREED in SPEC §7 (`<date>` finds the entry); [Source: ...]; [Observed: ...]; [Unverified].
+Scope: the DELTA over CLAUDE.md and the area rules files beside this one (loaded with their folders); neither is repeated here. This core keeps what prevents the worst mistakes; EXPERTISE-REFERENCE.md holds the rest: read only the section §6 names. Tags: [Ruled: user <date>] = AGREED in SPEC §7 (`<date>` finds the entry); [Source: ...]; [Observed: ...]; [Unverified].
 
 ## Domains this project touches
 | Domain | Pack | REFERENCE |
@@ -14,12 +14,12 @@ Scope: the DELTA over CLAUDE.md (Process, Licensing invariants, Git, its Lessons
 **Routing rule: load ONE pack (the first matching row) and at most ONE REFERENCE section from §6; never read EXPERTISE-REFERENCE.md whole; a second pack only when the task names a second domain.**  [Inferred: scout baseline 2026-10-02]
 
 ## 0. Doc map
-Product, goals, done: SPEC §1, §2, §5. Rulings: SPEC §7 only (`git log -S"<phrase>" docs/SPEC.md`; change the ruling first, then the code). Status and the ONE build order: SPEC §8. Tax rules: docs/fiscal/<CC>.md, then the preset. Full map: REFERENCE §19.  [Source: CLAUDE.md l.3-5, SPEC §0]
+Rulings: SPEC §7 only (change the ruling first, then the code). Status and the ONE build order: SPEC §8. Full map: REFERENCE §19.  [Source: CLAUDE.md l.3-5, SPEC §0]
 
 ## 1. The business in one screen
 - NORTH STAR (SPEC §1): one modular platform, every capability a module switched on or off, seen per person, talking only through ports and events; real businesses first (TN, FR by evidence); exemplary by evidence; mistake-proofing that guides but never makes a fiscal or legal choice; data where the law allows; RGAA, fr/en/ar, phone first.  [Ruled: user 2026-10-11 23:52]
 - Everything parametrized: a value a company could want otherwise is a company setting, one only the operator sets a parameter; only what the law fixes stays code.  [Ruled: user 2026-10-09 07:46]
-- One canon, then a choice (North star line 6): related things behave the same, one canon per family; a BEHAVIOUR a business could want otherwise is a parameter too, a default plus the others that make sense; each family declares its behaviours and a test holds every member to them.  [Ruled: user 2026-11-06 21:21]
+- One canon per family, then a parameter (CLAUDE.md § Process): each family declares its behaviours, a default plus the others that make sense, and a test holds every member to them.  [Ruled: user 2026-11-06 21:21]
 - A modular business platform that started with invoicing; it launches with businesses WITH A PLACE, TN first, FR second, and widens gradually to every kind of business, each new trade as modules once its rules and any certification are sourced [Ruled: user 2026-11-19 23:30]; multi-company. The first shop is PRODUCTION: an update never breaks what exists or loses data.  [Source: SPEC §1; Ruled: user 2026-10-17 16:31]
 - Another country is DATA (preset + sourced rules + texts); a new tax KIND is code.  [Ruled: user 2026-09-20]
 - Money: NUMERIC(14,3) amounts, (14,4) prices, (14,3) quantities; issued documents immutable, corrected by credit notes; numbering gapless at issue.  [Source: SPEC §3 Money]
@@ -57,9 +57,9 @@ Tenancy and security:
 - Signup and invitations never reveal a registered address; passkey PIN refused; breach check fails OPEN. `UnauthenticatedSweepTest` walks the router.  [Ruled: user 2026-09-15, 2026-09-16, 2026-09-22]
 - Proving who is at the screen is one canon for the step-up and a company's entry: one API computation says what is asked (`{password, code, passkey}`), each offering only the proofs the account holds; one form draws it.  [Ruled: user 2026-11-10 23:42, 2026-11-14 12:35]
 - No answer deletes the session cookie (`KeepSessionCookieListener`, a departure from Symfony's default); a spent budget's `Retry-After` is its window and one rounding step at most.  [Ruled: user 2026-11-07 16:23, 2026-11-05 10:33]
-- A cloud session works on its harness's branch and never signs or lands; `land.sh` re-signs on the computer. It is never silently worse than the computer: a difference is removed, fails loudly or is declared with where its proof runs; every toolchain run that downloads is handed the proxy CA.  [Ruled: user 2026-11-15 23:06, 2026-11-23 18:58, 18:45]
+- A cloud session (CLAUDE.md § Git) is never silently worse than the computer: a difference is removed, fails loudly or is declared with where its proof runs.  [Ruled: user 2026-11-15 23:06, 2026-11-23 18:58, 18:45]
 Architecture:
-- `Domain/` and `Application/` import no framework; a domain event is written to Messenger's Doctrine transport in its change's own transaction and the worker runs its listeners until each is done (the outbox) [Ruled: user 2026-11-15 23:06]; modules never call each other (inventory's and the delivery-note ports carry ids and plain values; other crossings await their ruling); Messenger on Doctrine is the outbox; a module lives at `api/src/Module/<Name>/`.  [Ruled: user 2026-09-14/16/20, 2026-10-20 15:17]
+- `Domain/` and `Application/` import no framework; a domain event is written to Messenger's Doctrine transport in its change's own transaction and the worker runs its listeners until each is done (the outbox) [Ruled: user 2026-11-15 23:06]; modules never call each other (inventory's and the delivery-note ports carry ids and plain values; other crossings await their ruling); a module lives at `api/src/Module/<Name>/`.  [Ruled: user 2026-09-14/16/20, 2026-10-20 15:17]
 - Same validation on every way in: checks in domain value objects; imports refuse rows with a stable code, never the file. An import creates irreversible records only from a certain file; a doubt is an « à vérifier » reason.  [Ruled: user 2026-10-15 20:00, 2026-10-20 00:21]
 - Stock on-hand is never stored, only summed from `stock_movement`. Selling beyond stock follows « Sortie sans stock enregistré » (allow+signal default / confirm / refuse) at validation or issue, never at a draft; lots, serials, moves keep their refusal.  [Ruled: user 2026-10-12 04:03, 2026-10-28 00:13]
 - A system write locks the versioned row (FOR UPDATE), never refused; only a form's stale version answers 409.  [Ruled: user 2026-10-17 01:14]
@@ -73,14 +73,14 @@ UI and product:
 - Fonts and icons self-hosted; Angular i18n REFUSED; screen texts one file per language per feature, each with its own gzip budget.  [Ruled: user 2026-09-13, 2026-10-13 00:17]
 - Undo first, preview the rest; no "don't ask again"; no faked mockup element; logo raster only; RGAA; form-first.  [Ruled: user 2026-09-17/21/22/25, 2026-10-02]
 
-- Moved to REFERENCE §19.J (stated where they bite: CLAUDE.md or `.claude/rules/api*.md`, `web.md`): the two refusal canons, the test clock, the first page's ceiling, the refused filter on every list.
+- Moved to REFERENCE §19.J, stated where they bite: the refusal canons, the test clock, the first page's ceiling, the refused filter.
 
 ## 3. Working style (REFERENCE §11)
 - The developer tags releases and picks the commit (Claude notifies at ready-to-tag and keeps going) [Inferred: SPEC:5647, 5708, 5736]. Before each tag: CI green, `make onprem-check` on that commit, the update rehearsed on the shop's real files.  [Ruled: user 2026-10-24 22:16, 2026-10-28 01:04]
 - Scope flexes, quality never: no CI-as-gate, no longer timeouts, no retries, no cut e2e.  [Ruled: user 2026-10-26 16:39]
 - A class the developer names is hunted whole and laid out before any fix starts.  [Ruled: user 2026-10-27 22:45]
 - Ideas mid-work are refined or rejected and re-asked; audit DDD/hexagonal layering every goal; judge by what people SEE and USE.  [Ruled: user 2026-09-16, 2026-09-22]
-- Sabotage the INVARIANT, not the diff. Reviewers write to disk and return ONE line; a lost lens is completed inline, disclosed.  [Ruled: user 2026-08-19; Observed: 2026-08-28]
+- Sabotage the INVARIANT, not the diff; a reviewer's lost lens is completed inline, disclosed.  [Ruled: user 2026-08-19; Observed: 2026-08-28]
 
 - Every dependency is kept up to date always: an alert or an outdated package is a bump now. Symfony 8.2 (beta) and PHP 8.6.0 on FrankenPHP 1.14.0 set the « x.y.0 waits » rule aside for themselves; no release tag ships a pre-release.  [Ruled: user 2026-11-11 11:21, 2026-11-23 10:35]
 - A finding graded P2 or P3 becomes a next-release row (`deferred`) unless it breaks a law, loses data or opens a security hole.  [Ruled: user 2026-11-10 23:42]
@@ -93,8 +93,7 @@ UI and product:
 ## 5. Known stale or contested (full list REFERENCE §17, §19)
 - The LATER entry wins; never cite ASSUMED (review) / DECIDED (revisit) / PROVISIONAL / TAKEN OVERNIGHT as AGREED.  [Source: r2-decisions]
 - Release signing: GPG this release ("no cosign this release", 2026-10-31 21:14, the later entry, over cosign 2026-10-13); the tree verifies `infra/onprem/release-key.asc`.  [Ruled: user 2026-10-31 21:14]
-- Memories' resume state is likely stale: verify with `git log`, the plan file, SPEC §8.  [Source: r2-memories §4]
-- Rulings here reflect SPEC §7 up to its 2026-12-02 07:03 entry (refreshed 2026-12-02 09:40, AGREED entries only; EXPERTISE-REFERENCE.md and the domain packs were not refreshed then); read §7 after that stamp.  [Observed: refresh-20261202]
+- Rulings here reflect SPEC §7 up to its 2026-12-02 07:03 entry (refreshed 2026-12-02 09:40, AGREED entries only; packs: their Review date; REFERENCE §§ 1-18 not); read §7 after that stamp.  [Observed: refresh-20261202]
 
 ## 6. Pointer table: EXPERTISE-REFERENCE.md sections
 | Task touches | Section |

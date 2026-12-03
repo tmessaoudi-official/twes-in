@@ -108,7 +108,7 @@ check "a dry run changes nothing" $? 0 "" ""
 
 out=$(run "$d" --apply "$d/map.txt"); check "applied, it moves the class" $? 0 "$out" "moved 1"
 [[ -f "$d/$A/Resource/OrderResource.php" && ! -e "$d/$A/OrderResource.php" ]]; check "the file is at its new path" $? 0 "" ""
-git -C "$d" status --porcelain -- "$A" | grep -q '^R'; check "through git, as a rename" $? 0 "" ""
+git -C "$d" status --porcelain -- "$A" | grep '^R' >/dev/null; check "through git, as a rename" $? 0 "" ""
 has "its namespace line follows it" "$d/$A/Resource/OrderResource.php" 'namespace App\Shop\Infrastructure\ApiPlatform\Resource;'
 has "a sibling it named by short name is imported" "$d/$A/Resource/OrderResource.php" 'use App\Shop\Infrastructure\ApiPlatform\OrderProvider;'
 has "every such sibling, a type in its signature too" "$d/$A/Resource/OrderResource.php" 'use App\Shop\Infrastructure\ApiPlatform\OrderView;'

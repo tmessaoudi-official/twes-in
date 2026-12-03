@@ -70,11 +70,20 @@ repository() {
   esac
 }
 
+# Until it takes writes, as migrate.sh waits: a server restored from a backup answers while it replays its WAL and is
+# refused a base backup, a dump of a state still moving and a stanza until it is promoted. Past the wait the step fails,
+# saying so, and the schedule runs it again half an hour later.
 wait_for_database() {
-  local tries=0
-  until gosu postgres pg_isready -q -h /var/run/postgresql -U twes -d twes; do
+  local tries=0 recovering=''
+  until gosu postgres pg_isready -q -h /var/run/postgresql -U twes -d twes \
+    && recovering=$(gosu postgres psql -h /var/run/postgresql -U twes -d twes -tAc 'SELECT pg_is_in_recovery()') \
+    && [[ "$recovering" == f ]]; do
     tries=$((tries + 1))
-    ((tries < 60)) || { say "the database did not answer in 60 s"; return 1; }
+    if ((tries >= 60)); then
+      [[ "$recovering" == t ]] && say "the database is still replaying after a restore: no step reads it until it takes writes" \
+        || say "the database did not answer in 60 s"
+      return 1
+    fi
     sleep 1
   done
 }
@@ -102,12 +111,14 @@ init() {
 }
 
 base_backup() {
+  wait_for_database
   pgbr --type="$1" backup
   say "$1 backup done"
 }
 
 # The storage keys of the files the dump names, read from the dump itself: its `file` table's rows, by the column named
-# storage_key in the COPY line, wherever later migrations put it.
+# storage_key in the COPY line, wherever later migrations put it. Read to the end: an awk leaving at the block's end
+# closed the pipe while pg_restore still wrote, and under pipefail its SIGPIPE failed the copy (exit 141).
 dump_keys() {
   gosu postgres pg_restore --data-only --table=file --file=- "$DUMP_DIR/twes.dump" | awk -F '\t' '
     !copying && /^COPY public\.file \(/ {
@@ -115,7 +126,7 @@ dump_keys() {
       n = split(columns, names, ", "); for (i = 1; i <= n; i++) if (names[i] == "storage_key") key = i
       copying = 1; next
     }
-    copying && $0 == "\\." { exit }
+    copying && $0 == "\\." { copying = 0; key = 0; next }
     copying && key { print $key }'
 }
 
@@ -175,6 +186,7 @@ prune_offsite() {
 # What an update is rolled back to when its own rollback is not enough. pgBackRest makes an incremental backup a full
 # one when there is none yet; the label is read from its own account of the stanza, the last backup listed.
 before_update() {
+  wait_for_database
   pgbr --type=incr --annotation=reason=before-update backup
   local info label=''
   info=$(pgbr --output=json info)

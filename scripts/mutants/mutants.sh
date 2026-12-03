@@ -96,14 +96,15 @@ plain() { sed 's/\x1b\[[0-9;]*m//g' "$1"; }
 verdict() {
   local k=$1 status=$2 log=$3
   case "$k" in
+    # Each log is read whole (grep with no -q): one left at its match would fail sed under pipefail.
     phpunit)
       if ((status == 0)) && bash scripts/check/check.sh tally-phpunit "$log" >/dev/null 2>&1; then echo pass
-      elif plain "$log" | grep -qE '^Tests: [0-9]+,.*Failures: [1-9]'; then echo "killed (failure)"
-      elif plain "$log" | grep -qE '^Tests: [0-9]+,.*Errors: [1-9]'; then echo "killed (error)"
+      elif plain "$log" | grep -E '^Tests: [0-9]+,.*Failures: [1-9]' >/dev/null; then echo "killed (failure)"
+      elif plain "$log" | grep -E '^Tests: [0-9]+,.*Errors: [1-9]' >/dev/null; then echo "killed (error)"
       else echo invalid; fi ;;
     vitest)
       if ((status == 0)) && bash scripts/check/check.sh tally-vitest 1 "$log" >/dev/null 2>&1; then echo pass
-      elif plain "$log" | grep -qE '^ *Tests +.*[0-9]+ failed'; then echo killed
+      elif plain "$log" | grep -E '^ *Tests +.*[0-9]+ failed' >/dev/null; then echo killed
       else echo invalid; fi ;;
     bash)
       if ((status == 0)) && grep -qE '[0-9]+ passed, 0 failed' "$log"; then echo pass

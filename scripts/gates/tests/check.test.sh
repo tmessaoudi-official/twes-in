@@ -154,6 +154,8 @@ printf 'OK (9 tests, 175 assertions)\n' > "$l"; out=$(bash "$SCRIPT" tally-phpun
 printf 'OK, but there were issues!\nTests: 3, Assertions: 4, Deprecations: 1.\n' > "$l"; out=$(bash "$SCRIPT" tally-phpunit "$l" 2>&1)
 check "PHPUnit's OK with issues passes" $? 0 "$out" ""
 printf 'No tests executed!\n' > "$l"; out=$(bash "$SCRIPT" tally-phpunit "$l" 2>&1); check "no OK line fails" $? 1 "$out" "no OK line"
+{ printf 'OK (9 tests, 175 assertions)\n'; for i in $(seq 20000); do printf 'what a runner prints after the tally, line %s\n' "$i"; done; } > "$l"
+out=$(bash "$SCRIPT" tally-phpunit "$l" 2>&1); check "an OK line with a long log after it passes: the log is read whole" $? 0 "$out" ""
 printf '\033[2m Test Files \033[22m \033[1m\033[32m2 passed\033[39m\033[22m\033[90m (2)\033[39m\n' > "$l"
 out=$(bash "$SCRIPT" tally-vitest 2 "$l" 2>&1); check "Vitest's coloured tally is read" $? 0 "$out" ""
 out=$(bash "$SCRIPT" tally-vitest 3 "$l" 2>&1); check "a spec Vitest dropped fails" $? 1 "$out" "2 of 3"

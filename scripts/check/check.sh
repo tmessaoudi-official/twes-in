@@ -138,7 +138,8 @@ web() {
 
 plain() { sed 's/\x1b\[[0-9;]*m//g' "$1"; }
 # PHPUnit's verdict line: OK, or OK with issues (deprecations); "No tests executed!" exits 0 without one.
-tally_phpunit() { plain "$1" | grep -qE '^OK( \(|, but)' || { echo "phpunit: no OK line in its output" >&2; return 1; }; }
+# Read whole: a grep -q leaving at the OK line closes the pipe on sed, and pipefail reads its SIGPIPE as no OK line.
+tally_phpunit() { plain "$1" | grep -E '^OK( \(|, but)' >/dev/null || { echo "phpunit: no OK line in its output" >&2; return 1; }; }
 # Vitest drops an --include that names no file and still passes: every spec given must be a file it ran.
 tally_vitest() {
   local ran; ran=$(plain "$2" | sed -nE 's/^ *Test Files +([0-9]+) passed.*/\1/p' | tail -n 1)

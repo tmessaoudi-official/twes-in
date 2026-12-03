@@ -31,7 +31,7 @@ if [[ "$(git -C "$root" rev-parse --is-shallow-repository 2>&1)" != "false" ]]; 
 fi
 # The newest release this commit descends from, as signed-commits.sh, onprem-overlay.sh and tag-release.sh read it: a
 # patch on a release's own branch is judged against its base, never against what master released since.
-release=$(git -C "$root" tag --merged HEAD --list "$release_tags" --sort=-v:refname | head -n 1)
+release=$(git -C "$root" tag --merged HEAD --list "$release_tags" --sort=-v:refname | sed -n 1p)
 if [[ -z "$release" ]]; then
   echo "additive-migrations: OK — no release yet, so nothing runs an older one: every migration may still reshape the schema"
   exit 0
