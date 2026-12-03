@@ -37,6 +37,21 @@ framework:
                     max_retries: 3
                     delay: 1000
                     multiplier: 4
+            # The outbox (docs/SPEC.md § 7, 2026-11-15 23:06): each listener a domain event still has to run, written with
+            # the change that raised it (OutboxDomainEvents). A message whose consumer died mid-handling is handed out
+            # again once redeliver_timeout has passed with no keepalive from it (the worker sends one every 30 seconds,
+            # compose.yaml), rather than after Doctrine's default hour.
+            events:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                options:
+                    queue_name: events
+                    use_notify: true
+                    check_delayed_interval: 60000
+                    redeliver_timeout: 120
+                retry_strategy:
+                    max_retries: 3
+                    delay: 1000
+                    multiplier: 4
             # What failed for good, kept to be looked at and retried with messenger:failed:retry.
             failed:
                 dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
@@ -51,6 +66,7 @@ framework:
             App\Tenancy\Infrastructure\Invitation\InvitationToMail: async
             App\Inbox\Infrastructure\Mail\NotificationToMail: async
             App\Demo\Infrastructure\Messenger\SandboxToBuild: demo
+            App\Shared\Infrastructure\Events\ListenerToRun: events
 
 when@test:
     framework:
@@ -60,3 +76,10 @@ when@test:
                 # (ApiTestCase::deliverQueued). The failed transport stays the table, so the schema is production's.
                 async: 'in-memory://'
                 demo: 'in-memory://'
+                # The outbox stays the table, so a case sees a rolled-back change leave nothing to run. Inside the case's
+                # own transaction (DAMA) no notification arrives, and an emptied queue would wait for one.
+                events:
+                    dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                    options:
+                        queue_name: events
+                        use_notify: false

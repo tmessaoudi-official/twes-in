@@ -106,12 +106,14 @@ services:
   # date one container at a time. It leaves after an hour, or at 96 MB, under PHP's 128, and is started again: a long-lived PHP process is
   # renewed rather than trusted to free everything. It also runs the schedule
   # (api/src/Shared/Infrastructure/Scheduler/Schedule.php), read as the `scheduler_default` transport: one worker, so
-  # each task runs once.
+  # each task runs once. `events`, the outbox a change's listeners wait in, comes first: a consumer reads its transports
+  # in order. Every 30 seconds it tells the database it still holds its message, so one a killed consumer held is
+  # handed out again after two minutes (messenger.yaml) rather than an hour.
   worker: &worker
     logging: *logging
     networks: [default, pdf]
     build: *api-build
-    command: ["php", "bin/console", "messenger:consume", "async", "scheduler_default", "--time-limit=3600", "--memory-limit=96M"]
+    command: ["php", "bin/console", "messenger:consume", "events", "async", "scheduler_default", "--time-limit=3600", "--memory-limit=96M", "--keepalive=30"]
     restart: unless-stopped
     # Stopped (an update, twes stop, a shutdown), a consumer finishes the message it holds before it leaves
     # (WorkerStopsOnSignalTest): a demo sandbox's build takes a quarter of a minute or more, past Docker's ten seconds.

@@ -12,6 +12,7 @@ namespace App\Shared\Infrastructure\Events;
 use App\Shared\Application\DomainEvents;
 use App\Shared\Domain\Event\DomainEvent;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
@@ -24,7 +25,11 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
  * why the listeners are called here one by one rather than through dispatch(), which stops at the first that throws
  * (and which the profiler traces, the one thing lost). getListeners() is the component's, not the contract's, so the
  * dispatcher is named by its service id: its interface's alias is deprecated since Symfony 8.2.
+ *
+ * It stays the port's adapter until every publish is made inside its change's transaction; OutboxDomainEvents then
+ * replaces it (docs/SPEC.md § 7, 2026-11-15 23:06).
  */
+#[AsAlias(DomainEvents::class)]
 final readonly class SymfonyDomainEvents implements DomainEvents
 {
     public function __construct(#[Autowire(service: 'event_dispatcher')] private EventDispatcherInterface $dispatcher, private LoggerInterface $logger)

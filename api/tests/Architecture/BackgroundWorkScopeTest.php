@@ -31,6 +31,7 @@ use App\Module\RecurringExpenses\Infrastructure\Scheduler\RunRecurringExpensesEv
 use App\Module\Scanning\Infrastructure\Scheduler\ClearUntakenPhotos;
 use App\Module\Vendors\Infrastructure\Scheduler\MarkKeptVendorContactsEveryNight;
 use App\Records\Infrastructure\Scheduler\EndRemovalsEveryQuarterHour;
+use App\Shared\Infrastructure\Events\RunListener;
 use App\Shared\Infrastructure\Scheduler\PurgeSubmissionsEveryHour;
 use App\Tenancy\Infrastructure\Invitation\InvitationToMailHandler;
 use App\Tenancy\Infrastructure\Scheduler\RemoveClosedCompaniesEveryNight;
@@ -66,6 +67,7 @@ final class BackgroundWorkScopeTest extends TestCase
         PasswordResetAskedHandler::class => 'an address, no company: a password belongs to the account',
         PurgeFailedSignInAddressesEveryNight::class => 'every company at once, on purpose: a failed sign-in is purged by its age alone, and it names no company',
         SecurityNoticeToMailHandler::class => 'the account by its id, no company: how a person signs in belongs to the account',
+        RunListener::class => 'the domain event it runs names its company itself (companyId), which its listener reads; the outbox hands over no request\'s scope',
         PurgeSubmissionsEveryHour::class => 'every company at once, on purpose: a write\'s key is forgotten by its age alone',
         RemoveClosedCompaniesEveryNight::class => 'each closed company whose retention has ended, by its own id, removed whole in its own transaction',
         MarkKeptCustomerContactsEveryNight::class => 'each customer keeping a refused value, of an active company with the customers module on, handed to the use case with its company',

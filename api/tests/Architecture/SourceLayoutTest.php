@@ -98,6 +98,7 @@ final class SourceLayoutTest extends TestCase
         'App\Module\Scanning\Infrastructure\Scheduler\ClearUntakenPhotos',
         'App\Module\Vendors\Infrastructure\Scheduler\MarkKeptVendorContactsEveryNight',
         'App\Records\Infrastructure\Scheduler\EndRemovalsEveryQuarterHour',
+        'App\Shared\Infrastructure\Events\ListenerToRun',
         'App\Shared\Infrastructure\Scheduler\PurgeSubmissionsEveryHour',
         'App\Tenancy\Infrastructure\Invitation\InvitationToMail',
         'App\Tenancy\Infrastructure\Scheduler\RemoveClosedCompaniesEveryNight',
