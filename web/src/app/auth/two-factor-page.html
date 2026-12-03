@@ -15,7 +15,12 @@
       </ul>
       <!-- One device away, the codes step says so; its actions would leave codes not yet written down. -->
       @if (mfa(); as status) {
-        <app-mfa-lockout [mfa]="status" [offers]="false" />
+        <app-mfa-lockout
+          [mfa]="status"
+          [passkeysSupported]="passkeysSupported()"
+          [passkeysElsewhere]="passkeysElsewhere()"
+          [offers]="false"
+        />
       }
       <button mat-flat-button type="button" (click)="continue()" data-testid="two-factor-continue">
         {{ 'auth.two_factor.continue' | translate }}

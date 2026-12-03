@@ -1019,6 +1019,43 @@ describe('TwoFactorPage', () => {
     expect(rendered.query('mfa-lockout-new-codes')).toBeNull();
   });
 
+  // The codes step speaks of passkeys as the page after it does: at an address that cannot use one, it names where.
+  it('names on the codes step where passkeys are added when this address cannot use one', async () => {
+    passkeyClient = { supported: () => false, elsewhere: () => 'https://localhost' };
+    const rendered = await render({
+      enrolled: false,
+      required: false,
+      totp: false,
+      passkeys: 0,
+      recoveryCodes: 0,
+      passkeySignIn: false,
+      passkeySignInAllowed: false,
+      passkeysElsewhere: 0,
+    });
+    facade.confirmTotpEnrolment.mockImplementation(async () => {
+      facade.me.set(
+        signedIn({
+          enrolled: true,
+          required: false,
+          totp: true,
+          passkeys: 0,
+          recoveryCodes: 10,
+          passkeySignIn: false,
+          passkeySignInAllowed: false,
+          passkeysElsewhere: 0,
+        }),
+      );
+      return { ok: true, recoveryCodes: ['aaaa-bbbb', 'cccc-dddd'] };
+    });
+
+    await submitCode(rendered, '123456');
+
+    expect(rendered.query('two-factor-recovery-codes')).not.toBeNull();
+    expect(rendered.query('mfa-lockout-said')?.textContent?.trim()).toBe(
+      'mfa_lockout.single_device_elsewhere',
+    );
+  });
+
   it('removes a passkey from the list, and says why the last one stays', async () => {
     const rendered = await render(
       {
