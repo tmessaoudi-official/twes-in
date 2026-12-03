@@ -15,6 +15,18 @@ export const CAMERA_ABSENT_MS = 700;
  */
 export const CAMERA_ABSENT_FRAMES = 3;
 
+/** How often a frame is asked for: fast enough to feel instant, slow enough to leave the page its breath. */
+export const CAMERA_FRAME_MS = 150;
+
+/**
+ * The frames in a row a code must have been missing from before it counts again: those the absence a company chose
+ * leaves room for at the camera's own pace, so a short one still means what it says, and never more than
+ * `CAMERA_ABSENT_FRAMES`.
+ */
+function framesAsked(absentMs: number): number {
+  return Math.min(CAMERA_ABSENT_FRAMES, Math.max(1, Math.ceil(absentMs / CAMERA_FRAME_MS) - 1));
+}
+
 /** What the scanning loop needs from the world: a clock, a reading of the current frame, and where a code goes. */
 export interface CameraScanningPorts {
   readonly now: () => number;
@@ -54,11 +66,8 @@ export class CameraScanning {
       const away = this.framesWithout.get(code) ?? 0;
       this.lastSeen.set(code, now);
       this.framesWithout.set(code, 0);
-      if (
-        last === undefined ||
-        (away >= CAMERA_ABSENT_FRAMES &&
-          now - last >= (this.ports.absentMs?.() ?? CAMERA_ABSENT_MS))
-      )
+      const absent = this.ports.absentMs?.() ?? CAMERA_ABSENT_MS;
+      if (last === undefined || (away >= framesAsked(absent) && now - last >= absent))
         this.ports.accept(code);
     }
   }

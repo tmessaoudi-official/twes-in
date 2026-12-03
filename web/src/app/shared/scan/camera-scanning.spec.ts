@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { CAMERA_ABSENT_FRAMES, CAMERA_ABSENT_MS, CameraScanning } from './camera-scanning';
+import {
+  CAMERA_ABSENT_FRAMES,
+  CAMERA_ABSENT_MS,
+  CAMERA_FRAME_MS,
+  CameraScanning,
+} from './camera-scanning';
 
 /** A camera whose frames are the codes a test says it sees, and a clock the test moves. */
 function rig(seen: (at: number) => readonly string[], absentMs?: () => number) {
@@ -92,6 +97,25 @@ describe('CameraScanning', () => {
 
     expect(accepted).toEqual(['ABC-1', 'ABC-1']);
   });
+
+  it.each([
+    [200, 1],
+    [450, 2],
+  ])(
+    'still counts again as soon as a company chose (%i ms) at the camera’s own pace, %i empty frame(s) apart',
+    async (absent, empty) => {
+      // The frames asked of a short absence are those it spans at CAMERA_FRAME_MS, so the setting means what it says.
+      const back = (1 + empty) * CAMERA_FRAME_MS;
+      const { accepted, at } = rig(
+        (time) => (time > 0 && time < back ? [] : ['ABC-1']),
+        () => absent,
+      );
+
+      for (let time = 0; time <= back; time += CAMERA_FRAME_MS) await at(time);
+
+      expect(accepted).toEqual(['ABC-1', 'ABC-1']);
+    },
+  );
 
   it('counts another code at once, and each code of a frame holding several', async () => {
     const { accepted, at } = rig((time) => (time < 500 ? ['A-1'] : ['A-1', 'B-2']));

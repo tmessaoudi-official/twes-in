@@ -20,13 +20,10 @@ import { PRESENTATION } from '../settings/settings-registry';
 import { signalRead } from './scan-signal';
 import { BarcodeReader } from './barcode-reader';
 import { Camera, type CameraDevice, CameraRefused, type CameraRefusal } from './camera';
-import { CameraScanning } from './camera-scanning';
+import { CAMERA_FRAME_MS, CameraScanning } from './camera-scanning';
 
 /** Where this browser remembers the camera picked last (a per-viewer convenience, never needed to work). */
 export const CAMERA_CHOICE_KEY = 'twes.scan.camera';
-
-/** How often a frame is read: fast enough to feel instant, slow enough to leave the page its breath. */
-const FRAME_EVERY_MS = 150;
 
 /** The widest frame handed to the decoder; a larger one costs time and reads no better. */
 const FRAME_MAX_WIDTH = 960;
@@ -152,7 +149,7 @@ export class CameraView implements OnInit {
         this.reading = false;
       }
       this.tick();
-    }, FRAME_EVERY_MS);
+    }, CAMERA_FRAME_MS);
   }
 
   private async readFrame(): Promise<readonly string[]> {
