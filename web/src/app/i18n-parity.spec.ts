@@ -672,6 +672,12 @@ describe('counted time', () => {
       ['is 0 days late', 'is 1 day late', 'is 2 days late'],
     ],
     [
+      'notifications.types.invoice_late_fee_not_drafted',
+      'days_late',
+      ['a 0 jour de retard', 'a 1 jour de retard', 'a 2 jours de retard'],
+      ['is 0 days late', 'is 1 day late', 'is 2 days late'],
+    ],
+    [
       'invoices.sheet.terms',
       'days',
       ['0 jour', '1 jour', '2 jours'],

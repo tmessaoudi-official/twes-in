@@ -9,7 +9,7 @@ import {
   type SettingChange,
 } from '../shared/settings/setting-forms';
 import type { SettingChain, SettingRow } from '../shared/settings/settings-types';
-import type { UnitRow } from '../fiscal/fiscal-types';
+import type { TaxComponentRow, UnitRow } from '../fiscal/fiscal-types';
 
 import { fieldIdOf } from '../shared/settings/setting-forms';
 
@@ -66,6 +66,28 @@ export function withUnitChoice(form: FormDescriptor, units: readonly UnitRow[]):
         delete choice.pattern;
         return choice;
       }),
+    })),
+  };
+}
+
+/**
+ * The taxes a late fee carries, picked by name among the company's active line taxes, held as their codes. A tax
+ * charged on the whole document (the stamp, a withholding) is not offered, as the API refuses it; one retired since it
+ * was picked is said when a fee is drafted. With no taxes read the field offers nothing and keeps what it holds.
+ */
+export function withTaxChoice(
+  form: FormDescriptor,
+  taxes: readonly TaxComponentRow[],
+): FormDescriptor {
+  const id = fieldIdOf('late_fees.line_taxes');
+  const options = taxes
+    .filter((tax) => tax.isActive && tax.kind === 'percentage_line')
+    .map((tax) => ({ value: tax.code, label: tax.name }));
+  return {
+    ...form,
+    sections: form.sections.map((section) => ({
+      ...section,
+      fields: section.fields.map((field) => (field.id === id ? { ...field, options } : field)),
     })),
   };
 }

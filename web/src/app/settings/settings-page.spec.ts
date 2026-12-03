@@ -22,7 +22,7 @@ import {
 } from '../shared/settings/settings-facade';
 import { CompanySettings } from './company-settings-facade';
 import { FiscalFacade } from '../fiscal/fiscal-facade';
-import type { UnitRow } from '../fiscal/fiscal-types';
+import type { TaxComponentRow, UnitRow } from '../fiscal/fiscal-types';
 import { SettingsPage } from './settings-page';
 import {
   failureToasts,
@@ -120,9 +120,12 @@ describe('SettingsPage', () => {
     hasPermission: vi.fn(),
   };
   const units = signal<readonly UnitRow[]>([]);
+  const taxes = signal<readonly TaxComponentRow[]>([]);
   const fiscal = {
     units: units.asReadonly(),
     loadUnits: vi.fn(),
+    taxes: taxes.asReadonly(),
+    loadTaxes: vi.fn(),
   };
   let fixture: ComponentFixture<SettingsPage>;
 
@@ -172,6 +175,8 @@ describe('SettingsPage', () => {
     auth.hasPermission.mockReset().mockReturnValue(true);
     units.set([]);
     fiscal.loadUnits.mockReset().mockResolvedValue(undefined);
+    taxes.set([]);
+    fiscal.loadTaxes.mockReset().mockResolvedValue(undefined);
   });
 
   it("offers the default unit as the company's units by name, read with the settings", async () => {
@@ -207,6 +212,7 @@ describe('SettingsPage', () => {
     await open();
 
     expect(fiscal.loadUnits).toHaveBeenCalledWith('c1');
+    expect(fiscal.loadTaxes).toHaveBeenCalledWith('c1');
     expect(q('field-article__default_unit')?.textContent).toContain('Pièce');
     expect(q('field-article__default_unit')?.textContent).not.toContain('C62');
   });

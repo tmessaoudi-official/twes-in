@@ -14,7 +14,11 @@
       "invalid_status_url": "L’adresse de la page d’état commence par https:// puis le nom du site (exemple : https://status.exemple.tn).",
       "passkey_only_factor": "Refusé : {count, plural, one {un compte n’a qu’une clé d’accès comme second facteur et n’en aurait plus aucun} other {{{count}} comptes n’ont qu’une clé d’accès comme second facteur et n’en auraient plus aucun}}. Qu’ils ajoutent d’abord une application d’authentification dans « Mon compte ».",
       "no_tailnet_name": "Refusé : cette installation n’a pas d’adresse Tailscale. Donnez-la d’abord (TAILNET_HOST, « twes host set »).",
-      "vat_rounding_point_not_in_preset": "Refusé : le pays de l’entreprise n’autorise que l’arrondi une fois par taux, celui de la facture électronique (EN 16931)."
+      "vat_rounding_point_not_in_preset": "Refusé : le pays de l’entreprise n’autorise que l’arrondi une fois par taux, celui de la facture électronique (EN 16931).",
+      "unknown_late_fee_tax": "Refusé : votre entreprise n’a pas de taxe {{tax}}. Choisissez parmi ses taxes de ligne.",
+      "late_fee_tax_retired": "Refusé : la taxe {{tax}} est retirée. Réactivez-la dans la fiscalité ou choisissez-en une autre.",
+      "late_fee_tax_not_on_lines": "Refusé : {{tax}} se compte sur tout le document, pas sur une ligne. Choisissez une taxe de ligne, comme la TVA.",
+      "late_fee_tax_twice": "Refusé : la taxe {{tax}} est choisie deux fois. Gardez-la une seule fois."
     }
   }
 }

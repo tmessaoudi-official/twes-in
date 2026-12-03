@@ -51,9 +51,16 @@ export interface LevelForm {
 export const fieldIdOf = (key: string): string => key.replaceAll('.', '__');
 
 /** A setting the level may hold and a form can show; unless read-only, one the person may set there. */
+/**
+ * JSON settings a form draws, each a list of codes naming the company's own records, picked by name: the page that
+ * draws it gives the choices (`withTaxChoice`), as a code typed in a box was a recorded usability defect. Every other
+ * JSON setting belongs to the screen that keeps it (a list's columns, the shortcuts).
+ */
+export const CODE_LIST_SETTINGS: ReadonlySet<string> = new Set(['late_fees.line_taxes']);
+
 function shown(row: SettingRow, level: SettingLevel, readOnly: boolean): boolean {
   return (
-    row.type !== 'json' &&
+    (row.type !== 'json' || CODE_LIST_SETTINGS.has(row.key)) &&
     row.overridableLevels.includes(level) &&
     (readOnly || row.writableLevels.includes(level))
   );
@@ -177,7 +184,7 @@ function valueAt(row: SettingRow, level: SettingLevel): unknown {
  * give the admin role, how long a delete stays undoable, how a report's file is headed, what putting back a followed
  * price leaves of its review, what a price following its cost keeps of its margin, which « À vérifier » reasons a
  * product leaves out, whether a photo keeps what its camera wrote, where a document's VAT is rounded, what a credit
- * note does with its invoice's stamp and which cost it takes back, are declared last and close their section on a row
+ * note does with its invoice's stamp and which cost it takes back, the taxes a late fee carries, are declared last and close their section on a row
  * each.
  */
 const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
@@ -202,6 +209,7 @@ const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'credit_note.stamp',
   'credit_note.cost',
   'accounting_export.account_codes',
+  'late_fees.line_taxes',
 ]);
 
 /**
@@ -260,6 +268,9 @@ function fieldOfType(row: SettingRow): FormField {
       };
     case 'colour':
       return { id, label, kind: 'colour', required: true };
+    case 'json':
+      // A list of codes, shown only once the page gives the records it names: none until then.
+      return { id, label, kind: 'multiselect', options: [] };
     default:
       return textField(id, label, row);
   }

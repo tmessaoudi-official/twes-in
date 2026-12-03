@@ -46,6 +46,7 @@ export const KNOWN_NOTIFICATION_TYPES = [
   'invoice.credit_limit_passed',
   'invoice.reminder_due',
   'invoice.late_fee_drafted',
+  'invoice.late_fee_not_drafted',
   'invoice.recurring_drafted',
   'invoice.recurring_stopped',
   'expense.recurring_drafted',
@@ -213,6 +214,17 @@ const RECORDS = new Map<string, NotificationRecord>([
   // The same, with the late fee the stage charged drafted among the invoices, for a person to issue or cancel.
   [
     'invoice.late_fee_drafted',
+    {
+      icon: 'notifications_active',
+      route: '/invoices',
+      permission: 'invoice.read',
+      amounts: ['amount_due', 'late_fee'],
+    },
+  ],
+  // A fee the stage charges that could not be drafted (its unit gone, a tax named for it retired, the draft refused):
+  // the invoices are where it is drafted by hand.
+  [
+    'invoice.late_fee_not_drafted',
     {
       icon: 'notifications_active',
       route: '/invoices',

@@ -30,6 +30,7 @@ import {
   companyOverrides,
   companySettingsForm,
   companySettingsValues,
+  withTaxChoice,
   withUnitChoice,
 } from './settings-forms';
 import { FiscalFacade } from '../fiscal/fiscal-facade';
@@ -103,7 +104,10 @@ export class SettingsPage implements OnInit {
   /** The settings the last save refused that no field of the form carries, named in the page's line. */
   protected readonly unplaced = signal<readonly FieldRefusal[]>([]);
   protected readonly descriptor = computed(() =>
-    withUnitChoice(companySettingsForm(this.settings.rows()), this.fiscal.units()),
+    withTaxChoice(
+      withUnitChoice(companySettingsForm(this.settings.rows()), this.fiscal.units()),
+      this.fiscal.taxes(),
+    ),
   );
   /** Bumped when this tab saved or reset, so the form shows the chain as the API now holds it. */
   private readonly revision = signal(0);
@@ -181,20 +185,21 @@ export class SettingsPage implements OnInit {
   protected readAgain(): void {
     const companyId = this.company()?.id;
     if (!companyId || !this.mayManage()) return;
-    const units = this.auth.hasPermission('fiscal.read')
-      ? this.fiscal.loadUnits(companyId)
+    const fiscal = this.auth.hasPermission('fiscal.read')
+      ? Promise.all([this.fiscal.loadUnits(companyId), this.fiscal.loadTaxes(companyId)])
       : Promise.resolve();
-    void Promise.all([this.settings.load(companyId), units]);
+    void Promise.all([this.settings.load(companyId), fiscal]);
   }
 
   async ngOnInit(): Promise<void> {
     const companyId = this.company()?.id;
     if (companyId && this.mayManage()) {
-      // The units name the default unit's choices; without them the field stays the code it is held as.
-      const units = this.auth.hasPermission('fiscal.read')
-        ? this.fiscal.loadUnits(companyId)
+      // The units name the default unit's choices, the taxes a late fee's; without them a unit stays the code it is
+      // held as and the taxes offer nothing.
+      const fiscal = this.auth.hasPermission('fiscal.read')
+        ? Promise.all([this.fiscal.loadUnits(companyId), this.fiscal.loadTaxes(companyId)])
         : Promise.resolve();
-      await Promise.all([this.settings.load(companyId), units]);
+      await Promise.all([this.settings.load(companyId), fiscal]);
     }
   }
 

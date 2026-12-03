@@ -26,6 +26,7 @@ final class CountedTexts
             'account_deletion.final',
             'notification.types.data_check_failed',
             'notification.types.invoice_late_fee_drafted',
+            'notification.types.invoice_late_fee_not_drafted',
             'notification.types.invoice_reminder_due',
             'password_reset.expires',
             'signup.expires',

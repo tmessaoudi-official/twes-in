@@ -544,7 +544,9 @@
       "enabled": "Frais de retard",
       "enabled_hint": "Quand une facture atteint une étape de relance, des frais de retard sont préparés en brouillon de facture pour le client. Rien n’est émis sans vous.",
       "tiers": "Frais par étape de relance",
-      "tiers_hint": "Un montant ou un pourcentage du reste dû par étape, séparés par des points-virgules, par exemple 5 ; 10 ; 2 %. Une étape laissée vide ne coûte rien. Aucun montant n’est proposé par défaut."
+      "tiers_hint": "Un montant ou un pourcentage du reste dû par étape, séparés par des points-virgules, par exemple 5 ; 10 ; 2 %. Une étape laissée vide ne coûte rien. Aucun montant n’est proposé par défaut.",
+      "line_taxes": "Taxes des frais de retard",
+      "line_taxes_hint": "Les taxes que porte la ligne des frais de retard, choisies parmi les taxes de vos lignes. Aucune par défaut : rien n’est sourcé ici, demandez à votre comptable. Le régime du client décide toujours : les frais d’un client exonéré ne portent pas de TVA."
     },
     "purchase_receipt": {
       "receiver": "Nommer qui a reçu les achats",

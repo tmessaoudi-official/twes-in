@@ -52,6 +52,6 @@ final class LateFeeSettingsTest extends TestCase
             $defaults[$definition->key] = $definition->default;
         }
 
-        self::assertSame([LateFeeSettings::ENABLED => false, LateFeeSettings::TIERS => ''], $defaults);
+        self::assertSame([LateFeeSettings::ENABLED => false, LateFeeSettings::TIERS => '', LateFeeSettings::LINE_TAXES => []], $defaults, 'off, with no amount and no tax on its line');
     }
 }

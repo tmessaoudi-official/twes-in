@@ -14,7 +14,11 @@
       "invalid_status_url": "The status page's address starts with https:// then the site's name (example: https://status.example.com).",
       "passkey_only_factor": "Refused: {count, plural, one {one account has a passkey as its only second factor and would be left with none} other {{{count}} accounts have a passkey as their only second factor and would be left with none}}. Have them add an authenticator app in “My account” first.",
       "no_tailnet_name": "Refused: this installation has no Tailscale address. Give it first (TAILNET_HOST, “twes host set”).",
-      "vat_rounding_point_not_in_preset": "Refused: the company’s country allows only rounding once per rate, as e-invoicing does (EN 16931)."
+      "vat_rounding_point_not_in_preset": "Refused: the company’s country allows only rounding once per rate, as e-invoicing does (EN 16931).",
+      "unknown_late_fee_tax": "Refused: your company has no tax {{tax}}. Choose among its line taxes.",
+      "late_fee_tax_retired": "Refused: the tax {{tax}} is retired. Bring it back in the tax setup or choose another.",
+      "late_fee_tax_not_on_lines": "Refused: {{tax}} counts on the whole document, not on a line. Choose a line tax, such as VAT.",
+      "late_fee_tax_twice": "Refused: the tax {{tax}} is chosen twice. Keep it once."
     }
   }
 }

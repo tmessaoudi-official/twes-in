@@ -28,6 +28,11 @@ final readonly class LateFeeSettings implements DeclaresSettings
     public const string ENABLED = 'late_fees.enabled';
     public const string TIERS = 'late_fees.tiers';
     /**
+     * The taxes the fee's line carries, by code, which a tax never changes: none by default, as no tax on a late fee is
+     * sourced here (docs/SPEC.md § 7, 2026-11-18 11:25, A60); `LateFeeTaxesNamed` holds them to the company's line taxes.
+     */
+    public const string LINE_TAXES = 'late_fees.line_taxes';
+    /**
      * Up to five tiers, each empty, an amount or a share: « 5 ; 10,5 ; 2 % », its spaces any Unicode space (`/u`), as
      * the hint's own example writes them; its digits 0 to 9 alone, which `\d` under `/u` would not be.
      */
@@ -39,6 +44,7 @@ final readonly class LateFeeSettings implements DeclaresSettings
     {
         yield new SettingDefinition(self::ENABLED, SettingType::Bool, false, SettingChain::Parties, [SettingLevel::Company], 'settings.late_fees.enabled', self::MODULE);
         yield new SettingDefinition(self::TIERS, SettingType::Text, '', SettingChain::Parties, [SettingLevel::Company], 'settings.late_fees.tiers', self::MODULE, pattern: self::TIERS_PATTERN, patternReason: 'invalid_late_fee_tiers');
+        yield new SettingDefinition(self::LINE_TAXES, SettingType::Json, [], SettingChain::Parties, [SettingLevel::Company], 'settings.late_fees.line_taxes', self::MODULE);
     }
 
     /**

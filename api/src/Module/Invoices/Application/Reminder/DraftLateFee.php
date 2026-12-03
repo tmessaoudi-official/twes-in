@@ -10,7 +10,11 @@ declare(strict_types=1);
 namespace App\Module\Invoices\Application\Reminder;
 
 use App\Fiscal\Application\CurrencyScales;
+use App\Fiscal\Application\Regime\ExcludedTaxFamilies;
+use App\Fiscal\Domain\Model\TaxComponent;
+use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
+use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Invoices\Application\ManageInvoices;
 use App\Module\Invoices\Domain\Exception\InvalidInvoice;
 use App\Module\Invoices\Domain\Repository\InvoiceRepository;
@@ -24,8 +28,11 @@ use Symfony\Component\Uid\Uuid;
 /**
  * The late fee a reminder stage charges (MON-15, CLI-14), drafted as an invoice of its own for the late invoice's
  * customer, from its establishment: the issued invoice is never touched, and the draft is never issued here, so a person
- * sees the fee before it becomes a document. The line carries no tax, since none is sourced for a late fee here; the
- * document carries what any of the customer's documents carries. Drafting goes through ManageInvoices, which audits it.
+ * sees the fee before it becomes a document. The line carries the taxes the company named for it (`late_fees.line_taxes`,
+ * none by default, since no tax on a late fee is sourced here) that the customer's regime charges, as any line's are
+ * filtered; the document carries what any of the customer's documents carries. A fee the company charges that cannot be
+ * drafted (its unit gone, a named tax retired since, the draft refused) is said by `LateFeeNotDrafted`, never dropped.
+ * Drafting goes through ManageInvoices, which audits it.
  */
 final readonly class DraftLateFee
 {
@@ -39,13 +46,17 @@ final readonly class DraftLateFee
         private ManageInvoices $manage,
         private LateFeeWording $wording,
         private CurrencyScales $scales,
+        private TaxComponentRepository $taxes,
+        private ExcludedTaxFamilies $excluded,
     ) {
     }
 
     /**
      * Drafts the fee the stage charges, if the company charges one there.
      *
-     * @return array{invoiceId: Uuid, fee: string}|null null where nothing is charged, or the draft could not be written
+     * @return array{invoiceId: Uuid, fee: string}|null null where nothing is charged at this stage
+     *
+     * @throws LateFeeNotDrafted where a fee is charged but could not be drafted
      */
     public function handle(Company $company, Uuid $lateInvoiceId, int $stage, int $daysLate, string $amountDue): ?array
     {
@@ -60,17 +71,18 @@ final readonly class DraftLateFee
         }
 
         $late = $this->invoices->ofIdInCompany($lateInvoiceId, $company->getId());
-        $unit = $this->units->ofCodeInCompany(self::ONE, $company->getId());
-        if (null === $late || null === $unit) {
+        if (null === $late) {
             return null;
         }
+        $unit = $this->units->ofCodeInCompany(self::ONE, $company->getId()) ?? throw new LateFeeNotDrafted(LateFeeNotDrafted::UNIT_MISSING, self::ONE, $fee);
         // The settings of a customer merged into another went to the customer kept, whom the fee is drafted for.
         $customer = $late->getCustomer()->standingFor();
+        $taxes = $this->lineTaxes($company, $customer, $this->settings->value($context, LateFeeSettings::LINE_TAXES), $fee);
         $language = $this->settings->text(new SettingContext($company, customerGroupId: $customer->standingFor()->getGroup()?->getId(), customerId: $customer->standingFor()->getId()), 'document.language');
         $description = $this->wording->lateFeeLine($language, $late->getNumber() ?? '', $stage, $daysLate);
 
         try {
-            $line = new InvoiceLineDetails(null, $description, '1', $unit, $fee, null, []);
+            $line = new InvoiceLineDetails(null, $description, '1', $unit, $fee, null, $taxes);
             $draft = $this->manage->createFromLines(
                 $company,
                 $late->getEstablishment(),
@@ -80,10 +92,37 @@ final readonly class DraftLateFee
                 ['lateFeeOfInvoiceId' => $lateInvoiceId->toRfc4122(), 'stage' => $stage],
                 null,
             );
-        } catch (InvalidInvoice) {
-            return null;
+        } catch (InvalidInvoice $refused) {
+            throw new LateFeeNotDrafted(LateFeeNotDrafted::REFUSED, $refused->reason ?? $refused->field, $fee);
         }
 
         return ['invoiceId' => $draft->getId(), 'fee' => $fee];
+    }
+
+    /**
+     * The company's taxes named for the fee, less those the customer's regime does not charge. A code whose tax is gone or
+     * retired since the save stops the fee rather than drafting it under-taxed.
+     *
+     * @return list<TaxComponent>
+     *
+     * @throws LateFeeNotDrafted
+     */
+    private function lineTaxes(Company $company, Customer $customer, mixed $codes, string $fee): array
+    {
+        $taxes = [];
+        foreach (\is_array($codes) ? $codes : [] as $code) {
+            if (!\is_string($code)) {
+                continue;
+            }
+            $tax = $this->taxes->ofCodeInCompany($code, $company->getId());
+            if (null === $tax || !$tax->isActive()) {
+                throw new LateFeeNotDrafted(LateFeeNotDrafted::TAX_RETIRED, $code, $fee);
+            }
+            if (null === $this->excluded->regimeLeavingOut($company, $customer->getTaxRegime(), $tax->getFamily())) {
+                $taxes[] = $tax;
+            }
+        }
+
+        return $taxes;
     }
 }

@@ -291,7 +291,97 @@ final class InvoiceRemindersTest extends ApiTestCase
 
         self::assertSame([[$invoice, 1, 8]], $this->reminders());
         self::assertSame([], $this->drafts());
-        self::assertSame(['invoice.reminder_due'], array_column($this->toldTo($this->userId), 'type'), 'the reminder is told as without a fee');
+        $told = $this->toldTo($this->userId);
+        self::assertSame(['invoice.late_fee_not_drafted'], array_column($told, 'type'), 'the fee the company charges is said as not drafted, never as no fee');
+        self::assertSame(['unit_missing', 'C62', '10.000'], [$told[0]['payload']['reason'] ?? null, $told[0]['payload']['code'] ?? null, $told[0]['payload']['late_fee'] ?? null]);
+
+        $this->runAt('10:00');
+
+        self::assertCount(1, $this->toldTo($this->userId), 'a stage reminded is said once, its fee missing or not, however often the run passes');
+    }
+
+    /**
+     * The fee's line carries the taxes the company named for it (docs/SPEC.md § 7, 2026-11-18 11:25, A60), each by its
+     * code, which a tax never changes; none named keeps today's untaxed line, which the first fee test holds.
+     */
+    public function testTheFeeLineCarriesTheTaxesTheCompanyNamedForIt(): void
+    {
+        $this->set('late_fees.enabled', true, null);
+        $this->set('late_fees.tiers', '10', null);
+        $this->set('late_fees.line_taxes', ['TVA19', 'FODEC'], null);
+        $invoice = $this->issue('100');
+        $this->dueDaysAgo($invoice, 8);
+
+        $this->runAt('09:00');
+
+        self::assertSame($this->taxIds(['TVA19', 'FODEC']), $this->feeLineTaxIds(), 'the line carries the taxes named');
+        self::assertSame(['invoice.late_fee_drafted'], array_column($this->toldTo($this->userId), 'type'));
+    }
+
+    /** The customer's regime still decides what it is charged: an exempt customer's fee carries no VAT, the levy stays. */
+    public function testATaxTheCustomersRegimeDoesNotChargeIsLeftOffItsFee(): void
+    {
+        $this->set('late_fees.enabled', true, null);
+        $this->set('late_fees.tiers', '10', null);
+        $this->set('late_fees.line_taxes', ['TVA19', 'FODEC'], null);
+        $exempt = $this->customer('CLI-0009', 'Exportateur', 'exempt')->getId()->toRfc4122();
+        $invoice = $this->issue('100', $exempt);
+        $this->dueDaysAgo($invoice, 8);
+
+        $this->runAt('09:00');
+
+        self::assertSame($this->taxIds(['FODEC']), $this->feeLineTaxIds(), 'the regime leaves out the VAT, as it does on any line');
+    }
+
+    /**
+     * A tax named for the fee and retired since is never dropped from it unsaid, nor charged: the fee is not drafted and
+     * whoever issues invoices is told which tax stopped it, so the fee is drafted by hand or the setting put right.
+     */
+    public function testATaxRetiredSinceItWasNamedStopsTheFeeAndSaysWhich(): void
+    {
+        $this->set('late_fees.enabled', true, null);
+        $this->set('late_fees.tiers', '10', null);
+        $this->set('late_fees.line_taxes', ['TVA19'], null);
+        $invoice = $this->issue('100');
+        $this->dueDaysAgo($invoice, 8);
+        $this->em()->getConnection()->executeStatement("UPDATE tax_component SET is_active = false WHERE company_id = :c AND code = 'TVA19'", ['c' => $this->company->getId()->toRfc4122()]);
+
+        $this->runAt('09:00');
+
+        self::assertSame([[$invoice, 1, 8]], $this->reminders(), 'the reminder stands');
+        self::assertSame([], $this->drafts(), 'no fee drafted under-taxed');
+        $told = $this->toldTo($this->userId);
+        self::assertSame(['invoice.late_fee_not_drafted'], array_column($told, 'type'));
+        self::assertSame(['tax_retired', 'TVA19'], [$told[0]['payload']['reason'] ?? null, $told[0]['payload']['code'] ?? null]);
+    }
+
+    /**
+     * @param list<string> $codes
+     *
+     * @return list<string> the company's taxes of these codes, by id, in that order
+     */
+    private function taxIds(array $codes): array
+    {
+        return array_map(function (string $code): string {
+            $id = $this->em()->getConnection()->fetchOne('SELECT id FROM tax_component WHERE company_id = :c AND code = :code', ['c' => $this->company->getId()->toRfc4122(), 'code' => $code]);
+            self::assertIsString($id, $code);
+
+            return $id;
+        }, $codes);
+    }
+
+    /** @return list<mixed> the taxes of the one fee drafted, by id */
+    private function feeLineTaxIds(): array
+    {
+        $drafts = $this->drafts();
+        self::assertCount(1, $drafts, 'one fee drafted');
+        $lines = $this->getInvoice($drafts[0])['lines'] ?? null;
+        self::assertIsArray($lines);
+        self::assertIsArray($lines[0] ?? null);
+        $ids = $lines[0]['taxComponentIds'] ?? null;
+        self::assertIsArray($ids);
+
+        return array_values($ids);
     }
 
     /** @return list<string> the company's drafts, oldest first */
@@ -338,7 +428,7 @@ final class InvoiceRemindersTest extends ApiTestCase
     /** @return list<array{type: string, payload: array<mixed>}> */
     private function toldTo(string $userId): array
     {
-        $rows = $this->em()->getConnection()->fetchAllAssociative("SELECT type, payload FROM inbox_item WHERE recipient_id = :u AND type IN ('invoice.reminder_due', 'invoice.late_fee_drafted') ORDER BY created_at", ['u' => $userId]);
+        $rows = $this->em()->getConnection()->fetchAllAssociative("SELECT type, payload FROM inbox_item WHERE recipient_id = :u AND type IN ('invoice.reminder_due', 'invoice.late_fee_drafted', 'invoice.late_fee_not_drafted') ORDER BY created_at", ['u' => $userId]);
         $out = [];
         foreach ($rows as $row) {
             self::assertIsString($row['type']);
@@ -405,9 +495,9 @@ final class InvoiceRemindersTest extends ApiTestCase
         return $unit->getId()->toRfc4122();
     }
 
-    private function customer(string $number, string $name): Customer
+    private function customer(string $number, string $name, string $regime = 'standard'): Customer
     {
-        $regime = static::getContainer()->get(CustomerTaxRegimeRepository::class)->ofPresetAndCode('TN', 'standard');
+        $regime = static::getContainer()->get(CustomerTaxRegimeRepository::class)->ofPresetAndCode('TN', $regime);
         self::assertNotNull($regime);
         $company = $this->em()->find(Company::class, $this->company->getId()) ?? throw new \LogicException('no company');
         $customer = Customer::create($company, $number, self::aTunisianBusiness($name), null, $regime, [], self::heldNow());

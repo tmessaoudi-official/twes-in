@@ -94,6 +94,8 @@ final class ApiCountedTextsTest extends TestCase
         yield 'a reminder one day late in English' => ['emails', 'notification.types.invoice_reminder_due', 'en', $late + ['%days_late%' => '1', '%count%' => 1], 'is 1 day late.'];
         yield 'a late fee drafted one day late in French' => ['emails', 'notification.types.invoice_late_fee_drafted', 'fr', $late + ['%days_late%' => '1', '%count%' => 1], 'a 1 jour de retard. Frais'];
         yield 'a late fee drafted 12 days late in English' => ['emails', 'notification.types.invoice_late_fee_drafted', 'en', $late + ['%days_late%' => '12', '%count%' => 12], 'is 12 days late. A late'];
+        yield 'a late fee not drafted one day late in French' => ['emails', 'notification.types.invoice_late_fee_not_drafted', 'fr', $late + ['%days_late%' => '1', '%count%' => 1, '%code%' => 'TVA19'], 'a 1 jour de retard. Les frais de retard de 1 TND n’ont pas pu être préparés (TVA19)'];
+        yield 'a late fee not drafted 12 days late in English' => ['emails', 'notification.types.invoice_late_fee_not_drafted', 'en', $late + ['%days_late%' => '12', '%count%' => 12, '%code%' => 'TVA19'], 'is 12 days late. The late fee of 1 TND could not be drafted (TVA19)'];
         yield 'a late fee line one day late in French' => ['pdf', 'invoice.late_fee_line', 'fr', ['%number%' => 'F-7', '%stage%' => 1, '%days%' => 1, '%count%' => 1], '(1 jour de retard)'];
         yield 'a late fee line one day late in English' => ['pdf', 'invoice.late_fee_line', 'en', ['%number%' => 'F-7', '%stage%' => 1, '%days%' => 1, '%count%' => 1], '(1 day late)'];
         yield 'payment terms of one day in French' => ['pdf', 'invoice.payment_terms', 'fr', ['%days%' => 1, '%count%' => 1], 'À 1 jour'];

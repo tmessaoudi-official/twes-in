@@ -6,9 +6,10 @@ import {
   companyOverrides,
   companySettingsForm,
   companySettingsValues,
+  withTaxChoice,
   withUnitChoice,
 } from './settings-forms';
-import type { UnitRow } from '../fiscal/fiscal-types';
+import type { TaxComponentRow, UnitRow } from '../fiscal/fiscal-types';
 
 function row(
   partial: Partial<SettingRow> & Pick<SettingRow, 'key' | 'chain' | 'type'>,
@@ -288,5 +289,73 @@ describe('withUnitChoice', () => {
     const form = companySettingsForm([unit]);
 
     expect(withUnitChoice(form, [])).toEqual(form);
+  });
+});
+
+describe('withTaxChoice', () => {
+  const lineTaxes = row({
+    key: 'late_fees.line_taxes',
+    chain: 'parties',
+    type: 'json',
+    defaultValue: [],
+    value: ['TVA19'],
+    source: 'company',
+    levels: [{ level: 'company', value: ['TVA19'] }],
+  });
+  const tax = (
+    code: string,
+    name: string,
+    kind = 'percentage_line',
+    isActive = true,
+  ): TaxComponentRow => ({
+    id: code,
+    code,
+    name,
+    kind,
+    family: 'vat',
+    rate: null,
+    amount: null,
+    threshold: null,
+    entersVatBase: false,
+    isDefault: false,
+    isActive,
+    exemptionMention: null,
+    sortOrder: 0,
+    names: {},
+    salesAccount: null,
+    purchasesAccount: null,
+    version: 1,
+  });
+
+  it("offers a late fee's taxes as the company's active line taxes by name, held as their codes", () => {
+    const form = withTaxChoice(companySettingsForm([lineTaxes]), [
+      tax('TVA19', 'TVA 19 %'),
+      tax('FODEC', 'FODEC 1 %'),
+      tax('TVA7', 'TVA 7 %', 'percentage_line', false),
+      tax('TIMBRE', 'Droit de timbre', 'fixed_document'),
+      tax('RS1', 'Retenue à la source 1 %', 'withholding_total'),
+    ]);
+    const field = form.sections[0]?.fields.find((each) => each.id === 'late_fees__line_taxes');
+
+    expect(field?.kind).toBe('multiselect');
+    expect(field?.span).toBe(2);
+    expect(field?.options).toEqual([
+      { value: 'TVA19', label: 'TVA 19 %' },
+      { value: 'FODEC', label: 'FODEC 1 %' },
+    ]);
+    expect(companySettingsValues([lineTaxes])).toEqual({ late_fees__line_taxes: ['TVA19'] });
+  });
+
+  it('saves the codes picked and reads an unchanged pick as no change', () => {
+    expect(changedSettings([lineTaxes], { late_fees__line_taxes: ['TVA19'] })).toEqual([]);
+    expect(changedSettings([lineTaxes], { late_fees__line_taxes: ['TVA19', 'FODEC'] })).toEqual([
+      { key: 'late_fees.line_taxes', value: ['TVA19', 'FODEC'] },
+    ]);
+  });
+
+  it('still hides every other JSON setting, which its own screen keeps', () => {
+    const columns = row({ key: 'presentation.shortcuts', chain: 'parties', type: 'json' });
+
+    expect(companySettingsForm([columns]).sections).toEqual([]);
   });
 });

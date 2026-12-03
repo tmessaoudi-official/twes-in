@@ -33,7 +33,7 @@ use Symfony\Component\Uid\Uuid;
  * chip's rule — that reached a stage of the calendar it had not reached yet records that stage and tells the people who
  * issue invoices it is time to remind the customer. An invoice already past several stages records only the highest,
  * so switching reminders on never floods anyone. Where the company charges a late fee at the stage, its draft is
- * written once the stage is recorded and the notice says so; a late fee's own lateness is reminded, never charged.
+ * written once the stage is recorded and the notice says so, or what stopped it; a late fee's own lateness is reminded, never charged.
  * Nothing reaches the customer here: sending comes with the channels that will read these same stages.
  */
 final readonly class RemindLateInvoices
@@ -42,6 +42,8 @@ final readonly class RemindLateInvoices
     public const string REMINDER_DUE = 'invoice.reminder_due';
     public const string REMINDED = 'invoice.reminded';
     public const string LATE_FEE_DRAFTED = 'invoice.late_fee_drafted';
+    /** A fee the company charges at the stage that could not be drafted, told with what stopped it. */
+    public const string LATE_FEE_NOT_DRAFTED = 'invoice.late_fee_not_drafted';
 
     public function __construct(
         private InvoiceRepository $invoices,
@@ -121,7 +123,12 @@ final readonly class RemindLateInvoices
                 'scale' => $scale,
                 'company' => $company->getName(),
             ];
-            $fee = isset($fees[$row['invoiceId']->toRfc4122()]) ? null : $this->lateFees->handle($company, $row['invoiceId'], $stage, $daysLate, $row['amountDue']);
+            try {
+                $fee = isset($fees[$row['invoiceId']->toRfc4122()]) ? null : $this->lateFees->handle($company, $row['invoiceId'], $stage, $daysLate, $row['amountDue']);
+            } catch (LateFeeNotDrafted $missing) {
+                $this->tell($company, self::LATE_FEE_NOT_DRAFTED, [...$payload, 'late_fee' => $missing->fee, 'reason' => $missing->reason, 'code' => $missing->named]);
+                continue;
+            }
             if (null === $fee) {
                 $this->tell($company, self::REMINDER_DUE, $payload);
                 continue;
