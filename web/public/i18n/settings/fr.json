@@ -61,6 +61,8 @@
       "reference_format_hint": "Lettres, chiffres et . _ / - autour d’un seul {SEQ} ou {SEQ:n} (n chiffres) : ART-{SEQ:5} donne ART-00042. Une catégorie peut avoir le sien ; le numéro vient d’un seul compteur de l’entreprise.",
       "price_on_cost_change": "Prix après un nouveau coût",
       "price_on_cost_change_hint": "Quand une réception change le prix de revient d’un article sous son prix de vente : proposer d’ajuster le prix (la marge s’affiche jusqu’à ce que quelqu’un décide), garder le prix, ou suivre la marge.",
+      "after_price_restore": "Après « Annuler » d’un prix qui a suivi son coût",
+      "after_price_restore_hint": "Quand on remet le prix qu’un nouveau coût avait fait suivre : garder ce prix et clore la revue, comme « Garder le prix », ou rouvrir la revue face au coût contre lequel ce prix avait été fixé, pour décider plus tard.",
       "check_left_out": "Raisons non signalées",
       "check_left_out_hint": "Ce qu’un article ne signale pas dans « À vérifier » : rien n’est coché par défaut. Une unité, un prix ou un stock qu’un import n’a pas pu confirmer reste toujours signalé.",
       "photo_strip_metadata": "Photos sans leurs métadonnées",
@@ -146,6 +148,10 @@
           "offer": "Proposer d’ajuster le prix",
           "keep": "Garder le prix",
           "follow": "Suivre la marge"
+        },
+        "after_price_restore": {
+          "close": "Clore la revue",
+          "reopen": "Rouvrir la revue"
         },
         "check_left_out": {
           "price_missing": "Prix de vente manquant",
@@ -359,6 +365,12 @@
           "block_delete": "Refuser la suppression",
           "clear": "Retirer les liens et supprimer"
         }
+      },
+      "price_list": {
+        "same_kind_tie": {
+          "lowest": "Le prix le plus bas",
+          "highest": "Le prix le plus haut"
+        }
       }
     },
     "overrides": {
@@ -481,6 +493,14 @@
     "customer": {
       "merge_main_contact": "Fusion de clients ayant chacun un contact principal",
       "merge_main_contact_hint": "Dans les deux cas, une fiche n’a qu’un contact principal. Annuler la fusion remet chacun à sa place."
+    },
+    "credit_note": {
+      "returned_by_default": "Retour en stock coché d’office sur les avoirs",
+      "returned_by_default_hint": "Activé, chaque ligne de marchandises d’un nouvel avoir commence cochée « Les marchandises sont revenues en stock », jamais une prestation. Chaque ligne se décoche avant l’émission."
+    },
+    "price_list": {
+      "same_kind_tie": "Deux listes de prix du même type",
+      "same_kind_tie_hint": "Quand deux listes du même type (pour le client, pour son groupe ou pour tous) donnent un prix au même article : le prix le plus bas l’emporte, ou le plus haut, pour une entreprise dont les listes ajoutent un supplément. L’ordre de création des listes ne compte jamais."
     }
   }
 }

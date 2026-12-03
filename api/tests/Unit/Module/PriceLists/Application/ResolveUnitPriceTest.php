@@ -15,15 +15,22 @@ use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\Model\CustomerGroup;
 use App\Module\Customers\Domain\ValueObject\CustomerKind;
 use App\Module\Customers\Domain\ValueObject\CustomerProfile;
+use App\Module\PriceLists\Application\PriceListSettings;
 use App\Module\PriceLists\Application\ResolveUnitPrice;
 use App\Module\PriceLists\Domain\Model\PriceList;
 use App\Module\PriceLists\Domain\Model\PriceListItem;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
+use App\Settings\Application\ReadSetting;
+use App\Settings\Application\ResolveSettings;
+use App\Settings\Application\SettingCatalog;
+use App\Settings\Domain\Model\Setting;
+use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\InMemoryCustomers;
 use App\Tests\Support\InMemoryPriceLists;
+use App\Tests\Support\InMemorySettings;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -31,6 +38,7 @@ final class ResolveUnitPriceTest extends TestCase
 {
     private InMemoryPriceLists $lists;
     private InMemoryCustomers $customers;
+    private InMemorySettings $settings;
     private ResolveUnitPrice $resolve;
     private Company $company;
     private Product $product;
@@ -44,7 +52,8 @@ final class ResolveUnitPriceTest extends TestCase
         $this->company = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
         $this->lists = new InMemoryPriceLists();
         $this->customers = new InMemoryCustomers();
-        $this->resolve = new ResolveUnitPrice($this->lists, $this->customers);
+        $this->settings = new InMemorySettings();
+        $this->resolve = new ResolveUnitPrice($this->lists, $this->customers, new ReadSetting(new ResolveSettings(new SettingCatalog([new PriceListSettings()]), $this->settings)));
         $piece = Unit::create($this->company, 'C62', 'pièce', 0, 0, $this->now);
         $this->product = Product::create($this->company, 'ART-001', new ProductDetails('Vis', null, ProductKind::Goods, '1250', null), $piece, null, [], $this->now);
         $this->group = CustomerGroup::create($this->company, 'Revendeurs', null, $this->now);
@@ -125,6 +134,20 @@ final class ResolveUnitPriceTest extends TestCase
         $second = $this->resolve->of($this->product, null, '1', $this->now)->unitPriceNet;
 
         self::assertSame(['70.0000', '70.0000'], [$first, $second]);
+    }
+
+    /** A company that keeps its dearer list where two of one kind price a product has the higher price, whatever their order. */
+    public function testTwoListsOfTheSameKindGiveTheHigherPriceWhereTheCompanyChoseSo(): void
+    {
+        $this->settings->save(new Setting(SettingAddress::company($this->company), PriceListSettings::SAME_KIND_TIE, 'highest', $this->now));
+        $this->list('A', null, null, ['1.000' => '80']);
+        $this->list('B', null, null, ['1.000' => '70']);
+        $this->list('C', null, null, ['1.000' => '75']);
+        $first = $this->resolve->of($this->product, null, '1', $this->now);
+        $this->lists->lists = array_reverse($this->lists->lists);
+        $second = $this->resolve->of($this->product, null, '1', $this->now);
+
+        self::assertSame(['80.0000', 'A', '80.0000', 'A'], [$first->unitPriceNet, $first->priceListName, $second->unitPriceNet, $second->priceListName]);
     }
 
     public function testAListOnlyPricesTheProductsItHolds(): void

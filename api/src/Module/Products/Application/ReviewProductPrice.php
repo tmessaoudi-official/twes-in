@@ -18,6 +18,8 @@ use App\Fiscal\Application\CurrencyScales;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\Repository\ProductRepository;
 use App\Module\Products\Domain\ValueObject\PriceReviewDecision;
+use App\Settings\Application\ReadSetting;
+use App\Settings\Application\SettingContext;
 use App\Shared\Application\RecordVersions;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Model\Company;
@@ -27,7 +29,7 @@ use Symfony\Component\Uid\Uuid;
 /**
  * Settles the margin a receipt's cost moved under a kept price: adjusted to the price that keeps the margin the product
  * had, or the price kept as it is; or puts back the price a cost moved away when the price followed it, while the price
- * is the one the follow set. Each is a revision of the product, audited by the field it changed, so every screen showing
+ * is the one the follow set, its review closed or open again as the company chose (`ProductPriceSettings::AFTER_RESTORE`). Each is a revision of the product, audited by the field it changed, so every screen showing
  * the product hears it; one settled since it was read is refused by its version.
  */
 final readonly class ReviewProductPrice implements DeclaresAuditActions
@@ -43,6 +45,7 @@ final readonly class ReviewProductPrice implements DeclaresAuditActions
         private ClockInterface $clock,
         private Transactions $transactions,
         private CurrencyScales $scales,
+        private ReadSetting $settings,
     ) {
     }
 
@@ -67,10 +70,15 @@ final readonly class ReviewProductPrice implements DeclaresAuditActions
             match ($decision) {
                 PriceReviewDecision::Adjust => $product->adjustPriceToReview($this->scales->of($company->getCurrency()), $now),
                 PriceReviewDecision::Keep => $product->closePriceReview($now),
-                PriceReviewDecision::Restore => $product->restoreFollowedPrice($now),
+                PriceReviewDecision::Restore => $product->restoreFollowedPrice($now, 'reopen' === $this->settings->value(new SettingContext($company), ProductPriceSettings::AFTER_RESTORE)),
             };
             $this->products->save($product);
-            $this->audit->record(new AuditEntry(ManageProducts::ENTITY_TYPE, $product->getId(), ManageProducts::REVISED, $actorUserId, ['fields' => [PriceReviewDecision::Keep === $decision ? 'priceReview' : 'unitPriceNet']], $company->getId()));
+            $fields = match (true) {
+                PriceReviewDecision::Keep === $decision => ['priceReview'],
+                $restore && null !== $product->priceReview() => ['unitPriceNet', 'priceReview'],
+                default => ['unitPriceNet'],
+            };
+            $this->audit->record(new AuditEntry(ManageProducts::ENTITY_TYPE, $product->getId(), ManageProducts::REVISED, $actorUserId, ['fields' => $fields], $company->getId()));
 
             return $product;
         });

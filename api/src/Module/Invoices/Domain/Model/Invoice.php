@@ -417,7 +417,7 @@ class Invoice implements CompanyOwned
      * @throws InvoiceTransitionRefused when the document is not an issued invoice
      * @throws InvalidInvoice           when the reason is blank or longer than CREDIT_NOTE_REASON_MAX
      */
-    public static function creditNoteFor(self $invoice, string $reason, \DateTimeImmutable $now): self
+    public static function creditNoteFor(self $invoice, string $reason, \DateTimeImmutable $now, bool $goodsReturned = false): self
     {
         if (InvoiceType::Invoice !== $invoice->documentType || !$invoice->isIssued()) {
             throw new InvoiceTransitionRefused(\sprintf('The %s %s is %s: only an issued invoice is corrected by a credit note.', $invoice->documentType->value, $invoice->reference(), $invoice->status->value), InvoiceType::Invoice === $invoice->documentType ? 'credit_note_of_draft' : 'credit_note_not_credited');
@@ -441,7 +441,7 @@ class Invoice implements CompanyOwned
         // The document discount is the invoice's: each credit note gives back its share of it, worked out by its totals.
         $header = $invoice->getHeader();
         $credit->apply(new InvoiceHeader($header->supplyDate, $header->paymentTermsDays, $header->customerReference, $header->notesPrinted, $header->notesInternal, null, $header->operationCategory));
-        $credit->writeLines(array_map(self::creditOf(...), $invoice->getLines()));
+        $credit->writeLines(array_map(static fn (InvoiceLine $line): InvoiceLineDetails => self::creditOf($line, $goodsReturned), $invoice->getLines()));
         $credit->writeDocumentTaxes(array_map(static fn (InvoiceTax $tax): TaxComponent => $tax->getTaxComponent(), $invoice->getDocumentTaxes()));
         $credit->retakeTaxes();
 
@@ -451,10 +451,12 @@ class Invoice implements CompanyOwned
     /**
      * A line of an invoice as its credit note first gives it back. The lot sold is the lot credited; a duplicate, a new
      * sale, names none. Each line names the one it gives back, but a deposit given back, whose lines are the deposit's.
+     * Its goods start as coming back to stock where `$goodsReturned` says so (credit_note.returned_by_default), a
+     * service and a deposit given back never.
      *
      * @throws InvalidInvoice
      */
-    private static function creditOf(InvoiceLine $line): InvoiceLineDetails
+    private static function creditOf(InvoiceLine $line, bool $goodsReturned = false): InvoiceLineDetails
     {
         return new InvoiceLineDetails(
             $line->getProduct(),
@@ -466,6 +468,7 @@ class Invoice implements CompanyOwned
             array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes()),
             null,
             LotCode::carried($line->getProduct(), $line->getLotCode()),
+            returned: $goodsReturned && null === $line->getDeduction() && true === $line->getProduct()?->isGoods(),
             deduction: $line->getDeduction(),
             discountAmount: $line->getDiscountAmount(),
             section: $line->getSection(),

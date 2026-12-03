@@ -176,6 +176,35 @@ final class ProductPriceReviewTest extends TestCase
         $product->restoreFollowedPrice($this->now);
     }
 
+    /** Where the company chose so, the price put back opens its review again against the cost it was set against. */
+    public function testAPricePutBackMayReopenItsReviewAgainstTheCostItWasSetAgainst(): void
+    {
+        $product = $this->product('18.462', '12');
+        $product->reviseCost('13', $this->now);
+        $product->openPriceReview('12.0000', $this->now);
+        $product->followCostWithPrice(3, $this->now);
+
+        self::assertSame('18.4620', $product->restoreFollowedPrice($this->now, reopenReview: true));
+
+        $review = $product->priceReview();
+        self::assertNotNull($review, 'the margin the receipt moved is offered for a decision again');
+        self::assertSame(['12.0000', '13.0000', '18.4620'], [$review->previousCost, $review->cost, $review->price]);
+        self::assertFalse($product->mayRestoreFollowedPrice());
+    }
+
+    public function testAPricePutBackReopensNothingOnceItsCostCameBack(): void
+    {
+        $product = $this->product('18.462', '12');
+        $product->reviseCost('13', $this->now);
+        $product->openPriceReview('12.0000', $this->now);
+        $product->followCostWithPrice(3, $this->now);
+        $product->reviseCost('12', $this->now);
+
+        $product->restoreFollowedPrice($this->now, reopenReview: true);
+
+        self::assertNull($product->priceReview(), 'the price and its cost agree again: no margin moved');
+    }
+
     public function testAPriceMovedSinceItFollowedItsCostIsNoLongerPutBack(): void
     {
         $product = $this->product('18.462', '12');

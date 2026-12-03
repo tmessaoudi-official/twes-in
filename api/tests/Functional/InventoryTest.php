@@ -24,6 +24,7 @@ use App\Module\Inventory\Domain\Model\StockLocation;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Infrastructure\DeliveryNotes\MoveStockOnDeliveryNotes;
 use App\Module\Inventory\Infrastructure\Invoices\MoveStockOnInvoices;
+use App\Module\Invoices\Application\CreditNoteSettings;
 use App\Module\Invoices\Domain\Event\InvoiceIssued;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\Model\ProductCategory;
@@ -631,6 +632,35 @@ final class InventoryTest extends ApiTestCase
         // issue-shortcut: the database must change under a note this unit of work holds, which a cancel through the API cannot do
         $this->em()->getConnection()->executeStatement("UPDATE delivery_note SET status = 'cancelled' WHERE id = ?", [$other]);
         self::assertTrue(static::getContainer()->get(CancelledDeliveryNotes::class)->isCancelled($held->getId(), $this->company()->getId()), 'read from the database, not from the note this unit of work holds');
+    }
+
+    /**
+     * Whether a credit note's lines start as goods coming back to stock (credit_note.returned_by_default): no line by
+     * default, as before the setting; where the company chose so, every line of goods, never a service, which no shelf
+     * takes back, and the goods come back when the note is issued unless someone unticks them.
+     */
+    public function testACreditNoteStartsItsGoodsReturnedOnlyWhereTheCompanyChoseSo(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->laptopId, 'locationId' => $this->defaultLocationId(), 'quantity' => '10']);
+        $customerId = $this->customer();
+        $invoice = $this->issuedInvoice($customerId, [['productId' => $this->laptopId, 'quantity' => '3'], ['productId' => $this->supportId, 'quantity' => '1']]);
+        self::assertSame(['7.000'], array_column($this->levels(), 'quantity'));
+
+        $this->postJson($this->path('invoices', $invoice).'/credit-notes', ['creditNoteReason' => 'Geste commercial']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame([false, false], $this->returnedLines(), 'by default no line comes back to stock');
+
+        $this->em()->persist(new Setting(SettingAddress::company($this->company()), CreditNoteSettings::RETURNED_BY_DEFAULT, true, self::heldNow()));
+        $this->em()->flush();
+        $this->postJson($this->path('invoices', $invoice).'/credit-notes', ['creditNoteReason' => 'Retour du portable']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $credit = $this->stringAt($this->json(), 'id');
+        self::assertSame([true, false], $this->returnedLines(), 'the laptop comes back, the assistance does not');
+
+        $this->postJson($this->path('invoices', $credit).'/issue', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertSame(['10.000'], array_column($this->levels(), 'quantity'), 'the three laptops credited are on the shelf again');
     }
 
     public function testACreditNotesReturnHandledBeforeItsInvoicesSaleComesBackOnceTheSaleIsMoved(): void
@@ -1655,6 +1685,12 @@ final class InventoryTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
 
         return $this->stringAt($this->json(), 'id');
+    }
+
+    /** @return list<mixed> whether each line of the document just answered comes back to stock, in order */
+    private function returnedLines(): array
+    {
+        return array_map(static fn (mixed $line): mixed => \is_array($line) ? ($line['returned'] ?? null) : null, array_values($this->arrayAt($this->json(), 'lines')));
     }
 
     private function customer(): string

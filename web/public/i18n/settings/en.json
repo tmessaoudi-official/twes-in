@@ -61,6 +61,8 @@
       "reference_format_hint": "Letters, digits and . _ / - around exactly one {SEQ} or {SEQ:n} (n digits): ART-{SEQ:5} gives ART-00042. A category may have its own; the number comes from one counter for the company.",
       "price_on_cost_change": "Price after a new cost",
       "price_on_cost_change_hint": "When a receipt changes a product’s cost price under its selling price: offer to adjust the price (the margin shows until someone decides), keep the price, or keep the margin.",
+      "after_price_restore": "After undoing a price that followed its cost",
+      "after_price_restore_hint": "When the price a new cost moved is put back: keep that price and close the review, as “Keep the price” does, or open the review again against the cost that price was set against, to decide later.",
       "check_left_out": "Reasons not flagged",
       "check_left_out_hint": "What a product does not flag in “To check”: nothing is ticked by default. A unit, a price or a stock an import could not confirm is always flagged.",
       "photo_strip_metadata": "Photos without their metadata",
@@ -146,6 +148,10 @@
           "offer": "Offer to adjust the price",
           "keep": "Keep the price",
           "follow": "Keep the margin"
+        },
+        "after_price_restore": {
+          "close": "Close the review",
+          "reopen": "Reopen the review"
         },
         "check_left_out": {
           "price_missing": "Selling price missing",
@@ -359,6 +365,12 @@
           "block_delete": "Refuse the delete",
           "clear": "Take the links off and delete"
         }
+      },
+      "price_list": {
+        "same_kind_tie": {
+          "lowest": "The lower price",
+          "highest": "The higher price"
+        }
       }
     },
     "overrides": {
@@ -481,6 +493,14 @@
     "customer": {
       "merge_main_contact": "Merging customers that each have a primary contact",
       "merge_main_contact_hint": "Either way a customer has one primary contact. Undoing the merge puts each one back."
+    },
+    "credit_note": {
+      "returned_by_default": "Credit notes start with goods back in stock",
+      "returned_by_default_hint": "When on, each goods line of a new credit note starts ticked “The goods came back to stock”, never a service. Any line can be unticked before it is issued."
+    },
+    "price_list": {
+      "same_kind_tie": "Two price lists of the same kind",
+      "same_kind_tie_hint": "When two lists of the same kind (for the customer, for its group or for everyone) price the same product: the lower price wins, or the higher, for a company whose lists add a surcharge. The order the lists were made in never counts."
     }
   }
 }

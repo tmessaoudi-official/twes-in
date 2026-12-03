@@ -14,6 +14,8 @@ use App\Module\PriceLists\Domain\Model\PriceList;
 use App\Module\PriceLists\Domain\Model\PriceListItem;
 use App\Module\PriceLists\Domain\Repository\PriceListRepository;
 use App\Module\Products\Domain\Model\Product;
+use App\Settings\Application\ReadSetting;
+use App\Settings\Application\SettingContext;
 use BcMath\Number;
 use Symfony\Component\Uid\Uuid;
 
@@ -21,11 +23,12 @@ use Symfony\Component\Uid\Uuid;
  * The unit price a line starts at (docs/SPEC.md § 7, 2026-09-20): a list for the customer wins over one for the
  * customer's group, which wins over one for everyone, and a product no applicable list prices keeps its shelf price.
  * Within the winning kind the row with the highest minimum the quantity reaches prices it; between two lists of the
- * same kind the lower price does, so the answer never depends on the order they were made in.
+ * same kind the lower price does, or the higher where the company chose so (`PriceListSettings::SAME_KIND_TIE`), so the
+ * answer never depends on the order they were made in.
  */
 final readonly class ResolveUnitPrice
 {
-    public function __construct(private PriceListRepository $lists, private CustomerRepository $customers)
+    public function __construct(private PriceListRepository $lists, private CustomerRepository $customers, private ReadSetting $settings)
     {
     }
 
@@ -37,6 +40,8 @@ final readonly class ResolveUnitPrice
         $customer = null === $customerId ? null : $this->customers->ofIdInCompany($customerId, $company->getId())?->standingFor();
         $groupId = $customer?->getGroup()?->getId();
         $lists = $this->lists->applicable($company->getId(), $on, $customer?->getId(), $groupId);
+        // The price a row must beat to win: below the best so far, or above it where the company keeps the dearer list.
+        $beats = 'highest' === $this->settings->value(new SettingContext($company), PriceListSettings::SAME_KIND_TIE) ? 1 : -1;
 
         $tiers = [
             static fn (PriceList $list): bool => null !== $customer && true === $list->getCustomerId()?->equals($customer->getId()),
@@ -50,7 +55,7 @@ final readonly class ResolveUnitPrice
                     continue;
                 }
                 $row = $this->rowFor($list, $product, $quantity);
-                if (null !== $row && (null === $best || -1 === new Number($row[1]->getUnitPriceNet())->compare(new Number($best[1]->getUnitPriceNet())))) {
+                if (null !== $row && (null === $best || $beats === new Number($row[1]->getUnitPriceNet())->compare(new Number($best[1]->getUnitPriceNet())))) {
                     $best = $row;
                 }
             }

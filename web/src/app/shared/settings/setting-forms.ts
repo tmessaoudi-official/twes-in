@@ -180,6 +180,7 @@ export const SETTING_HINTS: Readonly<Record<string, string>> = {
   'document.exemption_reference': 'settings.document.exemption_reference_hint',
   'article.reference_format': 'settings.article.reference_format_hint',
   'article.price_on_cost_change': 'settings.article.price_on_cost_change_hint',
+  'article.after_price_restore': 'settings.article.after_price_restore_hint',
   'article.check_left_out': 'settings.article.check_left_out_hint',
   'article.photo_strip_metadata': 'settings.article.photo_strip_metadata_hint',
   'delivery_note.mixed_customers_invoicing':
@@ -198,6 +199,8 @@ export const SETTING_HINTS: Readonly<Record<string, string>> = {
   'members.admin_grants_admin': 'settings.members.admin_grants_admin_hint',
   'document.inactive_party_at_issue': 'settings.document.inactive_party_at_issue_hint',
   'customer.merge_main_contact': 'settings.customer.merge_main_contact_hint',
+  'credit_note.returned_by_default': 'settings.credit_note.returned_by_default_hint',
+  'price_list.same_kind_tie': 'settings.price_list.same_kind_tie_hint',
   'document.drafts_offer_cancel': 'settings.document.drafts_offer_cancel_hint',
   'records.configuration_links': 'settings.records.configuration_links_hint',
   'records.undoable_for': 'settings.records.undoable_for_hint',
@@ -208,15 +211,19 @@ export const SETTING_HINTS: Readonly<Record<string, string>> = {
  * Settings that take a whole row of the two-column grid: one declared alone among pairs, which would otherwise move
  * every field after it into the other column. The watermark's spread follows its strength and copies, a pair, and
  * leaves the logo's width and height side by side; whether a customer deactivated since its draft is still issued,
- * which main contact a merge of customers keeps, whether an order prints for whoever may not read costs, how screens
- * name a merged vendor, when a draft offers to be abandoned, what deleting a category others are filed under does,
- * whether admins give the admin role, how long a delete stays undoable, how a report's file is headed, which « À vérifier » reasons a product leaves out and whether a photo keeps what its camera wrote, are declared
- * last and close their section on a row each.
+ * which main contact a merge of customers keeps, whether a credit note starts with its goods back in stock, which of
+ * two price lists of one kind wins, whether an order prints for whoever may not read costs, how screens name a
+ * merged vendor, when a draft offers to be abandoned, what deleting a category others are filed under does, whether
+ * admins give the admin role, how long a delete stays undoable, how a report's file is headed, what putting back a
+ * followed price leaves of its review, which « À vérifier » reasons a product leaves out and whether a photo keeps
+ * what its camera wrote, are declared last and close their section on a row each.
  */
 const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'document.watermark_spread',
   'document.inactive_party_at_issue',
   'customer.merge_main_contact',
+  'credit_note.returned_by_default',
+  'price_list.same_kind_tie',
   'delivery_note.mixed_customers_invoicing',
   'purchase_order.print_for_non_cost_readers',
   'vendors.merged_names_on_screens',
@@ -225,6 +232,7 @@ const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'members.admin_grants_admin',
   'records.undoable_for',
   'reports.export_headers',
+  'article.after_price_restore',
   'article.check_left_out',
   'article.photo_strip_metadata',
 ]);

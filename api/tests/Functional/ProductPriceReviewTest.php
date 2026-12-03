@@ -194,6 +194,25 @@ final class ProductPriceReviewTest extends ApiTestCase
         self::assertSame('1375.0000', $this->em()->getConnection()->fetchOne('SELECT unit_price_net FROM product WHERE id = ?', [$this->productId]));
     }
 
+    /** A company that asks it has the price put back offered for review again, against the cost it was set against. */
+    public function testAPricePutBackReopensItsReviewWhereTheCompanyChoseSo(): void
+    {
+        $this->em()->persist(new Setting(SettingAddress::company($this->company), 'article.price_on_cost_change', 'follow', self::heldNow()));
+        $this->em()->persist(new Setting(SettingAddress::company($this->company), 'article.after_price_restore', 'reopen', self::heldNow()));
+        $this->em()->flush();
+        $this->signedIn(['company.read', 'product.read', 'product.write', 'product.cost.read', 'stock.read', 'stock.write']);
+        $this->receive('1000');
+        $this->receive('1100');
+        $this->receive('1210');
+
+        $this->settle('restore', $this->storedVersion('product', $this->productId));
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['1375.0000', '1210.0000'], [$this->json()['unitPriceNet'] ?? null, $this->json()['costPrice'] ?? null]);
+        self::assertSame(['previousCost' => '1100.0000', 'cost' => '1210.0000', 'price' => '1375.0000', 'suggestedPrice' => '1512.500'], array_intersect_key(\is_array($review = $this->review()) ? $review : [], array_flip(['previousCost', 'cost', 'price', 'suggestedPrice'])), 'the margin the last receipt moved, offered for a decision again');
+        self::assertContains(['unitPriceNet', 'priceReview'], $this->revisedFields());
+    }
+
     public function testAPriceTypedSinceItFollowedItsCostIsNotPutBack(): void
     {
         $this->em()->persist(new Setting(SettingAddress::company($this->company), 'article.price_on_cost_change', 'follow', self::heldNow()));

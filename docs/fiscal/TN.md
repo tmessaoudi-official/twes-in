@@ -80,8 +80,8 @@ scanned PDF. The rate and base above agree across every source read.
 |---|---|---|---|
 | 1.000 TND per invoice, since 1 January 2023 (was 0.600) | component `TIMBRE`, `fixed_document`, amount 1.000, default | Code des droits d'enregistrement et de timbre art. 117 n° 6, as amended by décret-loi n° 2022-79 (LF 2023) art. 69; Note commune DGELF n° 02/2023 du 14 février 2023 [3] | unvalidated |
 | The stamp is outside every tax base and untouched by every discount | calculator rule, pinned by pricing vectors | follows from its nature as a per-document duty; no explicit text found, and the VAT code's art. 6-I counts « tous frais, droits et taxes » in the base (VAT aside) [17], which could be read to take the stamp in: an accountant question | unvalidated |
-| Large retail outlets pay 1.5 TND on invoices of 50 to 100 TND and 2 TND above | **not modelled** (ruled 2026-09-13; amount editable per company) | LF 2026 art. 20 [5] | unvalidated |
-| Large retail (grandes surfaces, multi-department stores, franchises; in practice DGE/DME enterprises) pay **0.100 TND on each till receipt** (ticket de caisse), issued in a continuous series | a component of its own for the till, opt-in per company and **never an invoice default** (ruled 2026-10-04); built with the till module, not yet modelled | LF 2022 art. 54, new art. 135 bis of the Code des droits d'enregistrement et de timbre, in force 1 February 2022; press summaries only (Gnet, Tunisie Numérique, tustex, Tekiano) and the ministry's Note commune n° 15, not opened; a 50 TND threshold appeared in one draft-stage article and is not confirmed | unvalidated |
+| Large retail outlets pay 1.5 TND on invoices of 50 to 100 TND and 2 TND above | **not modelled** (ruled 2026-09-13; amount editable per company) | LF 2026 (loi n° 2025-17) art. 20 n° 6, new n° 6 bis of art. 117-I: « Les factures délivrées par les grandes surfaces commerciales … dont le montant varie de 50 dinars à 100 dinars 1,500 par facture ; dont le montant est supérieur à 100 dinars 2,000 par facture », JORT n° 148 pp. 3344-3345 [23]; earlier read from an audit firm's commentary [5]; the LF 2027 bill leaves it unchanged (§ 13) | unvalidated |
+| Large retail (grandes surfaces, multi-department stores, franchises; in practice DGE/DME enterprises) pay **0.100 TND on each till receipt** (ticket de caisse), issued in a continuous series | a component of its own for the till, opt-in per company and **never an invoice default** (ruled 2026-10-04); built with the till module, not yet modelled | LF 2022 art. 54, in force 1 February 2022, reported as « new art. 135 bis » of the Code des droits d'enregistrement et de timbre by press summaries only (Gnet, Tunisie Numérique, tustex, Tekiano); LF 2026 art. 20 n° 7 names it « le droit sur les tickets de vente délivrés aux clients, prévu par le numéro 10 du paragraphe I de l'article 117 » [23], so in today's code it is **art. 117-I n° 10**, whose amount was not re-read; the ministry's Note commune n° 15 not opened; a 50 TND threshold appeared in one draft-stage article and is not confirmed | unvalidated |
 
 ## 4a. Correcting an invoice: the stamp and a discount on a credit note
 
@@ -233,12 +233,42 @@ Electronic invoicing through Tunisie TradeNet (TTN) with an ANCE signature was m
 Direction des grandes entreprises dealing with the State and public bodies, and for sales of medicines and
 hydrocarbons. LF 2026 art. 53 extends it to all provision of services from 1 January 2026. Fines are 100 to 500 TND
 per paper invoice, capped at 50,000 TND, and 250 to 10,000 TND for missing mentions [5]. Unvalidated; e-invoicing
-comes after the POC (docs/SPEC.md § 2).
+comes after the POC (docs/SPEC.md § 2). The LF 2027 bill, as amended in committee, would postpone the sanctions (not
+the obligation) to 1 January 2028 (§ 13).
+
+## 13. The finance law for 2027: a bill, not in force (read 2026-12-02)
+
+On 2026-12-02 the finance law for 2027 is a **bill** (PLF 2027, 70 articles): referred to the ARP finance committee on
+16 October 2026 [26], adopted amended by the joint committees of the two chambers on 24-25 November [27], in joint
+plenary from 30 November, which had adopted arts. 22 and 23 on 2 December [28]. The Constitution's art. 78 sets its
+adoption by 10 December; promulgation and the JORT are expected mid-December, as LF 2026's were on 12 December 2025
+[23]; it applies from **1 January 2027** unless an article says otherwise (bill art. 70) [24]. Every line below is
+what the bill or the committee says, **not law in force**, and is re-read against the JORT text before the preset
+changes: article numbers move once the committee's additions are inserted. The bill was read in full (Arabic, 52
+pages, sha256 `e3e211d3368aad773706d3e1279b92e01fc330df0635aada4ffdbffd88ecb826`) [24]; the committee's report was not
+found, so its amendments come from the press [25] [27] [28].
+
+| Subject | What the bill or the committee says | What it would change here | Source | Status |
+|---|---|---|---|---|
+| VAT rates 19 / 13 / 7 % | no amendment to Code TVA art. 7; art. 27 adds occupational-medicine groups (« مجامع طب الشغل ») to tableau B, the 7 % list; art. 69(2) exempts electronic payment terminals (tariff 847050, new n° 21 bis of tableau A, § I); art. 49 (batteries at import) struck in committee | nothing in the preset; a shop selling payment terminals would sell them exempt, which its product's tax says | bill [24]; struck articles [25] | proposed, unvalidated |
+| Stamp on invoices (art. 117-I n° 6 and n° 6 bis) | unchanged; art. 67 adds 20 TND per mobile-phone registration (art. 117-**II** n° 14, an administrative document) and **repeals LF 2026 art. 20 n° 4**, the 0.100 TND « droit supplémentaire » on each phone top-up of 5 TND or more [23] | nothing in the preset (`TIMBRE` stays 1.000); a shop charging the top-up duty would stop from 1 January 2027 if art. 67 passes; the app models no top-up duty | bill [24]; LF 2026 [23]; art. 67 not among the struck [25], its plenary fate not known | proposed, unvalidated |
+| Withholding (IRPP-IS art. 52-I, 1 % from 1 000 TND) | unchanged; art. 23 adds art. 8 bis to décret-loi n° 2020-33: what an **auto-entrepreneur** collects for the activity declared in the national register is not withheld, for amounts paid from 1 January 2027 | nothing in the preset; paying such a supplier is the payment's rate « 0 » § 5a already allows; a supplier marked auto-entrepreneur would make it automatic (not built) | bill [24]; **adopted in plenary 2026-12-02** [28], the law as a whole not yet voted | proposed, unvalidated |
+| FODEC and new taxes on a line | FODEC unchanged; art. 24 (excises on beer, wine and spirits, the outbound travel tax, the gaming tax) and art. 63 (biodegradable plastics in the environmental levy) **struck in committee** on 16 November; a summary written before the committee still lists art. 24's rises [29], the later report wins | nothing | bill [24]; struck [25] | proposed, unvalidated |
+| El Fatoora (§ 12) | nothing in the bill as filed; the committee added the **postponement of the sanctions** for breaching LF 2026 art. 53's e-invoicing duties to 1 January 2028, the obligation kept | nothing in the POC; a service provider stays obliged to issue through El Fatoora, only the fines would wait | committee, press only [25] [27] [30]; its article number not known | proposed, unvalidated |
+| Invoice mentions, cash limits, numbering, régime forfaitaire | nothing in the bill; art. 66 makes delivery services and their platforms report, each half-year, the sellers they serve (matricule, amounts) to the tax office | nothing on an invoice; a shop selling through a delivery service has its sales reported by it | bill [24], art. 66's committee fate not known | proposed, unvalidated |
+
+**What a change of these values would reach.** A company's tax components are copied from the preset when the
+company is created, so a value changed in `api/config/fiscal/TN.yaml` reaches only companies created afterwards; an
+existing company changes its own components on its tax page or through the tax-components import (matched by code,
+dry run first). None of the bill's lines above changes a preset value, so the preset stays as it is unless the JORT
+text differs.
 
 ## Known gaps
 
 - Art. 19 bis VAT withholding by public buyers (§ 6), deferred.
 - LF 2026 stamp brackets for large retail (§ 4), not modelled.
+- The finance law for 2027 (§ 13), read as a bill: the JORT text, the e-invoicing sanctions article and art. 67's fate are re-read once it is published (expected mid-December 2026), with the DGI's note commune on it (usually January-February).
+- The till-receipt duty's amount in art. 117-I n° 10 (§ 4), not re-read in the 2025 code.
 - Tax-inclusive entry with FODEC and VAT on one line, refused by the calculator (ruling of 2026-09-13).
 - Withholding exclusions and reduced rates (§ 5), not modelled.
 - On supplier payments (§ 5a): the withholding by nature (fees, rents), not modelled; whether FODEC belongs in a TEJ operation's `MontantHT` and the stamp outside every operation and the withholding base, not found in a text.
@@ -272,3 +302,11 @@ comes after the POC (docs/SPEC.md § 2).
 20. Note commune n° 6/2004 (Texte DGI 2004/07, Bulletin officiel des douanes et des impôts n° 2004/01/05), commenting arts. 76 and 77 of LF 2003-80, read from an audit firm's copy: https://www.exacomaudit.com/docs/notes-communes-tunisie/2004/Note-Commune-N-06-2004.pdf
 21. Code des droits d'enregistrement et de timbre, DGELF edition of 2025 (arts. 74, 117-I 6°, 118-13°, 119-I 7°, 129): https://jibaya.tn/wp-content/uploads/2025/04/Code-des-Droits-dEnregistrement-et-de-Timbre-2025.pdf
 22. Cahier des charges des certificats de retenue à la source TEJ, September 2026, § 7.3.2.4: https://jibaya.tn/wp-content/uploads/2026/09/cahier%20des%20chargesRS_TEJ_09_26.pdf (read through docs/research/tax-data-tunisia.md § 2.2).
+23. Loi n° 2025-17 du 12 décembre 2025 portant loi de finances pour 2026, JORT n° 148 (arts. 20, 53), reprinted by the CCI du Centre: https://www.ccicentre.org.tn/flashinfo2026/loi%20de%20finances%202026.pdf
+24. مشروع قانون المالية لسنة 2027, the bill as filed (Arabic, 52 pp., PDF created 14 October 2026), hosted by L'Économiste Maghrébin: https://www.leconomistemaghrebin.com/wp-content/uploads/2026/10/مشروع-قانون-المالية-لسنة-2027-1.pdf ; the Parliament's record (65 pp., download behind a login, not read): https://www.diwan.tn/fr/document/card/d1e07a62-2f19-4402-bfd7-ebaca0bb1e7e
+25. TAP via Babnet, 26 November 2026, the four government articles struck and the e-invoicing sanctions postponed: https://www.babnet.net/cadredetail-340556.asp ; 27 November 2026, the joint plenary from 30 November: https://www.babnet.net/cadredetail-340628.asp
+26. Business News, 16 October 2026, the bill sent to the finance committee: https://businessnews.com.tn/2026/10/16/le-parlement-fait-sa-rentree-le-27-octobre-le-plf-2027-transmis-a-la-commission-des-finances/1423478/
+27. L'Économiste Maghrébin, 26 November 2026, adoption in committee: https://www.leconomistemaghrebin.com/2026/11/26/loi-de-finances-2027-adoption-en-commissions-du-plf/ ; Tustex (United Advisers), 27 November 2026: https://www.tustex.com/economie-actualites-economiques/projet-de-loi-de-finances-2027-nouvelles-mesures-adoptees-en-commission-par-united-advisers ; La Presse via AllAfrica, 25 November 2026: https://fr.allafrica.com/stories/202611250655.html
+28. TAP via AllAfrica, 2 December 2026, arts. 22 and 23 adopted in plenary: https://fr.allafrica.com/stories/202612020317.html
+29. CHA Expertise et Conseil, 19 October 2026, on the bill as filed: https://chaexpert.com/tunisie-projet-de-loi-de-finances-2027/
+30. Business News, 26 November 2026, the obligation kept, its sanctions postponed: https://businessnews.com.tn/2026/11/26/plf-2027-amnistie-douaniere-avantages-fiscaux-et-soutien-aux-entreprises-les-principales-mesures-adoptees-en-commission/1430840/ ; African Manager, 29 November 2026: https://africanmanager.com/plf-2027-le-budget-des-reports-en-serie/

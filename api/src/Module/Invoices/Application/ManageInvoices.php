@@ -39,6 +39,7 @@ use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 use App\Module\Products\Domain\Repository\ProductRepository;
 use App\Settings\Application\ReadSetting;
+use App\Settings\Application\SettingContext;
 use App\Shared\Application\ListLimits;
 use App\Shared\Application\Receivers\ChooseReceiver;
 use App\Shared\Application\Receivers\ReceiverChoice;
@@ -255,7 +256,8 @@ final readonly class ManageInvoices implements DeclaresAuditActions
 
     /**
      * A credit note drafted from an issued invoice (docs/SPEC.md § 7, 2026-09-14), stating why (2026-09-24 22:51), audited
-     * as created with the invoice it corrects.
+     * as created with the invoice it corrects. Its goods start as coming back to stock where the company chose so
+     * (CreditNoteSettings).
      *
      * @throws InvoiceNotFound
      * @throws InvoiceTransitionRefused when the document is not an issued invoice
@@ -264,7 +266,8 @@ final readonly class ManageInvoices implements DeclaresAuditActions
     public function draftCreditNote(Company $company, Uuid $invoiceId, string $reason, ?Uuid $actorUserId): Invoice
     {
         return $this->transactions->run(function () use ($company, $invoiceId, $reason, $actorUserId): Invoice {
-            $credit = Invoice::creditNoteFor($this->get($company, $invoiceId), $reason, $this->clock->now());
+            $goodsReturned = true === $this->settings->value(new SettingContext($company), CreditNoteSettings::RETURNED_BY_DEFAULT);
+            $credit = Invoice::creditNoteFor($this->get($company, $invoiceId), $reason, $this->clock->now(), $goodsReturned);
             $this->totals->settleLineDiscounts($credit);
             $this->totals->checked($credit);
             $this->invoices->save($credit);

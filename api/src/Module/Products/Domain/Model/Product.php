@@ -98,6 +98,13 @@ class Product implements CompanyOwned
     #[ORM\Column(type: Types::DECIMAL, precision: 14, scale: 4, nullable: true)]
     private ?string $priceFollowedFrom = null;
 
+    /**
+     * The cost the price put aside by a follow was set against, kept beside it, so a company that asks it reopens the
+     * review when that price is put back; null with it.
+     */
+    #[ORM\Column(type: Types::DECIMAL, precision: 14, scale: 4, nullable: true)]
+    private ?string $priceFollowedCost = null;
+
     #[ORM\ManyToOne(targetEntity: ProductCategory::class)]
     #[ORM\JoinColumn(name: 'category_id', nullable: true)]
     private ?ProductCategory $category = null;
@@ -513,8 +520,10 @@ class Product implements CompanyOwned
     public function followCostWithPrice(int $scale, \DateTimeImmutable $now): string
     {
         $before = $this->unitPriceNet;
+        $cost = $this->priceReviewCost;
         $price = $this->adjustPriceToReview($scale, $now);
         $this->priceFollowedFrom = Decimal::format(Decimal::of($before), 4);
+        $this->priceFollowedCost = $cost;
 
         return $price;
     }
@@ -526,15 +535,20 @@ class Product implements CompanyOwned
 
     /**
      * Puts back the price a cost moved away when the price followed it, under the cost the move left, and closes any
-     * review: the price kept, as « Garder le prix » would.
+     * review: the price kept, as « Garder le prix » would. Where the company asks it (`$reopenReview`), the review
+     * opens again against the cost that price was set against, unless the cost has come back to it.
      *
      * @return string the price put back
      */
-    public function restoreFollowedPrice(\DateTimeImmutable $now): string
+    public function restoreFollowedPrice(\DateTimeImmutable $now, bool $reopenReview = false): string
     {
         $price = $this->priceFollowedFrom ?? throw new \LogicException('No price followed its cost on this product since it was last set.');
+        $cost = $this->priceFollowedCost;
         $this->apply($this->getDetails()->withUnitPriceNet($price));
         $this->priceReviewCost = null;
+        if ($reopenReview && null !== $cost && null !== $this->costPrice && 0 !== Decimal::of($this->costPrice)->compare(Decimal::of($cost))) {
+            $this->priceReviewCost = $cost;
+        }
         $this->updatedAt = $now;
 
         return $price;
@@ -618,6 +632,12 @@ class Product implements CompanyOwned
     public function isZeroPriceIntended(): bool
     {
         return $this->zeroPriceIntended;
+    }
+
+    /** Goods, which a shelf holds, rather than a service. */
+    public function isGoods(): bool
+    {
+        return ProductKind::Goods === $this->kind;
     }
 
     public function awaitsCount(): bool
@@ -708,6 +728,7 @@ class Product implements CompanyOwned
         // Unset only while the product is being created, with nothing followed yet.
         if (isset($this->unitPriceNet) && 0 !== Decimal::of($this->unitPriceNet)->compare(Decimal::of($details->unitPriceNet))) {
             $this->priceFollowedFrom = null;
+            $this->priceFollowedCost = null;
         }
         $this->unitPriceNet = $details->unitPriceNet;
         if (0 !== Decimal::of($this->unitPriceNet)->compare(0)) {
