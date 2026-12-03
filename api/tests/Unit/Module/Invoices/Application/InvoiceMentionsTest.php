@@ -12,6 +12,7 @@ namespace App\Tests\Unit\Module\Invoices\Application;
 use App\Fiscal\Application\Regime\ExcludedTaxFamilies;
 use App\Fiscal\Domain\Model\CustomerTaxRegime;
 use App\Fiscal\Domain\ValueObject\TaxFamily;
+use App\Fiscal\Infrastructure\Preset\YamlFiscalPresets;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\CustomerKind;
 use App\Module\Customers\Domain\ValueObject\CustomerProfile;
@@ -19,6 +20,7 @@ use App\Module\Invoices\Application\Print\InvoiceMentions;
 use App\Module\Invoices\Application\Print\MentionDatumMissing;
 use App\Module\Invoices\Application\Print\PrintedMentions;
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
+use App\Module\Invoices\Domain\ValueObject\OperationCategory;
 use App\Settings\Application\BusinessDefaultSettings;
 use App\Settings\Application\ChangeSettings;
 use App\Settings\Application\ReadSetting;
@@ -34,6 +36,7 @@ use App\Tests\Support\InMemorySettings;
 use App\Tests\Support\RecordingDomainEvents;
 use App\Tests\Support\ShippedFiscalPresets;
 use App\Tests\Support\ShippedMentionWording;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
@@ -45,6 +48,7 @@ final class InvoiceMentionsTest extends TestCase
 {
     private const string LATE = 'fiscal.mention.fr.late_payment';
     private const string EXEMPT = 'fiscal.mention.fr.exempt';
+    private const string DEBITS = 'fiscal.mention.fr.vat_on_debits';
     private const array FR_ALWAYS = ['fiscal.mention.fr.recovery_indemnity', 'fiscal.mention.fr.no_early_discount'];
 
     private MockClock $clock;
@@ -135,6 +139,64 @@ final class InvoiceMentionsTest extends TestCase
         $customer = $this->customer($shop, 'exempt', 'fiscal.mention.tn.exempt');
 
         self::assertEquals(new PrintedMentions(['fiscal.mention.tn.exempt']), $this->mentions->forIssue($shop, $customer, InvoiceType::Invoice, 'fr'));
+    }
+
+    /**
+     * « Lorsque le prestataire a opté » is unconditional (docs/fiscal/FR.md § 4a; SPEC § 7, 2026-11-18 11:25, A53): the
+     * shipped French preset prints the débits mention on every invoice of a company that opted, goods alone too, and on
+     * a draft whose operations are not known yet.
+     */
+    #[DataProvider('everyOperation')]
+    public function testACompanyThatOptedPrintsTheDebitsMentionOnEveryInvoice(?OperationCategory $operations): void
+    {
+        $this->atelier->reviseProfile(new CompanyProfile(vatOnDebits: true), $this->clock->now());
+        $customer = $this->customer($this->atelier, 'standard', null);
+
+        self::assertContains(self::DEBITS, $this->mentions->keys($this->atelier, $customer, $operations));
+    }
+
+    /** @return iterable<string, array{OperationCategory|null}> */
+    public static function everyOperation(): iterable
+    {
+        yield 'goods alone' => [OperationCategory::Goods];
+        yield 'services' => [OperationCategory::Services];
+        yield 'both' => [OperationCategory::Both];
+        yield 'not known yet' => [null];
+    }
+
+    public function testACompanyThatDidNotOptPrintsNoDebitsMention(): void
+    {
+        $customer = $this->customer($this->atelier, 'standard', null);
+
+        self::assertNotContains(self::DEBITS, $this->mentions->keys($this->atelier, $customer, OperationCategory::Services));
+    }
+
+    /** The other reading a preset may hold: the option concerns services, so goods alone print no mention. */
+    public function testAPresetScopingTheMentionToServicesLeavesGoodsAndUnknownOperationsWithout(): void
+    {
+        $dir = sys_get_temp_dir().'/twes-presets-'.bin2hex(random_bytes(4));
+        mkdir($dir) || throw new \RuntimeException('no temporary folder');
+        try {
+            $france = str_replace('mention_scope: every_invoice', 'mention_scope: services_only', (string) file_get_contents(\dirname(__DIR__, 5).'/config/fiscal/FR.yaml'), $replaced);
+            self::assertSame(1, $replaced, 'the shipped preset names its scope once');
+            file_put_contents($dir.'/FR.yaml', $france);
+            $presets = new YamlFiscalPresets($dir, \App\Tests\Support\ShippedLanguages::catalogue());
+            $resolve = new ResolveSettings(new SettingCatalog([new BusinessDefaultSettings(\App\Tests\Support\ShippedLanguages::catalogue())]), new InMemorySettings());
+            $mentions = new InvoiceMentions($presets, new ExcludedTaxFamilies($presets), ShippedMentionWording::wording(), new ReadSetting($resolve));
+            $this->atelier->reviseProfile(new CompanyProfile(vatOnDebits: true), $this->clock->now());
+            $customer = $this->customer($this->atelier, 'standard', null);
+
+            self::assertSame(
+                [false, false, true, true],
+                array_map(
+                    fn (?OperationCategory $operations): bool => \in_array(self::DEBITS, $mentions->keys($this->atelier, $customer, $operations), true),
+                    [null, OperationCategory::Goods, OperationCategory::Services, OperationCategory::Both],
+                ),
+            );
+        } finally {
+            @unlink($dir.'/FR.yaml');
+            @rmdir($dir);
+        }
     }
 
     /** @param \Closure(): mixed $issue */

@@ -396,7 +396,9 @@ final readonly class PresetReader
             $this->refuse('invoice_fields.vat_on_debits.mention_key', "\"$mentionKey\" is not a key under fiscal.");
         }
 
-        return new PresetInvoiceFields(true === ($fields['operation_category'] ?? false), $mentionKey);
+        $scope = null === $debits ? PresetInvoiceFields::EVERY_INVOICE : $this->string($debits, 'mention_scope', 'invoice_fields.vat_on_debits.mention_scope');
+
+        return new PresetInvoiceFields(true === ($fields['operation_category'] ?? false), $mentionKey, $scope);
     }
 
     /**

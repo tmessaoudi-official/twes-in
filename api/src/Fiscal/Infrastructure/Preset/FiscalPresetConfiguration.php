@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Fiscal\Infrastructure\Preset;
 
+use App\Fiscal\Application\Preset\PresetInvoiceFields;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\ValueObject\IdentifierCheck;
@@ -125,6 +126,9 @@ final class FiscalPresetConfiguration implements ConfigurationInterface
                     ->arrayNode('vat_on_debits')
                         ->children()
                             ->scalarNode('mention_key')->isRequired()->cannotBeEmpty()->end()
+                            // Which invoices print it: every one of a company that opted, as the article reads, or only
+                            // those whose operations include services, the option concerning services.
+                            ->enumNode('mention_scope')->values([PresetInvoiceFields::EVERY_INVOICE, PresetInvoiceFields::SERVICES_ONLY])->defaultValue(PresetInvoiceFields::EVERY_INVOICE)->end()
                         ->end()
                     ->end()
                 ->end()

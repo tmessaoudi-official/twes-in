@@ -144,6 +144,9 @@ invoice_fields:
     operation_category: true
     vat_on_debits:
         mention_key: fiscal.mention.fr.vat_on_debits
+        # « Lorsque le prestataire a opté » is unconditional: every invoice of a company that opted (services_only is
+        # the other reading, the option concerning services). Unvalidated until the accountant confirms (FR.md § 4a).
+        mention_scope: every_invoice
 
 # The establishment part of a registration number: the five-digit NIC closing a SIRET (docs/fiscal/FR.md § 5).
 # The defaults this country gives settings where custom differs by country (docs/fiscal/FR.md § 4).

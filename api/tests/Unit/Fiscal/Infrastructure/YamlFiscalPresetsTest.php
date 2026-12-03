@@ -107,6 +107,7 @@ final class YamlFiscalPresetsTest extends TestCase
         // The fields France's law adds to an invoice (docs/fiscal/FR.md § 4a), which Tunisia's does not ask for.
         self::assertTrue($fr->invoiceFields->operationCategory);
         self::assertSame('fiscal.mention.fr.vat_on_debits', $fr->invoiceFields->vatOnDebitsMentionKey);
+        self::assertSame('every_invoice', $fr->invoiceFields->vatOnDebitsMentionScope, 'the mention follows the option, every invoice (SPEC § 7, 2026-11-18 11:25)');
         self::assertTrue($fr->invoiceFields->offersVatOnDebits());
         self::assertFalse($tn->invoiceFields->operationCategory);
         self::assertNull($tn->invoiceFields->vatOnDebitsMentionKey);
@@ -273,6 +274,7 @@ final class YamlFiscalPresetsTest extends TestCase
         yield 'a default establishment code outside its own pattern' => ['establishment.default_code', '12', 'default_code'];
         yield 'an establishment code pattern that does not compile' => ['establishment.code_pattern', '([0-9]', 'code_pattern'];
         yield 'a débits mention outside the fiscal domain' => ['invoice_fields', ['vat_on_debits' => ['mention_key' => 'mention.debits']], 'mention_key'];
+        yield 'a débits mention scope that does not exist' => ['invoice_fields', ['vat_on_debits' => ['mention_key' => 'fiscal.mention.fr.vat_on_debits', 'mention_scope' => 'goods_only']], 'mention_scope'];
         yield 'an invoice field the product does not know' => ['invoice_fields', ['delivery_address' => true], 'delivery_address'];
         yield 'an unknown key' => ['vat_rates', ['19'], 'vat_rates'];
     }

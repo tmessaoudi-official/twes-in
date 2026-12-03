@@ -244,6 +244,11 @@ final class TaxComponentsTest extends ApiTestCase
 
         $this->sendJson('PUT', $this->path().'/'.$id, ['version' => 2, 'name' => 'TVA 7 %', 'rate' => '7', 'isActive' => true, 'sortOrder' => 30, 'salesAccount' => '']);
         self::assertSame([null, '4366.2'], [$this->json()['salesAccount'], $this->json()['purchasesAccount']], 'an empty account is none');
+
+        // The tax form offers « Comptes » when a tax is created too: what is typed there is kept, not only on a revision.
+        $this->postJson($this->path(), ['code' => 'TVA12', 'name' => 'TVA 12 %', 'family' => 'vat', 'rate' => '12', 'sortOrder' => 35, 'salesAccount' => '4366-12', 'purchasesAccount' => '']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame(['4366-12', null], [$this->json()['salesAccount'], $this->json()['purchasesAccount']], 'a new tax keeps its accounts');
     }
 
     public function testARevisionSaysWhichVersionItRevises(): void

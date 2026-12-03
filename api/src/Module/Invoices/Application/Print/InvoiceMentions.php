@@ -21,9 +21,9 @@ use App\Tenancy\Domain\Model\Company;
 
 /**
  * The legal mentions an invoice to a customer prints (docs/SPEC.md § 7, 2026-09-14): its customer regime's, its company
- * VAT regime's and its preset's, each once, as translation keys, and the débits mention where the preset carries one, the
- * company opted to pay VAT on the débits and the operations include services, which is all the option concerns
- * (docs/fiscal/FR.md § 4a). Issuing keeps them; a draft previews them as they stand.
+ * VAT regime's and its preset's, each once, as translation keys, and the débits mention where the preset carries one and
+ * the company opted to pay VAT on the débits, on the invoices its preset's scope names: every one, or those whose
+ * operations include services (docs/fiscal/FR.md § 4a). Issuing keeps them; a draft previews them as they stand.
  *
  * A wording that states something the company gives (`%rate%`, `%reference%`) is filled from the setting that gives it,
  * read along the customer's chain, and issuing is refused when it is not given (docs/SPEC.md § 7, 2026-09-21 18:30).
@@ -54,7 +54,7 @@ final readonly class InvoiceMentions
     {
         $preset = $this->presets->get($company->getFiscalPreset());
         $companyRegime = $this->regimes->companyRegime($company);
-        $debits = $company->getProfile()->vatOnDebits && true === $operations?->includesServices() ? $preset->invoiceFields->vatOnDebitsMentionKey : null;
+        $debits = $company->getProfile()->vatOnDebits && $preset->invoiceFields->printsVatOnDebitsMention($operations?->includesServices()) ? $preset->invoiceFields->vatOnDebitsMentionKey : null;
 
         return array_values(array_unique(array_filter(
             [$customer->getTaxRegime()->getMentionKey(), $companyRegime?->mentionKey, ...$preset->invoiceMentions, $debits],

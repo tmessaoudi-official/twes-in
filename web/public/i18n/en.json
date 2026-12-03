@@ -273,7 +273,7 @@
         "step_up_required": "Nothing changed: confirm it is you to make this change."
       },
       "hints": {
-        "vatOnDebits": "Tick if the company opted to pay the VAT on its services when it invoices them rather than when it is paid. Its invoices for services will then carry the mention « Option pour le paiement de la taxe d’après les débits ».",
+        "vatOnDebits": "Tick if the company opted to pay the VAT on its services when it invoices them rather than when it is paid. Every invoice it issues will then carry the mention « Option pour le paiement de la taxe d’après les débits ».",
         "iban": "The company’s IBAN, or the 20 digits of its Tunisian RIB (example: 10006035183598478831), kept as the IBAN TN59 puts before them."
       }
     },

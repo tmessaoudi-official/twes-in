@@ -273,7 +273,7 @@
         "step_up_required": "Rien n’a changé : confirmez que c’est bien vous pour faire ce changement."
       },
       "hints": {
-        "vatOnDebits": "Cochez si la société a opté pour payer la TVA de ses prestations de services à la facturation plutôt qu’à l’encaissement. Ses factures de services porteront alors la mention « Option pour le paiement de la taxe d’après les débits ».",
+        "vatOnDebits": "Cochez si la société a opté pour payer la TVA de ses prestations de services à la facturation plutôt qu’à l’encaissement. Toutes ses factures porteront alors la mention « Option pour le paiement de la taxe d’après les débits ».",
         "iban": "L’IBAN de l’entreprise, ou les 20 chiffres de son RIB tunisien (exemple : 10006035183598478831), gardés comme l’IBAN TN59 qui les précède."
       }
     },

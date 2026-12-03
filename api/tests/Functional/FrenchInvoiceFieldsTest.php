@@ -31,7 +31,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * What France's law adds to an invoice from 1 September 2026 (CGI ann. II art. 242 nonies A I 8° bis and 11° bis,
  * docs/fiscal/FR.md § 4a): the category of its operations, chosen on the draft or worked out at issue from its lines'
- * products, and, when the company opted to pay VAT on the débits and the operations include services, the mention
+ * products, and, on every invoice of a company that opted to pay VAT on the débits, the mention
  * « Option pour le paiement de la taxe d'après les débits ». Both are fixed at issue; a Tunisian invoice has neither.
  */
 final class FrenchInvoiceFieldsTest extends ApiTestCase
@@ -163,7 +163,7 @@ final class FrenchInvoiceFieldsTest extends ApiTestCase
         self::assertNull($this->json()['operationCategory'] ?? null, 'nothing to say yet: issuing will ask');
     }
 
-    public function testGoodsAloneAreDeliveriesAndPrintNoDebitsMention(): void
+    public function testGoodsAloneAreDeliveriesAndStillPrintTheDebitsMentionOfACompanyThatOpted(): void
     {
         $this->optForTheDebits(true);
         $id = $this->draft([$this->line($this->chair)]);
@@ -173,11 +173,27 @@ final class FrenchInvoiceFieldsTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $issued = $this->invoice($id);
         self::assertSame('goods', $issued['operationCategory']);
-        self::assertNotContains('fiscal.mention.fr.vat_on_debits', $this->arrayAt($issued, 'mentions'), 'the option concerns services, not goods');
+        // « Lorsque le prestataire a opté » is unconditional: the preset's mention_scope is every_invoice.
+        self::assertContains('fiscal.mention.fr.vat_on_debits', $this->arrayAt($issued, 'mentions'), 'the mention follows the option, not the operations');
         $this->client->request('GET', $this->invoicePath($id).'/pdf/current');
         $pdf = (string) $this->client->getResponse()->getContent();
         self::assertStringContainsString('Livraisons de biens', $pdf);
-        self::assertStringNotContainsString(self::MENTION, $pdf);
+        self::assertStringContainsString(self::MENTION, $pdf);
+    }
+
+    public function testAnInvoiceIssuedWithoutTheDebitsMentionReprintsWithoutItOnceTheCompanyOpts(): void
+    {
+        $id = $this->draft([$this->line($this->chair)]);
+        $this->postJson($this->invoicePath($id).'/issue', null);
+        self::assertResponseIsSuccessful();
+        // What issuing kept is what it prints, ever after (the database's fiscal guard refuses to rewrite it too).
+        $this->optForTheDebits(true);
+
+        self::assertNotContains('fiscal.mention.fr.vat_on_debits', $this->arrayAt($this->invoice($id), 'mentions'));
+        // The up-to-date copy is rendered again on request: it still prints what was issued.
+        $this->client->request('GET', $this->invoicePath($id).'/pdf/current');
+        self::assertResponseIsSuccessful();
+        self::assertStringNotContainsString(self::MENTION, (string) $this->client->getResponse()->getContent(), 'an issued invoice is never recomputed');
     }
 
     public function testServicesOfACompanyThatDidNotOptPrintNoDebitsMention(): void

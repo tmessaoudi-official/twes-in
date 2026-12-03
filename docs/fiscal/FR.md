@@ -102,14 +102,17 @@ Art. 242 nonies A, version in force since 1 January 2025 (décret n° 2024-1195)
 | Rule | What the software does | Source | Status |
 |---|---|---|---|
 | I 8° bis: « L'information selon laquelle les opérations donnant lieu à facture sont constituées exclusivement de livraisons de biens ou exclusivement de prestations de services ou sont constituées de ces deux catégories d'opérations » | built: an invoice's `operation_category` (`goods`, `services`, `both`) is chosen on the draft or worked out at issue from its lines' products, fixed at issue and printed « Nature des opérations : … »; a line naming no product, with no choice, refuses the issue; a credit note takes its invoice's | CGI ann. II art. 242 nonies A I 8° bis [6] | unvalidated |
-| I 11° bis: « Lorsque le prestataire a opté pour le paiement de la taxe d'après les débits, la mention : « Option pour le paiement de la taxe d'après les débits » » | built: the company's option `vat_on_debits` (profile); fixed on the invoice at issue; the mention printed word for word when the company opted and the operations include services | CGI ann. II art. 242 nonies A I 11° bis [6]; the option itself CGI art. 269-2-c [11] | unvalidated |
+| I 11° bis: « Lorsque le prestataire a opté pour le paiement de la taxe d'après les débits, la mention : « Option pour le paiement de la taxe d'après les débits » » | built: the company's option `vat_on_debits` (profile); fixed on the invoice at issue; the mention printed word for word on every invoice of a company that opted (preset `invoice_fields.vat_on_debits.mention_scope: every_invoice`, ruled 2026-11-18 11:25, A53; `services_only` is the other reading the preset can hold) | CGI ann. II art. 242 nonies A I 11° bis [6]; the option itself CGI art. 269-2-c [11] | unvalidated |
 | III: these items apply from 1 September 2026, and from 1 September 2027 for micro, small and medium-sized businesses | printed on every French invoice from now on: the software does not know a company's size, and printing early states only true facts | CGI ann. II art. 242 nonies A III [6] | unvalidated |
 
 The 11° bis mention is fixed text and is printed as the article writes it. The 8° bis line is « l'information »,
 with no wording given: « Nature des opérations : Livraisons de biens / Prestations de services / Livraisons de biens
-et prestations de services » is the software's own wording, unsourced beyond the article. Printing the débits mention
-only when the operations include services follows from the option concerning services (VAT on goods is due at
-delivery, CGI art. 269-1-a [10]); the article itself says only « lorsque le prestataire a opté ». Neither item is
+et prestations de services » is the software's own wording, unsourced beyond the article. The débits mention is printed on
+every invoice of a company that opted, goods alone included, because the article says only « lorsque le prestataire a
+opté », with no condition on the operations. Printing it only where the operations include services, which the software
+did until 2026-12-02, read the option as concerning services alone (VAT on goods is due at delivery, CGI art. 269-1-a
+[10]); that reading stays available to a preset as `mention_scope: services_only`. An invoice issued before keeps the
+mentions it was issued with. Neither item is
 written into the Factur-X yet (Known gaps).
 - Code de commerce art. L441-9 [8]: the payment date, the conditions of any early-payment discount, the rate of late
   payment penalties, and the fixed recovery indemnity. Art. D441-5 [8] sets that indemnity at 40 €.
