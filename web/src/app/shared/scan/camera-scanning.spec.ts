@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { CAMERA_ABSENT_MS, CameraScanning } from './camera-scanning';
+import { CAMERA_ABSENT_FRAMES, CAMERA_ABSENT_MS, CameraScanning } from './camera-scanning';
 
 /** A camera whose frames are the codes a test says it sees, and a clock the test moves. */
 function rig(seen: (at: number) => readonly string[], absentMs?: () => number) {
@@ -59,6 +59,38 @@ describe('CameraScanning', () => {
     for (let time = 0; time <= 2000; time += 100) await at(time);
 
     expect(accepted).toEqual(['ABC-1']);
+  });
+
+  it('counts a code held in view once when the machine reads its frames slower than the absence', async () => {
+    // A busy till or an old phone decodes a frame in more than CAMERA_ABSENT_MS: the label never left the view, so
+    // the time between two frames showing it is no absence, and the item is not counted twice.
+    const { accepted, at } = rig(() => ['3017620422003']);
+
+    for (let time = 0; time <= 5 * (CAMERA_ABSENT_MS + 200); time += CAMERA_ABSENT_MS + 200)
+      await at(time);
+
+    expect(accepted).toEqual(['3017620422003']);
+  });
+
+  it('does not count a code that flickered out for a frame or two on a slow machine', async () => {
+    const step = CAMERA_ABSENT_MS + 200;
+    const { accepted, at } = rig((time) =>
+      time === 2 * step || time === 3 * step ? [] : ['ABC-1'],
+    );
+
+    for (let time = 0; time <= 6 * step; time += step) await at(time);
+
+    expect(accepted).toEqual(['ABC-1']);
+  });
+
+  it('counts it again on a slow machine once it stayed out of view for as many frames as a flicker cannot', async () => {
+    const step = CAMERA_ABSENT_MS + 200;
+    const gone = (time: number) => time >= 2 * step && time < (2 + CAMERA_ABSENT_FRAMES) * step;
+    const { accepted, at } = rig((time) => (gone(time) ? [] : ['ABC-1']));
+
+    for (let time = 0; time <= (4 + CAMERA_ABSENT_FRAMES) * step; time += step) await at(time);
+
+    expect(accepted).toEqual(['ABC-1', 'ABC-1']);
   });
 
   it('counts another code at once, and each code of a frame holding several', async () => {

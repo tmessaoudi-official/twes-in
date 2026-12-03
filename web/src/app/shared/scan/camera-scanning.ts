@@ -8,6 +8,13 @@
  */
 export const CAMERA_ABSENT_MS = 700;
 
+/**
+ * How many frames in a row must have been read without a code before it counts again, beside `CAMERA_ABSENT_MS`. Time
+ * alone is no proof the label left: a busy till or an old phone decodes a frame in more than the absence, and a label
+ * held still was counted on every frame. A frame or two lost to blur is not a new item, however slow the machine.
+ */
+export const CAMERA_ABSENT_FRAMES = 3;
+
 /** What the scanning loop needs from the world: a clock, a reading of the current frame, and where a code goes. */
 export interface CameraScanningPorts {
   readonly now: () => number;
@@ -25,6 +32,8 @@ export interface CameraScanningPorts {
 export class CameraScanning {
   /** When each code was last seen on a frame. */
   private readonly lastSeen = new Map<string, number>();
+  /** How many frames in a row were read without each code since it was last seen. */
+  private readonly framesWithout = new Map<string, number>();
 
   constructor(private readonly ports: CameraScanningPorts) {}
 
@@ -37,10 +46,19 @@ export class CameraScanning {
       return;
     }
     const now = this.ports.now();
-    for (const code of new Set(codes)) {
+    const inView = new Set(codes);
+    for (const code of this.lastSeen.keys())
+      if (!inView.has(code)) this.framesWithout.set(code, (this.framesWithout.get(code) ?? 0) + 1);
+    for (const code of inView) {
       const last = this.lastSeen.get(code);
+      const away = this.framesWithout.get(code) ?? 0;
       this.lastSeen.set(code, now);
-      if (last === undefined || now - last >= (this.ports.absentMs?.() ?? CAMERA_ABSENT_MS))
+      this.framesWithout.set(code, 0);
+      if (
+        last === undefined ||
+        (away >= CAMERA_ABSENT_FRAMES &&
+          now - last >= (this.ports.absentMs?.() ?? CAMERA_ABSENT_MS))
+      )
         this.ports.accept(code);
     }
   }
