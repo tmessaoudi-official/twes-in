@@ -23,24 +23,39 @@
     },
     "document": {
       "payment_terms_days": "Payment terms (days)",
+      "payment_terms_days_hint": "An invoice’s due date is its issue date plus this many days; 0 makes it due on issue. An invoice can have terms of its own.",
       "language": "Document language",
+      "language_hint": "The language invoices, credit notes, quotes, delivery notes, purchase orders and statements print in. An issued document keeps its own.",
       "printed_notes": "Notes printed on documents",
+      "printed_notes_hint": "A text printed in the “Remarks” block of invoices, credit notes, quotes and delivery notes, below the document’s own remarks.",
       "how_to_pay": "Print how to pay on invoices (IBAN, BIC, number to quote)",
+      "how_to_pay_hint": "Under an invoice’s totals, the company’s IBAN and BIC, with the invoice number as the reference to quote. Nothing prints without a saved IBAN, nor on a credit note.",
       "amount_in_words": "Write the total out in words on documents",
+      "amount_in_words_hint": "Under the totals of an invoice or a credit note, the total including tax written out in words: “This invoice is closed at the sum, tax included, of: …”.",
       "savings_line": "Print under the totals what the discounts save (“You save …”)",
+      "savings_line_hint": "Under the totals of a printed invoice or quote, a line says the amount before tax the discounts took off. The screen always shows it.",
       "paid_stamp": "Stamp what became of the invoice on its up-to-date copy (« Paid », « Settled », « Partly paid »)",
+      "paid_stamp_hint": "Only on “Print an up-to-date copy”, as the invoice stands that day; “Settled” when a credit note helped settle it. The original and the duplicate never carry it.",
       "names_as_issued": "Print copies with the unit and tax names of the day they were issued (otherwise, today’s)",
+      "names_as_issued_hint": "Applies to a copy of an invoice or credit note, and to a quote or purchase order printed after it was sent. An invoice’s original always keeps the names it was issued with.",
       "late_payment_rate": "Late payment penalty rate",
       "late_payment_rate_hint": "Printed where the law asks for it, for example « three times the legal interest rate ».",
       "exemption_reference": "VAT exemption provision",
       "exemption_reference_hint": "Printed for an exempt customer, for example « article 261-4-4° du CGI ».",
       "layout": "Document layout",
+      "layout_hint": "“Classic”: plain and ruled. “Modern”: the title, the table’s head and the total on bands of the accent colour. “Compact”: smaller and tighter, for long documents.",
       "accent": "Document accent colour",
+      "accent_hint": "The colour of the title, its rule and the total line on every printed document; the “Modern” layout makes bands of it. Text on it stays readable.",
       "logo_width": "Logo width (mm)",
+      "logo_width_hint": "The width given to the logo on printed documents, in millimetres: from 10 to 105, half an A4 page.",
       "logo_height": "Logo height (mm)",
+      "logo_height_hint": "The height given to the logo on printed documents, in millimetres: from 5 to 70, about a quarter of an A4 page.",
       "logo_keep_proportions": "The logo keeps its proportions",
+      "logo_keep_proportions_hint": "When on, the logo fits the chosen width and height without being distorted. When off, it is stretched to fill them exactly.",
       "watermark_intensity": "Watermark strength",
+      "watermark_intensity_hint": "How strongly the word printed across a draft, a duplicate or a copy (“DRAFT”, “DUPLICATE”…) shows: the share of red, in brackets.",
       "watermark_copies": "Watermark copies",
+      "watermark_copies_hint": "How many times the word (“DRAFT”, “DUPLICATE”…) prints on each page; the more it repeats, the smaller it gets.",
       "watermark_spread": "Watermark layout",
       "watermark_spread_hint": "No effect while it prints once.",
       "inactive_party_at_issue": "Customer or vendor deactivated since the draft",
@@ -54,9 +69,13 @@
     },
     "article": {
       "default_unit": "Default unit",
+      "default_unit_hint": "The unit a new product gets in its form, and in a products import when the row gives none. A product already made keeps its own.",
       "stock_tracking": "Track stock",
+      "stock_tracking_hint": "When on, goods have a stock that receipts, counts and sales move; a service never has one. A category or a product may decide otherwise.",
       "traceability": "Traceability of a new product",
+      "traceability_hint": "What new goods follow when they do not say: nothing, the lot of each arrival, or the serial number of each piece. A category may have its own; each product then keeps its own.",
       "show_price_excl_tax": "Also show the price without tax to what faces a customer",
+      "show_price_excl_tax_hint": "The customer screen always shows the price with tax; when on, it also shows the price without tax beside it, never instead.",
       "reference_format": "Format of generated references",
       "reference_format_hint": "Letters, digits and . _ / - around exactly one {SEQ} or {SEQ:n} (n digits): ART-{SEQ:5} gives ART-00042. A category may have its own; the number comes from one counter for the company.",
       "price_on_cost_change": "Price after a new cost",
@@ -70,28 +89,39 @@
     },
     "stock": {
       "cost_on_receive": "What a stock receipt does to a product's cost",
-      "sale_without_stock": "Sale without recorded stock"
+      "cost_on_receive_hint": "When a receipt comes with a cost: let whoever receives choose, always apply the stock’s weighted average or this receipt’s cost, or never change the product’s cost.",
+      "sale_without_stock": "Sale without recorded stock",
+      "sale_without_stock_hint": "When an invoice issued or a delivery note validated takes more than the stock: let it go below zero and flag it, have someone allowed confirm it, or refuse it. An establishment or a role may have its own."
     },
     "customer_screen": {
-      "show_stock": "Say on the customer screen whether a product is in stock or not"
+      "show_stock": "Say on the customer screen whether a product is in stock or not",
+      "show_stock_hint": "The customer screen only says whether a product is in stock or not, never how many, from the stock of the establishment it stands at. An establishment may set its own."
     },
     "watch": {
       "late_after_days": "Late flag (days)",
       "unsold_after_days": "Unsold flag (days)",
       "lot_expiry_days": "Watch: a lot is flagged this many days before its expiry date",
+      "lot_expiry_days_hint": "In “To watch”, a dated lot still in stock shows as expiring within this many days; once its date has passed, it is flagged as expired whatever this number.",
       "lead_days": "Watch: restocking lead time (days) under which stock running out is flagged",
+      "lead_days_hint": "The stock left is divided by the average daily quantity out over the last 30 days: a product lasting fewer days than this is flagged in “To watch”.",
       "late_after_days_hint": "In “To watch”, a customer is flagged when an invoice is this many days late.",
       "unsold_after_days_hint": "In “To watch”, a product is flagged when it has not sold for this many days."
     },
     "aged_balance": {
       "first_days": "Aged balance: end of the 1st bracket (days)",
+      "first_days_hint": "In the “Aged balance” report, the first late column counts invoices from 1 day late up to this many days.",
       "second_days": "Aged balance: end of the 2nd bracket (days)",
-      "third_days": "Aged balance: end of the 3rd bracket (days)"
+      "second_days_hint": "The next column runs from the day after the first bound up to this many days late. Two equal bounds make one column fewer.",
+      "third_days": "Aged balance: end of the 3rd bracket (days)",
+      "third_days_hint": "An invoice later than the largest of the three bounds goes in the “Over … days late” column. The bounds are read in order, whatever order they were typed in."
     },
     "delivery_note": {
       "show_prices": "Show prices on delivery notes",
+      "show_prices_hint": "Unit prices, taxes and totals printed on the delivery note. They never show when the note’s quote or invoice carries a discount, which the note does not show.",
       "reception_block": "Print the receipt block (date and time, name, signature and stamp, reservations)",
+      "reception_block_hint": "At the foot of the note, a box to fill in on receipt: date and time, name, signature and stamp, and a line for reservations. Who received is printed in it when known.",
       "receiver": "Name who received the goods",
+      "receiver_hint": "“Never”: no name kept. “When wished”: one of the customer’s contacts or a typed name, if one is given. “Always”: the delivery is refused without that name, printed on the note.",
       "mixed_customers_invoicing": "Invoicing notes of several customers at once",
       "mixed_customers_invoicing_hint": "The delivery notes chosen for invoicing may belong to different customers or establishments."
     },
@@ -101,28 +131,45 @@
     },
     "presentation": {
       "accent": "Accent colour",
+      "accent_hint": "The screens’ main colour, used for buttons, links and what is selected. Printed documents have a colour of their own, in their settings.",
       "scheme": "Colour scheme",
+      "scheme_hint": "Automatic follows the device’s light or dark setting. Each member can choose their own in “My account › Preferences”.",
       "theme_preset": "Colour style",
       "density": "Density",
+      "density_hint": "Compact tightens tables, forms and buttons to show more on screen. Each member can choose their own in “My account › Preferences”.",
       "sidebar": "Sidebar",
+      "sidebar_hint": "Expanded shows each entry of the main menu by name; Icons only folds it to a narrow bar. On a wide screen, each member changes it with “Collapse the menu”.",
       "sidebar_settings": "Settings menu",
+      "sidebar_settings_hint": "The same choice for the main menu while the Settings are open: folding one does not fold the other. Each member changes it with “Collapse the menu”.",
       "plan_labels": "Plan labels",
+      "plan_labels_hint": "What the stock plan writes on each place drawn: its code, its name or both. Each member can change it from the plan.",
       "language": "Language",
+      "language_hint": "The screens’ language for members who have not chosen their own. Each member can choose theirs in “My account › Preferences”.",
       "date_format": "Date format",
+      "date_format_hint": "“As the language writes it” follows the screen’s or document’s language. Printed documents take the company’s; each member picks their own, screens and mails, in “My account › Preferences”.",
       "number_format": "Number format",
+      "number_format_hint": "“As the language writes it” follows the screen’s or document’s language, amounts and quantities. Printed documents take the company’s; each member picks their own in “My account › Preferences”.",
       "show_coming": "Show what is coming",
+      "show_coming_hint": "Shows what is planned but not built yet, marked “Soon”: modules, actions and pages to come. Each member can change it in “My account › Preferences”.",
       "scan_feedback": "Beep and buzz on each scan",
+      "scan_feedback_hint": "When the camera reads a code, the device beeps and buzzes, if it can buzz, as a handheld scanner does. Each member can change it in “My account › This device”.",
       "scan_recount_ms": "Camera scan: delay before a code counts again (ms)",
+      "scan_recount_ms_hint": "In milliseconds, how long a code must stay out of the camera’s view before it counts again. 700 by default, from 200 to 5000.",
       "shortcuts": "Keyboard shortcuts",
       "folded_sections": "Folded menu sections",
       "settings_list": "Settings list",
       "stock_map_view": "Stock map view",
+      "stock_map_view_hint": "The view the stock plan opens on: the 2D plan, or the 3D volume, which is for looking only. Each member can switch views from the plan.",
       "margin_basis": "Margin in percent",
+      "margin_basis_hint": "How the screens state a margin in percent: as a share of the selling price, or of the cost (markup). Products, price lists, “To watch” and price reviews follow it.",
       "expense_line_change": "Expense line added or removed",
       "expense_line_change_hint": "What the other lines typed with tax keep: their net amount, or the total typed.",
       "receive_serials": "Serial numbers when receiving",
+      "receive_serials_hint": "When receiving an order to a vendor, serial numbers are typed in one column, one per line as a scanner writes them, or in one field per piece.",
       "page_size": "Rows per page",
-      "passkey_entry": "Enter with a passkey"
+      "page_size_hint": "One size for every list; “As the list offers” keeps each list’s own, as does a list not offering the size chosen. Each member changes it at the foot of any list.",
+      "passkey_entry": "Enter with a passkey",
+      "passkey_entry_hint": "When on, a passkey alone is enough to enter the company. Otherwise the password is asked, with the second factor where one is required."
     },
     "choices": {
       "stock": {
@@ -390,37 +437,53 @@
       "shape": {
         "rack": {
           "width": "Rack — width (m)",
-          "depth": "Rack — depth (m)"
+          "width_hint": "In metres, the width of a rack placed from “Ready-made shapes” on the stock plan; it can be corrected there after. Racks already placed do not change.",
+          "depth": "Rack — depth (m)",
+          "depth_hint": "In metres, the depth of a rack placed from “Ready-made shapes” on the stock plan; it can be corrected there after. Racks already placed do not change."
         },
         "zone": {
           "width": "Zone — width (m)",
-          "depth": "Zone — depth (m)"
+          "width_hint": "In metres, the width of a zone placed from “Ready-made shapes” on the stock plan; it can be corrected there after. Zones already placed do not change.",
+          "depth": "Zone — depth (m)",
+          "depth_hint": "In metres, the depth of a zone placed from “Ready-made shapes” on the stock plan; it can be corrected there after. Zones already placed do not change."
         },
         "aisle": {
           "width": "Aisle — width (m)",
-          "depth": "Aisle — depth (m)"
+          "width_hint": "In metres, the width of a aisle placed from “Ready-made shapes” on the stock plan; it can be corrected there after. Aisles already placed do not change.",
+          "depth": "Aisle — depth (m)",
+          "depth_hint": "In metres, the depth of a aisle placed from “Ready-made shapes” on the stock plan; it can be corrected there after. Aisles already placed do not change."
         },
         "dock": {
           "width": "Dock — width (m)",
-          "depth": "Dock — depth (m)"
+          "width_hint": "In metres, the width of a dock placed from “Ready-made shapes” on the stock plan. This dock is a stock location in front of the dock door. Docks already placed do not change.",
+          "depth": "Dock — depth (m)",
+          "depth_hint": "In metres, the depth of a dock placed from “Ready-made shapes” on the stock plan. This dock is a stock location in front of the dock door. Docks already placed do not change."
         }
       },
       "structure": {
         "wall": {
           "length": "Wall — length (m)",
+          "length_hint": "In metres, the length of a new wall drawn from “Walls and doors” on the stock plan; it can be corrected there after. Walls already drawn do not change.",
           "thickness": "Wall — thickness (m)",
-          "height": "Wall — ceiling height (m)"
+          "thickness_hint": "In metres, the thickness of a new wall, and also of a new door or dock door, which are cut into the wall. Pieces already drawn do not change.",
+          "height": "Wall — ceiling height (m)",
+          "height_hint": "In metres, the height of a new wall, and also of a new post, which runs floor to ceiling; the “3D volume” view stands them at that height. Pieces already drawn do not change."
         },
         "door": {
           "width": "Door — width (m)",
-          "height": "Door — height (m)"
+          "width_hint": "In metres, the width of a new door drawn from “Walls and doors”; its thickness is the wall’s. Doors already drawn do not change.",
+          "height": "Door — height (m)",
+          "height_hint": "In metres, the height of a new door drawn from “Walls and doors” on the stock plan. Doors already drawn do not change."
         },
         "post": {
-          "side": "Post — side (m)"
+          "side": "Post — side (m)",
+          "side_hint": "In metres, the side of a new post, drawn square; its height is the walls’ ceiling height. Posts already drawn do not change."
         },
         "dock": {
           "width": "Dock door — width (m)",
-          "height": "Dock door — height (m)"
+          "width_hint": "In metres, the width of a new dock door, the opening a lorry backs up to, cut into the wall. Dock doors already drawn do not change.",
+          "height": "Dock door — height (m)",
+          "height_hint": "In metres, the height of a new dock door, the opening a lorry backs up to. Dock doors already drawn do not change."
         }
       }
     },
@@ -431,11 +494,15 @@
     },
     "quote": {
       "validity_days": "How long a quote binds (days)",
+      "validity_days_hint": "A sent quote binds its prices from its issue date to this many days later, a date printed on the quote. After that day it shows as expired but can still be accepted.",
       "signature_block": "Print the “Agreed” block (date, name, signature) on quotes",
-      "receiver": "Name who accepted or refused a quote"
+      "signature_block_hint": "At the foot of the quote, an “Agreed” box with date, name, signature and stamp, for the customer to fill in when accepting.",
+      "receiver": "Name who accepted or refused a quote",
+      "receiver_hint": "When an acceptance or a refusal is recorded: “Never”, no name; “When wished”, one of the customer’s contacts or a typed name; “Always”, the answer is refused without that name."
     },
     "activity": {
-      "retention_months": "How long the activity journal is kept (months, 12 to 36)"
+      "retention_months": "How long the activity journal is kept (months, 12 to 36)",
+      "retention_months_hint": "The “Activity journal” and its export reach back this many months; an older action no longer shows in them."
     },
     "reminders": {
       "enabled": "Reminders of late invoices",
@@ -457,16 +524,27 @@
     },
     "import": {
       "csv_encoding": "Encoding of imported CSV files",
+      "csv_encoding_hint": "The encoding a CSV file is read in first; “Automatic” finds it on the file. The import screen can change it for one file.",
       "reuse_last_pairing": "Reuse the last import’s headings",
+      "reuse_last_pairing_hint": "When on, a new file of the same subject starts from the last import’s pairing of its headings to columns. When off, none is offered; the last pairing stays kept.",
       "products_unpriced_inactive": "Import products with no price switched off",
+      "products_unpriced_inactive_hint": "When on, a new product imported with no sale price is created at 0 and switched off: no document sells it until its price is entered. The import screen starts from this; each import may change it.",
       "products_below_cost": "Imported price under the cost",
+      "products_below_cost_hint": "When a products import gives a sale price under the cost: import the row and point it out, or refuse it. Only someone who sees costs is concerned; each import may change this.",
       "products_excess_decimals": "Imported price with more than four decimals",
+      "products_excess_decimals_hint": "A price or a cost keeps four decimals: an import row writing more is refused, or rounded with the amount kept said on the row. Each import may change this.",
       "repeat_file": "Same file imported twice",
+      "repeat_file_hint": "When a file already imported, and not undone, comes again: point it out and import it as asked, or refuse it whole. An undone import can always be made again.",
       "stock_cost_fallback": "Cost of an imported addition with none",
+      "stock_cost_fallback_hint": "In an import, a row adding stock with no cost takes the cost on the product’s record, or comes in at the average cost of that product’s stock.",
       "undo_stock_conflict": "Undo an import whose stock was used",
+      "undo_stock_conflict_hint": "When an import is undone after some of its stock was used since by other movements: undo the rest, keeping that stock and saying so, or refuse the whole undo.",
       "decimal_mark": "Decimal mark of CSV files",
+      "decimal_mark_hint": "How the numbers of a CSV file are read. “Automatic” takes a point or a comma as the decimal mark, and only a space between thousands. An Excel file keeps its own numbers.",
       "day_order": "Date order of CSV files",
-      "product_vendors_mode": "Import of products’ vendors"
+      "day_order_hint": "The order of day, month and year in a CSV file’s dates written with slashes. A date written 2026-03-15 is read either way; an Excel file keeps its own dates.",
+      "product_vendors_mode": "Import of products’ vendors",
+      "product_vendors_mode_hint": "In a file of products’ vendors: add keeps the ones the file does not name; replace drops from each product named the vendors the file leaves out, with their codes. “Undo this import” puts them back."
     },
     "vendors": {
       "merged_names_on_screens": "Merged vendor, as screens name it",

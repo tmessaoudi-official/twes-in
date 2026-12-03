@@ -71,7 +71,9 @@ translations() {
     DROP="$drop" python3 -c '
 import json, os, sys
 doc = {"settings": {"chains": {"parties": "Clients", "venue": "Plan"}, "platform": {"seats": "Places"},
-                    "shop": {"hours": "Horaires", "colour": "Couleur", "side_door": "Porte"},
+                    "shop": {"hours": "Horaires", "colour": "Couleur", "side_door": "Porte",
+                             "hours_hint": "Les heures d’ouverture.", "colour_hint": "La couleur.",
+                             "side_door_hint": "Si la porte du côté est ouverte."},
                     "choices": {"shop": {"side-door": {"open": "Ouverte", "shut": "Fermée"}}}}}
 drop = os.environ["DROP"]
 if drop == "label":
@@ -82,6 +84,8 @@ if drop == "choice":
     del doc["settings"]["choices"]["shop"]["side-door"]["shut"]
 if drop == "platform":
     del doc["settings"]["platform"]["seats"]
+if drop == "hint":
+    del doc["settings"]["shop"]["colour_hint"]
 if drop == "blank":
     doc["settings"]["shop"]["colour"] = "   "
 json.dump(doc, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
@@ -121,6 +125,25 @@ d=$(repo) && translations "$d" label && in_part "$d"
 out=$(gate --root "$d" 2>&1)
 code=$?
 check "a label in neither the main file nor a part fails" "$code" 1 "$out" "settings.shop.colour"
+
+# Every setting a page draws says what it does under its label, `<label>_hint`, which the form reads by that convention.
+d=$(repo) && translations "$d" hint && in_part "$d"
+out=$(gate --root "$d" 2>&1)
+code=$?
+check "a drawn setting without its hint fails" "$code" 1 "$out" "settings.shop.colour_hint"
+
+# A setting only a person holds for themselves, or a machine-written one, is drawn on no settings form: no hint asked.
+d=$(repo) && translations "$d"
+sed -i "s/\$c, \$l, 'settings.shop.hours'/\$c, [SettingLevel::User], 'settings.shop.hours'/" "$d/api/src/Shop/Application/ShopSettings.php"
+grep -q "SettingLevel::User\], 'settings.shop.hours'" "$d/api/src/Shop/Application/ShopSettings.php" || echo "  FIXTURE the hours setting was not made a person's own"
+python3 -c '
+import json, sys
+for p in sys.argv[1:]:
+    d = json.load(open(p)); del d["settings"]["shop"]["hours_hint"]; json.dump(d, open(p, "w"))
+' "$d/web/public/i18n/fr.json" "$d/web/public/i18n/en.json"
+out=$(gate --root "$d" 2>&1)
+code=$?
+check "a person's own setting needs no hint" "$code" 0 "$out" "3 settings"
 
 d=$(repo) && translations "$d" platform
 out=$(gate --root "$d" 2>&1)
@@ -178,6 +201,7 @@ for language in ('fr', 'en'):
     t = root / f'web/public/i18n/{language}.json'
     doc = json.loads(t.read_text())
     doc["settings"]["shop"]["letters"] = "Lettres"
+    doc["settings"]["shop"]["letters_hint"] = "La langue des lettres."
     doc["settings"]["choices"]["shop"]["letters"] = {"fr": "Français", "de": "Allemand"}
     t.write_text(json.dumps(doc, ensure_ascii=False))
 PY

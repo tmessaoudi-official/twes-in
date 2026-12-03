@@ -211,6 +211,11 @@
                     [multiple]="field.kind === 'multiselect'"
                     [testId]="'field-' + field.id"
                   />
+                  @if (field.hint) {
+                    <span class="px-2 text-xs text-on-surface-variant">{{
+                      field.hint | translate: field.hintParams
+                    }}</span>
+                  }
                   @if (errorFor(field); as error) {
                     <span
                       role="alert"
@@ -251,6 +256,11 @@
                     [formControlName]="field.id"
                     [testId]="'field-' + field.id"
                   />
+                  @if (field.hint) {
+                    <span class="px-2 text-xs text-on-surface-variant">{{
+                      field.hint | translate: field.hintParams
+                    }}</span>
+                  }
                   @if (errorFor(field); as error) {
                     <span
                       role="alert"

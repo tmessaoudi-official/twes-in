@@ -168,46 +168,6 @@ function valueAt(row: SettingRow, level: SettingLevel): unknown {
 }
 
 /**
- * What a setting does, said under its short label: a sentence as a label wraps and pushes its input below the one
- * beside it. Keyed by the setting, as its label is; each key is in both translation files (its spec checks).
- */
-export const SETTING_HINTS: Readonly<Record<string, string>> = {
-  'presentation.expense-line-change': 'settings.presentation.expense_line_change_hint',
-  'watch.late_after_days': 'settings.watch.late_after_days_hint',
-  'watch.unsold_after_days': 'settings.watch.unsold_after_days_hint',
-  'credit.limit': 'settings.credit.limit_hint',
-  'document.late_payment_rate': 'settings.document.late_payment_rate_hint',
-  'document.exemption_reference': 'settings.document.exemption_reference_hint',
-  'article.reference_format': 'settings.article.reference_format_hint',
-  'article.price_on_cost_change': 'settings.article.price_on_cost_change_hint',
-  'article.after_price_restore': 'settings.article.after_price_restore_hint',
-  'article.check_left_out': 'settings.article.check_left_out_hint',
-  'article.photo_strip_metadata': 'settings.article.photo_strip_metadata_hint',
-  'delivery_note.mixed_customers_invoicing':
-    'settings.delivery_note.mixed_customers_invoicing_hint',
-  'purchase_order.print_for_non_cost_readers':
-    'settings.purchase_order.print_for_non_cost_readers_hint',
-  'reminders.enabled': 'settings.reminders.enabled_hint',
-  'reminders.stages': 'settings.reminders.stages_hint',
-  'reminders.hour': 'settings.reminders.hour_hint',
-  'late_fees.enabled': 'settings.late_fees.enabled_hint',
-  'late_fees.tiers': 'settings.late_fees.tiers_hint',
-  'document.watermark_spread': 'settings.document.watermark_spread_hint',
-  'invoice.receiver': 'settings.invoice.receiver_hint',
-  'purchase_receipt.receiver': 'settings.purchase_receipt.receiver_hint',
-  'vendors.merged_names_on_screens': 'settings.vendors.merged_names_on_screens_hint',
-  'members.admin_grants_admin': 'settings.members.admin_grants_admin_hint',
-  'document.inactive_party_at_issue': 'settings.document.inactive_party_at_issue_hint',
-  'customer.merge_main_contact': 'settings.customer.merge_main_contact_hint',
-  'credit_note.returned_by_default': 'settings.credit_note.returned_by_default_hint',
-  'price_list.same_kind_tie': 'settings.price_list.same_kind_tie_hint',
-  'document.drafts_offer_cancel': 'settings.document.drafts_offer_cancel_hint',
-  'records.configuration_links': 'settings.records.configuration_links_hint',
-  'records.undoable_for': 'settings.records.undoable_for_hint',
-  'reports.export_headers': 'settings.reports.export_headers_hint',
-};
-
-/**
  * Settings that take a whole row of the two-column grid: one declared alone among pairs, which would otherwise move
  * every field after it into the other column. The watermark's spread follows its strength and copies, a pair, and
  * leaves the logo's width and height side by side; whether a customer deactivated since its draft is still issued,
@@ -237,11 +197,15 @@ const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'article.photo_strip_metadata',
 ]);
 
+/**
+ * What a setting does is said under its short label, a sentence named after the label (`<label>_hint`): a sentence as
+ * a label wraps and pushes its input below the one beside it. setting-labels.sh holds every setting a form draws to
+ * its hint in each language.
+ */
 function fieldOf(row: SettingRow): FormField {
-  const hint = SETTING_HINTS[row.key];
   const field = fieldOfType(row);
   const placed: FormField = WHOLE_ROW_SETTINGS.has(row.key) ? { ...field, span: 2 } : field;
-  return hint === undefined ? placed : { ...placed, hint };
+  return { ...placed, hint: `${row.labelKey}_hint` };
 }
 
 function fieldOfType(row: SettingRow): FormField {

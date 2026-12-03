@@ -137,7 +137,6 @@ import frUnread from '../../public/i18n/unread/fr.json';
 import { directionOf, INTERFACE_LANGUAGES } from './shared/i18n/languages';
 import { PluralCompiler } from './shared/i18n/plural-compiler';
 import { NAMED_TABLES } from './shared/records/record-tables';
-import { SETTING_HINTS } from './shared/settings/setting-forms';
 
 /**
  * docs/SPEC.md § 5, item 5: fr and en carry the same keys. A key present in one file only would render as its
@@ -446,18 +445,13 @@ describe('translation files', () => {
     expect([...NAMED_TABLES].sort()).toEqual(worded.sort());
   });
 
-  it('says every setting hint in both languages', () => {
-    // A hint is named by key in code (shared/settings/setting-forms.ts), where no label gate looks.
-    const keys = new Set(fr);
-    expect(Object.values(SETTING_HINTS).filter((key) => !keys.has(key))).toEqual([]);
-  });
-
-  it('shows every setting hint written, none left in the texts with no setting naming it', () => {
-    // The other way round: a hint the settings texts hold but SETTING_HINTS never names is never shown.
-    const named = new Set(Object.values(SETTING_HINTS));
-    const written = keysOf(frSettings).filter((key) => key.endsWith('_hint'));
-    expect(written.length).toBeGreaterThan(20);
-    expect(written.filter((key) => !named.has(key))).toEqual([]);
+  it('writes no setting hint that no setting label stands above', () => {
+    // A form reads a setting's hint as `<label>_hint` (shared/settings/setting-forms.ts), and setting-labels.sh asks
+    // one of every setting a form draws: a hint whose label went with its setting is never shown again.
+    const keys = keysOf(frSettings);
+    const written = keys.filter((key) => key.endsWith('_hint'));
+    expect(written.length).toBeGreaterThan(100);
+    expect(written.filter((key) => !keys.includes(key.slice(0, -'_hint'.length)))).toEqual([]);
   });
 
   it('French punctuation is held to its word by the right no-break space', () => {

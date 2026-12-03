@@ -81,6 +81,18 @@ mapfile -t keys < <(
     tr -d "'" | grep -v '^settings\.platform\.' | sort -u
 )
 
+# Every setting a settings form draws says what it does in a sentence under its label, `<label>_hint`, which the form
+# reads by that convention (web/src/app/shared/settings/setting-forms.ts `fieldOf`): a label alone left 79 of the
+# company's 109 settings unexplained (developer ruling 2026-12-02: each parameter explains what it does). Left out, as
+# no form draws them: a `Json` setting, which is machine-written state, and one only a person holds for themselves
+# (`[SettingLevel::User]`), which « Mon compte » draws with its own texts.
+mapfile -t hint_keys < <(
+  cd "$root" && grep -hE "'settings\.[a-z]" "${files[@]}" | grep -v 'keyPattern:' | grep -v 'SettingType::Json' |
+    grep -v '\[SettingLevel::User\]' |
+    grep -oE "'settings\.[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+'" |
+    tr -d "'" | grep -v '^settings\.platform\.' | sort -u
+)
+
 if ((${#keys[@]} < floor)); then
   printf 'setting-labels: FAIL — found only %d setting labels, below the floor of %d; the discovery pattern is broken\n' \
     "${#keys[@]}" "$floor"
@@ -175,6 +187,9 @@ for language in "${languages[@]}"; do
   for key in "${keys[@]}" "${platform_keys[@]}"; do
     labelled "$key" "$texts" "$language" || missing+=("$language: $key")
   done
+  for key in "${hint_keys[@]}"; do
+    labelled "${key}_hint" "$texts" "$language" || missing+=("$language: ${key}_hint")
+  done
   for chain in "${chains[@]}"; do
     labelled "settings.chains.$chain" "$texts" "$language" || missing+=("$language: settings.chains.$chain")
   done
@@ -184,10 +199,10 @@ for language in "${languages[@]}"; do
 done
 
 if ((${#missing[@]})); then
-  printf 'setting-labels: FAIL — %d label(s) missing (add them to web/public/i18n/settings/<lang>.json):\n' "${#missing[@]}"
+  printf 'setting-labels: FAIL — %d label(s) or hint(s) missing (add them to web/public/i18n/settings/<lang>.json):\n' "${#missing[@]}"
   printf '  %s\n' "${missing[@]}"
   exit 1
 fi
 
-printf 'setting-labels: OK — %d settings, %d platform numbers, %d choices and %d chain headings are labelled in %s\n' \
-  "${#keys[@]}" "${#platform_keys[@]}" "${#choices[@]}" "${#chains[@]}" "$(printf '%s, ' "${languages[@]}" | sed 's/, $//')"
+printf 'setting-labels: OK — %d settings, %d platform numbers, %d choices and %d chain headings are labelled, %d settings explained, in %s\n' \
+  "${#keys[@]}" "${#platform_keys[@]}" "${#choices[@]}" "${#chains[@]}" "${#hint_keys[@]}" "$(printf '%s, ' "${languages[@]}" | sed 's/, $//')"

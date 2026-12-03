@@ -23,24 +23,39 @@
     },
     "document": {
       "payment_terms_days": "Délai de paiement (jours)",
+      "payment_terms_days_hint": "L’échéance d’une facture est sa date d’émission plus ce nombre de jours ; 0 la rend payable dès l’émission. Une facture peut avoir son propre délai.",
       "language": "Langue des documents",
+      "language_hint": "La langue dans laquelle s’impriment les factures, avoirs, devis, bons de livraison, commandes fournisseurs et relevés. Un document émis garde la sienne.",
       "printed_notes": "Notes imprimées sur les documents",
+      "printed_notes_hint": "Un texte imprimé dans le bloc « Remarques » des factures, avoirs, devis et bons de livraison, sous les remarques propres au document.",
       "how_to_pay": "Imprimer sur les factures comment payer (IBAN, BIC, numéro à rappeler)",
+      "how_to_pay_hint": "Sous les totaux d’une facture, l’IBAN et le BIC de l’entreprise, avec le numéro de la facture comme référence à indiquer. Rien ne s’imprime sans IBAN enregistré, ni sur un avoir.",
       "amount_in_words": "Écrire le total en lettres sur les documents",
+      "amount_in_words_hint": "Sous les totaux d’une facture ou d’un avoir, le total TTC écrit en lettres : « Arrêtée la présente facture à la somme TTC de : … ».",
       "savings_line": "Imprimer sous les totaux ce que les remises font économiser (« Vous économisez… »)",
+      "savings_line_hint": "Sous les totaux d’une facture ou d’un devis imprimé, une ligne dit le montant HT que les remises ont retiré. L’écran le montre toujours.",
       "paid_stamp": "Tamponner sur la copie à jour ce que la facture est devenue (« Acquittée », « Soldée », « Réglée partiellement »)",
+      "paid_stamp_hint": "Seulement sur « Imprimer une copie à jour », selon l’état de la facture ce jour-là ; « Soldée » quand un avoir a servi à la régler. L’original et le duplicata n’en portent jamais.",
       "names_as_issued": "Imprimer les copies avec les noms d’unités et de taxes du jour de l’émission (sinon, ceux d’aujourd’hui)",
+      "names_as_issued_hint": "Vaut pour une copie de facture ou d’avoir, et pour un devis ou une commande fournisseur imprimés après leur envoi. L’original d’une facture garde toujours les noms de son émission.",
       "late_payment_rate": "Taux des pénalités de retard",
       "late_payment_rate_hint": "Imprimé là où la loi le demande, par exemple « trois fois le taux d’intérêt légal ».",
       "exemption_reference": "Texte d’exonération de TVA",
       "exemption_reference_hint": "Imprimé pour un client exonéré, par exemple « article 261-4-4° du CGI ».",
       "layout": "Mise en page des documents",
+      "layout_hint": "« Classique » : sobre, avec des filets. « Moderne » : titre, en-tête du tableau et total sur des bandeaux de la couleur d’accent. « Compacte » : plus petit et plus serré, pour les longs documents.",
       "accent": "Couleur d’accent des documents",
+      "accent_hint": "La couleur du titre, de son trait et de la ligne du total sur chaque document imprimé ; la mise en page « Moderne » en fait des bandeaux. Le texte posé dessus reste lisible.",
       "logo_width": "Largeur du logo (mm)",
+      "logo_width_hint": "La largeur laissée au logo sur les documents imprimés, en millimètres : de 10 à 105, soit une demi-page A4.",
       "logo_height": "Hauteur du logo (mm)",
+      "logo_height_hint": "La hauteur laissée au logo sur les documents imprimés, en millimètres : de 5 à 70, environ un quart de page A4.",
       "logo_keep_proportions": "Le logo garde ses proportions",
+      "logo_keep_proportions_hint": "Activé, le logo tient dans la largeur et la hauteur choisies sans être déformé. Désactivé, il est étiré pour les remplir exactement.",
       "watermark_intensity": "Intensité du filigrane",
+      "watermark_intensity_hint": "La force du mot imprimé en travers d’un brouillon, d’un duplicata ou d’une copie (« BROUILLON », « DUPLICATA »…) : la part de rouge, entre parenthèses.",
       "watermark_copies": "Densité du filigrane",
+      "watermark_copies_hint": "Combien de fois le mot (« BROUILLON », « DUPLICATA »…) s’imprime sur chaque page ; plus il est répété, plus il est petit.",
       "watermark_spread": "Répartition du filigrane",
       "watermark_spread_hint": "Sans effet quand il est imprimé une seule fois.",
       "inactive_party_at_issue": "Client ou fournisseur désactivé depuis le brouillon",
@@ -54,9 +69,13 @@
     },
     "article": {
       "default_unit": "Unité par défaut",
+      "default_unit_hint": "L’unité qu’un nouveau produit reçoit dans son formulaire, et dans un import de produits quand la ligne n’en donne pas. Un produit déjà créé garde la sienne.",
       "stock_tracking": "Suivre le stock",
+      "stock_tracking_hint": "Activé, les marchandises ont un stock que les réceptions, les comptages et les ventes font bouger ; une prestation n’en a jamais. Une catégorie ou un produit peut en décider autrement.",
       "traceability": "Traçabilité d’un nouvel article",
+      "traceability_hint": "Ce que suit une nouvelle marchandise qui ne le précise pas : rien, le lot de chaque entrée, ou le numéro de série de chaque pièce. Une catégorie peut avoir le sien ; chaque produit garde ensuite le sien.",
       "show_price_excl_tax": "Afficher aussi le prix HT à ce qui fait face au client",
+      "show_price_excl_tax_hint": "L’écran client montre toujours le prix TTC ; activé, il montre aussi le prix HT à côté, jamais à sa place.",
       "reference_format": "Format des références générées",
       "reference_format_hint": "Lettres, chiffres et . _ / - autour d’un seul {SEQ} ou {SEQ:n} (n chiffres) : ART-{SEQ:5} donne ART-00042. Une catégorie peut avoir le sien ; le numéro vient d’un seul compteur de l’entreprise.",
       "price_on_cost_change": "Prix après un nouveau coût",
@@ -70,28 +89,39 @@
     },
     "stock": {
       "cost_on_receive": "Ce que fait une réception de stock au coût d’un produit",
-      "sale_without_stock": "Sortie sans stock enregistré"
+      "cost_on_receive_hint": "Quand une réception arrive avec un coût : laisser celui qui reçoit choisir, appliquer d’office la moyenne pondérée du stock ou le coût de cette réception, ou ne jamais changer le coût du produit.",
+      "sale_without_stock": "Sortie sans stock enregistré",
+      "sale_without_stock_hint": "Quand une facture émise ou un bon de livraison validé dépasse le stock : le laisser passer sous zéro et le signaler, le faire confirmer par qui le peut, ou le refuser. Un établissement ou un rôle peut avoir le sien."
     },
     "customer_screen": {
-      "show_stock": "Dire sur l’écran client si un produit est en stock ou non"
+      "show_stock": "Dire sur l’écran client si un produit est en stock ou non",
+      "show_stock_hint": "L’écran client dit seulement si un produit est en stock ou non, jamais la quantité, d’après le stock de l’établissement où il se trouve. Un établissement peut régler le sien."
     },
     "watch": {
       "late_after_days": "Retard signalé (jours)",
       "unsold_after_days": "Invendu signalé (jours)",
       "lot_expiry_days": "À surveiller : un lot est signalé ce nombre de jours avant sa date limite",
+      "lot_expiry_days_hint": "Dans « À surveiller », un lot daté encore en stock apparaît comme bientôt périmé dans ce délai ; une fois sa date passée, il est signalé périmé quel que soit ce nombre.",
       "lead_days": "À surveiller : délai de réapprovisionnement (jours) sous lequel un stock qui s’épuise est signalé",
+      "lead_days_hint": "Le stock restant est divisé par les sorties moyennes par jour des 30 derniers jours : un produit qui tient moins de jours que ce délai est signalé dans « À surveiller ».",
       "late_after_days_hint": "Dans « À surveiller », un client est signalé quand une facture a ce nombre de jours de retard.",
       "unsold_after_days_hint": "Dans « À surveiller », un produit est signalé quand il n’a pas été vendu depuis ce nombre de jours."
     },
     "aged_balance": {
       "first_days": "Balance âgée : fin de la 1ʳᵉ tranche (jours)",
+      "first_days_hint": "Dans le rapport « Balance âgée », la première colonne de retard compte les factures en retard de 1 jour jusqu’à ce nombre de jours.",
       "second_days": "Balance âgée : fin de la 2ᵉ tranche (jours)",
-      "third_days": "Balance âgée : fin de la 3ᵉ tranche (jours)"
+      "second_days_hint": "La colonne suivante va du lendemain de la première borne jusqu’à ce nombre de jours de retard. Deux bornes égales font une colonne de moins.",
+      "third_days": "Balance âgée : fin de la 3ᵉ tranche (jours)",
+      "third_days_hint": "Une facture plus en retard que la plus grande des trois bornes va dans la colonne « Plus de … jours de retard ». Les bornes sont lues dans l’ordre, quel que soit celui saisi."
     },
     "delivery_note": {
       "show_prices": "Afficher les prix sur les bons de livraison",
+      "show_prices_hint": "Prix unitaires, taxes et totaux imprimés sur le bon de livraison. Ils n’y figurent jamais quand le devis ou la facture du bon porte une remise, que le bon ne montre pas.",
       "reception_block": "Imprimer le bloc de réception (date et heure, nom, signature et cachet, réserves)",
+      "reception_block_hint": "En bas du bon, un cadre à remplir à la réception : date et heure, nom, signature et cachet, et une ligne pour les réserves. Le nom de qui a reçu y est imprimé quand il est connu.",
       "receiver": "Nommer qui a reçu les marchandises",
+      "receiver_hint": "« Jamais » : aucun nom gardé. « Si on le souhaite » : un contact du client ou un nom saisi, au choix. « Toujours » : la livraison est refusée sans ce nom, imprimé sur le bon.",
       "mixed_customers_invoicing": "Facturer des bons de plusieurs clients à la fois",
       "mixed_customers_invoicing_hint": "Les bons de livraison choisis pour une facture peuvent être de clients ou d’établissements différents."
     },
@@ -101,28 +131,45 @@
     },
     "presentation": {
       "accent": "Couleur d’accent",
+      "accent_hint": "La couleur principale des écrans, celle des boutons, des liens et de ce qui est choisi. Les documents imprimés ont leur propre couleur, dans leurs réglages.",
       "scheme": "Thème",
+      "scheme_hint": "Automatique suit le réglage clair ou sombre de l’appareil. Chaque membre peut choisir le sien dans « Mon compte › Préférences ».",
       "theme_preset": "Style des couleurs",
       "density": "Densité",
+      "density_hint": "Compacte resserre les tableaux, les formulaires et les boutons pour en montrer plus à l’écran. Chaque membre peut choisir la sienne dans « Mon compte › Préférences ».",
       "sidebar": "Menu latéral",
+      "sidebar_hint": "Déployé montre le nom de chaque entrée du menu principal, Icônes seules le replie en une barre étroite. Sur un grand écran, chaque membre le change avec « Réduire le menu ».",
       "sidebar_settings": "Menu des réglages",
+      "sidebar_settings_hint": "Le même choix pour le menu principal quand les Paramètres sont ouverts : replier l’un ne replie pas l’autre. Chaque membre le change avec « Réduire le menu ».",
       "plan_labels": "Étiquettes du plan",
+      "plan_labels_hint": "Ce que le plan du stock écrit sur chaque emplacement dessiné : son code, son nom ou les deux. Chaque membre peut le changer depuis le plan.",
       "language": "Langue",
+      "language_hint": "La langue des écrans pour les membres qui n’ont pas choisi la leur. Chaque membre peut choisir la sienne dans « Mon compte › Préférences ».",
       "date_format": "Format des dates",
+      "date_format_hint": "« Selon la langue » suit la langue de l’écran ou du document. Les documents imprimés prennent celui de l’entreprise ; chacun choisit le sien, écrans et e-mails, dans « Mon compte › Préférences ».",
       "number_format": "Format des nombres",
+      "number_format_hint": "« Selon la langue » suit la langue de l’écran ou du document, montants et quantités. Les documents imprimés prennent celui de l’entreprise ; chacun choisit le sien dans « Mon compte › Préférences ».",
       "show_coming": "Montrer ce qui arrive",
+      "show_coming_hint": "Montre, marqué « Bientôt », ce qui est prévu mais pas encore construit : modules, actions et pages à venir. Chaque membre peut le changer dans « Mon compte › Préférences ».",
       "scan_feedback": "Bip et vibration à chaque scan",
+      "scan_feedback_hint": "Quand la caméra lit un code, l’appareil bipe et vibre, s’il sait vibrer, comme un lecteur de codes. Chaque membre peut le changer dans « Mon compte › Cet appareil ».",
       "scan_recount_ms": "Scan par caméra : délai avant de recompter un code (ms)",
+      "scan_recount_ms_hint": "En millisecondes, le temps qu’un code doit rester hors de la vue de la caméra avant d’être compté de nouveau. 700 par défaut, de 200 à 5000.",
       "shortcuts": "Raccourcis clavier",
       "folded_sections": "Sections repliées des menus",
       "settings_list": "Liste des réglages",
       "stock_map_view": "Vue du plan du stock",
+      "stock_map_view_hint": "La vue sur laquelle s’ouvre le plan du stock : le plan 2D, ou le volume 3D, qui ne sert qu’à regarder. Chaque membre peut changer de vue depuis le plan.",
       "margin_basis": "Marge en pourcentage",
+      "margin_basis_hint": "Comment les écrans disent une marge en pourcentage : part du prix de vente, ou part du coût (majoration). Produits, listes de prix, « À surveiller » et révisions de prix suivent ce choix.",
       "expense_line_change": "Ligne ajoutée ou retirée d’une dépense",
       "expense_line_change_hint": "Ce que gardent les autres lignes saisies TTC : leur montant HT, ou le total saisi.",
       "receive_serials": "Saisie des numéros de série à la réception",
+      "receive_serials_hint": "À la réception d’une commande fournisseur, les numéros de série se saisissent dans une seule colonne, un par ligne comme les écrit un lecteur de codes, ou dans un champ par pièce.",
       "page_size": "Lignes par page",
-      "passkey_entry": "Entrer avec une clé d’accès"
+      "page_size_hint": "Une taille pour toutes les listes ; « Selon la liste » garde la taille propre à chacune, comme une liste qui n’offre pas celle choisie. Chaque membre la change au bas de n’importe quelle liste.",
+      "passkey_entry": "Entrer avec une clé d’accès",
+      "passkey_entry_hint": "Activé, une clé d’accès suffit pour entrer dans l’entreprise. Sinon, le mot de passe est demandé, avec le second facteur là où il est exigé."
     },
     "choices": {
       "stock": {
@@ -390,37 +437,53 @@
       "shape": {
         "rack": {
           "width": "Rayonnage — largeur (m)",
-          "depth": "Rayonnage — profondeur (m)"
+          "width_hint": "La largeur, en mètres, d’un rayonnage posé depuis « Formes prêtes à poser » sur le plan du stock ; elle se corrige ensuite sur le plan. Les rayonnages déjà posés ne changent pas.",
+          "depth": "Rayonnage — profondeur (m)",
+          "depth_hint": "La profondeur, en mètres, d’un rayonnage posé depuis « Formes prêtes à poser » sur le plan du stock ; elle se corrige ensuite sur le plan. Les rayonnages déjà posés ne changent pas."
         },
         "zone": {
           "width": "Zone — largeur (m)",
-          "depth": "Zone — profondeur (m)"
+          "width_hint": "La largeur, en mètres, d’une zone posée depuis « Formes prêtes à poser » sur le plan du stock ; elle se corrige ensuite sur le plan. Les zones déjà posées ne changent pas.",
+          "depth": "Zone — profondeur (m)",
+          "depth_hint": "La profondeur, en mètres, d’une zone posée depuis « Formes prêtes à poser » sur le plan du stock ; elle se corrige ensuite sur le plan. Les zones déjà posées ne changent pas."
         },
         "aisle": {
           "width": "Allée — largeur (m)",
-          "depth": "Allée — profondeur (m)"
+          "width_hint": "La largeur, en mètres, d’une allée posée depuis « Formes prêtes à poser » sur le plan du stock ; elle se corrige ensuite sur le plan. Les allées déjà posées ne changent pas.",
+          "depth": "Allée — profondeur (m)",
+          "depth_hint": "La profondeur, en mètres, d’une allée posée depuis « Formes prêtes à poser » sur le plan du stock ; elle se corrige ensuite sur le plan. Les allées déjà posées ne changent pas."
         },
         "dock": {
           "width": "Quai — largeur (m)",
-          "depth": "Quai — profondeur (m)"
+          "width_hint": "La largeur, en mètres, d’un quai posé depuis « Formes prêtes à poser » sur le plan du stock. Ce quai est un emplacement de stock devant la porte de quai. Les quais déjà posés ne changent pas.",
+          "depth": "Quai — profondeur (m)",
+          "depth_hint": "La profondeur, en mètres, d’un quai posé depuis « Formes prêtes à poser » sur le plan du stock. Ce quai est un emplacement de stock devant la porte de quai. Les quais déjà posés ne changent pas."
         }
       },
       "structure": {
         "wall": {
           "length": "Mur — longueur (m)",
+          "length_hint": "La longueur, en mètres, d’un nouveau mur dessiné depuis « Murs et portes » sur le plan du stock ; elle se corrige ensuite sur le plan. Les murs déjà dessinés ne changent pas.",
           "thickness": "Mur — épaisseur (m)",
-          "height": "Mur — hauteur sous plafond (m)"
+          "thickness_hint": "L’épaisseur, en mètres, d’un nouveau mur, et aussi d’une nouvelle porte ou porte de quai, qui se découpent dans le mur. Les éléments déjà dessinés ne changent pas.",
+          "height": "Mur — hauteur sous plafond (m)",
+          "height_hint": "La hauteur, en mètres, d’un nouveau mur, et aussi d’un nouveau poteau, qui va du sol au plafond ; la vue « Volume 3D » les dresse à cette hauteur. Les éléments déjà dessinés ne changent pas."
         },
         "door": {
           "width": "Porte — largeur (m)",
-          "height": "Porte — hauteur (m)"
+          "width_hint": "La largeur, en mètres, d’une nouvelle porte dessinée depuis « Murs et portes » ; son épaisseur est celle du mur. Les portes déjà dessinées ne changent pas.",
+          "height": "Porte — hauteur (m)",
+          "height_hint": "La hauteur, en mètres, d’une nouvelle porte dessinée depuis « Murs et portes » sur le plan du stock. Les portes déjà dessinées ne changent pas."
         },
         "post": {
-          "side": "Poteau — côté (m)"
+          "side": "Poteau — côté (m)",
+          "side_hint": "Le côté, en mètres, d’un nouveau poteau, dessiné carré ; sa hauteur est la hauteur sous plafond des murs. Les poteaux déjà dessinés ne changent pas."
         },
         "dock": {
           "width": "Porte de quai — largeur (m)",
-          "height": "Porte de quai — hauteur (m)"
+          "width_hint": "La largeur, en mètres, d’une nouvelle porte de quai, l’ouverture où un camion vient se mettre à quai, découpée dans le mur. Les portes de quai déjà dessinées ne changent pas.",
+          "height": "Porte de quai — hauteur (m)",
+          "height_hint": "La hauteur, en mètres, d’une nouvelle porte de quai, l’ouverture où un camion vient se mettre à quai. Les portes de quai déjà dessinées ne changent pas."
         }
       }
     },
@@ -431,11 +494,15 @@
     },
     "quote": {
       "validity_days": "Durée de validité d’un devis (jours)",
+      "validity_days_hint": "Un devis envoyé engage ses prix de sa date d’émission jusqu’à ce nombre de jours plus tard, date imprimée sur le devis. Passé ce jour, il est dit expiré mais peut encore être accepté.",
       "signature_block": "Imprimer le bloc « Bon pour accord » (date, nom, signature) sur les devis",
-      "receiver": "Nommer qui a accepté ou refusé un devis"
+      "signature_block_hint": "En bas du devis, un cadre « Bon pour accord » avec la date, le nom, la signature et le cachet, à remplir par le client qui l’accepte.",
+      "receiver": "Nommer qui a accepté ou refusé un devis",
+      "receiver_hint": "Quand une acceptation ou un refus est enregistré : « Jamais », aucun nom ; « Si on le souhaite », un contact du client ou un nom saisi ; « Toujours », la réponse est refusée sans ce nom."
     },
     "activity": {
-      "retention_months": "Durée de conservation du journal d’activité (mois, de 12 à 36)"
+      "retention_months": "Durée de conservation du journal d’activité (mois, de 12 à 36)",
+      "retention_months_hint": "Le « Journal d’activité » et son export remontent ce nombre de mois en arrière ; une action plus ancienne n’y apparaît plus."
     },
     "reminders": {
       "enabled": "Relances des factures en retard",
@@ -457,16 +524,27 @@
     },
     "import": {
       "csv_encoding": "Encodage des fichiers CSV importés",
+      "csv_encoding_hint": "L’encodage dans lequel un fichier CSV est lu d’abord ; « Automatique » le reconnaît sur le fichier. L’écran d’import peut le changer pour un seul fichier.",
       "reuse_last_pairing": "Reprendre les en-têtes du dernier import",
+      "reuse_last_pairing_hint": "Activé, un nouveau fichier du même sujet reprend l’association entre ses en-têtes et les colonnes du dernier import. Désactivé, rien n’est proposé ; la dernière association reste gardée.",
       "products_unpriced_inactive": "Importer désactivés les produits sans prix",
+      "products_unpriced_inactive_hint": "Activé, un nouveau produit importé sans prix de vente est créé à 0 et désactivé : aucun document ne le vend avant que son prix soit saisi. L’écran d’import part de ce choix ; chaque import peut le changer.",
       "products_below_cost": "Prix importé sous le coût",
+      "products_below_cost_hint": "Quand un import de produits donne un prix de vente sous le coût de revient : importer la ligne en la signalant, ou la refuser. Seul qui voit les coûts est concerné ; chaque import peut changer ce choix.",
       "products_excess_decimals": "Prix importé à plus de quatre décimales",
+      "products_excess_decimals_hint": "Un prix ou un coût garde quatre décimales : la ligne d’import qui en écrit plus est refusée, ou arrondie en disant le montant retenu. Chaque import peut changer ce choix.",
       "repeat_file": "Même fichier importé deux fois",
+      "repeat_file_hint": "Quand un fichier déjà importé, et non annulé, revient : le signaler puis l’importer comme demandé, ou le refuser en entier. Un import annulé peut toujours être refait.",
       "stock_cost_fallback": "Coût d’une entrée importée sans coût",
+      "stock_cost_fallback_hint": "Dans un import, une ligne qui ajoute du stock sans coût prend le coût de la fiche du produit, ou entre au coût moyen du stock de ce produit.",
       "undo_stock_conflict": "Annuler un import dont le stock a servi",
+      "undo_stock_conflict_hint": "Quand un import est annulé alors qu’une partie de son stock a servi depuis à d’autres mouvements : annuler le reste en gardant ce stock et le dire, ou refuser toute l’annulation.",
       "decimal_mark": "Séparateur décimal des fichiers CSV",
+      "decimal_mark_hint": "Comment les nombres d’un fichier CSV sont lus. « Automatique » prend le point ou la virgule comme séparateur décimal, et seulement l’espace entre les milliers. Un fichier Excel garde ses propres nombres.",
       "day_order": "Ordre des dates des fichiers CSV",
-      "product_vendors_mode": "Import des fournisseurs des produits"
+      "day_order_hint": "L’ordre du jour, du mois et de l’année dans les dates à barres obliques d’un fichier CSV. Une date écrite 2026-03-15 se lit dans tous les cas ; un fichier Excel garde ses propres dates.",
+      "product_vendors_mode": "Import des fournisseurs des produits",
+      "product_vendors_mode_hint": "Dans un fichier des fournisseurs des produits : ajouter garde ceux que le fichier ne nomme pas ; remplacer retire de chaque produit nommé ceux que le fichier omet, avec leurs codes. « Annuler cet import » les remet."
     },
     "vendors": {
       "merged_names_on_screens": "Fournisseur fusionné, nommé à l’écran",
