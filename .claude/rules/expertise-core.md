@@ -1,5 +1,5 @@
 # EXPERTISE - twes-in   (L4 core; loaded every session in this project)
-Review date: 2026-11-23 19:08   Validation mode: advisory   Packs (project skills in .claude/skills/): domain-twes-business-fiscal, domain-symfony-api-platform, domain-angular-web, domain-quality-gates-ci, domain-identifiers
+Review date: 2026-12-02 09:40   Validation mode: advisory   Packs (project skills in .claude/skills/): domain-twes-business-fiscal, domain-symfony-api-platform, domain-angular-web, domain-quality-gates-ci, domain-identifiers
 Scope: the DELTA over CLAUDE.md (Process, Licensing invariants, Git, its Lessons: loaded every session) and the area rules files beside this one (`api.md`, `api-tests.md`, `web.md`, `infra.md`, `gate-scripts.md`: their layout, gates and Lessons, loaded with their folders); neither is repeated here. This core keeps what prevents the worst mistakes; EXPERTISE-REFERENCE.md holds the rest: read only the section the pointer table (§6) names. Tags: [Ruled: user <date>] = AGREED in SPEC §7 (`<date>` finds the entry); [Source: ...]; [Observed: ...]; [Unverified].
 
 ## Domains this project touches
@@ -51,7 +51,7 @@ Tenancy and security:
 - While a second factor is required the authenticator is replaced, never removed (never zero factors); a lost one via console `app:mfa:replace`, never by an operator on screen; self-service replace while the account can still prove itself. Nobody cuts their own access (« Retirer », « Désactiver »).  [Ruled: user 2026-10-23 03:31, 2026-10-24 22:16, 2026-10-25 09:33, 22:57]
 - Outside access: private Tailscale first; the public path built, tested, OFF. Tailscale on: owners/admins need a second factor; public on: everyone. Passkey address a platform setting, refused to change while anyone's only factor is a passkey. Master key escrowed only by `twes escrow`.  [Ruled: user 2026-11-01 10:20, 2026-10-31 21:14]
 - Backups: Object Lock 14 days, the server's key cannot delete; a shop PC's key is write-only, the prune key stays with the developer.  [Ruled: user 2026-10-13 00:04, 2026-10-31 21:14]
-- Audit: field NAMES only; the app cannot rewrite the journal (one DB function, for erasure). Open threat-model findings named only in general terms in the public tree.  [Ruled: user 2026-09-09, 2026-10-13 00:04]
+- Audit: field NAMES only; the app's role cannot rewrite the journal (erasure's DB function; owner-side `app:audit:forget-values`). Open threat-model findings named only in general terms in the public tree.  [Ruled: user 2026-09-09, 2026-10-13 00:04, 2026-12-02 07:03]
 - Client and shop data never in committed files, history or artifacts; ask by sheet number and column letter. GitHub holds no credential reaching a server.  [Ruled: user 2026-10-20 19:16, 2026-10-22 00:44, 2026-10-12 22:07]
 - `product.cost.read` is the ONLY way to cost (else costPrice null, supplier codes and margin withheld); the customer screen is held by the API session (403 `customer_screen_locked`).  [Ruled: user 2026-09-23, 2026-10-06 19:44]
 - Signup and invitations never reveal a registered address; passkey PIN refused; breach check fails OPEN. `UnauthenticatedSweepTest` walks the router.  [Ruled: user 2026-09-15, 2026-09-16, 2026-09-22]
@@ -94,7 +94,7 @@ UI and product:
 - The LATER entry wins; never cite ASSUMED (review) / DECIDED (revisit) / PROVISIONAL / TAKEN OVERNIGHT as AGREED.  [Source: r2-decisions]
 - Release signing: GPG this release ("no cosign this release", 2026-10-31 21:14, the later entry, over cosign 2026-10-13); the tree verifies `infra/onprem/release-key.asc`.  [Ruled: user 2026-10-31 21:14]
 - Memories' resume state is likely stale: verify with `git log`, the plan file, SPEC §8.  [Source: r2-memories §4]
-- Rulings here reflect SPEC §7 up to its 2026-11-23 18:58 entry (refreshed 2026-11-23 19:08, AGREED entries only; EXPERTISE-REFERENCE.md and the domain packs were not refreshed then); read §7 after that stamp.  [Observed: refresh-20261123]
+- Rulings here reflect SPEC §7 up to its 2026-12-02 07:03 entry (refreshed 2026-12-02 09:40, AGREED entries only; EXPERTISE-REFERENCE.md and the domain packs were not refreshed then); read §7 after that stamp.  [Observed: refresh-20261202]
 
 ## 6. Pointer table: EXPERTISE-REFERENCE.md sections
 | Task touches | Section |
