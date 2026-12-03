@@ -107,7 +107,9 @@ test('an account turns on two-step verification, replaces its recovery codes, th
   await expect(page.getByTestId('mfa-lockout-required')).toHaveCount(0);
   await expectAccessible(page, 'account, security, one device');
   await page.getByTestId('mfa-lockout-new-codes').click();
-  await expect(page).toHaveURL(/\/two-factor$/);
+  // It lands on the field the new codes are asked with, not at the top of the page.
+  await expect(page).toHaveURL(/\/two-factor\?to=codes$/);
+  await expect(page.getByTestId('two-factor-regenerate-code')).toBeFocused();
   await expect(page.getByTestId('two-factor-enabled')).toBeVisible();
   await expect(page.getByTestId('mfa-lockout-said')).toBeVisible();
   // The suite talks to 127.0.0.1, an address the stack's passkeys, bound to localhost, cannot work at: the page offers
