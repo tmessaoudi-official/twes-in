@@ -87,6 +87,8 @@ export class FiscalApi {
       exemptionMention: input.exemptionMention,
       sortOrder: input.sortOrder,
       names: input.names,
+      salesAccount: input.salesAccount,
+      purchasesAccount: input.purchasesAccount,
       version,
     };
     return this.guard(async () =>
@@ -199,6 +201,8 @@ function toTax(row: TaxComponentTaxComponentRead): TaxComponentRow {
     exemptionMention: row.exemptionMention ?? null,
     sortOrder: row.sortOrder ?? 0,
     names: row.names ?? {},
+    salesAccount: row.salesAccount ?? null,
+    purchasesAccount: row.purchasesAccount ?? null,
     // Every read carries it; a 0 would be refused by the API rather than taken for a version.
     version: row.version ?? 0,
   };

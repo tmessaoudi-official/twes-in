@@ -440,6 +440,12 @@
           "at_issue": "At the credit note’s issue",
           "as_credited": "The invoice’s"
         }
+      },
+      "accounting_export": {
+        "account_codes": {
+          "off": "Without accounts",
+          "columns": "As columns"
+        }
       }
     },
     "overrides": {
@@ -605,6 +611,10 @@
     "price_list": {
       "same_kind_tie": "Two price lists of the same kind",
       "same_kind_tie_hint": "When two lists of the same kind (for the customer, for its group or for everyone) price the same product: the lower price wins, or the higher, for a company whose lists add a surcharge. The order the lists were made in never counts."
+    },
+    "accounting_export": {
+      "account_codes": "Accounts in the accounting files",
+      "account_codes_hint": "Each tax can keep the account your accountant posts it to, on sales and on purchases (the “Taxes” page). “Without accounts”: the files keep their columns, which your accountant’s import may read by position. “As columns”: the sales journal adds each tax’s sales account, the purchases journal its purchases account, the VAT summary both. No chart of accounts is imposed: a tax with no account leaves the cell empty."
     }
   }
 }

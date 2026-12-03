@@ -79,6 +79,7 @@ final readonly class ManageTaxComponents implements DeclaresAuditActions
                 $this->clock->now(),
                 $this->languageNames->checked($draft->names) ?? [],
             );
+            $component->keepAccounts($draft->salesAccount, $draft->purchasesAccount, $this->clock->now());
             $this->components->save($component);
             $this->audit->record(new AuditEntry(self::ENTITY_TYPE, $component->getId(), self::CREATED, $actorUserId, ['fields' => array_keys(self::snapshot($component))], $company->getId()));
 
@@ -117,7 +118,8 @@ final readonly class ManageTaxComponents implements DeclaresAuditActions
                 $this->clock->now(),
                 $this->languageNames->checked($changes->names),
             );
-            if ($changed) {
+            $accounts = $component->keepAccounts($changes->salesAccount, $changes->purchasesAccount, $this->clock->now());
+            if ($changed || $accounts) {
                 $this->components->save($component);
                 $this->audit->record(new AuditEntry(self::ENTITY_TYPE, $component->getId(), self::REVISED, $actorUserId, ['fields' => self::changed($before, self::snapshot($component))], $company->getId()));
             }
@@ -156,6 +158,8 @@ final readonly class ManageTaxComponents implements DeclaresAuditActions
             'is_active' => $component->isActive(),
             'exemption_mention' => $component->getExemptionMention(),
             'sort_order' => $component->getSortOrder(),
+            'sales_account' => $component->getSalesAccount(),
+            'purchases_account' => $component->getPurchasesAccount(),
         ];
     }
 

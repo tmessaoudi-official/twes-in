@@ -27,6 +27,9 @@ export interface TaxComponentRow {
   readonly exemptionMention: string | null;
   readonly sortOrder: number;
   readonly names: LanguageNames;
+  /** The accounts the accountant posts this tax to on a sale and on a purchase, as the company's chart writes them. */
+  readonly salesAccount: string | null;
+  readonly purchasesAccount: string | null;
   /** The version read, which a revision sends back (a later one saved elsewhere refuses it). */
   readonly version: number;
 }
@@ -45,6 +48,9 @@ export interface TaxComponentInput {
   readonly exemptionMention: string | null;
   readonly sortOrder: number;
   readonly names: LanguageNames;
+  /** An empty account takes it away; the API keeps one a revision does not name. */
+  readonly salesAccount: string;
+  readonly purchasesAccount: string;
 }
 
 export interface UnitRow {

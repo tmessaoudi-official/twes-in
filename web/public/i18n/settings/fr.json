@@ -440,6 +440,12 @@
           "at_issue": "À l’émission de l’avoir",
           "as_credited": "Celui de la facture"
         }
+      },
+      "accounting_export": {
+        "account_codes": {
+          "off": "Sans comptes",
+          "columns": "En colonnes"
+        }
       }
     },
     "overrides": {
@@ -605,6 +611,10 @@
     "price_list": {
       "same_kind_tie": "Deux listes de prix du même type",
       "same_kind_tie_hint": "Quand deux listes du même type (pour le client, pour son groupe ou pour tous) donnent un prix au même article : le prix le plus bas l’emporte, ou le plus haut, pour une entreprise dont les listes ajoutent un supplément. L’ordre de création des listes ne compte jamais."
+    },
+    "accounting_export": {
+      "account_codes": "Comptes dans les fichiers comptables",
+      "account_codes_hint": "Chaque taxe peut garder le compte où votre comptable la passe, à la vente et à l’achat (page « Taxes »). « Sans comptes » : les fichiers gardent leurs colonnes, que l’import de votre comptable lit peut-être par position. « En colonnes » : le journal des ventes ajoute le compte de vente de chaque taxe, le journal des achats son compte d’achat, le récapitulatif de TVA les deux. Aucun plan comptable n’est imposé : une taxe sans compte laisse la case vide."
     }
   }
 }

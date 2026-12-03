@@ -30,6 +30,8 @@ const withRate: readonly TaxFamily[] = ['vat', 'levy', 'withholding'];
 
 /** The API's longest names, in any language. */
 const TAX_NAME_MAX = 120;
+/** As the API keeps an account: the company's chart writes it, only its length is held. */
+const TAX_ACCOUNT_MAX = 20;
 const UNIT_NAME_MAX = 60;
 
 /** The field holding the name in one language documents print in. */
@@ -132,6 +134,27 @@ const commonFields: FormField[] = [
   { id: 'isDefault', label: 'fiscal.taxes.is_default', kind: 'checkbox' },
 ];
 
+/** The accounts the accountant posts the tax to, which the accounting files carry where the company asks. */
+const accountsSection: FormSection = {
+  id: 'accounts',
+  title: 'fiscal.taxes.section_accounts',
+  fields: [
+    {
+      id: 'salesAccount',
+      label: 'fiscal.taxes.sales_account',
+      kind: 'text',
+      maxLength: TAX_ACCOUNT_MAX,
+      hint: 'fiscal.taxes.accounts_hint',
+    },
+    {
+      id: 'purchasesAccount',
+      label: 'fiscal.taxes.purchases_account',
+      kind: 'text',
+      maxLength: TAX_ACCOUNT_MAX,
+    },
+  ],
+};
+
 /** Adding a tax: the family is chosen, and the value fields follow it. */
 export const TAX_CREATE_FORM: FormDescriptor = {
   id: 'tax-component-create',
@@ -171,6 +194,7 @@ export const TAX_CREATE_FORM: FormDescriptor = {
         visibleWhen: { field: 'family', oneOf: [...families] },
       })),
     },
+    accountsSection,
   ],
 };
 
@@ -206,6 +230,7 @@ export function taxReviseForm(family: TaxFamily): FormDescriptor {
                 : withRate.includes(family),
         ),
       },
+      accountsSection,
     ],
   };
 }
@@ -221,6 +246,8 @@ export function taxFormValues(row: TaxComponentRow): FormValues {
     amount: row.amount ?? '',
     threshold: row.threshold ?? '',
     entersVatBase: row.entersVatBase,
+    salesAccount: row.salesAccount ?? '',
+    purchasesAccount: row.purchasesAccount ?? '',
     ...namesValues(row.names),
   };
 }
@@ -246,6 +273,8 @@ export function taxInput(
     exemptionMention: text(values['exemptionMention']),
     sortOrder: Number(values['sortOrder'] ?? 0),
     names: namesInput(values),
+    salesAccount: text(values['salesAccount']) ?? '',
+    purchasesAccount: text(values['purchasesAccount']) ?? '',
   };
 }
 

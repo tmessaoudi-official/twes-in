@@ -141,6 +141,16 @@ final class TaxComponentResource
     #[Groups([self::READ, self::WRITE])]
     public int $sortOrder = 0;
 
+    /** The account this tax is posted to on a sale, as the company's chart writes it; a revision naming none keeps it, an empty one takes it away. */
+    #[Assert\Length(max: 20, groups: [self::WRITE])]
+    #[Groups([self::READ, self::WRITE])]
+    public ?string $salesAccount = null;
+
+    /** The account this tax is posted to on a purchase; kept and taken away as the sales account is. */
+    #[Assert\Length(max: 20, groups: [self::WRITE])]
+    #[Groups([self::READ, self::WRITE])]
+    public ?string $purchasesAccount = null;
+
     /** @return list<string> */
     public static function families(): array
     {
@@ -171,6 +181,8 @@ final class TaxComponentResource
         $resource->isActive = $component->isActive();
         $resource->exemptionMention = $component->getExemptionMention();
         $resource->sortOrder = $component->getSortOrder();
+        $resource->salesAccount = $component->getSalesAccount();
+        $resource->purchasesAccount = $component->getPurchasesAccount();
 
         return $resource;
     }

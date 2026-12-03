@@ -22,11 +22,12 @@ use App\Tenancy\Domain\Model\Company;
 /**
  * The VAT summary of a period: per tax on a rate, the base and the tax of the sales journal and of the purchases
  * journal, added up. It adds what the journals hold and says nothing of what is due, which is the accountant's to
- * declare: fixed charges, which have no base, are left to the sales journal.
+ * declare: fixed charges, which have no base, are left to the sales journal. Where the company asks
+ * (accounting_export.account_codes), each row ends with its tax's sales and purchases accounts.
  */
 final readonly class VatSummaryExport implements ExportForTheBooks
 {
-    public function __construct(private SalesDocuments $sales, private PurchaseEntries $purchases, private CurrencyScales $scales)
+    public function __construct(private SalesDocuments $sales, private PurchaseEntries $purchases, private CurrencyScales $scales, private TaxAccounts $accounts)
     {
     }
 
@@ -47,7 +48,9 @@ final readonly class VatSummaryExport implements ExportForTheBooks
 
     public function columns(Company $company): array
     {
-        return ['tax_code', 'tax_rate', 'sales_base', 'sales_tax', 'purchases_base', 'purchases_tax'];
+        $columns = ['tax_code', 'tax_rate', 'sales_base', 'sales_tax', 'purchases_base', 'purchases_tax'];
+
+        return $this->accounts->asked($company) ? [...$columns, 'sales_account', 'purchases_account'] : $columns;
     }
 
     public function rows(Company $company, ExportQuery $query): iterable
@@ -80,8 +83,10 @@ final readonly class VatSummaryExport implements ExportForTheBooks
         }
         ksort($sums);
         $scale = $this->scales->of($company->getCurrency());
+        $accounts = $this->accounts->of($company);
         foreach ($sums as [$code, $rate, $salesBase, $salesTax, $purchasesBase, $purchasesTax]) {
-            yield [$code, $rate, Decimal::format($salesBase, $scale), Decimal::format($salesTax, $scale), Decimal::format($purchasesBase, $scale), Decimal::format($purchasesTax, $scale)];
+            $figures = [$code, $rate, Decimal::format($salesBase, $scale), Decimal::format($salesTax, $scale), Decimal::format($purchasesBase, $scale), Decimal::format($purchasesTax, $scale)];
+            yield null === $accounts ? $figures : [...$figures, $accounts[$code]['sales'] ?? '', $accounts[$code]['purchases'] ?? ''];
         }
     }
 }

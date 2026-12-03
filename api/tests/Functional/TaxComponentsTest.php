@@ -218,6 +218,34 @@ final class TaxComponentsTest extends ApiTestCase
         self::assertSame(1, $this->json()['version']);
     }
 
+    /**
+     * A tax keeps the accounts the accountant posts it to, one for sales and one for purchases, as the company's chart
+     * writes them: no number is shipped and none is checked but for its length. A revision naming none keeps them, an
+     * empty one takes it away.
+     */
+    public function testATaxKeepsTheAccountsItIsPostedToOnSalesAndOnPurchases(): void
+    {
+        $this->signedIn(['fiscal.read', 'fiscal.write']);
+        $id = $this->idOf('TVA7');
+        $this->getJson($this->path());
+        $row = array_values(array_filter($this->jsonList(), static fn (array $row): bool => $id === $row['id']))[0];
+        self::assertSame([null, null], [$row['salesAccount'], $row['purchasesAccount']], 'no account is shipped');
+
+        $this->sendJson('PUT', $this->path().'/'.$id, ['version' => 1, 'name' => 'TVA 7 %', 'rate' => '7', 'isActive' => true, 'sortOrder' => 30, 'salesAccount' => ' 4366-07 ', 'purchasesAccount' => '4366.2']);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['4366-07', '4366.2', 2], [$this->json()['salesAccount'], $this->json()['purchasesAccount'], $this->json()['version']]);
+
+        $this->sendJson('PUT', $this->path().'/'.$id, ['version' => 2, 'name' => 'TVA 7 %', 'rate' => '7', 'isActive' => true, 'sortOrder' => 30]);
+        self::assertSame(['4366-07', '4366.2', 2], [$this->json()['salesAccount'], $this->json()['purchasesAccount'], $this->json()['version']], 'a revision naming no account keeps them');
+
+        $this->sendJson('PUT', $this->path().'/'.$id, ['version' => 2, 'name' => 'TVA 7 %', 'rate' => '7', 'isActive' => true, 'sortOrder' => 30, 'salesAccount' => '', 'purchasesAccount' => str_repeat('4', 21)]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['purchasesAccount'], array_column($this->arrayAt($this->json(), 'violations'), 'propertyPath'));
+
+        $this->sendJson('PUT', $this->path().'/'.$id, ['version' => 2, 'name' => 'TVA 7 %', 'rate' => '7', 'isActive' => true, 'sortOrder' => 30, 'salesAccount' => '']);
+        self::assertSame([null, '4366.2'], [$this->json()['salesAccount'], $this->json()['purchasesAccount']], 'an empty account is none');
+    }
+
     public function testARevisionSaysWhichVersionItRevises(): void
     {
         $this->signedIn(['fiscal.read', 'fiscal.write']);

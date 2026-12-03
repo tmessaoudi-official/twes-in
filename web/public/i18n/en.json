@@ -929,7 +929,11 @@
       "is_active": "Active",
       "is_active_hint": "An inactive tax stays on the documents that carry it.",
       "exemption_mention": "Exemption mention",
-      "sort_order": "Order"
+      "sort_order": "Order",
+      "section_accounts": "Accounts",
+      "sales_account": "Sales account",
+      "purchases_account": "Purchases account",
+      "accounts_hint": "The account your accountant posts this tax to, as your chart of accounts writes it. The accounting files carry it where the company asks (Defaults)."
     },
     "regimes": {
       "title": "Customer tax regimes",

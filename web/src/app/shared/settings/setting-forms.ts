@@ -201,6 +201,7 @@ const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'document.vat_rounding_point',
   'credit_note.stamp',
   'credit_note.cost',
+  'accounting_export.account_codes',
 ]);
 
 /**

@@ -117,6 +117,32 @@ final class AccountingExportTest extends ApiTestCase
         self::assertSame([['TVA19', '100.000', '19.000', '100.000', '19.000']], array_map(static fn (array $row): array => [$row['tax_code'], $row['sales_base'], $row['sales_tax'], $row['purchases_base'], $row['purchases_tax']], $rows));
     }
 
+    /**
+     * A company whose accountant posts by account (accounting_export.account_codes) gets each tax's account beside its
+     * code: the sales account in the sales journal, the purchases account in the purchases journal, both in the VAT
+     * summary; a tax given none is an empty cell. By default the files keep their columns, as the cases above pin.
+     */
+    public function testAnAccountantPostingByAccountGetsEachTaxsAccountBesideItsCode(): void
+    {
+        $this->september();
+        $this->em()->getConnection()->executeStatement("UPDATE tax_component SET sales_account = '4366', purchases_account = '4366.2' WHERE company_id = ? AND code = 'TVA19'", [$this->company->getId()->toRfc4122()]);
+        self::assertSame(['tax_code', 'tax_rate', 'sales_base', 'sales_tax', 'purchases_base', 'purchases_tax'], array_keys($this->rows('vat-summary', '2026-09-01', '2026-09-30')[0] ?? []), 'accounts kept change no file until the company asks');
+
+        $this->companyChooses($this->company, 'accounting_export.account_codes', 'columns');
+
+        $sales = $this->rows('sales-journal', '2026-09-01', '2026-09-30');
+        self::assertSame(['date', 'number', 'type', 'customer_number', 'customer', 'customer_identifiers', 'tax_code', 'tax_rate', 'base', 'tax', 'document_net', 'document_total', 'currency', 'account'], array_keys($sales[0] ?? []));
+        self::assertSame([['TVA19', '4366'], ['TVA19', '4366'], ['TVA19', '4366']], array_map(static fn (array $row): array => [$row['tax_code'], $row['account']], $sales));
+        $purchases = $this->rows('purchases-journal', '2026-09-01', '2026-09-30');
+        self::assertSame([['TVA19', '4366.2']], array_map(static fn (array $row): array => [$row['tax_code'], $row['account']], $purchases));
+        $summary = $this->rows('vat-summary', '2026-09-01', '2026-09-30');
+        self::assertSame([['TVA19', '4366', '4366.2']], array_map(static fn (array $row): array => [$row['tax_code'], $row['sales_account'], $row['purchases_account']], $summary));
+
+        $this->expense('2026-09-09', true, [['100', ['TVA7']]]);
+        $untagged = array_values(array_filter($this->rows('purchases-journal', '2026-09-01', '2026-09-30'), static fn (array $row): bool => 'TVA7' === $row['tax_code']));
+        self::assertSame([''], array_column($untagged, 'account'), 'a tax given no account is an empty cell');
+    }
+
     public function testAPeriodIsTwoDaysInOrder(): void
     {
         $refused = ['' => 'from', '?from=2026-09-01' => 'to', '?from=2026-09-30&to=2026-09-01' => 'from', '?from=2026-02-30&to=2026-03-01' => 'from', '?from=2025-01-01&to=2026-09-30' => 'to'];

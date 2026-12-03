@@ -929,7 +929,11 @@
       "is_active": "Active",
       "is_active_hint": "Une taxe inactive reste sur les documents qui la portent.",
       "exemption_mention": "Mention d’exonération",
-      "sort_order": "Ordre"
+      "sort_order": "Ordre",
+      "section_accounts": "Comptes",
+      "sales_account": "Compte de vente",
+      "purchases_account": "Compte d’achat",
+      "accounts_hint": "Le compte où votre comptable passe cette taxe, comme l’écrit votre plan comptable. Les fichiers comptables le portent si l’entreprise le demande (Valeurs par défaut)."
     },
     "regimes": {
       "title": "Régimes fiscaux des clients",

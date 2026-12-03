@@ -130,6 +130,7 @@ describe('companySettingsForm', () => {
     ['delivery_note.mixed_customers_invoicing', ['first_customer', 'invoice_each']],
     ['purchase_order.print_for_non_cost_readers', ['refused', 'without_prices']],
     ['reports.export_headers', ['keys', 'words']],
+    ['accounting_export.account_codes', ['off', 'columns']],
   ])('gives %s, standing apart from its neighbours, a whole row and its hint', (key, choices) => {
     const apart = row({
       key,

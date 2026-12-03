@@ -42,6 +42,7 @@ class TaxComponent implements CompanyOwned
     private const string PLAIN_DECIMAL = '/^-?[0-9]+(\.[0-9]+)?$/';
     private const int NAME_MAX = 120;
     private const int MENTION_MAX = 500;
+    private const int ACCOUNT_MAX = 20;
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
@@ -94,6 +95,14 @@ class TaxComponent implements CompanyOwned
 
     #[ORM\Column]
     private int $sortOrder = 0;
+
+    /** The account the accountant posts this tax to on a sale, as the company's chart writes it; none by default. */
+    #[ORM\Column(length: 20, nullable: true)]
+    private ?string $salesAccount = null;
+
+    /** The account the accountant posts this tax to on a purchase, as the company's chart writes it. */
+    #[ORM\Column(length: 20, nullable: true)]
+    private ?string $purchasesAccount = null;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
@@ -366,6 +375,48 @@ class TaxComponent implements CompanyOwned
     public function isLineDefault(): bool
     {
         return $this->isActive && $this->isDefault && TaxKind::PercentageLine === $this->kind;
+    }
+
+    /**
+     * Keeps the accounts this tax is posted to: null keeps that one as it is, an empty one takes it away. Any text the
+     * company's chart writes, trimmed, at most 20 characters: no chart is assumed, so no shape is checked.
+     *
+     * @return bool whether either changed
+     */
+    public function keepAccounts(?string $sales, ?string $purchases, \DateTimeImmutable $now): bool
+    {
+        $before = [$this->salesAccount, $this->purchasesAccount];
+        $this->salesAccount = self::account('salesAccount', $sales, $this->salesAccount);
+        $this->purchasesAccount = self::account('purchasesAccount', $purchases, $this->purchasesAccount);
+        if ($before === [$this->salesAccount, $this->purchasesAccount]) {
+            return false;
+        }
+        $this->updatedAt = $now;
+
+        return true;
+    }
+
+    public function getSalesAccount(): ?string
+    {
+        return $this->salesAccount;
+    }
+
+    public function getPurchasesAccount(): ?string
+    {
+        return $this->purchasesAccount;
+    }
+
+    private static function account(string $field, ?string $given, ?string $kept): ?string
+    {
+        if (null === $given) {
+            return $kept;
+        }
+        $given = TypedText::trimmed($given);
+        if (mb_strlen($given) > self::ACCOUNT_MAX) {
+            throw new InvalidFiscalValue($field, \sprintf('An account has at most %d characters.', self::ACCOUNT_MAX), 'invalid_text', ['max' => self::ACCOUNT_MAX]);
+        }
+
+        return '' === $given ? null : $given;
     }
 
     public function getExemptionMention(): ?string

@@ -20,6 +20,8 @@ const stamp: TaxComponentInput = {
   exemptionMention: null,
   sortOrder: 50,
   names: { en: 'Revenue stamp' },
+  salesAccount: '',
+  purchasesAccount: '4366.2',
 };
 
 const tonne: UnitInput = {
@@ -68,6 +70,8 @@ describe('FiscalApi', () => {
       exemptionMention: null,
       sortOrder: 50,
       names: { en: 'Revenue stamp' },
+      salesAccount: '',
+      purchasesAccount: '4366.2',
       version: 3,
     });
     request.flush({ ...stamp, id: 's1', kind: 'fixed_document', version: 4 });

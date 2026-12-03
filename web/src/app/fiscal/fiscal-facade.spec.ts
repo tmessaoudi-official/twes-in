@@ -25,6 +25,8 @@ const vat: TaxComponentRow = {
   exemptionMention: null,
   sortOrder: 10,
   names: {},
+  salesAccount: null,
+  purchasesAccount: null,
   version: 1,
 };
 
@@ -60,6 +62,8 @@ const input: TaxComponentInput = {
   exemptionMention: null,
   sortOrder: 35,
   names: {},
+  salesAccount: '',
+  purchasesAccount: '',
 };
 
 describe('FiscalFacade', () => {

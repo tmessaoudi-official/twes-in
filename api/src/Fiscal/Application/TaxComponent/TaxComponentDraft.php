@@ -24,6 +24,8 @@ final readonly class TaxComponentDraft
         public ?string $exemptionMention,
         public int $sortOrder,
         public array $names = [],
+        public ?string $salesAccount = null,
+        public ?string $purchasesAccount = null,
     ) {
     }
 }

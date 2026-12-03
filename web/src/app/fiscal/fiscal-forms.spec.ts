@@ -37,6 +37,8 @@ const stamp: TaxComponentRow = {
   exemptionMention: null,
   sortOrder: 50,
   names: { ar: 'معلوم الطابع الجبائي' },
+  salesAccount: null,
+  purchasesAccount: null,
   version: 1,
 };
 
@@ -113,6 +115,8 @@ describe('fiscal forms', () => {
       exemptionMention: null,
       sortOrder: 35,
       names: {},
+      salesAccount: '',
+      purchasesAccount: '',
     });
   });
 
@@ -141,6 +145,8 @@ describe('fiscal forms', () => {
       exemptionMention: stamp.exemptionMention,
       sortOrder: stamp.sortOrder,
       names: { ar: 'معلوم الطابع الجبائي' },
+      salesAccount: '',
+      purchasesAccount: '',
     });
   });
 
