@@ -13,6 +13,7 @@ use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\Repository\ProductReorderPointRepository;
 use App\Module\Inventory\Domain\Repository\StockMovementRepository;
 use App\Module\Inventory\Domain\ValueObject\StockLocationKind;
+use App\Settings\Application\ReadSetting;
 use BcMath\Number;
 
 /**
@@ -27,6 +28,7 @@ final readonly class RaiseStockAlerts
         private StockMovementRepository $movements,
         private ProductReorderPointRepository $points,
         private TellStockKeepers $tell,
+        private ReadSetting $settings,
     ) {
     }
 
@@ -85,9 +87,11 @@ final readonly class RaiseStockAlerts
     {
         $product = $movement->getProduct();
         $establishment = $movement->getLocation()->getEstablishment();
-        $point = $this->points->ofProductInEstablishment($product->getId(), $establishment->getId());
-        $reorderAt = $point?->getQuantity();
-        if (null === $point || null === $reorderAt || !is_numeric($reorderAt) || !$product->isActive()) {
+        // A point of its own there, else the company's default, which a product whose stock is not kept never falls
+        // to: an import undone or a merge still moves one whose keeping was switched off since.
+        $reorderAt = $this->points->ofProductInEstablishment($product->getId(), $establishment->getId())?->getQuantity()
+            ?? (KeepStock::keptOf($this->settings, $product) ? StockWatchSettings::defaultReorderPoint($this->settings, $movement->getCompany()) : null);
+        if (null === $reorderAt || !is_numeric($reorderAt) || !$product->isActive()) {
             return;
         }
         $after = new Number($this->movements->sellableInEstablishment($product->getId(), $establishment->getId()));
@@ -100,7 +104,7 @@ final readonly class RaiseStockAlerts
                 'product' => $product->getDetails()->name,
                 'establishment' => $establishment->getName(),
                 'on_hand' => $after->value,
-                'point' => $point->getQuantity(),
+                'point' => $reorderAt,
                 'unit' => $product->getUnit()->getName(),
             ]);
         }

@@ -151,20 +151,41 @@ final readonly class StockWatch implements DeclaresWatch
         ];
     }
 
-    /** @return array{string, array<string, mixed>, string, \Closure(array<string, mixed>): WatchItem} */
+    /**
+     * A product's own point in an establishment, else, where the company gives one, its default point: only for goods
+     * whose stock is kept, and only in an establishment where the product was ever stocked, so the default never lists
+     * every product of the catalogue in every establishment at zero.
+     *
+     * @return array{string, array<string, mixed>, string, \Closure(array<string, mixed>): WatchItem}
+     */
     private function atReorderPoint(Company $company): array
     {
+        $default = StockWatchSettings::defaultReorderPoint($this->settings, $company);
+        $points = 'SELECT rp.product_id, rp.establishment_id, rp.quantity FROM product_reorder_point rp WHERE rp.company_id = :company';
+        $params = ['company' => $company->getId()->toRfc4122(), 'quarantine' => StockLocationKind::Quarantine->value];
+        if (null !== $default) {
+            $points .= ' UNION ALL
+              SELECT DISTINCT dm.product_id, dl.establishment_id, CAST(:default_point AS numeric(14, 3))
+                FROM stock_movement dm
+                JOIN stock_location dl ON dl.id = dm.location_id
+                JOIN product dp ON dp.id = dm.product_id
+               WHERE dm.company_id = :company AND dl.kind <> :quarantine
+                 AND '.StockKept::sql('dp.kind', 'dp.company_id', 'dp.category_id', 'dp.id', ':company_keeps').'
+                 AND NOT EXISTS (SELECT 1 FROM product_reorder_point own WHERE own.product_id = dm.product_id AND own.establishment_id = dl.establishment_id)';
+            $params += ['default_point' => $default, 'company_keeps' => StockKept::byCompany($this->settings, $company) ? 'true' : 'false'];
+        }
+
         return [
             'SELECT p.id, p.name, p.reference, e.name AS establishment, COALESCE(SUM(m.quantity), 0)::numeric(14, 3) AS on_hand, rp.quantity AS point, rp.establishment_id, '.self::UNIT.'
-               FROM product_reorder_point rp
+               FROM ('.$points.') rp
                JOIN product p ON p.id = rp.product_id
                JOIN establishment e ON e.id = rp.establishment_id
                LEFT JOIN stock_location l ON l.establishment_id = rp.establishment_id AND l.kind <> :quarantine
                LEFT JOIN stock_movement m ON m.location_id = l.id AND m.product_id = rp.product_id
-              WHERE rp.company_id = :company AND p.is_active
+              WHERE p.is_active
               GROUP BY p.id, p.name, p.reference, e.name, rp.quantity, rp.establishment_id
              HAVING COALESCE(SUM(m.quantity), 0) <= rp.quantity',
-            ['company' => $company->getId()->toRfc4122(), 'quarantine' => StockLocationKind::Quarantine->value],
+            $params,
             'p.reference, e.name, p.id, rp.establishment_id',
             static fn (array $row): WatchItem => new WatchItem(self::REORDER_POINT, self::text($row['id']), [
                 'product' => self::text($row['name']),

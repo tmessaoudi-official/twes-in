@@ -97,6 +97,33 @@ final class StockAlertsTest extends ApiTestCase
         self::assertCount(4, $this->told('stock.low'), 'back above and under again is a new fall');
     }
 
+    /** With no point of its own, a product falls to the company's default one where the company sets one, never otherwise. */
+    public function testStockWithNoPointOfItsOwnFallsToTheCompanysDefaultPointOnlyOnceTheCompanySetsOne(): void
+    {
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $this->em()->persist(new Setting(SettingAddress::company($company), 'stock.default_reorder_point', '4', self::heldNow()));
+        $this->em()->flush();
+        $site = $this->site();
+        $this->movement('receive', $site, '10');
+        $this->movement('count', $site, '4');
+        self::assertSame([], $this->told('stock.low'), 'no point, a default quantity not switched on: nothing is told');
+
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $this->em()->persist(new Setting(SettingAddress::company($company), 'stock.default_reorder_point_applies', true, self::heldNow()));
+        $this->em()->flush();
+        $this->movement('receive', $site, '10');
+        $this->movement('count', $site, '4');
+        $told = $this->told('stock.low');
+        self::assertEqualsCanonicalizing([$this->keeperId, $this->bossId], $this->recipients($told), 'falling to the company\'s point tells every keeper');
+        $raw = $told[0]['payload'];
+        self::assertIsString($raw);
+        $payload = json_decode($raw, true);
+        self::assertIsArray($payload);
+        self::assertSame(['4.000', '4.000'], [$payload['on_hand'] ?? null, $payload['point'] ?? null], 'the point told is the company\'s');
+    }
+
     /** A point set at or above what is on hand puts the product on « À surveiller » at once, which is said to whoever set it. */
     public function testAPointSetAtOrAboveTheStockSaysTheProductIsNowWatched(): void
     {

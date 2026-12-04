@@ -26,6 +26,7 @@ use App\ModuleRegistry\Domain\Model\ModuleState;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
@@ -174,6 +175,43 @@ final class WatchTest extends ApiTestCase
         self::assertSame([
             ['stock.running_out', $this->products['GANT'], ['product' => 'Gants', 'reference' => 'GANT', 'onHand' => '1.000', 'unit' => 'Unité', 'days' => 3]],
         ], $this->rows('stock.running_out'));
+    }
+
+    /**
+     * A company may give every product a reorder point of its own in each establishment where it keeps stock of it and
+     * none was set: off by default, so a product with no point raises nothing, as before. Once on, VIS, 4 on hand and
+     * no point, is at the company's 5; GANT, 20, is above it; COLLE keeps its own point of 2, which wins; SCIE was never
+     * stocked here and the second establishment never held anything, so neither is watched; LIME's stock is no longer
+     * kept, so it is never counted.
+     */
+    public function testACompanysDefaultReorderPointWatchesTheProductsWithNoPointWhereTheirStockIsKept(): void
+    {
+        $this->signedIn(['company.read', 'product.read', 'product.write', 'stock.read', 'stock.write']);
+        $piece = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany('C62', $this->company->getId());
+        self::assertNotNull($piece);
+        $lime = Product::create($this->managed(), 'LIME', new ProductDetails('Lime', null, ProductKind::Goods, '8'), $piece, null, [], self::heldNow());
+        $this->em()->persist($lime);
+        $this->em()->persist(Establishment::create($this->managed(), 'SFAX', 'Sfax', false, self::heldNow()));
+        $this->em()->flush();
+        $this->products['LIME'] = $lime->getId()->toRfc4122();
+        $this->receive('VIS', '4');
+        $this->receive('GANT', '20');
+        $this->receive('COLLE', '3');
+        $this->receive('LIME', '1');
+        $this->sendJson('PUT', $this->company().'/products/'.$this->products['COLLE'].'/reorder-points/'.$this->establishmentId, ['quantity' => '2', 'version' => $this->storedVersion('product', $this->products['COLLE'])]);
+        self::assertResponseIsSuccessful();
+        $this->em()->persist(new Setting(SettingAddress::product($this->managed(), $lime->getId()), 'article.stock_tracking', false, self::heldNow()));
+        $this->em()->persist(new Setting(SettingAddress::company($this->managed()), 'stock.default_reorder_point', '5', self::heldNow()));
+        $this->em()->flush();
+
+        self::assertSame([], $this->rows('stock.reorder_point'), 'a quantity given but the default not switched on: a product with no point is not watched');
+
+        $this->em()->persist(new Setting(SettingAddress::company($this->managed()), 'stock.default_reorder_point_applies', true, self::heldNow()));
+        $this->em()->flush();
+
+        self::assertSame([
+            ['stock.reorder_point', $this->products['VIS'], ['product' => 'Vis 6x40', 'reference' => 'VIS', 'establishment' => 'Quincaillerie', 'onHand' => '4.000', 'point' => '5.000', 'unit' => 'Unité']],
+        ], $this->rows('stock.reorder_point'));
     }
 
     public function testAProductBelowZeroAtAPlaceIsWatchedWithOrWithoutAReorderPointUntilItIsCounted(): void

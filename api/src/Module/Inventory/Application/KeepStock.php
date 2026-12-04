@@ -87,12 +87,18 @@ final readonly class KeepStock
      */
     public function tracked(Product $product): bool
     {
+        return self::keptOf($this->settings, $product);
+    }
+
+    /** {@see tracked()} for a reader that cannot hold the stock itself, the alerts it raises. */
+    public static function keptOf(ReadSetting $settings, Product $product): bool
+    {
         if (ProductKind::Goods !== $product->getDetails()->kind) {
             return false;
         }
         $context = new SettingContext($product->getCompany(), productCategoryId: $product->getCategory()?->getId(), productId: $product->getId());
 
-        return true === $this->settings->value($context, 'article.stock_tracking');
+        return true === $settings->value($context, 'article.stock_tracking');
     }
 
     /**
