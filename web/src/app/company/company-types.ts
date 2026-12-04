@@ -109,12 +109,18 @@ export interface CompanyProfile extends CompanyProfileChanges {
 
 /**
  * A contact field a record keeps from before today's rules, which they would refuse; or its phone kept outside the ranges
- * its country hands out because the platform keeps such numbers, which they do not refuse but nothing else would say.
+ * its country hands out because the platform keeps such numbers, which they do not refuse but nothing else would say; or,
+ * on the company's profile alone, a registration number kept with a letter its preset only marks.
  */
-export type KeptContact = 'email' | 'phone' | 'phone_outside_ranges';
+export type KeptContact = 'email' | 'phone' | 'phone_outside_ranges' | 'identifiers';
 
 /** The contact fields the screens say « À vérifier », in the order they show them. */
-export const KEPT_CONTACTS: readonly KeptContact[] = ['email', 'phone', 'phone_outside_ranges'];
+export const KEPT_CONTACTS: readonly KeptContact[] = [
+  'email',
+  'phone',
+  'phone_outside_ranges',
+  'identifiers',
+];
 
 export type CompanyError =
   | 'unknown_user'

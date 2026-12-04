@@ -11,9 +11,9 @@ namespace App\Tenancy\Infrastructure\ApiPlatform\Output;
 
 use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Fiscal\Application\Preset\IdentifierRules;
-use App\Shared\Application\StoredContacts;
 use App\Shared\Infrastructure\Intl\GroupedPhones;
 use App\Tenancy\Application\Company\CompanyLogo;
+use App\Tenancy\Application\Company\ProfileToCheck;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\Resource\CompanyProfileResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
@@ -27,7 +27,7 @@ final readonly class CompanyProfileRepresentation
         private FiscalPresets $presets,
         private TranslatorInterface $translator,
         private CompanyLogo $logo,
-        private StoredContacts $contacts,
+        private ProfileToCheck $toCheck,
     ) {
     }
 
@@ -59,7 +59,7 @@ final readonly class CompanyProfileRepresentation
         $resource->latePenaltyText = $profile->latePenaltyText;
         $resource->vatOnDebits = $profile->vatOnDebits;
         $resource->offersVatOnDebits = $preset->invoiceFields->offersVatOnDebits();
-        $resource->contactsToCheck = $this->contacts->toCheck($profile->email, $profile->phone, $company->getCountryCode());
+        $resource->contactsToCheck = $this->toCheck->of($company);
         foreach ($preset->identifiers as $identifier) {
             $resource->identifierFields[] = new CompanyIdentifierField(
                 $identifier->key,

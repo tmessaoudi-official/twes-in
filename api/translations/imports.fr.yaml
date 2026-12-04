@@ -29,6 +29,11 @@ column:
 doubt:
     phone: 'Téléphone « %value% » : la longueur est juste, mais ce numéro n’est pas parmi ceux attribués dans son pays. À vérifier.'
     contact_phone: 'Téléphone du contact %name% « %value% » : la longueur est juste, mais ce numéro n’est pas parmi ceux attribués dans son pays. À vérifier.'
+    identifier: '%label% « %value% » : %parts% n’est pas parmi les valeurs connues ; le numéro est gardé tel quel. À vérifier.'
+    part:
+        key: 'la lettre clé'
+        vat_code: 'le code TVA'
+        category: 'le code catégorie'
 # The « À vérifier » line the night leaves on a record keeping an e-mail or a phone today's rule refuses (row 208).
 kept:
     line: '%label% « %value% » ne suit plus la règle : %why%. À corriger.'

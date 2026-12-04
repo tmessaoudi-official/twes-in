@@ -273,6 +273,7 @@
       "decimals_rounded": "{{written}} rounded to {{kept}}.",
       "set_aside": "“{{value}}” set aside: {{why}} The record is marked “To check” with what the file held.",
       "phone_kept_to_check": "“{{value}}” kept as it is: this number is not among those its country hands out. The record is marked “To check”: check it.",
+      "identifier_kept_to_check": "“{{value}}” kept as it is: one of its letters is not among the known values. The record is marked “To check”: check it.",
       "date_kept_unknown": "Date “{{date}}” cannot be: the line is kept as “date unknown”.",
       "zero_line_skipped": "Quantity 0: line skipped, as asked.",
       "vendor_dropped": "Vendor “{{number}}” dropped{codes, plural, =0 {, with no code} one {, with its code} other {, with its {{codes}} codes}}."

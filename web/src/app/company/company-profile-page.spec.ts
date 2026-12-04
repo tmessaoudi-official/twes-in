@@ -187,6 +187,16 @@ describe('CompanyProfilePage', () => {
     ]);
   });
 
+  it('says « À vérifier » for a registration number kept with a letter its preset only marks', async () => {
+    profileSignal.set({ ...profile, contactsToCheck: ['identifiers'] });
+    await open();
+
+    const reasons = [...(q('profile-check-reasons')?.querySelectorAll('[data-reason]') ?? [])];
+    expect(reasons.map((reason) => reason.textContent?.trim())).toEqual([
+      'check.reasons.kept_identifiers',
+    ]);
+  });
+
   // docs/SPEC.md § 7, 2026-09-26 22:24: each company uploads its logo in Paramètres › Entreprise.
   it('says there is no logo yet, and offers to choose a picture', async () => {
     await open();

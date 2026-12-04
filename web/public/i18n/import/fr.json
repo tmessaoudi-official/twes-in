@@ -273,6 +273,7 @@
       "decimals_rounded": "{{written}} arrondi à {{kept}}.",
       "set_aside": "« {{value}} » mis de côté : {{why}} La fiche est marquée « À vérifier » avec ce que le fichier tenait.",
       "phone_kept_to_check": "« {{value}} » gardé tel quel : ce numéro n’est pas parmi ceux que son pays attribue. La fiche est marquée « À vérifier » : vérifiez-le.",
+      "identifier_kept_to_check": "« {{value}} » gardé tel quel : une de ses lettres n’est pas parmi les valeurs connues. La fiche est marquée « À vérifier » : vérifiez-le.",
       "date_kept_unknown": "Date « {{date}} » impossible : la ligne est gardée en « date inconnue ».",
       "zero_line_skipped": "Quantité 0 : ligne ignorée, comme demandé.",
       "vendor_dropped": "Fournisseur « {{number}} » retiré{codes, plural, =0 {, sans code} one {, avec son code} other {, avec ses {{codes}} codes}}."

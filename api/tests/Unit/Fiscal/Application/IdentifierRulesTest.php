@@ -13,12 +13,14 @@ use App\Fiscal\Application\Preset\IdentifierRefusal;
 use App\Fiscal\Application\Preset\IdentifierRules;
 use App\Fiscal\Infrastructure\Preset\YamlFiscalPresets;
 use App\Shared\Domain\Service\RegistrationNumbers;
+use App\Tests\Support\MarkingFiscalPresets;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /** The shipped presets' identifier rules, for the two holders a preset can require something of. */
 final class IdentifierRulesTest extends TestCase
 {
+    private const string MATRICULE = '1234567A/B/M/000';
     private const string SHIPPED = __DIR__.'/../../../../config/fiscal';
 
     public function testAFrenchCompanyCarriesItsSirenAndSiretWithTheirCheckDigits(): void
@@ -134,6 +136,37 @@ final class IdentifierRulesTest extends TestCase
 
         self::assertSame(['matricule_fiscal' => strtoupper($written)], $values, 'a matricule that cannot be read is kept as written');
         self::assertSame(['identifiers.matricule_fiscal', $reason, ['identifier' => 'matricule_fiscal', 'example' => '1234567A/B/M/000', ...$params]], [$refusal?->field, $refusal?->reason, $refusal?->params]);
+    }
+
+    /**
+     * A letter part the preset answers « mark » for (docs/SPEC.md § 7, 2026-11-18 11:25, B75) keeps a letter outside its
+     * set: the number is stored its one way and said doubted, part by part, rather than refused. Every other fault still
+     * refuses: a digit where the letter goes, a part that keeps refusing, and the digit parts, which a preset cannot mark.
+     */
+    public function testAPartThePresetMarksKeepsALetterOutsideItsSetAndSaysItDoubted(): void
+    {
+        $tn = MarkingFiscalPresets::of(['vat_code'])->get('TN');
+
+        $kept = IdentifierRules::normalised($tn, RegistrationNumbers::kept(['matricule_fiscal' => '1234567 a f m 000']), IdentifierRules::COMPANY);
+        self::assertSame(['matricule_fiscal' => '1234567A/F/M/000'], $kept, 'stored its one way');
+        self::assertNull(IdentifierRules::refusal($tn, $kept, IdentifierRules::COMPANY));
+        self::assertSame(['matricule_fiscal' => ['vat_code']], IdentifierRules::doubts($tn, $kept, IdentifierRules::COMPANY));
+
+        self::assertSame([], IdentifierRules::doubts($tn, ['matricule_fiscal' => self::MATRICULE], IdentifierRules::COMPANY), 'a letter of the set raises no doubt');
+        foreach (['1234567A/7/M/000' => 'vat_code', '1234567A/F/X/000' => 'category', '1234567I/F/M/000' => 'key', '123456A/F/M/000' => 'number'] as $written => $part) {
+            $refusal = IdentifierRules::refusal($tn, ['matricule_fiscal' => $written], IdentifierRules::COMPANY);
+            self::assertSame(['identifier_part', $part], [$refusal?->reason, $refusal?->params['part'] ?? null], $written);
+            self::assertSame([], IdentifierRules::doubts($tn, ['matricule_fiscal' => $written], IdentifierRules::COMPANY), "$written is refused, not doubted");
+        }
+        self::assertSame('identifier_part_rule', IdentifierRules::refusal($tn, ['matricule_fiscal' => '1234567A/F/M/001'], IdentifierRules::COMPANY)?->reason, 'the rules between parts still hold');
+    }
+
+    public function testTheShippedPresetsMarkNothing(): void
+    {
+        $tn = (new YamlFiscalPresets(self::SHIPPED, \App\Tests\Support\ShippedLanguages::catalogue()))->get('TN');
+
+        self::assertSame('identifier_part', IdentifierRules::refusal($tn, ['matricule_fiscal' => '1234567A/F/M/000'], IdentifierRules::COMPANY)?->reason);
+        self::assertSame([], IdentifierRules::doubts($tn, ['matricule_fiscal' => '1234567A/F/M/000'], IdentifierRules::COMPANY));
     }
 
     public function testASecondaryEstablishmentMarkedEIsRead(): void

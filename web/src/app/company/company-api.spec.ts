@@ -82,10 +82,14 @@ describe('CompanyApi, the profile', () => {
       vatRegime: 'standard',
       identifierFields: [],
       vatRegimes: [],
-      contactsToCheck: ['email', 'phone_outside_ranges', 'fax'],
+      contactsToCheck: ['identifiers', 'email', 'phone_outside_ranges', 'fax'],
     });
 
-    expect((await reading).contactsToCheck).toEqual(['email', 'phone_outside_ranges']);
+    expect((await reading).contactsToCheck).toEqual([
+      'email',
+      'phone_outside_ranges',
+      'identifiers',
+    ]);
   });
 
   it('names a value the preset refused as invalid, not as a member error', async () => {

@@ -164,9 +164,10 @@ final class CompanyProfileResource
 
     /**
      * The contact fields today's rules refuse, kept from before a rule, and `phone_outside_ranges` for a phone the platform
-     * keeps outside its country's ranges: « À vérifier » on the profile until changed.
+     * keeps outside its country's ranges, and `identifiers` for a registration number kept with a letter its preset only
+     * marks: « À vérifier » on the profile until changed.
      *
-     * @var list<'email'|'phone'|'phone_outside_ranges'>
+     * @var list<'email'|'phone'|'phone_outside_ranges'|'identifiers'>
      */
     #[ApiProperty(writable: false, required: true)]
     #[Groups([self::READ])]

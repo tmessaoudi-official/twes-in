@@ -14,6 +14,7 @@ use App\CustomFields\Domain\Model\CustomFieldDefinition;
 use App\CustomFields\Domain\ValueObject\CustomFieldEntity;
 use App\CustomFields\Domain\ValueObject\CustomFieldType;
 use App\Fiscal\Application\Company\ProvisionCompany;
+use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\ImportExport\Application\ImportSettings;
@@ -31,6 +32,7 @@ use App\Shared\Application\Spreadsheet\SpreadsheetFormat;
 use App\Shared\Domain\ValueObject\CheckMark;
 use App\Shared\Infrastructure\Spreadsheet\OpenSpoutWriter;
 use App\Tenancy\Domain\Model\Company;
+use App\Tests\Support\MarkingFiscalPresets;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
@@ -343,6 +345,44 @@ final class CustomerImportTest extends ApiTestCase
         self::assertSame('+21611111112', $this->customer('CLI-0044')->getProfile()->phone);
         self::assertTrue($this->customer('CLI-0044')->getCheckMark()->marked, 'a number outside the plan is « À vérifier »');
         $this->import("number,name,phone\nCLI-0044,Atelier Gardé,+216 11 111 112\n", mode: 'upsert');
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->json()['notes'], 'the number the customer already holds is not said again');
+    }
+
+    /**
+     * Where the preset answers « mark » for a matricule's letter part (docs/SPEC.md § 7, 2026-11-18 11:25, B75), a file's
+     * number with a letter outside the part's set is kept as the form keeps it, the customer marked « À vérifier » with
+     * the part named, and the report says so on its cell; the same number sent again is not said again. Under the shipped
+     * preset, which refuses it, the cell is set aside as before.
+     */
+    public function testAMatriculeKeptWithALetterThePresetOnlyMarksIsSaidOnItsCell(): void
+    {
+        $this->signedIn(['customer.read', 'customer.write']);
+        $this->import("number,name,kind,matricule_fiscal\nCLI-0050,Atelier Refusé,company,1234567A/F/M/000\n");
+        self::assertResponseIsSuccessful();
+        self::assertSame([
+            ['line' => 2, 'column' => 'matricule_fiscal', 'code' => 'set_aside', 'params' => ['value' => '1234567A/F/M/000', 'reason' => 'identifier_part', 'identifier' => 'matricule_fiscal', 'example' => '1234567A/B/M/000', 'part' => 'vat_code']],
+            ['line' => 2, 'column' => 'matricule_fiscal', 'code' => 'identifier_missing', 'params' => ['identifier' => 'matricule_fiscal']],
+        ], $this->json()['notes'], 'the shipped preset refuses the letter, on its cell, and the company is left without its number');
+
+        // A fresh kernel, kept across the requests, whose presets mark the VAT code's letter.
+        $this->client->getKernel()->shutdown();
+        $this->client->getKernel()->boot();
+        $this->client->disableReboot();
+        static::getContainer()->set(FiscalPresets::class, MarkingFiscalPresets::of(['vat_code']));
+
+        $this->import("number,name,kind,matricule_fiscal\nCLI-0051,Atelier Marqué,company,1234567 a f m 000\n");
+        self::assertResponseIsSuccessful();
+        self::assertSame([
+            ['line' => 2, 'column' => 'matricule_fiscal', 'code' => 'identifier_kept_to_check', 'params' => ['value' => '1234567 a f m 000']],
+        ], $this->json()['notes']);
+        $kept = $this->customer('CLI-0051');
+        self::assertSame(['matricule_fiscal' => '1234567A/F/M/000'], $kept->getProfile()->identifiers);
+        self::assertTrue($kept->getCheckMark()->marked);
+        self::assertStringContainsString('1234567A/F/M/000', (string) $kept->getCheckMark()->note, 'the note names the number as stored');
+        self::assertStringNotContainsString('doubt.', (string) $kept->getCheckMark()->note, 'in words, never a key');
+
+        $this->import("number,name,kind,matricule_fiscal\nCLI-0051,Atelier Marqué,company,1234567A/F/M/000\n", mode: 'upsert');
         self::assertResponseIsSuccessful();
         self::assertSame([], $this->json()['notes'], 'the number the customer already holds is not said again');
     }

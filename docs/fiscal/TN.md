@@ -178,7 +178,7 @@ under `settings`, and a company may turn it off. Status: custom, unsourced as la
 | Rule | Preset | Source | Status |
 |---|---|---|---|
 | Seven digits, a check letter, the VAT code, the category code and a three-digit establishment number: `1234567A/B/M/000` (13 characters, the ministry's cahier des charges « Déclaration d'employeur », 2006, p. 43-44) | identifier `matricule_fiscal` read by `parts` (`number`, `key`, `vat_code`, `category`, `establishment`), stored as `written` `{number}{key}/{vat_code}/{category}/{establishment}`; required for the company and business customers | the layout: the cahier; the rest: secondary sources only [8] | unvalidated |
-| The check letter is never I, O or U; the VAT code is one of A, B, D, N, P; the category one of C, M, N, P, or E for a secondary establishment | the parts' patterns `[A-HJ-NP-TV-Z]`, `[ABDNP]`, `[CEMNP]`; a value outside them is refused, its part named | secondary sources only, which disagree (F as a VAT code); refused as ruled 2026-10-20 22:38 (SPEC § 7), the identifiers pack would only mark it | unvalidated |
+| The check letter is never I, O or U; the VAT code is one of A, B, D, N, P; the category one of C, M, N, P, or E for a secondary establishment | the parts' patterns `[A-HJ-NP-TV-Z]`, `[ABDNP]`, `[CEMNP]`; a value outside them is refused, its part named, as each letter part's `on_mismatch: refuse` (the default) says; `on_mismatch: mark` keeps it instead and marks the holder « À vérifier » (below) | secondary sources only, which disagree (F as a VAT code); refused as ruled 2026-10-20 22:38, the switch per letter part ruled 2026-11-18 11:25 with no F and `refuse` everywhere (SPEC § 7, B75, C113) | unvalidated |
 | An establishment other than the seat (`000`) is category E | `part_rules` `secondary_establishment` | secondary sources only [8] | unvalidated |
 | The establishment number is the establishment's code | `establishment.code_pattern` `^[0-9]{3}$`; a company's first establishment starts as `000`, which the company corrects if its matricule says otherwise | same | unvalidated |
 | The check letter has an algorithm | **not implemented** (no primary source) | none | unvalidated |
@@ -188,7 +188,23 @@ with a hint (`hint_key`) that it starts with its seven digits. Every holder's ma
 without spaces or invisible characters and in capitals, and read whatever separates its parts: « 1234567 a / b / m / 000 »,
 `1234567aam000` and `1234567/A/B/M/000` are all stored as `1234567A/B/M/000`. One that cannot be read names its first part
 that does not fit (`identifier_part`), the rule it breaks (`identifier_part_rule`), or says it is written back to front
-(`identifier_reversed`, `000/M/B/A1234567`), each with the example; the letters are never guessed. A customer file may bring a business customer without its matricule: the customer is created with a
+(`identifier_reversed`, `000/M/B/A1234567`), each with the example; the letters are never guessed.
+
+**What a letter outside its set does, per part (`on_mismatch`).** Each part of a single capital letter (`key`,
+`vat_code`, `category`) may say in the preset what happens to a letter its pattern does not list, so a letter the
+secondary sources disagree on (F as a VAT code) can be let in once a source or the accountant says so, without a code
+change and without loosening the others:
+
+| Value | What it does | Where it is used today |
+|---|---|---|
+| `refuse` (the default, written or not) | the number is refused, its part named (`identifier_part`), on a form, through the API and in a file, where the import sets the cell aside and marks the record « À vérifier » with what the file held | every part of `TN.yaml` |
+| `mark` | the number is kept as stored, any capital letter accepted in that part; the customer or vendor is marked « À vérifier » with a line naming the number and the part to check, written only when the number changes (taking the mark off sticks while the same number is sent back); an import says it on the cell (`identifier_kept_to_check`); the company's own profile, which carries no mark, says it in its « À vérifier » line and in « À surveiller » (`identifiers`) until the number changes | no part |
+
+The digit parts (`number`, `establishment`) always refuse: the preset refuses `mark` on any part whose pattern is not
+one capital letter, as it refuses any other value. A rule between parts (`part_rules`, category E for an establishment
+other than `000`) and a number written back to front stay refused whatever the letter parts say. A marked number still
+reaches the TEJ declaration, whose schema checks the matricule's shape, not its letters (`TejMatricule`); a
+category letter it does not know names no kind of person there, as N and E already do, and is never guessed. A customer file may bring a business customer without its matricule: the customer is created with a
 note in the preview, and the matricule is still required on the invoice.
 
 ## 9. Customer tax regimes

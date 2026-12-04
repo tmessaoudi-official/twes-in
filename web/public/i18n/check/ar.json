@@ -14,7 +14,8 @@
       "identifier_missing": "رقم التعريف ناقص",
       "kept_email": "بريد إلكتروني ترفضه قواعد اليوم",
       "kept_phone": "هاتف ترفضه قواعد اليوم",
-      "kept_phone_outside_ranges": "هاتف لا يمنحه بلده، احتفظت به المنصة"
+      "kept_phone_outside_ranges": "هاتف لا يمنحه بلده، احتفظت به المنصة",
+      "kept_identifiers": "رقم تعريف محفوظ بحرف خارج القيم المعروفة"
     },
     "marked": "عليه علامة يدوية",
     "filter": {

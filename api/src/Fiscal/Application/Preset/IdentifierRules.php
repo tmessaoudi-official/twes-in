@@ -62,6 +62,33 @@ final class IdentifierRules
     }
 
     /**
+     * The numbers kept with a letter outside its part's set, which the preset answers « mark » for, by identifier key:
+     * the parts a person should check. Another state's number is that state's, never doubted against this preset's
+     * parts; a number `refusal()` refuses is not doubted either.
+     *
+     * @param array<string, string> $values registration numbers by identifier key, in their stored form
+     * @param string                $holder one of the holder constants, or ''
+     *
+     * @return array<string, list<string>> each doubted number's parts, in the preset's order
+     */
+    public static function doubts(FiscalPreset $preset, array $values, string $holder): array
+    {
+        $doubts = [];
+        foreach ($preset->identifiers as $identifier) {
+            $value = $values[$identifier->key] ?? null;
+            if (null === $value || null === $identifier->parts || null !== $identifier->foreignPatternOf($value, $holder)) {
+                continue;
+            }
+            $parts = $identifier->parts->doubted($value);
+            if ([] !== $parts) {
+                $doubts[$identifier->key] = $parts;
+            }
+        }
+
+        return $doubts;
+    }
+
+    /**
      * The first rule the values break; null when they break none.
      *
      * @param array<string, string> $values  registration numbers by identifier key, blank ones already left out

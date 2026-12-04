@@ -38,7 +38,7 @@ final readonly class IdentifierParts
     {
         $patterns = [];
         foreach ($this->parts as $part) {
-            $patterns[$part->name] = '(?:'.$part->pattern.')';
+            $patterns[$part->name] = '(?:'.$part->readPattern().')';
         }
         $pieces = preg_split('/(\{[a-z_]+\})/', $this->written, -1, \PREG_SPLIT_DELIM_CAPTURE | \PREG_SPLIT_NO_EMPTY) ?: [];
 
@@ -67,6 +67,22 @@ final readonly class IdentifierParts
         }
 
         return IdentifierPartFault::part($read);
+    }
+
+    /**
+     * The parts read in a letter outside their set, which the preset keeps rather than refuses: the « À vérifier » of a
+     * number otherwise read. Empty for a number that cannot be read, which `fault()` says why instead.
+     *
+     * @return list<string> the parts' names, in the parts' order
+     */
+    public function doubted(string $value): array
+    {
+        $values = $this->values($value);
+        if (null === $values || null !== $this->ruleBroken($values)) {
+            return [];
+        }
+
+        return array_values(array_map(static fn (IdentifierPart $part): string => $part->name, array_filter($this->parts, static fn (IdentifierPart $part): bool => !$part->fits($values[$part->name] ?? ''))));
     }
 
     /** @return array<string, string>|null each part's value; null when a part does not fit */
@@ -126,7 +142,7 @@ final readonly class IdentifierParts
         $last = '';
         foreach ($parts as $part) {
             $last = $part->name;
-            if (1 !== preg_match('#\G(?:'.$part->pattern.')#u', $text, $match, 0, $at)) {
+            if (1 !== preg_match('#\G(?:'.$part->readPattern().')#u', $text, $match, 0, $at)) {
                 return $part->name;
             }
             $values[$part->name] = $match[0];

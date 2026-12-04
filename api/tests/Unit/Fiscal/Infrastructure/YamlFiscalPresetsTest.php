@@ -276,6 +276,12 @@ final class YamlFiscalPresetsTest extends TestCase
         yield 'a débits mention outside the fiscal domain' => ['invoice_fields', ['vat_on_debits' => ['mention_key' => 'mention.debits']], 'mention_key'];
         yield 'a débits mention scope that does not exist' => ['invoice_fields', ['vat_on_debits' => ['mention_key' => 'fiscal.mention.fr.vat_on_debits', 'mention_scope' => 'goods_only']], 'mention_scope'];
         yield 'an invoice field the product does not know' => ['invoice_fields', ['delivery_address' => true], 'delivery_address'];
+        yield 'an answer to a part not fitting that does not exist' => ['identifiers.0.parts.2.on_mismatch', 'ignore', 'on_mismatch'];
+        yield 'digits kept when they do not fit' => ['identifiers.0.parts.0.on_mismatch', 'mark', 'on_mismatch'];
+        yield 'an establishment kept when it does not fit' => ['identifiers.0.parts.4.on_mismatch', 'mark', 'on_mismatch'];
+        yield 'a letter part that also lets a digit through, kept when it does not fit' => ['identifiers.0.parts.2', ['name' => 'vat_code', 'pattern' => '[ABDNP0-9]', 'on_mismatch' => 'mark'], 'on_mismatch'];
+        yield 'a letter part that also lets two letters through, kept when it does not fit' => ['identifiers.0.parts.2', ['name' => 'vat_code', 'pattern' => '[ABDNP]{1,2}', 'on_mismatch' => 'mark'], 'on_mismatch'];
+        yield 'a letter part that also lets a small letter through, kept when it does not fit' => ['identifiers.0.parts.2', ['name' => 'vat_code', 'pattern' => '[ABDNPabdnp]', 'on_mismatch' => 'mark'], 'on_mismatch'];
         yield 'an unknown key' => ['vat_rates', ['19'], 'vat_rates'];
     }
 

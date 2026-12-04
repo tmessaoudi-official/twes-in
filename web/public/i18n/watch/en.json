@@ -95,7 +95,7 @@
       "company": {
         "contacts_to_check": {
           "title": "Contact details to check",
-          "hint": "The company profile or establishments keep an address or a phone today’s rules refuse, or a phone its country does not hand out. Correct them on their page."
+          "hint": "The company profile or establishments keep an address or a phone today’s rules refuse, a phone its country does not hand out, or a registration number with a letter outside the known values. Correct them on their page."
         }
       }
     },

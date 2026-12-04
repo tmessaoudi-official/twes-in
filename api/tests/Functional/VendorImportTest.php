@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Fiscal\Application\Company\ProvisionCompany;
+use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Module\Expenses\Domain\Model\ExpenseCategory;
 use App\Module\Vendors\Domain\Model\Vendor;
@@ -18,6 +19,7 @@ use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Shared\Domain\ValueObject\CheckMark;
 use App\Tenancy\Domain\Model\Company;
+use App\Tests\Support\MarkingFiscalPresets;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -247,6 +249,37 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
         $vendor = $this->vendor('FRN-0007');
         self::assertSame([], array_filter($vendor->getProfile()->identifiers), 'nothing invalid is stored');
         self::assertSame("Matricule fiscal du fichier\u{a0}: «\u{a0}pas-un-matricule\u{a0}», mis de côté\u{a0}: sa forme ne correspond pas (exemple\u{a0}: 1234567A/B/M/000).", $vendor->getCheckMark()->note);
+    }
+
+    /**
+     * A letter the preset only marks keeps the number and says so on its cell, on a new vendor and on one a file
+     * updates, as a customer's does (docs/SPEC.md § 7, 2026-11-18 11:25, B75); the number it already holds is not
+     * said again.
+     */
+    public function testAMatriculeKeptWithALetterThePresetOnlyMarksIsSaidOnItsCell(): void
+    {
+        $this->signedIn(['vendor.read', 'vendor.write']);
+        // A fresh kernel, kept across the requests, whose presets mark the VAT code's letter.
+        $this->client->getKernel()->shutdown();
+        $this->client->getKernel()->boot();
+        $this->client->disableReboot();
+        static::getContainer()->set(FiscalPresets::class, MarkingFiscalPresets::of(['vat_code']));
+
+        $this->import("number,name,matricule_fiscal\nFRN-0050,Atelier Marqué,1234567A/F/M/000\nFRN-0051,Atelier Juste,1234567A/A/M/000\n");
+        self::assertResponseIsSuccessful();
+        self::assertSame([
+            ['line' => 2, 'column' => 'matricule_fiscal', 'code' => 'identifier_kept_to_check', 'params' => ['value' => '1234567A/F/M/000']],
+        ], $this->json()['notes']);
+        self::assertTrue($this->vendor('FRN-0050')->getCheckMark()->marked);
+        self::assertFalse($this->vendor('FRN-0051')->getCheckMark()->marked, 'a letter of its set marks nothing');
+
+        $this->import("number,name,matricule_fiscal\nFRN-0050,Atelier Marqué,1234567A/F/M/000\nFRN-0051,Atelier Juste,7654321A/F/M/000\n", mode: 'upsert');
+        self::assertResponseIsSuccessful();
+        self::assertSame([
+            ['line' => 3, 'column' => 'matricule_fiscal', 'code' => 'identifier_kept_to_check', 'params' => ['value' => '7654321A/F/M/000']],
+        ], $this->json()['notes'], 'only the number that changed is said');
+        self::assertSame(['matricule_fiscal' => '7654321A/F/M/000'], $this->vendor('FRN-0051')->getProfile()->identifiers);
+        self::assertTrue($this->vendor('FRN-0051')->getCheckMark()->marked);
     }
 
     public function testCreateModeRefusesAKnownNumberAndUpsertFillsInOnlyTheCellsTheRowHas(): void

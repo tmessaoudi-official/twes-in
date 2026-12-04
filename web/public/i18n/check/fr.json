@@ -14,7 +14,8 @@
       "identifier_missing": "Numéro d’identification manquant",
       "kept_email": "E-mail que les règles d’aujourd’hui refusent",
       "kept_phone": "Téléphone que les règles d’aujourd’hui refusent",
-      "kept_phone_outside_ranges": "Téléphone que son pays n’attribue pas, gardé par la plateforme"
+      "kept_phone_outside_ranges": "Téléphone que son pays n’attribue pas, gardé par la plateforme",
+      "kept_identifiers": "Numéro d’identification gardé avec une lettre hors des valeurs connues"
     },
     "marked": "Marqué à la main",
     "filter": {

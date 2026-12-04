@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Module\Vendors\Application;
 
+use App\Fiscal\Application\Preset\DoubtedNumbers;
+use App\Fiscal\Application\Preset\FiscalPresets;
+use App\Fiscal\Infrastructure\Preset\TranslatedDoubtedNumbers;
 use App\Module\Vendors\Application\ManageVendors;
 use App\Module\Vendors\Application\VendorInput;
 use App\Module\Vendors\Application\VendorNotFound;
@@ -24,6 +27,7 @@ use App\Tests\Support\InMemoryAuditTrail;
 use App\Tests\Support\InMemoryExpenseCategoryDirectory;
 use App\Tests\Support\InMemoryRecordVersions;
 use App\Tests\Support\InMemoryVendors;
+use App\Tests\Support\MarkingFiscalPresets;
 use App\Tests\Support\ShippedFiscalPresets;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -33,6 +37,8 @@ final class ManageVendorsTest extends TestCase
 {
     private InMemoryAuditTrail $audit;
     private ManageVendors $manage;
+    /** @var \Closure(FiscalPresets): ManageVendors */
+    private \Closure $manageWith;
     private Company $company;
     private Company $globex;
 
@@ -40,7 +46,8 @@ final class ManageVendorsTest extends TestCase
     {
         $transactions = new FakeTransactions();
         $this->audit = new InMemoryAuditTrail($transactions);
-        $this->manage = new ManageVendors(new InMemoryVendors(), ShippedFiscalPresets::presets(), $this->audit, new MockClock('2026-09-15 09:00:00'), new InMemoryExpenseCategoryDirectory(), $transactions, new InMemoryRecordVersions(), new TypedPhones(new LibPhoneNumbers(new IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()));
+        $this->manageWith = fn (FiscalPresets $presets): ManageVendors => new ManageVendors(new InMemoryVendors(), $presets, $this->audit, new MockClock('2026-09-15 09:00:00'), new InMemoryExpenseCategoryDirectory(), $transactions, new InMemoryRecordVersions(), new TypedPhones(new LibPhoneNumbers(new IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new DoubtedNumbers(new TranslatedDoubtedNumbers(new IdentityTranslator())));
+        $this->manage = ($this->manageWith)(ShippedFiscalPresets::presets());
         $this->company = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
         $this->globex = new Company('Globex', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
     }
@@ -116,6 +123,27 @@ final class ManageVendorsTest extends TestCase
         self::assertSame([], $this->manage->list($this->company));
         $this->expectException(VendorNotFound::class);
         $this->manage->revise($this->company, $theirs->getId(), $this->input('FRN-0001'), null);
+    }
+
+    /**
+     * A vendor's matricule kept with a VAT code outside its set, where the preset says so (docs/SPEC.md § 7, 2026-11-18
+     * 11:25, B75), marks it « À vérifier » once; the shipped preset refuses it.
+     */
+    public function testANumberThePresetKeepsWithALetterOutsideItsSetMarksTheVendor(): void
+    {
+        $doubted = new VendorProfile('Sotumag', identifiers: ['matricule_fiscal' => '1234567A/F/M/000']);
+        try {
+            $this->manage->create($this->company, $this->input('FRS-0009', $doubted), null);
+            self::fail('The shipped preset kept a VAT code outside its set.');
+        } catch (InvalidVendor $refused) {
+            self::assertSame(['identifiers.matricule_fiscal', 'identifier_part'], [$refused->field, $refused->reason]);
+        }
+        $manage = ($this->manageWith)(MarkingFiscalPresets::of(['vat_code']));
+
+        $vendor = $manage->create($this->company, $this->input('FRS-0009', $doubted), null);
+        self::assertSame([true, 'doubt.identifier'], [$vendor->getCheckMark()->marked, $vendor->getCheckMark()->note]);
+        $manage->revise($this->company, $vendor->getId(), $this->input('FRS-0009', $doubted), null);
+        self::assertSame('doubt.identifier', $vendor->getCheckMark()->note, 'the same number adds no second line');
     }
 
     private function input(string $number, ?VendorProfile $profile = null, bool $isActive = true): VendorInput

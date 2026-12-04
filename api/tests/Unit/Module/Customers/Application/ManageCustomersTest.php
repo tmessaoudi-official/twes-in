@@ -13,7 +13,10 @@ use App\CustomFields\Domain\Model\CustomFieldDefinition;
 use App\CustomFields\Domain\ValueObject\CustomFieldEntity;
 use App\CustomFields\Domain\ValueObject\CustomFieldType;
 use App\Fiscal\Application\Company\ProvisionCompany;
+use App\Fiscal\Application\Preset\DoubtedNumbers;
+use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
+use App\Fiscal\Infrastructure\Preset\TranslatedDoubtedNumbers;
 use App\Module\Customers\Application\CustomerCheckScopes;
 use App\Module\Customers\Application\CustomerInput;
 use App\Module\Customers\Application\CustomerNotFound;
@@ -25,6 +28,7 @@ use App\Module\Customers\Domain\ValueObject\CustomerKind;
 use App\Module\Customers\Domain\ValueObject\CustomerProfile;
 use App\Shared\Application\Phones\TypedPhones;
 use App\Shared\Domain\Model\PostalAddress;
+use App\Shared\Domain\ValueObject\CheckMark;
 use App\Shared\Infrastructure\Intl\LibPhoneNumbers;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\FakeTransactions;
@@ -38,6 +42,7 @@ use App\Tests\Support\InMemoryNumberingSeries;
 use App\Tests\Support\InMemoryRecordVersions;
 use App\Tests\Support\InMemoryTaxComponents;
 use App\Tests\Support\InMemoryUnits;
+use App\Tests\Support\MarkingFiscalPresets;
 use App\Tests\Support\ShippedFiscalPresets;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -53,6 +58,8 @@ final class ManageCustomersTest extends TestCase
     private InMemoryAuditTrail $audit;
     private InMemoryCustomFieldDefinitions $fields;
     private ManageCustomers $manage;
+    /** @var \Closure(FiscalPresets): ManageCustomers */
+    private \Closure $manageWith;
     private Company $company;
     private Company $globex;
 
@@ -67,7 +74,8 @@ final class ManageCustomersTest extends TestCase
         $transactions = new FakeTransactions();
         $this->audit = new InMemoryAuditTrail($transactions);
         $this->fields = new InMemoryCustomFieldDefinitions();
-        $this->manage = new ManageCustomers(new InMemoryCustomers(), $this->groups, $regimes, $this->taxes, ShippedFiscalPresets::presets(), $this->audit, $clock, $this->fields, $transactions, new InMemoryRecordVersions(), new CustomerCheckScopes(ShippedFiscalPresets::presets()), new TypedPhones(new LibPhoneNumbers(new IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()));
+        $this->manageWith = fn (FiscalPresets $presets): ManageCustomers => new ManageCustomers(new InMemoryCustomers(), $this->groups, $regimes, $this->taxes, $presets, $this->audit, $clock, $this->fields, $transactions, new InMemoryRecordVersions(), new CustomerCheckScopes($presets), new TypedPhones(new LibPhoneNumbers(new IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new DoubtedNumbers(new TranslatedDoubtedNumbers(new IdentityTranslator())));
+        $this->manage = ($this->manageWith)(ShippedFiscalPresets::presets());
         $this->company = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
         $this->globex = new Company('Globex', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
         $provision->handle($this->company);
@@ -198,7 +206,34 @@ final class ManageCustomersTest extends TestCase
         self::assertCount(2, $this->audit->entries, 'carrying a retired value over changes nothing');
     }
 
-    /** @param callable(): mixed $attempt */
+    /**
+     * Where the preset keeps a matricule's VAT code outside its set (docs/SPEC.md § 7, 2026-11-18 11:25, B75), the
+     * customer is saved with it and marked « À vérifier », its line after the note the mark already carries. The same
+     * number sent back adds no second line and leaves a mark someone took off as it is; another doubted number marks it
+     * again. The shipped preset refuses the same number.
+     */
+    public function testANumberThePresetKeepsWithALetterOutsideItsSetMarksTheCustomer(): void
+    {
+        $this->assertRefused('identifiers.matricule_fiscal', fn () => $this->manage->create($this->company, self::input(identifiers: ['matricule_fiscal' => '1234567A/F/M/000']), null));
+        $manage = ($this->manageWith)(MarkingFiscalPresets::of(['vat_code']));
+
+        $customer = $manage->create($this->company, self::input(number: 'CLI-0009', identifiers: ['matricule_fiscal' => '1234567 a f m 000']), null);
+
+        self::assertSame(['matricule_fiscal' => '1234567A/F/M/000'], $customer->getProfile()->identifiers);
+        self::assertTrue($customer->getCheckMark()->marked);
+        self::assertSame('doubt.identifier', $customer->getCheckMark()->note, 'one line, worded by the texts');
+
+        $manage->revise($this->company, $customer->getId(), self::input(number: 'CLI-0009', identifiers: ['matricule_fiscal' => '1234567A/F/M/000'], mark: new CheckMark(false, null)), null);
+        self::assertFalse($customer->getCheckMark()->marked, 'taken off by whoever looked');
+        $manage->revise($this->company, $customer->getId(), self::input(number: 'CLI-0009', identifiers: ['matricule_fiscal' => '1234567afm000'], email: 'compta@carthage.tn'), null);
+        self::assertFalse($customer->getCheckMark()->marked, 'the same number, written another way, beside another change');
+
+        $manage->revise($this->company, $customer->getId(), self::input(number: 'CLI-0009', identifiers: ['matricule_fiscal' => '1234567A/B/M/000']), null);
+        self::assertFalse($customer->getCheckMark()->marked, 'a letter of the set raises nothing');
+        $manage->revise($this->company, $customer->getId(), self::input(number: 'CLI-0009', identifiers: ['matricule_fiscal' => '7654321A/F/M/000']), null);
+        self::assertSame([true, 'doubt.identifier'], [$customer->getCheckMark()->marked, $customer->getCheckMark()->note]);
+    }
+
     private function assertRefused(string $field, callable $attempt): void
     {
         try {
@@ -225,6 +260,7 @@ final class ManageCustomersTest extends TestCase
         ?string $email = null,
         bool $active = true,
         array $customFields = [],
+        ?CheckMark $mark = null,
     ): CustomerInput {
         return new CustomerInput(
             $number,
@@ -234,6 +270,7 @@ final class ManageCustomersTest extends TestCase
             $taxes,
             $active,
             $customFields,
+            mark: $mark,
         );
     }
 }

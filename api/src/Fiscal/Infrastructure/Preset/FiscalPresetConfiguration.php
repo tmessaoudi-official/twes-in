@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Fiscal\Infrastructure\Preset;
 
+use App\Fiscal\Application\Preset\IdentifierPart;
 use App\Fiscal\Application\Preset\PresetInvoiceFields;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\Calculation\TaxBasis;
@@ -74,6 +75,8 @@ final class FiscalPresetConfiguration implements ConfigurationInterface
                                 ->children()
                                     ->scalarNode('name')->isRequired()->cannotBeEmpty()->end()
                                     ->scalarNode('pattern')->isRequired()->cannotBeEmpty()->end()
+                                    // A letter outside a letter part's set: refused (the default), or kept and marked.
+                                    ->enumNode('on_mismatch')->values([IdentifierPart::REFUSE, IdentifierPart::MARK])->end()
                                 ->end()
                             ->end()
                         ->end()

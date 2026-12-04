@@ -180,12 +180,14 @@ final readonly class VendorImport implements DeclaresImport
             $faults->stopIfAny();
             // Judged before the write, which changes the vendor in place.
             $phone = $this->manage->phoneKept($company, $input, $existing);
+            $numbers = $this->manage->numbersDoubted($company, $input, $existing);
             if (!$context->dryRun && $input->profile->changesBankDetailsOf($existing?->getProfile()) && (null === $actorUserId || !$this->stepUp->isRecent($actorUserId))) {
                 throw new StepUpRequired();
             }
             if (null === $existing) {
                 $written = $this->manage->create($company, $input, $actorUserId);
                 self::noteKeptPhone($phone, $record, $notes);
+                self::noteDoubtedNumbers($numbers, $record, $notes);
                 $context->created('vendor', $written->getId());
 
                 return RowImported::Created;
@@ -195,6 +197,7 @@ final readonly class VendorImport implements DeclaresImport
             $before = $this->inFile($existing, $context, $categories);
             $written = $this->manage->revise($company, $existing->getId(), $input, $actorUserId);
             self::noteKeptPhone($phone, $record, $notes);
+            self::noteDoubtedNumbers($numbers, $record, $notes);
 
             return $notes->changedBetween($before, $this->inFile($written, $context, $categories)) ? RowImported::Updated : RowImported::Unchanged;
         } catch (InvalidVendor $refused) {
@@ -220,6 +223,19 @@ final readonly class VendorImport implements DeclaresImport
     {
         if (null !== $phone->doubt) {
             $notes->note('phone', 'phone_kept_to_check', ['value' => $record->value('phone') ?? '']);
+        }
+    }
+
+    /**
+     * A registration number the preset keeps with a letter outside its part's set, under its « mark » answer for that
+     * part, is said on its cell as well as on the record's mark, whose note names the parts to check, as a kept phone is.
+     *
+     * @param array<string, list<string>> $numbers by identifier key, the parts doubted
+     */
+    private static function noteDoubtedNumbers(array $numbers, ImportRecord $record, RowNotes $notes): void
+    {
+        foreach (array_keys($numbers) as $key) {
+            $notes->note($key, 'identifier_kept_to_check', ['value' => $record->value($key) ?? '']);
         }
     }
 

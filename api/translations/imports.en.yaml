@@ -29,6 +29,11 @@ column:
 doubt:
     phone: 'Phone “%value%”: the length is right, but this number is not among those handed out in its country. To check.'
     contact_phone: 'Phone of the contact %name% “%value%”: the length is right, but this number is not among those handed out in its country. To check.'
+    identifier: '%label% “%value%”: %parts% is not among the known values; the number is kept as it is. To check.'
+    part:
+        key: 'the check letter'
+        vat_code: 'the VAT code'
+        category: 'the category code'
 # The « À vérifier » line the night leaves on a record keeping an e-mail or a phone today's rule refuses (row 208).
 kept:
     line: '%label% “%value%” no longer follows the rule: %why%. To correct.'

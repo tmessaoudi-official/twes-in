@@ -198,6 +198,7 @@ final readonly class CustomerImport implements DeclaresImport
             $faults->stopIfAny();
             // Judged and rendered before the write, which changes the customer in place.
             $phone = $this->manage->phoneKept($company, $input, $existing);
+            $numbers = $this->manage->numbersDoubted($company, $input, $existing);
             $codes = null === $existing ? [] : $this->taxCodes($company);
             $before = null === $existing ? [] : $this->inFile($company, $existing, $context, $codes);
             $written = null === $existing
@@ -205,6 +206,7 @@ final readonly class CustomerImport implements DeclaresImport
                 : $this->manage->revise($company, $existing->getId(), $input, $actorUserId);
             $this->settingCells->write($company, $written->getId(), $settings, $actorUserId);
             self::noteKeptPhone($phone, $record, $notes);
+            self::noteDoubtedNumbers($numbers, $record, $notes);
             $aside->noteOn($notes);
             $this->noteMissingIdentifiers($company, $written, $notes);
             if (null === $existing) {
@@ -328,6 +330,19 @@ final readonly class CustomerImport implements DeclaresImport
     {
         if (null !== $phone->doubt) {
             $notes->note('phone', 'phone_kept_to_check', ['value' => $record->value('phone') ?? '']);
+        }
+    }
+
+    /**
+     * A registration number the preset keeps with a letter outside its part's set, under its « mark » answer for that
+     * part, is said on its cell as well as on the record's mark, whose note names the parts to check, as a kept phone is.
+     *
+     * @param array<string, list<string>> $numbers by identifier key, the parts doubted
+     */
+    private static function noteDoubtedNumbers(array $numbers, ImportRecord $record, RowNotes $notes): void
+    {
+        foreach (array_keys($numbers) as $key) {
+            $notes->note($key, 'identifier_kept_to_check', ['value' => $record->value($key) ?? '']);
         }
     }
 

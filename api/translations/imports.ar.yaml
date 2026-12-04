@@ -29,6 +29,11 @@ column:
 doubt:
     phone: 'الهاتف « %value% »: طوله صحيح، لكن هذا الرقم ليس من الأرقام المسندة في بلده. يجب التحقّق منه.'
     contact_phone: 'هاتف جهة الاتصال %name% « %value% »: طوله صحيح، لكن هذا الرقم ليس من الأرقام المسندة في بلده. يجب التحقّق منه.'
+    identifier: '%label% « %value% »: %parts% ليس من القيم المعروفة؛ احتُفظ بالرقم كما هو. يجب التحقّق منه.'
+    part:
+        key: 'حرف المفتاح'
+        vat_code: 'رمز الأداء على القيمة المضافة'
+        category: 'رمز الصنف'
 # The « À vérifier » line the night leaves on a record keeping an e-mail or a phone today's rule refuses (row 208).
 kept:
     line: '%label% « %value% » لم يعد يوافق القاعدة: %why%. يجب تصحيحه.'

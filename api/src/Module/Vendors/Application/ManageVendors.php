@@ -14,6 +14,7 @@ use App\Audit\Application\AuditTrail;
 use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
+use App\Fiscal\Application\Preset\DoubtedNumbers;
 use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Fiscal\Application\Preset\IdentifierRules;
 use App\Module\Vendors\Domain\Exception\InvalidVendor;
@@ -54,6 +55,7 @@ final readonly class ManageVendors implements DeclaresAuditActions
         private Transactions $transactions,
         private RecordVersions $versions,
         private TypedPhones $phones,
+        private DoubtedNumbers $doubted,
     ) {
     }
 
@@ -88,6 +90,7 @@ final readonly class ManageVendors implements DeclaresAuditActions
                 throw new VendorNumberTaken();
             }
             $input = $this->withPhoneAsKept($company, $input, null);
+            $input = $this->withNumbersMarked($company, $input, null);
             $this->check($company, $input, null);
             $vendor = Vendor::create($company, $input->number, $input->profile, $this->clock->now());
             if (!$input->isActive) {
@@ -127,6 +130,7 @@ final readonly class ManageVendors implements DeclaresAuditActions
                 throw new VendorNumberTaken();
             }
             $input = $this->withPhoneAsKept($company, $input, $vendor);
+            $input = $this->withNumbersMarked($company, $input, $vendor);
             $this->check($company, $input, $vendor);
 
             // After the name, whose rename settles a doubt about it.
@@ -194,12 +198,37 @@ final readonly class ManageVendors implements DeclaresAuditActions
     }
 
     /**
+     * The registration numbers the save would keep and mark « À vérifier », each with its parts doubted: an import reads
+     * them before writing, to say on their cells what the save does with them.
+     *
+     * @return array<string, list<string>>
+     */
+    public function numbersDoubted(Company $company, VendorInput $input, ?Vendor $current): array
+    {
+        $input = $this->withNumbersAsStored($company, $input);
+
+        return DoubtedNumbers::changed($this->presets->get($company->getFiscalPreset()), $input->profile->identifiers, $current?->getProfile()->identifiers ?? [], '');
+    }
+
+    /**
      * How the input's phone is kept, refused or doubted, judged as a save judges it: an import reads it before writing,
      * to say on its cell what the save does with it.
      */
     public function phoneKept(Company $company, VendorInput $input, ?Vendor $current): PhoneKept
     {
         return $this->phones->kept($input->profile->phone, $current?->getProfile()->phone, $input->profile->address->countryCode ?? $company->getCountryCode());
+    }
+
+    /**
+     * The input marked « À vérifier » for each number it changes that the preset keeps with a letter outside its part's
+     * set rather than refuse (`DoubtedNumbers`), its line after the note the mark already carries; the same number sent
+     * back leaves the mark as it is.
+     */
+    private function withNumbersMarked(Company $company, VendorInput $input, ?Vendor $current): VendorInput
+    {
+        $mark = $this->doubted->markOn($this->presets->get($company->getFiscalPreset()), $input->profile->identifiers, $current?->getProfile()->identifiers ?? [], '', $input->mark ?? $current?->getCheckMark());
+
+        return null === $mark ? $input : $input->withMark($mark);
     }
 
     /**

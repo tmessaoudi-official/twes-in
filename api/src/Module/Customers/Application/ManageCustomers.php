@@ -19,6 +19,7 @@ use App\CustomFields\Domain\Model\CustomFieldDefinition;
 use App\CustomFields\Domain\Repository\CustomFieldDefinitionRepository;
 use App\CustomFields\Domain\Service\CustomFieldValues;
 use App\CustomFields\Domain\ValueObject\CustomFieldEntity;
+use App\Fiscal\Application\Preset\DoubtedNumbers;
 use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Fiscal\Application\Preset\IdentifierRules;
 use App\Fiscal\Domain\Model\CustomerTaxRegime;
@@ -69,6 +70,7 @@ final readonly class ManageCustomers implements DeclaresAuditActions
         private RecordVersions $versions,
         private CustomerCheckScopes $checkScopes,
         private TypedPhones $phones,
+        private DoubtedNumbers $doubted,
     ) {
     }
 
@@ -103,6 +105,7 @@ final readonly class ManageCustomers implements DeclaresAuditActions
                 throw new CustomerNumberTaken();
             }
             $input = $this->withPhoneAsKept($company, $input, null);
+            $input = $this->withNumbersMarked($company, $input, null);
             [$group, $regime] = $this->checked($company, $input, null);
             $values = $this->customFieldValues($company, $input, null);
             $customer = Customer::create($company, $input->number, $input->profile, $group, $regime, $input->defaultTaxComponentIds, $this->clock->now());
@@ -146,6 +149,7 @@ final readonly class ManageCustomers implements DeclaresAuditActions
                 throw new CustomerNumberTaken();
             }
             $input = $this->withPhoneAsKept($company, $input, $customer);
+            $input = $this->withNumbersMarked($company, $input, $customer);
             [$group, $regime] = $this->checked($company, $input, $customer);
             $values = $this->customFieldValues($company, $input, $customer);
 
@@ -197,12 +201,37 @@ final readonly class ManageCustomers implements DeclaresAuditActions
     }
 
     /**
+     * The registration numbers the save would keep and mark « À vérifier », each with its parts doubted: an import reads
+     * them before writing, to say on their cells what the save does with them.
+     *
+     * @return array<string, list<string>>
+     */
+    public function numbersDoubted(Company $company, CustomerInput $input, ?Customer $current): array
+    {
+        $input = $this->withNumbersAsStored($company, $input);
+
+        return DoubtedNumbers::changed($this->presets->get($company->getFiscalPreset()), $input->profile->identifiers, $current?->getProfile()->identifiers ?? [], IdentifierRules::BUSINESS_CUSTOMER);
+    }
+
+    /**
      * How the input's phone is kept, refused or doubted, judged as a save judges it: an import reads it before writing,
      * to say on its cell what the save does with it.
      */
     public function phoneKept(Company $company, CustomerInput $input, ?Customer $current): PhoneKept
     {
         return $this->phones->kept($input->profile->phone, $current?->getProfile()->phone, $input->profile->billingAddress->countryCode ?? $company->getCountryCode());
+    }
+
+    /**
+     * The input marked « À vérifier » for each number it changes that the preset keeps with a letter outside its part's
+     * set rather than refuse (`DoubtedNumbers`), its line after the note the mark already carries; the same number sent
+     * back leaves the mark as it is.
+     */
+    private function withNumbersMarked(Company $company, CustomerInput $input, ?Customer $current): CustomerInput
+    {
+        $mark = $this->doubted->markOn($this->presets->get($company->getFiscalPreset()), $input->profile->identifiers, $current?->getProfile()->identifiers ?? [], IdentifierRules::BUSINESS_CUSTOMER, $input->mark ?? $current?->getCheckMark());
+
+        return null === $mark ? $input : $input->withMark($mark);
     }
 
     /**

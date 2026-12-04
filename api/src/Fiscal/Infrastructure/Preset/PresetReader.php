@@ -189,7 +189,16 @@ final readonly class PresetReader
             if (1 !== preg_match('/^[a-z]+(?:_[a-z]+)*$/', $name) || isset($parts[$name])) {
                 $this->refuse("$path.parts.$i.name", "\"$name\" is not a new name in snake_case");
             }
-            $parts[$name] = new IdentifierPart($name, $this->pattern($part, 'pattern', "$path.parts.$i.pattern"));
+            $pattern = $this->pattern($part, 'pattern', "$path.parts.$i.pattern");
+            $onMismatch = \is_string($part['on_mismatch'] ?? null) ? $part['on_mismatch'] : IdentifierPart::REFUSE;
+            if (!\in_array($onMismatch, [IdentifierPart::REFUSE, IdentifierPart::MARK], true)) {
+                $this->refuse("$path.parts.$i.on_mismatch", 'is refuse or mark');
+            }
+            // Keeping what does not fit is a letter part's alone: a digit part's count and digits are the number itself.
+            if (IdentifierPart::MARK === $onMismatch && !IdentifierPart::isOneLetter($pattern)) {
+                $this->refuse("$path.parts.$i.on_mismatch", 'may be mark only on a part of one capital letter');
+            }
+            $parts[$name] = new IdentifierPart($name, $pattern, $onMismatch);
         }
         $written = $this->string($node, 'written', "$path.written");
         preg_match_all('/\{([a-z_]+)\}/', $written, $named);
