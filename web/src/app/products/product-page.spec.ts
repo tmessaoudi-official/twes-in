@@ -132,6 +132,7 @@ describe('ProductPage', () => {
     clearError: vi.fn(),
     pricePreview: vi.fn(),
     referencePreview: vi.fn(),
+    reserveReference: vi.fn(),
     settlePriceReview: vi.fn(),
     pickVendors: vi.fn(),
     unreadParts: unreadParts.asReadonly(),
@@ -210,6 +211,7 @@ describe('ProductPage', () => {
     facade.reviseProduct.mockReset().mockResolvedValue(laptop);
     facade.pricePreview.mockReset().mockResolvedValue(null);
     facade.referencePreview.mockReset().mockResolvedValue(null);
+    facade.reserveReference.mockReset().mockResolvedValue(null);
     facade.settlePriceReview.mockReset();
     facade.pickVendors.mockReset().mockResolvedValue([]);
     categories.set([]);
@@ -798,7 +800,7 @@ describe('ProductPage', () => {
 
     beforeEach(() => {
       vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      facade.referencePreview.mockResolvedValue('ART-00042');
+      facade.referencePreview.mockResolvedValue({ reference: 'ART-00042', reservedOnOpen: false });
     });
 
     it('shows the proposal, counts it as nothing unsaved, and sends it empty when kept', async () => {
@@ -846,7 +848,7 @@ describe('ProductPage', () => {
       await open(undefined);
       type('field-reference', 'VIS-6X40');
       await settle();
-      facade.referencePreview.mockResolvedValue('BOI-0001');
+      facade.referencePreview.mockResolvedValue({ reference: 'BOI-0001', reservedOnOpen: false });
       await choose('field-categoryId', 'Boulonnerie');
 
       expect(facade.referencePreview).toHaveBeenLastCalledWith('c1', 'cat1');
@@ -872,10 +874,62 @@ describe('ProductPage', () => {
         },
       ]);
       await open(undefined);
-      facade.referencePreview.mockResolvedValue('BOI-0001');
+      facade.referencePreview.mockResolvedValue({ reference: 'BOI-0001', reservedOnOpen: false });
       await choose('field-categoryId', 'Boulonnerie');
 
       expect((q('field-reference') as HTMLInputElement).value).toBe('BOI-0001');
+    });
+
+    it('reserves the reference on opening where the company asks, and keeps it as shown', async () => {
+      facade.referencePreview.mockResolvedValue({ reference: 'ART-00042', reservedOnOpen: true });
+      facade.reserveReference.mockResolvedValue({ reference: 'ART-00042', number: 42 });
+      facade.createProduct.mockResolvedValue({ ...laptop, id: 'p9', reference: 'ART-00042' });
+      await open(undefined);
+
+      expect(facade.reserveReference).toHaveBeenCalledWith('c1', null, null);
+      expect((q('field-reference') as HTMLInputElement).value).toBe('ART-00042');
+      expect(q('record-save')!.hasAttribute('disabled')).toBe(true);
+      await fillAndSave();
+      expect(facade.createProduct).toHaveBeenCalledWith(
+        'c1',
+        expect.objectContaining({ reference: 'ART-00042', name: 'Souris' }),
+      );
+      expect(successToasts()).toEqual(['products.saved']);
+    });
+
+    it('writes the number reserved the way of the category chosen, taking no other', async () => {
+      categories.set([
+        {
+          id: 'cat1',
+          name: 'Boulonnerie',
+          parentId: null,
+          productCount: 0,
+          childCount: 0,
+          offersDelete: true,
+          version: 1,
+        },
+      ]);
+      facade.referencePreview.mockResolvedValue({ reference: 'ART-00042', reservedOnOpen: true });
+      facade.reserveReference.mockResolvedValue({ reference: 'ART-00042', number: 42 });
+      await open(undefined);
+      facade.reserveReference.mockResolvedValue({ reference: 'BOI-0042', number: 42 });
+      await choose('field-categoryId', 'Boulonnerie');
+
+      expect(facade.reserveReference).toHaveBeenLastCalledWith('c1', 'cat1', 42);
+      expect((q('field-reference') as HTMLInputElement).value).toBe('BOI-0042');
+    });
+
+    it('falls back to the proposal when the reservation could not be made', async () => {
+      facade.referencePreview.mockResolvedValue({ reference: 'ART-00042', reservedOnOpen: true });
+      facade.createProduct.mockResolvedValue({ ...laptop, id: 'p9', reference: 'ART-00042' });
+      await open(undefined);
+
+      expect((q('field-reference') as HTMLInputElement).value).toBe('ART-00042');
+      await fillAndSave();
+      expect(facade.createProduct).toHaveBeenCalledWith(
+        'c1',
+        expect.objectContaining({ reference: '' }),
+      );
     });
 
     it('asks nothing on a product that exists, nor for somebody who may only read', async () => {
@@ -883,6 +937,7 @@ describe('ProductPage', () => {
       await open('p1');
       expect((q('field-reference') as HTMLInputElement).value).toBe('ART-001');
       expect(facade.referencePreview).not.toHaveBeenCalled();
+      expect(facade.reserveReference).not.toHaveBeenCalled();
     });
   });
 

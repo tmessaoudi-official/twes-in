@@ -77,6 +77,42 @@ final readonly class ProductReferences
         return $reference;
     }
 
+    /**
+     * A reference taken when the form opens, where the company asks it (article.reference_reserved_on_open): the number
+     * a form already reserved, written in that category's format, while it was taken and no product holds what it writes;
+     * otherwise the next free number, taken now. A number never taken is never handed out.
+     *
+     * @return array{string, int} the reference and its number
+     *
+     * @throws InvalidProduct when the category is not the company's or the format no longer gives a reference
+     */
+    public function reserve(Company $company, ?Uuid $categoryId, ?int $reserved): array
+    {
+        $category = null === $categoryId ? null : ($this->categories->ofIdInCompany($categoryId, $company->getId())
+            ?? throw new InvalidProduct('categoryId', 'The category is not one of the company\'s.', 'unknown_choice'));
+        $format = $this->format($company, $category);
+
+        return $this->transactions->run(function () use ($company, $format, $reserved): array {
+            $sequence = $this->sequences->lockedFor($company);
+            if (null !== $reserved && $reserved < $sequence->nextNumber() && !$this->held($company, $format->render($reserved))) {
+                return [$format->render($reserved), $reserved];
+            }
+            do {
+                $number = $sequence->take();
+                $reference = $format->render($number);
+            } while ($this->held($company, $reference));
+            $this->sequences->save($sequence);
+
+            return [$reference, $number];
+        });
+    }
+
+    /** Whether the company takes a new product's reference when its form opens rather than when it is saved. */
+    public function reservedOnOpen(Company $company): bool
+    {
+        return true === $this->settings->value(new SettingContext($company), ProductReferenceSettings::RESERVED_ON_OPEN);
+    }
+
     /** @throws InvalidProduct */
     private function format(Company $company, ?ProductCategory $category): ReferenceFormat
     {

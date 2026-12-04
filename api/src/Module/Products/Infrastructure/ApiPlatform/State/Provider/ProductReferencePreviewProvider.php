@@ -38,6 +38,7 @@ final readonly class ProductReferencePreviewProvider implements ProviderInterfac
         }
         $preview = new ProductReferencePreviewResource();
         $preview->reference = $reference;
+        $preview->reservedOnOpen = $this->references->reservedOnOpen($company);
 
         return $preview;
     }

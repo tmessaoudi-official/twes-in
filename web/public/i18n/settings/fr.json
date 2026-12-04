@@ -80,6 +80,8 @@
       "show_price_excl_tax_hint": "L’écran client montre toujours le prix TTC ; activé, il montre aussi le prix HT à côté, jamais à sa place.",
       "reference_format": "Format des références générées",
       "reference_format_hint": "Lettres, chiffres et . _ / - autour d’un seul {SEQ} ou {SEQ:n} (n chiffres) : ART-{SEQ:5} donne ART-00042. Une catégorie peut avoir le sien ; le numéro vient d’un seul compteur de l’entreprise.",
+      "reference_reserved_on_open": "Prendre la référence à l’ouverture",
+      "reference_reserved_on_open_hint": "La référence est prise dès que la fiche d’un nouvel article s’ouvre, et celle affichée est celle gardée. Une fiche quittée sans être enregistrée laisse son numéro sauté. Un article saisi ou importé entre-temps avec exactement cette référence fait refuser l’enregistrement.",
       "price_on_cost_change": "Prix après un nouveau coût",
       "price_on_cost_change_hint": "Quand une réception change le prix de revient d’un article sous son prix de vente : proposer d’ajuster le prix (la marge s’affiche jusqu’à ce que quelqu’un décide), garder le prix, ou suivre la marge.",
       "after_price_restore": "Après « Annuler » d’un prix qui a suivi son coût",

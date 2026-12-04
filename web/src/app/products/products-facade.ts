@@ -12,7 +12,7 @@ import type { SettingRow } from '../shared/settings/settings-types';
 import type { ExportFormat } from '../shared/list/export-address';
 import type { PickAsked } from '../shared/form/pick-api';
 import { ProductsApi, ProductsRefused } from './products-api';
-import { trackingOf } from './products-types';
+import { trackingOf, type ReferencePreview, type ReferenceReservation } from './products-types';
 import type {
   PricePreviewLine,
   PriceReviewDecision,
@@ -238,9 +238,28 @@ export class ProductsFacade {
    * The reference a new product would be given, filed in that category, or null when the API could not say. Quiet,
    * like the price preview: the field then stays empty, and the save still gives one.
    */
-  async referencePreview(companyId: string, categoryId: string | null): Promise<string | null> {
+  async referencePreview(
+    companyId: string,
+    categoryId: string | null,
+  ): Promise<ReferencePreview | null> {
     try {
       return await this.api.referencePreview(companyId, categoryId);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * The reference taken for a new product's form, or null when it could not be taken. Quiet too: the form then shows
+   * the proposal, and the save gives one.
+   */
+  async reserveReference(
+    companyId: string,
+    categoryId: string | null,
+    reserved: number | null,
+  ): Promise<ReferenceReservation | null> {
+    try {
+      return await this.api.reserveReference(companyId, categoryId, reserved);
     } catch {
       return null;
     }

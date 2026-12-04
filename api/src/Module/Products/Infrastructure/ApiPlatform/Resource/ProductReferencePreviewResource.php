@@ -42,4 +42,9 @@ final class ProductReferencePreviewResource
     #[ApiProperty(identifier: false, required: true)]
     #[Groups([self::READ])]
     public string $reference = '';
+
+    /** Whether the company takes the number when the form opens (article.reference_reserved_on_open): the form then reserves it. */
+    #[ApiProperty(required: true)]
+    #[Groups([self::READ])]
+    public bool $reservedOnOpen = false;
 }

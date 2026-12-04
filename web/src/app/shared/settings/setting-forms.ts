@@ -185,7 +185,9 @@ function valueAt(row: SettingRow, level: SettingLevel): unknown {
  * price leaves of its review, what a price following its cost keeps of its margin, which « À vérifier » reasons a
  * product leaves out, whether a photo keeps what its camera wrote, where a document's VAT is rounded, what a credit
  * note does with its invoice's stamp and which cost it takes back, the taxes a late fee carries, are declared last and close their section on a row
- * each; how far above an order a receipt may go, declared after « Reçu par » of the receipts, takes its own row there.
+ * each; how far above an order a receipt may go, declared after « Reçu par » of the receipts, takes its own row there;
+ * the reference format and whether its number is taken when the form opens take a row each, after which the unit, the
+ * tracking, the traceability and the price shown without tax pair evenly.
  */
 const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'document.watermark_spread',
@@ -211,6 +213,8 @@ const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'accounting_export.account_codes',
   'late_fees.line_taxes',
   'purchase_receipt.over_receipt_tolerance_percent',
+  'article.reference_format',
+  'article.reference_reserved_on_open',
 ]);
 
 /**

@@ -25,6 +25,7 @@ import type {
   ProductBarcodesProductBarcodesWriteRecordReviseValidationProductBarcodesWriteRecordRevise as ProductBarcodesProductBarcodesWrite,
   ProductProductRead,
   ProductReferencePreviewProductReferencePreviewRead,
+  ProductReferenceReservationProductReferenceReservationReadValidationProductReferenceReservationWrite as ProductReferenceReservationRead,
   ProductProductWriteRecordReviseValidationProductWriteRecordRevise as ProductProductRevise,
   ProductProductWriteValidationProductWrite as ProductProductWrite,
   ProductScanProductScanRead,
@@ -68,6 +69,8 @@ import {
   type PriceReviewDecision,
   type ProductsError,
   type ProductVendor,
+  type ReferencePreview,
+  type ReferenceReservation,
 } from './products-types';
 import { refusedFor } from '../shared/errors/said-already';
 import { typedText } from '../shared/form/typed-text';
@@ -230,20 +233,40 @@ export class ProductsApi {
 
   /**
    * The reference a new product left without one would be given if it were saved now, filed in that category: what
-   * the form shows in the field. Nothing is taken; the save takes the next free one.
+   * the form shows in the field, and whether the company takes it when the form opens. Nothing is taken here.
    */
-  async referencePreview(companyId: string, categoryId: string | null): Promise<string> {
-    return this.guard(
-      async () =>
-        (
-          await firstValueFrom(
-            this.http.get<ProductReferencePreviewProductReferencePreviewRead>(
-              path(companyId, 'product-reference-preview'),
-              { params: categoryId === null ? {} : { categoryId } },
-            ),
-          )
-        ).reference,
-    );
+  async referencePreview(companyId: string, categoryId: string | null): Promise<ReferencePreview> {
+    return this.guard(async () => {
+      const read = await firstValueFrom(
+        this.http.get<ProductReferencePreviewProductReferencePreviewRead>(
+          path(companyId, 'product-reference-preview'),
+          { params: categoryId === null ? {} : { categoryId } },
+        ),
+      );
+      return { reference: read.reference, reservedOnOpen: read.reservedOnOpen };
+    });
+  }
+
+  /**
+   * Takes the reference a new product's form shows, where the company takes it when the form opens; with the number
+   * it reserved already, writes that number in the category's format without taking another.
+   */
+  async reserveReference(
+    companyId: string,
+    categoryId: string | null,
+    reserved: number | null,
+  ): Promise<ReferenceReservation> {
+    return this.guard(async () => {
+      const taken = await firstValueFrom(
+        this.http.post<ProductReferenceReservationRead>(
+          path(companyId, 'product-reference-reservations'),
+          { categoryId, number: reserved },
+        ),
+      );
+      // The resource's number is nullable as written; an answer always carries the one it took.
+      if (taken.number == null) throw new Error('A reservation answers the number it took.');
+      return { reference: taken.reference, number: taken.number };
+    });
   }
 
   /**

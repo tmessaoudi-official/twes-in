@@ -249,6 +249,76 @@ final class ProductsTest extends ApiTestCase
         self::assertSame('REF/002', $this->json()['reference'], 'one counter for the company, whichever format writes it');
     }
 
+    /**
+     * A company may take the number when the form opens rather than when it is saved, so the reference shown is the one
+     * kept (A11): the reservation takes it at once, says it again in another category without taking another, and moves
+     * on only when a product already holds what it would write.
+     */
+    public function testACompanyMayReserveTheReferenceWhenTheFormOpens(): void
+    {
+        $this->signedIn(['company.read', 'product.read', 'product.write', 'company.settings']);
+        $this->postJson($this->companyPath().'/product-categories', ['name' => 'Boulonnerie']);
+        $categoryId = $this->stringAt($this->json(), 'id');
+        $this->sendJson('PUT', $this->companyPath().'/settings/article.reference_format', ['level' => 'product_category', 'productCategoryId' => $categoryId, 'value' => 'BOI-{SEQ:4}']);
+        self::assertResponseIsSuccessful();
+
+        $this->getJson($this->companyPath().'/product-reference-preview');
+        self::assertFalse($this->json()['reservedOnOpen'], 'taken at the save by default');
+        $this->sendJson('PUT', $this->companyPath().'/settings/article.reference_reserved_on_open', ['level' => 'company', 'value' => true]);
+        self::assertResponseIsSuccessful();
+        $this->getJson($this->companyPath().'/product-reference-preview');
+        self::assertTrue($this->json()['reservedOnOpen']);
+
+        $reservations = $this->companyPath().'/product-reference-reservations';
+        $this->postJson($reservations, []);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame(['ART-00001', 1], [$this->json()['reference'], $this->json()['number']]);
+        $this->getJson($this->companyPath().'/product-reference-preview');
+        self::assertSame('ART-00002', $this->json()['reference'], 'the number is taken');
+
+        $this->postJson($reservations, ['categoryId' => $categoryId, 'number' => 1]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame('BOI-0001', $this->json()['reference'], 'the number reserved, written the category\'s way');
+        self::assertSame(1, $this->json()['number']);
+        $this->getJson($this->companyPath().'/product-reference-preview');
+        self::assertSame('ART-00002', $this->json()['reference'], 'saying it again takes nothing');
+
+        $this->postJson($this->path(), $this->product(['reference' => 'BOI-0001', 'categoryId' => $categoryId]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame('BOI-0001', $this->json()['reference'], 'the reference shown is the one kept');
+
+        $this->postJson($reservations, ['categoryId' => $categoryId, 'number' => 1]);
+        self::assertSame(['BOI-0002', 2], [$this->json()['reference'], $this->json()['number']], 'a product holds it: the next free one is taken');
+        $this->postJson($reservations, ['number' => 7]);
+        self::assertSame(['ART-00003', 3], [$this->json()['reference'], $this->json()['number']], 'a number never taken is not handed out');
+
+        $this->postJson($reservations, ['number' => 0]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    public function testAReservationIsForAWriterOfThisCompany(): void
+    {
+        $other = $this->createCompany('Globex');
+        static::getContainer()->get(ProvisionCompany::class)->handle($other);
+        $theirs = ProductCategory::create($other, 'Matériel', null, self::heldNow());
+        $this->em()->persist($theirs);
+        $this->em()->flush();
+        $this->createUser('writer@twes.local', 'password-1234', $this->company, ['product.read', 'product.write'], 'writer');
+        $this->signedIn(['product.read']);
+
+        $this->postJson($this->companyPath().'/product-reference-reservations', []);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'a reader adds no product');
+
+        $this->login('writer@twes.local', 'password-1234');
+        $this->postJson('/api/companies/'.$other->getId()->toRfc4122().'/product-reference-reservations', []);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->postJson($this->companyPath().'/product-reference-reservations', ['categoryId' => $theirs->getId()->toRfc4122()]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertStringContainsString('categoryId', (string) $this->client->getResponse()->getContent());
+        $this->getJson($this->companyPath().'/product-reference-preview');
+        self::assertSame('ART-00001', $this->json()['reference'], 'a refused reservation takes nothing');
+    }
+
     public function testThePreviewIsForAWriterOfThisCompanyWithProductsOn(): void
     {
         $other = $this->createCompany('Globex');

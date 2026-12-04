@@ -234,6 +234,16 @@ export class ProductPage {
    */
   private readonly proposal = signal<string | null>(null);
   /**
+   * Whether the proposal shown was taken when the form opened (article.reference_reserved_on_open), so the save keeps it
+   * as shown rather than asking for the next free one.
+   */
+  private readonly proposalReserved = signal(false);
+  /**
+   * The number this new product's form reserved, and the company it is of: kept while the form is rebuilt over equal
+   * data, so one form spends one number, and sent again when the category changes to write it that category's way.
+   */
+  private reserved: { companyId: string; number: number } | null = null;
+  /**
    * What the form is of: the product and the fields shown. Reading the product again yields new objects with the same
    * content, and must not rebuild the form over what is being typed; another product or other fields must.
    */
@@ -374,7 +384,12 @@ export class ProductPage {
       const form = this.form();
       const companyId = this.company()?.id;
       if (form === null || !companyId || this.id() !== null || !this.mayWrite()) {
-        untracked(() => this.proposal.set(null));
+        untracked(() => {
+          this.proposal.set(null);
+          this.proposalReserved.set(false);
+        });
+        if (this.id() !== null || (companyId && this.reserved?.companyId !== companyId))
+          this.reserved = null;
         return;
       }
       onCleanup(untracked(() => this.proposeReferences(form, companyId)));
@@ -395,7 +410,8 @@ export class ProductPage {
   /**
    * Asks the API which reference the new product would be given, now and whenever its category changes, and puts it
    * in the field while the field still holds the previous proposal or nothing: a reference the person typed stays.
-   * An answer overtaken by a later one is dropped. Returns what stops listening.
+   * An answer overtaken by a later one is dropped. Where the company takes the reference when the form opens, the
+   * number is reserved once and written again in each category chosen. Returns what stops listening.
    */
   private proposeReferences(form: FormGroup, companyId: string): () => void {
     const reference = form.get('reference');
@@ -404,15 +420,27 @@ export class ProductPage {
     let asked = 0;
     const ask = async (): Promise<void> => {
       const mine = ++asked;
-      const categoryId = String(category.value ?? '');
-      const shown = await this.facade.referencePreview(
-        companyId,
-        categoryId === '' ? null : categoryId,
-      );
-      if (mine !== asked || shown === null) return;
+      const chosen = String(category.value ?? '');
+      const categoryId = chosen === '' ? null : chosen;
+      const preview = await this.facade.referencePreview(companyId, categoryId);
+      if (mine !== asked || preview === null) return;
+      let shown = preview.reference;
+      let reserved = false;
+      if (preview.reservedOnOpen) {
+        const kept = this.reserved?.companyId === companyId ? this.reserved.number : null;
+        const taken = await this.facade.reserveReference(companyId, categoryId, kept);
+        // Kept even when a later question overtook this one: the number is taken, and the next asks for it again.
+        if (taken !== null) this.reserved = { companyId, number: taken.number };
+        if (mine !== asked) return;
+        if (taken !== null) {
+          shown = taken.reference;
+          reserved = true;
+        }
+      }
       const typed = typedText(String(reference.value ?? ''));
       const before = untracked(this.proposal);
       this.proposal.set(shown);
+      this.proposalReserved.set(reserved);
       if (typed === '' || typed === before) reference.setValue(shown);
     };
     void ask();
@@ -596,14 +624,17 @@ export class ProductPage {
     const kept = this.facade.customFieldsUnread() ? this.current()?.customFields : undefined;
     const typed = kept === undefined ? read : { ...read, customFields: { ...kept } };
     if (id === null) {
-      // The proposal left as it was is sent empty, so the API gives the next free one even if another save took it.
+      // The proposal left as it was is sent empty, so the API gives the next free one even if another save took it;
+      // one reserved when the form opened is the product's already, and is sent as shown.
       const proposal = this.proposal();
-      const generated = typed.reference === '' || typed.reference === proposal;
+      const kept = this.proposalReserved() && typed.reference === proposal;
+      const generated = !kept && (typed.reference === '' || typed.reference === proposal);
       const created = await this.facade.createProduct(
         companyId,
         generated ? { ...typed, reference: '' } : typed,
       );
       if (created !== null) {
+        this.reserved = null;
         if (generated && proposal !== null && created.reference !== proposal) {
           this.feedback.success('products.saved_as', {
             given: created.reference,

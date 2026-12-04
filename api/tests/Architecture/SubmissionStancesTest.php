@@ -63,6 +63,7 @@ final class SubmissionStancesTest extends KernelTestCase
         '/companies/{companyId}/quotes/{quoteId}/deposit-invoices' => self::ADDITIVE,
         '/companies/{companyId}/stock-movements' => self::ADDITIVE,
         '/companies/{companyId}/stock-receipts' => self::ADDITIVE,
+        '/companies/{companyId}/product-reference-reservations' => self::ADDITIVE,
         '/companies/{companyId}/customers/{customerId}/contacts' => self::CREATE,
         '/companies/{companyId}/delivery-notes' => self::CREATE,
         '/companies/{companyId}/expenses' => self::CREATE,

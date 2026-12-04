@@ -343,14 +343,31 @@ describe('ProductsApi', () => {
 
   it('asks which reference a new product would be given, in its category when it has one', async () => {
     const plain = api.referencePreview('c1', null);
-    http.expectOne('/api/companies/c1/product-reference-preview').flush({ reference: 'ART-00042' });
-    expect(await plain).toBe('ART-00042');
+    http
+      .expectOne('/api/companies/c1/product-reference-preview')
+      .flush({ reference: 'ART-00042', reservedOnOpen: false });
+    expect(await plain).toEqual({ reference: 'ART-00042', reservedOnOpen: false });
 
     const filed = api.referencePreview('c1', 'k1');
     http
       .expectOne('/api/companies/c1/product-reference-preview?categoryId=k1')
-      .flush({ reference: 'BOI-0001' });
-    expect(await filed).toBe('BOI-0001');
+      .flush({ reference: 'BOI-0001', reservedOnOpen: true });
+    expect(await filed).toEqual({ reference: 'BOI-0001', reservedOnOpen: true });
+  });
+
+  it('reserves a reference, then writes the same number in another category', async () => {
+    const first = api.reserveReference('c1', null, null);
+    const opened = http.expectOne('/api/companies/c1/product-reference-reservations');
+    expect(opened.request.method).toBe('POST');
+    expect(opened.request.body).toEqual({ categoryId: null, number: null });
+    opened.flush({ reference: 'ART-00042', number: 42 });
+    expect(await first).toEqual({ reference: 'ART-00042', number: 42 });
+
+    const again = api.reserveReference('c1', 'k1', 42);
+    const filed = http.expectOne('/api/companies/c1/product-reference-reservations');
+    expect(filed.request.body).toEqual({ categoryId: 'k1', number: 42 });
+    filed.flush({ reference: 'BOI-0042', number: 42 });
+    expect(await again).toEqual({ reference: 'BOI-0042', number: 42 });
   });
 
   it('reads a product with nulls where the API sent none', async () => {

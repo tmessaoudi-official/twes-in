@@ -195,6 +195,37 @@ describe('companySettingsForm', () => {
     });
   });
 
+  it('gives the reference format and when its number is taken a row each, so the four after them pair evenly', () => {
+    const format = row({
+      key: 'article.reference_format',
+      chain: 'articles',
+      type: 'text',
+      defaultValue: 'ART-{SEQ:5}',
+      value: 'ART-{SEQ:5}',
+    });
+    const reserved = row({
+      key: 'article.reference_reserved_on_open',
+      chain: 'articles',
+      type: 'bool',
+      defaultValue: false,
+      value: false,
+    });
+    const fields = companySettingsForm([format, reserved]).sections.flatMap(
+      (section) => section.fields,
+    );
+
+    expect(fields.find((field) => field.id === 'article__reference_format')).toMatchObject({
+      span: 2,
+    });
+    expect(
+      fields.find((field) => field.id === 'article__reference_reserved_on_open'),
+    ).toMatchObject({
+      kind: 'checkbox',
+      span: 2,
+      hint: 'settings.article.reference_reserved_on_open_hint',
+    });
+  });
+
   it("carries each setting's constraints to its field", () => {
     const fields = companySettingsForm(rows).sections.flatMap((section) => section.fields);
     const byId = Object.fromEntries(fields.map((field) => [field.id, field]));

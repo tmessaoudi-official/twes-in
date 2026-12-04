@@ -316,6 +316,18 @@ export interface ProductScan {
   mainPhotoId: string | null;
 }
 
+/** The reference a new product would be given, and whether the company takes it when the form opens. */
+export interface ReferencePreview {
+  reference: string;
+  reservedOnOpen: boolean;
+}
+
+/** A reference a new product's form took when it opened: the number to send again when its category changes. */
+export interface ReferenceReservation {
+  reference: string;
+  number: number;
+}
+
 export interface ProductCategoryRow {
   id: string;
   name: string;

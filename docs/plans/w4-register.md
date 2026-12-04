@@ -90,7 +90,7 @@ Counts: 61 to build (new 57, an existing setting extended 3, partly built 1); al
 | A65 | `stock.exit_order, stock.shortage_place` (company) | MoveStockForDeliveryNotes: homes in order, then the default place; a shortage on the main place; `api/src/Module/Inventory/Application/MoveStockForDeliveryNotes.php:53` | stock never stored, only summed | M |
 | A74 | `stock.quarantine_on_hand` (company) | on-hand, alerts and « À surveiller » leave quarantine places out; `api/src/Module/Inventory/Application/KeepStock.php:443` | - | M |
 | B24 | `scan.shared_location_code` (company) | a shared code resolves in the establishment in hand, else « scannez l'étiquette »; `web/src/app/inventory/count-sheet.ts:112` | - | M |
-| C33 | `purchase.over_receipt_tolerance_percent` (company) | a receipt above the outstanding quantity is refused (above_expected); `api/src/Module/Purchases/Domain/Model/PurchaseOrder.php:279` | - | M |
+| C33 | `purchase_receipt.over_receipt_tolerance_percent` (company) | a receipt above the outstanding quantity is refused (above_expected); `api/src/Module/Purchases/Domain/Model/PurchaseOrder.php:279` | - | M |
 
 ## B6. Fiscal presets and identifier data (each other option sourced in docs/fiscal) (4, 8 points)
 
