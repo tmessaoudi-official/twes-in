@@ -221,7 +221,7 @@ final class PurchaseOrderResource
     /**
      * The lines, in order. A line names the product it orders and how much of it, in the product's unit; it may leave
      * out its description (the product's name) and its price (the product's cost, for whoever may read costs). The
-     * received and outstanding quantities and the net amount are answered, never read.
+     * received, outstanding and receivable quantities and the net amount are answered, never read.
      *
      * @var list<array<string, mixed>>
      */
@@ -245,6 +245,7 @@ final class PurchaseOrderResource
                 'net' => ['type' => ['string', 'null'], 'readOnly' => true],
                 'received' => ['type' => 'string', 'readOnly' => true],
                 'outstanding' => ['type' => 'string', 'readOnly' => true],
+                'receivable' => ['type' => 'string', 'readOnly' => true, 'description' => 'What a receipt may still bring: what is outstanding, plus the company\'s tolerance above what was ordered.'],
             ],
         ],
     ])]
@@ -346,9 +347,10 @@ final class PurchaseOrderResource
     public bool $offersCancel = true;
 
     /**
-     * @param array<string, string> $tracking each named product's tracking today, by product id
+     * @param array<string, string> $tracking  each named product's tracking today, by product id
+     * @param int                   $tolerance the company's percent above what was ordered a receipt may bring
      */
-    public static function of(PurchaseOrder $order, bool $seesCost, int $scale, array $tracking): self
+    public static function of(PurchaseOrder $order, bool $seesCost, int $scale, array $tracking, int $tolerance = 0): self
     {
         $header = $order->getHeader();
         $resource = new self();
@@ -383,6 +385,7 @@ final class PurchaseOrderResource
                 'net' => $totals?->nets[$index],
                 'received' => $line->getReceived(),
                 'outstanding' => $line->outstanding(),
+                'receivable' => $line->receivable($tolerance),
             ];
         }
         $resource->totalNet = $totals?->total;

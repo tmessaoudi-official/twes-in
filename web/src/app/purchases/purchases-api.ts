@@ -396,6 +396,7 @@ function toOrder(
       vendorCode: line.vendorCode ?? null,
       received: line.received ?? '0',
       outstanding: line.outstanding ?? line.quantity,
+      receivable: line.receivable ?? line.outstanding ?? line.quantity,
     })),
     totalNet: raw.totalNet ?? null,
     currencyScale: raw.currencyScale ?? 2,

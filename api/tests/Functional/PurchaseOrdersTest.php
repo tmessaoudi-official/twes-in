@@ -286,6 +286,34 @@ final class PurchaseOrdersTest extends ApiTestCase
         self::assertSame(['L-2611', '2028-06-30'], array_values($connection->fetchAssociative('SELECT l.code, l.expires_on::text FROM stock_movement m JOIN stock_lot l ON l.id = m.lot_id') ?: []));
     }
 
+    /**
+     * A vendor often delivers a little more than ordered: a company may accept up to a share above each line's ordered
+     * quantity (`purchase_receipt.over_receipt_tolerance_percent`, 0 by default, which refuses anything above, as before). Each
+     * line says what may still be received, counted in its unit's decimals; above it, the refusal names the share.
+     */
+    public function testAReceiptMayBringUpToTheCompanysToleranceAboveWhatWasOrdered(): void
+    {
+        $this->signedIn('buyer', self::BUYER);
+        $id = $this->sent([['productId' => $this->screws, 'quantity' => '10']]);
+        [$screws] = $this->lineIds($id);
+        $this->getJson($this->path($id));
+        self::assertSame(['0.000', '10.000'], [$this->rows($this->json(), 'lines')[0]['received'] ?? null, $this->rows($this->json(), 'lines')[0]['receivable'] ?? null], 'no tolerance: what is outstanding');
+
+        $this->give('purchase_receipt.over_receipt_tolerance_percent', 15);
+        $this->getJson($this->path($id));
+        self::assertSame('11.000', $this->rows($this->json(), 'lines')[0]['receivable'] ?? null, '15 % of 10 pieces is 1.5, and a piece is whole');
+
+        $this->postJson($this->path($id).'/receipts', ['receivedOn' => $this->today(), 'lines' => [['orderLineId' => $screws, 'locationId' => $this->site, 'quantity' => '12']]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['above_tolerance', ['quantity' => '11', 'reference' => 'VIS-6', 'percent' => 15]], $this->refusalOf('lines[0].quantity'));
+
+        $this->postJson($this->path($id).'/receipts', ['receivedOn' => $this->today(), 'lines' => [['orderLineId' => $screws, 'locationId' => $this->site, 'quantity' => '11']]]);
+        self::assertResponseIsSuccessful();
+        $order = $this->json();
+        self::assertSame('received', $order['status']);
+        self::assertSame(['11.000', '0.000', '0.000'], [$this->rows($order, 'lines')[0]['received'] ?? null, $this->rows($order, 'lines')[0]['outstanding'] ?? null, $this->rows($order, 'lines')[0]['receivable'] ?? null]);
+    }
+
     public function testWhoeverMayNotReadCostsReceivesAtTheOrdersPriceAndLeavesTheRestToComplete(): void
     {
         $this->signedIn('buyer', self::BUYER);

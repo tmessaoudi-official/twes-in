@@ -93,6 +93,7 @@
       "deduction_line_shape": "Une ligne qui rend un acompte compte un, sans produit, lot, bon de livraison ni remise.",
       "deduction_line_taxes": "Une ligne qui rend un acompte dit ce que l’acompte a facturé de chacune de ses taxes.",
       "above_expected": "Il n’est plus attendu que {{quantity}} de « {{reference}} » : une réception n’en apporte pas davantage.",
+      "above_tolerance": "Il ne peut plus arriver que {{quantity}} de « {{reference}} » : l’entreprise accepte au plus {{percent}} % au-delà de la commande.",
       "expiry_needs_lot": "Une date limite appartient à un lot : nommez le lot.",
       "deposit_rate_or_amount": "Un acompte est un pourcentage du devis ou un montant, l’un des deux.",
       "invalid_deposit_rate": "Acompte refusé : un pourcentage au-dessus de 0 et au-dessous de 100, trois décimales au plus.",

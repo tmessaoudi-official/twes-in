@@ -554,7 +554,9 @@
     },
     "purchase_receipt": {
       "receiver": "Name who received purchases",
-      "receiver_hint": "At each receipt of an order to a vendor, a member of the company or a name typed."
+      "receiver_hint": "At each receipt of an order to a vendor, a member of the company or a name typed.",
+      "over_receipt_tolerance_percent": "Tolerance above the order (%)",
+      "over_receipt_tolerance_percent_hint": "What a receipt may bring above the quantity ordered, as a percent of each line, cut down to what the unit counts (a piece is whole). 0 refuses any excess."
     },
     "import": {
       "csv_encoding": "Encoding of imported CSV files",

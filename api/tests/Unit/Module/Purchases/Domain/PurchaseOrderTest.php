@@ -184,6 +184,28 @@ final class PurchaseOrderTest extends TestCase
         self::assertSame(['0.000', PurchaseOrderStatus::Sent, []], [$screws->getReceived(), $order->getStatus(), $order->getReceipts()]);
     }
 
+    public function testTheCompanysToleranceLetsAReceiptBringMoreThanWasOrderedCutToWhatTheUnitCounts(): void
+    {
+        $order = $this->sent();
+        [$screws, $wire] = $order->getLines();
+
+        self::assertSame([$screws->outstanding(), $wire->outstanding()], [$screws->receivable(0), $wire->receivable(0)], 'no tolerance: what is outstanding');
+        self::assertSame(['10.000', '11.000', '2.875'], [$screws->receivable(9), $screws->receivable(15), $wire->receivable(15)], '10.9 pieces are 10, 11.5 are 11; 2.875 kg counts to the gram');
+
+        $order->receive($this->now, $this->now, null, [new ReceivedGoods($screws->getId(), $this->shelf, '11'), new ReceivedGoods($wire->getId(), $this->shelf, '2')], null, $this->now, tolerancePercent: 15);
+        self::assertSame(['11.000', '0.000', '0.000', '0.875'], [$screws->getReceived(), $screws->outstanding(), $screws->receivable(15), $wire->receivable(15)]);
+        self::assertSame(PurchaseOrderStatus::PartlyReceived, $order->getStatus(), 'the wire is still outstanding');
+
+        try {
+            $order->receive($this->now, $this->now, null, [new ReceivedGoods($wire->getId(), $this->shelf, '0.9')], null, $this->now, tolerancePercent: 15);
+            self::fail('Above the tolerance was received.');
+        } catch (InvalidPurchaseOrder $refused) {
+            self::assertSame(['lines[0].quantity', 'above_tolerance', ['quantity' => '0.875', 'reference' => 'FIL-2', 'percent' => 15]], [$refused->field, $refused->reason, $refused->params]);
+        }
+        $order->receive($this->now, $this->now, null, [new ReceivedGoods($wire->getId(), $this->shelf, '0.875')], null, $this->now, tolerancePercent: 15);
+        self::assertSame(['2.875', PurchaseOrderStatus::Received], [$wire->getReceived(), $order->getStatus()]);
+    }
+
     public function testAReceiptIsRefusedALineOfAnotherOrderOrAQuantityTheUnitDoesNotCount(): void
     {
         $order = $this->sent();

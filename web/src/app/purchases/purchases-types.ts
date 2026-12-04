@@ -76,6 +76,8 @@ export interface PurchaseOrderLine {
   vendorCode: string | null;
   received: string;
   outstanding: string;
+  /** What a receipt may still bring: what is outstanding, plus the company's tolerance above what was ordered. */
+  receivable: string;
 }
 
 export interface PurchaseOrderLineInput {

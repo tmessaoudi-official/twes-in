@@ -39,6 +39,7 @@ const answered = {
       net: '30.000',
       received: '4.000',
       outstanding: '8.000',
+      receivable: '9.000',
     },
   ],
   totalNet: '30.000',
@@ -110,7 +111,13 @@ describe('PurchasesApi', () => {
       recordedVendorNumber: 'FRN-0001',
       currencyScale: 3,
       lines: [
-        { productTracking: 'lot', unitName: 'pièce', received: '4.000', outstanding: '8.000' },
+        {
+          productTracking: 'lot',
+          unitName: 'pièce',
+          received: '4.000',
+          outstanding: '8.000',
+          receivable: '9.000',
+        },
       ],
       receipts: [{ id: 'r1', supplierReference: 'BL 77', lines: [{ lotCode: 'L-26' }] }],
     });

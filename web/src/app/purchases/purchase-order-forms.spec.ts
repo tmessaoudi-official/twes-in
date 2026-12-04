@@ -30,6 +30,7 @@ const line: PurchaseOrderLine = {
   vendorCode: null,
   received: '0.000',
   outstanding: '12.500',
+  receivable: '12.500',
 };
 
 const order: PurchaseOrderRow = {

@@ -56,6 +56,7 @@ final readonly class PurchaseOrderView
         $seesCost = $this->guard->may($company, ProductPermission::COST_READ);
         $printable = $seesCost || PurchaseOrderPrintSettings::printsWithoutPrices($this->settings, $company);
         $scale = $this->scales->of($company->getCurrency());
+        $tolerance = PurchaseReceiptSettings::overReceiptTolerance($this->settings, $company);
         $named = [];
         foreach ($orders as $order) {
             foreach ($order->getLines() as $line) {
@@ -79,8 +80,8 @@ final readonly class PurchaseOrderView
         $drafts = array_values(array_map(static fn (PurchaseOrder $order) => $order->getId(), array_filter($orders, static fn (PurchaseOrder $order): bool => PurchaseOrderStatus::Draft === $order->getStatus())));
         $deleteAlone = $this->drafts->notOffered($company, 'purchase_order', $drafts);
 
-        return array_map(static function (PurchaseOrder $order) use ($seesCost, $printable, $scale, $tracking, $shown, $deleteAlone): PurchaseOrderResource {
-            $resource = PurchaseOrderResource::of($order, $seesCost, $scale, $tracking);
+        return array_map(static function (PurchaseOrder $order) use ($seesCost, $printable, $scale, $tracking, $tolerance, $shown, $deleteAlone): PurchaseOrderResource {
+            $resource = PurchaseOrderResource::of($order, $seesCost, $scale, $tracking, $tolerance);
             $resource->offersCancel = !isset($deleteAlone[$order->getId()->toRfc4122()]);
             $resource->printable = $printable;
             $resource->vendorName = $shown[$order->getVendorId()->toRfc4122()] ?? $resource->vendorName;

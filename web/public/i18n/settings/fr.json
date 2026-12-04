@@ -554,7 +554,9 @@
     },
     "purchase_receipt": {
       "receiver": "Nommer qui a reçu les achats",
-      "receiver_hint": "À chaque réception d’une commande fournisseur, un membre de l’entreprise ou un nom saisi."
+      "receiver_hint": "À chaque réception d’une commande fournisseur, un membre de l’entreprise ou un nom saisi.",
+      "over_receipt_tolerance_percent": "Tolérance au-delà de la commande (%)",
+      "over_receipt_tolerance_percent_hint": "Ce qu’une réception peut apporter au-delà de la quantité commandée, en pourcentage de chaque ligne, coupé à ce que compte l’unité (une pièce est entière). 0 refuse tout excédent."
     },
     "import": {
       "csv_encoding": "Encodage des fichiers CSV importés",

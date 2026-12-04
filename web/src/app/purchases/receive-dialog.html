@@ -208,7 +208,7 @@
                 'purchases.receive.problems.' + problem
                   | translate
                     : {
-                        expected: (plain(row.line.outstanding) | amount: null),
+                        expected: (plain(row.line.receivable) | amount: null),
                         unit: row.line.unitName,
                       }
               }}

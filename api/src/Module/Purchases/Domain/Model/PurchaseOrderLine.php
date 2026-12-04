@@ -102,6 +102,22 @@ class PurchaseOrderLine implements CompanyOwned
         return $left->compare(0) <= 0 ? '0.000' : Decimal::format($left, PurchaseOrderLineDetails::QUANTITY_DECIMALS);
     }
 
+    /**
+     * What a receipt may still bring when the company accepts up to `$percent` % above what was ordered: the ordered
+     * quantity grown by that share, cut down to what the unit counts (a piece is whole), less what arrived; never below
+     * zero. At 0 % it is what is outstanding.
+     */
+    public function receivable(int $percent): string
+    {
+        if ($percent < 0) {
+            throw new \LogicException('A tolerance above what was ordered is a percent from 0.');
+        }
+        $ceiling = Decimal::floor(Decimal::of($this->quantity)->mul(100 + $percent)->div(100, Decimal::WORKING_SCALE), $this->unit->getDecimals());
+        $left = $ceiling->sub(Decimal::of($this->received));
+
+        return $left->compare(0) <= 0 ? '0.000' : Decimal::format($left, PurchaseOrderLineDetails::QUANTITY_DECIMALS);
+    }
+
     /** @internal kept by PurchaseOrder while it is a draft */
     public function keepVendorCode(?string $code): void
     {

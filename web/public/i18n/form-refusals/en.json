@@ -93,6 +93,7 @@
       "deduction_line_shape": "A line giving a deposit back counts one, with no product, lot, delivery note or discount.",
       "deduction_line_taxes": "A line giving a deposit back states what the deposit charged of each of its taxes.",
       "above_expected": "Only {{quantity}} of “{{reference}}” is still expected: a receipt brings no more than that.",
+      "above_tolerance": "Only {{quantity}} more of “{{reference}}” may arrive: the company accepts at most {{percent}}% above the order.",
       "expiry_needs_lot": "A use-by date belongs to a lot: name the lot.",
       "deposit_rate_or_amount": "A deposit is a percentage of the quote or an amount, one of the two.",
       "invalid_deposit_rate": "Deposit refused: a percentage above 0 and below 100, with at most three decimals.",

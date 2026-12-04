@@ -171,6 +171,30 @@ describe('companySettingsForm', () => {
     });
   });
 
+  it('gives how far above an order a receipt may go a whole row, so the pairs after it keep their rows', () => {
+    const tolerance = row({
+      key: 'purchase_receipt.over_receipt_tolerance_percent',
+      chain: 'parties',
+      type: 'int',
+      defaultValue: 0,
+      value: 0,
+      min: '0',
+      max: '100',
+    });
+    const fields = companySettingsForm([terms, tolerance]).sections.flatMap(
+      (section) => section.fields,
+    );
+
+    expect(
+      fields.find((field) => field.id === 'purchase_receipt__over_receipt_tolerance_percent'),
+    ).toMatchObject({
+      span: 2,
+      hint: 'settings.purchase_receipt.over_receipt_tolerance_percent_hint',
+      min: 0,
+      max: 100,
+    });
+  });
+
   it("carries each setting's constraints to its field", () => {
     const fields = companySettingsForm(rows).sections.flatMap((section) => section.fields);
     const byId = Object.fromEntries(fields.map((field) => [field.id, field]));

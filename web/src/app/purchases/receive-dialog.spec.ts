@@ -53,6 +53,7 @@ function line(id: string, patch: Partial<PurchaseOrderLine> = {}): PurchaseOrder
     vendorCode: null,
     received: '0.000',
     outstanding: '10.000',
+    receivable: patch.outstanding ?? '10.000',
     ...patch,
   };
 }

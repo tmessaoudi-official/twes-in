@@ -199,9 +199,9 @@ export class ReceiveDialog {
   /** How a person types the serial numbers of a piece received: one column, or one field per piece. */
   protected readonly serialEntry = inject(SettingsFacade).value(PRESENTATION.receiveSerials);
 
-  /** One field for each whole piece still expected, when the person types each piece in its own. */
+  /** One field for each whole piece that may still arrive, when the person types each piece in its own. */
   protected pieces(row: ReceiveRow): number[] {
-    return Array.from({ length: Math.floor(Number(row.line.outstanding)) }, (_, at) => at);
+    return Array.from({ length: Math.floor(Number(row.line.receivable)) }, (_, at) => at);
   }
 
   protected serialAt(row: ReceiveRow, piece: number): string {

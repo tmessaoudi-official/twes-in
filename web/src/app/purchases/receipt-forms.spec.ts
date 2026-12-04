@@ -26,6 +26,7 @@ function line(id: string, patch: Partial<PurchaseOrderLine> = {}): PurchaseOrder
     vendorCode: null,
     received: '0.000',
     outstanding: '20.000',
+    receivable: patch.outstanding ?? '20.000',
     ...patch,
   };
 }
@@ -89,6 +90,21 @@ describe('rowProblem', () => {
     expect(rowProblem(row({ line: half, quantity: '0.5' }), false)).toBeNull();
     expect(rowProblem(row({ line: half, quantity: '0.501' }), false)).toBe('over');
     expect(rowProblem(row({ line: half, quantity: '0.5', locationId: '' }), false)).toBe('place');
+  });
+
+  it('takes up to what the company’s tolerance lets arrive above the order, and says the tolerance', () => {
+    const tolerated = line('a', { outstanding: '10.000', receivable: '11.000' });
+    expect(rowProblem(row({ line: tolerated, quantity: '11' }), false)).toBeNull();
+    expect(rowProblem(row({ line: tolerated, quantity: '11.001' }), false)).toBe('over_tolerance');
+    const serial = line('s', {
+      productTracking: 'serial',
+      outstanding: '2.000',
+      receivable: '3.000',
+    });
+    expect(rowProblem(row({ line: serial, serials: 'SN1\nSN2\nSN3' }), false)).toBeNull();
+    expect(rowProblem(row({ line: serial, serials: 'SN1\nSN2\nSN3\nSN4' }), false)).toBe(
+      'serials_over_tolerance',
+    );
   });
 
   it('asks a lot of a lot-tracked product, within the API’s length', () => {

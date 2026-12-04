@@ -110,6 +110,7 @@ function orderIn(status: PurchaseOrderStatus): PurchaseOrderRow {
         vendorCode: 'SUD-VIS6',
         received: status === 'partly_received' ? '40.000' : '0.000',
         outstanding: status === 'partly_received' ? '60.000' : '100.000',
+        receivable: status === 'partly_received' ? '60.000' : '100.000',
       },
     ],
     totalNet: '12.000',

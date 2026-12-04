@@ -229,16 +229,17 @@ class PurchaseOrder implements CompanyOwned
 
     /**
      * Records goods that arrived against the order on a day of the company's, from its issue day to today: each part
-     * names a line of this order, and all parts of one line together never bring more than is still outstanding of it.
-     * The order is received once nothing is outstanding, partly received until then. Who received is named as the
-     * company's rule asks: never where it is off, always where it is required.
+     * names a line of this order, and all parts of one line together never bring more than is still outstanding of it,
+     * or than the company's tolerance above what was ordered allows (`$tolerancePercent`, 0 for none). The order is
+     * received once nothing is outstanding, partly received until then. Who received is named as the company's rule
+     * asks: never where it is off, always where it is required.
      *
      * @param list<ReceivedGoods> $goods in the order the person gave them
      *
      * @throws PurchaseOrderTransitionRefused
      * @throws InvalidPurchaseOrder
      */
-    public function receive(\DateTimeImmutable $receivedOn, \DateTimeImmutable $today, ?string $supplierReference, array $goods, ?Uuid $recordedBy, \DateTimeImmutable $now, ReceiverRule $rule = ReceiverRule::Optional, ?Receiver $receiver = null): GoodsReceipt
+    public function receive(\DateTimeImmutable $receivedOn, \DateTimeImmutable $today, ?string $supplierReference, array $goods, ?Uuid $recordedBy, \DateTimeImmutable $now, ReceiverRule $rule = ReceiverRule::Optional, ?Receiver $receiver = null, int $tolerancePercent = 0): GoodsReceipt
     {
         if (!$this->status->open()) {
             $refused = \sprintf('The order %s is %s: goods are received against a sent order that is still open.', $this->reference(), $this->status->value);
@@ -275,8 +276,10 @@ class PurchaseOrder implements CompanyOwned
             }
             $key = $line->getId()->toRfc4122();
             $brought[$key] = ($brought[$key] ?? Decimal::of('0'))->add(Decimal::of($quantity));
-            if ($brought[$key]->compare(Decimal::of($line->outstanding())) > 0) {
-                throw new InvalidPurchaseOrder(\sprintf('lines[%d].quantity', $index), \sprintf('%s of %s is still expected: a receipt brings no more than that.', $line->outstanding(), $line->getProductReference()), 'above_expected', ['quantity' => Decimal::format(Decimal::of($line->outstanding()), $line->getUnit()->getDecimals()), 'reference' => $line->getProductReference()]);
+            $receivable = $line->receivable($tolerancePercent);
+            if ($brought[$key]->compare(Decimal::of($receivable)) > 0) {
+                $most = Decimal::format(Decimal::of($receivable), $line->getUnit()->getDecimals());
+                throw 0 === $tolerancePercent ? new InvalidPurchaseOrder(\sprintf('lines[%d].quantity', $index), \sprintf('%s of %s is still expected: a receipt brings no more than that.', $receivable, $line->getProductReference()), 'above_expected', ['quantity' => $most, 'reference' => $line->getProductReference()]) : new InvalidPurchaseOrder(\sprintf('lines[%d].quantity', $index), \sprintf('%s of %s may still arrive, %d %% above what was ordered at most.', $receivable, $line->getProductReference(), $tolerancePercent), 'above_tolerance', ['quantity' => $most, 'reference' => $line->getProductReference(), 'percent' => $tolerancePercent]);
             }
             $parts[] = [$line, new ReceivedGoods($part->orderLineId, $part->locationId, $quantity, $part->lotCode, $part->lotExpiresOn, $part->unitCost)];
         }

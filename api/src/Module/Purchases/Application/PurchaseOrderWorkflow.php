@@ -138,7 +138,7 @@ final readonly class PurchaseOrderWorkflow implements DeclaresAuditActions
                 // Whoever may not read costs gives none: a cost sent anyway is not theirs to set.
                 $goods = array_map(static fn (ReceivedGoods $part): ReceivedGoods => new ReceivedGoods($part->orderLineId, $part->locationId, $part->quantity, $part->lotCode, $part->lotExpiresOn), $goods);
             }
-            $receipt = $order->receive($receivedOn, $today, $supplierReference, $goods, $actorUserId, $now, PurchaseReceiptSettings::receiverRule($this->settings, $company), $receiver);
+            $receipt = $order->receive($receivedOn, $today, $supplierReference, $goods, $actorUserId, $now, PurchaseReceiptSettings::receiverRule($this->settings, $company), $receiver, PurchaseReceiptSettings::overReceiptTolerance($this->settings, $company));
 
             $lines = [];
             foreach ($receipt->getLines() as $line) {

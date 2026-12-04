@@ -185,7 +185,7 @@ function valueAt(row: SettingRow, level: SettingLevel): unknown {
  * price leaves of its review, what a price following its cost keeps of its margin, which « À vérifier » reasons a
  * product leaves out, whether a photo keeps what its camera wrote, where a document's VAT is rounded, what a credit
  * note does with its invoice's stamp and which cost it takes back, the taxes a late fee carries, are declared last and close their section on a row
- * each.
+ * each; how far above an order a receipt may go, declared after « Reçu par » of the receipts, takes its own row there.
  */
 const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'document.watermark_spread',
@@ -210,6 +210,7 @@ const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'credit_note.cost',
   'accounting_export.account_codes',
   'late_fees.line_taxes',
+  'purchase_receipt.over_receipt_tolerance_percent',
 ]);
 
 /**

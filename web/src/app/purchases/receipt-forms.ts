@@ -33,10 +33,12 @@ export interface ReceiveRow {
 export type RowProblem =
   | 'quantity'
   | 'over'
+  | 'over_tolerance'
   | 'place'
   | 'lot'
   | 'lot_length'
   | 'serials_over'
+  | 'serials_over_tolerance'
   | 'serials_repeated'
   | 'serial_length'
   | 'unit_cost';
@@ -77,6 +79,11 @@ export function bringsGoods(row: ReceiveRow): boolean {
   return typedText(row.quantity) !== '' && thousandths(row.quantity) !== 0n;
 }
 
+/** Whether the company's tolerance lets this line receive more than is still outstanding of what was ordered. */
+export function tolerated(line: PurchaseOrderLine): boolean {
+  return thousandths(line.receivable) > thousandths(line.outstanding);
+}
+
 export function rowProblem(row: ReceiveRow, seesCost: boolean): RowProblem | null {
   if (!bringsGoods(row)) {
     return typedText(row.quantity) === '' || isQuantity(row.quantity) ? null : 'quantity';
@@ -86,10 +93,14 @@ export function rowProblem(row: ReceiveRow, seesCost: boolean): RowProblem | nul
     const serials = serialsOf(row);
     if (new Set(serials).size !== serials.length) return 'serials_repeated';
     if (serials.some((serial) => serial.length > LOT_CODE_MAX)) return 'serial_length';
-    if (BigInt(serials.length) * 1000n > thousandths(row.line.outstanding)) return 'serials_over';
+    if (BigInt(serials.length) * 1000n > thousandths(row.line.receivable)) {
+      return tolerated(row.line) ? 'serials_over_tolerance' : 'serials_over';
+    }
   } else {
     if (!isQuantity(row.quantity)) return 'quantity';
-    if (thousandths(row.quantity) > thousandths(row.line.outstanding)) return 'over';
+    if (thousandths(row.quantity) > thousandths(row.line.receivable)) {
+      return tolerated(row.line) ? 'over_tolerance' : 'over';
+    }
     if (row.line.productTracking === 'lot') {
       if (typedText(row.lotCode) === '') return 'lot';
       if (typedText(row.lotCode).length > LOT_CODE_MAX) return 'lot_length';
