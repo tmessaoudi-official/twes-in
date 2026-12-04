@@ -47,6 +47,7 @@ use App\Settings\Application\DocumentFormats;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
 use App\Shared\Application\DomainEvents;
+use App\Shared\Application\ShortSales\LinesRefused;
 use App\Shared\Application\ShortSales\SaleStock;
 use App\Shared\Application\ShortSales\ShortOfStock;
 use App\Shared\Application\ShortSales\ShortSaleConsent;
@@ -114,7 +115,9 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
      *                              must name someone, or names someone where they name nobody
      * @throws InvalidInvoice       on `amountDue` when a credit note comes to more than its invoice invoiced less its earlier credit notes;
      *                              on `excessTo` when part of it was already paid and it does not say where that goes
+     *                              on `lines[n].unitId` when the company refuses a line counted in another unit than its stock
      * @throws ShortOfStock         when « Sortie sans stock enregistré » refuses what its own lines take, or asks it confirmed
+     * @throws LinesRefused         when the company refuses a named lot that cannot hand over what its line says
      */
     public function issue(Company $company, Uuid $id, ?Uuid $actorUserId, ?CreditExcessTo $excessTo = null, ?ShortSaleConsent $consent = null): Invoice
     {
@@ -276,6 +279,7 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
      * @return list<SoldLine> what the invoice sells of its own lines, which SaleStock::takeOut takes out under the stock's
      *                        locks once it is numbered
      *
+     * @throws InvalidInvoice when the company refuses a line counted in another unit than its stock
      * @throws ShortOfStock
      */
     private function stockedEnough(Company $company, Invoice $invoice, ShortSaleConsent $consent): array
@@ -285,6 +289,12 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
             if (null !== $line->getProduct() && null === $line->getSourceDeliveryNoteLineId()) {
                 $lines[] = new SoldLine($index, $line->getProduct()->getId(), $line->getQuantity(), $line->getUnit()->getId(), $line->getLotCode());
             }
+        }
+        // No unit converts into another, so a line counted in another unit than its stock moves nothing; a company that
+        // wants its stock exact refuses it here rather than see it said after the sale.
+        $otherUnit = [] === $lines ? null : $this->stock->inAnotherUnit($company, $lines);
+        if (null !== $otherUnit) {
+            throw new InvalidInvoice(\sprintf('lines[%d].unitId', $otherUnit->index), \sprintf('The stock of %s is counted in %s: this line moves no stock, which the company refuses.', $otherUnit->productReference, $otherUnit->stockUnit), 'stock_unit_differs', $otherUnit->params());
         }
         $refused = [] === $lines ? null : $this->stock->shortfall($company, $invoice->getEstablishment()->getId(), $consent->roleId, $lines)->refusal($consent);
         if (null !== $refused) {

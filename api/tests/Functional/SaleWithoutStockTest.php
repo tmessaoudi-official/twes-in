@@ -37,6 +37,8 @@ final class SaleWithoutStockTest extends ApiTestCase
 {
     private const string KEY = 'stock.sale_without_stock';
     private const string SELL_SHORT = 'stock.sell_short';
+    private const string OTHER_UNIT = 'stock.line_in_other_unit';
+    private const string NAMED_LOT = 'stock.named_lot_unavailable';
     private const array SELLING = ['stock.read', 'stock.write', 'delivery_note.read', 'delivery_note.write', 'delivery_note.validate', 'invoice.read', 'invoice.write', 'invoice.issue'];
 
     private Company $company;
@@ -123,6 +125,129 @@ final class SaleWithoutStockTest extends ApiTestCase
         // What the stock covers is sold as ever.
         $this->postJson($this->path('delivery-notes', $this->draftNote($customerId, '2')).'/validate', null);
         self::assertResponseIsSuccessful();
+    }
+
+    /** A line counted in another unit than its product's stock moves nothing and is said, by default, at both moments. */
+    public function testByDefaultALineInAnotherUnitThanItsStockIsSoldAndMovesNothing(): void
+    {
+        $this->signedIn(self::SELLING);
+        $this->received('2');
+        $customerId = $this->customer();
+        $hours = [['productId' => $this->laptopId, 'quantity' => '1', 'unitId' => $this->unitIdOf('HUR')]];
+
+        $this->postJson($this->path('delivery-notes', $this->draftNote($customerId, '1', $hours)).'/validate', null);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->path('invoices', $this->draftInvoice($customerId, '1', $hours)).'/issue', null);
+        self::assertResponseIsSuccessful();
+
+        self::assertSame(['2.000'], array_column($this->levels(), 'quantity'));
+    }
+
+    /**
+     * Where the company refuses it (stock.line_in_other_unit), a line of a product whose stock is kept, counted in another
+     * unit than that stock, is refused when the sale is made, never while it is a draft: no number, nothing moved. A line
+     * of a product whose stock is not kept is sold as ever, whatever its unit.
+     */
+    public function testWhereTheCompanyRefusesItALineInAnotherUnitIsRefusedAtTheSale(): void
+    {
+        $this->signedIn(self::SELLING);
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $this->em()->persist(new Setting(SettingAddress::company($company), self::OTHER_UNIT, 'refuse', self::heldNow()));
+        $this->em()->flush();
+        $this->received('2');
+        $customerId = $this->customer();
+        $lines = [
+            ['productId' => $this->consumableId, 'quantity' => '1', 'unitId' => $this->unitIdOf('HUR')],
+            ['productId' => $this->laptopId, 'quantity' => '1', 'unitId' => $this->unitIdOf('HUR')],
+        ];
+        $noteId = $this->draftNote($customerId, '1', $lines);
+        $invoiceId = $this->draftInvoice($customerId, '1', $lines);
+
+        foreach (['delivery-notes' => $noteId, 'invoices' => $invoiceId] as $resource => $id) {
+            foreach ('delivery-notes' === $resource ? ['/validate', '/validate-and-deliver'] : ['/issue'] as $act) {
+                $this->postJson($this->path($resource, $id).$act, '/validate-and-deliver' === $act ? [] : null);
+                self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $resource.$act);
+                self::assertSame([[
+                    'propertyPath' => 'lines[1].unitId',
+                    'reason' => 'stock_unit_differs',
+                    'params' => ['product' => 'ART-001', 'name' => 'Portable 14"', 'unit' => $this->unitName()],
+                ]], $this->refusals(), $resource.$act);
+            }
+            $this->getJson($this->path($resource, $id));
+            self::assertSame('draft', $this->stringAt($this->json(), 'status'));
+            self::assertNull($this->json()['number'] ?? null);
+        }
+        self::assertSame(['2.000'], array_column($this->levels(), 'quantity'));
+
+        $this->postJson($this->path('delivery-notes', $this->draftNote($customerId, '1', [$lines[0], ['productId' => $this->laptopId, 'quantity' => '1']])).'/validate', null);
+        self::assertResponseIsSuccessful('a line in the stock\'s own unit, and one whose stock is not kept, are sold as ever');
+    }
+
+    /** A line naming a lot takes that lot alone: what it cannot hand over moves nothing and is said, by default. */
+    public function testByDefaultALineNamingALotThatCannotHandItOverIsSoldAndTakesOnlyWhatTheLotHolds(): void
+    {
+        $this->signedIn(self::SELLING);
+        $customerId = $this->customer();
+        $glue = $this->lotTracked();
+        $this->receivedInLot($glue, 'G1', '2', '+60 days');
+        $this->receivedInLot($glue, 'G2', '5', '+90 days');
+
+        $this->postJson($this->path('delivery-notes', $this->draftNote($customerId, '3', [['productId' => $glue, 'quantity' => '3', 'lotCode' => 'G1'], ['productId' => $glue, 'quantity' => '1', 'lotCode' => 'G9']])).'/validate', null);
+        self::assertResponseIsSuccessful();
+
+        self::assertSame(['G1' => '0.000', 'G2' => '5.000'], $this->lotLevels($glue), 'the lot named, never another in its place');
+    }
+
+    /**
+     * Where the company refuses it (stock.named_lot_unavailable), a sale whose line names a lot that cannot hand over what
+     * it says is refused when made, read under the stock's locks, even where any sale beyond the stock is allowed: each
+     * such line named on its lot, nothing moved, no number. Another lot is never taken in its place.
+     */
+    public function testWhereTheCompanyRefusesItANamedLotThatCannotHandOverRefusesTheSale(): void
+    {
+        $this->signedIn(self::SELLING);
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $this->em()->persist(new Setting(SettingAddress::company($company), self::NAMED_LOT, 'refuse', self::heldNow()));
+        $this->em()->flush();
+        $this->received('2');
+        $customerId = $this->customer();
+        $glue = $this->lotTracked();
+        $this->receivedInLot($glue, 'G1', '2', '+60 days');
+        $this->receivedInLot($glue, 'G2', '5', '+90 days');
+        $this->receivedInLot($glue, 'OLD', '1', '-3 days');
+        $location = $this->defaultLocationCode();
+        $lines = [
+            ['productId' => $this->laptopId, 'quantity' => '1'],
+            ['productId' => $glue, 'quantity' => '3', 'lotCode' => 'G1'],
+            ['productId' => $glue, 'quantity' => '1', 'lotCode' => 'OLD'],
+            ['productId' => $glue, 'quantity' => '1', 'lotCode' => 'G9'],
+        ];
+        $noteId = $this->draftNote($customerId, '1', $lines);
+        $invoiceId = $this->draftInvoice($customerId, '1', $lines);
+        $glueNamed = ['product' => 'ART-020', 'name' => 'Colle'];
+
+        foreach (['delivery-notes' => $noteId, 'invoices' => $invoiceId] as $resource => $id) {
+            foreach ('delivery-notes' === $resource ? ['/validate', '/validate-and-deliver'] : ['/issue'] as $act) {
+                $this->postJson($this->path($resource, $id).$act, '/validate-and-deliver' === $act ? [] : null);
+                self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $resource.$act);
+                self::assertSame([
+                    ['propertyPath' => 'lines[1].lotCode', 'reason' => 'lot_not_here', 'params' => [...$glueNamed, 'lot' => 'G1', 'missing' => '1.000', 'unit' => $this->unitName(), 'location' => $location]],
+                    ['propertyPath' => 'lines[2].lotCode', 'reason' => 'lot_expired', 'params' => [...$glueNamed, 'lot' => 'OLD']],
+                    ['propertyPath' => 'lines[3].lotCode', 'reason' => 'lot_not_here', 'params' => [...$glueNamed, 'lot' => 'G9', 'missing' => '1.000', 'unit' => $this->unitName(), 'location' => $location]],
+                ], $this->refusals(), $resource.$act);
+            }
+            $this->getJson($this->path($resource, $id));
+            self::assertSame('draft', $this->stringAt($this->json(), 'status'));
+            self::assertNull($this->json()['number'] ?? null);
+        }
+        self::assertSame(['2.000'], array_column($this->levels(), 'quantity'), 'nothing of the sale moved');
+        self::assertSame(['G1' => '2.000', 'G2' => '5.000', 'OLD' => '1.000'], $this->lotLevels($glue));
+
+        $this->postJson($this->path('invoices', $this->draftInvoice($customerId, '1', [$lines[0], ['productId' => $glue, 'quantity' => '2', 'lotCode' => 'g1'], ['productId' => $glue, 'quantity' => '1']])).'/issue', null);
+        self::assertResponseIsSuccessful('a lot that holds the line, named in any case, and a line naming none are sold as ever');
+        self::assertSame(['G1' => '0.000', 'G2' => '4.000', 'OLD' => '1.000'], $this->lotLevels($glue));
     }
 
     /**
@@ -249,6 +374,34 @@ final class SaleWithoutStockTest extends ApiTestCase
         return $glue->getId()->toRfc4122();
     }
 
+    private function receivedInLot(string $productId, string $lot, string $quantity, string $expires): void
+    {
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $productId, 'locationId' => $this->defaultLocationId(), 'quantity' => $quantity, 'lotCode' => $lot, 'lotExpiresOn' => self::dayAsDate($this->company, $expires)->format('Y-m-d')]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, $lot);
+    }
+
+    /** @return array<string, string> what each lot of the product holds, by its code */
+    private function lotLevels(string $productId): array
+    {
+        $this->getJson($this->path('stock-levels').'?productId='.$productId);
+        self::assertResponseIsSuccessful();
+        $levels = [];
+        foreach ($this->jsonList() as $row) {
+            $levels[$this->stringAt($row, 'lotCode')] = $this->stringAt($row, 'quantity');
+        }
+        ksort($levels);
+
+        return $levels;
+    }
+
+    private function defaultLocationCode(): string
+    {
+        $this->getJson($this->path('stock-locations'));
+        self::assertResponseIsSuccessful();
+
+        return $this->stringAt($this->jsonList()[0], 'code');
+    }
+
     private function received(string $quantity): void
     {
         $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->laptopId, 'locationId' => $this->defaultLocationId(), 'quantity' => $quantity]);
@@ -326,6 +479,14 @@ final class SaleWithoutStockTest extends ApiTestCase
         self::assertResponseIsSuccessful();
 
         return $this->stringAt($this->jsonList()[0], 'id');
+    }
+
+    private function unitIdOf(string $code): string
+    {
+        $unit = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany($code, $this->company->getId());
+        self::assertNotNull($unit);
+
+        return $unit->getId()->toRfc4122();
     }
 
     private function unitName(): string

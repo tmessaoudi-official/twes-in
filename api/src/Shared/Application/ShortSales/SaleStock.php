@@ -19,6 +19,14 @@ use Symfony\Component\Uid\Uuid;
  */
 interface SaleStock
 {
+    /**
+     * The first line counted in another unit than its product's stock, where the company refuses such a sale
+     * (stock.line_in_other_unit); null where it lets the sale through, the line then moving nothing and said.
+     *
+     * @param list<SoldLine> $lines
+     */
+    public function inAnotherUnit(Company $company, array $lines): ?LineInAnotherUnit;
+
     /** @param list<SoldLine> $lines */
     public function shortfall(Company $company, Uuid $establishmentId, ?Uuid $roleId, array $lines): Shortfall;
 
@@ -32,6 +40,7 @@ interface SaleStock
      * @param list<SoldLine> $lines
      *
      * @throws ShortOfStock
+     * @throws LinesRefused where the company refuses a named lot that cannot hand over what its line says
      */
     public function takeOut(Company $company, Uuid $establishmentId, ShortSaleConsent $consent, SoldDocument $document, array $lines): void;
 }

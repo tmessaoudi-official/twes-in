@@ -19,6 +19,7 @@ use App\Module\DeliveryNotes\Domain\Exception\InvalidDeliveryNote;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Output\DeliveryNoteView;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Resource\DeliveryNoteResource;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Security\DeliveryNotePermission;
+use App\Shared\Application\ShortSales\LinesRefused;
 use App\Shared\Application\ShortSales\ShortOfStock;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Application\Numbering\NoNumberingSeries;
@@ -57,6 +58,8 @@ final readonly class ValidateDeliveryNoteProcessor implements ProcessorInterface
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         } catch (ShortOfStock $short) {
             throw DomainRule::shortOfStock($short);
+        } catch (LinesRefused $refused) {
+            throw DomainRule::linesRefused($refused);
         }
 
         return $this->view->of($note);

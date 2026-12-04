@@ -97,7 +97,11 @@
       "cost_on_receive": "What a stock receipt does to a product's cost",
       "cost_on_receive_hint": "When a receipt comes with a cost: let whoever receives choose, always apply the stock’s weighted average or this receipt’s cost, or never change the product’s cost.",
       "sale_without_stock": "Sale without recorded stock",
-      "sale_without_stock_hint": "When an invoice issued or a delivery note validated takes more than the stock: let it go below zero and flag it, have someone allowed confirm it, or refuse it. An establishment or a role may have its own."
+      "sale_without_stock_hint": "When an invoice issued or a delivery note validated takes more than the stock: let it go below zero and flag it, have someone allowed confirm it, or refuse it. An establishment or a role may have its own.",
+      "line_in_other_unit": "Line in another unit",
+      "line_in_other_unit_hint": "A line of a product whose stock is kept, counted in another unit than that stock, does not move it: no unit converts into another. Let it through and flag it, or refuse it when a delivery note is validated or an invoice issued.",
+      "named_lot_unavailable": "Named lot unavailable",
+      "named_lot_unavailable_hint": "A line naming its lot takes that lot and no other: what it does not hold where the goods leave from, or all of it when it expired and nobody released it, does not move. Let it through and flag it, or refuse the sale when a delivery note is validated or an invoice issued."
     },
     "customer_screen": {
       "show_stock": "Say on the customer screen whether a product is in stock or not",
@@ -192,6 +196,14 @@
         "sale_without_stock": {
           "allow": "Allow and flag",
           "confirm": "Confirm",
+          "refuse": "Refuse"
+        },
+        "line_in_other_unit": {
+          "say": "Let it through and flag it",
+          "refuse": "Refuse"
+        },
+        "named_lot_unavailable": {
+          "say": "Let it through and flag it",
           "refuse": "Refuse"
         }
       },

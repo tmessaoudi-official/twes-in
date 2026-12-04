@@ -35,6 +35,8 @@ use App\Settings\Application\SettingCatalog;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Shared\Application\LiveChange;
+use App\Shared\Application\ShortSales\LineInAnotherUnit;
+use App\Shared\Application\ShortSales\SoldLine;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
 use App\Tests\Support\FakeTransactions;
@@ -192,6 +194,27 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         self::assertStringContainsString('ART-001', $skipped[0]);
         self::assertStringContainsString('ART-002', $skipped[1], 'a quantity that is not a number moves nothing');
         self::assertSame([['ART-002', '001', 'out', '-1.000']], $this->written());
+    }
+
+    public function testTheLinesInAnotherUnitThanTheirStockAreNamedInTheDocumentsOrderWhileInventoryIsOn(): void
+    {
+        $lines = [
+            new SoldLine(4, $this->laptop->getId(), '1.000', $this->kilogram->getId(), null),
+            new SoldLine(0, $this->untracked->getId(), '1.000', $this->kilogram->getId(), null),
+            new SoldLine(1, $this->laptop->getId(), '1.000', $this->kilogram->getId(), null),
+            new SoldLine(2, $this->flour->getId(), '1.000', $this->kilogram->getId(), null),
+            new SoldLine(3, $this->support->getId(), '1.000', $this->kilogram->getId(), null),
+            new SoldLine(5, null, '1.000', $this->kilogram->getId(), null),
+            new SoldLine(6, $this->laptop->getId(), '1.000', $this->piece->getId(), null),
+        ];
+
+        self::assertEquals([
+            new LineInAnotherUnit(1, 'ART-001', 'Portable', 'Pièce'),
+            new LineInAnotherUnit(4, 'ART-001', 'Portable', 'Pièce'),
+        ], $this->move->inAnotherUnit($this->company->getId(), $lines), 'a product whose stock is not kept, a service and a free line move nothing whatever their unit');
+
+        $this->states->save(ModuleState::of($this->company, InventoryModule::KEY, false, $this->clock->now()));
+        self::assertSame([], $this->move->inAnotherUnit($this->company->getId(), $lines), 'no stock is kept while the module is off');
     }
 
     public function testATrackedProductLeavesFromItsFirstLotsToExpireAndComesBackToThemOnCancel(): void

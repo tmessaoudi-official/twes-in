@@ -29,6 +29,9 @@ use App\Module\Products\Domain\ValueObject\ProductTracking;
 use App\ModuleRegistry\Application\ModuleStates;
 use App\Shared\Application\LiveChange;
 use App\Shared\Application\LiveChanges;
+use App\Shared\Application\ShortSales\LineInAnotherUnit;
+use App\Shared\Application\ShortSales\LinesRefused;
+use App\Shared\Application\ShortSales\RefusedLine;
 use App\Shared\Application\ShortSales\ShortLine;
 use App\Shared\Application\ShortSales\SoldLine;
 use App\Shared\Application\Transactions;
@@ -100,29 +103,35 @@ final readonly class MoveStockForDeliveryNotes
      * locked, and throws to refuse the sale before anything is written. What is written then is what the move after the
      * commit would write; that move finds it and takes nothing more, so what it left out is answered here to be told. When
      * it wrote nothing, the move after the commit takes it all again and tells it: nothing is answered, nothing told twice.
+     * Where the company refuses a named lot that cannot hand over what its line says (stock.named_lot_unavailable), that is
+     * read under the same locks and the whole sale refused, its lines named; another lot is never taken in its place.
      *
-     * @param list<SoldLine>                  $lines
-     * @param \Closure(list<ShortLine>): void $refuse
+     * @param list<SoldLine>                         $lines
+     * @param (\Closure(list<ShortLine>): void)|null $refuse none where the rule lets any sale through
      *
      * @return list<string> why a line of a product whose stock is kept moved nothing
+     *
+     * @throws LinesRefused when a named lot is refused
      */
-    public function soldUnderLocks(string $sourceType, Uuid $sourceId, Uuid $companyId, Uuid $establishmentId, array $lines, \Closure $refuse): array
+    public function soldUnderLocks(string $sourceType, Uuid $sourceId, Uuid $companyId, Uuid $establishmentId, array $lines, ?\Closure $refuse, bool $refuseNamedLots = false): array
     {
-        $delivered = array_map(static fn (SoldLine $line): DeliveredQuantity => new DeliveredQuantity($line->productId, $line->quantity, $line->unitId, $line->lotCode), $lines);
-
-        $skipped = $this->takeOut($sourceType, $sourceId, $companyId, $establishmentId, $delivered, fn () => $refuse($this->shortOf($companyId, $establishmentId, $lines)));
+        // The sold lines go in as they are, so a refusal names each by its index on the document.
+        $skipped = $this->takeOut($sourceType, $sourceId, $companyId, $establishmentId, $lines, null === $refuse ? null : fn () => $refuse($this->shortOf($companyId, $establishmentId, $lines)), $refuseNamedLots);
 
         // Nothing written: the move after the commit runs again, finds the same lines in no lot and says so itself.
         return [] === $this->movements->ofSource($sourceType, $sourceId, $companyId) ? [] : $skipped;
     }
 
     /**
-     * @param list<DeliveredQuantity> $lines
-     * @param (\Closure(): void)|null $underLocks run once the places are locked, before anything is written
+     * @param list<DeliveredQuantity|SoldLine> $lines
+     * @param (\Closure(): void)|null          $underLocks      run once the places are locked, before anything is written
+     * @param bool                             $refuseNamedLots a named lot short or expired refuses the sale rather than be said
      *
      * @return list<string>
+     *
+     * @throws LinesRefused
      */
-    private function takeOut(string $sourceType, Uuid $sourceId, Uuid $companyId, Uuid $establishmentId, array $lines, ?\Closure $underLocks = null): array
+    private function takeOut(string $sourceType, Uuid $sourceId, Uuid $companyId, Uuid $establishmentId, array $lines, ?\Closure $underLocks = null, bool $refuseNamedLots = false): array
     {
         if (!$this->modules->isEnabled($companyId, self::MODULE) || [] !== $this->movements->ofSource($sourceType, $sourceId, $companyId)) {
             return [];
@@ -151,7 +160,7 @@ final readonly class MoveStockForDeliveryNotes
         // The company's day decides which lots have expired: a lot used by today still leaves today, wherever the server is.
         $today = $now->setTimezone(new \DateTimeZone($establishment->getCompany()->getTimezone()));
 
-        return $this->transactions->run(function () use ($establishment, $companyId, $out, $sourceType, $sourceId, $now, $today, $skipped, $underLocks): array {
+        return $this->transactions->run(function () use ($establishment, $companyId, $out, $sourceType, $sourceId, $now, $today, $skipped, $underLocks, $refuseNamedLots): array {
             $default = $this->locations->defaultOf($establishment);
             $products = [];
             foreach ($out as [$product]) {
@@ -184,7 +193,8 @@ final readonly class MoveStockForDeliveryNotes
             }
             $written = [];
             $taking = [];
-            foreach ($out as [$product, $quantity, $named]) {
+            $refused = [];
+            foreach ($out as [$product, $quantity, $named, $index]) {
                 $list = $places[$product->getId()->toRfc4122()];
                 if (ProductTracking::None === $product->getTracking()) {
                     foreach (self::shared($this->movements, $product, $list, $quantity) as [$place, $leaves]) {
@@ -213,11 +223,17 @@ final readonly class MoveStockForDeliveryNotes
                     }
                     $short = $picked->short;
                 }
-                if (1 === new Number($short)->compare(0)) {
+                if (1 === new Number($short)->compare(0) && null !== $named && $refuseNamedLots) {
+                    $refused[] = self::namedRefused($index, $short, $product, $named, $list[0]->getCode(), LotPicking::find($first ?? [], $named), $today);
+                } elseif (1 === new Number($short)->compare(0)) {
                     $skipped[] = null === $named
                         ? \sprintf('%s of %s was in no lot in date at %s, so it moved no stock: receive it under its lot, or release an expired one', $short, $product->getReference(), $list[0]->getCode())
                         : self::namedShort($short, $product->getReference(), $named, $list[0]->getCode(), LotPicking::find($first ?? [], $named), $today);
                 }
+            }
+            // Refused, nothing of the sale is written, and its transaction rolls back with this one.
+            if ([] !== $refused) {
+                throw new LinesRefused($refused);
             }
             if ([] !== $written) {
                 $this->movements->save(...$written);
@@ -276,6 +292,31 @@ final readonly class MoveStockForDeliveryNotes
         usort($short, static fn (ShortLine $a, ShortLine $b): int => $a->index <=> $b->index);
 
         return $short;
+    }
+
+    /**
+     * The lines of products whose stock is kept that are counted in another unit than that stock, in the document's
+     * order: they move nothing, as no unit converts into another. None while the stock module is off.
+     *
+     * @param list<SoldLine> $lines
+     *
+     * @return list<LineInAnotherUnit>
+     */
+    public function inAnotherUnit(Uuid $companyId, array $lines): array
+    {
+        if (!$this->modules->isEnabled($companyId, self::MODULE)) {
+            return [];
+        }
+        $found = [];
+        foreach ($lines as $line) {
+            $product = null === $line->productId ? null : $this->products->ofIdInCompany($line->productId, $companyId)?->standingFor();
+            if (null !== $product && $this->stock->tracked($product) && !$product->getUnit()->getId()->equals($line->unitId)) {
+                $found[] = new LineInAnotherUnit($line->index, $product->getReference(), $product->getDetails()->name, $product->getUnit()->getName());
+            }
+        }
+        usort($found, static fn (LineInAnotherUnit $a, LineInAnotherUnit $b): int => $a->index <=> $b->index);
+
+        return $found;
     }
 
     /**
@@ -400,6 +441,17 @@ final readonly class MoveStockForDeliveryNotes
 
             return null === $taken ? $each : new LotOnHand($each->lot, new Number('0.000')->add(new Number($each->quantity)->sub($taken))->value);
         }, $onHand);
+    }
+
+    /** What a line naming its lot is refused for, where the company refuses it: its lot expired unreleased, or holds less here. */
+    private static function namedRefused(int $index, string $short, Product $product, string $code, string $location, ?LotOnHand $found, \DateTimeImmutable $today): RefusedLine
+    {
+        $named = ['product' => $product->getReference(), 'name' => $product->getDetails()->name, 'lot' => $code];
+        if (null !== $found && !$found->lot->deliverableOn($today)) {
+            return new RefusedLine($index, 'lotCode', \sprintf('Lot %s of %s is expired and nobody released it.', $code, $product->getReference()), LinesRefused::LOT_EXPIRED, $named);
+        }
+
+        return new RefusedLine($index, 'lotCode', \sprintf('Lot %s of %s lacks %s at %s.', $code, $product->getReference(), $short, $location), LinesRefused::LOT_NOT_HERE, [...$named, 'missing' => $short, 'unit' => $product->getUnit()->getName(), 'location' => $location]);
     }
 
     /** Why what a line named was not all taken: its lot is not at the location, expired unreleased, or holds less. */

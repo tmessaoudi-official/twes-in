@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace App\Shared\Infrastructure\ApiPlatform\Output;
 
 use ApiPlatform\Validator\Exception\ValidationException;
+use App\Shared\Application\ShortSales\LinesRefused;
+use App\Shared\Application\ShortSales\RefusedLine;
 use App\Shared\Application\ShortSales\ShortLine;
 use App\Shared\Application\ShortSales\ShortOfStock;
 use Symfony\Component\Validator\Constraint;
@@ -57,6 +59,17 @@ final class DomainRule extends Constraint
     {
         $violations = array_map(
             static fn (ShortLine $line): ConstraintViolation => self::violation(\sprintf('lines[%d].quantity', $line->index), \sprintf('%s: %s wanted, %s in stock.', $line->reference, $line->wanted, $line->onHand), $refused->reason(), $line->params()),
+            $refused->lines,
+        );
+
+        return new ValidationException(new ConstraintViolationList($violations), previous: $refused);
+    }
+
+    /** A sale the stock refused for what some lines name: one violation on each line's field, in the document's order. */
+    public static function linesRefused(LinesRefused $refused): ValidationException
+    {
+        $violations = array_map(
+            static fn (RefusedLine $line): ConstraintViolation => self::violation(\sprintf('lines[%d].%s', $line->index, $line->field), $line->message, $line->reason, $line->params),
             $refused->lines,
         );
 

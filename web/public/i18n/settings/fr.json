@@ -97,7 +97,11 @@
       "cost_on_receive": "Ce que fait une réception de stock au coût d’un produit",
       "cost_on_receive_hint": "Quand une réception arrive avec un coût : laisser celui qui reçoit choisir, appliquer d’office la moyenne pondérée du stock ou le coût de cette réception, ou ne jamais changer le coût du produit.",
       "sale_without_stock": "Sortie sans stock enregistré",
-      "sale_without_stock_hint": "Quand une facture émise ou un bon de livraison validé dépasse le stock : le laisser passer sous zéro et le signaler, le faire confirmer par qui le peut, ou le refuser. Un établissement ou un rôle peut avoir le sien."
+      "sale_without_stock_hint": "Quand une facture émise ou un bon de livraison validé dépasse le stock : le laisser passer sous zéro et le signaler, le faire confirmer par qui le peut, ou le refuser. Un établissement ou un rôle peut avoir le sien.",
+      "line_in_other_unit": "Ligne dans une autre unité",
+      "line_in_other_unit_hint": "Une ligne d’un article dont le stock est suivi, comptée dans une autre unité que ce stock, ne le fait pas bouger : aucune unité ne se convertit en une autre. La laisser passer et le signaler, ou la refuser à la validation d’un bon de livraison et à l’émission d’une facture.",
+      "named_lot_unavailable": "Lot nommé indisponible",
+      "named_lot_unavailable_hint": "Une ligne qui nomme son lot prend ce lot et aucun autre : ce qu’il ne contient pas là d’où partent les marchandises, ou tout s’il est périmé sans avoir été libéré, ne bouge pas. La laisser passer et le signaler, ou refuser la vente à la validation d’un bon de livraison et à l’émission d’une facture."
     },
     "customer_screen": {
       "show_stock": "Dire sur l’écran client si un produit est en stock ou non",
@@ -192,6 +196,14 @@
         "sale_without_stock": {
           "allow": "Autoriser et signaler",
           "confirm": "Confirmer",
+          "refuse": "Refuser"
+        },
+        "line_in_other_unit": {
+          "say": "Laisser passer et signaler",
+          "refuse": "Refuser"
+        },
+        "named_lot_unavailable": {
+          "say": "Laisser passer et signaler",
           "refuse": "Refuser"
         }
       },

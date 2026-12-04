@@ -33,6 +33,7 @@ use App\Settings\Application\SettingContext;
 use App\Shared\Application\DomainEvents;
 use App\Shared\Application\Receivers\ChooseReceiver;
 use App\Shared\Application\Receivers\ReceiverChoice;
+use App\Shared\Application\ShortSales\LinesRefused;
 use App\Shared\Application\ShortSales\SaleStock;
 use App\Shared\Application\ShortSales\ShortOfStock;
 use App\Shared\Application\ShortSales\ShortSaleConsent;
@@ -89,6 +90,7 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
      * @throws InvalidNumbering        when the company's day comes before the month of the series' last number
      * @throws DeliveryNoteNumberTaken when another establishment of the company already gave the number
      * @throws ShortOfStock            when « Sortie sans stock enregistré » refuses what it takes, or asks it confirmed
+     * @throws LinesRefused            when the company refuses a named lot that cannot hand over what its line says
      */
     public function validate(Company $company, Uuid $id, ?Uuid $actorUserId, ?ShortSaleConsent $consent = null): DeliveryNote
     {
@@ -111,6 +113,7 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
      * @throws DeliveryNoteNumberTaken
      * @throws DeliveryNoteTransitionRefused
      * @throws ShortOfStock
+     * @throws LinesRefused
      */
     public function validateAndDeliver(Company $company, Uuid $id, ?Uuid $actorUserId, ?ReceiverChoice $receivedBy = null, ?ShortSaleConsent $consent = null): DeliveryNote
     {
@@ -252,6 +255,7 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
      *
      * @return list<SoldLine> what the note sells, which SaleStock::takeOut takes out under the stock's locks once it is numbered
      *
+     * @throws InvalidDeliveryNote when the company refuses a line counted in another unit than its stock
      * @throws ShortOfStock
      */
     private function stockedEnough(Company $company, DeliveryNote $note, ShortSaleConsent $consent): array
@@ -262,6 +266,12 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
             if (null === $line->getSourceInvoiceLineId()) {
                 $lines[] = new SoldLine($index, $line->getProduct()?->getId(), $line->getQuantity(), $line->getUnit()->getId(), $line->getLotCode());
             }
+        }
+        // No unit converts into another, so a line counted in another unit than its stock moves nothing; a company that
+        // wants its stock exact refuses it here rather than see it said after the sale.
+        $otherUnit = [] === $lines ? null : $this->stock->inAnotherUnit($company, $lines);
+        if (null !== $otherUnit) {
+            throw new InvalidDeliveryNote(\sprintf('lines[%d].unitId', $otherUnit->index), \sprintf('The stock of %s is counted in %s: this line moves no stock, which the company refuses.', $otherUnit->productReference, $otherUnit->stockUnit), 'stock_unit_differs', $otherUnit->params());
         }
         $refused = [] === $lines ? null : $this->stock->shortfall($company, $note->getEstablishment()->getId(), $consent->roleId, $lines)->refusal($consent);
         if (null !== $refused) {
