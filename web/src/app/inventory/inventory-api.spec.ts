@@ -161,6 +161,7 @@ describe('InventoryApi', () => {
       establishments: [{ id: 'e1', code: '000', name: 'Siège' }],
       planShapes: [{ shape: 'rack', width: '2.400', depth: '0.600' }],
       structureShapes: [{ kind: 'wall', width: '5.000', depth: '0.150', height: '2.800' }],
+      sharedLocationCode: 'label',
     });
     expect(await options).toEqual({
       establishments: [{ id: 'e1', code: '000', name: 'Siège' }],
@@ -168,12 +169,15 @@ describe('InventoryApi', () => {
       planShapes: [{ shape: 'rack', width: 2.4, depth: 0.6 }],
       // The structure tools the same way, and with a height, which no palette shape carries.
       structureShapes: [{ kind: 'wall', width: 5, depth: 0.15, height: 2.8 }],
+      // What a code several establishments share names, as the company chose.
+      sharedLocationCode: 'label',
     });
 
     // An older API that does not send them yet leaves both palettes empty rather than undefined.
     const bare = api.options('c2');
     http.expectOne('/api/companies/c2/stock-options').flush({ establishments: [] });
     expect([(await bare).planShapes, (await bare).structureShapes]).toEqual([[], []]);
+    expect((await bare).sharedLocationCode).toBe('in_hand');
 
     const levels = api.levels('c1', SEARCH);
     const level = {

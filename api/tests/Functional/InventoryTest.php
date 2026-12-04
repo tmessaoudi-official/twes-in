@@ -495,6 +495,27 @@ final class InventoryTest extends ApiTestCase
     }
 
     /**
+     * scan.shared_location_code: what a scanned code that several establishments use names, said with the stock
+     * options so the scan follows it. By default the one of the establishment in hand (`in_hand`); a company wanting
+     * no guess asks for the label (`label`).
+     */
+    public function testTheStockOptionsSayWhatAScannedCodeSharedByEstablishmentsNames(): void
+    {
+        $this->signedIn(['stock.read']);
+        $this->getJson($this->path('stock-options'));
+        self::assertResponseIsSuccessful();
+        self::assertSame('in_hand', $this->json()['sharedLocationCode'] ?? null);
+
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $this->em()->persist(new Setting(SettingAddress::company($company), 'scan.shared_location_code', 'label', self::heldNow()));
+        $this->em()->flush();
+        $this->getJson($this->path('stock-options'));
+        self::assertResponseIsSuccessful();
+        self::assertSame('label', $this->json()['sharedLocationCode'] ?? null);
+    }
+
+    /**
      * What a place holds is recognised at a glance by the product's picture, so each stock row names its product's
      * main photo, read for the whole page at once rather than asked for row by row.
      */

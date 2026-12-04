@@ -76,6 +76,7 @@ const options: StockOptions = {
   establishments: [{ id: 'e1', code: '000', name: 'Siège' }],
   planShapes: [],
   structureShapes: [],
+  sharedLocationCode: 'in_hand',
 };
 const delivered: StockMovementRow = {
   id: 'm1',

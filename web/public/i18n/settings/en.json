@@ -101,7 +101,13 @@
       "line_in_other_unit": "Line in another unit",
       "line_in_other_unit_hint": "A line of a product whose stock is kept, counted in another unit than that stock, does not move it: no unit converts into another. Let it through and flag it, or refuse it when a delivery note is validated or an invoice issued.",
       "named_lot_unavailable": "Named lot unavailable",
-      "named_lot_unavailable_hint": "A line naming its lot takes that lot and no other: what it does not hold where the goods leave from, or all of it when it expired and nobody released it, does not move. Let it through and flag it, or refuse the sale when a delivery note is validated or an invoice issued."
+      "named_lot_unavailable_hint": "A line naming its lot takes that lot and no other: what it does not hold where the goods leave from, or all of it when it expired and nobody released it, does not move. Let it through and flag it, or refuse the sale when a delivery note is validated or an invoice issued.",
+      "exit_order": "Stock exit order",
+      "exit_order_hint": "Where a sale takes its goods from in an establishment: the product's places in their order then the default location, or the default location first, where receipts arrive.",
+      "shortage_place": "Shortage counted on",
+      "shortage_place_hint": "What no place holds still leaves and leaves the stock below zero: on the product's main place, where it lives, or on the establishment's default location.",
+      "quarantine_on_hand": "Quarantine in stock on hand",
+      "quarantine_on_hand_hint": "Goods in quarantine wait for a decision: leave them out of the stock that triggers the reorder point and the days left on “To watch”, or count them, where they nearly always come back. A delivery never takes them."
     },
     "customer_screen": {
       "show_stock": "Say on the customer screen whether a product is in stock or not",
@@ -205,6 +211,18 @@
         "named_lot_unavailable": {
           "say": "Let it through and flag it",
           "refuse": "Refuse"
+        },
+        "exit_order": {
+          "homes_first": "The product's places first",
+          "default_first": "Default location first"
+        },
+        "shortage_place": {
+          "main": "Main place",
+          "default": "Default location"
+        },
+        "quarantine_on_hand": {
+          "left_out": "Left out of stock on hand",
+          "counted": "Counted in stock"
         }
       },
       "article": {
@@ -464,6 +482,12 @@
           "off": "Without accounts",
           "columns": "As columns"
         }
+      },
+      "scan": {
+        "shared_location_code": {
+          "in_hand": "The establishment in hand's",
+          "label": "Scan the label"
+        }
       }
     },
     "overrides": {
@@ -637,6 +661,10 @@
     "accounting_export": {
       "account_codes": "Accounts in the accounting files",
       "account_codes_hint": "Each tax can keep the account your accountant posts it to, on sales and on purchases (the “Taxes” page). “Without accounts”: the files keep their columns, which your accountant’s import may read by position. “As columns”: the sales journal adds each tax’s sales account, the purchases journal its purchases account, the VAT summary both. No chart of accounts is imposed: a tax with no account leaves the cell empty."
+    },
+    "scan": {
+      "shared_location_code": "Shared location code",
+      "shared_location_code_hint": "A location code is unique only within an establishment. Scanned while several use it, it names the one of the establishment in hand, or none until the location's label is scanned."
     }
   }
 }

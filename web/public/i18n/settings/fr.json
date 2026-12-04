@@ -101,7 +101,13 @@
       "line_in_other_unit": "Ligne dans une autre unité",
       "line_in_other_unit_hint": "Une ligne d’un article dont le stock est suivi, comptée dans une autre unité que ce stock, ne le fait pas bouger : aucune unité ne se convertit en une autre. La laisser passer et le signaler, ou la refuser à la validation d’un bon de livraison et à l’émission d’une facture.",
       "named_lot_unavailable": "Lot nommé indisponible",
-      "named_lot_unavailable_hint": "Une ligne qui nomme son lot prend ce lot et aucun autre : ce qu’il ne contient pas là d’où partent les marchandises, ou tout s’il est périmé sans avoir été libéré, ne bouge pas. La laisser passer et le signaler, ou refuser la vente à la validation d’un bon de livraison et à l’émission d’une facture."
+      "named_lot_unavailable_hint": "Une ligne qui nomme son lot prend ce lot et aucun autre : ce qu’il ne contient pas là d’où partent les marchandises, ou tout s’il est périmé sans avoir été libéré, ne bouge pas. La laisser passer et le signaler, ou refuser la vente à la validation d’un bon de livraison et à l’émission d’une facture.",
+      "exit_order": "Ordre de sortie du stock",
+      "exit_order_hint": "D’où une vente prend ses marchandises dans un établissement : les emplacements de l’article dans leur ordre puis l’emplacement par défaut, ou l’emplacement par défaut d’abord, là où arrivent les réceptions.",
+      "shortage_place": "Manque compté sur",
+      "shortage_place_hint": "Ce qu’aucun emplacement ne contient sort quand même et laisse un stock négatif : sur l’emplacement principal de l’article, là où il vit, ou sur l’emplacement par défaut de l’établissement.",
+      "quarantine_on_hand": "Quarantaine dans le stock disponible",
+      "quarantine_on_hand_hint": "Les marchandises en quarantaine attendent une décision : les laisser hors du stock qui déclenche le point de commande et les jours restants de « À surveiller », ou les compter, là où elles reviennent presque toujours. Une livraison ne les prend jamais."
     },
     "customer_screen": {
       "show_stock": "Dire sur l’écran client si un produit est en stock ou non",
@@ -205,6 +211,18 @@
         "named_lot_unavailable": {
           "say": "Laisser passer et signaler",
           "refuse": "Refuser"
+        },
+        "exit_order": {
+          "homes_first": "Emplacements de l’article d’abord",
+          "default_first": "Emplacement par défaut d’abord"
+        },
+        "shortage_place": {
+          "main": "Emplacement principal",
+          "default": "Emplacement par défaut"
+        },
+        "quarantine_on_hand": {
+          "left_out": "Hors du stock disponible",
+          "counted": "Comptées dans le stock"
         }
       },
       "article": {
@@ -464,6 +482,12 @@
           "off": "Sans comptes",
           "columns": "En colonnes"
         }
+      },
+      "scan": {
+        "shared_location_code": {
+          "in_hand": "Celui de l’établissement en cours",
+          "label": "Scanner l’étiquette"
+        }
       }
     },
     "overrides": {
@@ -637,6 +661,10 @@
     "accounting_export": {
       "account_codes": "Comptes dans les fichiers comptables",
       "account_codes_hint": "Chaque taxe peut garder le compte où votre comptable la passe, à la vente et à l’achat (page « Taxes »). « Sans comptes » : les fichiers gardent leurs colonnes, que l’import de votre comptable lit peut-être par position. « En colonnes » : le journal des ventes ajoute le compte de vente de chaque taxe, le journal des achats son compte d’achat, le récapitulatif de TVA les deux. Aucun plan comptable n’est imposé : une taxe sans compte laisse la case vide."
+    },
+    "scan": {
+      "shared_location_code": "Code d’emplacement partagé",
+      "shared_location_code_hint": "Un code d’emplacement n’est unique que dans un établissement. Scanné alors que plusieurs l’utilisent, il désigne celui de l’établissement en cours, ou aucun tant que l’étiquette de l’emplacement n’est pas scannée."
     }
   }
 }

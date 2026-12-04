@@ -6,6 +6,7 @@ import { addCount } from '../shared/scan/scan-lines';
 import { QUANTITY_PATTERN } from './inventory-forms';
 import type {
   CountContext,
+  SharedLocationCode,
   StockLocationRow,
   StockMovementInput,
   StockProductOption,
@@ -106,13 +107,15 @@ export type ScannedLocation =
 /**
  * The location a scan names: the address its label carries, or its code as the store numbers it, exactly as written.
  * A code is used once per establishment, so one used in several is the one in the establishment of the place `near`,
- * the place already in hand; none there, it is ambiguous, and only the label says which. Null for anything else — a
- * product's code, or a location this company does not have.
+ * the place already in hand; none there, or where the company asks for the label whenever a code is shared
+ * (`shared` « label »), it is ambiguous, and only the label says which. Null for anything else — a product's code, or a
+ * location this company does not have.
  */
 export function locationScanned(
   code: string,
   locations: readonly StockLocationRow[],
   near: string | null,
+  shared: SharedLocationCode,
 ): ScannedLocation | null {
   const address = LOCATION_ADDRESS.exec(typedText(code));
   if (address) {
@@ -123,6 +126,7 @@ export function locationScanned(
   }
   const named = locations.filter((location) => location.code === typedText(code));
   if (named.length <= 1) return named[0] ? { kind: 'found', id: named[0].id } : null;
+  if (shared === 'label') return { kind: 'ambiguous' };
   const establishment = locations.find((location) => location.id === near)?.establishmentId;
   const here = named.find((location) => location.establishmentId === establishment);
   return here ? { kind: 'found', id: here.id } : { kind: 'ambiguous' };

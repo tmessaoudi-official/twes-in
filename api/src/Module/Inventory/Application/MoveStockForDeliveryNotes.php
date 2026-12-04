@@ -11,6 +11,7 @@ namespace App\Module\Inventory\Application;
 
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveredQuantity;
 use App\Module\Inventory\Application\Location\ManageStockLocations;
+use App\Module\Inventory\Application\StockSettings\StockPlaceSettings;
 use App\Module\Inventory\Domain\Exception\InvalidStockMovement;
 use App\Module\Inventory\Domain\Model\ProductHomeLocation;
 use App\Module\Inventory\Domain\Model\StockLocation;
@@ -27,6 +28,8 @@ use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\Repository\ProductRepository;
 use App\Module\Products\Domain\ValueObject\ProductTracking;
 use App\ModuleRegistry\Application\ModuleStates;
+use App\Settings\Application\ReadSetting;
+use App\Settings\Application\SettingContext;
 use App\Shared\Application\LiveChange;
 use App\Shared\Application\LiveChanges;
 use App\Shared\Application\ShortSales\LineInAnotherUnit;
@@ -35,6 +38,7 @@ use App\Shared\Application\ShortSales\RefusedLine;
 use App\Shared\Application\ShortSales\ShortLine;
 use App\Shared\Application\ShortSales\SoldLine;
 use App\Shared\Application\Transactions;
+use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use BcMath\Number;
 use Psr\Clock\ClockInterface;
@@ -43,8 +47,9 @@ use Symfony\Component\Uid\Uuid;
 /**
  * What a delivery note does to stock (the goods leave with validation). A validated note
  * takes each product it delivers out of the places the product lives in at its establishment, the main home first and
- * then the next in order, then the default location, never more than a place holds while another still holds goods and
- * what none holds going on the main place, while the company has inventory on and keeps stock of that product; a
+ * then the next in order, then the default location (or that first, stock.exit_order), never more than a place holds
+ * while another still holds goods and what none holds going on the main place (or the default location,
+ * stock.shortage_place), while the company has inventory on and keeps stock of that product; a
  * product with no home leaves from the default location alone. A line counted in another unit than its product moves
  * nothing and is said, because no unit converts into another. A product tracked by lot or serial number leaves from its lots, the first
  * to expire first, and never from an expired lot nobody released; what no lot in date holds is said and not moved
@@ -70,6 +75,7 @@ final readonly class MoveStockForDeliveryNotes
         private StockLotRepository $lots,
         private LiveChanges $liveChanges,
         private CancelledDeliveryNotes $cancelledNotes,
+        private ReadSetting $settings,
         private ?RaiseStockAlerts $alerts = null,
     ) {
     }
@@ -167,7 +173,7 @@ final readonly class MoveStockForDeliveryNotes
                 $products[$product->getId()->toRfc4122()] = $product;
             }
             ksort($products);
-            $places = $this->placesOf($products, $establishment->getId(), $companyId, $default);
+            [$places, $shortAt] = $this->placesOf($products, $establishment, $companyId, $default);
             // Every place a product may leave from is locked, in one fixed order, before anything is read at any of them.
             $locks = [];
             foreach ($products as $productId => $product) {
@@ -196,8 +202,9 @@ final readonly class MoveStockForDeliveryNotes
             $refused = [];
             foreach ($out as [$product, $quantity, $named, $index]) {
                 $list = $places[$product->getId()->toRfc4122()];
+                $counted = $shortAt[$product->getId()->toRfc4122()]->getCode();
                 if (ProductTracking::None === $product->getTracking()) {
-                    foreach (self::shared($this->movements, $product, $list, $quantity) as [$place, $leaves]) {
+                    foreach (self::shared($this->movements, $product, $list, $quantity, $shortAt[$product->getId()->toRfc4122()]) as [$place, $leaves]) {
                         $written[] = self::leaving($sourceType, $product, $place, $leaves->value, $sourceId, $now);
                     }
                     continue;
@@ -224,11 +231,11 @@ final readonly class MoveStockForDeliveryNotes
                     $short = $picked->short;
                 }
                 if (1 === new Number($short)->compare(0) && null !== $named && $refuseNamedLots) {
-                    $refused[] = self::namedRefused($index, $short, $product, $named, $list[0]->getCode(), LotPicking::find($first ?? [], $named), $today);
+                    $refused[] = self::namedRefused($index, $short, $product, $named, $counted, LotPicking::find($first ?? [], $named), $today);
                 } elseif (1 === new Number($short)->compare(0)) {
                     $skipped[] = null === $named
-                        ? \sprintf('%s of %s was in no lot in date at %s, so it moved no stock: receive it under its lot, or release an expired one', $short, $product->getReference(), $list[0]->getCode())
-                        : self::namedShort($short, $product->getReference(), $named, $list[0]->getCode(), LotPicking::find($first ?? [], $named), $today);
+                        ? \sprintf('%s of %s was in no lot in date at %s, so it moved no stock: receive it under its lot, or release an expired one', $short, $product->getReference(), $counted)
+                        : self::namedShort($short, $product->getReference(), $named, $counted, LotPicking::find($first ?? [], $named), $today);
                 }
             }
             // Refused, nothing of the sale is written, and its transaction rolls back with this one.
@@ -271,7 +278,7 @@ final readonly class MoveStockForDeliveryNotes
         foreach ($out as [$product]) {
             $products[$product->getId()->toRfc4122()] = $product;
         }
-        $places = $this->placesOf($products, $establishment->getId(), $companyId, $this->locations->defaultOf($establishment));
+        [$places, $shortAt] = $this->placesOf($products, $establishment, $companyId, $this->locations->defaultOf($establishment));
         $short = [];
         foreach ($out as [$product, $quantity, , $index]) {
             $list = $places[$product->getId()->toRfc4122()];
@@ -280,13 +287,13 @@ final readonly class MoveStockForDeliveryNotes
                 $held[$place->getId()->toRfc4122()] = new Number($this->movements->onHand($product->getId(), $place->getId()));
             }
             $below = array_any(
-                self::shared($this->movements, $product, $list, $quantity),
+                self::shared($this->movements, $product, $list, $quantity, $shortAt[$product->getId()->toRfc4122()]),
                 static fn (array $leaving): bool => -1 === $held[$leaving[0]->getId()->toRfc4122()]->sub($leaving[1])->compare(0),
             );
             if ($below) {
                 $onHand = array_reduce($held, static fn (Number $sum, Number $at): Number => $sum->add($at), new Number(0));
                 $unit = $product->getUnit();
-                $short[] = new ShortLine($index, $product->getId()->toRfc4122(), $product->getReference(), $product->getDetails()->name, $quantity->value, $onHand->value, $unit->getName(), $list[0]->getId()->toRfc4122());
+                $short[] = new ShortLine($index, $product->getId()->toRfc4122(), $product->getReference(), $product->getDetails()->name, $quantity->value, $onHand->value, $unit->getName(), $shortAt[$product->getId()->toRfc4122()]->getId()->toRfc4122());
             }
         }
         usort($short, static fn (ShortLine $a, ShortLine $b): int => $a->index <=> $b->index);
@@ -355,43 +362,50 @@ final readonly class MoveStockForDeliveryNotes
     }
 
     /**
-     * The places each product may leave from in this establishment, by the product's id, the main place first: its homes
-     * in their order, then the default location, which holds what arrived before any home was named. A product with no
-     * home leaves from the default location alone, as it always did.
+     * The places each product may leave from in this establishment, by the product's id, in the order they empty: its
+     * homes in their order, then the default location, which holds what arrived before any home was named, or the default
+     * location first where the company says so (stock.exit_order). Beside them, the place what none holds is counted on:
+     * the main home, the first of them, or the default location where the company says so (stock.shortage_place). A
+     * product with no home leaves from the default location alone, as it always did.
      *
      * @param array<string, Product> $products by id
      *
-     * @return array<string, non-empty-list<StockLocation>>
+     * @return array{array<string, non-empty-list<StockLocation>>, array<string, StockLocation>}
      */
-    private function placesOf(array $products, Uuid $establishmentId, Uuid $companyId, StockLocation $default): array
+    private function placesOf(array $products, Establishment $establishment, Uuid $companyId, StockLocation $default): array
     {
+        $establishmentId = $establishment->getId();
+        $company = new SettingContext($establishment->getCompany());
+        $defaultFirst = StockPlaceSettings::DEFAULT_FIRST === $this->settings->value($company, StockPlaceSettings::EXIT_ORDER);
+        $shortOnDefault = StockPlaceSettings::DEFAULT === $this->settings->value($company, StockPlaceSettings::SHORTAGE_PLACE);
         $homes = $this->homes->ofProducts(array_values(array_map(static fn (Product $product): Uuid => $product->getId(), $products)), $companyId);
         $places = [];
+        $shortAt = [];
         foreach (array_keys($products) as $productId) {
             // Goods in quarantine wait for a decision: a delivery never takes them, even from a place that is a home.
             $own = array_values(array_filter($homes[$productId] ?? [], static fn (ProductHomeLocation $home): bool => $home->getEstablishment()->getId()->equals($establishmentId)
                 && StockLocationKind::Quarantine !== $home->getLocation()->getKind()));
             usort($own, static fn (ProductHomeLocation $a, ProductHomeLocation $b): int => $a->getPosition() <=> $b->getPosition());
             $list = array_map(static fn (ProductHomeLocation $home): StockLocation => $home->getLocation(), $own);
-            $places[$productId] = [] === $list
-                ? [$default]
-                : (array_any($list, static fn (StockLocation $place): bool => $place->getId()->equals($default->getId())) ? $list : [...$list, $default]);
+            $shortAt[$productId] = $shortOnDefault ? $default : ($list[0] ?? $default);
+            $others = array_values(array_filter($list, static fn (StockLocation $place): bool => !$place->getId()->equals($default->getId())));
+            $places[$productId] = $defaultFirst ? [$default, ...$others] : (\count($others) === \count($list) ? [...$list, $default] : ($list ?: [$default]));
         }
 
-        return $places;
+        return [$places, $shortAt];
     }
 
     /**
      * What an untracked product's delivery takes from each place: what each holds, in the order of the places, never
-     * more than it holds, until the delivery is covered. What no place holds goes on the main place with whatever it
-     * gave, as one movement, so the shortage shows where the product lives and not at some shelf nobody chose. A
-     * product with one place to leave from asks nothing of the stock: the whole delivery is its.
+     * more than it holds, until the delivery is covered. What no place holds goes on the place the shortage is counted
+     * on with whatever it gave, as one movement, so the shortage shows where the company counts it and not at some shelf
+     * nobody chose. A product with one place to leave from asks nothing of the stock: the whole delivery is its.
      *
      * @param non-empty-list<StockLocation> $places
      *
      * @return list<array{StockLocation, Number}>
      */
-    private static function shared(StockMovementRepository $movements, Product $product, array $places, Number $quantity): array
+    private static function shared(StockMovementRepository $movements, Product $product, array $places, Number $quantity, StockLocation $shortAt): array
     {
         if (1 === \count($places)) {
             return [[$places[0], $quantity]];
@@ -411,7 +425,8 @@ final readonly class MoveStockForDeliveryNotes
             $left = $left->sub($take);
         }
         if (1 === $left->compare(0)) {
-            $by[0] = ($by[0] ?? new Number(0))->add($left);
+            $at = array_find_key($places, static fn (StockLocation $place): bool => $place->getId()->equals($shortAt->getId())) ?? 0;
+            $by[$at] = ($by[$at] ?? new Number(0))->add($left);
         }
         ksort($by);
 

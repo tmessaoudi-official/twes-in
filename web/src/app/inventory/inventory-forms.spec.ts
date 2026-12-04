@@ -42,6 +42,7 @@ const options: StockOptions = {
   ],
   planShapes: [],
   structureShapes: [],
+  sharedLocationCode: 'in_hand',
 };
 
 function location(

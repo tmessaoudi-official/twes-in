@@ -182,6 +182,34 @@ final class StockAlertsTest extends ApiTestCase
         self::assertCount(2, $this->told('stock.low'), 'goods coming back from quarantine are no fall');
     }
 
+    /**
+     * stock.quarantine_on_hand « counted »: where the company counts the goods it puts aside as on hand, putting them in
+     * quarantine is no fall, and a point written under what the establishment holds, quarantine included, is not met.
+     */
+    public function testWhereTheCompanyCountsQuarantineOnHandGoodsPutAsideAreNoFall(): void
+    {
+        $site = $this->site();
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $this->em()->persist(new Setting(SettingAddress::company($company), 'stock.quarantine_on_hand', 'counted', self::heldNow()));
+        $floor = $this->em()->find(StockLocation::class, Uuid::fromString($site));
+        self::assertNotNull($floor);
+        $aside = StockLocation::create($floor->getEstablishment(), $floor, StockLocationKind::Quarantine, 'Q1', 'Retours', self::heldNow());
+        $this->em()->persist($aside);
+        $this->em()->flush();
+        $this->movement('receive', $site, '24');
+        $this->move($site, $aside->getId()->toRfc4122(), '20');
+
+        $this->sendJson('PUT', $this->path('products/'.$this->laptopId.'/reorder-points/'.$this->establishmentId($site)), ['quantity' => '10', 'version' => $this->storedVersion('product', $this->laptopId)]);
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->effects('stock.at_reorder_point'), 'twenty aside are still on hand: 24 is above the point');
+
+        $this->move($site, $aside->getId()->toRfc4122(), '4');
+        self::assertSame([], $this->told('stock.low'), 'all of it aside is still 24 on hand: no fall');
+        $this->movement('count', $aside->getId()->toRfc4122(), '8');
+        self::assertCount(2, $this->told('stock.low'), 'sixteen found missing in quarantine leaves 8: the fall, told to every keeper');
+    }
+
     public function testACountOverSeveralPlacesIsJudgedWholeSoGoodsFoundOnAnotherShelfAreNoFall(): void
     {
         // Five counted missing on the floor and found on the rack is stock that did not fall: the alert reads the count

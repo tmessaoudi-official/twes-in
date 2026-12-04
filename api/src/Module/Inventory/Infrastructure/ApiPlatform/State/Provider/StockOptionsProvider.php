@@ -11,6 +11,7 @@ namespace App\Module\Inventory\Infrastructure\ApiPlatform\State\Provider;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
+use App\Module\Inventory\Application\StockSettings\StockScanSettings;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Output\StockEstablishmentOption;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Output\StockPlanShapeOption;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Output\StockStructureShapeOption;
@@ -65,6 +66,10 @@ final readonly class StockOptionsProvider implements ProviderInterface
             new StockStructureShapeOption('post', $post, $post, $ceiling),
             new StockStructureShapeOption('dock', $this->metres($context, 'venue.structure.dock.width'), $thickness, $this->metres($context, 'venue.structure.dock.height')),
         ];
+
+        $options->sharedLocationCode = StockScanSettings::LABEL === $this->settings->value($context, StockScanSettings::KEY)
+            ? StockScanSettings::LABEL
+            : StockScanSettings::IN_HAND;
 
         return $options;
     }

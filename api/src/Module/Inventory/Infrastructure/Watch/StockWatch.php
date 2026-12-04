@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Inventory\Infrastructure\Watch;
 
+use App\Module\Inventory\Application\StockSettings\StockQuarantineSettings;
 use App\Module\Inventory\Application\StockWatchSettings;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\ValueObject\StockLocationKind;
@@ -32,7 +33,7 @@ use Doctrine\DBAL\Connection;
  * point in an establishment, one whose stock at the last 30 days' pace lasts fewer days than it takes to restock, and a
  * dated lot still on hand that expires within the threshold, and one that has expired and nobody released. On-hand is the sum of the
  * movements, as everywhere in the stock; for the reorder point and the days left it leaves out the locations in quarantine, whose
- * goods cannot be sold, while a lot is watched wherever it waits, since an expired one there still has to be thrown away.
+ * goods cannot be sold, unless the company counts them (stock.quarantine_on_hand), while a lot is watched wherever it waits, since an expired one there still has to be thrown away.
  */
 final readonly class StockWatch implements DeclaresWatch
 {
@@ -162,7 +163,7 @@ final readonly class StockWatch implements DeclaresWatch
     {
         $default = StockWatchSettings::defaultReorderPoint($this->settings, $company);
         $points = 'SELECT rp.product_id, rp.establishment_id, rp.quantity FROM product_reorder_point rp WHERE rp.company_id = :company';
-        $params = ['company' => $company->getId()->toRfc4122(), 'quarantine' => StockLocationKind::Quarantine->value];
+        $params = ['company' => $company->getId()->toRfc4122(), 'quarantine' => StockLocationKind::Quarantine->value, 'quarantine_counted' => $this->quarantineCounted($company)];
         if (null !== $default) {
             $points .= ' UNION ALL
               SELECT DISTINCT dm.product_id, dl.establishment_id, CAST(:default_point AS numeric(14, 3))
@@ -180,7 +181,7 @@ final readonly class StockWatch implements DeclaresWatch
                FROM ('.$points.') rp
                JOIN product p ON p.id = rp.product_id
                JOIN establishment e ON e.id = rp.establishment_id
-               LEFT JOIN stock_location l ON l.establishment_id = rp.establishment_id AND l.kind <> :quarantine
+               LEFT JOIN stock_location l ON l.establishment_id = rp.establishment_id AND (l.kind <> :quarantine OR CAST(:quarantine_counted AS boolean))
                LEFT JOIN stock_movement m ON m.location_id = l.id AND m.product_id = rp.product_id
               WHERE p.is_active
               GROUP BY p.id, p.name, p.reference, e.name, rp.quantity, rp.establishment_id
@@ -212,7 +213,7 @@ final readonly class StockWatch implements DeclaresWatch
             'WITH hand AS (
                   SELECT '.KeptRecords::id('mp').' AS product_id, SUM(m.quantity) AS on_hand
                     FROM stock_movement m JOIN stock_location l ON l.id = m.location_id JOIN product mp ON mp.id = m.product_id
-                   WHERE m.company_id = :company AND l.kind <> :quarantine GROUP BY '.KeptRecords::id('mp').'
+                   WHERE m.company_id = :company AND (l.kind <> :quarantine OR CAST(:quarantine_counted AS boolean)) GROUP BY '.KeptRecords::id('mp').'
              ), pace AS (
                   SELECT '.KeptRecords::id('mp').' AS product_id, -SUM(m.quantity) AS gone
                     FROM stock_movement m JOIN product mp ON mp.id = m.product_id
@@ -226,6 +227,7 @@ final readonly class StockWatch implements DeclaresWatch
                 'company' => $company->getId()->toRfc4122(),
                 'out' => StockMovementKind::Out->value,
                 'quarantine' => StockLocationKind::Quarantine->value,
+                'quarantine_counted' => $this->quarantineCounted($company),
                 'move' => StockMovement::SOURCE_MOVE,
                 'merge' => StockMovement::SOURCE_MERGE,
                 'import_undo' => StockMovement::SOURCE_IMPORT_UNDO,
@@ -298,5 +300,11 @@ final readonly class StockWatch implements DeclaresWatch
     private static function text(mixed $value): string
     {
         return \is_scalar($value) ? (string) $value : throw new \LogicException('A column the query names came back empty.');
+    }
+
+    /** What the queries are given for « counted »: a text PostgreSQL casts, as `:company_keeps` is. */
+    private function quarantineCounted(Company $company): string
+    {
+        return StockQuarantineSettings::counted($this->settings, $company) ? 'true' : 'false';
     }
 }

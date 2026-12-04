@@ -900,6 +900,7 @@ export class StockMapPage implements OnInit {
                 establishments: [],
                 planShapes: [],
                 structureShapes: [],
+                sharedLocationCode: 'in_hand',
               },
             ),
           ),
@@ -920,7 +921,12 @@ export class StockMapPage implements OnInit {
     values: (row) =>
       floorValues(
         row,
-        this.facade.options() ?? { establishments: [], planShapes: [], structureShapes: [] },
+        this.facade.options() ?? {
+          establishments: [],
+          planShapes: [],
+          structureShapes: [],
+          sharedLocationCode: 'in_hand',
+        },
       ),
   });
 

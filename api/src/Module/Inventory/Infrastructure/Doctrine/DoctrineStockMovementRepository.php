@@ -432,20 +432,21 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
         return self::decimal($query->getQuery()->getSingleScalarResult());
     }
 
-    public function sellableInEstablishment(Uuid $productId, Uuid $establishmentId): string
+    public function sellableInEstablishment(Uuid $productId, Uuid $establishmentId, bool $quarantineCounted): string
     {
-        return self::decimal($this->entityManager->createQueryBuilder()
+        $query = $this->entityManager->createQueryBuilder()
             ->select('SUM(m.quantity)')
             ->from(StockMovement::class, 'm')
             ->join('m.location', 'l')
             ->where('m.product = :product')
             ->andWhere('l.establishment = :establishment')
-            ->andWhere('l.kind <> :quarantine')
             ->setParameter('product', $productId, 'uuid')
-            ->setParameter('establishment', $establishmentId, 'uuid')
-            ->setParameter('quarantine', StockLocationKind::Quarantine)
-            ->getQuery()
-            ->getSingleScalarResult());
+            ->setParameter('establishment', $establishmentId, 'uuid');
+        if (!$quarantineCounted) {
+            $query->andWhere('l.kind <> :quarantine')->setParameter('quarantine', StockLocationKind::Quarantine);
+        }
+
+        return self::decimal($query->getQuery()->getSingleScalarResult());
     }
 
     public function onHandOfLot(Uuid $lotId): string

@@ -75,20 +75,22 @@ describe('the count sheet', () => {
         'https://twes.example/stock/locations/0192a0b1-0000-7000-8000-000000000001',
         locations,
         null,
+        'in_hand',
       ),
     ).toEqual({ kind: 'found', id: '0192a0b1-0000-7000-8000-000000000001' });
-    expect(locationScanned('A-R1', locations, null)).toEqual({
+    expect(locationScanned('A-R1', locations, null, 'in_hand')).toEqual({
       kind: 'found',
       id: '0192a0b1-0000-7000-8000-000000000001',
     });
-    expect(locationScanned('a-r1', locations, null)).toBeNull();
-    expect(locationScanned('3017620422003', locations, null)).toBeNull();
+    expect(locationScanned('a-r1', locations, null, 'in_hand')).toBeNull();
+    expect(locationScanned('3017620422003', locations, null, 'in_hand')).toBeNull();
     // An address of a location this company does not have is not one of its locations.
     expect(
       locationScanned(
         'https://twes.example/stock/locations/0192a0b1-0000-7000-8000-00000000000f',
         locations,
         null,
+        'in_hand',
       ),
     ).toBeNull();
   });
@@ -103,13 +105,28 @@ describe('the count sheet', () => {
       { ...location('l8', 'D'), establishmentId: 'e3' },
     ];
 
-    expect(locationScanned('R1', locations, 'l5')).toEqual({ kind: 'found', id: 'l1' });
-    expect(locationScanned('R1', locations, 'l7')).toEqual({ kind: 'found', id: 'l9' });
-    expect(locationScanned('R1', locations, null)).toEqual({ kind: 'ambiguous' });
-    expect(locationScanned('R1', locations, 'l8')).toEqual({ kind: 'ambiguous' });
-    expect(locationScanned('R1', locations, 'unknown')).toEqual({ kind: 'ambiguous' });
+    expect(locationScanned('R1', locations, 'l5', 'in_hand')).toEqual({ kind: 'found', id: 'l1' });
+    expect(locationScanned('R1', locations, 'l7', 'in_hand')).toEqual({ kind: 'found', id: 'l9' });
+    expect(locationScanned('R1', locations, null, 'in_hand')).toEqual({ kind: 'ambiguous' });
+    expect(locationScanned('R1', locations, 'l8', 'in_hand')).toEqual({ kind: 'ambiguous' });
+    expect(locationScanned('R1', locations, 'unknown', 'in_hand')).toEqual({ kind: 'ambiguous' });
     // A code used once is that place, whichever establishment is in hand; its label always is.
-    expect(locationScanned('C', locations, 'l5')).toEqual({ kind: 'found', id: 'l7' });
+    expect(locationScanned('C', locations, 'l5', 'in_hand')).toEqual({ kind: 'found', id: 'l7' });
+  });
+
+  it('asks for the label whenever a code is shared, where the company wants no guess', () => {
+    const locations = [
+      { ...location('l9', 'R1'), establishmentId: 'e2' },
+      location('l1', 'R1'),
+      location('l5', 'B'),
+      { ...location('l7', 'C'), establishmentId: 'e2' },
+    ];
+
+    expect(locationScanned('R1', locations, 'l5', 'label')).toEqual({ kind: 'ambiguous' });
+    expect(locationScanned('R1', locations, 'l7', 'label')).toEqual({ kind: 'ambiguous' });
+    // A code used once is still that place, and the label always names one.
+    expect(locationScanned('C', locations, 'l5', 'label')).toEqual({ kind: 'found', id: 'l7' });
+    expect(locationScanned('B', locations, null, 'label')).toEqual({ kind: 'found', id: 'l5' });
   });
 
   it('records a line once it has a whole count, and a tracked product only with its lot', () => {

@@ -921,6 +921,8 @@ function toOptions(raw: StockOptionsStockOptionsRead): StockOptions {
       depth: Number(shape.depth),
       height: Number(shape.height),
     })),
+    // An older API that does not say it scans as it always did: the place of the establishment in hand.
+    sharedLocationCode: raw.sharedLocationCode === 'label' ? 'label' : 'in_hand',
   };
 }
 

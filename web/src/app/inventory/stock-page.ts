@@ -578,6 +578,7 @@ export class StockPage implements OnInit {
       scan.code,
       this.facade.locations(),
       String(form.get('locationId')?.value ?? ''),
+      this.facade.options()?.sharedLocationCode ?? 'in_hand',
     );
     if (located?.kind === 'ambiguous') {
       return {
@@ -701,6 +702,12 @@ export class StockPage implements OnInit {
       this.live.reloadOn(
         ['stock', 'delivery_note', 'invoice', 'product', 'stock_location'],
         () => this.reload(companyId),
+        this.destroyRef,
+      );
+      // What a shared location code names is the company's choice, read again when it changes.
+      this.live.reloadOn(
+        ['setting'],
+        () => this.facade.loadStockContext(companyId),
         this.destroyRef,
       );
       await this.facade.loadStockContext(companyId);

@@ -33,6 +33,7 @@ const OPTIONS: StockOptions = {
   ],
   planShapes: [],
   structureShapes: [],
+  sharedLocationCode: 'in_hand',
 };
 
 const floor: StockFloorRow = {
@@ -99,6 +100,7 @@ describe('floorForm', () => {
         establishments: [OPTIONS.establishments[0]!],
         planShapes: [],
         structureShapes: [],
+        sharedLocationCode: 'in_hand',
       })['establishmentId'],
     ).toBe('e1');
     expect(floorValues(null, OPTIONS)['establishmentId']).toBe('');

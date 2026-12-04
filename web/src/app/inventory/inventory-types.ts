@@ -614,7 +614,12 @@ export interface StockOptions {
   planShapes: StockPlanShape[];
   /** The structure layer's four tools, at the measurements this company builds at. */
   structureShapes: StockStructureShape[];
+  /** What a scanned location code that several establishments use names (scan.shared_location_code). */
+  sharedLocationCode: SharedLocationCode;
 }
+
+/** The establishment in hand's place, or none until the location's label is scanned. */
+export type SharedLocationCode = 'in_hand' | 'label';
 
 /**
  * One tool of the structure layer. It carries a height where a palette shape does not: a wall's height is the same

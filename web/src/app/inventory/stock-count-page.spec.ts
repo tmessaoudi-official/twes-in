@@ -28,7 +28,12 @@ import { provideQuietFeedback, type RecordedFeedback } from '../shared/testing/f
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { PickAsked } from '../shared/form/pick-api';
 import { InventoryFacade } from './inventory-facade';
-import type { InventoryError, StockLocationRow, StockProductOption } from './inventory-types';
+import type {
+  InventoryError,
+  StockLocationRow,
+  StockOptions,
+  StockProductOption,
+} from './inventory-types';
 import { StockCountPage } from './stock-count-page';
 
 class StaticLoader implements TranslateLoader {
@@ -103,6 +108,7 @@ describe('StockCountPage', () => {
   const locations = signal<readonly StockLocationRow[]>([site, rack]);
   const facade = {
     locations: locations.asReadonly(),
+    options: signal<StockOptions | null>(null).asReadonly(),
     busy: signal(false).asReadonly(),
     error: error.asReadonly(),
     refusals: refusals.asReadonly(),

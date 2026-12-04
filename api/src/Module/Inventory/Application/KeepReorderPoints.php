@@ -14,12 +14,14 @@ use App\Audit\Application\AuditTrail;
 use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
+use App\Module\Inventory\Application\StockSettings\StockQuarantineSettings;
 use App\Module\Inventory\Domain\Exception\InvalidReorderPoint;
 use App\Module\Inventory\Domain\Model\ProductReorderPoint;
 use App\Module\Inventory\Domain\Repository\ProductReorderPointRepository;
 use App\Module\Inventory\Domain\Repository\StockMovementRepository;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\Repository\ProductRepository;
+use App\Settings\Application\ReadSetting;
 use App\Shared\Application\Effect;
 use App\Shared\Application\Effects;
 use App\Shared\Application\RecordChanged;
@@ -55,6 +57,7 @@ final readonly class KeepReorderPoints implements DeclaresAuditActions
         private Transactions $transactions,
         private StockMovementRepository $movements,
         private Effects $effects,
+        private ReadSetting $settings,
     ) {
     }
 
@@ -166,13 +169,13 @@ final readonly class KeepReorderPoints implements DeclaresAuditActions
 
     /**
      * What « À surveiller » lists as at its reorder point (`Infrastructure/Watch/StockWatch`): an active product whose
-     * stock that can be sold in the establishment is at or under the point. No figure is said, the point's writer
+     * stock that can be sold in the establishment, quarantine included where the company counts it, is at or under the point. No figure is said, the point's writer
      * not being one who may read the stock.
      */
     private function watchedAtOnce(Product $product, ProductReorderPoint $point): void
     {
         $establishment = $point->getEstablishment();
-        $onHand = new Number($this->movements->sellableInEstablishment($product->getId(), $establishment->getId()));
+        $onHand = new Number($this->movements->sellableInEstablishment($product->getId(), $establishment->getId(), StockQuarantineSettings::counted($this->settings, $product->getCompany())));
         $limit = $point->getQuantity();
         $limit = is_numeric($limit) ? $limit : throw new \LogicException('A reorder point is a number.');
         if ($product->isActive() && 1 !== $onHand->compare(new Number($limit))) {

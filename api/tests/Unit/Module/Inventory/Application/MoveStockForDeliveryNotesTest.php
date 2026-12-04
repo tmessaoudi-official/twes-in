@@ -14,6 +14,7 @@ use App\Module\DeliveryNotes\Domain\ValueObject\DeliveredQuantity;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Application\Location\ManageStockLocations;
 use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
+use App\Module\Inventory\Application\StockSettings\StockPlaceSettings;
 use App\Module\Inventory\Domain\Model\ProductHomeLocation;
 use App\Module\Inventory\Domain\Model\StockLocation;
 use App\Module\Inventory\Domain\Model\StockMovement;
@@ -107,14 +108,14 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         }
         $this->settings->save(new Setting(SettingAddress::company($this->company), 'article.stock_tracking', true, $now));
         $this->settings->save(new Setting(SettingAddress::product($this->company, $this->untracked->getId()), 'article.stock_tracking', false, $now));
-        $read = new ReadSetting(new ResolveSettings(new SettingCatalog([new BusinessDefaultSettings(\App\Tests\Support\ShippedLanguages::catalogue())]), $this->settings));
+        $read = new ReadSetting(new ResolveSettings(new SettingCatalog([new BusinessDefaultSettings(\App\Tests\Support\ShippedLanguages::catalogue()), new StockPlaceSettings()]), $this->settings));
         $manage = new ManageStockLocations($this->locations, $this->movements, $establishments, new InMemoryAuditTrail($this->transactions), $this->clock, $this->transactions, new InMemoryRecordVersions());
         $keep = $this->keep = new KeepStock($this->movements, new InMemoryStockLots(), $this->locations, $products, $read, $this->transactions, $this->clock, new RecordingLiveChanges());
         $this->manage = $manage;
         $modules = new ModuleStates(new ModuleCatalog([new ProductsModule(), new InventoryModule()]), $this->states);
         $this->live = new RecordingLiveChanges($this->transactions);
         $this->cancelledNotes = new FixedCancelledDeliveryNotes();
-        $this->move = new MoveStockForDeliveryNotes($this->movements, $manage, $establishments, $products, $keep, $modules, $this->transactions, $this->clock, $this->homes, new InMemoryStockLots(), $this->live, $this->cancelledNotes);
+        $this->move = new MoveStockForDeliveryNotes($this->movements, $manage, $establishments, $products, $keep, $modules, $this->transactions, $this->clock, $this->homes, new InMemoryStockLots(), $this->live, $this->cancelledNotes, $read);
     }
 
     /**
@@ -360,6 +361,63 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         $this->move->validated(Uuid::v7(), $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '8.000', $this->piece)]);
 
         self::assertSame([['ART-001', 'R1', 'out', '-6.000'], ['ART-001', 'R2', 'out', '-2.000']], \array_slice($this->written(), $before), 'the shortfall of three joins the main home\'s own movement');
+    }
+
+    /** stock.exit_order « default_first »: what waits at the default location, such as a reception, leaves before the homes. */
+    public function testWhereTheCompanyEmptiesTheDefaultLocationFirstItsGoodsLeaveBeforeTheHomes(): void
+    {
+        $r1 = $this->shelf('R1');
+        $default = $this->manage->defaultOf($this->depot);
+        $this->homesAt($this->laptop, $r1);
+        $this->keep->receive($this->company, $this->laptop->getId(), $r1->getId(), '5', null);
+        $this->keep->receive($this->company, $this->laptop->getId(), $default->getId(), '3', null);
+        $this->companySays('stock.exit_order', 'default_first');
+        $before = \count($this->movements->movements);
+
+        $this->move->validated(Uuid::v7(), $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '4.000', $this->piece)]);
+
+        self::assertSame([['ART-001', '001', 'out', '-3.000'], ['ART-001', 'R1', 'out', '-1.000']], \array_slice($this->written(), $before));
+    }
+
+    /** Emptying the default location first, a shortage still goes on the main home unless the company says otherwise. */
+    public function testWhatNoPlaceHoldsGoesOnTheMainHomeWhicheverPlaceLeavesFirst(): void
+    {
+        $r1 = $this->shelf('R1');
+        $default = $this->manage->defaultOf($this->depot);
+        $this->homesAt($this->laptop, $r1);
+        $this->keep->receive($this->company, $this->laptop->getId(), $default->getId(), '1', null);
+        $this->companySays('stock.exit_order', 'default_first');
+        $before = \count($this->movements->movements);
+
+        $this->move->validated(Uuid::v7(), $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '3.000', $this->piece)]);
+
+        self::assertSame([['ART-001', '001', 'out', '-1.000'], ['ART-001', 'R1', 'out', '-2.000']], \array_slice($this->written(), $before));
+    }
+
+    /** stock.shortage_place « default »: what no place holds goes on the default location, which is where it is then counted. */
+    public function testWhereTheCompanySaysSoWhatNoPlaceHoldsGoesOnTheDefaultLocation(): void
+    {
+        $r1 = $this->shelf('R1');
+        $r2 = $this->shelf('R2');
+        $default = $this->manage->defaultOf($this->depot);
+        $this->homesAt($this->laptop, $r1, $r2);
+        $this->keep->receive($this->company, $this->laptop->getId(), $r1->getId(), '3', null);
+        $this->keep->receive($this->company, $this->laptop->getId(), $r2->getId(), '2', null);
+        $this->companySays('stock.shortage_place', 'default');
+        $before = \count($this->movements->movements);
+        $line = new SoldLine(0, $this->laptop->getId(), '8.000', $this->piece->getId(), null);
+
+        $short = $this->move->shortOf($this->company->getId(), $this->depot->getId(), [$line]);
+        $this->move->validated(Uuid::v7(), $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '8.000', $this->piece)]);
+
+        self::assertCount(1, $short);
+        self::assertSame($default->getId()->toRfc4122(), $short[0]->locationId, 'the refusal offers to count where the shortage would go');
+        self::assertSame([['ART-001', 'R1', 'out', '-3.000'], ['ART-001', 'R2', 'out', '-2.000'], ['ART-001', '001', 'out', '-3.000']], \array_slice($this->written(), $before));
+    }
+
+    private function companySays(string $key, string $value): void
+    {
+        $this->settings->save(new Setting(SettingAddress::company($this->company), $key, $value, $this->clock->now()));
     }
 
     public function testASplitDeliveryAndAnInvoiceComeBackToEachPlaceTheyLeft(): void

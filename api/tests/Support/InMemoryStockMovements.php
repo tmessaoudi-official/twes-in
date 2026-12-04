@@ -210,12 +210,12 @@ final class InMemoryStockMovements implements StockMovementRepository
         return $sum->value;
     }
 
-    public function sellableInEstablishment(Uuid $productId, Uuid $establishmentId): string
+    public function sellableInEstablishment(Uuid $productId, Uuid $establishmentId, bool $quarantineCounted): string
     {
         $sum = new Number('0.000');
         foreach ($this->movements as $movement) {
             if ($movement->getProduct()->getId()->equals($productId) && $movement->getLocation()->getEstablishment()->getId()->equals($establishmentId)
-                && StockLocationKind::Quarantine !== $movement->getLocation()->getKind()) {
+                && ($quarantineCounted || StockLocationKind::Quarantine !== $movement->getLocation()->getKind())) {
                 $sum = $sum->add($movement->getQuantity());
             }
         }

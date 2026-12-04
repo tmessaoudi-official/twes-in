@@ -189,6 +189,8 @@ export class StockCountPage implements OnInit {
       () => this.readContexts([...this.contexts().keys()]),
       this.destroyRef,
     );
+    // What a shared location code names is the company's choice, read again when it changes.
+    this.live.reloadOn(['setting'], () => this.facade.loadStockContext(companyId), this.destroyRef);
     await this.facade.loadStockContext(companyId);
     await this.openAsked(companyId);
   }
@@ -295,7 +297,12 @@ export class StockCountPage implements OnInit {
     const companyId = this.company()?.id;
     if (!companyId || !this.auth.hasPermission('stock.write')) return { kind: 'unclaimed' };
 
-    const located = locationScanned(scan.code, this.facade.locations(), this.locationId());
+    const located = locationScanned(
+      scan.code,
+      this.facade.locations(),
+      this.locationId(),
+      this.facade.options()?.sharedLocationCode ?? 'in_hand',
+    );
     if (located?.kind === 'ambiguous') {
       return {
         kind: 'refused',

@@ -12,6 +12,7 @@ namespace App\Module\Inventory\Infrastructure\ApiPlatform\Resource;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
+use App\Module\Inventory\Application\StockSettings\StockScanSettings;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Output\StockEstablishmentOption;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Output\StockPlanShapeOption;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Output\StockStructureShapeOption;
@@ -91,4 +92,12 @@ final class StockOptionsResource
     ])]
     #[Groups([self::READ])]
     public array $structureShapes = [];
+
+    /**
+     * What a scanned location code that several establishments use names (scan.shared_location_code): the one of the
+     * establishment in hand, or none until its label is scanned.
+     */
+    #[ApiProperty(identifier: false, schema: ['type' => 'string', 'enum' => [StockScanSettings::IN_HAND, StockScanSettings::LABEL]])]
+    #[Groups([self::READ])]
+    public string $sharedLocationCode = 'in_hand';
 }

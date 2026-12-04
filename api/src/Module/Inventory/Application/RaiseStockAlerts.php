@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Inventory\Application;
 
+use App\Module\Inventory\Application\StockSettings\StockQuarantineSettings;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\Repository\ProductReorderPointRepository;
 use App\Module\Inventory\Domain\Repository\StockMovementRepository;
@@ -52,8 +53,9 @@ final readonly class RaiseStockAlerts
         $falls = [];
         foreach ($saved as $movement) {
             // Goods in quarantine cannot be sold, so what falls is what can be: a move between two places that sell nets to
-            // nothing inside its establishment, and one into quarantine takes what it puts aside.
-            if (StockLocationKind::Quarantine === $movement->getLocation()->getKind()) {
+            // nothing inside its establishment, and one into quarantine takes what it puts aside. A company counting them
+            // as on hand judges every place alike.
+            if (StockLocationKind::Quarantine === $movement->getLocation()->getKind() && !StockQuarantineSettings::counted($this->settings, $movement->getCompany())) {
                 continue;
             }
             $key = $movement->getProduct()->getId()->toRfc4122().'|'.$movement->getLocation()->getEstablishment()->getId()->toRfc4122();
@@ -94,7 +96,7 @@ final readonly class RaiseStockAlerts
         if (null === $reorderAt || !is_numeric($reorderAt) || !$product->isActive()) {
             return;
         }
-        $after = new Number($this->movements->sellableInEstablishment($product->getId(), $establishment->getId()));
+        $after = new Number($this->movements->sellableInEstablishment($product->getId(), $establishment->getId(), StockQuarantineSettings::counted($this->settings, $movement->getCompany())));
         $before = $after->sub($net);
         $limit = new Number($reorderAt);
         if (1 === $before->compare($limit) && $after->compare($limit) <= 0) {

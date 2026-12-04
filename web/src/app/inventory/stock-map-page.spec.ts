@@ -186,6 +186,7 @@ const options: StockOptions = {
     { kind: 'post', width: 0.3, depth: 0.3, height: 2.8 },
     { kind: 'dock', width: 2.6, depth: 0.15, height: 3.5 },
   ],
+  sharedLocationCode: 'in_hand',
 };
 
 describe('StockMapPage', () => {

@@ -128,11 +128,11 @@ interface StockMovementRepository
 
     /**
      * The stock of a product that can be sold in one establishment: every location but those in quarantine, whose goods
-     * wait for a decision. "0.000" when nothing ever moved there.
+     * wait for a decision, unless the company counts them (stock.quarantine_on_hand). "0.000" when nothing ever moved there.
      *
      * @return numeric-string
      */
-    public function sellableInEstablishment(Uuid $productId, Uuid $establishmentId): string;
+    public function sellableInEstablishment(Uuid $productId, Uuid $establishmentId, bool $quarantineCounted): string;
 
     /**
      * The stock of a lot wherever it is in its company: how a serial number is known to be in stock once.

@@ -177,6 +177,30 @@ final class WatchTest extends ApiTestCase
         ], $this->rows('stock.running_out'));
     }
 
+    /** stock.quarantine_on_hand « counted »: goods put aside keep a product off the reorder point and off what runs out. */
+    public function testWhereTheCompanyCountsQuarantineOnHandGoodsPutAsideKeepAProductOffTheList(): void
+    {
+        $this->signedIn(['company.read', 'product.read', 'product.write', 'stock.read', 'stock.write']);
+        $this->em()->persist(new Setting(SettingAddress::company($this->managed()), 'stock.quarantine_on_hand', 'counted', self::heldNow()));
+        $this->em()->flush();
+        $this->receive('VIS', '24');
+        $this->sendJson('PUT', $this->company().'/products/'.$this->products['VIS'].'/reorder-points/'.$this->establishmentId, ['quantity' => '10', 'version' => $this->storedVersion('product', $this->products['VIS'])]);
+        self::assertResponseIsSuccessful();
+        $this->receive('GANT', '30');
+        $this->deliver('GANT', '9');
+        $site = $this->location();
+        $aside = StockLocation::create($site->getEstablishment(), $site, StockLocationKind::Quarantine, 'Q1', 'Retours', self::heldNow());
+        $this->em()->persist($aside);
+        $this->em()->flush();
+        foreach (['VIS', 'GANT'] as $reference) {
+            $this->postJson($this->company().'/stock-movements', ['operation' => 'move', 'productId' => $this->products[$reference], 'locationId' => $site->getId()->toRfc4122(), 'toLocationId' => $aside->getId()->toRfc4122(), 'quantity' => '20']);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+        }
+
+        self::assertSame([], $this->rows('stock.reorder_point'));
+        self::assertSame([], $this->rows('stock.running_out'));
+    }
+
     /**
      * A company may give every product a reorder point of its own in each establishment where it keeps stock of it and
      * none was set: off by default, so a product with no point raises nothing, as before. Once on, VIS, 4 on hand and

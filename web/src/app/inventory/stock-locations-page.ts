@@ -200,7 +200,12 @@ export class StockLocationsPage implements OnInit {
           untracked(() =>
             locationValues(
               editing === 'new' ? null : editing,
-              this.facade.options() ?? { establishments: [], planShapes: [], structureShapes: [] },
+              this.facade.options() ?? {
+                establishments: [],
+                planShapes: [],
+                structureShapes: [],
+                sharedLocationCode: 'in_hand',
+              },
             ),
           ),
       );
@@ -220,7 +225,12 @@ export class StockLocationsPage implements OnInit {
     values: (row) =>
       locationValues(
         row,
-        this.facade.options() ?? { establishments: [], planShapes: [], structureShapes: [] },
+        this.facade.options() ?? {
+          establishments: [],
+          planShapes: [],
+          structureShapes: [],
+          sharedLocationCode: 'in_hand',
+        },
       ),
   });
   private readonly editor = viewChild(DescriptorForm);
