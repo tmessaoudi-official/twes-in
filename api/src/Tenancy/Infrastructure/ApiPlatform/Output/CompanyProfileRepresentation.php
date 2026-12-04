@@ -59,6 +59,9 @@ final readonly class CompanyProfileRepresentation
         $resource->latePenaltyText = $profile->latePenaltyText;
         $resource->vatOnDebits = $profile->vatOnDebits;
         $resource->offersVatOnDebits = $preset->invoiceFields->offersVatOnDebits();
+        $resource->stampOnDeclaration = $profile->stampOnDeclaration;
+        $resource->stampAuthorization = $profile->stampAuthorization;
+        $resource->offersStampOnDeclaration = $preset->invoiceFields->offersStampOnDeclaration();
         $resource->contactsToCheck = $this->toCheck->of($company);
         foreach ($preset->identifiers as $identifier) {
             $resource->identifierFields[] = new CompanyIdentifierField(

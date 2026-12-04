@@ -3,7 +3,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
-import { AuthFacade } from '../auth/auth-facade';
+import { AuthFacade } from '../../auth/auth-facade';
 import { CompanyClosingActions } from './company-closing-actions';
 
 /**

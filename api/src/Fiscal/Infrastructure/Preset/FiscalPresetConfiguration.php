@@ -134,6 +134,14 @@ final class FiscalPresetConfiguration implements ConfigurationInterface
                             ->enumNode('mention_scope')->values([PresetInvoiceFields::EVERY_INVOICE, PresetInvoiceFields::SERVICES_ONLY])->defaultValue(PresetInvoiceFields::EVERY_INVOICE)->end()
                         ->end()
                     ->end()
+                    // The stamp paid on declaration (docs/fiscal/TN.md § 4): the mention every invoice of a company paying
+                    // it so prints, and its wording naming the authorization, for a company holding one.
+                    ->arrayNode('stamp_on_declaration')
+                        ->children()
+                            ->scalarNode('mention_key')->isRequired()->cannotBeEmpty()->end()
+                            ->scalarNode('authorized_mention_key')->isRequired()->cannotBeEmpty()->end()
+                        ->end()
+                    ->end()
                 ->end()
             ->end()
             // The defaults the country gives settings where custom differs by country, by setting key; the keys hold dots,
@@ -197,6 +205,7 @@ final class FiscalPresetConfiguration implements ConfigurationInterface
                     ->scalarNode('mention_key')->defaultNull()->end()
                     ->scalarNode('vat_category')->defaultNull()->end()
                     ->scalarNode('vat_exemption_code')->defaultNull()->end()
+                    ->booleanNode('purchase_attestation')->defaultFalse()->end()
                 ->end()
             ->end();
 

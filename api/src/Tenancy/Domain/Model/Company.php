@@ -167,6 +167,14 @@ class Company
     #[ORM\Column(options: ['default' => false])]
     private bool $vatOnDebits = false;
 
+    /** Whether the company pays the invoice stamp on its declaration, where its preset words that mention. */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $stampOnDeclaration = false;
+
+    /** Its authorization to pay it so, number and date as the company writes them. */
+    #[ORM\Column(length: 200, nullable: true)]
+    private ?string $stampAuthorization = null;
+
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
 
@@ -402,6 +410,8 @@ class Company
             $this->invoiceFooterText,
             $this->latePenaltyText,
             $this->vatOnDebits,
+            $this->stampOnDeclaration,
+            $this->stampAuthorization,
         );
     }
 
@@ -428,6 +438,8 @@ class Company
         $this->invoiceFooterText = $profile->invoiceFooterText;
         $this->latePenaltyText = $profile->latePenaltyText;
         $this->vatOnDebits = $profile->vatOnDebits;
+        $this->stampOnDeclaration = $profile->stampOnDeclaration;
+        $this->stampAuthorization = $profile->stampAuthorization;
         $this->updatedAt = $now;
 
         return true;

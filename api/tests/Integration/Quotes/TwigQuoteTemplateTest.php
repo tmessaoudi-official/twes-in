@@ -159,7 +159,7 @@ final class TwigQuoteTemplateTest extends KernelTestCase
         );
         $template = static::getContainer()->get(QuoteTemplate::class);
 
-        self::assertStringContainsString('<p class="mention">Exonération de TVA, article 261-4-1° du CGI.</p>', $template->html($page('article 261-4-1° du CGI')));
+        self::assertStringContainsString('<p class="mention">Exonération de TVA, <bdi>article 261-4-1° du CGI</bdi>.</p>', $template->html($page('article 261-4-1° du CGI')));
         $without = $template->html($page(null));
         self::assertStringNotContainsString('Exonération de TVA', $without);
         self::assertStringNotContainsString('%reference%', $without);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { CompanyClosingActions } from './company-closing-actions';
+import { CompanyClosingActions } from './closing/company-closing-actions';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -63,6 +63,9 @@ const profile: CompanyProfile = {
   vatRegime: 'standard',
   vatOnDebits: false,
   offersVatOnDebits: false,
+  stampOnDeclaration: false,
+  stampAuthorization: null,
+  offersStampOnDeclaration: false,
   contactsToCheck: [],
   invoiceFooterText: null,
   latePenaltyText: null,

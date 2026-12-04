@@ -145,6 +145,7 @@ export class InvoicesApi {
         excludedFamilies: [...customer.excludedFamilies],
         defaultDiscountRate: customer.defaultDiscountRate,
         defaultTaxComponentIds: [...customer.defaultTaxComponentIds],
+        asksPurchaseAttestation: customer.asksPurchaseAttestation,
       }));
     });
   }
@@ -754,6 +755,8 @@ function toInvoice(raw: InvoiceInvoiceRead | InvoiceJsonldInvoiceRead): InvoiceR
     receiverRule: raw.receiverRule ?? null,
     discountAmount: raw.discountAmount ?? null,
     operationCategory: operationsOf(raw.operationCategory),
+    purchaseAttestationNumber: raw.purchaseAttestationNumber ?? null,
+    purchaseAttestationDate: raw.purchaseAttestationDate ?? null,
     vatOnDebits: raw.vatOnDebits ?? null,
     documentTaxComponentIds:
       raw.documentTaxComponentIds === null || raw.documentTaxComponentIds === undefined

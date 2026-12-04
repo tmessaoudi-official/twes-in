@@ -19,6 +19,8 @@ const input: InvoiceInput = {
   receivedBy: null,
   discountAmount: null,
   operationCategory: null,
+  purchaseAttestationNumber: null,
+  purchaseAttestationDate: null,
   documentTaxComponentIds: null,
   lines: [
     {

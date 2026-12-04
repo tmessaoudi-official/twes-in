@@ -30,6 +30,8 @@ final readonly class PresetRegime
         public int $sortOrder,
         public ?string $vatCategory = null,
         public ?string $vatExemptionCode = null,
+        /** Whether a sale under it is made on the customer's purchase attestation, whose number and date its invoice carries. */
+        public bool $purchaseAttestation = false,
     ) {
     }
 }

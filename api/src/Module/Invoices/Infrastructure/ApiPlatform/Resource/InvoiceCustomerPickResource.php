@@ -86,7 +86,12 @@ final class InvoiceCustomerPickResource
     #[Groups([self::READ])]
     public array $defaultTaxComponentIds = [];
 
-    /** @param array{id: string, number: string, name: string, excludedFamilies: list<string>, defaultDiscountRate: string|null, defaultTaxComponentIds: list<string>} $pick */
+    /** Whether its regime asks for a purchase attestation, which the invoice's form then offers. */
+    #[ApiProperty(required: true)]
+    #[Groups([self::READ])]
+    public bool $asksPurchaseAttestation = false;
+
+    /** @param array{id: string, number: string, name: string, excludedFamilies: list<string>, defaultDiscountRate: string|null, defaultTaxComponentIds: list<string>, asksPurchaseAttestation: bool} $pick */
     public static function of(array $pick): self
     {
         $resource = new self();
@@ -96,6 +101,7 @@ final class InvoiceCustomerPickResource
         $resource->excludedFamilies = $pick['excludedFamilies'];
         $resource->defaultDiscountRate = $pick['defaultDiscountRate'];
         $resource->defaultTaxComponentIds = $pick['defaultTaxComponentIds'];
+        $resource->asksPurchaseAttestation = $pick['asksPurchaseAttestation'];
 
         return $resource;
     }

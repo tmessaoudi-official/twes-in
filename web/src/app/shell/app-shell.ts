@@ -40,7 +40,7 @@ import { CompanyEntry } from '../shared/company-proof/company-entry';
 import { AuthFacade } from '../auth/auth-facade';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { SubscriptionNoticeBar } from '../licensing/subscription-notice';
-import { ClosedCompanyNotice } from '../company/closed-company-notice';
+import { ClosedCompanyNotice } from '../company/closing/closed-company-notice';
 import { CompanyFacade } from '../company/company-facade';
 import { CompanySwitcher } from '../company/company-switcher';
 import { NotificationBell } from '../notifications/notification-bell';

@@ -13,7 +13,7 @@ import { AuthFacade } from './auth-facade';
 import { Session } from '../shared/session/session';
 import type { SignedInState } from './auth-types';
 import { AwaitingApprovalPage } from './awaiting-approval-page';
-import { CompanyClosingActions } from '../company/company-closing-actions';
+import { CompanyClosingActions } from '../company/closing/company-closing-actions';
 import { CompanyFacade } from '../company/company-facade';
 import type { CompanyOption } from '../company/company-types';
 import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';

@@ -49,6 +49,8 @@ final class InvoiceMentionsTest extends TestCase
     private const string LATE = 'fiscal.mention.fr.late_payment';
     private const string EXEMPT = 'fiscal.mention.fr.exempt';
     private const string DEBITS = 'fiscal.mention.fr.vat_on_debits';
+    private const string STAMP = 'fiscal.mention.tn.stamp_on_declaration';
+    private const string STAMP_AUTHORIZED = 'fiscal.mention.tn.stamp_on_declaration_authorized';
     private const array FR_ALWAYS = ['fiscal.mention.fr.recovery_indemnity', 'fiscal.mention.fr.no_early_discount'];
 
     private MockClock $clock;
@@ -139,6 +141,41 @@ final class InvoiceMentionsTest extends TestCase
         $customer = $this->customer($shop, 'exempt', 'fiscal.mention.tn.exempt');
 
         self::assertEquals(new PrintedMentions(['fiscal.mention.tn.exempt']), $this->mentions->forIssue($shop, $customer, InvoiceType::Invoice, 'fr'));
+    }
+
+    /**
+     * CDET art. 127 (docs/fiscal/TN.md § 4): a company paying the stamp on its declaration says so on its invoices, with
+     * its authorization when it holds one; a credit note, an invoice too, says it as well. The mention is what issuing
+     * keeps, so a reprint says it after the company stopped.
+     */
+    public function testACompanyPayingTheStampOnDeclarationSaysSoOnEveryDocumentWithItsAuthorizationWhenGiven(): void
+    {
+        $shop = new Company('Boutique', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
+        $customer = $this->customer($shop, 'standard', null);
+        self::assertEquals(new PrintedMentions([]), $this->mentions->forIssue($shop, $customer, InvoiceType::Invoice, 'fr'), 'off until the company says so');
+
+        $shop->reviseProfile(new CompanyProfile(stampOnDeclaration: true), $this->clock->now());
+        foreach ([InvoiceType::Invoice, InvoiceType::CreditNote] as $type) {
+            self::assertEquals(new PrintedMentions([self::STAMP]), $this->mentions->forIssue($shop, $customer, $type, 'fr'), $type->value);
+        }
+
+        $shop->reviseProfile(new CompanyProfile(stampOnDeclaration: true, stampAuthorization: ' n° 1234 du 02/01/2026 '), $this->clock->now());
+        self::assertEquals(
+            new PrintedMentions([self::STAMP_AUTHORIZED], [self::STAMP_AUTHORIZED => ['authorization' => 'n° 1234 du 02/01/2026']]),
+            $this->mentions->forIssue($shop, $customer, InvoiceType::Invoice, 'fr'),
+        );
+
+        $shop->reviseProfile(new CompanyProfile(stampAuthorization: 'n° 1234 du 02/01/2026'), $this->clock->now());
+        self::assertEquals(new PrintedMentions([]), $this->mentions->forIssue($shop, $customer, InvoiceType::Invoice, 'fr'), 'an authorization alone says nothing');
+    }
+
+    /** A preset that words no such mention prints none, whatever a profile written before says. */
+    public function testAPresetWithoutTheStampOnDeclarationPrintsNoneOfIt(): void
+    {
+        $this->atelier->reviseProfile(new CompanyProfile(stampOnDeclaration: true), $this->clock->now());
+        $customer = $this->customer($this->atelier, 'standard', null);
+
+        self::assertSame([], array_values(array_intersect([self::STAMP, self::STAMP_AUTHORIZED], $this->mentions->keys($this->atelier, $customer))));
     }
 
     /**

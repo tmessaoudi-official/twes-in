@@ -157,8 +157,8 @@ final class TwigDeliveryNoteTemplateTest extends KernelTestCase
         $now = new \DateTimeImmutable('2026-09-15 09:00:00');
         $exempt = CustomerSnapshot::of(Customer::create(new Company('Atelier Durand', 'FR', 'EUR', 'fr', 'Europe/Paris', new \DateTimeImmutable()), 'CLI-0008', new CustomerProfile(CustomerKind::Company, 'Clinique Pasteur'), null, new CustomerTaxRegime('FR', 'exempt', 'fiscal.regime.exempt', [], 'fiscal.mention.fr.exempt', 0, $now), [], $now));
 
-        self::assertStringContainsString('<p class="mention">Exonération de TVA, article 261-4-1° du CGI.</p>', $this->html(null, false, 'fr', '', customer: $exempt, exemptionReference: 'article 261-4-1° du CGI'));
-        self::assertStringContainsString('<p class="mention">Exonération de TVA, article 5 (taux 0 %).</p>', $this->html(null, false, 'fr', '', customer: $exempt, exemptionReference: 'article 5 (taux 0 %)'));
+        self::assertStringContainsString('<p class="mention">Exonération de TVA, <bdi>article 261-4-1° du CGI</bdi>.</p>', $this->html(null, false, 'fr', '', customer: $exempt, exemptionReference: 'article 261-4-1° du CGI'));
+        self::assertStringContainsString('<p class="mention">Exonération de TVA, <bdi>article 5 (taux 0 %)</bdi>.</p>', $this->html(null, false, 'fr', '', customer: $exempt, exemptionReference: 'article 5 (taux 0 %)'));
         $without = $this->html(null, false, 'fr', '', customer: $exempt);
         self::assertStringNotContainsString('Exonération de TVA', $without);
         self::assertStringNotContainsString('%reference%', $without);

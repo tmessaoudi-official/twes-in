@@ -4,9 +4,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
-import { AuthFacade } from '../auth/auth-facade';
-import { DayPipe, MomentPipe } from '../shared/i18n/format-pipes';
-import { deadlineClock } from '../shared/time/deadline-clock';
+import { AuthFacade } from '../../auth/auth-facade';
+import { DayPipe, MomentPipe } from '../../shared/i18n/format-pipes';
+import { deadlineClock } from '../../shared/time/deadline-clock';
 import { CompanyClosingActions } from './company-closing-actions';
 
 /**

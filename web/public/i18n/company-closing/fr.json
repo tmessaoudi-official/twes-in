@@ -1,0 +1,39 @@
+{
+  "company": {
+    "closing": {
+      "title": "Fermer l’entreprise",
+      "no_company": "Choisissez une entreprise pour clôturer ses comptes.",
+      "intro": "L’entreprise cesse de fonctionner tout de suite : plus rien ne s’y crée, ne s’y modifie ni ne s’y vend. Ses documents sont conservés le temps que la loi demande, et vous pouvez la rouvrir pendant quelques jours.",
+      "none": "Aucune période n’est close.",
+      "closed_through": "Les comptes sont clos jusqu’au {{day}} inclus.",
+      "day": "Clôturer jusqu’au",
+      "day_hint": "Au plus tard hier : la journée en cours reste ouverte.",
+      "close": "Fermer l’entreprise",
+      "closed": "Comptes clôturés.",
+      "ask": {
+        "title": "Clôturer les comptes ?",
+        "message": "Plus aucun document ne pourra être daté du {{day}} ou d’avant, et cette période ne se rouvrira pas.",
+        "confirm": "Clôturer",
+        "keep": "Ne pas clôturer"
+      },
+      "errors": {
+        "network": "Impossible de joindre le serveur. Réessayez.",
+        "not_found": "Cette entreprise est introuvable.",
+        "invalid": "Ce jour est refusé : il doit être avant aujourd’hui et après le dernier jour déjà clos."
+      },
+      "confirm_title": "Fermer l’entreprise ?",
+      "confirm_message": "{{company}} cesse de fonctionner maintenant : les invitations en attente sont annulées et l’accès du support prend fin. Vous pourrez la rouvrir pendant quelques jours ; ensuite, la fermeture est définitive.",
+      "confirm": "Fermer l’entreprise",
+      "keep": "Garder l’entreprise ouverte",
+      "step_up": "Pour fermer l’entreprise, saisissez votre mot de passe ou utilisez une clé d’accès.",
+      "step_up_reopen": "Pour rouvrir l’entreprise, saisissez votre mot de passe ou utilisez une clé d’accès.",
+      "done": "{{company}} est fermée. Vous pouvez la rouvrir jusqu’au {{reopen}} ; ses documents sont conservés jusqu’au {{retain}}.",
+      "reopen": "Rouvrir",
+      "reopened": "{{company}} est rouverte.",
+      "failed": "L’entreprise n’a pas pu être fermée. Réessayez.",
+      "reopen_failed": "L’entreprise n’a pas pu être rouverte. Réessayez.",
+      "owner_only": "Seul le propriétaire de l’entreprise peut la fermer ou la rouvrir.",
+      "reopen_period_over": "Le délai pour rouvrir l’entreprise est passé : sa fermeture est définitive."
+    }
+  }
+}

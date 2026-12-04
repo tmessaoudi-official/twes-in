@@ -112,6 +112,16 @@ final class YamlFiscalPresetsTest extends TestCase
         self::assertFalse($tn->invoiceFields->operationCategory);
         self::assertNull($tn->invoiceFields->vatOnDebitsMentionKey);
         self::assertFalse($tn->invoiceFields->offersVatOnDebits());
+        // Paying the stamp on declaration prints CDET art. 127's mention, with the authorization when the company holds
+        // one (docs/fiscal/TN.md § 4): Tunisia's preset offers it, France's has no such stamp.
+        self::assertSame(['fiscal.mention.tn.stamp_on_declaration', 'fiscal.mention.tn.stamp_on_declaration_authorized'], [$tn->invoiceFields->stampOnDeclarationMentionKey, $tn->invoiceFields->stampOnDeclarationAuthorizedMentionKey]);
+        self::assertTrue($tn->invoiceFields->offersStampOnDeclaration());
+        self::assertFalse($fr->invoiceFields->offersStampOnDeclaration());
+        // A sale under VAT suspension is made on the customer's purchase attestation, whose number and date its invoice
+        // carries (Code de la TVA art. 11-I, art. 18-II): a regime says so, never the code; France has no such regime.
+        self::assertSame(['suspended'], self::attested($tn->customerTaxRegimes));
+        self::assertSame([], self::attested([...$fr->customerTaxRegimes, ...$tn->companyVatRegimes, ...$fr->companyVatRegimes]));
+        self::assertSame([true, false, false], [$tn->asksPurchaseAttestation('suspended'), $tn->asksPurchaseAttestation('standard'), $tn->asksPurchaseAttestation('no_such_regime')]);
 
         // What a regime removing VAT means in an EN 16931 invoice (BT-118, BT-121): declared where the article is known,
         // left undeclared where it is not ("exempt" names no article), and absent from a preset that has no e-invoicing yet.
@@ -275,6 +285,8 @@ final class YamlFiscalPresetsTest extends TestCase
         yield 'an establishment code pattern that does not compile' => ['establishment.code_pattern', '([0-9]', 'code_pattern'];
         yield 'a débits mention outside the fiscal domain' => ['invoice_fields', ['vat_on_debits' => ['mention_key' => 'mention.debits']], 'mention_key'];
         yield 'a débits mention scope that does not exist' => ['invoice_fields', ['vat_on_debits' => ['mention_key' => 'fiscal.mention.fr.vat_on_debits', 'mention_scope' => 'goods_only']], 'mention_scope'];
+        yield 'a stamp-on-declaration mention outside the fiscal domain' => ['invoice_fields', ['stamp_on_declaration' => ['mention_key' => 'mention.stamp', 'authorized_mention_key' => 'fiscal.mention.tn.stamp_on_declaration_authorized']], 'mention_key'];
+        yield 'a stamp-on-declaration mention without its authorized wording' => ['invoice_fields', ['stamp_on_declaration' => ['mention_key' => 'fiscal.mention.tn.stamp_on_declaration']], 'authorized_mention_key'];
         yield 'an invoice field the product does not know' => ['invoice_fields', ['delivery_address' => true], 'delivery_address'];
         yield 'an answer to a part not fitting that does not exist' => ['identifiers.0.parts.2.on_mismatch', 'ignore', 'on_mismatch'];
         yield 'digits kept when they do not fit' => ['identifiers.0.parts.0.on_mismatch', 'mark', 'on_mismatch'];
@@ -282,6 +294,8 @@ final class YamlFiscalPresetsTest extends TestCase
         yield 'a letter part that also lets a digit through, kept when it does not fit' => ['identifiers.0.parts.2', ['name' => 'vat_code', 'pattern' => '[ABDNP0-9]', 'on_mismatch' => 'mark'], 'on_mismatch'];
         yield 'a letter part that also lets two letters through, kept when it does not fit' => ['identifiers.0.parts.2', ['name' => 'vat_code', 'pattern' => '[ABDNP]{1,2}', 'on_mismatch' => 'mark'], 'on_mismatch'];
         yield 'a letter part that also lets a small letter through, kept when it does not fit' => ['identifiers.0.parts.2', ['name' => 'vat_code', 'pattern' => '[ABDNPabdnp]', 'on_mismatch' => 'mark'], 'on_mismatch'];
+        yield 'a purchase attestation that is not a yes or a no' => ['customer_tax_regimes.2.purchase_attestation', 'yes', 'purchase_attestation'];
+        yield 'a purchase attestation asked of the company itself' => ['company_vat_regimes.1.purchase_attestation', true, 'purchase_attestation'];
         yield 'an unknown key' => ['vat_rates', ['19'], 'vat_rates'];
     }
 
@@ -297,6 +311,18 @@ final class YamlFiscalPresetsTest extends TestCase
             self::assertStringContainsString('TN.yaml', $refused->getMessage());
             self::assertStringContainsString($mentioned, $refused->getMessage());
         }
+    }
+
+    /**
+     * The codes of the regimes asking a purchase attestation.
+     *
+     * @param list<PresetRegime> $regimes
+     *
+     * @return list<string>
+     */
+    private static function attested(array $regimes): array
+    {
+        return array_values(array_map(static fn (PresetRegime $regime): string => $regime->code, array_filter($regimes, static fn (PresetRegime $regime): bool => $regime->purchaseAttestation)));
     }
 
     private function writeTunisia(mixed $preset): void

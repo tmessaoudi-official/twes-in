@@ -57,6 +57,7 @@ const carthage: CustomerOption = {
   excludedFamilies: [],
   defaultDiscountRate: '5',
   defaultTaxComponentIds: ['w1'],
+  asksPurchaseAttestation: false,
 };
 const embassy: CustomerOption = {
   id: 'k2',
@@ -65,6 +66,7 @@ const embassy: CustomerOption = {
   excludedFamilies: ['vat', 'stamp'],
   defaultDiscountRate: null,
   defaultTaxComponentIds: [],
+  asksPurchaseAttestation: false,
 };
 const design: ProductOption = {
   id: 'p1',
@@ -128,6 +130,8 @@ function invoice(overrides: Partial<InvoiceRow> = {}): InvoiceRow {
     receiverRule: 'optional',
     discountAmount: null,
     operationCategory: null,
+    purchaseAttestationNumber: null,
+    purchaseAttestationDate: null,
     vatOnDebits: null,
     documentTaxComponentIds: ['s1'],
     lines: [],
@@ -423,6 +427,44 @@ describe('invoice forms', () => {
     expect(
       invoiceInput(invoiceValues(null, options), lines, [], 'k1').operationCategory,
     ).toBeNull();
+  });
+
+  it('asks the purchase attestation only of a customer whose regime asks one, or a document keeping one, and sends both halves', () => {
+    const fields = (form: ReturnType<typeof invoiceForm>) =>
+      form.sections.flatMap((section) => section.fields);
+    const ids = (form: ReturnType<typeof invoiceForm>): string[] =>
+      fields(form).map((field) => field.id);
+    const attestation = ['purchaseAttestationNumber', 'purchaseAttestationDate'];
+    expect(ids(invoiceForm(options, null))).not.toContain(attestation[0]);
+    expect(ids(invoiceForm(options, null, true))).toEqual(expect.arrayContaining(attestation));
+    const kept = invoice({
+      status: 'draft',
+      purchaseAttestationNumber: 'AT-2026/41',
+      purchaseAttestationDate: '2026-11-02',
+    });
+    expect(ids(invoiceForm(options, kept))).toEqual(expect.arrayContaining(attestation));
+    const number = fields(invoiceForm(options, null, true)).find(
+      (field) => field.id === attestation[0],
+    );
+    expect([number?.kind, number?.maxLength, number?.required]).toEqual(['text', 60, undefined]);
+    // A credit note states its invoice's, which it corrects a sale made under.
+    const credit = fields(invoiceForm(options, invoice({ type: 'credit_note' }), true)).filter(
+      (field) => attestation.includes(field.id),
+    );
+    expect(credit.map((field) => field.readOnly)).toEqual([true, true]);
+
+    const lines = new FormArray<LineGroup>([]);
+    const values = invoiceValues(kept, options, true);
+    expect([values[attestation[0]], values[attestation[1]]]).toEqual(['AT-2026/41', '2026-11-02']);
+    const sent = invoiceInput(values, lines, [], 'k1');
+    expect([sent.purchaseAttestationNumber, sent.purchaseAttestationDate]).toEqual([
+      'AT-2026/41',
+      '2026-11-02',
+    ]);
+    // Not asked, no value is kept for it, so the form counts nothing unsaved, and none is sent.
+    expect(Object.keys(invoiceValues(null, options))).not.toContain(attestation[0]);
+    const none = invoiceInput(invoiceValues(null, options), lines, [], 'k1');
+    expect([none.purchaseAttestationNumber, none.purchaseAttestationDate]).toEqual([null, null]);
   });
 
   it('prefills the document taxes: the company’s defaults and the customer’s, less what its regime refuses', () => {

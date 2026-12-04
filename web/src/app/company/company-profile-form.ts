@@ -38,8 +38,8 @@ const section = (id: string, fields: FormField[]): FormSection => ({
 /**
  * The profile form, grouped the way an invoice header reads: who the company is, its registration numbers, where it
  * is, how to reach it, where to pay it and what its invoices print. The identifiers and VAT regimes are the fiscal
- * preset's, as the API listed them, so a company in another country gets its own without a change here; so is the
- * débits option, asked only where the preset offers it.
+ * preset's, as the API listed them, so a company in another country gets its own without a change here; so are the
+ * débits option and the stamp paid on declaration, asked only where the preset offers them.
  */
 export function profileForm(profile: CompanyProfile): FormDescriptor {
   const identifiers: FormField[] = profile.identifierFields.map((field) => ({
@@ -164,6 +164,23 @@ export function profileForm(profile: CompanyProfile): FormDescriptor {
         },
       ]),
       section('documents', [
+        ...(profile.offersStampOnDeclaration
+          ? [
+              {
+                id: 'stampOnDeclaration',
+                label: label('stampOnDeclaration'),
+                kind: 'checkbox',
+                hint: 'company.profile.hints.stampOnDeclaration',
+              } satisfies FormField,
+              {
+                id: 'stampAuthorization',
+                label: label('stampAuthorization'),
+                kind: 'text',
+                maxLength: 200,
+                hint: 'company.profile.hints.stampAuthorization',
+              } satisfies FormField,
+            ]
+          : []),
         {
           id: 'invoiceFooterText',
           label: label('invoiceFooterText'),
@@ -188,6 +205,10 @@ export function profileValues(profile: CompanyProfile): FormValues {
   const values: FormValues = { vatRegime: profile.vatRegime };
   // Only where the box is shown: a saved value with no field to hold it reads as an unsaved change.
   if (profile.offersVatOnDebits) values['vatOnDebits'] = profile.vatOnDebits;
+  if (profile.offersStampOnDeclaration) {
+    values['stampOnDeclaration'] = profile.stampOnDeclaration;
+    values['stampAuthorization'] = profile.stampAuthorization ?? '';
+  }
   for (const id of TEXT_FIELDS) {
     values[id] = profile[id] ?? '';
   }
@@ -223,6 +244,11 @@ export function profileChanges(profile: CompanyProfile, values: FormValues): Com
     bic: text('bic'),
     vatRegime: text('vatRegime') ?? profile.vatRegime,
     vatOnDebits: profile.offersVatOnDebits && values['vatOnDebits'] === true,
+    stampOnDeclaration: profile.offersStampOnDeclaration && values['stampOnDeclaration'] === true,
+    // Where the form does not ask it, the saved authorization goes back as it is, never emptied unseen.
+    stampAuthorization: profile.offersStampOnDeclaration
+      ? text('stampAuthorization')
+      : profile.stampAuthorization,
     invoiceFooterText: text('invoiceFooterText'),
     latePenaltyText: text('latePenaltyText'),
   };

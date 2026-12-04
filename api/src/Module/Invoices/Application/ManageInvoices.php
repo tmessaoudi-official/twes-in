@@ -396,6 +396,12 @@ final readonly class ManageInvoices implements DeclaresAuditActions
         if (!$customer->isActive() && !(null !== $current && $current->getCustomer()->getId()->equals($customer->getId()))) {
             throw new InvalidInvoice('customerId', $customer->whySwitchedOff(), ...$customer->switchedOffReason());
         }
+        // One the invoice already keeps stays, its customer's regime changed since or not.
+        $attestation = $input->header->purchaseAttestation;
+        if (null !== $attestation && !$attestation->equals($current?->getHeader()->purchaseAttestation)
+            && !$this->presets->get($company->getFiscalPreset())->asksPurchaseAttestation($customer->getTaxRegime()->getCode())) {
+            throw new InvalidInvoice('purchaseAttestationNumber', 'This customer\'s regime asks for no purchase attestation.', 'no_purchase_attestation');
+        }
 
         if (null === $input->establishmentId) {
             $establishment = array_find($this->establishments->ofCompany($company->getId()), static fn (Establishment $e): bool => $e->isDefault())

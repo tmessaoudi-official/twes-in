@@ -21,12 +21,15 @@ const changes: CompanyProfileChanges = {
   bic: null,
   vatRegime: 'standard',
   vatOnDebits: false,
+  stampOnDeclaration: false,
+  stampAuthorization: null,
   invoiceFooterText: null,
   latePenaltyText: null,
 };
 const saved: CompanyProfile = {
   ...changes,
   offersVatOnDebits: false,
+  offersStampOnDeclaration: false,
   contactsToCheck: [],
   name: 'Demo',
   countryCode: 'TN',

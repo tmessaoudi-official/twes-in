@@ -86,6 +86,9 @@ import frSpentBudget from '../../public/i18n/spent-budget/fr.json';
 import arStorageFull from '../../public/i18n/storage-full/ar.json';
 import enStorageFull from '../../public/i18n/storage-full/en.json';
 import frStorageFull from '../../public/i18n/storage-full/fr.json';
+import arCompanyClosing from '../../public/i18n/company-closing/ar.json';
+import enCompanyClosing from '../../public/i18n/company-closing/en.json';
+import frCompanyClosing from '../../public/i18n/company-closing/fr.json';
 import arSchedule from '../../public/i18n/schedule/ar.json';
 import enSchedule from '../../public/i18n/schedule/en.json';
 import frSchedule from '../../public/i18n/schedule/fr.json';
@@ -181,6 +184,7 @@ const parts: Record<string, Record<string, unknown>> = {
   effects: { fr: frEffects, en: enEffects, ar: arEffects },
   'not-allowed': { fr: frNotAllowed, en: enNotAllowed, ar: arNotAllowed },
   schedule: { fr: frSchedule, en: enSchedule, ar: arSchedule },
+  'company-closing': { fr: frCompanyClosing, en: enCompanyClosing, ar: arCompanyClosing },
   'form-refusals': { fr: frFormRefusals, en: enFormRefusals, ar: arFormRefusals },
   settings: { fr: frSettings, en: enSettings, ar: arSettings },
   // Declared before their first texts, so the screens that write them next find their part ready.

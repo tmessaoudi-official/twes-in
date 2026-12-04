@@ -2257,6 +2257,47 @@ final class InvoicesTest extends ApiTestCase
         self::assertSame(['value_required', []], $this->refusalOf('creditNoteReason'));
     }
 
+    /**
+     * A sale in VAT suspension is made on the customer's purchase attestation (docs/fiscal/TN.md, Code de la TVA art. 11-I,
+     * 18-II): its invoice keeps the number and the day. Whether it must hold one, and what it prints of it, wait on the
+     * accountant: until then it is offered, kept and refused only where the customer's regime asks none.
+     */
+    public function testAnInvoiceKeepsThePurchaseAttestationItsCustomersRegimeAsksFor(): void
+    {
+        $this->signedIn(['invoice.read', 'invoice.write']);
+        $suspended = $this->customer('CLI-0009', 'suspended')->getId()->toRfc4122();
+        $attestation = ['purchaseAttestationNumber' => " AT-2026/41\u{200B} ", 'purchaseAttestationDate' => '2026-11-02'];
+
+        $this->postJson($this->path(), $this->invoice(['customerId' => $suspended, ...$attestation]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $invoice = $this->json();
+        $id = $this->stringAt($invoice, 'id');
+        self::assertSame(['AT-2026/41', '2026-11-02'], [$invoice['purchaseAttestationNumber'], $invoice['purchaseAttestationDate']]);
+        $this->getJson($this->path($id));
+        self::assertSame(['AT-2026/41', '2026-11-02'], [$this->json()['purchaseAttestationNumber'], $this->json()['purchaseAttestationDate']], 'read again');
+
+        // Half an attestation is none: each half refused where it is missing.
+        $this->sendJson('PUT', $this->path($id), $this->invoice(['version' => $invoice['version'], 'customerId' => $suspended, 'purchaseAttestationNumber' => 'AT-2026/41']));
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('value_required', $this->refusalOf('purchaseAttestationDate')[0]);
+        $this->sendJson('PUT', $this->path($id), $this->invoice(['version' => $invoice['version'], 'customerId' => $suspended, 'purchaseAttestationDate' => '2026-11-02']));
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('value_required', $this->refusalOf('purchaseAttestationNumber')[0]);
+        $this->sendJson('PUT', $this->path($id), $this->invoice(['version' => $invoice['version'], 'customerId' => $suspended, ...$attestation, 'purchaseAttestationDate' => '2026-02-30']));
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('not_a_date', $this->refusalOf('purchaseAttestationDate')[0]);
+
+        // Sent back without one, the draft keeps none: nothing yet requires it.
+        $this->sendJson('PUT', $this->path($id), $this->invoice(['version' => $invoice['version'], 'customerId' => $suspended]));
+        self::assertResponseIsSuccessful();
+        self::assertSame([null, null], [$this->json()['purchaseAttestationNumber'], $this->json()['purchaseAttestationDate']]);
+
+        // A customer whose regime asks none is refused one, on the number a form shows first.
+        $this->postJson($this->path(), $this->invoice($attestation));
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('no_purchase_attestation', $this->refusalOf('purchaseAttestationNumber')[0]);
+    }
+
     public function testWhoReceivedTheGoodsIsNamedOnTheDraftPrintedOnTheIssuedInvoiceAndNeverChangedAfter(): void
     {
         $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue']);

@@ -8,15 +8,15 @@ import {
   TranslateLoader,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
-import { AuthFacade } from '../auth/auth-facade';
-import type { SignedInState } from '../auth/auth-types';
-import { Session } from '../shared/session/session';
-import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';
+import { AuthFacade } from '../../auth/auth-facade';
+import type { SignedInState } from '../../auth/auth-types';
+import { Session } from '../../shared/session/session';
+import { BrowserStorageSettings } from '../../shared/settings/browser-storage-settings';
 import {
   PageMemoryStorage,
   SETTINGS_STORAGE,
   SettingsFacade,
-} from '../shared/settings/settings-facade';
+} from '../../shared/settings/settings-facade';
 import { ClosedCompanyNotice } from './closed-company-notice';
 import { CompanyClosingActions } from './company-closing-actions';
 

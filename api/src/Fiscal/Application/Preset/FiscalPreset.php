@@ -71,4 +71,16 @@ final readonly class FiscalPreset
 
         throw new \OutOfBoundsException(\sprintf('The %s preset has no tax component %s.', $this->country, $code));
     }
+
+    /** Whether a customer of this regime buys on a purchase attestation its invoices keep; a regime it lacks asks none. */
+    public function asksPurchaseAttestation(string $customerRegime): bool
+    {
+        foreach ($this->customerTaxRegimes as $regime) {
+            if ($regime->code === $customerRegime) {
+                return $regime->purchaseAttestation;
+            }
+        }
+
+        return false;
+    }
 }

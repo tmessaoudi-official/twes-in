@@ -38,12 +38,25 @@ final class FiscalTranslationsTest extends TestCase
         foreach ($presets->keys() as $key) {
             $used = [...$used, ...$this->keysOf($presets->get($key))];
         }
-        self::assertNotEmpty($used);
+        self::assertContains('fiscal.mention.tn.stamp_on_declaration_authorized', $used, 'the invoice fields\' mentions are read too');
 
         foreach (ShippedLanguages::catalogue()->documents() as $locale) {
             $missing = array_values(array_diff(array_unique($used), array_keys($this->messages($locale))));
             self::assertSame([], $missing, "fiscal.$locale.yaml lacks a key a preset uses");
         }
+    }
+
+    /**
+     * The wording a text prescribes, kept ready while the preset still names today's (docs/fiscal/TN.md § 7, C107): the
+     * switch, once the accountant confirms, is the preset's mention key alone.
+     */
+    public function testTheExportWordingOfTheVatCodeWaitsTranslatedForThePresetToNameIt(): void
+    {
+        foreach (ShippedLanguages::catalogue()->documents() as $locale) {
+            self::assertArrayHasKey('fiscal.mention.tn.export_sale', $this->messages($locale), "fiscal.$locale.yaml");
+        }
+        self::assertSame('Vente à l’exportation.', $this->messages('fr')['fiscal.mention.tn.export_sale'], 'Code de la TVA art. 11-I: « vente à l’exportation »');
+        self::assertSame('بيع للتصدير.', $this->messages('ar')['fiscal.mention.tn.export_sale'], 'the Arabic code of 2026: « بيع للتصدير »');
     }
 
     /**
@@ -72,8 +85,8 @@ final class FiscalTranslationsTest extends TestCase
     }
 
     /**
-     * A mention's placeholders are what issuing fills from the company's settings: each language waits for the same
-     * ones, and each is one a setting fills, or every document printing it would be refused.
+     * A mention's placeholders are what issuing fills from the company's settings or its profile: each language waits
+     * for the same ones, and each is one a setting or the profile fills, or every document printing it would be refused.
      */
     public function testEveryPlaceholderAMentionHoldsIsOneASettingFillsInBothLanguages(): void
     {
@@ -86,7 +99,7 @@ final class FiscalTranslationsTest extends TestCase
             foreach ($placeholders as $inOne) {
                 self::assertSame($placeholders[0], $inOne, "$key waits for the same in every language");
             }
-            self::assertSame([], array_values(array_diff($placeholders[0], array_keys(InvoiceMentions::DATA))), "$key waits for something no setting fills");
+            self::assertSame([], array_values(array_diff($placeholders[0], [...array_keys(InvoiceMentions::DATA), ...InvoiceMentions::FROM_PROFILE])), "$key waits for something nothing fills");
             $holding += [] === $placeholders[0] ? 0 : 1;
         }
         self::assertGreaterThanOrEqual(2, $holding, 'the French late payment and exemption mentions hold placeholders');
@@ -106,6 +119,12 @@ final class FiscalTranslationsTest extends TestCase
     private function keysOf(FiscalPreset $preset): array
     {
         $keys = $preset->invoiceMentions;
+        $fields = $preset->invoiceFields;
+        foreach ([$fields->vatOnDebitsMentionKey, $fields->stampOnDeclarationMentionKey, $fields->stampOnDeclarationAuthorizedMentionKey] as $key) {
+            if (null !== $key) {
+                $keys[] = $key;
+            }
+        }
         foreach ($preset->identifiers as $identifier) {
             $keys[] = $identifier->labelKey;
         }

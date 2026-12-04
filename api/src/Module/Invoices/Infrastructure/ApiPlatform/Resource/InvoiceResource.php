@@ -32,6 +32,7 @@ use App\Module\Invoices\Domain\ValueObject\InvoiceFigures;
 use App\Module\Invoices\Domain\ValueObject\InvoiceHeader;
 use App\Module\Invoices\Domain\ValueObject\InvoiceLineDetails;
 use App\Module\Invoices\Domain\ValueObject\OperationCategory;
+use App\Module\Invoices\Domain\ValueObject\PurchaseAttestation;
 use App\Module\Invoices\Infrastructure\ApiPlatform\State\Processor\CancelInvoiceProcessor;
 use App\Module\Invoices\Infrastructure\ApiPlatform\State\Processor\CreateCreditNoteProcessor;
 use App\Module\Invoices\Infrastructure\ApiPlatform\State\Processor\CreateInvoiceProcessor;
@@ -45,6 +46,7 @@ use App\Module\Invoices\Infrastructure\ApiPlatform\State\Provider\InvoiceItemPro
 use App\Module\Products\Domain\Service\LotCode;
 use App\Shared\Application\ListLimits;
 use App\Shared\Application\Receivers\ReceiverChoice;
+use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Domain\ValueObject\ReceiverRule;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
@@ -442,6 +444,19 @@ final class InvoiceResource
     #[Groups([self::READ, self::WRITE])]
     public ?string $operationCategory = null;
 
+    /**
+     * The purchase attestation its customer's regime asks for (in Tunisia, a sale in VAT suspension): its number, at most
+     * sixty characters, and its day, YYYY-MM-DD, both or neither. A customer whose regime asks none is refused one.
+     */
+    #[ApiProperty(schema: ['type' => ['string', 'null'], 'example' => 'AT-2026/41'])]
+    #[Groups([self::READ, self::WRITE])]
+    public ?string $purchaseAttestationNumber = null;
+
+    #[ApiProperty(schema: ['type' => ['string', 'null'], 'format' => 'date'])]
+    #[Assert\Date(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
+    #[Groups([self::READ, self::WRITE])]
+    public ?string $purchaseAttestationDate = null;
+
     /** Whether the company had opted to pay VAT on the débits when it was issued; null on a draft and where the law asks nothing. */
     #[ApiProperty(writable: false)]
     #[Groups([self::READ])]
@@ -714,6 +729,8 @@ final class InvoiceResource
         $resource->receiverRule = $receiverRule?->value;
         $resource->discountAmount = $header->discountAmount;
         $resource->operationCategory = ($invoice->getOperationCategory() ?? $header->operationCategory)?->value;
+        $resource->purchaseAttestationNumber = $header->purchaseAttestation?->number;
+        $resource->purchaseAttestationDate = $header->purchaseAttestation?->date->format('Y-m-d');
         $resource->vatOnDebits = $invoice->getVatOnDebits();
         $resource->documentTaxComponentIds = array_map(static fn (InvoiceTax $tax): string => $tax->getTaxComponent()->getId()->toRfc4122(), $invoice->getDocumentTaxes());
         $resource->lines = array_map(static fn (InvoiceLine $line, array $fixed): array => [
@@ -804,11 +821,30 @@ final class InvoiceResource
                 $this->notesInternal,
                 $this->discountAmount,
                 null === $this->operationCategory ? null : OperationCategory::from($this->operationCategory),
+                purchaseAttestation: $this->purchaseAttestation(),
             ),
             $lines,
             null === $this->documentTaxComponentIds ? null : self::uuids($this->documentTaxComponentIds),
             $this->receiverChoice($mayAddContacts),
         );
+    }
+
+    /**
+     * Both halves, or none; one without the other is refused where the other is missing.
+     *
+     * @throws InvalidInvoice
+     */
+    private function purchaseAttestation(): ?PurchaseAttestation
+    {
+        $number = TypedText::trimmed($this->purchaseAttestationNumber ?? '');
+        if ('' === $number && null === $this->purchaseAttestationDate) {
+            return null;
+        }
+        if (null === $this->purchaseAttestationDate) {
+            throw new InvalidInvoice('purchaseAttestationDate', 'Give the attestation\'s day, or leave the attestation out.', 'value_required');
+        }
+
+        return new PurchaseAttestation($number, new \DateTimeImmutable($this->purchaseAttestationDate, new \DateTimeZone('UTC')));
     }
 
     /** Who the request named as receiver, added to the contacts only by someone who may change customers; null for nobody. */

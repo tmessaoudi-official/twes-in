@@ -30,8 +30,8 @@ use Symfony\Component\Uid\Uuid;
 /**
  * A company revises what its documents say about it. Its fiscal preset decides what that may be: a registration number
  * the preset does not know is refused, one it knows must have its shape, one it requires of a company must be there,
- * the VAT regime must be one the preset offers companies, and only a preset offering the débits option lets a company
- * opt for it. A revision is audited with the names of the fields it
+ * the VAT regime must be one the preset offers companies, and only a preset offering the débits option, or wording the
+ * stamp paid on declaration, lets a company say so. A revision is audited with the names of the fields it
  * changed, not their values, so banking details never reach the audit trail.
  */
 final readonly class ReviseCompanyProfile implements DeclaresAuditActions
@@ -61,6 +61,10 @@ final readonly class ReviseCompanyProfile implements DeclaresAuditActions
 
         if ($profile->vatOnDebits && !$preset->invoiceFields->offersVatOnDebits()) {
             throw new InvalidCompanyProfile('vatOnDebits', \sprintf('The %s preset offers companies no option to pay VAT on the débits.', $preset->country), 'unknown_choice');
+        }
+
+        if ($profile->stampOnDeclaration && !$preset->invoiceFields->offersStampOnDeclaration()) {
+            throw new InvalidCompanyProfile('stampOnDeclaration', \sprintf('The %s preset words no stamp paid on declaration.', $preset->country), 'unknown_choice');
         }
 
         $refusal = IdentifierRules::refusal($preset, $profile->identifiers, IdentifierRules::COMPANY);

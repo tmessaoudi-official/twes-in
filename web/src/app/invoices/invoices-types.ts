@@ -392,6 +392,9 @@ export interface InvoiceRow {
    * issued document the one it states; null where the law asks none.
    */
   operationCategory: OperationCategory | null;
+  /** The purchase attestation its customer's regime asks for, its number and its day; both null for none. */
+  purchaseAttestationNumber: string | null;
+  purchaseAttestationDate: string | null;
   /** Whether the company had opted to pay VAT on the débits when it was issued; null on a draft and where the law asks nothing. */
   vatOnDebits: boolean | null;
   /** The fixed charges and withholdings chosen; null takes the company's and the customer's defaults. */
@@ -426,6 +429,9 @@ export interface InvoiceInput {
   discountAmount: string | null;
   /** The category chosen; null to have it worked out at issue from the lines' products. */
   operationCategory: OperationCategory | null;
+  /** Both halves or neither; refused for a customer whose regime asks none. */
+  purchaseAttestationNumber: string | null;
+  purchaseAttestationDate: string | null;
   documentTaxComponentIds: string[] | null;
   lines: InvoiceLineInput[];
   /** Who received the goods it hands over itself, as chosen; sent back as read, the draft keeps them as it copied them. */
@@ -450,6 +456,11 @@ export interface CustomerOption {
   defaultDiscountRate: string | null;
   /** The fixed charges and withholdings the customer is charged besides the company's defaults. */
   defaultTaxComponentIds: string[];
+  /**
+   * Whether its regime asks for a purchase attestation, which an invoice's form then offers; said by the invoice's
+   * picker alone, as no other document keeps one.
+   */
+  asksPurchaseAttestation?: boolean;
 }
 
 /** One product as a picker answers it: what a line starts from. */

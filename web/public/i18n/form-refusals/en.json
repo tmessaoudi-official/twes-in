@@ -235,7 +235,8 @@
       "choices_need_choice_field": "Only a choice field offers choices: remove them or pick that type.",
       "field_shape_kept": "A field’s kind of record, key and type never change: declare another field.",
       "invalid_establishment_code": "The code has 1 to 16 unaccented letters or digits, with no space or other sign.",
-      "invalid_tax_code": "The code starts with an unaccented capital letter, then up to 31 capitals, digits or underscores (example: VAT19)."
+      "invalid_tax_code": "The code starts with an unaccented capital letter, then up to 31 capitals, digits or underscores (example: VAT19).",
+      "no_purchase_attestation": "This customer’s regime asks for no purchase attestation: empty these fields."
     }
   }
 }

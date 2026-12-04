@@ -26,6 +26,8 @@ const WRITABLE = [
   'bic',
   'vatRegime',
   'vatOnDebits',
+  'stampOnDeclaration',
+  'stampAuthorization',
   'invoiceFooterText',
   'latePenaltyText',
 ];

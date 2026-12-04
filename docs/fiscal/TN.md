@@ -68,11 +68,13 @@ invoice; and how FODEC (§ 3) applies to an advance on goods it covers. All thre
 | 1 % of the price excluding taxes, for listed industrial products, due at the production and import stages | component `FODEC`, rate 1, **not** a default: it applies to listed products only, chosen per product at G5 | décret n° 2000-634 du 13 mars 2000 (product list) [6]; Note commune n° 13 (product list) [7] | unvalidated |
 | FODEC enters the VAT base | `enters_vat_base: true` | Code de la TVA art. 6-I [2] | unvalidated |
 | FODEC is rounded where VAT is rounded | follows `rounding.vat_point` | no source found; the preset's choice | unvalidated |
+| Products and services exported by a person liable to FODEC are exempt: « Sont exonérés de la taxe les produits et services exportés par les personnes soumises à cette taxe » | **not applied yet**: the customer regime `export` excludes `vat` only, so an export line keeps its FODEC; the texts' answer is `excluded_families: [vat, levy, stamp]`, a preset change alone (`ManageInvoicesTest::testAnExportRegimeExcludingTheLevyAndTheStampAsTheTextsSayIsAPresetChangeAlone`), made once the accountant confirms (ruled 2026-11-18 11:25, C107) | loi n° 99-101 du 31 décembre 1999 (LF 2000) art. 36 al. 3, as widened to services by LF 2010-58 art. 15, Recueil 2026 pp. 167-168 [31]; the 1999 wording « les produits exportés par les fabricants soumis à cette taxe », JORT n° 105 pp. 2744-2745 [32] | unvalidated |
 
-**Source conflict on the founding text.** Secondary sources name loi n° 88-145 du 31 décembre 1988 (LF 1989) as
-amended, loi n° 94-127 du 26 décembre 1994, and art. 37 of loi n° 99-101 du 31 décembre 1999 for the computation
-[6][8]. No primary text was readable in this round: the Ministry's compilation of taxes outside the codes [10] is a
-scanned PDF. The rate and base above agree across every source read.
+**The founding text.** FODEC was instituted by loi n° 99-101 du 31 décembre 1999 (LF 2000), art. 36 (« Est instituée
+au profit du fonds de développement de la compétitivité dans les secteurs industriel, de services et de l'artisanat une
+taxe due sur les services et sur les produits importés ou fabriqués localement »), and art. 37 sets its rate, « La taxe
+est due au taux de 1% » on turnover before VAT [31] [32]. The secondary sources' loi n° 88-145 and loi n° 94-127 [6][8]
+were not read and nothing here rests on them.
 
 ## 4. Stamp duty on invoices (droit de timbre)
 
@@ -81,6 +83,9 @@ scanned PDF. The rate and base above agree across every source read.
 | 1.000 TND per invoice, since 1 January 2023 (was 0.600) | component `TIMBRE`, `fixed_document`, amount 1.000, default | Code des droits d'enregistrement et de timbre art. 117 n° 6, as amended by décret-loi n° 2022-79 (LF 2023) art. 69; Note commune DGELF n° 02/2023 du 14 février 2023 [3] | unvalidated |
 | The stamp is outside every tax base and untouched by every discount | calculator rule, pinned by pricing vectors | follows from its nature as a per-document duty; no explicit text found, and the VAT code's art. 6-I counts « tous frais, droits et taxes » in the base (VAT aside) [17], which could be read to take the stamp in: an accountant question | unvalidated |
 | Large retail outlets pay 1.5 TND on invoices of 50 to 100 TND and 2 TND above | **not modelled** (ruled 2026-09-13; amount editable per company) | LF 2026 (loi n° 2025-17) art. 20 n° 6, new n° 6 bis of art. 117-I: « Les factures délivrées par les grandes surfaces commerciales … dont le montant varie de 50 dinars à 100 dinars 1,500 par facture ; dont le montant est supérieur à 100 dinars 2,000 par facture », JORT n° 148 pp. 3344-3345 [23]; earlier read from an audit firm's commentary [5]; the LF 2027 bill leaves it unchanged (§ 13) | unvalidated |
+| Invoices relating to exports are exempt from the stamp: art. 118 « Sont exonérés du droit de timbre dû sur les actes et écrits : … 29- les factures relatives à des opérations d'exportation »; the DGI adds invoices made out to totally exporting companies | **not applied yet**: the regime `export` excludes `vat` only, so an export invoice is stamped; the texts' answer is the regime excluding `stamp` too (§ 3, § 9), made once the accountant confirms (C107) | art. 118-29°, added by LF 98-111 art. 69 [21]; Note commune n° 6/2004 § II.3 [20] (the totally exporting companies: doctrine, not the code) | unvalidated |
+| A company liable to corporate tax pays the invoice stamp on its monthly declaration, by law; another person may do so with an authorization from its tax office, revocable and ending with any change of operator | **not modelled**: the stamp stays in every invoice's figures either way | arts. 124 and 125 [21]; the authorization's model, Note commune n° 5/2004 [36] | unvalidated |
+| Whoever pays it on declaration writes on each invoice « droit de timbre payé sur déclaration » and, « le cas échéant », the number and date of the authorization | printed when the company says so on its profile (« Droit de timbre payé sur déclaration », off by default, offered by the preset's `invoice_fields.stamp_on_declaration`), on every invoice and credit note issued afterwards, with the authorization as the company writes it when given, optional since a company paying by law holds none; kept at issue, so a reprint says it; the stamp stays in the figures (C107, plan row S0.10x-c107s) | art. 127, amended by LF 2003-80 art. 95 [21]; NC 5/2004's model says the documents « comportent obligatoirement le numéro et la date de cette autorisation » [36] | unvalidated |
 | Large retail (grandes surfaces, multi-department stores, franchises; in practice DGE/DME enterprises) pay **0.100 TND on each till receipt** (ticket de caisse), issued in a continuous series | a component of its own for the till, opt-in per company and **never an invoice default** (ruled 2026-10-04); built with the till module, not yet modelled | LF 2022 art. 54, in force 1 February 2022, reported as « new art. 135 bis » of the Code des droits d'enregistrement et de timbre by press summaries only (Gnet, Tunisie Numérique, tustex, Tekiano); LF 2026 art. 20 n° 7 names it « le droit sur les tickets de vente délivrés aux clients, prévu par le numéro 10 du paragraphe I de l'article 117 » [23], so in today's code it is **art. 117-I n° 10**, whose amount was not re-read; the ministry's Note commune n° 15 not opened; a 50 TND threshold appeared in one draft-stage article and is not confirmed | unvalidated |
 
 ## 4a. Correcting an invoice: the stamp and a discount on a credit note
@@ -124,6 +129,12 @@ refused; the credit note completing the invoice takes what is left of each tax i
 more than that rounding (one smallest unit a credit note), and a credit note taxing other figures keeps its own.
 Arithmetic, not a text: unvalidated.
 
+**The credit note's own stamp, not offered yet (C107).** The ruling of 2026-11-18 11:25 names a third value,
+`stamped_as_invoice`: the credit note bears the stamp as an invoice does (NC 6/2004 [20]) instead of giving the
+invoice's back. It is not built: what such a stamp does to the credit note's figures, added to what the customer is
+given back or taken from it, and who bears it (art. 129 [21]), is in no text read, and building it would choose that
+answer for the company. It waits for the accountant (plan row S0.10x-c107n); the company setting keeps its two values.
+
 ## 5. Withholding on payments (retenue à la source)
 
 | Rule | Preset | Source | Status |
@@ -134,9 +145,28 @@ Arithmetic, not a text: unvalidated.
 | Exclusions: subscriptions, insurance contracts, leasing and Islamic finance contracts, price-controlled products, purchases from farmers and fishers | not modelled (customer and product level) | art. 52-I as shown by [11] | unvalidated |
 | Reduced rates of 0.5 % apply to some suppliers (for example those taxed at the 10 % corporate rate) | not modelled; the rate is editable per company | [11] | unvalidated |
 
-**Source conflict.** The article 52 mirror at 9anoun.tn [11] shows 1.5 % as the standard rate and cites LF 2013 as the
-latest amendment; four secondary sources on LF 2021 [4] report the reduction to 1 %. The mirror looks stale; the
-preset uses 1 %.
+**The rate, read in the code (C107).** The ministry's French Code de l'IRPP et de l'IS (file of 16 July 2025, carrying
+LF 2024-48) keeps **1,5 %** as art. 52-I g)'s rate on « montants égaux ou supérieurs à 1000 D y compris la taxe sur
+la valeur ajoutée » paid for goods, equipment and services, and goes on: « Ce taux est réduit à 1% pour les montants
+dont les bénéfices en provenant sont soumis à l'impôt sur les sociétés au taux de 20% … et à 0.5% pour les montants
+dont les revenus en provenant bénéficient de la déduction des deux tiers ou … au taux de 10% »; its footnote: « Ce
+taux s'applique aux montants payés à partir du 1er janvier 2021 au profit des personnes morales soumises à l'IS selon
+le taux général » [33]. So the 9anoun mirror's 1.5 % [11] is the article's general rate, not a stale one, and 1 % is
+the reduced rate for a supplier at the general corporate rate, which the code now writes as 20 % (§ 5a's « 15 % » is
+the LF 2021 commentators' figure [4]). The preset keeps `RS1` at 1 %, the rate most sales to a company meet; which
+rate a payer applies depends on the supplier, an accountant question (the reading after LF 2026 is not checked: the
+French code read predates it).
+
+**The threshold: an invoice or a payment.** « la retenue à la source de 1,5% s'effectue : sur tout montant payé dans
+le cadre d'une facture comportant un montant égal ou supérieur à 1000 D TTC, même si le montant payé est inférieur à
+ce montant, — sur tout montant payé égal ou supérieur à 1000 D TTC, même si le montant porté sur la facture est
+inférieur à ce montant, c'est le cas d'un paiement se rapportant à plusieurs factures » (Note commune n° 4/2014 § 2.1
+[34]; the same rule for public buyers since NC 19/2004, whose example withholds on one payment of 2000 D for invoices of
+800, 700 and 500 D [35]). twes-in tests the threshold per document. One payment settles one invoice, and an expense has
+one payment, so a payment of 1000 D or more never covers documents each under it: a « per payment » basis would read
+the same today, and is not offered (plan row S0.10x-c107w, deferred until a payment can settle several documents). A
+purchase split into several invoices and payments each under 1000 D is aggregated by no text read: an accountant
+question.
 
 ### 5a. When the company pays a supplier (row 111, 2026-09-25)
 
@@ -164,10 +194,24 @@ by ruling of 2026-09-13**; the revisit is a fourth kind when public-sector invoi
 Code de la TVA art. 18-II [13]: the date; a serial number from an uninterrupted series; the name, address and tax
 identifier of the seller; the name and address of the customer and, with exceptions, its tax identifier; the
 designation and the price excluding VAT of each item; the VAT rates and amounts; and, for operations under VAT
-suspension (loi n° 2006-85), the suspended VAT amount. These are document fields the printed invoice's template
-writes (`api/templates/pdf/invoice.html.twig`); the preset's `mentions` lists none of them, and each customer regime
-names its own mention. **The wording of
-the regime mentions is unsourced.**
+suspension, « le montant de la taxe sur la valeur ajoutée ayant fait l'objet de suspension », with a quarterly list of
+those invoices naming each one's purchase attestation [17]. The printed invoice's template writes these fields
+(`api/templates/pdf/invoice.html.twig`), **except the suspended VAT amount, which it does not print** (C107: a
+suspended line's VAT is left out, not computed). The preset's `mentions` lists none of them; each customer regime
+names its own mention.
+
+**The regime mentions' wording (C107).** Code de la TVA art. 11-I: « Pour les affaires réalisées à l'exportation ou
+en suspension de la taxe sur la valeur ajoutée, l'une des mentions suivantes doit être portée sur la facture « vente à
+l'exportation » ou « vente en suspension de la taxe sur la valeur ajoutée suivant attestation d'achat en suspension de
+la taxe sur la valeur ajoutée n°.......... du........................ » », and the seller's copy keeps the goods' exit
+certificate or the attestation's number and date [17]; the Arabic code « محيّنة في غرة جانفي 2026 » keeps both [37].
+twes-in prints « Exportation exonérée de la TVA. » and « Vente en suspension de la TVA. » (`fiscal.mention.tn.export`,
+`fiscal.mention.tn.suspended`), with no attestation printed: an invoice to a customer whose regime asks one keeps the
+attestation's number and date (the preset's `purchase_attestation`, plan row S0.10x-c107p), optional and not printed
+until the accountant confirms. The texts' wording is a preset change for the export mention
+and needs the attestation's number and date on the invoice for the suspension one, with the suspended amount above:
+ruled 2026-11-18 11:25 to be built at today's defaults and switched once the accountant confirms (plan rows
+S0.10x-c107e and S0.10x-c107p). No text prescribes a mention for an exempt sale.
 
 The total written out in words beneath the figures (« Arrêtée la présente facture à la somme de … ») is a custom of
 Tunisian invoices, not a requirement found in art. 18-II: the preset turns `document.amount_in_words` on by default
@@ -216,8 +260,10 @@ note in the preview, and the matricule is still required on the invoice.
 | `suspended` | the `vat` family | `fiscal.mention.tn.suspended` (loi n° 2006-85) | unvalidated |
 | `export` | the `vat` family | `fiscal.mention.tn.export` | unvalidated |
 
-Whether FODEC applies to exempt, suspended or export sales was not established in this round. The regimes exclude
-VAT only.
+The regimes exclude VAT only. For an export the texts exclude FODEC (§ 3, loi 99-101 art. 36) and the stamp (§ 4,
+art. 118-29°) as well: `excluded_families: [vat, levy, stamp]`, a preset change made once the accountant confirms
+(C107). Whether FODEC applies to exempt or suspended sales was not established (art. 36 provides a suspension for
+FODEC's own non-liable exporters, not for a VAT suspension).
 
 ## 9a. Company VAT regimes
 
@@ -254,7 +300,9 @@ moves only what is drafted afterwards. FODEC follows the same point (§ 3). Unva
 Electronic invoicing through Tunisie TradeNet (TTN) with an ANCE signature was mandatory for companies under the
 Direction des grandes entreprises dealing with the State and public bodies, and for sales of medicines and
 hydrocarbons. LF 2026 art. 53 extends it to all provision of services from 1 January 2026. Fines are 100 to 500 TND
-per paper invoice, capped at 50,000 TND, and 250 to 10,000 TND for missing mentions [5]. Unvalidated; e-invoicing
+per paper invoice, capped at 50,000 TND, and 250 to 10,000 TND for missing mentions [5]. The DGI's Note commune
+n° 02/2026, in Arabic only, comments art. 53 and recalls art. 18-II's invoice contents, the suspended VAT amount
+among them [38]. Unvalidated; e-invoicing
 comes after the POC (docs/SPEC.md § 2). The LF 2027 bill, as amended in committee, would postpone the sanctions (not
 the obligation) to 1 January 2028 (§ 13).
 
@@ -296,7 +344,10 @@ text differs.
 - On supplier payments (§ 5a): the withholding by nature (fees, rents), not modelled; whether FODEC belongs in a TEJ operation's `MontantHT` and the stamp outside every operation and the withholding base, not found in a text.
 - The monthly declaration itself and its forms (§ 2a), not produced; the declaration of a régime forfaitaire, not researched.
 - Matricule check letter (§ 8), not verified.
-- Regime mention wording (§ 7, § 9, § 9a), unsourced; the stamp on a forfaitaire's invoice and the regime's thresholds (§ 9a), not read.
+- C107's eight places where the product disagrees with the texts (§ 3, § 4, § 4a, § 5, § 7, § 9): sourced, each kept
+  at today's behaviour until the accountant confirms; the suspended VAT amount and the stamp-paid-on-declaration
+  mention not printed yet.
+- The forfaitaire's mention wording (§ 9a), unsourced; the stamp on a forfaitaire's invoice and the regime's thresholds (§ 9a), not read.
 - Credit notes (§ 4a): who bears a credit note's own stamp, whether a refused or fully credited invoice's stamp is ever given back (art. 118-13°, art. 74), and whether art. 6-I's « droits et taxes » takes the stamp into the VAT base (§ 4).
 - Advances (§ 2b): VAT shown on a goods advance, the stamp on a deposit invoice and FODEC on an advance, not found in a text; an untaxed goods advance (art. 5-2) is not offered.
 
@@ -332,3 +383,11 @@ text differs.
 28. TAP via AllAfrica, 2 December 2026, arts. 22 and 23 adopted in plenary: https://fr.allafrica.com/stories/202612020317.html
 29. CHA Expertise et Conseil, 19 October 2026, on the bill as filed: https://chaexpert.com/tunisie-projet-de-loi-de-finances-2027/
 30. Business News, 26 November 2026, the obligation kept, its sanctions postponed: https://businessnews.com.tn/2026/11/26/plf-2027-amnistie-douaniere-avantages-fiscaux-et-soutien-aux-entreprises-les-principales-mesures-adoptees-en-commission/1430840/ ; African Manager, 29 November 2026: https://africanmanager.com/plf-2027-le-budget-des-reports-en-serie/
+31. Recueil des textes relatifs aux droits et taxes non incorporés dans les codes fiscaux, « Mis à jour au 1er Janvier 2026 », pp. 167-168 (loi 99-101 arts. 36 to 38): https://jibaya.tn/wp-content/uploads/2026/06/RECUEIL-DES-TEXTES-RELATIFS-AUX-DROITS-ET-TAXES-NON-INCORPORES-DANS-LES-CODES-FISCAUX-2026.pdf
+32. Loi n° 99-101 du 31 décembre 1999 (LF 2000), JORT n° 105, pp. 2744-2745, read through a decoded text layer checked against [31]: https://jibaya.tn/wp-content/uploads/2024/01/Loi-de-finances-2000.pdf
+33. Code de l'IRPP et de l'IS, French, the ministry's file of 16 July 2025 (art. 52-I g)): https://jibaya.tn/wp-content/uploads/2025/07/code-IS-et-IRPP-francais-1.pdf
+34. Note commune n° 4/2014, § 2.1 (LF 2013-54 art. 51): https://jibaya.tn/wp-content/uploads/2024/02/Note-commune-n-04-2.pdf
+35. Note commune n° 19/2004 (Texte DGI 2004/23), example 2: https://jibaya.tn/wp-content/uploads/2024/02/Note-commune-n-19-11.pdf
+36. Note commune n° 5/2004, annex « Modèle de l'autorisation de paiement du droit de timbre sur déclaration »: https://jibaya.tn/wp-content/uploads/2024/02/Note-commune-n-05-9.pdf ; Note commune n° 6/2004 on the ministry's site: https://jibaya.tn/wp-content/uploads/2024/02/Note-commune-n-06-9.pdf
+37. Code de la TVA, Arabic, « محيّنة في غرة جانفي 2026 » (arts. 11 and 18): https://jibaya.tn/wp-content/uploads/2026/05/Code-TVA-2026.pdf
+38. Note commune n° 02/2026 (Arabic; LF 2026 art. 53): https://jibaya.tn/wp-content/uploads/2026/01/مذكرة-عامة-عدد-2-لسنة-2026.pdf

@@ -80,6 +80,8 @@ const invoice: InvoiceRow = {
   receiverRule: 'optional',
   discountAmount: null,
   operationCategory: null,
+  purchaseAttestationNumber: null,
+  purchaseAttestationDate: null,
   vatOnDebits: null,
   documentTaxComponentIds: [],
   lines: [],

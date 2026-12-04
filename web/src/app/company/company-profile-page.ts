@@ -31,7 +31,7 @@ import { revertToSaved, unsavedChanges } from '../shared/form/dirty-count';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import type { ScreenAction } from '../shared/actions/screen-action';
 import { RecordBar } from '../shared/form/record-bar';
-import { CompanyClosing } from './company-closing';
+import { CompanyClosing } from './closing/company-closing';
 import { FileDrop } from '../shared/form/file-drop';
 import { LOGO_MAX_BYTES } from '../shared/form/file-limits';
 import { CheckPanel, type CheckItem } from '../shared/check/check-panel';

@@ -23,6 +23,8 @@ const changes: CompanyProfileChanges = {
   bic: null,
   vatRegime: 'standard',
   vatOnDebits: false,
+  stampOnDeclaration: false,
+  stampAuthorization: null,
   invoiceFooterText: null,
   latePenaltyText: null,
 };
@@ -67,6 +69,11 @@ describe('CompanyApi, the profile', () => {
     expect(profile.identifierFields[0]?.required).toBe(true);
     expect(profile.vatRegimes).toEqual([{ code: 'standard', label: 'Régime normal' }]);
     expect([profile.vatOnDebits, profile.offersVatOnDebits]).toEqual([false, false]);
+    expect([
+      profile.stampOnDeclaration,
+      profile.stampAuthorization,
+      profile.offersStampOnDeclaration,
+    ]).toEqual([false, null, false]);
     expect(profile.contactsToCheck).toEqual([]);
   });
 

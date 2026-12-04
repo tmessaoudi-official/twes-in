@@ -361,7 +361,13 @@ final readonly class PresetReader
                 $this->refuse("$path.vat_category", 'belongs to a regime that excludes the vat family');
             }
 
-            $regimes[] = new PresetRegime($code, $this->translationKey($node, 'label_key', "$path.label_key"), $families, $mentionKey, ($i + 1) * 10, $vatCategory, $vatExemptionCode);
+            // What the customer hands over to buy under the regime: a company's own regime is never bought under.
+            $attestation = $this->bool($node, 'purchase_attestation', "$path.purchase_attestation");
+            if ($attestation && 'customer_tax_regimes' !== $section) {
+                $this->refuse("$path.purchase_attestation", 'is a customer regime\'s: the company buys under none of its own');
+            }
+
+            $regimes[] = new PresetRegime($code, $this->translationKey($node, 'label_key', "$path.label_key"), $families, $mentionKey, ($i + 1) * 10, $vatCategory, $vatExemptionCode, $attestation);
         }
 
         return $regimes;
@@ -407,7 +413,13 @@ final readonly class PresetReader
 
         $scope = null === $debits ? PresetInvoiceFields::EVERY_INVOICE : $this->string($debits, 'mention_scope', 'invoice_fields.vat_on_debits.mention_scope');
 
-        return new PresetInvoiceFields(true === ($fields['operation_category'] ?? false), $mentionKey, $scope);
+        $stamp = \is_array($fields['stamp_on_declaration'] ?? null) ? $fields['stamp_on_declaration'] : null;
+        [$stampKey, $authorizedKey] = null === $stamp ? [null, null] : [
+            $this->translationKey($stamp, 'mention_key', 'invoice_fields.stamp_on_declaration.mention_key'),
+            $this->translationKey($stamp, 'authorized_mention_key', 'invoice_fields.stamp_on_declaration.authorized_mention_key'),
+        ];
+
+        return new PresetInvoiceFields(true === ($fields['operation_category'] ?? false), $mentionKey, $scope, $stampKey, $authorizedKey);
     }
 
     /**

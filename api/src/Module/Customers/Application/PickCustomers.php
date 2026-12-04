@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Customers\Application;
 
+use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Fiscal\Application\Regime\ExcludedTaxFamilies;
 use App\Fiscal\Domain\ValueObject\TaxFamily;
 use App\Module\Customers\Domain\Model\Customer;
@@ -26,12 +27,12 @@ final readonly class PickCustomers
     /** What a picker shows at once: enough to recognise the right one, few enough to read (§ 7, 2026-09-17). */
     public const int SHOWN = 20;
 
-    public function __construct(private CustomerRepository $customers, private ExcludedTaxFamilies $excluded)
+    public function __construct(private CustomerRepository $customers, private ExcludedTaxFamilies $excluded, private FiscalPresets $presets)
     {
     }
 
     /**
-     * @return list<array{id: string, number: string, name: string, excludedFamilies: list<string>, defaultDiscountRate: string|null, defaultTaxComponentIds: list<string>, deliveryAddress: array{line1: string|null, line2: string|null, postalCode: string|null, city: string|null, countryCode: string|null}}>
+     * @return list<array{id: string, number: string, name: string, excludedFamilies: list<string>, defaultDiscountRate: string|null, defaultTaxComponentIds: list<string>, deliveryAddress: array{line1: string|null, line2: string|null, postalCode: string|null, city: string|null, countryCode: string|null}, asksPurchaseAttestation: bool}>
      */
     public function matching(Company $company, string $words, int $limit = self::SHOWN): array
     {
@@ -45,7 +46,7 @@ final readonly class PickCustomers
      *
      * @param list<Uuid> $ids
      *
-     * @return list<array{id: string, number: string, name: string, excludedFamilies: list<string>, defaultDiscountRate: string|null, defaultTaxComponentIds: list<string>, deliveryAddress: array{line1: string|null, line2: string|null, postalCode: string|null, city: string|null, countryCode: string|null}}>
+     * @return list<array{id: string, number: string, name: string, excludedFamilies: list<string>, defaultDiscountRate: string|null, defaultTaxComponentIds: list<string>, deliveryAddress: array{line1: string|null, line2: string|null, postalCode: string|null, city: string|null, countryCode: string|null}, asksPurchaseAttestation: bool}>
      */
     public function byIds(Company $company, array $ids): array
     {
@@ -55,7 +56,7 @@ final readonly class PickCustomers
     /**
      * `excludedFamilies` is what a document for this customer leaves out: its regime's and the company's own (EXT-03).
      *
-     * @return array{id: string, number: string, name: string, excludedFamilies: list<string>, defaultDiscountRate: string|null, defaultTaxComponentIds: list<string>, deliveryAddress: array{line1: string|null, line2: string|null, postalCode: string|null, city: string|null, countryCode: string|null}}
+     * @return array{id: string, number: string, name: string, excludedFamilies: list<string>, defaultDiscountRate: string|null, defaultTaxComponentIds: list<string>, deliveryAddress: array{line1: string|null, line2: string|null, postalCode: string|null, city: string|null, countryCode: string|null}, asksPurchaseAttestation: bool}
      */
     private function row(Company $company, Customer $customer): array
     {
@@ -67,6 +68,7 @@ final readonly class PickCustomers
             'defaultDiscountRate' => $customer->getProfile()->defaultDiscountRate,
             'defaultTaxComponentIds' => $customer->getDefaultTaxComponentIds(),
             'deliveryAddress' => self::deliveryAddress($customer),
+            'asksPurchaseAttestation' => $this->presets->get($company->getFiscalPreset())->asksPurchaseAttestation($customer->getTaxRegime()->getCode()),
         ];
     }
 

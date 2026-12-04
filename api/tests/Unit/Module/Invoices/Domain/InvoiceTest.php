@@ -29,6 +29,7 @@ use App\Module\Invoices\Domain\ValueObject\InvoiceLineDetails;
 use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 use App\Module\Invoices\Domain\ValueObject\PaymentDetails;
+use App\Module\Invoices\Domain\ValueObject\PurchaseAttestation;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\Service\LotCode;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
@@ -130,6 +131,25 @@ final class InvoiceTest extends TestCase
         $empty = new InvoiceHeader(null, 0, '', ' ', null, ' ');
         self::assertSame([0, null, null, null, null], [$empty->paymentTermsDays, $empty->customerReference, $empty->notesPrinted, $empty->notesInternal, $empty->discountAmount]);
         self::assertSame('0.000', new InvoiceHeader(discountAmount: '0')->discountAmount);
+    }
+
+    public function testAPurchaseAttestationIsANumberAndADayAndADraftKeepsIt(): void
+    {
+        $attestation = new PurchaseAttestation(' AT-2026/12 ', new \DateTimeImmutable('2026-11-02 23:30', new \DateTimeZone('Africa/Tunis')));
+        self::assertSame(['AT-2026/12', '2026-11-02'], [$attestation->number, $attestation->date->format('Y-m-d')]);
+        $this->assertRefusedFor('purchaseAttestationNumber', 'value_required', static fn () => new PurchaseAttestation(" \u{200B}", new \DateTimeImmutable('2026-11-02')));
+        $this->assertRefusedFor('purchaseAttestationNumber', 'invalid_text', static fn () => new PurchaseAttestation(str_repeat('a', PurchaseAttestation::NUMBER_MAX + 1), new \DateTimeImmutable('2026-11-02')));
+
+        $header = new InvoiceHeader(purchaseAttestation: $attestation);
+        self::assertSame(['purchaseAttestation'], $header->differencesFrom(new InvoiceHeader()));
+        self::assertSame([], $header->differencesFrom(new InvoiceHeader(purchaseAttestation: new PurchaseAttestation('AT-2026/12', new \DateTimeImmutable('2026-11-02')))));
+        self::assertSame(['purchaseAttestation'], $header->differencesFrom(new InvoiceHeader(purchaseAttestation: new PurchaseAttestation('AT-2026/12', new \DateTimeImmutable('2026-11-03')))));
+        self::assertTrue($attestation->equals($header->withReceiver(Receiver::named('Sami'))->purchaseAttestation), 'naming who received keeps it');
+
+        $invoice = Invoice::create($this->company, $this->establishment(), $this->customer($this->company), $header, [], [], $this->now);
+        self::assertTrue($attestation->equals($invoice->getHeader()->purchaseAttestation));
+        $invoice->revise($invoice->getEstablishment(), $invoice->getCustomer(), new InvoiceHeader(), [], [], $this->now);
+        self::assertNull($invoice->getHeader()->purchaseAttestation);
     }
 
     public function testADocumentCarriesFixedChargesAndWithholdingsEachOnceAndNoLineTax(): void
@@ -340,7 +360,7 @@ final class InvoiceTest extends TestCase
     public function testACreditNoteCopiesAnIssuedInvoiceAndChargesTheTaxesItsInvoiceCharged(): void
     {
         [$vat, $vat13, $stamp] = [$this->tax('TVA19'), $this->tax('TVA13'), $this->tax('TIMBRE')];
-        $invoice = Invoice::create($this->company, $this->establishment(), $this->customer($this->company), new InvoiceHeader(new \DateTimeImmutable('2026-09-10'), 30, 'PO-77', 'Merci', 'VIP', '1'), [
+        $invoice = Invoice::create($this->company, $this->establishment(), $this->customer($this->company), new InvoiceHeader(new \DateTimeImmutable('2026-09-10'), 30, 'PO-77', 'Merci', 'VIP', '1', purchaseAttestation: new PurchaseAttestation('AT-9', new \DateTimeImmutable('2026-09-01'))), [
             new InvoiceLineDetails($this->product($this->company), 'Portable 14"', '2', $this->unit('C62'), '1250', '10', [$this->tax('FODEC'), $vat]),
         ], [$stamp, $this->tax('RS1')], $this->now);
         $invoice->issue(new \App\Module\Invoices\Domain\ValueObject\InvoiceIssue('FAC-2026-00001', $this->now, 30, 'fr', [], null, null, null, new PrintSettings('', 'auto', 'auto'), KeptNames::of($invoice)), fn (Invoice $i) => $this->figures(), $this->now);
@@ -349,9 +369,11 @@ final class InvoiceTest extends TestCase
         $credit = Invoice::creditNoteFor($invoice, 'Retour', $this->now);
 
         self::assertSame([InvoiceType::CreditNote, InvoiceStatus::Draft, null, $invoice, $invoice->getCustomer(), $invoice->getEstablishment()], [$credit->getType(), $credit->getStatus(), $credit->getNumber(), $credit->getCorrectedInvoice(), $credit->getCustomer(), $credit->getEstablishment()]);
-        // All but the document discount, which a credit note gives back in shares rather than takes as its own.
+        // All but the document discount, which a credit note gives back in shares rather than takes as its own; the
+        // purchase attestation too, as the note corrects a sale made under it.
         $header = $invoice->getHeader();
-        self::assertEquals(new InvoiceHeader($header->supplyDate, $header->paymentTermsDays, $header->customerReference, $header->notesPrinted, $header->notesInternal, null, $header->operationCategory), $credit->getHeader());
+        self::assertNotNull($header->purchaseAttestation);
+        self::assertEquals(new InvoiceHeader($header->supplyDate, $header->paymentTermsDays, $header->customerReference, $header->notesPrinted, $header->notesInternal, null, $header->operationCategory, purchaseAttestation: $header->purchaseAttestation), $credit->getHeader());
         // Each line as its invoice's, naming the invoice line it gives back.
         self::assertSame(array_map(static fn ($line): array => [...\array_slice($line->values(), 0, -1), $line->getId()->toRfc4122()], $invoice->getLines()), array_map(static fn ($line): array => $line->values(), $credit->getLines()));
         self::assertSame([['FODEC', '1.000'], ['TVA19', '19.000']], $this->rates($credit)[0], 'the VAT its invoice charged, not the rate changed since');

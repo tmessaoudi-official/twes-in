@@ -301,6 +301,7 @@ const section = (id: string, fields: FormField[]): FormDescriptor['sections'][nu
 export function invoiceForm(
   options: InvoiceOptions,
   current: InvoiceRow | null = null,
+  asksAttestation = false,
 ): FormDescriptor {
   const establishments = options.establishments.map((establishment) => ({
     value: establishment.id,
@@ -332,6 +333,7 @@ export function invoiceForm(
           maxLength: 64,
           hint: 'invoices.form.reference_hint',
         },
+        ...attestationFields(current, asksAttestation),
       ]),
       section('terms', [
         {
@@ -405,8 +407,42 @@ export function invoiceForm(
   };
 }
 
+/** Whether the form asks the purchase attestation: its customer's regime asks one, or the document keeps one. */
+const attested = (current: InvoiceRow | null, asksAttestation: boolean): boolean =>
+  asksAttestation || (current?.purchaseAttestationNumber ?? null) !== null;
+
+/**
+ * The purchase attestation a customer buying under a regime that asks one hands over (in Tunisia, VAT suspended): its
+ * number and its day, both or neither, which the API holds to. Not required: what the law requires of it waits on the
+ * accountant. A credit note states its invoice's, which it corrects a sale made under.
+ */
+function attestationFields(current: InvoiceRow | null, asksAttestation: boolean): FormField[] {
+  if (!attested(current, asksAttestation)) return [];
+  const fixed = current?.type === 'credit_note' ? { readOnly: true } : {};
+  return [
+    {
+      id: 'purchaseAttestationNumber',
+      label: `${FIELDS}.purchaseAttestationNumber`,
+      kind: 'text',
+      maxLength: 60,
+      hint: 'invoices.form.attestation_hint',
+      ...fixed,
+    },
+    {
+      id: 'purchaseAttestationDate',
+      label: `${FIELDS}.purchaseAttestationDate`,
+      kind: 'date',
+      ...fixed,
+    },
+  ];
+}
+
 /** Each header field at the document's value; a new invoice starts at the company's default establishment. */
-export function invoiceValues(row: InvoiceRow | null, options: InvoiceOptions): FormValues {
+export function invoiceValues(
+  row: InvoiceRow | null,
+  options: InvoiceOptions,
+  asksAttestation = false,
+): FormValues {
   const establishment =
     options.establishments.find((each) => each.isDefault) ?? options.establishments[0];
   return {
@@ -419,6 +455,13 @@ export function invoiceValues(row: InvoiceRow | null, options: InvoiceOptions): 
     notesPrinted: row?.notesPrinted ?? '',
     notesInternal: row?.notesInternal ?? '',
     operationCategory: row?.operationCategory ?? '',
+    // Kept only where the form asks it, or a value with no field reads as a change nobody can see.
+    ...(attested(row, asksAttestation)
+      ? {
+          purchaseAttestationNumber: row?.purchaseAttestationNumber ?? '',
+          purchaseAttestationDate: row?.purchaseAttestationDate ?? '',
+        }
+      : {}),
   };
 }
 
@@ -860,6 +903,8 @@ export function invoiceInput(
     discountAmount: text(values['discountAmount']),
     operationCategory:
       OPERATION_CATEGORIES.find((category) => category === values['operationCategory']) ?? null,
+    purchaseAttestationNumber: text(values['purchaseAttestationNumber']),
+    purchaseAttestationDate: text(values['purchaseAttestationDate']),
     documentTaxComponentIds: [...documentTaxComponentIds],
     lines: lines.getRawValue().map((line) => ({
       productId: line.productId === '' ? null : line.productId,

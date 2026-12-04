@@ -19,7 +19,8 @@ use App\Shared\Domain\ValueObject\Receiver;
  * supplied, its payment terms in days (none: the customer's at issue), the customer's own reference, notes printed
  * and notes kept inside the company, a discount on the whole document as an amount, and the category of its operations
  * where its country's law asks for one (none: worked out at issue from its lines), and who received the goods it hands
- * over itself, named before it is issued. Empty texts are absent.
+ * over itself, named before it is issued, and the purchase attestation its customer's regime asks for. Empty texts are
+ * absent.
  */
 final readonly class InvoiceHeader
 {
@@ -45,6 +46,7 @@ final readonly class InvoiceHeader
         ?string $discountAmount = null,
         public ?OperationCategory $operationCategory = null,
         public ?Receiver $receivedBy = null,
+        public ?PurchaseAttestation $purchaseAttestation = null,
     ) {
         if (null !== $paymentTermsDays && ($paymentTermsDays < 0 || $paymentTermsDays > self::TERMS_MAX)) {
             throw new InvalidInvoice('paymentTermsDays', \sprintf('Payment terms run from 0 to %d days.', self::TERMS_MAX), 'invalid_payment_terms', ['max' => self::TERMS_MAX]);
@@ -71,6 +73,9 @@ final readonly class InvoiceHeader
         if (null === $this->receivedBy ? null !== $other->receivedBy : !$this->receivedBy->equals($other->receivedBy)) {
             $changed[] = 'receivedBy';
         }
+        if (null === $this->purchaseAttestation ? null !== $other->purchaseAttestation : !$this->purchaseAttestation->equals($other->purchaseAttestation)) {
+            $changed[] = 'purchaseAttestation';
+        }
 
         return $changed;
     }
@@ -78,7 +83,7 @@ final readonly class InvoiceHeader
     /** The same header naming another receiver, or nobody. */
     public function withReceiver(?Receiver $receivedBy): self
     {
-        return new self($this->supplyDate, $this->paymentTermsDays, $this->customerReference, $this->notesPrinted, $this->notesInternal, $this->discountAmount, $this->operationCategory, $receivedBy);
+        return new self($this->supplyDate, $this->paymentTermsDays, $this->customerReference, $this->notesPrinted, $this->notesInternal, $this->discountAmount, $this->operationCategory, $receivedBy, $this->purchaseAttestation);
     }
 
     private static function text(string $field, ?string $value, int $max): ?string

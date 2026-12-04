@@ -15,7 +15,8 @@ use App\Shared\Domain\Service\TypedText;
 
 /**
  * What a company's documents say about it: legal identity, registration numbers, address, contact, banking, VAT regime,
- * whether it opted to pay VAT on the débits (where its preset offers that option) and the texts printed at the foot of
+ * whether it opted to pay VAT on the débits or pays the stamp on its declaration (where its preset offers either) and
+ * the texts printed at the foot of
  * an invoice (docs/SPEC.md § 4 company). Values are kept without stray spaces and
  * an empty value is no value, so the same profile typed twice compares equal. Which identifiers and regimes a company
  * may carry is its fiscal preset's to say, and is checked by the use case that revises the profile.
@@ -42,6 +43,10 @@ final readonly class CompanyProfile
     public ?string $invoiceFooterText;
     public ?string $latePenaltyText;
     public bool $vatOnDebits;
+    /** Whether the company pays the invoice stamp on its declaration (where its preset words that mention). */
+    public bool $stampOnDeclaration;
+    /** The authorization to pay it so, as the company writes it (its number and date), when it holds one. */
+    public ?string $stampAuthorization;
 
     /**
      * The same profile carrying these registration numbers, as the preset stores them (`IdentifierRules::normalised`).
@@ -77,6 +82,8 @@ final readonly class CompanyProfile
         ?string $invoiceFooterText = null,
         ?string $latePenaltyText = null,
         bool $vatOnDebits = false,
+        bool $stampOnDeclaration = false,
+        ?string $stampAuthorization = null,
     ) {
         $this->legalName = self::text($legalName);
         $this->legalForm = self::text($legalForm);
@@ -94,6 +101,8 @@ final readonly class CompanyProfile
         $this->invoiceFooterText = self::text($invoiceFooterText);
         $this->latePenaltyText = self::text($latePenaltyText);
         $this->vatOnDebits = $vatOnDebits;
+        $this->stampOnDeclaration = $stampOnDeclaration;
+        $this->stampAuthorization = self::text($stampAuthorization);
     }
 
     public function equals(self $other): bool

@@ -3,8 +3,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
-import { AuthFacade } from '../auth/auth-facade';
-import type { SignedInState } from '../auth/auth-types';
+import { AuthFacade } from '../../auth/auth-facade';
+import type { SignedInState } from '../../auth/auth-types';
 import { CompanyClosing } from './company-closing';
 import { CompanyClosingActions } from './company-closing-actions';
 

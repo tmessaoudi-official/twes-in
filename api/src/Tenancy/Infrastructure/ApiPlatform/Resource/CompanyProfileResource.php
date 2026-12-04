@@ -162,6 +162,15 @@ final class CompanyProfileResource
     #[Groups([self::READ, self::WRITE])]
     public bool $vatOnDebits = false;
 
+    /** Whether the company pays the invoice stamp on its declaration (docs/fiscal/TN.md § 4); only where offersStampOnDeclaration says so. */
+    #[Groups([self::READ, self::WRITE])]
+    public bool $stampOnDeclaration = false;
+
+    /** The authorization to pay it so, its number and date as the company writes them; printed only while it pays it so. */
+    #[Assert\Length(max: 200, groups: [self::WRITE], payload: ['reason' => 'invalid_text', 'params' => ['max' => 200]])]
+    #[Groups([self::READ, self::WRITE])]
+    public ?string $stampAuthorization = null;
+
     /**
      * The contact fields today's rules refuse, kept from before a rule, and `phone_outside_ranges` for a phone the platform
      * keeps outside its country's ranges, and `identifiers` for a registration number kept with a letter its preset only
@@ -177,6 +186,11 @@ final class CompanyProfileResource
     #[ApiProperty(writable: false)]
     #[Groups([self::READ])]
     public bool $offersVatOnDebits = false;
+
+    /** Whether the company's fiscal preset words the stamp paid on declaration, so a form shows it. */
+    #[ApiProperty(writable: false)]
+    #[Groups([self::READ])]
+    public bool $offersStampOnDeclaration = false;
 
     /** @var list<CompanyIdentifierField> */
     #[ApiProperty(writable: false, schema: [
@@ -237,6 +251,8 @@ final class CompanyProfileResource
             $this->invoiceFooterText,
             $this->latePenaltyText,
             $this->vatOnDebits,
+            $this->stampOnDeclaration,
+            $this->stampAuthorization,
         );
     }
 }

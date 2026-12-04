@@ -32,6 +32,7 @@ use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 use App\Module\Invoices\Domain\ValueObject\OperationCategory;
 use App\Module\Invoices\Domain\ValueObject\PaymentDetails;
+use App\Module\Invoices\Domain\ValueObject\PurchaseAttestation;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\Service\LotCode;
 use App\Module\Products\Domain\ValueObject\ProductTracking;
@@ -154,6 +155,13 @@ class Invoice implements CompanyOwned
 
     #[ORM\Column(type: 'uuid', nullable: true)]
     private ?Uuid $receivedByContactId = null;
+
+    /** The attestation its customer's regime asks for (PurchaseAttestation): both columns or neither. */
+    #[ORM\Column(length: PurchaseAttestation::NUMBER_MAX, nullable: true)]
+    private ?string $purchaseAttestationNumber = null;
+
+    #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $purchaseAttestationDate = null;
 
     /**
      * Whom each correction of who received replaced, oldest first, with when and by whose account (ReceiverCorrection):
@@ -446,7 +454,7 @@ class Invoice implements CompanyOwned
         $credit->customer = $invoice->customer;
         // The document discount is the invoice's: each credit note gives back its share of it, worked out by its totals.
         $header = $invoice->getHeader();
-        $credit->apply(new InvoiceHeader($header->supplyDate, $header->paymentTermsDays, $header->customerReference, $header->notesPrinted, $header->notesInternal, null, $header->operationCategory));
+        $credit->apply(new InvoiceHeader($header->supplyDate, $header->paymentTermsDays, $header->customerReference, $header->notesPrinted, $header->notesInternal, null, $header->operationCategory, purchaseAttestation: $header->purchaseAttestation));
         $credit->writeLines(array_map(static fn (InvoiceLine $line): InvoiceLineDetails => self::creditOf($line, $goodsReturned), $invoice->getLines()));
         $credit->writeDocumentTaxes(array_map(static fn (InvoiceTax $tax): TaxComponent => $tax->getTaxComponent(), $invoice->getDocumentTaxes()));
         $credit->retakeTaxes();
@@ -1045,7 +1053,7 @@ class Invoice implements CompanyOwned
 
     public function getHeader(): InvoiceHeader
     {
-        return new InvoiceHeader($this->supplyDate, $this->paymentTermsDays, $this->customerReference, $this->notesPrinted, $this->notesInternal, $this->discountAmount, $this->isIssued() ? null : $this->operationCategory, $this->receiver());
+        return new InvoiceHeader($this->supplyDate, $this->paymentTermsDays, $this->customerReference, $this->notesPrinted, $this->notesInternal, $this->discountAmount, $this->isIssued() ? null : $this->operationCategory, $this->receiver(), $this->purchaseAttestation());
     }
 
     /**
@@ -1466,11 +1474,18 @@ class Invoice implements CompanyOwned
         $this->operationCategory = $header->operationCategory;
         $this->receivedByName = $header->receivedBy?->name;
         $this->receivedByContactId = $header->receivedBy?->contactId;
+        $this->purchaseAttestationNumber = $header->purchaseAttestation?->number;
+        $this->purchaseAttestationDate = $header->purchaseAttestation?->date;
     }
 
     private function receiver(): ?Receiver
     {
         return null === $this->receivedByName ? null : Receiver::named($this->receivedByName, $this->receivedByContactId);
+    }
+
+    private function purchaseAttestation(): ?PurchaseAttestation
+    {
+        return null === $this->purchaseAttestationNumber || null === $this->purchaseAttestationDate ? null : new PurchaseAttestation($this->purchaseAttestationNumber, $this->purchaseAttestationDate);
     }
 
     /** @throws InvalidInvoice */

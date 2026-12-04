@@ -25,6 +25,9 @@ fiscal:
             exempt: 'Opération exonérée de la TVA.'
             suspended: 'Vente en suspension de la TVA.'
             export: 'Exportation exonérée de la TVA.'
+            export_sale: 'Vente à l’exportation.'
+            stamp_on_declaration: 'Droit de timbre payé sur déclaration.'
+            stamp_on_declaration_authorized: 'Droit de timbre payé sur déclaration, autorisation %authorization%.'
             forfaitaire: 'Non assujetti à la TVA : régime forfaitaire, article 44 bis du code de l’IRPP et de l’IS.'
         fr:
             exempt: 'Exonération de TVA, %reference%.'

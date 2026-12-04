@@ -262,7 +262,9 @@
         "bic": "BIC",
         "invoiceFooterText": "Pied de facture",
         "latePenaltyText": "Pénalités de retard",
-        "vatOnDebits": "Option pour le paiement de la TVA d’après les débits"
+        "vatOnDebits": "Option pour le paiement de la TVA d’après les débits",
+        "stampOnDeclaration": "Droit de timbre payé sur déclaration",
+        "stampAuthorization": "Autorisation (numéro et date)"
       },
       "errors": {
         "invalid": "Le profil a été refusé. Vérifiez les identifiants, l’IBAN et le BIC.",
@@ -274,6 +276,8 @@
       },
       "hints": {
         "vatOnDebits": "Cochez si la société a opté pour payer la TVA de ses prestations de services à la facturation plutôt qu’à l’encaissement. Toutes ses factures porteront alors la mention « Option pour le paiement de la taxe d’après les débits ».",
+        "stampOnDeclaration": "Cochez si la société paie le droit de timbre de ses factures sur sa déclaration mensuelle. Ses factures et ses notes d’avoir porteront alors la mention « Droit de timbre payé sur déclaration », le timbre restant compté dans leurs montants.",
+        "stampAuthorization": "Le numéro et la date de l’autorisation, si la société en a une (exemple : n° 1234 du 02/01/2026). Ils suivent la mention tant que la case est cochée.",
         "iban": "L’IBAN de l’entreprise, ou les 20 chiffres de son RIB tunisien (exemple : 10006035183598478831), gardés comme l’IBAN TN59 qui les précède."
       }
     },
@@ -445,41 +449,6 @@
         "step_up_required": "Rien n’a changé : confirmez que c’est bien vous pour faire ce changement.",
         "record_changed": "Ce réglage a changé entre-temps : la page le montre tel qu’il est, réessayez."
       }
-    },
-    "closing": {
-      "title": "Fermer l’entreprise",
-      "no_company": "Choisissez une entreprise pour clôturer ses comptes.",
-      "intro": "L’entreprise cesse de fonctionner tout de suite : plus rien ne s’y crée, ne s’y modifie ni ne s’y vend. Ses documents sont conservés le temps que la loi demande, et vous pouvez la rouvrir pendant quelques jours.",
-      "none": "Aucune période n’est close.",
-      "closed_through": "Les comptes sont clos jusqu’au {{day}} inclus.",
-      "day": "Clôturer jusqu’au",
-      "day_hint": "Au plus tard hier : la journée en cours reste ouverte.",
-      "close": "Fermer l’entreprise",
-      "closed": "Comptes clôturés.",
-      "ask": {
-        "title": "Clôturer les comptes ?",
-        "message": "Plus aucun document ne pourra être daté du {{day}} ou d’avant, et cette période ne se rouvrira pas.",
-        "confirm": "Clôturer",
-        "keep": "Ne pas clôturer"
-      },
-      "errors": {
-        "network": "Impossible de joindre le serveur. Réessayez.",
-        "not_found": "Cette entreprise est introuvable.",
-        "invalid": "Ce jour est refusé : il doit être avant aujourd’hui et après le dernier jour déjà clos."
-      },
-      "confirm_title": "Fermer l’entreprise ?",
-      "confirm_message": "{{company}} cesse de fonctionner maintenant : les invitations en attente sont annulées et l’accès du support prend fin. Vous pourrez la rouvrir pendant quelques jours ; ensuite, la fermeture est définitive.",
-      "confirm": "Fermer l’entreprise",
-      "keep": "Garder l’entreprise ouverte",
-      "step_up": "Pour fermer l’entreprise, saisissez votre mot de passe ou utilisez une clé d’accès.",
-      "step_up_reopen": "Pour rouvrir l’entreprise, saisissez votre mot de passe ou utilisez une clé d’accès.",
-      "done": "{{company}} est fermée. Vous pouvez la rouvrir jusqu’au {{reopen}} ; ses documents sont conservés jusqu’au {{retain}}.",
-      "reopen": "Rouvrir",
-      "reopened": "{{company}} est rouverte.",
-      "failed": "L’entreprise n’a pas pu être fermée. Réessayez.",
-      "reopen_failed": "L’entreprise n’a pas pu être rouverte. Réessayez.",
-      "owner_only": "Seul le propriétaire de l’entreprise peut la fermer ou la rouvrir.",
-      "reopen_period_over": "Le délai pour rouvrir l’entreprise est passé : sa fermeture est définitive."
     }
   },
   "modules": {
@@ -1239,7 +1208,9 @@
       "notesPrinted": "Notes imprimées sur la facture",
       "notesInternal": "Notes internes",
       "receivedBy": "Reçu par",
-      "operationCategory": "Nature des opérations"
+      "operationCategory": "Nature des opérations",
+      "purchaseAttestationNumber": "N° de l’attestation d’achat",
+      "purchaseAttestationDate": "Date de l’attestation d’achat"
     },
     "form": {
       "reference_hint": "Le numéro de commande du client, imprimé sur la facture.",
@@ -1254,7 +1225,8 @@
       "customer_locked_credit_note": "Un avoir va au client de la facture qu’il corrige.",
       "customer_locked_delivery_notes": "Les lignes reprises d’un bon de livraison gardent son client : retirez-les et enregistrez pour en choisir un autre.",
       "operations_hint": "Ce que la loi demande à une facture française : livraisons de biens, prestations de services ou les deux. « Selon les lignes » la déduit des produits vendus à l’émission ; une ligne sans produit demande de la choisir.",
-      "operations_credit_note_hint": "Un avoir reprend celle de la facture qu’il corrige."
+      "operations_credit_note_hint": "Un avoir reprend celle de la facture qu’il corrige.",
+      "attestation_hint": "L’attestation d’achat en suspension de TVA que le client vous a remise : son numéro et sa date, l’un avec l’autre."
     },
     "lines": {
       "title": "Lignes",

@@ -3,14 +3,16 @@
 import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
-import { AuthFacade } from '../auth/auth-facade';
-import type { ActionConfirm } from '../shared/actions/screen-action';
-import { saidAlready } from '../shared/errors/said-already';
-import { Feedback } from '../shared/feedback/feedback';
-import { FormatFacade } from '../shared/i18n/format-facade';
-import { StepUp } from '../shared/step-up/step-up';
-import { ConfirmDialog } from '../shared/ui/confirm-dialog';
+import { AuthFacade } from '../../auth/auth-facade';
+import type { ActionConfirm } from '../../shared/actions/screen-action';
+import { saidAlready } from '../../shared/errors/said-already';
+import { Feedback } from '../../shared/feedback/feedback';
+import { FormatFacade } from '../../shared/i18n/format-facade';
+import { TextsParts } from '../../shared/i18n/texts-part';
+import { StepUp } from '../../shared/step-up/step-up';
+import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
 import { askedForProof, CompanyClosingApi, CompanyClosingRefused } from './company-closing-api';
+import { COMPANY_CLOSING_TEXTS } from './company-closing-texts';
 
 /** The company acted on: its id and its name as the question and the toast say it. */
 export interface ClosedCompany {
@@ -32,9 +34,11 @@ export class CompanyClosingActions {
   private readonly stepUp = inject(StepUp);
   private readonly feedback = inject(Feedback);
   private readonly format = inject(FormatFacade);
+  private readonly texts = inject(TextsParts);
 
   /** True once closed; the person stays where they are, read-only, the shell's notice saying it with « Rouvrir ». */
   async close(company: ClosedCompany): Promise<boolean> {
+    await this.texts.open(COMPANY_CLOSING_TEXTS);
     if (!(await this.confirmed(company))) return false;
     try {
       const terms = await this.stepUp.retrying(
@@ -62,6 +66,7 @@ export class CompanyClosingActions {
 
   /** True once open again: the session follows, and the shell's notice goes with the closing. */
   async reopen(company: ClosedCompany): Promise<boolean> {
+    await this.texts.open(COMPANY_CLOSING_TEXTS);
     try {
       await this.stepUp.retrying(
         () => this.api.reopen(company.id),

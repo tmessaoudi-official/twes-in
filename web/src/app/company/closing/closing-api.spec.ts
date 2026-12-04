@@ -4,8 +4,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ClosingApi, ClosingRefused } from './closing-api';
-import { saidAlready } from '../shared/errors/said-already';
-import { TextsParts } from '../shared/i18n/texts-part';
+import { saidAlready } from '../../shared/errors/said-already';
+import { TextsParts } from '../../shared/i18n/texts-part';
 
 describe('ClosingApi', () => {
   let api: ClosingApi;

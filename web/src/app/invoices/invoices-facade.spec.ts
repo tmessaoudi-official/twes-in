@@ -46,6 +46,8 @@ const draft: InvoiceRow = {
   receiverRule: 'optional',
   discountAmount: null,
   operationCategory: null,
+  purchaseAttestationNumber: null,
+  purchaseAttestationDate: null,
   vatOnDebits: null,
   documentTaxComponentIds: [],
   lines: [],
@@ -76,6 +78,8 @@ const input: InvoiceInput = {
   receivedBy: null,
   discountAmount: null,
   operationCategory: null,
+  purchaseAttestationNumber: null,
+  purchaseAttestationDate: null,
   documentTaxComponentIds: [],
   lines: [],
 };

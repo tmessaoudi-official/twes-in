@@ -134,8 +134,8 @@ final class InvoicePickTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $picks = $this->jsonList();
         self::assertCount(1, $picks);
-        self::assertSame(['id', 'number', 'name', 'excludedFamilies', 'defaultDiscountRate', 'defaultTaxComponentIds'], array_keys($picks[0]));
-        self::assertSame(['CLI-001', 'Boulangerie Mercier'], [$picks[0]['number'], $picks[0]['name']]);
+        self::assertSame(['id', 'number', 'name', 'excludedFamilies', 'defaultDiscountRate', 'defaultTaxComponentIds', 'asksPurchaseAttestation'], array_keys($picks[0]));
+        self::assertSame(['CLI-001', 'Boulangerie Mercier', false], [$picks[0]['number'], $picks[0]['name'], $picks[0]['asksPurchaseAttestation']]);
     }
 
     /** The whole point of the placement: the invoice's permission answers, the customer's is not asked for. */

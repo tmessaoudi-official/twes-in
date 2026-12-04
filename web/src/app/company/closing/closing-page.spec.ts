@@ -10,21 +10,21 @@ import {
   TranslateLoader,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
-import { AuthFacade } from '../auth/auth-facade';
-import type { ActionConfirm } from '../shared/actions/screen-action';
-import { todayIn } from '../shared/i18n/format';
-import { Session } from '../shared/session/session';
-import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';
+import { AuthFacade } from '../../auth/auth-facade';
+import type { ActionConfirm } from '../../shared/actions/screen-action';
+import { todayIn } from '../../shared/i18n/format';
+import { Session } from '../../shared/session/session';
+import { BrowserStorageSettings } from '../../shared/settings/browser-storage-settings';
 import {
   PageMemoryStorage,
   SETTINGS_STORAGE,
   SettingsFacade,
-} from '../shared/settings/settings-facade';
-import { effectToasts, provideQuietFeedback } from '../shared/testing/feedback';
+} from '../../shared/settings/settings-facade';
+import { effectToasts, provideQuietFeedback } from '../../shared/testing/feedback';
 import { ClosingApi, ClosingRefused, type CompanyClosing } from './closing-api';
 import { ClosingPage } from './closing-page';
-import { UnsavedChanges } from '../shared/form/unsaved-changes';
-import { refusedByTheDemo } from '../shared/testing/said-answers';
+import { UnsavedChanges } from '../../shared/form/unsaved-changes';
+import { refusedByTheDemo } from '../../shared/testing/said-answers';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {

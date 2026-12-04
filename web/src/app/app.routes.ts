@@ -54,6 +54,7 @@ import { RECORDS_TEXTS } from './shared/records/records-texts';
 import { UNREAD_TEXTS } from './shared/errors/unknown-refusal';
 import { DELIVERIES_TEXTS } from './shared/documents/deliveries-texts';
 import { SCHEDULE_TEXTS } from './shared/schedule/schedule-texts';
+import { COMPANY_CLOSING_TEXTS } from './company/closing/company-closing-texts';
 import { SETTINGS_TEXTS } from './shared/settings/settings-texts';
 import { ACTIVITY_TEXTS } from './activity/activity-texts';
 
@@ -170,7 +171,7 @@ export const routes: Routes = [
     // A member of a company that is not active, pending approval or suspended: outside the shell, which could not load.
     path: 'awaiting-approval',
     title: 'titles.awaiting_approval',
-    canActivate: [awaitingApprovalGuard],
+    canActivate: [awaitingApprovalGuard, textsOpened(COMPANY_CLOSING_TEXTS)],
     loadComponent: () =>
       import('./auth/awaiting-approval-page').then((m) => m.AwaitingApprovalPage),
   },
@@ -798,7 +799,7 @@ export const routes: Routes = [
             title: 'nav.company_profile',
             // route-open: « Fermer l'entreprise » sits on this page, and the owner of a company its subscription made
             // read-only, which narrows company.settings away, must still reach it to close the company.
-            canActivate: [textsOpened(CHECK_TEXTS)],
+            canActivate: [textsOpened(CHECK_TEXTS), textsOpened(COMPANY_CLOSING_TEXTS)],
             loadComponent: () =>
               import('./company/company-profile-page').then((m) => m.CompanyProfilePage),
           },
@@ -840,8 +841,12 @@ export const routes: Routes = [
           {
             path: 'company/closing',
             title: 'nav.closing',
-            canActivate: [permissionGuard(SETTINGS_NAV, '/company/closing')],
-            loadComponent: () => import('./company/closing-page').then((m) => m.ClosingPage),
+            canActivate: [
+              permissionGuard(SETTINGS_NAV, '/company/closing'),
+              textsOpened(COMPANY_CLOSING_TEXTS),
+            ],
+            loadComponent: () =>
+              import('./company/closing/closing-page').then((m) => m.ClosingPage),
           },
           {
             path: 'company/establishments',

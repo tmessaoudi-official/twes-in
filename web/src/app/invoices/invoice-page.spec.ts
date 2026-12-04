@@ -217,6 +217,8 @@ const draft: InvoiceRow = {
   receiverRule: 'optional',
   discountAmount: null,
   operationCategory: null,
+  purchaseAttestationNumber: null,
+  purchaseAttestationDate: null,
   vatOnDebits: null,
   documentTaxComponentIds: ['s1'],
   lines: [
@@ -583,6 +585,46 @@ describe('InvoicePage', () => {
     expect(facade.create).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(q('line-0-quantity'));
     expect(q('line-0-quantity-error')).not.toBeNull();
+  });
+
+  it('asks the purchase attestation once a customer whose regime asks one is chosen, keeping what was typed, and sends it', async () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const usual = facade.pickCustomers.getMockImplementation()!;
+    onTestFinished(() => void facade.pickCustomers.mockImplementation(usual));
+    const suspended: CustomerOption = {
+      ...customers[0]!,
+      id: 'k9',
+      number: 'CLI-9',
+      name: 'Export Sfax',
+      asksPurchaseAttestation: true,
+    };
+    facade.pickCustomers.mockImplementation(async (_companyId: string, asked: PickAsked) =>
+      [...customers, suspended].filter((each) => !('ids' in asked) || asked.ids.includes(each.id)),
+    );
+    await open(undefined);
+    await pick('invoice-customer', 'CLI-1 · Carthage');
+    expect(q('field-purchaseAttestationNumber')).toBeNull();
+    type('field-customerReference', 'BC-9');
+    await settle();
+
+    await pick('invoice-customer', 'CLI-9 · Export Sfax');
+    expect((q('field-customerReference') as HTMLInputElement).value).toBe('BC-9');
+    type('field-purchaseAttestationNumber', 'AT-2026/41');
+    type('field-purchaseAttestationDate', '02/11/2026');
+    await pick('line-0-product', 'ART-1 · Conception');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+
+    expect(facade.create).toHaveBeenCalledWith(
+      'c1',
+      expect.objectContaining({
+        customerId: 'k9',
+        customerReference: 'BC-9',
+        purchaseAttestationNumber: 'AT-2026/41',
+        purchaseAttestationDate: '2026-11-02',
+      }),
+    );
   });
 
   it('asks for the customer under the heading of its own section', async () => {

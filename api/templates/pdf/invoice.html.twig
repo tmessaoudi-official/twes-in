@@ -174,11 +174,11 @@
   <p class="muted">{{ 'totals.currency'|trans({'%currency%': seller.currency}, t, locale) }}</p>
 
   {%- for key in page.mentionKeys %}
-    {%- set mention = key|trans(page.mentionParametersOf(key), 'fiscal', locale) %}
-    {#- A mention still waiting for its parameters (a legal reference) is not printed half-written: issuing refuses
-        one, so only a document issued before mentions were filled reaches this. A filled one may hold a percent sign
-        of its own (« 12 % »): only an unfilled placeholder counts. #}
-    {%- if not (mention matches '/%[a-z_]+%/') %}
+    {#- A value typed into a mention reads in its own direction, and one still waiting for its value (a legal reference)
+        is not printed half-written: issuing refuses one, so only a document issued before mentions were filled reaches
+        this (MentionExtension). #}
+    {%- set mention = printed_mention(key, page.mentionParametersOf(key), locale) %}
+    {%- if mention is not null %}
       <p class="mention">{{ mention }}</p>
     {%- endif %}
   {%- endfor %}

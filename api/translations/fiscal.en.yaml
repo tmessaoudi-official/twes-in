@@ -25,6 +25,9 @@ fiscal:
             exempt: 'Transaction exempt from VAT.'
             suspended: 'Sale under VAT suspension.'
             export: 'Export, exempt from VAT.'
+            export_sale: 'Export sale.'
+            stamp_on_declaration: 'Stamp duty paid on declaration.'
+            stamp_on_declaration_authorized: 'Stamp duty paid on declaration, authorization %authorization%.'
             forfaitaire: 'Not liable to VAT: estimated (forfaitaire) regime, article 44 bis of the Income Tax Code.'
         fr:
             exempt: 'VAT exemption, %reference%.'

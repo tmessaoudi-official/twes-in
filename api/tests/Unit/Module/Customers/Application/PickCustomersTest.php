@@ -34,12 +34,27 @@ final class PickCustomersTest extends TestCase
         $now = new \DateTimeImmutable('2026-09-25');
         $customer = Customer::create($company, 'CLI-0001', new CustomerProfile(CustomerKind::Company, 'Maison Durand'), null, new CustomerTaxRegime('FR', 'standard', 'fiscal.regime.standard', [], null, 0, $now), [], $now);
         $customers->save($customer);
-        $pick = new PickCustomers($customers, new ExcludedTaxFamilies(ShippedFiscalPresets::presets()));
+        $pick = new PickCustomers($customers, new ExcludedTaxFamilies(ShippedFiscalPresets::presets()), ShippedFiscalPresets::presets());
 
         self::assertSame([], $pick->byIds($company, [$customer->getId()])[0]['excludedFamilies']);
 
         $company->reviseProfile(new CompanyProfile(vatRegime: 'franchise'), new \DateTimeImmutable());
         self::assertSame(['vat'], $pick->byIds($company, [$customer->getId()])[0]['excludedFamilies']);
         self::assertSame(['vat'], $pick->matching($company, 'Durand')[0]['excludedFamilies']);
+    }
+
+    /** The invoice's form offers the purchase attestation only to a customer whose regime asks for one, as its preset says. */
+    public function testARowSaysWhetherTheCustomersRegimeAsksForAPurchaseAttestation(): void
+    {
+        $company = new Company('Atelier', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
+        $customers = new InMemoryCustomers();
+        $now = new \DateTimeImmutable('2026-12-03');
+        $suspended = Customer::create($company, 'CLI-0001', new CustomerProfile(CustomerKind::Company, 'Export Sfax'), null, new CustomerTaxRegime('TN', 'suspended', 'fiscal.regime.suspended', [], null, 0, $now), [], $now);
+        $standard = Customer::create($company, 'CLI-0002', new CustomerProfile(CustomerKind::Company, 'Maison Ben Ali'), null, new CustomerTaxRegime('TN', 'standard', 'fiscal.regime.standard', [], null, 0, $now), [], $now);
+        $customers->save($suspended);
+        $customers->save($standard);
+        $pick = new PickCustomers($customers, new ExcludedTaxFamilies(ShippedFiscalPresets::presets()), ShippedFiscalPresets::presets());
+
+        self::assertSame([true, false], array_column($pick->byIds($company, [$suspended->getId(), $standard->getId()]), 'asksPurchaseAttestation'));
     }
 }

@@ -6,7 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { AccountDeletionApi } from './account/account-deletion-api';
 import { ActivityApi } from './activity/activity-api';
 import { AuthApi } from './auth/auth-api';
-import { ClosingApi } from './company/closing-api';
+import { ClosingApi } from './company/closing/closing-api';
 import { CompanyApi } from './company/company-api';
 import { CompanySecurityApi } from './company/company-security-api';
 import { DocumentDesignApi } from './company/document-design-api';

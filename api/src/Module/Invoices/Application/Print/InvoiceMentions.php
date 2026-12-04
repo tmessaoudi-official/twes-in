@@ -23,10 +23,12 @@ use App\Tenancy\Domain\Model\Company;
  * The legal mentions an invoice to a customer prints (docs/SPEC.md § 7, 2026-09-14): its customer regime's, its company
  * VAT regime's and its preset's, each once, as translation keys, and the débits mention where the preset carries one and
  * the company opted to pay VAT on the débits, on the invoices its preset's scope names: every one, or those whose
- * operations include services (docs/fiscal/FR.md § 4a). Issuing keeps them; a draft previews them as they stand.
+ * operations include services (docs/fiscal/FR.md § 4a), and the stamp paid on declaration where the preset words it and
+ * the company pays it so (docs/fiscal/TN.md § 4). Issuing keeps them; a draft previews them as they stand.
  *
  * A wording that states something the company gives (`%rate%`, `%reference%`) is filled from the setting that gives it,
- * read along the customer's chain, and issuing is refused when it is not given (docs/SPEC.md § 7, 2026-09-21 18:30).
+ * read along the customer's chain, or from the company's profile for what only the company holds (`%authorization%`),
+ * and issuing is refused when it is not given (docs/SPEC.md § 7, 2026-09-21 18:30).
  * Which setting fills which placeholder is code: a new kind of datum is a new setting, as a new tax kind is.
  */
 final readonly class InvoiceMentions
@@ -36,6 +38,9 @@ final readonly class InvoiceMentions
 
     /** Each placeholder a wording may hold, and the setting that fills it. */
     public const array DATA = ['rate' => self::LATE_PAYMENT_RATE, 'reference' => self::EXEMPTION_REFERENCE];
+
+    /** The placeholders the company's profile fills: the authorization to pay the stamp on declaration. */
+    public const array FROM_PROFILE = ['authorization'];
 
     public function __construct(
         private FiscalPresets $presets,
@@ -54,10 +59,16 @@ final readonly class InvoiceMentions
     {
         $preset = $this->presets->get($company->getFiscalPreset());
         $companyRegime = $this->regimes->companyRegime($company);
-        $debits = $company->getProfile()->vatOnDebits && $preset->invoiceFields->printsVatOnDebitsMention($operations?->includesServices()) ? $preset->invoiceFields->vatOnDebitsMentionKey : null;
+        $profile = $company->getProfile();
+        $debits = $profile->vatOnDebits && $preset->invoiceFields->printsVatOnDebitsMention($operations?->includesServices()) ? $preset->invoiceFields->vatOnDebitsMentionKey : null;
+        // CDET art. 127 (docs/fiscal/TN.md § 4): every invoice of a company paying the stamp on its declaration says so,
+        // naming its authorization when it holds one, whether or not this document carries the stamp.
+        $stamp = $profile->stampOnDeclaration
+            ? (null === $profile->stampAuthorization ? $preset->invoiceFields->stampOnDeclarationMentionKey : $preset->invoiceFields->stampOnDeclarationAuthorizedMentionKey)
+            : null;
 
         return array_values(array_unique(array_filter(
-            [$customer->getTaxRegime()->getMentionKey(), $companyRegime?->mentionKey, ...$preset->invoiceMentions, $debits],
+            [$customer->getTaxRegime()->getMentionKey(), $companyRegime?->mentionKey, ...$preset->invoiceMentions, $debits, $stamp],
             static fn (?string $key): bool => null !== $key,
         )));
     }
@@ -90,7 +101,11 @@ final readonly class InvoiceMentions
                     continue 2;
                 }
                 $setting = self::DATA[$placeholder] ?? null;
-                $value = null === $setting ? null : $this->settings->value($context, $setting);
+                $value = match (true) {
+                    null !== $setting => $this->settings->value($context, $setting),
+                    'authorization' === $placeholder => $company->getProfile()->stampAuthorization,
+                    default => null,
+                };
                 $value = \is_string($value) ? TypedText::trimmed($value) : '';
                 if ('' === $value) {
                     if ($issuing) {

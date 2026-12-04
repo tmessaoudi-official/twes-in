@@ -86,6 +86,10 @@ export interface CompanyProfileChanges {
   readonly vatRegime: string;
   /** Whether the company opted to pay VAT on the débits; only where its preset offers the option. */
   readonly vatOnDebits: boolean;
+  /** Whether the company pays the invoice stamp on its declaration; only where its preset words that mention. */
+  readonly stampOnDeclaration: boolean;
+  /** The authorization to pay it so, its number and date as the company writes them. */
+  readonly stampAuthorization: string | null;
   readonly invoiceFooterText: string | null;
   readonly latePenaltyText: string | null;
 }
@@ -103,6 +107,8 @@ export interface CompanyProfile extends CompanyProfileChanges {
   readonly vatRegimes: readonly VatRegimeOption[];
   /** Whether the company's fiscal preset offers the débits option (France). */
   readonly offersVatOnDebits: boolean;
+  /** Whether the company's fiscal preset words the stamp paid on declaration (Tunisia). */
+  readonly offersStampOnDeclaration: boolean;
   /** The contact fields today's rules refuse, kept from before them: « À vérifier » until changed. */
   readonly contactsToCheck: readonly KeptContact[];
 }

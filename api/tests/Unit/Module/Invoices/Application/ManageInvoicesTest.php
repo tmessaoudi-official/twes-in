@@ -132,6 +132,18 @@ final class ManageInvoicesTest extends TestCase
         self::assertSame(['invoice', 'invoice.created', $actor, [], $this->company->getId()], [$entry->entityType, $entry->action, $entry->actorUserId, $entry->changes, $entry->companyId]);
     }
 
+    public function testAnExportRegimeExcludingTheLevyAndTheStampAsTheTextsSayIsAPresetChangeAlone(): void
+    {
+        // docs/fiscal/TN.md § 9: the texts exempt an export from FODEC and the stamp too; the preset keeps [vat] until
+        // the accountant confirms, and the change is then its excluded families, no code.
+        $export = $this->customer('export', [TaxFamily::Vat, TaxFamily::Levy, TaxFamily::Stamp]);
+
+        $invoice = $this->manage->create($this->company, $this->input($export, [new InvoiceLineInput($this->product(['FODEC', 'TVA19'])->getId(), null, '1')]), null);
+
+        self::assertSame([], array_map(static fn (InvoiceLineTax $tax): string => $tax->getCode(), $invoice->getLines()[0]->getTaxes()), 'neither VAT nor FODEC on an exported line');
+        self::assertSame([], $this->documentTaxCodes($invoice->getDocumentTaxes()), 'no stamp on an export invoice');
+    }
+
     public function testDocumentTaxesLeftOutAreTheCompanysDefaultsAndTheCustomersOwnLessWhatItsRegimeRefuses(): void
     {
         $payer = $this->customer('standard', [], [$this->tax('RS1')->getId()]);

@@ -3,8 +3,8 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import type { CompanyClosing } from '../auth/auth-types';
-import { refusedFor } from '../shared/errors/said-already';
+import type { CompanyClosing } from '../../auth/auth-types';
+import { refusedFor } from '../../shared/errors/said-already';
 
 export type CompanyClosingError =
   'step_up_required' | 'owner_only' | 'reopen_period_over' | 'not_closed_down' | 'refused';

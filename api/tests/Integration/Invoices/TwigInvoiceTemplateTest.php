@@ -94,11 +94,12 @@ final class TwigInvoiceTemplateTest extends KernelTestCase
                 self::assertStringContainsString('<div class="watermark" style="font-size: '.new DocumentWatermark()->wordSizePtFor('BROUILLON').'pt">BROUILLON</div>', $html, $layout->value);
                 self::assertStringContainsString('--accent: '.$accent.';', $html);
                 foreach ($keys as $key) {
-                    $text = $translator->trans($key, array_combine(
+                    // Each value filled in reads in its own direction (MentionExtension).
+                    $text = strtr(htmlspecialchars($translator->trans($key, [], 'fiscal', 'fr'), \ENT_QUOTES), array_combine(
                         array_map(static fn (string $name): string => "%$name%", array_keys($parameters[$key] ?? [])),
-                        array_values($parameters[$key] ?? []),
-                    ), 'fiscal', 'fr');
-                    self::assertStringContainsString('<p class="mention">'.htmlspecialchars($text, \ENT_QUOTES).'</p>', $html, "$key in the $layout->value layout");
+                        array_map(static fn (string $value): string => '<bdi>'.htmlspecialchars($value, \ENT_QUOTES).'</bdi>', array_values($parameters[$key] ?? [])),
+                    ));
+                    self::assertStringContainsString('<p class="mention">'.$text.'</p>', $html, "$key in the $layout->value layout");
                 }
                 self::assertDoesNotMatchRegularExpression('/%[a-z_]+%/', $html);
             }

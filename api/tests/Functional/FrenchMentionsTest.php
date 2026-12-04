@@ -70,7 +70,7 @@ final class FrenchMentionsTest extends ApiTestCase
 
         $this->client->request('GET', $this->path($id).'/pdf');
         $draft = (string) $this->client->getResponse()->getContent();
-        self::assertStringContainsString('Exonération de TVA, article 261-4-4° du CGI.', $draft, 'a draft prints what is given');
+        self::assertStringContainsString('Exonération de TVA, <bdi>article 261-4-4° du CGI</bdi>.', $draft, 'a draft prints what is given');
         self::assertStringNotContainsString('pénalités sont exigibles', $draft, 'and leaves out what is not');
 
         $this->give(SettingLevel::Company, 'document.late_payment_rate', 'trois fois le taux d’intérêt légal');
@@ -80,8 +80,8 @@ final class FrenchMentionsTest extends ApiTestCase
 
         $this->client->request('GET', $this->path($id).'/pdf/current');
         $issued = (string) $this->client->getResponse()->getContent();
-        self::assertStringContainsString('Exonération de TVA, article 261-4-4° du CGI.', $issued);
-        self::assertStringContainsString('En cas de retard de paiement, des pénalités sont exigibles au taux de trois fois le taux d’intérêt légal.', $issued, 'the rate as it was given at issue');
+        self::assertStringContainsString('Exonération de TVA, <bdi>article 261-4-4° du CGI</bdi>.', $issued);
+        self::assertStringContainsString('En cas de retard de paiement, des pénalités sont exigibles au taux de <bdi>trois fois le taux d’intérêt légal</bdi>.', $issued, 'the rate as it was given at issue, read in its own direction');
         self::assertDoesNotMatchRegularExpression('/%[a-z_]+%/', $issued, 'no mention printed half-written');
     }
 

@@ -5,7 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { CompanyClosingActions } from '../company/company-closing-actions';
+import { CompanyClosingActions } from '../company/closing/company-closing-actions';
 import { CompanyFacade } from '../company/company-facade';
 import { AuthFacade } from './auth-facade';
 import { leaveOnceOpen } from './leave-once-open';

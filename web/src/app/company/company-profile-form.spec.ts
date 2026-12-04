@@ -28,6 +28,9 @@ const profile: CompanyProfile = {
   vatRegime: 'standard',
   vatOnDebits: false,
   offersVatOnDebits: false,
+  stampOnDeclaration: false,
+  stampAuthorization: null,
+  offersStampOnDeclaration: false,
   contactsToCheck: [],
   invoiceFooterText: null,
   latePenaltyText: null,
@@ -81,6 +84,57 @@ describe('the débits option', () => {
     expect(
       profileChanges(profile, { ...profileValues(profile), vatOnDebits: true }).vatOnDebits,
     ).toBe(false);
+  });
+});
+
+describe('the stamp paid on declaration', () => {
+  const tunisian: CompanyProfile = { ...profile, offersStampOnDeclaration: true };
+  const paying: CompanyProfile = {
+    ...tunisian,
+    stampOnDeclaration: true,
+    stampAuthorization: 'n° 1234 du 02/01/2026',
+  };
+  const documents = (company: CompanyProfile): string[] =>
+    (profileForm(company).sections.find((section) => section.id === 'documents')?.fields ?? []).map(
+      (field) => field.id,
+    );
+
+  it('is asked with its authorization among what invoices print, only where the preset words it', () => {
+    expect(documents(profile)).not.toContain('stampOnDeclaration');
+    expect(documents(profile)).not.toContain('stampAuthorization');
+    expect(documents(tunisian).slice(0, 2)).toEqual(['stampOnDeclaration', 'stampAuthorization']);
+    const box = profileForm(tunisian)
+      .sections.flatMap((section) => section.fields)
+      .find((field) => field.id === 'stampOnDeclaration');
+    expect([box?.kind, box?.hint]).toEqual([
+      'checkbox',
+      'company.profile.hints.stampOnDeclaration',
+    ]);
+  });
+
+  it('opens with no unsaved change, whether it is offered or not', () => {
+    for (const company of [profile, tunisian, paying]) {
+      const form = buildFormGroup(profileForm(company), profileValues(company));
+      expect(dirtyCount(form.getRawValue(), profileValues(company))).toBe(0);
+    }
+  });
+
+  it('sends back what the company says, and its saved authorization untouched where it is not asked', () => {
+    expect(profileChanges(paying, profileValues(paying))).toMatchObject({
+      stampOnDeclaration: true,
+      stampAuthorization: 'n° 1234 du 02/01/2026',
+    });
+    expect(
+      profileChanges(paying, {
+        ...profileValues(paying),
+        stampOnDeclaration: false,
+        stampAuthorization: '',
+      }),
+    ).toMatchObject({ stampOnDeclaration: false, stampAuthorization: null });
+    const elsewhere = { ...paying, offersStampOnDeclaration: false };
+    expect(
+      profileChanges(elsewhere, { ...profileValues(elsewhere), stampOnDeclaration: true }),
+    ).toMatchObject({ stampOnDeclaration: false, stampAuthorization: 'n° 1234 du 02/01/2026' });
   });
 });
 
@@ -236,6 +290,8 @@ describe('profileValues and profileChanges', () => {
       bic: null,
       vatRegime: 'standard',
       vatOnDebits: false,
+      stampOnDeclaration: false,
+      stampAuthorization: null,
       invoiceFooterText: null,
       latePenaltyText: null,
     });

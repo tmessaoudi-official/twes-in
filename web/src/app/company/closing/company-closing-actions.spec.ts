@@ -3,12 +3,14 @@
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideRouter, Router } from '@angular/router';
+import { TextsParts } from '../../shared/i18n/texts-part';
+import { COMPANY_CLOSING_TEXTS } from './company-closing-texts';
 import { of } from 'rxjs';
-import { AuthFacade } from '../auth/auth-facade';
-import { Feedback } from '../shared/feedback/feedback';
-import { FormatFacade } from '../shared/i18n/format-facade';
-import { StepUp } from '../shared/step-up/step-up';
-import { RecordedFeedback } from '../shared/testing/feedback';
+import { AuthFacade } from '../../auth/auth-facade';
+import { Feedback } from '../../shared/feedback/feedback';
+import { FormatFacade } from '../../shared/i18n/format-facade';
+import { StepUp } from '../../shared/step-up/step-up';
+import { RecordedFeedback } from '../../shared/testing/feedback';
 import { CompanyClosingActions } from './company-closing-actions';
 import { CompanyClosingApi, CompanyClosingRefused } from './company-closing-api';
 
@@ -33,6 +35,13 @@ describe('CompanyClosingActions', () => {
       },
     ),
   };
+  /** The closing's texts, a part of their own: the order of what is opened and what is asked. */
+  const order: string[] = [];
+  const texts = {
+    open: vi.fn(async (name: string) => {
+      order.splice(order.length, 0, `open ${name}`);
+    }),
+  };
   let actions: CompanyClosingActions;
   let feedback: RecordedFeedback;
   let navigate: ReturnType<typeof vi.spyOn>;
@@ -41,6 +50,11 @@ describe('CompanyClosingActions', () => {
     vi.clearAllMocks();
     answer = true;
     proves = true;
+    order.length = 0;
+    dialog.open.mockImplementation(() => {
+      order.splice(order.length, 0, 'ask');
+      return { afterClosed: () => of(answer) };
+    });
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -48,6 +62,7 @@ describe('CompanyClosingActions', () => {
         { provide: AuthFacade, useValue: auth },
         { provide: MatDialog, useValue: dialog },
         { provide: StepUp, useValue: stepUp },
+        { provide: TextsParts, useValue: texts },
         { provide: Feedback, useClass: RecordedFeedback },
         {
           provide: FormatFacade,
@@ -58,6 +73,18 @@ describe('CompanyClosingActions', () => {
     actions = TestBed.inject(CompanyClosingActions);
     feedback = TestBed.inject(Feedback) as RecordedFeedback;
     navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+  });
+
+  it('opens the closing’s texts before it asks or says anything, from any page', async () => {
+    api.closeDown.mockResolvedValue(terms);
+    api.reopen.mockResolvedValue(undefined);
+
+    expect(await actions.close(company)).toBe(true);
+    expect(order.slice(0, 2)).toEqual([`open ${COMPANY_CLOSING_TEXTS}`, 'ask']);
+
+    order.length = 0;
+    expect(await actions.reopen(company)).toBe(true);
+    expect(order).toEqual([`open ${COMPANY_CLOSING_TEXTS}`]);
   });
 
   it('asks « Définitif à terme » with the company’s name to type, and closes nothing when kept', async () => {

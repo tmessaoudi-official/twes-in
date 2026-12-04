@@ -9,6 +9,7 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -30,7 +31,11 @@ import { RefusalFigures } from '../shared/form/refusal-figures';
 import { RefusalLine } from '../shared/documents/refusal-line';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { Select, type SelectOption } from '../shared/form/select';
-import { buildFormGroup } from '../shared/form/form-builder';
+import {
+  buildFormGroup,
+  type DescriptorFormGroup,
+  valuesAsTyped,
+} from '../shared/form/form-builder';
 import { todayIn } from '../shared/i18n/format';
 import { AmountPipe, DayPipe } from '../shared/i18n/format-pipes';
 import { StatusBadge } from '../shared/ui/status-badge';
@@ -273,11 +278,15 @@ export class InvoicePage {
     const current = this.current();
     return this.mayTouch() && (current === null || current?.status === 'draft');
   });
+  /** Whether the chosen customer's regime asks for a purchase attestation, which the header then offers. */
+  private readonly asksAttestation = computed(
+    () => this.customer()?.asksPurchaseAttestation === true,
+  );
   protected readonly descriptor = computed(() => {
     const options = this.options();
     const current = this.current();
     if (options === null || current === undefined) return null;
-    return invoiceForm(options, current);
+    return invoiceForm(options, current, this.asksAttestation());
   });
   /**
    * What the form is of: the document, its state and the fields shown. Reading the document again yields new objects
@@ -289,15 +298,29 @@ export class InvoicePage {
     if (descriptor === null || current === undefined) return null;
     return `${current?.id ?? 'new'}|${current?.status ?? 'draft'}|${JSON.stringify(descriptor)}`;
   });
-  protected readonly form = computed(() => {
-    if (this.formKey() === null) return null;
-    return untracked(() => {
-      const descriptor = this.descriptor();
-      const options = this.options();
-      const current = this.current();
-      if (descriptor === null || options === null || current === undefined) return null;
-      return buildFormGroup(descriptor, invoiceValues(current, options));
-    });
+  /**
+   * Built again when the fields shown change for the same document (a customer whose regime asks the purchase
+   * attestation chosen), over what was typed; another document or state starts from what it holds.
+   */
+  protected readonly form = linkedSignal<string | null, DescriptorFormGroup | null>({
+    source: () => this.formKey(),
+    computation: (key, previous) =>
+      untracked(() => {
+        const descriptor = this.descriptor();
+        const options = this.options();
+        const current = this.current();
+        if (key === null || descriptor === null || options === null || current === undefined)
+          return null;
+        const held = invoiceValues(current, options, this.asksAttestation());
+        const sameDocument =
+          previous?.value &&
+          previous.source !== null &&
+          documentOf(previous.source) === documentOf(key);
+        return buildFormGroup(
+          descriptor,
+          sameDocument && previous?.value ? { ...held, ...valuesAsTyped(previous.value) } : held,
+        );
+      }),
   });
   protected readonly isLinesConflict = (conflict: { field: string }): boolean =>
     conflict.field === 'lines';
@@ -349,7 +372,7 @@ export class InvoicePage {
     saved: () => {
       const current = this.current();
       const options = this.options();
-      return current && options ? invoiceValues(current, options) : null;
+      return current && options ? invoiceValues(current, options, this.asksAttestation()) : null;
     },
     version: () => this.current()?.version ?? null,
     // The lines and the document taxes are one field: a line is never merged with another person's; so is who received.
@@ -489,7 +512,9 @@ export class InvoicePage {
   private readonly savedHeader = computed(() => {
     const current = this.current();
     const options = this.options();
-    return current === undefined || options === null ? null : invoiceValues(current, options);
+    return current === undefined || options === null
+      ? null
+      : invoiceValues(current, options, this.asksAttestation());
   });
   protected readonly headerChanges = unsavedChanges(this.form, this.savedHeader);
   private readonly savedLines = computed(() => {
@@ -1431,4 +1456,9 @@ export class InvoicePage {
       receiver === null ? null : receiverChoice(receiver),
     );
   }
+}
+
+/** The document and state a form key is of, before the fields it shows. */
+function documentOf(key: string): string {
+  return key.split('|', 2).join('|');
 }

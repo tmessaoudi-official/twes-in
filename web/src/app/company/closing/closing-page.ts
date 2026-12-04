@@ -11,31 +11,31 @@ import {
   signal,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { unsavedChanges } from '../shared/form/dirty-count';
+import { unsavedChanges } from '../../shared/form/dirty-count';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AuthFacade } from '../auth/auth-facade';
-import { runAction } from '../shared/actions/run-action';
-import { Feedback } from '../shared/feedback/feedback';
-import { DayCalendarButton } from '../shared/form/day-calendar-button';
-import { DayInput } from '../shared/form/day-input';
-import { FormStep } from '../shared/form/form-step';
-import { RefusalFigures } from '../shared/form/refusal-figures';
-import { revealInvalid } from '../shared/form/reveal-invalid';
-import { todayIn } from '../shared/i18n/format';
-import { DayPipe } from '../shared/i18n/format-pipes';
-import { FormatFacade } from '../shared/i18n/format-facade';
-import { LiveChanges } from '../shared/realtime/live-changes';
-import { ConfirmDialog } from '../shared/ui/confirm-dialog';
-import type { ActionConfirm } from '../shared/actions/screen-action';
+import { AuthFacade } from '../../auth/auth-facade';
+import { runAction } from '../../shared/actions/run-action';
+import { Feedback } from '../../shared/feedback/feedback';
+import { DayCalendarButton } from '../../shared/form/day-calendar-button';
+import { DayInput } from '../../shared/form/day-input';
+import { FormStep } from '../../shared/form/form-step';
+import { RefusalFigures } from '../../shared/form/refusal-figures';
+import { revealInvalid } from '../../shared/form/reveal-invalid';
+import { todayIn } from '../../shared/i18n/format';
+import { DayPipe } from '../../shared/i18n/format-pipes';
+import { FormatFacade } from '../../shared/i18n/format-facade';
+import { LiveChanges } from '../../shared/realtime/live-changes';
+import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
+import type { ActionConfirm } from '../../shared/actions/screen-action';
 import { ClosingApi, type ClosingError, ClosingRefused, type CompanyClosing } from './closing-api';
-import { requestState } from '../shared/feedback/request-state';
-import { ReadFailed } from '../shared/feedback/read-failed';
-import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
-import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { requestState } from '../../shared/feedback/request-state';
+import { ReadFailed } from '../../shared/feedback/read-failed';
+import type { UnknownRefusal } from '../../shared/errors/unknown-refusal';
+import { RefusalPipe } from '../../shared/errors/refusal-pipe';
 
 /**
  * « Clôture des comptes »: the last day of the closed period, and closing through a later one. Once closed, no

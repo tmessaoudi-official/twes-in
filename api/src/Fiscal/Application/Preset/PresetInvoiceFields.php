@@ -14,7 +14,8 @@ namespace App\Fiscal\Application\Preset;
  * states the category of its operations (goods, services or both), and the mention it prints when the company opted to
  * pay VAT on the débits, whose presence is also what offers a company that option. A preset that declares neither
  * leaves both out, so issuing there stores and prints neither. Which invoices print the mention is the preset's too:
- * every invoice of a company that opted, or only those whose operations include services.
+ * every invoice of a company that opted, or only those whose operations include services. So is the mention of a stamp
+ * paid on declaration, with and without the company's authorization, whose presence offers that choice the same way.
  */
 final readonly class PresetInvoiceFields
 {
@@ -27,6 +28,8 @@ final readonly class PresetInvoiceFields
         public bool $operationCategory = false,
         public ?string $vatOnDebitsMentionKey = null,
         public string $vatOnDebitsMentionScope = self::EVERY_INVOICE,
+        public ?string $stampOnDeclarationMentionKey = null,
+        public ?string $stampOnDeclarationAuthorizedMentionKey = null,
     ) {
     }
 
@@ -43,5 +46,14 @@ final readonly class PresetInvoiceFields
     public function offersVatOnDebits(): bool
     {
         return null !== $this->vatOnDebitsMentionKey;
+    }
+
+    /**
+     * Whether a company may say it pays the stamp on declaration, which every invoice of it then says (docs/fiscal/TN.md
+     * § 4, CDET art. 127): only where the preset words that mention, with and without an authorization.
+     */
+    public function offersStampOnDeclaration(): bool
+    {
+        return null !== $this->stampOnDeclarationMentionKey;
     }
 }

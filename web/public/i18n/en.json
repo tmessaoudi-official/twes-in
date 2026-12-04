@@ -262,7 +262,9 @@
         "bic": "BIC",
         "invoiceFooterText": "Invoice footer",
         "latePenaltyText": "Late payment penalties",
-        "vatOnDebits": "Option to pay VAT on debits"
+        "vatOnDebits": "Option to pay VAT on debits",
+        "stampOnDeclaration": "Stamp duty paid on declaration",
+        "stampAuthorization": "Authorization (number and date)"
       },
       "errors": {
         "invalid": "The profile was refused. Check the registration numbers, the IBAN and the BIC.",
@@ -274,6 +276,8 @@
       },
       "hints": {
         "vatOnDebits": "Tick if the company opted to pay the VAT on its services when it invoices them rather than when it is paid. Every invoice it issues will then carry the mention « Option pour le paiement de la taxe d’après les débits ».",
+        "stampOnDeclaration": "Tick if the company pays the stamp duty of its invoices through its monthly declaration. Its invoices and credit notes will then carry the mention « Droit de timbre payé sur déclaration », the stamp still counted in their amounts.",
+        "stampAuthorization": "The authorization’s number and date, if the company holds one (for example: n° 1234 du 02/01/2026). They follow the mention while the box is ticked.",
         "iban": "The company’s IBAN, or the 20 digits of its Tunisian RIB (example: 10006035183598478831), kept as the IBAN TN59 puts before them."
       }
     },
@@ -445,41 +449,6 @@
         "step_up_required": "Nothing changed: confirm it is you to make this change.",
         "record_changed": "This setting changed meanwhile: the page shows it as it is now, try again."
       }
-    },
-    "closing": {
-      "title": "Close the company",
-      "no_company": "Choose a company to close its books.",
-      "intro": "The company stops working at once: nothing more is created, changed or sold in it. Its documents are kept as long as the law requires, and you can reopen it for a few days.",
-      "none": "No period is closed.",
-      "closed_through": "The books are closed through {{day}}.",
-      "day": "Close through",
-      "day_hint": "Yesterday at the latest: the day under way stays open.",
-      "close": "Close the company",
-      "closed": "Books closed.",
-      "ask": {
-        "title": "Close the books?",
-        "message": "No document can be dated on {{day}} or before any more, and this period will not open again.",
-        "confirm": "Close",
-        "keep": "Do not close"
-      },
-      "errors": {
-        "network": "The server could not be reached. Try again.",
-        "not_found": "This company cannot be found.",
-        "invalid": "This day is refused: it must be before today and after the last day already closed."
-      },
-      "confirm_title": "Close the company?",
-      "confirm_message": "{{company}} stops working now: pending invitations are cancelled and support access ends. You can reopen it for a few days; after that, the closing is final.",
-      "confirm": "Close the company",
-      "keep": "Keep the company open",
-      "step_up": "To close the company, enter your password or use a passkey.",
-      "step_up_reopen": "To reopen the company, enter your password or use a passkey.",
-      "done": "{{company}} is closed. You can reopen it until {{reopen}}; its documents are kept until {{retain}}.",
-      "reopen": "Reopen",
-      "reopened": "{{company}} is open again.",
-      "failed": "The company could not be closed. Try again.",
-      "reopen_failed": "The company could not be reopened. Try again.",
-      "owner_only": "Only the company’s owner can close or reopen it.",
-      "reopen_period_over": "The time to reopen the company is over: its closing is final."
     }
   },
   "modules": {
@@ -1239,7 +1208,9 @@
       "notesPrinted": "Notes printed on the invoice",
       "notesInternal": "Internal notes",
       "receivedBy": "Received by",
-      "operationCategory": "Operations"
+      "operationCategory": "Operations",
+      "purchaseAttestationNumber": "Purchase attestation number",
+      "purchaseAttestationDate": "Purchase attestation date"
     },
     "form": {
       "reference_hint": "The customer's order number, printed on the invoice.",
@@ -1254,7 +1225,8 @@
       "customer_locked_credit_note": "A credit note goes to the customer of the invoice it corrects.",
       "customer_locked_delivery_notes": "Lines taken from a delivery note keep its customer: take them off and save to choose another.",
       "operations_hint": "What the law asks of a French invoice: deliveries of goods, services, or both. « From the lines » works it out from the products sold when it is issued; a line with no product asks you to choose.",
-      "operations_credit_note_hint": "A credit note takes the one of the invoice it corrects."
+      "operations_credit_note_hint": "A credit note takes the one of the invoice it corrects.",
+      "attestation_hint": "The VAT-suspension purchase attestation the customer gave you: its number and its date, together."
     },
     "lines": {
       "title": "Lines",

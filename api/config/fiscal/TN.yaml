@@ -83,10 +83,13 @@ customer_tax_regimes:
       label_key: fiscal.regime.exempt
       excluded_families: [vat]
       mention_key: fiscal.mention.tn.exempt
+    # Sold on the customer's purchase attestation, whose number and date the invoice carries (Code de la TVA art. 11-I,
+    # art. 18-II; docs/fiscal/TN.md § 7).
     - code: suspended
       label_key: fiscal.regime.suspended
       excluded_families: [vat]
       mention_key: fiscal.mention.tn.suspended
+      purchase_attestation: true
     - code: export
       label_key: fiscal.regime.export
       excluded_families: [vat]
@@ -103,6 +106,13 @@ company_vat_regimes:
 
 mentions:
     invoice: []
+
+# A company paying the invoice stamp on its monthly declaration says so on every invoice, with its authorization's number
+# and date when it holds one (docs/fiscal/TN.md § 4, CDET art. 127): the company's choice, off until it says so.
+invoice_fields:
+    stamp_on_declaration:
+        mention_key: fiscal.mention.tn.stamp_on_declaration
+        authorized_mention_key: fiscal.mention.tn.stamp_on_declaration_authorized
 
 # The establishment part of a registration number: the three digits closing a matricule fiscal (docs/fiscal/TN.md § 8).
 # The defaults this country gives settings where custom differs by country (docs/fiscal/TN.md § 7).
