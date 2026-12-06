@@ -63,7 +63,9 @@
       "drafts_offer_cancel": "Offer to abandon a draft",
       "drafts_offer_cancel_hint": "Abandoning, closing as not pursued or cancelling keeps a record of the draft; a draft another document names can only be kept that way.",
       "vat_rounding_point": "VAT rounding",
-      "vat_rounding_point_hint": "“Once per rate”: each rate’s VAT is worked out on the sum of the lines at that rate, then rounded once, as the European e-invoicing standard (EN 16931) does; it is the only rounding offered in France. “Line by line”: each line rounds its VAT, then they are added up; the two differ by a few thousandths. No Tunisian text decides it: check with your accountant. Only documents drafted afterwards change; an issued invoice, a sent quote or a validated note keeps its rounding, and a credit note gives back its invoice’s VAT."
+      "vat_rounding_point_hint": "“Once per rate”: each rate’s VAT is worked out on the sum of the lines at that rate, then rounded once, as the European e-invoicing standard (EN 16931) does; it is the only rounding offered in France. “Line by line”: each line rounds its VAT, then they are added up; the two differ by a few thousandths. No Tunisian text decides it: check with your accountant. Only documents drafted afterwards change; an issued invoice, a sent quote or a validated note keeps its rounding, and a credit note gives back its invoice’s VAT.",
+      "line_discount_amount_entry": "Discount as an amount",
+      "line_discount_amount_entry_hint": "“For the line”: the amount typed is the whole line’s discount. “Per unit”: it comes off each unit, and the line multiplies it by its quantity. The invoice and the quote always keep the whole line’s discount, at most its amount; only the typing changes."
     },
     "credit": {
       "limit": "Customer credit limit",
@@ -285,6 +287,10 @@
         "vat_rounding_point": {
           "per_rate_group": "Once per rate",
           "per_line": "Line by line"
+        },
+        "line_discount_amount_entry": {
+          "per_line": "For the line",
+          "per_unit": "Per unit"
         }
       },
       "presentation": {

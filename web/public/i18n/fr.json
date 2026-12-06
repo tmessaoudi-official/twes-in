@@ -1259,6 +1259,7 @@
         "unitPriceNet": "Un prix à partir de 0, avec au plus quatre décimales.",
         "discountRate": "Un pourcentage de 0 à 100, avec au plus trois décimales.",
         "discountAmount": "Un montant à partir de 0, sans plus de décimales que la devise n’en compte.",
+        "discountUnitAmount": "Un montant par unité à partir de 0, avec au plus quatre décimales.",
         "lotCode": "Jusqu’à 40 caractères visibles, sans espace.",
         "quantity_above_source": "Plus que ce qui reste à facturer sur le bon de livraison.",
         "discount_above_line": "Plus que la ligne : une remise retire au plus le montant de la ligne."
@@ -1269,6 +1270,9 @@
       "gives_back": "Acompte déduit",
       "discount_in_rate": "Remise en %",
       "discount_in_amount": "Remise en {{unit}}",
+      "discount_in_unit_amount": "Remise en {{unit}} par unité",
+      "discount_in_line_amount": "Remise en {{unit}} sur la ligne",
+      "discount_on_line": "Sur la ligne :",
       "discount_share": "Part de la remise de la ligne facturée"
     },
     "document_taxes": {

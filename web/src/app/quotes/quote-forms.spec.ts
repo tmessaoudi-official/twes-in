@@ -10,6 +10,7 @@ const options: InvoiceOptions = {
   currency: 'TND',
   currencyScale: 3,
   operationCategory: false,
+  lineDiscountAmountEntry: 'per_line' as const,
   establishments: [
     { id: 'e0', code: '001', name: 'Agence', isDefault: false },
     { id: 'e1', code: '000', name: 'Siège', isDefault: true },

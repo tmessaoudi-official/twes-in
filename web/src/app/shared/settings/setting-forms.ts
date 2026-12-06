@@ -183,7 +183,8 @@ function valueAt(row: SettingRow, level: SettingLevel): unknown {
  * vendor, when a draft offers to be abandoned, what deleting a category others are filed under does, whether admins
  * give the admin role, how long a delete stays undoable, how a report's file is headed, what putting back a followed
  * price leaves of its review, what a price following its cost keeps of its margin, which « À vérifier » reasons a
- * product leaves out, whether a photo keeps what its camera wrote, where a document's VAT is rounded, what a credit
+ * product leaves out, whether a photo keeps what its camera wrote, where a document's VAT is rounded, how a line's
+ * discount amount is typed, what a credit
  * note does with its invoice's stamp and which cost it takes back, the taxes a late fee carries, are declared last and close their section on a row
  * each; how far above an order a receipt may go, declared after « Reçu par » of the receipts, takes its own row there;
  * the reference format and whether its number is taken when the form opens take a row each, after which the unit, the
@@ -208,6 +209,7 @@ const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'article.check_left_out',
   'article.photo_strip_metadata',
   'document.vat_rounding_point',
+  'document.line_discount_amount_entry',
   'credit_note.stamp',
   'credit_note.cost',
   'accounting_export.account_codes',

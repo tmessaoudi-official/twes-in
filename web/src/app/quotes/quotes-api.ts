@@ -609,6 +609,7 @@ function toOptions(raw: QuoteOptionsQuoteOptionsRead): InvoiceOptions {
     })),
     // A quote states no category of operations: the invoice it becomes does, when it is issued.
     operationCategory: false,
+    lineDiscountAmountEntry: raw.lineDiscountAmountEntry === 'per_unit' ? 'per_unit' : 'per_line',
   };
 }
 

@@ -511,7 +511,14 @@ export interface InvoiceOptions {
   taxes: TaxOption[];
   /** Whether the company's law asks an invoice what its operations are (France), so the form asks it too. */
   operationCategory: boolean;
+  /**
+   * How the company types a line's discount given as an amount: for the whole line, or for each unit, which the form
+   * multiplies by the quantity. The line keeps the whole line's either way.
+   */
+  lineDiscountAmountEntry: LineDiscountEntry;
 }
+
+export type LineDiscountEntry = 'per_line' | 'per_unit';
 
 /** What an invoice's operations are (CGI ann. II art. 242 nonies A I 8° bis): goods, services or both. */
 export type OperationCategory = 'goods' | 'services' | 'both';

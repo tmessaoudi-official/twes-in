@@ -12,6 +12,7 @@ namespace App\Module\Invoices\Infrastructure\ApiPlatform\Resource;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
+use App\Fiscal\Application\Discount\LineDiscountEntrySettings;
 use App\Module\Invoices\Infrastructure\ApiPlatform\State\Provider\InvoiceOptionsProvider;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
@@ -105,4 +106,9 @@ final class InvoiceOptionsResource
     /** Whether the company's law asks an invoice what its operations are (goods, services or both), so a form asks it too. */
     #[Groups([self::READ])]
     public bool $operationCategory = false;
+
+    /** How a line's discount amount is typed, for the whole line or for each unit; the line keeps the whole line's either way. */
+    #[ApiProperty(schema: ['type' => 'string', 'enum' => [LineDiscountEntrySettings::PER_LINE, LineDiscountEntrySettings::PER_UNIT]])]
+    #[Groups([self::READ])]
+    public string $lineDiscountAmountEntry = LineDiscountEntrySettings::PER_LINE;
 }

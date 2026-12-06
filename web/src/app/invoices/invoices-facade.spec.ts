@@ -12,6 +12,7 @@ const options: InvoiceOptions = {
   currency: 'TND',
   currencyScale: 3,
   operationCategory: false,
+  lineDiscountAmountEntry: 'per_line' as const,
   establishments: [],
   units: [],
   taxes: [],

@@ -109,6 +109,7 @@ const options: InvoiceOptions = {
   currency: 'TND',
   currencyScale: 3,
   operationCategory: false,
+  lineDiscountAmountEntry: 'per_line' as const,
   establishments: [{ id: 'e1', code: 'SIEGE', name: 'Siège', isDefault: true }],
   units: [{ id: 'u1', code: 'C62', name: 'Unité', decimals: 0 }],
   taxes: [
@@ -971,6 +972,39 @@ describe('InvoicePage', () => {
       'c1',
       expect.objectContaining({
         lines: [expect.objectContaining({ discountRate: null, discountAmount: '250.5' })],
+      }),
+    );
+  });
+
+  it('takes a line’s discount per unit where the company types it so, and sends the whole line’s', async () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    optionsShown.set({ ...options, lineDiscountAmountEntry: 'per_unit' });
+    await open(undefined);
+    await pick('invoice-customer', 'CLI-1 · Carthage');
+    await pick('line-0-product', 'ART-1 · Conception');
+    type('line-0-quantity', '4');
+    q('line-0-discount-kind')!.click();
+    await settle();
+    const label = (): string | undefined =>
+      q('line-0-discount')
+        ?.closest('mat-form-field')
+        ?.querySelector('mat-label')
+        ?.textContent?.trim();
+    expect(label()).toBe('invoices.lines.discount_in_unit_amount');
+    expect(q('line-0-discount-line')).toBeNull();
+
+    type('line-0-discount', '1,5');
+    await settle();
+    // What the line takes off is said under what each unit does, as it is stored and printed.
+    expect(q('line-0-discount-line')?.textContent).toContain('invoices.lines.discount_on_line');
+    expect(q('line-0-discount-line')?.querySelector('bdi')?.textContent).toMatch(/6[.,]000\s+TND/);
+    q('document-action-save')!.click();
+    await settle();
+
+    expect(facade.create).toHaveBeenCalledWith(
+      'c1',
+      expect.objectContaining({
+        lines: [expect.objectContaining({ discountRate: null, discountAmount: '6.000' })],
       }),
     );
   });

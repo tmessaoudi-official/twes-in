@@ -12,6 +12,7 @@ namespace App\Module\Quotes\Infrastructure\ApiPlatform\Resource;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
+use App\Fiscal\Application\Discount\LineDiscountEntrySettings;
 use App\Module\Quotes\Infrastructure\ApiPlatform\State\Provider\QuoteOptionsProvider;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
@@ -101,4 +102,9 @@ final class QuoteOptionsResource
     ])]
     #[Groups([self::READ])]
     public array $taxes = [];
+
+    /** How a line's discount amount is typed, for the whole line or for each unit; the line keeps the whole line's either way. */
+    #[ApiProperty(schema: ['type' => 'string', 'enum' => [LineDiscountEntrySettings::PER_LINE, LineDiscountEntrySettings::PER_UNIT]])]
+    #[Groups([self::READ])]
+    public string $lineDiscountAmountEntry = LineDiscountEntrySettings::PER_LINE;
 }

@@ -891,6 +891,7 @@ function toOptions(raw: InvoiceOptionsInvoiceOptionsRead): InvoiceOptions {
       isDefault: tax.isDefault,
     })),
     operationCategory: raw.operationCategory ?? false,
+    lineDiscountAmountEntry: raw.lineDiscountAmountEntry === 'per_unit' ? 'per_unit' : 'per_line',
   };
 }
 

@@ -357,7 +357,9 @@ export class InvoiceLines {
   protected errorOf(line: LineGroup, field: CheckedField): FieldError | null {
     this.revision();
     const control = line.controls[field];
-    const refused = refusedOn(control);
+    // Per unit, what is sent and refused is the line's amount worked out from it, said under the field typed.
+    const sent = field === 'discountUnitAmount' ? line.controls.discountAmount : null;
+    const refused = refusedOn(control) ?? (sent === null ? null : refusedOn(sent));
     if (refused !== null) return refused;
     // A value too long is said at once, the paste kept whole, so the person sees why before leaving the field.
     const tooLong = lengthSaidOf(control);
@@ -366,10 +368,18 @@ export class InvoiceLines {
     if (field === 'quantity' && control.valid && line.hasError('aboveSource')) {
       return { key: 'invoices.lines.errors.quantity_above_source', params: {} };
     }
-    if (field === 'discountAmount' && control.valid && line.hasError('discountAboveLine')) {
+    if (
+      (field === 'discountAmount' || field === 'discountUnitAmount') &&
+      control.valid &&
+      sent?.invalid !== true &&
+      line.hasError('discountAboveLine')
+    ) {
       return { key: 'invoices.lines.errors.discount_above_line', params: {} };
     }
-    const invalid = control.invalid || (field === 'quantity' && line.hasError('quantityDecimals'));
+    const invalid =
+      control.invalid ||
+      sent?.invalid === true ||
+      (field === 'quantity' && line.hasError('quantityDecimals'));
     return invalid ? { key: `invoices.lines.errors.${field}`, params: {} } : null;
   }
 
@@ -419,10 +429,37 @@ export class InvoiceLines {
     );
   }
 
-  /** Whether the line is discounted by an amount rather than a rate. */
+  /** Whether the line is discounted by an amount, off the line or off each unit, rather than a rate. */
   protected byAmount(line: LineGroup): boolean {
     this.revision();
-    return line.controls.discountKind.value === 'amount';
+    return line.controls.discountKind.value !== 'rate';
+  }
+
+  /** Whether the line's discount is typed for each unit, the line's amount worked out from it. */
+  protected perUnit(line: LineGroup): boolean {
+    this.revision();
+    return line.controls.discountKind.value === 'unit_amount';
+  }
+
+  /** The field the line's discount is typed in, under which what is wrong with it is said. */
+  protected discountField(line: LineGroup): CheckedField {
+    this.revision();
+    const kind = line.controls.discountKind.value;
+    return kind === 'rate'
+      ? 'discountRate'
+      : kind === 'amount'
+        ? 'discountAmount'
+        : 'discountUnitAmount';
+  }
+
+  /**
+   * The label of a discount amount off the whole line: said as the line's where the company types per unit, so a line
+   * read for the whole line beside lines typed per unit is never taken for one of them.
+   */
+  protected lineAmountLabel(): string {
+    return this.options().lineDiscountAmountEntry === 'per_unit'
+      ? 'invoices.lines.discount_in_line_amount'
+      : 'invoices.lines.discount_in_amount';
   }
 
   /**
@@ -437,12 +474,13 @@ export class InvoiceLines {
   }
 
   /**
-   * Discounts the line the other way, by a rate or by an amount; what was typed the first way goes, since 10 % is not
-   * 10 dinars. The pressed button belongs to the field it replaces, so the new field takes the focus, named by its unit.
+   * Discounts the line the other way, by a rate or by an amount, typed as the company types it; what was typed the first
+   * way goes, since 10 % is not 10 dinars. The pressed button belongs to the field it replaces, so the new field takes the focus, named by its unit.
    */
   protected switchDiscount(line: LineGroup, index: number): void {
     const kind = line.controls.discountKind;
-    kind.setValue(kind.value === 'rate' ? 'amount' : 'rate');
+    const amount = this.options().lineDiscountAmountEntry === 'per_unit' ? 'unit_amount' : 'amount';
+    kind.setValue(kind.value === 'rate' ? amount : 'rate');
     kind.markAsDirty();
     afterNextRender(
       () =>

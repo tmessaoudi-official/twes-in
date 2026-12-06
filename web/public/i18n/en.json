@@ -1259,6 +1259,7 @@
         "unitPriceNet": "A price from 0, with at most four decimals.",
         "discountRate": "A percentage from 0 to 100, with at most three decimals.",
         "discountAmount": "An amount from 0, with no more decimals than the currency has.",
+        "discountUnitAmount": "An amount per unit from 0, with at most four decimals.",
         "lotCode": "Up to 40 visible characters, no spaces.",
         "quantity_above_source": "More than is left to invoice on the delivery note.",
         "discount_above_line": "More than the line: a discount takes off at most the line’s amount."
@@ -1269,6 +1270,9 @@
       "gives_back": "Deposit given back",
       "discount_in_rate": "Discount in %",
       "discount_in_amount": "Discount in {{unit}}",
+      "discount_in_unit_amount": "Discount in {{unit}} per unit",
+      "discount_in_line_amount": "Discount in {{unit}} on the line",
+      "discount_on_line": "On the line:",
       "discount_share": "Share of the invoiced line's discount"
     },
     "document_taxes": {

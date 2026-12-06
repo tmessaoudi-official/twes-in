@@ -12,6 +12,7 @@ namespace App\Module\Invoices\Infrastructure\ApiPlatform\State\Provider;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\Fiscal\Application\CurrencyScales;
+use App\Fiscal\Application\Discount\LineDiscountEntrySettings;
 use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Model\TaxComponent;
@@ -20,6 +21,7 @@ use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Invoices\Infrastructure\ApiPlatform\Resource\InvoiceOptionsResource;
 use App\Module\Invoices\Infrastructure\ApiPlatform\Security\InvoicePermission;
+use App\Settings\Application\ReadSetting;
 use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
@@ -35,6 +37,7 @@ final readonly class InvoiceOptionsProvider implements ProviderInterface
         private TaxComponentRepository $taxes,
         private CurrencyScales $scales,
         private FiscalPresets $presets,
+        private ReadSetting $settings,
     ) {
     }
 
@@ -73,6 +76,8 @@ final readonly class InvoiceOptionsProvider implements ProviderInterface
         ], array_filter($this->taxes->ofCompany($companyId), static fn (TaxComponent $tax): bool => $tax->isActive())));
 
         $options->operationCategory = $this->presets->get($company->getFiscalPreset())->invoiceFields->operationCategory;
+
+        $options->lineDiscountAmountEntry = LineDiscountEntrySettings::entryOf($this->settings, $company);
 
         return $options;
     }

@@ -517,7 +517,15 @@ export interface LineControls {
   discountRate: FormControl<string>;
   /** The discount as an amount off the whole line, asked in place of the rate when `discountKind` says so. */
   discountAmount: FormControl<string>;
-  /** Whether the line is discounted by a rate or by an amount: the API takes one or the other, never both. */
+  /**
+   * What is taken off each unit, asked in place of the line's amount where the company types it per unit: the line's
+   * amount is then this times the quantity, which is what is sent.
+   */
+  discountUnitAmount: FormControl<string>;
+  /**
+   * Whether the line is discounted by a rate, by an amount off the line or by an amount off each unit: the API takes a
+   * rate or the line's amount, never both.
+   */
   discountKind: FormControl<DiscountKind>;
   taxComponentIds: FormControl<string[]>;
   sourceDeliveryNoteLineId: FormControl<string>;
@@ -538,7 +546,7 @@ export interface LineControls {
   productTracking: FormControl<ProductTracking | ''>;
 }
 
-export type DiscountKind = 'rate' | 'amount';
+export type DiscountKind = 'rate' | 'amount' | 'unit_amount';
 
 export type LineGroup = FormGroup<LineControls>;
 export type LinesArray = FormArray<LineGroup>;
@@ -548,9 +556,10 @@ export type LinesArray = FormArray<LineGroup>;
  * take. Its description is not among them, and a line not ready yet leaves the others' figures alone.
  */
 export function figuresReady(line: LineGroup): boolean {
-  const { quantity, unitId, unitPriceNet, discountRate, discountAmount } = line.controls;
+  const { quantity, unitId, unitPriceNet, discountRate, discountAmount, discountUnitAmount } =
+    line.controls;
   return (
-    [quantity, unitId, unitPriceNet, discountRate, discountAmount].every(
+    [quantity, unitId, unitPriceNet, discountRate, discountAmount, discountUnitAmount].every(
       (control) => !control.invalid,
     ) &&
     !line.hasError('quantityDecimals') &&
@@ -625,16 +634,77 @@ function currencyAmount(scale: number): RegExp {
   return new RegExp(`^(0|[1-9][0-9]{0,10})${scale > 0 ? `([.][0-9]{1,${scale}})?` : ''}$`);
 }
 
+/** A non-negative count of 10^-scale as its decimal text, at exactly that scale. */
+function decimalText(value: bigint, scale: number): string {
+  const digits = value.toString().padStart(scale + 1, '0');
+  return scale === 0 ? digits : `${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
+}
+
+/**
+ * The line's discount for what is taken off each unit: the unit's amount times the quantity, rounded to the currency
+ * half away from zero as the API rounds a line; '' while either is not a value the API would take.
+ */
+export function lineAmountOfUnit(unitAmount: string, quantity: string, scale: number): string {
+  const unit = typedText(unitAmount);
+  const count = typedText(quantity);
+  if (unit === '' || !PRICE_PATTERN.test(unit) || !QUANTITY_PATTERN.test(count)) return '';
+  // Thousandths × ten-thousandths: the line's discount exact, to the ten-millionth.
+  const step = 10n ** BigInt(7 - scale);
+  return decimalText((scaled(count, 3) * scaled(unit, 4) + step / 2n) / step, scale);
+}
+
+/**
+ * What each unit takes off for a line's whole discount, as finely as a price, or null where none gives that whole
+ * back once multiplied and rounded (a millime spread over a thousand units), or there is no quantity to share it by:
+ * a line read per unit must send back exactly what it stored.
+ */
+export function unitAmountOfLine(
+  lineAmount: string,
+  quantity: string,
+  scale: number,
+): string | null {
+  const count = typedText(quantity);
+  if (!QUANTITY_PATTERN.test(count) || scaled(count, 3) === 0n) return null;
+  // Ten-millionths over thousandths: ten-thousandths, rounded half up.
+  const unit = decimalText(
+    (2n * scaled(lineAmount, 7) + scaled(count, 3)) / (2n * scaled(count, 3)),
+    4,
+  );
+  return lineAmountOfUnit(unit, count, scale) === decimalText(scaled(lineAmount, scale), scale)
+    ? unit
+    : null;
+}
+
+/**
+ * A stored line read per unit where the company types per unit and a unit's amount gives its whole back; a credit
+ * line's discount is its invoice line's share, which the API works out, so it stays the line's.
+ */
+function storedUnitAmount(line: InvoiceLine | null, options: InvoiceOptions): string | null {
+  if (
+    options.lineDiscountAmountEntry !== 'per_unit' ||
+    line?.discountAmount == null ||
+    line.creditedLineId != null
+  )
+    return null;
+  const unit = unitAmountOfLine(
+    line.discountAmount,
+    plainQuantity(line.quantity),
+    options.currencyScale,
+  );
+  return unit === null ? null : atScale(unit, options.currencyScale);
+}
+
 /**
  * A discount given as an amount takes off at most the whole line, quantity × price rounded to the currency as the
- * API rounds it (half away from zero); the API refuses more the same way.
+ * API rounds it (half away from zero); the API refuses more the same way. Typed per unit, it is the line's amount
+ * worked out from it that is held to the line.
  */
 function discountWithinLine(options: InvoiceOptions): ValidatorFn {
   return (control) => {
     const line = control as LineGroup;
     const { quantity, unitPriceNet, discountAmount, discountKind } = line.controls;
     if (
-      discountKind.value !== 'amount' ||
+      discountKind.value === 'rate' ||
       discountAmount.invalid ||
       typedText(discountAmount.value) === ''
     )
@@ -652,14 +722,15 @@ function discountWithinLine(options: InvoiceOptions): ValidatorFn {
   };
 }
 
-/** A line's discount as the API takes it: the rate or the amount the line is discounted by, the other one null. */
+/** A line's discount as the API takes it: the rate or the line's amount it is discounted by, the other one null. */
 export function lineDiscount(line: {
   discountKind: DiscountKind;
   discountRate: string;
   discountAmount: string;
 }): { discountRate: string | null; discountAmount: string | null } {
   const rate = line.discountKind === 'rate' ? typedText(line.discountRate) : '';
-  const amount = line.discountKind === 'amount' ? typedText(line.discountAmount) : '';
+  // Per unit, the line's amount is kept worked out from it, and that is what the API takes.
+  const amount = line.discountKind === 'rate' ? '' : typedText(line.discountAmount);
   return { discountRate: rate === '' ? null : rate, discountAmount: amount === '' ? null : amount };
 }
 
@@ -701,6 +772,7 @@ export function lineGroup(
   options: InvoiceOptions,
   customer: CustomerOption | null,
 ): LineGroup {
+  const unitAmount = storedUnitAmount(line, options);
   const group = new FormGroup<LineControls>(
     {
       productId: new FormControl(line?.productId ?? '', { nonNullable: true }),
@@ -732,8 +804,12 @@ export function lineGroup(
         line?.discountAmount == null ? '' : atScale(line.discountAmount, options.currencyScale),
         { nonNullable: true, validators: [matches(currencyAmount(options.currencyScale))] },
       ),
+      discountUnitAmount: new FormControl(unitAmount ?? '', {
+        nonNullable: true,
+        validators: [matches(PRICE_PATTERN)],
+      }),
       discountKind: new FormControl<DiscountKind>(
-        line?.discountAmount == null ? 'rate' : 'amount',
+        line?.discountAmount == null ? 'rate' : unitAmount === null ? 'amount' : 'unit_amount',
         { nonNullable: true },
       ),
       taxComponentIds: new FormControl<string[]>(
@@ -759,11 +835,25 @@ export function lineGroup(
     },
     { validators: [fitsUnit(options), withinSource, discountWithinLine(options)] },
   );
-  // The other way of discounting is emptied, so what is sent is never both.
-  group.controls.discountKind.valueChanges.subscribe((kind) => {
-    const dropped = kind === 'rate' ? group.controls.discountAmount : group.controls.discountRate;
-    dropped.setValue('');
-    dropped.markAsPristine();
+  const { discountKind, discountRate, discountAmount, discountUnitAmount, quantity } =
+    group.controls;
+  // The other ways of discounting are emptied, so what is sent is never both.
+  const others: Record<DiscountKind, FormControl<string>[]> = {
+    rate: [discountAmount, discountUnitAmount],
+    amount: [discountRate, discountUnitAmount],
+    unit_amount: [discountRate, discountAmount],
+  };
+  discountKind.valueChanges.subscribe((kind) => {
+    for (const dropped of others[kind]) {
+      dropped.setValue('');
+      dropped.markAsPristine();
+    }
+  });
+  // Per unit, the line's amount follows what each unit takes off and the quantity, whichever changes.
+  group.valueChanges.subscribe(() => {
+    if (discountKind.value !== 'unit_amount') return;
+    const whole = lineAmountOfUnit(discountUnitAmount.value, quantity.value, options.currencyScale);
+    if (whole !== discountAmount.value) discountAmount.setValue(whole);
   });
   if (line?.sourceLeft != null) {
     SOURCE_LEFT.set(group, plainQuantity(line.sourceLeft));

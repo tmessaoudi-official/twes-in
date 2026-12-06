@@ -63,7 +63,9 @@
       "drafts_offer_cancel": "Proposer d’abandonner un brouillon",
       "drafts_offer_cancel_hint": "Abandonner, classer sans suite ou annuler garde la trace du brouillon ; un brouillon qu’un autre document nomme ne peut être que gardé ainsi.",
       "vat_rounding_point": "Arrondi de la TVA",
-      "vat_rounding_point_hint": "« Une fois par taux » : la TVA de chaque taux est calculée sur la somme des lignes à ce taux, puis arrondie une seule fois, comme le fait la norme européenne de facture électronique (EN 16931) ; c’est le seul arrondi proposé en France. « Ligne par ligne » : chaque ligne arrondit sa TVA, puis on additionne ; l’écart est de quelques millimes. Aucun texte tunisien ne tranche : voyez avec votre comptable. Seuls les documents rédigés ensuite changent ; une facture émise, un devis envoyé ou un bon validé garde son arrondi, et un avoir rend la TVA de sa facture."
+      "vat_rounding_point_hint": "« Une fois par taux » : la TVA de chaque taux est calculée sur la somme des lignes à ce taux, puis arrondie une seule fois, comme le fait la norme européenne de facture électronique (EN 16931) ; c’est le seul arrondi proposé en France. « Ligne par ligne » : chaque ligne arrondit sa TVA, puis on additionne ; l’écart est de quelques millimes. Aucun texte tunisien ne tranche : voyez avec votre comptable. Seuls les documents rédigés ensuite changent ; une facture émise, un devis envoyé ou un bon validé garde son arrondi, et un avoir rend la TVA de sa facture.",
+      "line_discount_amount_entry": "Remise en montant",
+      "line_discount_amount_entry_hint": "« Pour la ligne » : le montant tapé est la remise de toute la ligne. « Par unité » : il est retiré de chaque unité, et la ligne le multiplie par sa quantité. La facture et le devis gardent toujours la remise de toute la ligne, au plus son montant ; seule la saisie change."
     },
     "credit": {
       "limit": "Plafond de crédit du client",
@@ -285,6 +287,10 @@
         "vat_rounding_point": {
           "per_rate_group": "Une fois par taux",
           "per_line": "Ligne par ligne"
+        },
+        "line_discount_amount_entry": {
+          "per_line": "Pour la ligne",
+          "per_unit": "Par unité"
         }
       },
       "presentation": {

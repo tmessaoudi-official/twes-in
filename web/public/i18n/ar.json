@@ -1259,6 +1259,7 @@
         "unitPriceNet": "سعر يبدأ من 0، بأربعة أرقام عشرية على الأكثر.",
         "discountRate": "نسبة مائوية من 0 إلى 100، بثلاثة أرقام عشرية على الأكثر.",
         "discountAmount": "مبلغ يبدأ من 0، دون أرقام عشرية أكثر مما تسمح به العملة.",
+        "discountUnitAmount": "مبلغ لكل وحدة يبدأ من 0، بأربعة أرقام عشرية على الأكثر.",
         "lotCode": "حتى 40 حرفًا ظاهرًا، دون فراغات.",
         "quantity_above_source": "أكثر مما بقي للفوترة في وصل التسليم.",
         "discount_above_line": "أكثر من السطر: لا يتجاوز التخفيض مبلغ السطر."
@@ -1269,6 +1270,9 @@
       "gives_back": "تسبقة مطروحة",
       "discount_in_rate": "التخفيض بالنسبة المائوية",
       "discount_in_amount": "التخفيض بـ{{unit}}",
+      "discount_in_unit_amount": "التخفيض بـ{{unit}} لكل وحدة",
+      "discount_in_line_amount": "التخفيض بـ{{unit}} على السطر",
+      "discount_on_line": "على السطر:",
       "discount_share": "حصة التخفيض من السطر المفوتر"
     },
     "document_taxes": {

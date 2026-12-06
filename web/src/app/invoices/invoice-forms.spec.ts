@@ -26,6 +26,7 @@ import {
   handsGoods,
 } from './invoice-forms';
 import { FormArray } from '@angular/forms';
+import { dirtyCount } from '../shared/form/dirty-count';
 import type { LineGroup } from './invoice-forms';
 import type { CustomerOption, InvoiceOptions, InvoiceRow, ProductOption } from './invoices-types';
 
@@ -47,6 +48,7 @@ const options: InvoiceOptions = {
     tax('w1', 'RS1', 'withholding_total', 'withholding', false),
   ],
   operationCategory: false,
+  lineDiscountAmountEntry: 'per_line',
 };
 
 /** What the picker answers, which is all the form ever knows about a customer or a product. */
@@ -627,6 +629,152 @@ describe('invoice forms', () => {
       expect(lines.at(0).controls.discountKind.value).toBe('amount');
       expect(lines.at(0).controls.discountAmount.value).toBe('7.50');
       expect(lines.at(0).valid).toBe(true);
+    });
+
+    describe('a company typing line discounts per unit', () => {
+      const perUnit: InvoiceOptions = { ...options, lineDiscountAmountEntry: 'per_unit' };
+      const stored = (
+        quantity: string,
+        discountAmount: string,
+        creditedLineId: string | null = null,
+      ) => ({
+        productId: null,
+        description: 'Gobelet',
+        quantity,
+        unitId: 'u1',
+        unitPriceNet: '10.0000',
+        discountRate: null,
+        discountAmount,
+        taxComponentIds: [],
+        sourceDeliveryNoteLineId: null,
+        sourceLeft: null,
+        productReference: null,
+        productName: null,
+        productTracking: null,
+        lotCode: null,
+        returned: false,
+        deductsInvoiceId: null,
+        section: null,
+        creditedLineId,
+        net: '0.000',
+      });
+      const sent = (lines: ReturnType<typeof linesArray>) =>
+        invoiceInput(invoiceValues(null, perUnit), lines, [], 'k1').lines.map(
+          ({ discountRate, discountAmount }) => ({ discountRate, discountAmount }),
+        );
+
+      it('sends what is taken off each unit times the quantity, the whole line’s, following the quantity', () => {
+        const lines = linesArray([], perUnit, null);
+        const line = lines.at(0);
+        line.patchValue({
+          description: 'Gobelet',
+          unitId: 'u1',
+          quantity: '4',
+          unitPriceNet: '10',
+        });
+        line.controls.discountKind.setValue('unit_amount');
+        line.patchValue({ discountUnitAmount: '1.5' });
+        expect(figuresReady(line)).toBe(true);
+        expect(sent(lines)).toEqual([{ discountRate: null, discountAmount: '6.000' }]);
+
+        // Each unit is what was typed: one more unit, one more 1.5 off.
+        line.patchValue({ quantity: '5' });
+        expect(sent(lines)).toEqual([{ discountRate: null, discountAmount: '7.500' }]);
+      });
+
+      it('rounds the line’s discount to the currency as the API rounds the line, and never past the line', () => {
+        const line = lineGroup(null, perUnit, null);
+        line.patchValue({ unitId: 'u1', quantity: '3', unitPriceNet: '10' });
+        line.controls.discountKind.setValue('unit_amount');
+        // 3 × 0.3335 is 1.0005: half away from zero, 1.001.
+        line.patchValue({ discountUnitAmount: '0.3335' });
+        expect(line.controls.discountAmount.value).toBe('1.001');
+        line.patchValue({ discountUnitAmount: '10' });
+        expect(line.hasError('discountAboveLine')).toBe(false);
+        // 3 × 10.0002 is 30.0006, a millime more than the line's 30.000.
+        line.patchValue({ discountUnitAmount: '10.0002' });
+        expect(line.hasError('discountAboveLine')).toBe(true);
+        expect(figuresReady(line)).toBe(false);
+        // As finely as a price, never finer, nor below zero.
+        line.patchValue({ discountUnitAmount: '0.00001' });
+        expect(line.controls.discountUnitAmount.invalid).toBe(true);
+        expect(figuresReady(line)).toBe(false);
+        line.patchValue({ discountUnitAmount: '-1' });
+        expect(line.controls.discountUnitAmount.invalid).toBe(true);
+      });
+
+      it('discounts a line one way at a time: a rate drops both amounts', () => {
+        const line = lineGroup(null, perUnit, null);
+        line.patchValue({ unitId: 'u1', quantity: '2', unitPriceNet: '10' });
+        line.controls.discountKind.setValue('unit_amount');
+        line.patchValue({ discountUnitAmount: '1' });
+        line.controls.discountKind.setValue('rate');
+        expect([
+          line.controls.discountUnitAmount.value,
+          line.controls.discountAmount.value,
+        ]).toEqual(['', '']);
+        line.patchValue({ discountRate: '10' });
+        line.controls.discountKind.setValue('amount');
+        expect([line.controls.discountRate.value, line.controls.discountUnitAmount.value]).toEqual([
+          '',
+          '',
+        ]);
+      });
+
+      it('reads a stored discount back per unit where one gives it back exactly, else for the whole line', () => {
+        const lines = linesArray(
+          [
+            stored('4.000', '6.000'),
+            stored('3.000', '1.000'),
+            stored('1000.000', '0.001'),
+            stored('3.000', '15.000', 'l1'),
+          ],
+          perUnit,
+          null,
+        );
+        const read = [0, 1, 2, 3].map((at) => [
+          lines.at(at).controls.discountKind.value,
+          lines.at(at).controls.discountUnitAmount.value,
+          lines.at(at).controls.discountAmount.value,
+        ]);
+        expect(read).toEqual([
+          ['unit_amount', '1.500', '6.000'],
+          // 0.3333 a unit comes back to 1.000 on three.
+          ['unit_amount', '0.3333', '1.000'],
+          // No price-scale amount a unit makes a millime on a thousand units.
+          ['amount', '', '0.001'],
+          // A credit line's share of its invoice line's discount is the API's, shown for the line.
+          ['amount', '', '15.000'],
+        ]);
+        // Saved again untouched, each line sends what it stored.
+        expect(sent(lines).map((each) => each.discountAmount)).toEqual([
+          '6.000',
+          '1.000',
+          '0.001',
+          '15.000',
+        ]);
+        // And opening it counts no change.
+        expect(
+          dirtyCount(
+            lines.getRawValue(),
+            linesArray(
+              [
+                stored('4.000', '6.000'),
+                stored('3.000', '1.000'),
+                stored('1000.000', '0.001'),
+                stored('3.000', '15.000', 'l1'),
+              ],
+              perUnit,
+              null,
+            ).getRawValue(),
+          ),
+        ).toBe(0);
+      });
+
+      it('reads it for the whole line where the company types for the whole line', () => {
+        const lines = linesArray([stored('4.000', '6.000')], options, null);
+        expect(lines.at(0).controls.discountKind.value).toBe('amount');
+      });
     });
 
     it('sends back the section a line opens, so saving from this screen never drops it', () => {

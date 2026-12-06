@@ -12,6 +12,7 @@ namespace App\Module\Quotes\Infrastructure\ApiPlatform\State\Provider;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\Fiscal\Application\CurrencyScales;
+use App\Fiscal\Application\Discount\LineDiscountEntrySettings;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Model\TaxComponent;
 use App\Fiscal\Domain\Model\Unit;
@@ -19,6 +20,7 @@ use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Quotes\Infrastructure\ApiPlatform\Resource\QuoteOptionsResource;
 use App\Module\Quotes\Infrastructure\ApiPlatform\Security\QuotePermission;
+use App\Settings\Application\ReadSetting;
 use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
@@ -33,6 +35,7 @@ final readonly class QuoteOptionsProvider implements ProviderInterface
         private UnitRepository $units,
         private TaxComponentRepository $taxes,
         private CurrencyScales $scales,
+        private ReadSetting $settings,
     ) {
     }
 
@@ -69,6 +72,8 @@ final readonly class QuoteOptionsProvider implements ProviderInterface
             'entersVatBase' => $tax->entersVatBase(),
             'isDefault' => $tax->isDefault(),
         ], array_filter($this->taxes->ofCompany($companyId), static fn (TaxComponent $tax): bool => $tax->isActive())));
+
+        $options->lineDiscountAmountEntry = LineDiscountEntrySettings::entryOf($this->settings, $company);
 
         return $options;
     }
