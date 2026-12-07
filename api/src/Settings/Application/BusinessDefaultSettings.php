@@ -84,6 +84,10 @@ final readonly class BusinessDefaultSettings implements DeclaresSettings
         // issued. The company's alone: names are the company's, whoever the document goes to. Beside the savings line, so
         // the settings page pairs the two switches.
         yield new SettingDefinition('document.names_as_issued', SettingType::Bool, true, SettingChain::Parties, [SettingLevel::Company], 'settings.document.names_as_issued', self::MODULE);
+        // Whether a copy or a reprint keeps the look the document was issued or sent in (its layout, accent, logo size and
+        // watermark), or takes the company's look today. As issued unless the company asks; what it says stays as issued
+        // either way, and the original always prints as issued. The company's alone, as its design is.
+        yield new SettingDefinition('document.look_as_issued', SettingType::Bool, true, SettingChain::Parties, [SettingLevel::Company], 'settings.document.look_as_issued', self::MODULE);
 
         // What a customer may owe before a new delivery warns, in the company's currency; zero is no limit, so a customer
         // can be released from a group's limit by setting zero on it. A document has none: it is about the account.

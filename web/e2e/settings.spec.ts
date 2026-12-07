@@ -167,10 +167,16 @@ test('the fields of one row line up, whatever the length of their labels', async
   expect(await top('field-document__logo_keep_proportions', '.mdc-checkbox__background')).toBe(
     await top('field-document__paid_stamp', '.mdc-checkbox__background'),
   );
-  // The last two switches share a row, then the credit limit stands beside the aged balance's first bound and its other
-  // two share the last row: no cell is left alone.
+  // Two switches share a row, the reprint's look takes the next whole, then the credit limit stands beside the aged
+  // balance's first bound and its other two share the last row: no cell is left alone.
   expect(await top('field-document__savings_line', '.mdc-checkbox__background')).toBe(
     await top('field-document__names_as_issued', '.mdc-checkbox__background'),
+  );
+  expect(await top('field-document__look_as_issued', self)).toBeGreaterThan(
+    await top('field-document__names_as_issued', self),
+  );
+  expect(await top('field-document__look_as_issued', self)).toBeLessThan(
+    await top('field-credit__limit', self),
   );
   expect(await top('field-credit__limit', self)).toBe(
     await top('field-aged_balance__first_days', self),

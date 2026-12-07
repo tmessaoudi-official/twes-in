@@ -232,7 +232,7 @@ final readonly class PrintInvoice
             $copiedOn,
             $paidStamp,
             $mentions->parameters,
-            $design ?? $print->design,
+            $design ?? (null === $watermark || null === $invoice->getPrintSettings() ? $print->design : DocumentFormats::reprintDesign($this->settings, $company, $print->design)),
             InvoiceType::CreditNote === $invoice->getType() ? null : $print->savingsPrinted($figures->savings),
             self::quantities($invoice, $names),
             $operations,

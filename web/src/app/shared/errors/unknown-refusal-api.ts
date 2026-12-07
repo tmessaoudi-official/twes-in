@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { refusalsIn } from '../form/field-refusals';
 import { SessionLeft } from '../session/session-left';
 import { LoadFailed } from './load-failed';
+import { answersUnder } from './said-already';
 import { PAGE_FAULT, type UnknownRefusal } from './unknown-refusal';
 
 /**
@@ -29,10 +30,34 @@ export function isUnreachable(error: unknown): boolean {
  * path and said in its own sentence (`PAGE_FAULT`), never as a server out of reach.
  */
 export function failureOf(error: unknown): 'network' | UnknownRefusal {
-  if (isUnreachable(error) || error instanceof SessionLeft) return 'network';
-  if (error instanceof HttpErrorResponse) return unknownRefusal(error);
+  // Another feature's refusal is read through the answer it was built from (`refusedFor`): its network stays the
+  // network, its answer is named by its code.
+  const under = answersUnder(error);
+  if (under.some((seen) => isUnreachable(seen) || seen instanceof SessionLeft)) return 'network';
+  const answer = under.find((seen) => seen instanceof HttpErrorResponse);
+  if (answer instanceof HttpErrorResponse) return unknownRefusal(answer);
+  // One with no answer under it says its own code: a fault it read was reported where it was read.
+  const code = refusalCode(error);
+  if (code !== null)
+    return code === 'network' ? 'network' : typeof code === 'string' ? { unknown: code } : code;
   reportedFault(error);
   return { unknown: PAGE_FAULT };
+}
+
+/** The code a feature's refusal carries, a word or an answer it had no words for; null for any other failure. */
+function refusalCode(error: unknown): string | UnknownRefusal | null {
+  if (!(error instanceof Error) || !('code' in error)) return null;
+  const code: unknown = error.code;
+  if (typeof code === 'string') return code;
+  if (
+    typeof code === 'object' &&
+    code !== null &&
+    'unknown' in code &&
+    typeof code.unknown === 'string'
+  ) {
+    return { unknown: code.unknown };
+  }
+  return null;
 }
 
 /**

@@ -23,6 +23,7 @@ import { tableCounts } from './record-tables';
 import { RECORDS_TEXTS } from './records-texts';
 import { refusedFor } from '../errors/said-already';
 import { refusalKey } from '../errors/unknown-refusal';
+import { loaded } from '../errors/load-failed';
 import { failureOf } from '../errors/unknown-refusal-api';
 
 /** The subjects the API lets a person delete, each also the kind its live changes carry. */
@@ -112,19 +113,25 @@ export class RecordDeletes {
     }
   }
 
+  /** Fetches the merge dialog when first asked; a spec hands it a fetch that fails. */
+  readonly mergeDialog = (): Promise<{ RecordMergeDialog: typeof RecordMergeDialog }> =>
+    import('./record-merge-dialog');
+
   /**
    * Asks which of the records is kept, saying what the merge does to each of the others, then merges them into it;
    * answers whether they went, false too when the person merged nothing.
    */
   async offerMerge(companyId: string, data: RecordMergeDialogData): Promise<boolean> {
+    // The dialog is loaded when first asked, as no page opens it on arrival; a part that could not be fetched is the
+    // network, said as the words' failure is.
+    let component: typeof RecordMergeDialog;
     try {
       await this.words();
+      component = (await loaded(this.mergeDialog)).RecordMergeDialog;
     } catch (error) {
       this.refused(error);
       return false;
     }
-    // Loaded when first asked, as a dialog no page opens on arrival.
-    const component = (await import('./record-merge-dialog')).RecordMergeDialog;
     const ref = this.dialog.open<RecordMergeDialog, RecordMergeDialogData, RemovedItem | null>(
       component,
       { data, autoFocus: 'first-tabbable' },

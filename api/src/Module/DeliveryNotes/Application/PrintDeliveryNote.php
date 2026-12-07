@@ -25,6 +25,7 @@ use App\Module\DeliveryNotes\Domain\Model\DeliveryNote;
 use App\Module\DeliveryNotes\Domain\Model\DeliveryNoteLine;
 use App\Module\DeliveryNotes\Domain\Repository\DeliveryNoteRepository;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteStatus;
+use App\Settings\Application\DocumentFormats;
 use App\Settings\Application\ReadSetting;
 use App\Shared\Application\MissingPdfsStored;
 use App\Shared\Application\PdfRenderer;
@@ -176,7 +177,9 @@ final readonly class PrintDeliveryNote
             $printing->receptionBlock,
             $printing->print->dateFormat,
             $printing->print->numberFormat,
-            $printing->print->design,
+            // What it prints once numbered is its original, as validated; a stamped or delivered copy takes the look the
+            // company reprints in.
+            null === $watermark || null === $note->getPrintSettings() ? $printing->print->design : DocumentFormats::reprintDesign($this->settings, $note->getCompany(), $printing->print->design),
             QuantityTotals::ofUnits(array_map(static fn (DeliveryNoteLine $line): array => [$line->getUnit(), $line->getQuantity()], $note->getLines()), $names),
             $printing->print->exemptionReference,
             $names,

@@ -2,6 +2,7 @@
 
 import { HttpErrorResponse } from '@angular/common/http';
 import { SessionLeft } from '../session/session-left';
+import { refusedFor } from './said-already';
 import { PAGE_FAULT, refusalKey, UNKNOWN_REFUSAL } from './unknown-refusal';
 import {
   failureOf,
@@ -103,4 +104,28 @@ describe('a failure that is no answer at all', () => {
   it("is the API's own answer by its code otherwise", () => {
     expect(failureOf(answer(500, { error: 'brand_new' }))).toEqual({ unknown: 'brand_new' });
   });
+
+  it("reads another feature's refusal through the answer it was built from, never as a fault", () => {
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
+    const offline = refusedFor(answer(0, null), new OtherRefused('network'));
+    const named = refusedFor(answer(409, { error: 'brand_new' }), new OtherRefused('conflict'));
+    expect(failureOf(offline)).toBe('network');
+    expect(failureOf(named)).toEqual({ unknown: 'brand_new' });
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("says another feature's refusal with no answer under it by its own code, a fault it read reported once", () => {
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
+    expect(failureOf(new OtherRefused('network'))).toBe('network');
+    expect(failureOf(new OtherRefused('conflict'))).toEqual({ unknown: 'conflict' });
+    expect(failureOf(new OtherRefused({ unknown: PAGE_FAULT }))).toEqual({ unknown: PAGE_FAULT });
+    expect(report).not.toHaveBeenCalled();
+  });
 });
+
+/** A refusal of another feature, which the reader under test names no case for. */
+class OtherRefused extends Error {
+  constructor(readonly code: string | { readonly unknown: string }) {
+    super(typeof code === 'string' ? code : code.unknown);
+  }
+}

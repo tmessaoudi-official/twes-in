@@ -49,6 +49,15 @@ final readonly class DocumentFormats
         return new PrintSettings(\is_string($notes) ? $notes : '', $formats['dateFormat'], $formats['numberFormat'], true === $settings->value($atCustomer, 'document.amount_in_words'), true === $settings->value($atCustomer, 'document.how_to_pay'), self::design($settings, $company), true === $settings->value($atCustomer, 'document.savings_line'), '' === $reference ? null : $reference);
     }
 
+    /**
+     * The look a document printed again takes: the one it kept when issued or sent, unless the company reprints in
+     * today's look (`document.look_as_issued`). Only the look: what the document says stays as kept.
+     */
+    public static function reprintDesign(ReadSetting $settings, Company $company, DocumentDesign $kept): DocumentDesign
+    {
+        return true === $settings->value(new SettingContext($company), 'document.look_as_issued') ? $kept : self::design($settings, $company);
+    }
+
     /** The company's layout, accent, logo size and watermark, which every document it prints takes. */
     public static function design(ReadSetting $settings, Company $company): DocumentDesign
     {

@@ -561,7 +561,7 @@ final class PurchaseOrdersTest extends ApiTestCase
 
     /**
      * A sent order prints as it was sent, as a quote does: its design, its language and the names of its units stay
-     * whatever the company's settings become, unless the company keeps the names live. A draft, and an order sent before
+     * whatever the company's settings become, unless the company keeps the names live or reprints in today's look. A draft, and an order sent before
      * orders kept how they print, read today's settings.
      */
     public function testASentOrderPrintsAsItWasSent(): void
@@ -584,6 +584,13 @@ final class PurchaseOrdersTest extends ApiTestCase
 
         $this->give('document.names_as_issued', false);
         self::assertStringContainsString('<td>Pièce renommée</td>', $this->printed($id), 'a company keeping names live prints today\'s, in the language the order was sent in');
+        self::assertStringContainsString('class="layout-classic"', $this->printed($id), 'the names live, the look stays as sent');
+
+        $this->give('document.look_as_issued', false);
+        $today = $this->printed($id);
+        self::assertStringContainsString('class="layout-modern"', $today, 'a company reprinting in today\'s look prints today\'s design');
+        self::assertStringContainsString('lang="fr"', $today, 'in the language it was sent in: its content stays');
+        $this->give('document.look_as_issued', true);
 
         $draft = $this->printed($this->draft());
         self::assertStringContainsString('class="layout-modern"', $draft, 'a draft prints as the settings say today');

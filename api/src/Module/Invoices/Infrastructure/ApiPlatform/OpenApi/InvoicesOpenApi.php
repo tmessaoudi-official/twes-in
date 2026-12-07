@@ -86,7 +86,7 @@ final readonly class InvoicesOpenApi implements OpenApiFactoryInterface
             tags: ['Invoice'],
             responses: [
                 '200' => new Response(
-                    'A duplicate (the document as issued, marked DUPLICATA with the day it was reprinted) or an up-to-date copy (marked COPIE, stamped paid or partly paid), printed on request and never stored',
+                    'A duplicate (the document as issued, marked DUPLICATA with the day it was reprinted) or an up-to-date copy (marked COPIE, stamped paid or partly paid), printed on request and never stored, in the look the invoice was issued in unless the company reprints in today\'s (document.look_as_issued)',
                     new \ArrayObject(['application/pdf' => new MediaType(new \ArrayObject(['type' => 'string', 'format' => 'binary']))]),
                 ),
                 '401' => new Response('Not signed in'),

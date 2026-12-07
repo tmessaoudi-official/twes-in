@@ -39,6 +39,8 @@
       "paid_stamp_hint": "Seulement sur « Imprimer une copie à jour », selon l’état de la facture ce jour-là ; « Soldée » quand un avoir a servi à la régler. L’original et le duplicata n’en portent jamais.",
       "names_as_issued": "Imprimer les copies avec les noms d’unités et de taxes du jour de l’émission (sinon, ceux d’aujourd’hui)",
       "names_as_issued_hint": "Vaut pour une copie de facture ou d’avoir, et pour un devis ou une commande fournisseur imprimés après leur envoi. L’original d’une facture garde toujours les noms de son émission.",
+      "look_as_issued": "Imprimer les copies dans la mise en page du jour de l’émission (sinon, celle d’aujourd’hui)",
+      "look_as_issued_hint": "Vaut pour une copie de facture, d’avoir ou de bon de livraison, et pour un devis ou une commande fournisseur imprimés après leur envoi : la disposition, la couleur, la taille du logo et le filigrane. Ce que dit le document reste celui de l’émission, et l’original garde toujours sa mise en page.",
       "late_payment_rate": "Taux des pénalités de retard",
       "late_payment_rate_hint": "Imprimé là où la loi le demande, par exemple « trois fois le taux d’intérêt légal ».",
       "exemption_reference": "Texte d’exonération de TVA",

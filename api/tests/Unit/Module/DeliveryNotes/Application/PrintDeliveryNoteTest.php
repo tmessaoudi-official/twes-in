@@ -37,6 +37,8 @@ use App\Settings\Application\SettingCatalog;
 use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Application\PdfRenderingFailed;
+use App\Shared\Domain\ValueObject\DocumentDesign;
+use App\Shared\Domain\ValueObject\DocumentLayout;
 use App\Shared\Domain\ValueObject\PrintSettings;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\FakePdfRenderer;
@@ -288,6 +290,25 @@ final class PrintDeliveryNoteTest extends TestCase
             [$today->language, $today->showPrices, $today->receptionBlock, $today->printedNotes, $today->dateFormat, $today->numberFormat],
             'a draft prints today\'s settings',
         );
+    }
+
+    /** A note printed again keeps the look it was validated in, unless the company reprints in today's; its content stays. */
+    public function testANotePrintedAgainKeepsTheLookItWasValidatedInUnlessTheCompanyReprintsInTodays(): void
+    {
+        $note = $this->validated(new DeliveryNotePrint('en', false, false, new PrintSettings('Goods travel at the customer\'s risk.', 'ymd', 'dot-comma', design: new DocumentDesign(DocumentLayout::Modern, '#123456'))));
+        $company = new SettingContext($this->company);
+        $this->change->change($company, 'document.layout', SettingLevel::Company, 'compact', null);
+        $this->change->change($company, 'document.accent', SettingLevel::Company, '#654321', null);
+        $note->cancel($this->clock->now());
+
+        $this->print->pdf($this->company, $note->getId());
+        $this->change->change($company, 'document.look_as_issued', SettingLevel::Company, false, null);
+        $this->print->pdf($this->company, $note->getId());
+
+        [$kept, $today] = $this->template->pages;
+        self::assertSame([DocumentLayout::Modern, '#123456'], [$kept->design->layout, $kept->design->accent]);
+        self::assertSame([DocumentLayout::Compact, '#654321'], [$today->design->layout, $today->design->accent]);
+        self::assertSame(['en', false, 'Goods travel at the customer\'s risk.', 'ymd'], [$today->language, $today->showPrices, $today->printedNotes, $today->dateFormat], 'the content stays as validated');
     }
 
     private function draft(int $lineCount = 1): DeliveryNote

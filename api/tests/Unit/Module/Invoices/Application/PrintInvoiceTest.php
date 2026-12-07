@@ -44,6 +44,8 @@ use App\Settings\Application\SettingCatalog;
 use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Application\PdfRenderingFailed;
+use App\Shared\Domain\ValueObject\DocumentDesign;
+use App\Shared\Domain\ValueObject\DocumentLayout;
 use App\Shared\Domain\ValueObject\PaymentMethod;
 use App\Shared\Domain\ValueObject\PrintSettings;
 use App\Tenancy\Domain\Model\Company;
@@ -303,6 +305,34 @@ final class PrintInvoiceTest extends TestCase
         [$issued, $today] = $this->template->pages;
         self::assertSame(['Virement à 30 jours.', 'ymd', 'dot-comma'], [$issued->printedNotes, $issued->dateFormat, $issued->numberFormat]);
         self::assertSame(['Nouvelles notes', 'dmy', 'auto'], [$today->printedNotes, $today->dateFormat, $today->numberFormat], 'a draft prints today\'s settings');
+    }
+
+    /**
+     * A copy keeps the look the invoice was issued in; a company reprinting in today's look changes the look alone, never
+     * what was issued, and the original keeps its look whatever the switch says.
+     */
+    public function testACopyKeepsTheLookItWasIssuedInUnlessTheCompanyReprintsInTodays(): void
+    {
+        $invoice = $this->issued($this->customer('standard', null), new PrintSettings('Virement à 30 jours.', 'ymd', 'dot-comma', design: new DocumentDesign(DocumentLayout::Modern, '#123456')));
+        $company = new SettingContext($this->company);
+        $this->change->change($company, 'document.layout', SettingLevel::Company, 'compact', null);
+        $this->change->change($company, 'document.accent', SettingLevel::Company, '#654321', null);
+        $this->change->change($company, 'document.printed_notes', SettingLevel::Company, 'Nouvelles notes', null);
+
+        $this->print->copy($this->company, $invoice->getId(), InvoiceCopy::Duplicate);
+        $this->change->change($company, 'document.look_as_issued', SettingLevel::Company, false, null);
+        $this->print->copy($this->company, $invoice->getId(), InvoiceCopy::Duplicate);
+        $this->print->copy($this->company, $invoice->getId(), InvoiceCopy::UpToDate);
+        $this->print->pdf($this->company, $invoice->getId());
+
+        [$kept, $duplicate, $upToDate, $original] = $this->template->pages;
+        self::assertSame([DocumentLayout::Modern, '#123456'], [$kept->design->layout, $kept->design->accent]);
+        foreach ([$duplicate, $upToDate] as $today) {
+            self::assertSame([DocumentLayout::Compact, '#654321'], [$today->design->layout, $today->design->accent]);
+            self::assertSame(['Virement à 30 jours.', 'ymd', 'dot-comma'], [$today->printedNotes, $today->dateFormat, $today->numberFormat], 'the content stays as issued');
+        }
+        self::assertNull($original->watermark);
+        self::assertSame([DocumentLayout::Modern, '#123456'], [$original->design->layout, $original->design->accent], 'the original is the document as issued');
     }
 
     public function testTheTotalIsWrittenOutUnlessTheSettingTurnsItOff(): void

@@ -9,7 +9,10 @@ import type { Me } from './api/types.gen';
 import { appConfig } from './app.config';
 import { AuthFacade } from './auth/auth-facade';
 import { InvoicesApi, InvoicesRefused } from './invoices/invoices-api';
+import { REPORT_CLIENT_ERROR } from './shared/errors/reporting-error-handler';
 import { saidAlready } from './shared/errors/said-already';
+import { PAGE_FAULT } from './shared/errors/unknown-refusal';
+import { failureOf } from './shared/errors/unknown-refusal-api';
 import { Feedback } from './shared/feedback/feedback';
 import { TextsParts } from './shared/i18n/texts-part';
 import { RecordedFeedback } from './shared/testing/feedback';
@@ -33,6 +36,31 @@ describe('the application configuration', () => {
       .match(() => true)
       .map((request) => request.request.url);
     expect(sent.some((url) => url.includes('/i18n/'))).toBe(true);
+  });
+
+  it('reports a fault of the page through the browser’s error path, as failureOf says it, to the error log', () => {
+    const report = vi.fn(() => Promise.resolve());
+    TestBed.configureTestingModule({
+      providers: [
+        ...appConfig.providers,
+        provideHttpClientTesting(),
+        { provide: REPORT_CLIENT_ERROR, useValue: report },
+      ],
+    });
+    TestBed.inject(TranslateService);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // The page's own listener still hears it; this one keeps the test runner's browser from printing it too.
+    const unprinted = (event: ErrorEvent): void => event.preventDefault();
+    window.addEventListener('error', unprinted);
+    const fault = new TypeError("Cannot read properties of null (reading 'map')");
+
+    expect(failureOf(fault)).toEqual({ unknown: PAGE_FAULT });
+    window.removeEventListener('error', unprinted);
+
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({ message: `TypeError: ${fault.message}` }),
+    );
+    logged.mockRestore();
   });
 
   it("drops a company's answer arriving once the session moved to another, through the whole chain", () => {

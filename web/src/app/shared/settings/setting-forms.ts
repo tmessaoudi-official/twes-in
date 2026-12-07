@@ -177,7 +177,8 @@ function valueAt(row: SettingRow, level: SettingLevel): unknown {
 /**
  * Settings that take a whole row of the two-column grid: one declared alone among pairs, which would otherwise move
  * every field after it into the other column. The watermark's spread follows its strength and copies, a pair, and
- * leaves the logo's width and height side by side; whether a customer deactivated since its draft is still issued,
+ * leaves the logo's width and height side by side; whether a copy keeps the look it was issued in follows the two
+ * switches on names and savings, a pair, and leaves the credit limit beside the aged balance's first bound; whether a customer deactivated since its draft is still issued,
  * which main contact a merge of customers keeps, whether a credit note starts with its goods back in stock, which of
  * two price lists of one kind wins, whether an order prints for whoever may not read costs, how screens name a merged
  * vendor, when a draft offers to be abandoned, what deleting a category others are filed under does, whether admins
@@ -192,6 +193,7 @@ function valueAt(row: SettingRow, level: SettingLevel): unknown {
  */
 const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'document.watermark_spread',
+  'document.look_as_issued',
   'document.inactive_party_at_issue',
   'customer.merge_main_contact',
   'credit_note.returned_by_default',

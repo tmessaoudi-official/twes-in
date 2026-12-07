@@ -337,6 +337,24 @@ describe('RecordDeletes', () => {
     expect(api.merge).toHaveBeenCalledTimes(1);
   });
 
+  it('says the network, and opens nothing, when the merge dialog could not be fetched', async () => {
+    Object.assign(deletes, {
+      mergeDialog: () =>
+        Promise.reject(new TypeError('Failed to fetch dynamically imported module')),
+    });
+
+    expect(
+      await deletes.offerMerge('c1', {
+        subject: 'product_category',
+        candidates: [{ ...KEPT, moves: [] }],
+        settings: true,
+      }),
+    ).toBe(false);
+
+    expect(dialog.open).not.toHaveBeenCalled();
+    expect(failureToasts()).toEqual(['records.errors.network']);
+  });
+
   it('asks the API what a merge of aliases moves and leaves, offers it, and merges into the one kept', async () => {
     const preview = [
       { id: 'v1', label: 'F-001 Sotumag', moves: [], stays: [], carries: [] },

@@ -691,6 +691,18 @@ final class QuotesTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertMatchesRegularExpression('#<bdi>Taxe du devis \(\d+(,\d+)?\x{a0}%\)</bdi>#u', (string) end(static::getContainer()->get(FakePdfRenderer::class)->rendered));
 
+        // Its design changed since: it prints the one it was sent in, unless the company reprints in today's look.
+        $this->give(SettingLevel::Company, 'document.layout', 'compact');
+        $this->client->request('GET', $this->path($id).'/pdf');
+        self::assertResponseIsSuccessful();
+        self::assertStringNotContainsString('class="layout-compact"', (string) end(static::getContainer()->get(FakePdfRenderer::class)->rendered));
+        $this->give(SettingLevel::Company, 'document.look_as_issued', false);
+        $this->client->request('GET', $this->path($id).'/pdf');
+        self::assertResponseIsSuccessful();
+        $html = (string) end(static::getContainer()->get(FakePdfRenderer::class)->rendered);
+        self::assertStringContainsString('class="layout-compact"', $html);
+        self::assertStringContainsString('jusqu’au', $html, 'its content stays as sent');
+
         $this->sendJson('DELETE', $this->path($id).'/attachments/'.$attachment);
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT, 'a file attached by mistake comes off');
         $this->getJson($this->path($id));

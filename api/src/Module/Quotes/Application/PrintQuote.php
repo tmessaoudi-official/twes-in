@@ -17,6 +17,7 @@ use App\Module\Quotes\Domain\Model\Quote;
 use App\Module\Quotes\Domain\Model\QuoteLine;
 use App\Module\Quotes\Domain\Repository\QuoteRepository;
 use App\Module\Quotes\Domain\ValueObject\QuoteStatus;
+use App\Settings\Application\DocumentFormats;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
 use App\Shared\Application\PdfRenderer;
@@ -58,7 +59,7 @@ final readonly class PrintQuote
         $printing = $quote->getPrintSettings() ?? QuotePrinting::today($this->settings, $quote);
         $totals = $this->totals->of($quote);
         // No print of a sent quote is kept, so each is a reprint: it names things as it was sent unless the company keeps
-        // the names live.
+        // the names live, and takes the look it was sent in unless the company reprints in today's.
         $kept = $quote->getPrintedNames();
         $names = null !== $kept && true === $this->settings->value(new SettingContext($quote->getCompany()), 'document.names_as_issued')
             ? $kept
@@ -75,7 +76,7 @@ final readonly class PrintQuote
             $printing->signatureBlock,
             $printing->print->dateFormat,
             $printing->print->numberFormat,
-            $printing->print->design,
+            null === $quote->getPrintSettings() ? $printing->print->design : DocumentFormats::reprintDesign($this->settings, $quote->getCompany(), $printing->print->design),
             $printing->print->savingsPrinted($totals->savings()),
             QuantityTotals::ofUnits(array_map(static fn (QuoteLine $line): array => [$line->getUnit(), $line->getQuantity()], $quote->getLines()), $names),
             $printing->print->exemptionReference,
