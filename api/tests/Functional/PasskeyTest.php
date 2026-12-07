@@ -339,6 +339,32 @@ final class PasskeyTest extends ApiTestCase
         self::assertSame('mfa_last_factor', $this->stringAt($this->json(), 'error'));
     }
 
+    public function testWhatCannotBeRemovedIsSaidBeforeAnyProof(): void
+    {
+        $this->withPasskey('other@twes.local', new FakeAuthenticator());
+        [$theirs] = $this->listedIds();
+        $this->signOut();
+        $company = $this->createCompany('Secure');
+        $company->requireMfa(true, self::heldNow());
+        $this->createUser('someone@twes.local', self::PASSWORD, $company);
+        $this->login('someone@twes.local', self::PASSWORD);
+        $this->registerPasskey($only = new FakeAuthenticator());
+        [$mine] = $this->listedIds();
+
+        // A new sign-in carries no proof of its own: nobody proves who they are only to be told no.
+        $this->signOut();
+        $this->login('someone@twes.local', self::PASSWORD);
+        $this->postJson('/api/auth/mfa/passkey-login', ['credential' => $only->assert($this->requestOptions())]);
+        self::assertResponseIsSuccessful();
+
+        $this->sendJson('DELETE', '/api/auth/mfa/passkeys/'.$theirs);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        self::assertSame('passkey_not_found', $this->stringAt($this->json(), 'error'));
+        $this->sendJson('DELETE', '/api/auth/mfa/passkeys/'.$mine);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame('mfa_last_factor', $this->stringAt($this->json(), 'error'));
+    }
+
     // While a second factor is required the authenticator is replaced, never removed, a passkey beside it or not.
     public function testARequiredAuthenticatorStaysThoughAPasskeyStandsBesideIt(): void
     {

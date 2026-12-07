@@ -45,6 +45,7 @@ use App\Tenancy\Domain\Model\Role;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tenancy\Domain\ValueObject\CompanyProfile;
 use App\Tests\Support\FakePdfRenderer;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
@@ -1951,7 +1952,8 @@ final class InvoicesTest extends ApiTestCase
         self::assertSame([$allowed, $allowed], $given);
     }
 
-    public function testAPrintedSelectionAsksForAStepUpIsRecordedAndNeedsSomethingToPrint(): void
+    #[DataProvider('proofOrNone')]
+    public function testAPrintedSelectionAsksForAStepUpIsRecordedAndNeedsSomethingToPrint(bool $proved): void
     {
         $this->createUser('nobody@twes.local', 'password-1234', $this->company, [], 'nobody');
         $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue']);
@@ -1964,7 +1966,10 @@ final class InvoicesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertSame('step_up_required', $this->stringAt($this->json(), 'error'));
 
-        $this->stepUp('password-1234');
+        // What stops the print is said whether or not the proof was given: nobody proves who they are only to be told no.
+        if ($proved) {
+            $this->stepUp('password-1234');
+        }
         $many = implode('&', array_map(static fn (int $n): string => \sprintf('id[]=0192c3a4-0000-7000-8000-%012d', $n), range(1, 101)));
         // Each said as a violation with its reason, so the menu says what to change rather than to try again.
         $selection = ['propertyPath' => 'id', 'reason' => 'selection_count', 'params' => ['max' => CheckInvoicesInBulk::MOST]];
@@ -1982,6 +1987,9 @@ final class InvoicesTest extends ApiTestCase
         }
         self::assertSame(0, $this->printedSelections(), 'nothing handed out, nothing recorded');
 
+        if (!$proved) {
+            $this->stepUp('password-1234');
+        }
         $this->client->request('GET', $pdf.'?id[]='.$issued);
         self::assertResponseIsSuccessful();
         self::assertSame(1, $this->printedSelections());

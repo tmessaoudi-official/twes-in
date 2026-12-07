@@ -35,13 +35,13 @@ final readonly class CreateCompanyProcessor implements ProcessorInterface
 
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): CompanyResource
     {
-        $this->proof->demand($this->guard->account()->getId());
+        $request = new NewCompany($data->name, $data->countryCode, $data->currency, $data->locale, $data->timezone);
 
         try {
-            $company = $this->createCompany->handle(
-                new NewCompany($data->name, $data->countryCode, $data->currency, $data->locale, $data->timezone),
-                $this->guard->account()->getId(),
-            );
+            // What the company refuses is said first: nobody proves who they are only to be told no.
+            $this->createCompany->assertMayCreate($request);
+            $this->proof->demand($this->guard->account()->getId());
+            $company = $this->createCompany->handle($request, $this->guard->account()->getId());
         } catch (CompanyNameTaken $taken) {
             throw new ConflictHttpException($taken->getMessage(), $taken);
         } catch (NoFiscalPreset $unsupported) {

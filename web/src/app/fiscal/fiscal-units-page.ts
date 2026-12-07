@@ -186,7 +186,10 @@ export class FiscalUnitsPage implements OnInit {
       this.feedback.success('fiscal.units.saved');
     } else if (this.error() === 'record_changed') {
       this.fiscal.clearError();
-      await this.sync.savedElsewhere();
+      if ((await this.sync.savedElsewhere()) === 'mine') {
+        this.editing.set(null);
+        this.feedback.success('fiscal.units.saved');
+      }
     } else {
       // Each field the API refused said on that field; the line above the form says what none of them took.
       const refused = this.fiscal.refusals();

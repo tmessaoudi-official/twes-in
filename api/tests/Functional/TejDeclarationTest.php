@@ -15,6 +15,7 @@ use App\Module\Vendors\Domain\ValueObject\VendorProfile;
 use App\Shared\Domain\Model\PostalAddress;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\ValueObject\CompanyProfile;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -73,9 +74,10 @@ final class TejDeclarationTest extends ApiTestCase
         }
     }
 
-    public function testWhatThePlatformWouldRefuseIsAnsweredWithAReasonAndThePaymentsThatLackIt(): void
+    #[DataProvider('proofOrNone')]
+    public function testWhatThePlatformWouldRefuseIsAnsweredWithAReasonAndThePaymentsThatLackIt(bool $proved): void
     {
-        $this->signedIn(['expense.read', 'expense.write']);
+        $this->signedIn(['expense.read', 'expense.write'], $proved);
 
         $this->getJson($this->declarationPath());
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -94,6 +96,12 @@ final class TejDeclarationTest extends ApiTestCase
 
         $this->postJson($this->expensePath($uncoded).'/withholding-operation', ['withholdingOperationCode' => 'RS7_000002']);
         self::assertResponseIsSuccessful();
+        if (!$proved) {
+            // Nothing stops it any more: only the file waits for the proof.
+            $this->getJson($this->declarationPath());
+            self::assertSame('step_up_required', $this->stringAt($this->json(), 'error'));
+            $this->stepUp('password-1234');
+        }
         $this->client->request('GET', $this->declarationPath());
         self::assertResponseIsSuccessful('once said, the month is declared');
         self::assertSame(2, substr_count((string) $this->client->getResponse()->getContent(), '<Certificat>'), $coded);

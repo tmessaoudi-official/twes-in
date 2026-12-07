@@ -49,6 +49,8 @@ final readonly class ReviseVendorProcessor implements ProcessorInterface
             $input = $data->input($company);
             $held = $this->vendors->ofIdInCompany($vendorId, $company->getId());
             if (null !== $held && $input->profile->changesBankDetailsOf($held->getProfile())) {
+                // What the vendor refuses is said first: nobody proves who they are only to be told no.
+                $this->manage->assertMayRevise($company, $vendorId, $input, $data->version);
                 $this->proof->demand($this->guard->account()->getId());
             }
             $vendor = $this->manage->revise($company, $vendorId, $input, $this->guard->account()->getId(), $data->version);

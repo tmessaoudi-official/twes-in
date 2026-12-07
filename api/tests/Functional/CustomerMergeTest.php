@@ -29,6 +29,7 @@ use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Shared\Domain\Model\PostalAddress;
 use App\Shared\Infrastructure\ApiPlatform\Output\RecordChangedProblem;
 use App\Tenancy\Domain\Model\Company;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -243,12 +244,16 @@ final class CustomerMergeTest extends ApiTestCase
     }
 
     /** Once the customer kept was invoiced since, the merge is part of what happened: it is no longer undone. */
-    public function testTheMergeIsNotUndoneOnceTheCustomerKeptWasInvoicedSince(): void
+    #[DataProvider('proofOrNone')]
+    public function testTheMergeIsNotUndoneOnceTheCustomerKeptWasInvoicedSince(bool $proved): void
     {
         $this->signedIn();
         [$kept, $merged] = [$this->customerId('C-001'), $this->customerId('C-002')];
         $merge = $this->stringAt($this->merged($kept, [$merged]), 'id');
         $this->anInvoice($kept, issued: true);
+        if (!$proved) {
+            $this->withoutProof(self::PASSWORD);
+        }
 
         $this->postJson($this->path("record-removals/$merge/restore"), null);
 

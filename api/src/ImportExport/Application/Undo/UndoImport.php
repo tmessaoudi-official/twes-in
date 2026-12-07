@@ -18,6 +18,7 @@ use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Application\StepUp\StepUpRequired;
 use App\ImportExport\Application\ImportSettings;
 use App\ImportExport\Application\RunImport;
+use App\ImportExport\Domain\Model\ImportRun;
 use App\ImportExport\Domain\Repository\ImportRunRepository;
 use App\Records\Application\RecordCatalogue;
 use App\Records\Application\RemoveRecords;
@@ -71,19 +72,17 @@ final readonly class UndoImport implements DeclaresAuditActions
      */
     public function handle(Company $company, Uuid $runId, ?Uuid $actorUserId): ImportUndone
     {
+        // Refused before a proof is asked: one given for an import that cannot be taken back would be asked for nothing.
+        // Stock others stand on is known only by taking it back, so that refusal comes after the proof.
+        $this->refuseWhatCannotGo($this->runs->ofId($company->getId(), $runId));
         if (null === $actorUserId || !$this->stepUp->isRecent($actorUserId)) {
             throw new StepUpRequired('Undoing an import takes a proof given again in the last few minutes.');
         }
 
         return $this->transactions->run(function () use ($company, $runId, $actorUserId): ImportUndone {
-            $run = $this->runs->lockedOfId($company->getId(), $runId) ?? throw new UnknownImportRun('The company has no such import.');
+            // Again under the lock: another tab may have taken it back while the proof was given.
+            $run = $this->refuseWhatCannotGo($this->runs->lockedOfId($company->getId(), $runId));
             $now = $this->clock->now();
-            if (null !== $run->getUndoneAt()) {
-                throw new ImportNotUndoable(ImportNotUndoable::UNDONE, 'This import was taken back already.');
-            }
-            if (!$run->isUndoableAt($now, new \DateInterval($this->undoableFor))) {
-                throw new ImportNotUndoable(ImportNotUndoable::FINAL, 'This import can no longer be taken back: its day is over.');
-            }
 
             $created = $this->runs->createdBy($company->getId(), $runId);
             $subjects = $this->records->subjects();
@@ -136,6 +135,21 @@ final readonly class UndoImport implements DeclaresAuditActions
 
             return new ImportUndone($removal?->getId(), $removed, $kept, $rowsKept, $stock['takenBack'], $stock['kept'], $run->getUpdated());
         });
+    }
+
+    private function refuseWhatCannotGo(?ImportRun $run): ImportRun
+    {
+        if (null === $run) {
+            throw new UnknownImportRun('The company has no such import.');
+        }
+        if (null !== $run->getUndoneAt()) {
+            throw new ImportNotUndoable(ImportNotUndoable::UNDONE, 'This import was taken back already.');
+        }
+        if (!$run->isUndoableAt($this->clock->now(), new \DateInterval($this->undoableFor))) {
+            throw new ImportNotUndoable(ImportNotUndoable::FINAL, 'This import can no longer be taken back: its day is over.');
+        }
+
+        return $run;
     }
 
     public function auditActions(): array

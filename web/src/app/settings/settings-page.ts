@@ -223,7 +223,10 @@ export class SettingsPage implements OnInit {
       this.feedback.success('settings.saved');
     } else if (this.settings.error() === 'record_changed') {
       this.settings.clearError();
-      await this.sync.savedElsewhere();
+      if ((await this.sync.savedElsewhere()) === 'mine') {
+        this.revision.update((revision) => revision + 1);
+        this.feedback.success('settings.saved');
+      }
     } else {
       // Each refused setting under its own field; what no field here shows is named in the page's line.
       const refused = this.settings.refusals();

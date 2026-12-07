@@ -37,18 +37,15 @@ final readonly class ReviseRoleProcessor implements ProcessorInterface
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): RoleResource
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), CompanyProfileResource::WRITE_PERMISSION);
-        $this->proof->demand($this->guard->account()->getId());
+        $roleId = CompanyPath::identifier($uriVariables, 'roleId');
+        $actorMay = fn (string $permission): bool => $this->guard->holds($company, $permission);
 
         try {
-            return RoleResource::of($this->roles->revise(
-                $company,
-                CompanyPath::identifier($uriVariables, 'roleId'),
-                $data->name,
-                $data->permissions,
-                $this->guard->account()->getId(),
-                fn (string $permission): bool => $this->guard->holds($company, $permission),
-                $data->version,
-            ));
+            // What the role refuses is said first: nobody proves who they are only to be told no.
+            $this->roles->assertMayRevise($company, $roleId, $data->name, $data->permissions, $actorMay, $data->version);
+            $this->proof->demand($this->guard->account()->getId());
+
+            return RoleResource::of($this->roles->revise($company, $roleId, $data->name, $data->permissions, $this->guard->account()->getId(), $actorMay, $data->version));
         } catch (RoleNotFound $missing) {
             throw new NotFoundHttpException($missing->getMessage(), $missing);
         } catch (RoleNameTaken $taken) {

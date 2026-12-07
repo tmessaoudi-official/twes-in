@@ -588,7 +588,7 @@ export class ExpensePage {
     }
     if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      await this.sync.savedElsewhere();
+      if ((await this.sync.savedElsewhere()) === 'mine') this.feedback.success('expenses.saved');
     } else {
       this.showRefused();
     }

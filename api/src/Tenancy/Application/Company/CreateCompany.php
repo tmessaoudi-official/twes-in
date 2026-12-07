@@ -56,16 +56,7 @@ final readonly class CreateCompany implements DeclaresAuditActions
     public function handle(NewCompany $request, ?Uuid $actorUserId): Company
     {
         return $this->transactions->run(function () use ($request, $actorUserId): Company {
-            if (null !== $this->companies->ofName($request->name)) {
-                throw new CompanyNameTaken(\sprintf('A company named "%s" already exists.', $request->name));
-            }
-
-            // A company's fiscal preset is its country's: read before the company exists, as its currency, language and zone may
-            // come from it.
-            $preset = strtoupper($request->countryCode);
-            if (!$this->presets->has($preset)) {
-                throw new NoFiscalPreset(\sprintf('There is no fiscal preset for %s yet, so a company there could not invoice.', $preset));
-            }
+            $preset = $this->creatable($request);
             $company = Company::pending(
                 $request->name,
                 $request->countryCode,
@@ -92,6 +83,40 @@ final readonly class CreateCompany implements DeclaresAuditActions
 
             return $company;
         });
+    }
+
+    /**
+     * What `handle` refuses, read before the person is asked to prove who they are (nobody proves it only to be told
+     * no); `handle` decides it again in its transaction.
+     *
+     * @throws CompanyNameTaken
+     * @throws NoFiscalPreset
+     */
+    public function assertMayCreate(NewCompany $request): void
+    {
+        $this->creatable($request);
+    }
+
+    /**
+     * @return string the fiscal preset, the company's country
+     *
+     * @throws CompanyNameTaken
+     * @throws NoFiscalPreset
+     */
+    private function creatable(NewCompany $request): string
+    {
+        if (null !== $this->companies->ofName($request->name)) {
+            throw new CompanyNameTaken(\sprintf('A company named "%s" already exists.', $request->name));
+        }
+
+        // A company's fiscal preset is its country's: read before the company exists, as its currency, language and zone may
+        // come from it.
+        $preset = strtoupper($request->countryCode);
+        if (!$this->presets->has($preset)) {
+            throw new NoFiscalPreset(\sprintf('There is no fiscal preset for %s yet, so a company there could not invoice.', $preset));
+        }
+
+        return $preset;
     }
 
     public function auditActions(): array

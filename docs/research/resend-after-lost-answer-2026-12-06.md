@@ -55,7 +55,9 @@ session they ended), and leaving the customer screen asks the proof again.
 - three readers already say the record is gone (`n'existe plus`, `déjà déconnecté`), and four deletes answer 204.
 
 A PUT sent again carries the version it read, so its second answer is 409 `record_changed` (the text catalogue's
-`text-catalogue-api.ts:55` included), which every editor already says and merges: not a member.
+`text-catalogue-api.ts:55` included), which every editor said and merged as another person's change over the person's
+own save: a member, S1.8k8. An editor kept by `LiveRecord` now reads the record again and takes it as its own save when
+what is saved is exactly what it showed; the readers outside it are S1.8k10.
 
 RFC 9110 § 9.2.2 lets a repeated DELETE answer 404: idempotence is about the server's state, not the status. So the
 API's 404 is correct; what is wrong is the screen's word for it. Executed: `api/tests/Functional/InvoicesTest.php:819`

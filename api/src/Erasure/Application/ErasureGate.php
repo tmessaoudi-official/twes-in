@@ -41,6 +41,12 @@ final readonly class ErasureGate
     public function provedOwner(Company $company, Uuid $userId): void
     {
         $this->owner($company, $userId);
+        $this->proved($userId);
+    }
+
+    /** @throws StepUpRequired */
+    public function proved(Uuid $userId): void
+    {
         if (!$this->stepUp->isRecent($userId)) {
             throw new StepUpRequired();
         }

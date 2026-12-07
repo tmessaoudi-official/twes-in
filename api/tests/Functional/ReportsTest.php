@@ -120,7 +120,8 @@ final class ReportsTest extends ApiTestCase
         }
     }
 
-    public function testAPeriodARefusedReportCannotReadIsRefusedOnItsDayWithItsReason(): void
+    #[DataProvider('proofOrNone')]
+    public function testAPeriodARefusedReportCannotReadIsRefusedOnItsDayWithItsReason(bool $proved): void
     {
         $base = $this->path().'/reports/expenses-by-category';
 
@@ -137,7 +138,10 @@ final class ReportsTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame([['propertyPath' => 'establishment', 'reason' => 'not_by_establishment', 'params' => []]], $this->refusals(), 'an expense belongs to no establishment: the report reads the whole company');
 
-        $this->stepUp('password-1234');
+        // Said whether or not the proof was given: nobody proves who they are only to be told no.
+        if ($proved) {
+            $this->stepUp('password-1234');
+        }
         $this->client->request('GET', $base.'/export.csv?from=2026-09-30&to=2026-09-01');
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame([['propertyPath' => 'to', 'reason' => 'on_or_after', 'params' => ['day' => '2026-09-30']]], $this->refusals(), 'the file is refused as the report is, in words the export menu says');

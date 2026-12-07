@@ -292,7 +292,10 @@ export class StockLocationsPage implements OnInit {
       this.feedback.success('inventory.locations.saved');
     } else if (this.error() === 'record_changed') {
       this.facade.clearError();
-      await this.sync.savedElsewhere();
+      if ((await this.sync.savedElsewhere()) === 'mine') {
+        this.editing.set(null);
+        this.feedback.success('inventory.locations.saved');
+      }
     } else {
       // Each field the API refused said on that field; the line above the form says what none of them took.
       const refused = this.facade.refusals();

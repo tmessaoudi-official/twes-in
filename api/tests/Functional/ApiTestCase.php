@@ -755,6 +755,26 @@ abstract class ApiTestCase extends WebTestCase
         static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($company), $key, SettingLevel::Company, $value, null);
     }
 
+    /**
+     * A refusal readable before a step-up is said whether or not the person proved who they are: nobody proves it only
+     * to be told no, and a proof given already changes nothing. A case refused this way runs on both.
+     *
+     * @return iterable<string, array{bool}>
+     */
+    public static function proofOrNone(): iterable
+    {
+        yield 'before any proof' => [false];
+        yield 'after a proof' => [true];
+    }
+
+    /** The account signed in again, as from another browser: a new sign-in carries no proof of who is at the screen. */
+    protected function withoutProof(string $password): void
+    {
+        $email = $this->signedIn ?? throw new \LogicException('Nobody is signed in.');
+        $this->client->getCookieJar()->clear();
+        $this->login($email, $password);
+    }
+
     protected function stepUp(string $password): void
     {
         // An enrolled account gives its code beside the password wherever a second factor is required of it, as an

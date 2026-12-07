@@ -784,7 +784,10 @@ export class QuotePage {
     }
     if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      await this.sync.savedElsewhere();
+      if ((await this.sync.savedElsewhere()) === 'mine') {
+        this.revisedHere();
+        this.feedback.success('quotes.saved');
+      }
       return;
     }
     this.showRefused(this.facade.refusals());

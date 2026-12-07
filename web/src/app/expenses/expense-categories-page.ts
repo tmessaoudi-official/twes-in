@@ -222,7 +222,10 @@ export class ExpenseCategoriesPage implements OnInit {
       this.feedback.success('expenses.categories.saved');
     } else if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      await this.sync.savedElsewhere();
+      if ((await this.sync.savedElsewhere()) === 'mine') {
+        this.editing.set(null);
+        this.feedback.success('expenses.categories.saved');
+      }
     }
   }
 

@@ -52,6 +52,44 @@ final readonly class ReviseCompanyProfile implements DeclaresAuditActions
     /** @throws InvalidCompanyProfile|RecordChanged */
     public function handle(Company $company, CompanyProfile $profile, ?Uuid $actorUserId, ?int $version = null): Company
     {
+        $profile = $this->checked($company, $profile);
+
+        return $this->transactions->run(function () use ($company, $profile, $actorUserId, $version): Company {
+            $company = $this->companies->lockedOfId($company->getId()) ?? throw new CompanyNotFound('No such company.');
+            if (null !== $version) {
+                $this->versions->expect($company, $version);
+            }
+            $changed = $profile->differencesFrom($company->getProfile());
+            if ($company->reviseProfile($profile, $this->clock->now())) {
+                $this->companies->save($company);
+                $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::REVISED, $actorUserId, ['fields' => $changed], $company->getId()));
+            }
+
+            return $company;
+        });
+    }
+
+    /**
+     * What `handle` refuses, read before the person is asked to prove who they are for the bank details (nobody proves
+     * it only to be told no); `handle` decides it again, the version under the company's lock.
+     *
+     * @throws InvalidCompanyProfile|RecordChanged
+     */
+    public function assertMayRevise(Company $company, CompanyProfile $profile, ?int $version = null): void
+    {
+        $this->checked($company, $profile);
+        if (null !== $version) {
+            $this->versions->expect($company, $version);
+        }
+    }
+
+    /**
+     * The profile as it is kept, its identifiers and phone normalised.
+     *
+     * @throws InvalidCompanyProfile
+     */
+    private function checked(Company $company, CompanyProfile $profile): CompanyProfile
+    {
         $preset = $this->presets->get($company->getFiscalPreset());
         $profile = $profile->withIdentifiers(IdentifierRules::normalised($preset, $profile->identifiers, IdentifierRules::COMPANY));
 
@@ -85,19 +123,7 @@ final readonly class ReviseCompanyProfile implements DeclaresAuditActions
             throw new InvalidCompanyProfile('email', $email->message, $email->reason, $email->params);
         }
 
-        return $this->transactions->run(function () use ($company, $profile, $actorUserId, $version): Company {
-            $company = $this->companies->lockedOfId($company->getId()) ?? throw new CompanyNotFound('No such company.');
-            if (null !== $version) {
-                $this->versions->expect($company, $version);
-            }
-            $changed = $profile->differencesFrom($company->getProfile());
-            if ($company->reviseProfile($profile, $this->clock->now())) {
-                $this->companies->save($company);
-                $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::REVISED, $actorUserId, ['fields' => $changed], $company->getId()));
-            }
-
-            return $company;
-        });
+        return $profile;
     }
 
     public function auditActions(): array

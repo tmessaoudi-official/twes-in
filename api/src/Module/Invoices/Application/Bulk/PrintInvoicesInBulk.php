@@ -32,6 +32,24 @@ final readonly class PrintInvoicesInBulk
     }
 
     /**
+     * Refuses a selection the check includes nothing of, read only: what stops a print is said before a proof is asked.
+     *
+     * @param list<Uuid> $ids
+     *
+     * @throws NothingToPrint
+     */
+    public function refuseNothingToPrint(Company $company, array $ids, bool $drafts, bool $cancelled): void
+    {
+        foreach ($this->check->check($company, BulkAction::Pdf, $ids, $drafts, $cancelled) as $row) {
+            if ($row->included()) {
+                return;
+            }
+        }
+
+        throw new NothingToPrint();
+    }
+
+    /**
      * Each invoice's own PDF, in the order chosen.
      *
      * @param list<Uuid> $ids

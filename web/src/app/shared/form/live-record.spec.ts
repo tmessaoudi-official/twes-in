@@ -208,16 +208,19 @@ describe('liveRecord', () => {
       expect(page.feedback.said).toEqual([]);
     });
 
-    it('while typing, reads the record again for what the page shows and leaves the form as typed, with no banner', async () => {
+    it('while typing, keeps what is typed, takes what the person’s own delete moved and stands on its version, with no banner', async () => {
       const page = setUp();
       page.form()?.controls['phone'].setValue('0613');
+      version.set(2);
       page.nowSaved({ ...saved, name: 'Dupont' });
 
       await readEverythingAgain();
 
       expect(reloads).toBe(1);
       expect(page.form()?.controls['phone'].value).toBe('0613');
-      expect(page.form()?.controls['name'].value).toBe('Durand');
+      expect(page.form()?.controls['name'].value).toBe('Dupont');
+      // The next save sends the version the delete moved to, never refused as another person's change.
+      expect(page.sync.version()).toBe(2);
       expect(page.sync.changedBy()).toBeNull();
       expect(page.feedback.said).toEqual([]);
     });
@@ -264,7 +267,7 @@ describe('liveRecord', () => {
       version.set(2);
       page.nowSaved({ ...saved, phone: '0698' });
 
-      await page.sync.savedElsewhere();
+      expect(await page.sync.savedElsewhere()).toBe('theirs');
 
       expect(reloads).toBe(1);
       expect(page.form()?.controls['name'].value).toBe('Durand & fils');
@@ -273,6 +276,106 @@ describe('liveRecord', () => {
       expect(page.feedback.said).toEqual([
         { kind: 'failure', key: 'live.saved_since', params: undefined },
       ]);
+    });
+
+    it('takes a version saved since that holds exactly what is typed here as this tab saving it, its answer lost, and says nothing itself', async () => {
+      const page = setUp();
+      page.form()?.controls['name'].setValue('Durand & fils');
+      version.set(2);
+      page.nowSaved({ ...saved, name: 'Durand & fils' });
+
+      expect(await page.sync.savedElsewhere()).toBe('mine');
+
+      expect(reloads).toBe(1);
+      expect(page.form()?.pristine).toBe(true);
+      expect(page.sync.version()).toBe(2);
+      expect(page.sync.typedIn(page.form() as DescriptorFormGroup)).toBe(false);
+      expect(page.feedback.said).toEqual([]);
+    });
+
+    it('reads a decimal as the API keeps it: 1350 typed is 1350.000 saved, and the form then shows what was kept', async () => {
+      const page = setUp({ name: 'Durand', price: '1300.000' });
+      page.form()?.controls['price'].setValue('1350');
+      version.set(2);
+      page.nowSaved({ name: 'Durand', price: '1350.000' });
+
+      expect(await page.sync.savedElsewhere()).toBe('mine');
+
+      expect(page.form()?.controls['price'].value).toBe('1350.000');
+      expect(page.feedback.said).toEqual([]);
+    });
+
+    it('is not this tab’s save when another field changed beside what is typed, nor when nothing was typed', async () => {
+      const typed = setUp();
+      typed.form()?.controls['name'].setValue('Durand & fils');
+      version.set(2);
+      typed.nowSaved({ name: 'Durand & fils', phone: '0698' });
+      expect(await typed.sync.savedElsewhere()).toBe('theirs');
+
+      TestBed.resetTestingModule();
+      const quiet = setUp();
+      version.set(2);
+      quiet.nowSaved({ ...saved });
+      expect(await quiet.sync.savedElsewhere()).toBe('theirs');
+    });
+
+    it('is not this tab’s save while a part shows what is not saved', async () => {
+      let shown = 'line A';
+      let kept = 'line A';
+      const page = setUp(saved, [
+        { field: 'lines', saved: () => kept, shown: () => shown, take: () => (shown = kept) },
+      ]);
+      page.form()?.controls['name'].setValue('Durand & fils');
+      shown = 'line B';
+      version.set(2);
+      page.nowSaved({ ...saved, name: 'Durand & fils' });
+
+      expect(await page.sync.savedElsewhere()).toBe('theirs');
+
+      TestBed.resetTestingModule();
+      shown = 'line A';
+      kept = 'line A';
+      const both = setUp(saved, [
+        { field: 'lines', saved: () => kept, shown: () => shown, take: () => (shown = kept) },
+      ]);
+      both.form()?.controls['name'].setValue('Durand & fils');
+      shown = 'line B';
+      kept = 'line B';
+      version.set(2);
+      both.nowSaved({ ...saved, name: 'Durand & fils' });
+
+      expect(await both.sync.savedElsewhere()).toBe('mine');
+    });
+
+    it('reads a part’s lines as the API keeps them: a price typed 2.50 is 2.5000 saved, a quantity 3 is 3.000', async () => {
+      const line = (price: string, quantity: string): string =>
+        JSON.stringify([{ description: 'Café ', price, quantity, discount: null }]);
+      let shown = line('2.0000', '1.000');
+      let kept = shown;
+      const page = setUp(saved, [
+        { field: 'lines', saved: () => kept, shown: () => shown, take: () => (shown = kept) },
+      ]);
+      shown = line('2.50', '3');
+      kept = JSON.stringify([
+        { description: 'Café', price: '2.5000', quantity: '3.000', discount: null },
+      ]);
+      version.set(2);
+      page.nowSaved(saved);
+
+      expect(await page.sync.savedElsewhere()).toBe('mine');
+
+      TestBed.resetTestingModule();
+      shown = line('2.0000', '1.000');
+      kept = shown;
+      const other = setUp(saved, [
+        { field: 'lines', saved: () => kept, shown: () => shown, take: () => (shown = kept) },
+      ]);
+      shown = line('2.50', '3');
+      kept = line('2.5001', '3.000');
+      version.set(2);
+      other.nowSaved(saved);
+
+      expect(await other.sync.savedElsewhere()).toBe('theirs');
     });
 
     it('after a step refused for the state the record has moved to, reads it again and says the refusal, never a save since', async () => {

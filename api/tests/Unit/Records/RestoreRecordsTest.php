@@ -21,8 +21,10 @@ use App\Identity\Application\TotpCodes;
 use App\Identity\Domain\Repository\PasskeyRepository;
 use App\Identity\Domain\Repository\RecoveryCodeRepository;
 use App\Identity\Domain\Repository\UserRepository;
+use App\Records\Application\DeclaresRecordReferences;
 use App\Records\Application\RecordCatalogue;
 use App\Records\Application\RecordStore;
+use App\Records\Application\RecordSubject;
 use App\Records\Application\RestoreRecords;
 use App\Records\Domain\Model\RecordRemoval;
 use App\Records\Domain\Repository\RecordRemovalRepository;
@@ -121,7 +123,18 @@ final class RestoreRecordsTest extends TestCase
             new FakeTransactions(),
             $this->clock,
             $this->stepUp(),
-            new RecordCatalogue([]),
+            // The subject every removal here names: a merge's undo reads it before the proof.
+            new RecordCatalogue([new readonly class implements DeclaresRecordReferences {
+                public function subjects(): array
+                {
+                    return [new RecordSubject('customer', 'customer.write', null, ['name'])];
+                }
+
+                public function references(): array
+                {
+                    return [];
+                }
+            }]),
             $this->createStub(LiveChanges::class),
             $this->createStub(Effects::class),
             onRestore: $onRestore,

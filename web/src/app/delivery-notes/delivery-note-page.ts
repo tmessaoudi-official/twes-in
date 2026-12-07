@@ -1048,7 +1048,10 @@ export class DeliveryNotePage {
     }
     if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      await this.sync.savedElsewhere();
+      if ((await this.sync.savedElsewhere()) === 'mine') {
+        this.revisedHere();
+        this.feedback.success('delivery_notes.saved');
+      }
       return;
     }
     this.showRefused(this.facade.refusals());

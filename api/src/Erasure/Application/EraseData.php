@@ -58,10 +58,17 @@ final readonly class EraseData implements DeclaresAuditActions
      */
     public function handle(Company $company, Uuid $actorUserId, mixed $parts): DataErasure
     {
-        $this->gate->provedOwner($company, $actorUserId);
+        $this->gate->owner($company, $actorUserId);
         $chosen = $this->catalogue->chosen($parts);
         // An erasure whose end came while the worker had not yet passed is ended first, so it no longer stands in the way.
         $this->ends->handle($company->getId());
+        // Refused before a proof is asked, as one given for an erasure that cannot happen would be asked for nothing;
+        // decided again under the lock below.
+        $pending = $this->erasures->pendingOf($company->getId());
+        if (null !== $pending) {
+            throw new ErasurePending($pending->getId());
+        }
+        $this->gate->proved($actorUserId);
 
         return $this->transactions->run(function () use ($company, $actorUserId, $chosen): DataErasure {
             $pending = $this->erasures->lockedPendingOf($company->getId());

@@ -41,6 +41,8 @@ final readonly class CreateVendorProcessor implements ProcessorInterface
         try {
             $input = $data->input($company);
             if ($input->profile->changesBankDetailsOf(null)) {
+                // What the vendor refuses is said first: nobody proves who they are only to be told no.
+                $this->manage->assertMayCreate($company, $input);
                 $this->proof->demand($this->guard->account()->getId());
             }
             $vendor = $this->manage->create($company, $input, $this->guard->account()->getId());

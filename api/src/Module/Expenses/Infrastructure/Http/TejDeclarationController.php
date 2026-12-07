@@ -59,11 +59,9 @@ final readonly class TejDeclarationController implements BulkFile, DeclaresAudit
             // The company guard has already refused anyone not signed in, so this is a contradiction, not a user error.
             throw new \LogicException('A withholding declaration is served behind the firewall.');
         }
-        // Asked after the company, so a stranger still meets the same 404 as for any company of others.
-        if (!$this->stepUp->isRecent($account->getId())) {
-            return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
-        }
-
+        // What stops the declaration is said before a proof is asked: nobody proves who they are only to be told no, and
+        // what it names, the company's profile and the month's expenses, an expenses reader reads already. The proof
+        // guards the file alone. Asked after the company, so a stranger still meets the same 404 as for any company of others.
         try {
             $declaration = $this->declare->declare($company, (int) $year, (int) $month);
         } catch (TejDeclarationRefused $refused) {
@@ -72,6 +70,9 @@ final readonly class TejDeclarationController implements BulkFile, DeclaresAudit
                 ['code' => $refused->reason, 'params' => (object) $refused->params, 'message' => $refused->getMessage(), 'expenses' => $refused->expenses],
                 Response::HTTP_UNPROCESSABLE_ENTITY,
             );
+        }
+        if (!$this->stepUp->isRecent($account->getId())) {
+            return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
         }
 
         $file = $this->xml->write($declaration);

@@ -86,12 +86,7 @@ final readonly class ManageVendors implements DeclaresAuditActions
         $input = $this->withNumbersAsStored($company, $input);
 
         return $this->transactions->run(function () use ($company, $input, $actorUserId): Vendor {
-            if (null !== $this->vendors->ofNumberInCompany(TypedText::trimmed($input->number), $company->getId())) {
-                throw new VendorNumberTaken();
-            }
-            $input = $this->withPhoneAsKept($company, $input, null);
-            $input = $this->withNumbersMarked($company, $input, null);
-            $this->check($company, $input, null);
+            $input = $this->creatable($company, $input);
             $vendor = Vendor::create($company, $input->number, $input->profile, $this->clock->now());
             if (!$input->isActive) {
                 $vendor->revise($input->number, $input->profile, false, $this->clock->now());
@@ -118,20 +113,7 @@ final readonly class ManageVendors implements DeclaresAuditActions
         $input = $this->withNumbersAsStored($company, $input);
 
         return $this->transactions->run(function () use ($company, $id, $input, $actorUserId, $version): Vendor {
-            $vendor = $this->get($company, $id);
-            if (null !== $version) {
-                $this->versions->expect($vendor, $version);
-            }
-            if ($vendor->isMergedAway()) {
-                throw new VendorMergedAway(\sprintf('The vendor %s was merged into %s: it is no longer revised.', $vendor->getNumber(), $vendor->standingFor()->getNumber()));
-            }
-            $holder = $this->vendors->ofNumberInCompany(TypedText::trimmed($input->number), $company->getId());
-            if (null !== $holder && !$holder->getId()->equals($vendor->getId())) {
-                throw new VendorNumberTaken();
-            }
-            $input = $this->withPhoneAsKept($company, $input, $vendor);
-            $input = $this->withNumbersMarked($company, $input, $vendor);
-            $this->check($company, $input, $vendor);
+            [$vendor, $input] = $this->revisable($company, $id, $input, $version);
 
             // After the name, whose rename settles a doubt about it.
             $changed = [...$vendor->revise($input->number, $input->profile, $input->isActive, $this->clock->now()), ...$this->writeCheck($vendor, $input)];
@@ -142,6 +124,79 @@ final readonly class ManageVendors implements DeclaresAuditActions
 
             return $vendor;
         });
+    }
+
+    /**
+     * What `create` refuses, read before the person is asked to prove who they are for the bank details (nobody proves
+     * it only to be told no); `create` decides it again in its transaction.
+     *
+     * @throws VendorNumberTaken
+     * @throws InvalidVendor
+     */
+    public function assertMayCreate(Company $company, VendorInput $input): void
+    {
+        $this->creatable($company, $this->withNumbersAsStored($company, $input));
+    }
+
+    /**
+     * What `revise` refuses, read before the proof; decided again in its transaction.
+     *
+     * @throws VendorNotFound
+     * @throws VendorNumberTaken
+     * @throws VendorMergedAway
+     * @throws InvalidVendor
+     * @throws RecordChanged
+     */
+    public function assertMayRevise(Company $company, Uuid $id, VendorInput $input, ?int $version = null): void
+    {
+        $this->revisable($company, $id, $this->withNumbersAsStored($company, $input), $version);
+    }
+
+    /**
+     * @return VendorInput what is written, its phone and numbers as kept
+     *
+     * @throws VendorNumberTaken
+     * @throws InvalidVendor
+     */
+    private function creatable(Company $company, VendorInput $input): VendorInput
+    {
+        if (null !== $this->vendors->ofNumberInCompany(TypedText::trimmed($input->number), $company->getId())) {
+            throw new VendorNumberTaken();
+        }
+        $input = $this->withPhoneAsKept($company, $input, null);
+        $input = $this->withNumbersMarked($company, $input, null);
+        $this->check($company, $input, null);
+
+        return $input;
+    }
+
+    /**
+     * @return array{Vendor, VendorInput} the vendor and what is written, its phone and numbers as kept
+     *
+     * @throws VendorNotFound
+     * @throws VendorNumberTaken
+     * @throws VendorMergedAway
+     * @throws InvalidVendor
+     * @throws RecordChanged
+     */
+    private function revisable(Company $company, Uuid $id, VendorInput $input, ?int $version): array
+    {
+        $vendor = $this->get($company, $id);
+        if (null !== $version) {
+            $this->versions->expect($vendor, $version);
+        }
+        if ($vendor->isMergedAway()) {
+            throw new VendorMergedAway(\sprintf('The vendor %s was merged into %s: it is no longer revised.', $vendor->getNumber(), $vendor->standingFor()->getNumber()));
+        }
+        $holder = $this->vendors->ofNumberInCompany(TypedText::trimmed($input->number), $company->getId());
+        if (null !== $holder && !$holder->getId()->equals($vendor->getId())) {
+            throw new VendorNumberTaken();
+        }
+        $input = $this->withPhoneAsKept($company, $input, $vendor);
+        $input = $this->withNumbersMarked($company, $input, $vendor);
+        $this->check($company, $input, $vendor);
+
+        return [$vendor, $input];
     }
 
     /**

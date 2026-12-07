@@ -12,6 +12,7 @@ namespace App\Tests\Functional;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\Model\UserSession;
 use App\Identity\Domain\ValueObject\Email;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -38,11 +39,14 @@ final class AuthenticatorReplacementTest extends ApiTestCase
         self::assertSame('step_up_required', $this->stringAt($this->json(), 'error'));
     }
 
-    public function testAnAccountWithNoAuthenticatorHasNothingToReplace(): void
+    #[DataProvider('proofOrNone')]
+    public function testAnAccountWithNoAuthenticatorHasNothingToReplace(bool $proved): void
     {
         $this->createUser('someone@twes.local', self::PASSWORD);
         $this->login('someone@twes.local', self::PASSWORD);
-        $this->stepUp(self::PASSWORD);
+        if ($proved) {
+            $this->stepUp(self::PASSWORD);
+        }
 
         $this->postJson(self::BEGIN, []);
 

@@ -19,6 +19,8 @@ use App\Identity\Application\Security\SecurityChange;
 use App\Identity\Application\Security\SecurityNotices;
 use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Application\StepUp\StepUpRequired;
+use App\Identity\Domain\Model\Passkey;
+use App\Identity\Domain\Model\User;
 use App\Identity\Domain\Repository\PasskeyRepository;
 use App\Identity\Domain\Repository\UserRepository;
 use App\Shared\Application\Transactions;
@@ -51,25 +53,36 @@ final readonly class RemovePasskey implements DeclaresAuditActions
      */
     public function handle(Uuid $userId, Uuid $passkeyId): void
     {
+        // Refused before a proof is asked: one given for a removal that cannot happen would be asked for nothing.
+        $this->refuseWhatCannotGo($userId, $passkeyId);
         if (!$this->stepUp->isRecent($userId)) {
             throw new StepUpRequired();
         }
         $this->transactions->run(function () use ($userId, $passkeyId): void {
-            $user = $this->users->ofId($userId);
-            $passkey = null === $user ? null : $this->passkeys->ofUserAndId($user, $passkeyId);
-
-            if (null === $user || null === $passkey) {
-                throw new PasskeyNotFound();
-            }
-
-            if (!$user->hasTotp() && 1 === $this->passkeys->countFor($user) && $this->requirement->appliesTo($user)) {
-                throw new LastSecondFactor();
-            }
+            // Again inside: a company may have required a second factor while the proof was given.
+            [$user, $passkey] = $this->refuseWhatCannotGo($userId, $passkeyId);
 
             $this->passkeys->remove($passkey);
             $this->audit->record(new AuditEntry('user', $user->getId(), self::REMOVED, $user->getId(), ['passkey' => $passkeyId->toRfc4122()]));
             $this->notices->tell($user->getId(), SecurityChange::PasskeyRemoved, $passkey->getName());
         });
+    }
+
+    /** @return array{User, Passkey} */
+    private function refuseWhatCannotGo(Uuid $userId, Uuid $passkeyId): array
+    {
+        $user = $this->users->ofId($userId);
+        $passkey = null === $user ? null : $this->passkeys->ofUserAndId($user, $passkeyId);
+
+        if (null === $user || null === $passkey) {
+            throw new PasskeyNotFound();
+        }
+
+        if (!$user->hasTotp() && 1 === $this->passkeys->countFor($user) && $this->requirement->appliesTo($user)) {
+            throw new LastSecondFactor();
+        }
+
+        return [$user, $passkey];
     }
 
     public function auditActions(): array

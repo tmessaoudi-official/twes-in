@@ -235,6 +235,18 @@ final class MfaEnrolmentTest extends ApiTestCase
         self::assertTrue($this->boolAt($this->json(), 'mfaRequired'));
     }
 
+    public function testAnAuthenticatorInForceIsSaidBeforeAnyProof(): void
+    {
+        $this->createUser('someone@twes.local', self::PASSWORD, authenticator: true);
+        $this->login('someone@twes.local', self::PASSWORD);
+
+        // A new sign-in carries no proof of its own: nobody proves who they are only to be told no.
+        $this->postJson('/api/auth/mfa/enrolment', []);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame('mfa_already_enrolled', $this->stringAt($this->json(), 'error'));
+    }
+
     public function testEnrolmentNeedsASession(): void
     {
         $this->postJson('/api/auth/mfa/enrolment', []);

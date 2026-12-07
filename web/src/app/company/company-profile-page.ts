@@ -251,7 +251,10 @@ export class CompanyProfilePage implements OnInit {
       this.feedback.success('company.profile.saved');
     } else if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      await this.sync.savedElsewhere();
+      if ((await this.sync.savedElsewhere()) === 'mine') {
+        this.revision.update((revision) => revision + 1);
+        this.feedback.success('company.profile.saved');
+      }
     } else {
       // Each field the API refused said on that field; the line above the form stays for what it says as a whole.
       const refused = this.facade.refusals();

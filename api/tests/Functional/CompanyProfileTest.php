@@ -13,6 +13,7 @@ use App\Settings\Application\PhoneSettings;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 
 final class CompanyProfileTest extends ApiTestCase
@@ -139,6 +140,38 @@ final class CompanyProfileTest extends ApiTestCase
         $this->sendJson('PUT', $this->path(), $this->profile(['phone' => '71 900 868']));
         self::assertResponseIsSuccessful();
         self::assertSame([], $this->json()['contactsToCheck'], 'a number its country hands out leaves the list');
+    }
+
+    /**
+     * New bank details wait for a proof, but what refuses the profile whatever the proof is said before it: a value the
+     * preset refuses, a version saved since. Nobody proves who they are only to be told so.
+     */
+    #[DataProvider('proofOrNone')]
+    public function testWhatRefusesTheProfileIsSaidBeforeTheProof(bool $proved): void
+    {
+        $this->signedIn(['company.read', 'company.settings']);
+        if ($proved) {
+            $this->stepUp('password-1234');
+        }
+        $iban = 'TN5910006035183598478831';
+
+        $this->sendJson('PUT', $this->path(), $this->profile(['iban' => $iban, 'identifiers' => ['matricule_fiscal' => '1234567']]));
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a matricule out of the preset\'s shape');
+        $this->sendJson('PUT', $this->path(), $this->profile(['iban' => $iban, 'vatRegime' => 'franchise']));
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a regime the preset does not offer');
+        $this->sendJson('PUT', $this->path(), $this->profile(['iban' => $iban, 'version' => 99]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a version saved since');
+        self::assertSame('/problems/record-changed', $this->json()['type']);
+
+        $this->sendJson('PUT', $this->path(), $this->profile(['iban' => $iban]));
+        if ($proved) {
+            self::assertResponseIsSuccessful();
+        } else {
+            self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+            self::assertStringStartsWith('step_up_required:', $this->stringAt($this->json(), 'detail'));
+            $this->getJson($this->path());
+            self::assertNull($this->json()['iban']);
+        }
     }
 
     public function testAnIdentifierThatDoesNotHaveThePresetsShapeIsUnprocessable(): void

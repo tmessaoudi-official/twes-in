@@ -25,7 +25,7 @@ export interface ChangedBy {
  * `unchanged` when the saved version shows nothing new here.
  */
 export class RecordSync {
-  private base: FormValues | null = null;
+  protected base: FormValues | null = null;
   private readonly updatedSignal = signal<ReadonlySet<string>>(new Set());
   private readonly conflictsSignal = signal<readonly FieldConflict[]>([]);
   private readonly changedBySignal = signal<ChangedBy | null>(null);
@@ -91,6 +91,11 @@ export class RecordSync {
     }
     form.markAsPristine();
     this.track(this.base);
+  }
+
+  /** What arrived was this person's own change, its answer lost: nobody else to name, no banner. */
+  protected ownChange(): void {
+    this.changedBySignal.set(null);
   }
 
   protected forget(field: string): void {

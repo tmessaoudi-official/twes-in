@@ -193,7 +193,10 @@ export class PartyDefaults {
       this.feedback.success('customers.defaults.saved');
     } else if (this.settings.error() === 'record_changed') {
       this.settings.clearError();
-      await this.sync.savedElsewhere();
+      if ((await this.sync.savedElsewhere()) === 'mine') {
+        this.revision.update((revision) => revision + 1);
+        this.feedback.success('customers.defaults.saved');
+      }
     } else {
       // Each refused setting under its own field; what no field here shows is named in the card's line.
       const refused = this.settings.refusals();

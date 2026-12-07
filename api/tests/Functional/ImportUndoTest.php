@@ -26,6 +26,7 @@ use App\Module\Vendors\Domain\ValueObject\VendorProfile;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -147,9 +148,10 @@ final class ImportUndoTest extends ApiTestCase
         self::assertSame([$allowed, $allowed], [$givenUndo, $givenRestore]);
     }
 
-    public function testAnImportIsUndoneOnlyWithinItsDay(): void
+    #[DataProvider('proofOrNone')]
+    public function testAnImportIsUndoneOnlyWithinItsDay(bool $proved): void
     {
-        $this->signedIn(['customer.read', 'customer.write']);
+        $this->signedIn(['customer.read', 'customer.write'], $proved);
         $run = $this->imported('customers', "number,name\nCLI-0001,Carthage Conseil\n");
 
         // The import made a day and a minute ago; the session stays as it is.
@@ -200,9 +202,10 @@ final class ImportUndoTest extends ApiTestCase
         self::assertSame('import_final', $this->json()['error']);
     }
 
-    public function testAnotherCompanysImportIsNotFound(): void
+    #[DataProvider('proofOrNone')]
+    public function testAnotherCompanysImportIsNotFound(bool $proved): void
     {
-        $this->signedIn(['customer.read', 'customer.write']);
+        $this->signedIn(['customer.read', 'customer.write'], $proved);
 
         $this->undo(Uuid::v7()->toRfc4122());
 
@@ -448,6 +451,9 @@ final class ImportUndoTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertNull($this->json()['removal'] ?? null);
 
+        // Said before any proof: a new sign-in carries none, and nobody proves who they are only to be told no.
+        $this->client->getCookieJar()->clear();
+        $this->login('shop@twes.local', self::PASSWORD);
         $this->undo($run);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);

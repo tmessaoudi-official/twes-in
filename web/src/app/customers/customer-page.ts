@@ -469,7 +469,7 @@ export class CustomerPage {
       this.feedback.success('customers.saved');
     } else if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      await this.sync.savedElsewhere();
+      if ((await this.sync.savedElsewhere()) === 'mine') this.feedback.success('customers.saved');
     } else {
       this.showRefused();
     }
@@ -511,7 +511,7 @@ export class CustomerPage {
       this.contactEditing.set(null);
     } else if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      await this.contactSync.savedElsewhere();
+      if ((await this.contactSync.savedElsewhere()) === 'mine') this.contactEditing.set(null);
     } else {
       const refused = this.facade.refusals();
       if (refused.length > 0) this.contactEditor()?.showRefused(refused);

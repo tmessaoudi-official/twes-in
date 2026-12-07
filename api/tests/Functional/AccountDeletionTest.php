@@ -18,6 +18,7 @@ use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Model\Role;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\Email as MimeEmail;
 
@@ -54,7 +55,8 @@ final class AccountDeletionTest extends ApiTestCase
         self::assertFalse($this->reload($this->leaving)->isDeletionPending());
     }
 
-    public function testTheOnlyOwnerOfACompanyIsRefusedAndToldWhichCompanies(): void
+    #[DataProvider('proofOrNone')]
+    public function testTheOnlyOwnerOfACompanyIsRefusedAndToldWhichCompanies(bool $proved): void
     {
         $alone = $this->createCompany('Seule SARL');
         $this->addMembership($this->leaving, $alone, Role::OWNER);
@@ -63,7 +65,9 @@ final class AccountDeletionTest extends ApiTestCase
         $this->em()->persist(new Membership($this->leaving, $shared, $this->em()->getRepository(Role::class)->findOneBy(['company' => $shared]) ?? throw new \LogicException('no owner role'), self::heldNow()));
         $this->em()->flush();
         $this->login(self::LEAVING, self::PASSWORD);
-        $this->stepUp(self::PASSWORD);
+        if ($proved) {
+            $this->stepUp(self::PASSWORD);
+        }
 
         $this->sendJson('DELETE', '/api/auth/account');
 
@@ -74,11 +78,14 @@ final class AccountDeletionTest extends ApiTestCase
         self::assertFalse($this->reload($this->leaving)->isDeletionPending());
     }
 
-    public function testAPlatformOperatorIsRefused(): void
+    #[DataProvider('proofOrNone')]
+    public function testAPlatformOperatorIsRefused(bool $proved): void
     {
         $this->createUser('operator@twes.local', self::PASSWORD, operator: true);
         $this->login('operator@twes.local', self::PASSWORD);
-        $this->stepUp(self::PASSWORD);
+        if ($proved) {
+            $this->stepUp(self::PASSWORD);
+        }
 
         $this->sendJson('DELETE', '/api/auth/account');
 

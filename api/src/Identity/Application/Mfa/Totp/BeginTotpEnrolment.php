@@ -42,17 +42,19 @@ final readonly class BeginTotpEnrolment
     /** @throws StepUpRequired when this sign-in has no fresh proof: a taken session must not plant a factor of its own */
     public function handle(Uuid $userId): TotpEnrolment
     {
-        if (!$this->stepUp->isRecent($userId)) {
-            throw new StepUpRequired();
-        }
         $user = $this->users->ofId($userId);
 
         if (null === $user) {
             throw new \DomainException('No such user.');
         }
 
+        // Refused before a proof is asked: one given for an app that cannot be added would be asked for nothing.
         if ($user->hasTotp()) {
             throw new SecondFactorAlreadyEnrolled();
+        }
+
+        if (!$this->stepUp->isRecent($userId)) {
+            throw new StepUpRequired();
         }
 
         $secret = $this->totp->generateSecret();

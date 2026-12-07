@@ -32,6 +32,8 @@ final class ImportContext
     /** @var array<string, list<array{id: Uuid, what: array<string, mixed>}>> what the rows removed, by table */
     private array $removed = [];
 
+    private bool $proofAsked = false;
+
     /**
      * @param list<string>          $ticked  the keys of the subject's switches the person ticked
      * @param list<string>          $columns the subject's columns for this company and person
@@ -80,6 +82,20 @@ final class ImportContext
     public function createdRecords(): array
     {
         return array_map(array_values(...), $this->created);
+    }
+
+    /**
+     * Notes that a row changes what asks who is at the screen again (a vendor's bank details): the run asks the proof once
+     * every row is read, so a file refused for its rows never asks it for nothing.
+     */
+    public function asksProof(): void
+    {
+        $this->proofAsked = true;
+    }
+
+    public function proofAsked(): bool
+    {
+        return $this->proofAsked;
     }
 
     public function ticked(string $switch): bool

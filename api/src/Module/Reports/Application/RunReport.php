@@ -19,12 +19,7 @@ final readonly class RunReport
 {
     public function run(DeclaresReport $report, ReportContext $context, ReportPeriod $period, ReportComparison $comparison): ReportResult
     {
-        if (null !== $context->establishmentId && !$report->byEstablishment()) {
-            throw new InvalidReportRequest(\sprintf('The report %s cannot be narrowed to an establishment.', $report->key()), 'establishment', 'not_by_establishment');
-        }
-        if (!$report->periodic() && ReportComparison::None !== $comparison) {
-            throw new InvalidReportRequest(\sprintf('The report %s reads today, and today has nothing to be compared with.', $report->key()), 'compare', 'compare_today');
-        }
+        $this->refuseWhatCannotRun($report, $context, $comparison);
         $columns = $report->columns($context);
         $current = $report->rows($context, $period);
         $compared = $comparison->of($period);
@@ -111,5 +106,21 @@ final readonly class RunReport
         }
 
         return $totals;
+    }
+
+    /**
+     * What the question asks that the report cannot answer, read before a word of it: a file's proof is asked only once
+     * nothing stops it.
+     *
+     * @throws InvalidReportRequest
+     */
+    public function refuseWhatCannotRun(DeclaresReport $report, ReportContext $context, ReportComparison $comparison): void
+    {
+        if (null !== $context->establishmentId && !$report->byEstablishment()) {
+            throw new InvalidReportRequest(\sprintf('The report %s cannot be narrowed to an establishment.', $report->key()), 'establishment', 'not_by_establishment');
+        }
+        if (!$report->periodic() && ReportComparison::None !== $comparison) {
+            throw new InvalidReportRequest(\sprintf('The report %s reads today, and today has nothing to be compared with.', $report->key()), 'compare', 'compare_today');
+        }
     }
 }

@@ -565,7 +565,10 @@ export class PurchaseOrderPage {
     }
     if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      await this.sync.savedElsewhere();
+      if ((await this.sync.savedElsewhere()) === 'mine') {
+        this.revisedHere();
+        this.feedback.success('purchases.saved');
+      }
       return;
     }
     this.showRefused(this.facade.refusals());

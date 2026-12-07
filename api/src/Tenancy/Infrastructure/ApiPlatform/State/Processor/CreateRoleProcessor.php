@@ -34,10 +34,14 @@ final readonly class CreateRoleProcessor implements ProcessorInterface
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): RoleResource
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), CompanyProfileResource::WRITE_PERMISSION);
-        $this->proof->demand($this->guard->account()->getId());
+        $actorMay = fn (string $permission): bool => $this->guard->holds($company, $permission);
 
         try {
-            return RoleResource::of($this->roles->create($company, $data->name, $data->permissions, $this->guard->account()->getId(), fn (string $permission): bool => $this->guard->holds($company, $permission)));
+            // What the role refuses is said first: nobody proves who they are only to be told no.
+            $this->roles->assertMayCreate($company, $data->name, $data->permissions, $actorMay);
+            $this->proof->demand($this->guard->account()->getId());
+
+            return RoleResource::of($this->roles->create($company, $data->name, $data->permissions, $this->guard->account()->getId(), $actorMay));
         } catch (RoleNameTaken $taken) {
             throw new ConflictHttpException($taken->getMessage(), $taken);
         } catch (PermissionNotHeld $refused) {

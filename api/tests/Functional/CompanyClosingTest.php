@@ -115,11 +115,14 @@ final class CompanyClosingTest extends ApiTestCase
     }
 
     /** A company the operator suspended or has not yet approved is the operator's to close: its owner meets the same 404 as anywhere in it. */
+    /** Not found whether or not the owner proved who they are: nobody proves it only to be told no. */
     #[DataProvider('companiesNotWorking')]
-    public function testACompanyNotWorkingIsNotClosedByItsOwner(string $status): void
+    public function testACompanyNotWorkingIsNotClosedByItsOwner(string $status, bool $proved): void
     {
         $this->login('owner@twes.local', self::PASSWORD);
-        $this->stepUp(self::PASSWORD);
+        if ($proved) {
+            $this->stepUp(self::PASSWORD);
+        }
         $this->em()->getConnection()->executeStatement('UPDATE company SET status = ? WHERE id = ?', [$status, $this->company->getId()->toRfc4122()]);
 
         $this->postJson($this->path().'/close-down', []);
@@ -128,11 +131,13 @@ final class CompanyClosingTest extends ApiTestCase
         self::assertSame($status, $this->companyStatus());
     }
 
-    /** @return iterable<string, array{string}> */
+    /** @return iterable<string, array{string, bool}> */
     public static function companiesNotWorking(): iterable
     {
-        yield 'suspended' => [Company::STATUS_SUSPENDED];
-        yield 'pending' => [Company::STATUS_PENDING];
+        foreach (self::proofOrNone() as $proof => [$proved]) {
+            yield "suspended, $proof" => [Company::STATUS_SUSPENDED, $proved];
+            yield "pending, $proof" => [Company::STATUS_PENDING, $proved];
+        }
     }
 
     public function testClosingKeepsItUntilTheEndOfTheYearItClosedPlusItsCountrysYears(): void
@@ -335,10 +340,15 @@ final class CompanyClosingTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
     }
 
-    public function testAfterTheDaysTheClosingIsFinal(): void
+    /** Said before a proof is asked: one given for a closing that is final would be asked for nothing. */
+    #[DataProvider('proofOrNone')]
+    public function testAfterTheDaysTheClosingIsFinal(bool $proved): void
     {
         $this->closeDown();
         $this->closedDaysAgo(8);
+        if (!$proved) {
+            $this->withoutProof(self::PASSWORD);
+        }
 
         $this->postJson($this->path().'/reopen', []);
 
@@ -373,6 +383,21 @@ final class CompanyClosingTest extends ApiTestCase
 
         $year = (int) substr(self::dayOf($this->company), 0, 4);
         self::assertSame(($year + 15).'-12-31', $this->stringAt($this->json(), 'retainUntil'), "ten years of Tunisia's, five of the platform's");
+    }
+
+    #[DataProvider('proofOrNone')]
+    public function testACompanyWorkingHasNothingToReopen(bool $proved): void
+    {
+        $this->login('owner@twes.local', self::PASSWORD);
+        if ($proved) {
+            $this->stepUp(self::PASSWORD);
+        }
+
+        $this->postJson($this->path().'/reopen', []);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame('not_closed_down', $this->stringAt($this->json(), 'error'));
+        self::assertSame(Company::STATUS_ACTIVE, $this->companyStatus());
     }
 
     public function testOnlyTheOwnerReopensIt(): void

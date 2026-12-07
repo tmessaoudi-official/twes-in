@@ -937,6 +937,32 @@ describe('CustomerPage', () => {
     await vi.waitFor(() => expect(facade.removeContact).toHaveBeenCalledWith('c1', 'k1', 'p1'));
   });
 
+  it('takes a contact refused as saved over a version that holds exactly what was typed as saved here, its answer lost: the editor closes, nothing failed', async () => {
+    customer.set(carthage);
+    await open('k1');
+    await openTab('Contacts');
+    q('row-action-edit-p1')!.click();
+    await settle();
+    facade.reviseContact.mockImplementationOnce(async () => {
+      error.set('record_changed');
+      return false;
+    });
+    facade.clearError.mockImplementationOnce(() => error.set(null));
+    facade.loadContacts.mockImplementationOnce(async () =>
+      contacts.set([{ ...leila, firstName: 'Leïla', version: 2 }]),
+    );
+
+    type('field-firstName', 'Leïla');
+    await settle();
+    q('contact-save')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(q('contact-save')).toBeNull());
+    expect(
+      (TestBed.inject(Feedback) as RecordedFeedback).said.filter((each) => each.kind === 'failure'),
+    ).toEqual([]);
+  });
+
   it('after a contact saved over a version saved since is refused, merges what was saved and saves on it next', async () => {
     customer.set(carthage);
     await open('k1');

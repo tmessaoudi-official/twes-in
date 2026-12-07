@@ -69,11 +69,7 @@ final readonly class InvoiceSelectionPdfController implements BulkFile, Declares
             // companyForActing has already refused anyone not signed in, so this is a contradiction, not a user error.
             throw new \LogicException('A printed selection is asked for behind the firewall.');
         }
-        // Asked after the company and the permission, so a stranger still meets the same 404 as for any company of others.
-        if (!$this->stepUp->isRecent($account->getId())) {
-            return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
-        }
-
+        // What cannot be printed is refused before a proof is asked: one given for it would be asked for nothing.
         $ids = [];
         foreach ($request->query->all('id') as $id) {
             if (!\is_string($id) || !Uuid::isValid($id)) {
@@ -83,10 +79,16 @@ final readonly class InvoiceSelectionPdfController implements BulkFile, Declares
         }
         $drafts = $request->query->getBoolean('drafts');
         $cancelled = $request->query->getBoolean('cancelled');
-        // Each draft is rendered in turn: 100 of them took 37 s on a developer's machine.
-        $this->time->lift();
 
         try {
+            // What the selection holds is read before the proof, as the screen's own check reads it.
+            $this->print->refuseNothingToPrint($company, $ids, $drafts, $cancelled);
+            // Asked after the company and the permission, so a stranger still meets the same 404 as for any company of others.
+            if (!$this->stepUp->isRecent($account->getId())) {
+                return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
+            }
+            // Each draft is rendered in turn: 100 of them took 37 s on a developer's machine.
+            $this->time->lift();
             $response = 'pdf' === $format
                 ? new Response($this->print->merged($company, $ids, $drafts, $cancelled), Response::HTTP_OK, ['Content-Type' => 'application/pdf'])
                 : $this->zip($this->print->each($company, $ids, $drafts, $cancelled));

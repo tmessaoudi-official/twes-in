@@ -19,6 +19,7 @@ use App\Tenancy\Domain\ValueObject\InvitationToken;
 use App\Tenancy\Domain\ValueObject\Permission;
 use App\Tenancy\Infrastructure\ApiPlatform\Resource\RoleResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\MemberPermission;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -389,6 +390,58 @@ final class RolesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
     }
 
+    /**
+     * Every refusal a role's create, revision or delete reads without writing is said before the step-up: nobody proves
+     * who they are only to be told the name is taken, the role built in, held by someone or changed since.
+     */
+    #[DataProvider('proofOrNone')]
+    public function testWhatARoleChangeRefusesIsSaidBeforeTheProof(bool $proved): void
+    {
+        $this->signedInAsOwner();
+        $this->postJson($this->path(), ['name' => 'cashier', 'permissions' => ['customer.read']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $held = $this->stringAt($this->json(), 'id');
+        $this->giveRoleTo('sami@twes.local', $held);
+        $this->getJson($this->path());
+        $ownerId = $this->roleNamed($this->jsonList(), Role::OWNER)['id'];
+        self::assertIsString($ownerId);
+        if (!$proved) {
+            $this->withoutProof('password-1234');
+        }
+
+        $this->postJson($this->path(), ['name' => 'cashier', 'permissions' => ['product.read']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a name taken');
+        $this->postJson($this->path(), ['name' => 'ghost', 'permissions' => ['customer.reed']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a permission nobody knows');
+        self::assertRefusedWith(RoleResource::UNKNOWN_PERMISSION, $this->json());
+
+        $this->sendJson('PUT', $this->path($ownerId), ['name' => 'owner', 'permissions' => ['customer.read'], 'version' => 1]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a built-in role revised');
+        self::assertRefusedWith(RoleResource::BUILT_IN, $this->json());
+        $this->sendJson('PUT', $this->path($held), ['name' => 'cashier', 'permissions' => ['product.read'], 'version' => 9]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a revision of a version gone');
+        self::assertSame('/problems/record-changed', $this->json()['type']);
+
+        $this->sendJson('DELETE', $this->path($held).'?version=1');
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a role somebody holds');
+        self::assertSame([RoleResource::IN_USE], array_column(self::violationsOf($this->json()), 'reason'));
+        $this->sendJson('DELETE', $this->path($held).'?version=9');
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a delete of a version gone');
+
+        // What may happen still asks the proof first.
+        $this->postJson($this->path(), ['name' => 'waiter', 'permissions' => ['customer.read']]);
+        self::assertResponseStatusCodeSame($proved ? Response::HTTP_CREATED : Response::HTTP_FORBIDDEN);
+        $this->sendJson('PUT', $this->path($held), ['name' => 'cashier', 'permissions' => ['product.read'], 'version' => 1]);
+        if ($proved) {
+            self::assertResponseIsSuccessful();
+        } else {
+            self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+            self::assertStringStartsWith('step_up_required:', $this->stringAt($this->json(), 'detail'));
+            $this->getJson($this->path());
+            self::assertSame(['customer.read'], $this->roleNamed($this->jsonList(), 'cashier')['permissions'], 'nothing changed');
+        }
+    }
+
     public function testAnotherCompanysRoleIsNotFound(): void
     {
         $other = $this->createCompany('Globex');
@@ -535,13 +588,15 @@ final class RolesTest extends ApiTestCase
     }
 
     /** An owner holds everything, so what these cases grant to roles is never refused as not held. */
-    private function signedInAsOwner(): void
+    private function signedInAsOwner(bool $proved = true): void
     {
         $this->createUser('admin@twes.local', 'password-1234', $this->company);
         $this->login('admin@twes.local', 'password-1234');
         self::assertResponseIsSuccessful();
         // Changing a role waits for a recent proof (docs/SPEC.md § 7, the step-up list).
-        $this->stepUp('password-1234');
+        if ($proved) {
+            $this->stepUp('password-1234');
+        }
     }
 
     /** @param list<string> $permissions */

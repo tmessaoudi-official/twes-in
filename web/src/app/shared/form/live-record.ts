@@ -6,7 +6,7 @@ import { RequestActivity } from '../feedback/request-activity';
 import { type LiveChange, LiveChanges } from '../realtime/live-changes';
 import type { DescriptorFormGroup, FieldError } from './form-builder';
 import type { FormValues } from './form-types';
-import type { FieldConflict } from './form-merge';
+import { type FieldConflict, keptAs, partKeptAs } from './form-merge';
 import { type ChangedBy, RecordSync } from './record-sync';
 
 export interface LiveRecordOptions<V = number | null> {
@@ -62,6 +62,12 @@ export interface LivePart {
   readonly take: () => void;
 }
 
+/** What an editor showed, read before its record is read again. */
+export interface Shown {
+  readonly values: FormValues;
+  readonly parts: ReadonlyMap<string, string>;
+}
+
 /** A RecordSync that also knows this tab saved: the form is the saved version, and nothing in it is typed any more. */
 export class LiveRecord<V = number | null> extends RecordSync {
   /** What each part showed when the form last stood on the saved version. */
@@ -69,10 +75,19 @@ export class LiveRecord<V = number | null> extends RecordSync {
   private baseVersion: V | null = null;
 
   /**
-   * Reads the record again and merges it after a save was refused as made over a version saved since; liveRecord
-   * gives it what it needs to read and to say so.
+   * Reads the record again after a save was refused as made over a version saved since; liveRecord gives it what it
+   * needs to read and to say so. `mine` when the version saved since is exactly what this form shows, something in it
+   * typed here: this tab's own save, sent again after its answer was lost; the form then stands on it, nothing is said,
+   * and the page goes on as after a save, saying it. `theirs` otherwise: what changed is merged and nothing was saved.
    */
-  savedElsewhere: () => Promise<void> = async () => undefined;
+  savedElsewhere: () => Promise<'mine' | 'theirs'> = async () => 'theirs';
+
+  /**
+   * Reads the record again and merges it after something other than the form's save (a step, a tab beside it) was
+   * refused as made over a version saved since: what was sent is not what the form shows, so it is never taken as this
+   * tab's own, and nothing was saved.
+   */
+  changedMeanwhile: () => Promise<void> = async () => undefined;
 
   /**
    * Reads the record again and merges it after this tab saved something the page shows beside the form (a product's
@@ -140,6 +155,44 @@ export class LiveRecord<V = number | null> extends RecordSync {
     // The form now stands on what it merged, whatever it took of it.
     this.baseVersion = this.savedVersion();
     return outcome;
+  }
+
+  /** Merges the record as this person's own change left it: what is typed stays, the rest and the version move. */
+  takeOwn(form: DescriptorFormGroup, incoming: FormValues): void {
+    this.merge(form, incoming, null);
+    this.ownChange();
+  }
+
+  /** What the form and each part show, read before the record is read again. */
+  shown(form: DescriptorFormGroup): Shown {
+    return {
+      values: form.getRawValue(),
+      parts: new Map(this.parts.map((part) => [part.field, part.shown()])),
+    };
+  }
+
+  /**
+   * Whether the record as now saved is exactly what was shown, with something in it other than the version the form
+   * stood on: what was typed here is what is saved. Another person saving the very same values reads the same, and
+   * it is then saved as typed all the same.
+   */
+  holdsAsSaved(shown: Shown, incoming: FormValues): boolean {
+    const base = this.base;
+    if (base === null) return false;
+    let typed = false;
+    for (const [field, value] of Object.entries(shown.values)) {
+      if (!(field in incoming)) continue;
+      if (!keptAs(value, incoming[field])) return false;
+      if (field in base && !keptAs(value, base[field])) typed = true;
+    }
+    for (const part of this.parts) {
+      const theirs = part.saved();
+      const mine = shown.parts.get(part.field);
+      if (theirs === null || mine === undefined || !partKeptAs(mine, theirs)) return false;
+      const base = this.partBases.get(part.field);
+      if (base === undefined || !partKeptAs(mine, base)) typed = true;
+    }
+    return typed;
   }
 
   /** Whether a field or a part holds something typed here, other than the saved version the form stands on. */
@@ -217,6 +270,26 @@ export function liveRecord<V = number | null>(options: LiveRecordOptions<V>): Li
   // The announcement of that other save never reached this tab: what it changed is merged now, as it would have been,
   // and nothing was saved here, which stays said until it is closed.
   sync.savedElsewhere = async () => {
+    const before = options.form();
+    const shown = before === null ? null : sync.shown(before);
+    await activity.quietly(options.reload);
+    const form = options.form();
+    const incoming = options.saved();
+    if (
+      form !== null &&
+      incoming !== null &&
+      shown !== null &&
+      sync.holdsAsSaved(shown, incoming)
+    ) {
+      sync.savedHere(form);
+      return 'mine';
+    }
+    if (form !== null && incoming !== null) sync.merge(form, incoming, null);
+    feedback.failure('live.saved_since');
+    return 'theirs';
+  };
+
+  sync.changedMeanwhile = async () => {
     await activity.quietly(options.reload);
     const form = options.form();
     const incoming = options.saved();
@@ -288,15 +361,13 @@ export function liveRecord<V = number | null>(options: LiveRecordOptions<V>): Li
     });
   }
   // What this tab did is already so, its answer lost (a delete that found nothing there): the page shows the record as
-  // it now stands, and a quiet form takes it without a word, as the person did it; a form being typed in is left as it
-  // is, with no banner, since nobody else changed it, and a later announcement merges it as usual.
+  // it now stands and the form takes it without a word, as the person did it, keeping what is typed. It stands on the
+  // version that change moved to, so the next save is not refused as another person's, and no banner names anyone.
   live.onReadAgain(() => {
-    const form = options.form();
-    const typing = form !== null && sync.typedIn(form);
     void activity.quietly(options.reload).then(() => {
       const shown = options.form();
       const incoming = options.saved();
-      if (!typing && shown !== null && incoming !== null) sync.merge(shown, incoming, null);
+      if (shown !== null && incoming !== null) sync.takeOwn(shown, incoming);
     });
   }, destroyRef);
 

@@ -16,6 +16,7 @@ use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Application\StepUp\StepUpRequired;
+use App\Identity\Domain\Model\User;
 use App\Identity\Domain\Repository\UserRepository;
 use App\Settings\Application\ReaderFormats;
 use App\Settings\Application\ReadSetting;
@@ -55,19 +56,15 @@ final readonly class DeleteOwnAccount implements DeclaresAuditActions
      */
     public function request(Uuid $userId): \DateTimeImmutable
     {
+        // Refused before a proof is asked: one given for a deletion that cannot happen would be asked for nothing.
+        $this->refuseWhatCannotGo($this->users->ofId($userId), $userId);
         if (!$this->stepUp->isRecent($userId)) {
             throw new StepUpRequired();
         }
         $days = $this->days();
         [$user, $finalAt] = $this->transactions->run(function () use ($userId, $days): array {
-            $user = $this->users->lockedOfId($userId) ?? throw new AccountNotFound(\sprintf('No account %s.', $userId->toRfc4122()));
-            if ($user->isPlatformOperator()) {
-                throw new OperatorAccount('A platform operator\'s account is deactivated by another operator.');
-            }
-            $alone = $this->ownedAlone->of($userId);
-            if ([] !== $alone) {
-                throw new SoleOwner($alone);
-            }
+            // Again under the lock: a company may have been left to this person alone while the proof was given.
+            $user = $this->refuseWhatCannotGo($this->users->lockedOfId($userId), $userId);
             $now = $this->clock->now();
             $user->requestDeletion($now);
             $this->users->save($user);
@@ -78,6 +75,22 @@ final readonly class DeleteOwnAccount implements DeclaresAuditActions
         $this->mailer->send(new AccountDeletionMail($user->getEmail()->value, $user->getLocale(), $days, $finalAt, $this->formats->of($userId, null)['dateFormat']));
 
         return $finalAt;
+    }
+
+    private function refuseWhatCannotGo(?User $user, Uuid $userId): User
+    {
+        if (null === $user) {
+            throw new AccountNotFound(\sprintf('No account %s.', $userId->toRfc4122()));
+        }
+        if ($user->isPlatformOperator()) {
+            throw new OperatorAccount('A platform operator\'s account is deactivated by another operator.');
+        }
+        $alone = $this->ownedAlone->of($userId);
+        if ([] !== $alone) {
+            throw new SoleOwner($alone);
+        }
+
+        return $user;
     }
 
     private function days(): int

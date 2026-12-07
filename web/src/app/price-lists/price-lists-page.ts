@@ -609,8 +609,9 @@ export class PriceListsPage implements OnInit {
       this.sync.version() ?? editing.version,
     );
     if (outcome === 'saved') this.closeSaved();
-    else if (outcome === 'changed') await this.sync.savedElsewhere();
-    else this.showRefused(this.facade.refusals());
+    else if (outcome === 'changed') {
+      if ((await this.sync.savedElsewhere()) === 'mine') this.closeSaved();
+    } else this.showRefused(this.facade.refusals());
   }
 
   /**

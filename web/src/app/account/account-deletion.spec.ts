@@ -85,7 +85,10 @@ describe('AccountDeletion', () => {
     return (TestBed.inject(Feedback) as RecordedFeedback).said;
   }
 
-  it('asks first, says it is final after a delay, asks the word typed, proves who is there, then ends the session and says until when', async () => {
+  it('asks first, says it is final after a delay, asks the word typed, proves who is there when the API asks, then ends the session and says until when', async () => {
+    api.delete
+      .mockRejectedValueOnce(new AccountDeletionRefused('step_up_required'))
+      .mockResolvedValueOnce('2026-10-20T15:00:00+00:00');
     const fixture = render();
     await press(fixture, 'account-delete');
 
@@ -93,8 +96,8 @@ describe('AccountDeletion', () => {
       data: { kind: 'definitif_a_terme', typed: { word: 'account.deletion.typed_word' } },
       autoFocus: '[data-testid="confirm-typed"]',
     });
-    expect(stepUp.request).toHaveBeenCalledWith('account.deletion.step_up');
-    expect(api.delete).toHaveBeenCalledOnce();
+    expect(stepUp.request).toHaveBeenCalledExactlyOnceWith('account.deletion.step_up');
+    expect(api.delete).toHaveBeenCalledTimes(2);
     expect(auth.sessionEnded).toHaveBeenCalledOnce();
     expect(router.navigateByUrl).toHaveBeenCalledWith('/login');
     expect(said()).toEqual([
@@ -116,22 +119,30 @@ describe('AccountDeletion', () => {
   });
 
   it('does nothing when the proof is given up', async () => {
+    api.delete.mockRejectedValueOnce(new AccountDeletionRefused('step_up_required'));
     stepUp.request.mockResolvedValue(false);
     await press(render(), 'account-delete');
 
-    expect(api.delete).not.toHaveBeenCalled();
+    expect(api.delete).toHaveBeenCalledOnce();
     expect(auth.sessionEnded).not.toHaveBeenCalled();
   });
 
-  it('asks for the proof again once when the API found it too old, then deletes', async () => {
-    api.delete
-      .mockRejectedValueOnce(new AccountDeletionRefused('step_up_required'))
-      .mockResolvedValueOnce('2026-10-20T15:00:00+00:00');
+  it('asks for no proof while the one given is still fresh', async () => {
     await press(render(), 'account-delete');
 
-    expect(stepUp.request).toHaveBeenCalledTimes(2);
-    expect(api.delete).toHaveBeenCalledTimes(2);
+    expect(stepUp.request).not.toHaveBeenCalled();
+    expect(api.delete).toHaveBeenCalledOnce();
     expect(auth.sessionEnded).toHaveBeenCalledOnce();
+  });
+
+  it('asks for the proof once only, saying it failed when the API still finds none', async () => {
+    api.delete.mockRejectedValue(new AccountDeletionRefused('step_up_required'));
+    await press(render(), 'account-delete');
+
+    expect(stepUp.request).toHaveBeenCalledOnce();
+    expect(api.delete).toHaveBeenCalledTimes(2);
+    expect(auth.sessionEnded).not.toHaveBeenCalled();
+    expect(said()).toEqual([{ kind: 'failure', key: 'account.deletion.failed' }]);
   });
 
   it('names each company a sole owner keeps, and leads to handing it over or closing it there', async () => {
@@ -144,6 +155,8 @@ describe('AccountDeletion', () => {
     const fixture = render();
     await press(fixture, 'account-delete');
 
+    // Said before any proof: nobody proves who they are only to be told no.
+    expect(stepUp.request).not.toHaveBeenCalled();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('[data-testid="account-delete-sole-owner"]')).not.toBeNull();
     expect(

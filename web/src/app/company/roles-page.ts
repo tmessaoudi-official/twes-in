@@ -323,7 +323,10 @@ export class RolesPage implements OnInit {
       this.close();
     } else if (this.error() === 'record_changed') {
       this.facade.clearError();
-      await this.sync.savedElsewhere();
+      if ((await this.sync.savedElsewhere()) === 'mine') {
+        this.feedback.success('company.roles.saved');
+        this.close();
+      }
     }
   }
 

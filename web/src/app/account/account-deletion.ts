@@ -54,7 +54,9 @@ export class AccountDeletion {
     if (this.busy()) return;
     this.busy.set(true);
     try {
-      if (!(await this.confirmed()) || !(await this.stepUp.request(STEP_UP))) return;
+      // The proof is asked only when the API asks for it: what refuses the deletion is said before, never after a proof
+      // given for nothing.
+      if (!(await this.confirmed())) return;
       await this.attempt();
     } finally {
       this.busy.set(false);
@@ -79,7 +81,7 @@ export class AccountDeletion {
     } catch (error) {
       if (saidAlready(error)) return;
       const code = error instanceof AccountDeletionRefused ? error.code : 'refused';
-      // The proof is older than the API keeps it: asked again where the person is, then the same request once more.
+      // No proof, or one older than the API keeps it: asked where the person is, then the same request once more.
       if (code === 'step_up_required' && again) {
         if (await this.stepUp.request(STEP_UP)) await this.attempt(false);
       } else if (code === 'sole_owner' && error instanceof AccountDeletionRefused) {

@@ -102,16 +102,16 @@ final readonly class CloseDownCompany implements DeclaresAuditActions
     /** @throws OwnerOnly|StepUpRequired|ReopenPeriodOver|NotClosedDown */
     public function reopen(Company $company, Uuid $userId): void
     {
-        $owner = $this->provedOwner($company, $userId);
+        $owner = $this->owner($company, $userId);
         $now = $this->clock->now();
+        // Refused before a proof is asked: one given for a reopening that cannot happen would be asked for nothing.
+        $this->refuseWhatCannotReopen($company, $now);
+        $this->proved($userId);
 
         $this->transactions->run(function () use ($company, $owner, $now): void {
-            // Whether it is closed, and since when, as the held row says: never as a read from before another save.
+            // Again on the held row: never as a read from before another save.
             $company = $this->held($company);
-            $closedDownAt = $company->getClosedDownAt() ?? throw new NotClosedDown('Only a closed company is reopened.');
-            if ($now > $this->terms->reopenUntil($closedDownAt)) {
-                throw new ReopenPeriodOver('The days to take the closing back are over.');
-            }
+            $this->refuseWhatCannotReopen($company, $now);
             $company->reopen($now);
             $this->companies->save($company);
             $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::REOPENED, $owner->getUser()->getId(), [], $company->getId()));
@@ -130,18 +130,41 @@ final readonly class CloseDownCompany implements DeclaresAuditActions
         ));
     }
 
+    /** @throws NotClosedDown|ReopenPeriodOver */
+    private function refuseWhatCannotReopen(Company $company, \DateTimeImmutable $now): void
+    {
+        $closedDownAt = $company->getClosedDownAt() ?? throw new NotClosedDown('Only a closed company is reopened.');
+        if ($now > $this->terms->reopenUntil($closedDownAt)) {
+            throw new ReopenPeriodOver('The days to take the closing back are over.');
+        }
+    }
+
     /** @throws OwnerOnly|StepUpRequired */
     private function provedOwner(Company $company, Uuid $userId): Membership
+    {
+        $membership = $this->owner($company, $userId);
+        $this->proved($userId);
+
+        return $membership;
+    }
+
+    /** @throws OwnerOnly */
+    private function owner(Company $company, Uuid $userId): Membership
     {
         $membership = $this->memberships->ofUserInCompany($userId, $company->getId());
         if (null === $membership || Role::OWNER !== $membership->getRole()->getName()) {
             throw new OwnerOnly('Only the owner closes the company down or reopens it.');
         }
+
+        return $membership;
+    }
+
+    /** @throws StepUpRequired */
+    private function proved(Uuid $userId): void
+    {
         if (!$this->stepUp->isRecent($userId)) {
             throw new StepUpRequired();
         }
-
-        return $membership;
     }
 
     private function held(Company $company): Company

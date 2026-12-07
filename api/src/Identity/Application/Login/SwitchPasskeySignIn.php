@@ -56,14 +56,24 @@ final readonly class SwitchPasskeySignIn implements DeclaresAuditActions
     public function handle(Uuid $userId, bool $on): void
     {
         $now = $this->clock->now();
-        if ($on && !$this->stepUp->isRecent($userId)) {
-            throw new StepUpRequired();
+        if ($on) {
+            // Read before a proof is asked: a switch already on asks for nothing, and one that cannot be switched on is
+            // refused rather than proved for nothing.
+            $user = $this->signedIn($userId);
+            if ($user->signsInWithPasskey()) {
+                return;
+            }
+            $this->mayBeSwitchedOn($user);
+            if (!$this->stepUp->isRecent($userId)) {
+                throw new StepUpRequired();
+            }
         }
         $this->transactions->run(function () use ($userId, $on, $now): void {
-            $user = $this->users->ofId($userId) ?? throw new \LogicException('The switch is the signed-in account\'s own.');
+            $user = $this->signedIn($userId);
             if ($user->signsInWithPasskey() === $on) {
                 return;
             }
+            // Again inside: the installation may have stopped allowing it while the proof was given.
             if ($on) {
                 $this->mayBeSwitchedOn($user);
             }
@@ -78,6 +88,11 @@ final readonly class SwitchPasskeySignIn implements DeclaresAuditActions
     public function allowedHere(): bool
     {
         return true === $this->settings->value(new SettingContext(), PasskeySignInSettings::ALLOWED);
+    }
+
+    private function signedIn(Uuid $userId): User
+    {
+        return $this->users->ofId($userId) ?? throw new \LogicException('The switch is the signed-in account\'s own.');
     }
 
     private function mayBeSwitchedOn(User $user): void

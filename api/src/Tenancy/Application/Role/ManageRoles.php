@@ -99,9 +99,7 @@ final readonly class ManageRoles implements DeclaresAuditActions
     public function create(Company $company, string $name, array $permissions, ?Uuid $actorUserId, \Closure $actorMay): RoleView
     {
         return $this->transactions->run(function () use ($company, $name, $permissions, $actorUserId, $actorMay): RoleView {
-            $name = $this->cleanName($company, $name);
-            $this->assertKnown($permissions);
-            $this->assertHeld($permissions, $actorMay);
+            $name = $this->creatable($company, $name, $permissions, $actorMay);
 
             $role = new Role($name, $permissions, $company, $this->clock->now());
             $this->roles->save($role);
@@ -125,14 +123,7 @@ final readonly class ManageRoles implements DeclaresAuditActions
     public function revise(Company $company, Uuid $roleId, string $name, array $permissions, ?Uuid $actorUserId, \Closure $actorMay, ?int $version = null): RoleView
     {
         return $this->transactions->run(function () use ($company, $roleId, $name, $permissions, $actorUserId, $actorMay, $version): RoleView {
-            $role = $this->editable($company, $roleId);
-            if (null !== $version) {
-                $this->versions->expect($role, $version);
-            }
-            $name = $this->cleanName($company, $name, $roleId);
-            $this->assertKnown($permissions);
-            // Only what is being ADDED must be held: a role may already carry what its editor lacks, and keeping it is not granting it.
-            $this->assertHeld(array_values(array_diff($permissions, $role->getPermissions())), $actorMay);
+            [$role, $name] = $this->revisable($company, $roleId, $name, $permissions, $actorMay, $version);
 
             $renamed = $role->rename($name);
             // A revision that changes nothing is not one: no row tells anyone the role was revised.
@@ -163,24 +154,130 @@ final readonly class ManageRoles implements DeclaresAuditActions
     public function delete(Company $company, Uuid $roleId, ?Uuid $actorUserId, int $version): void
     {
         $this->transactions->run(function () use ($company, $roleId, $actorUserId, $version): void {
-            $role = $this->editable($company, $roleId);
-            // What it permits goes with it: a role revised since the screen read it is not erased unseen.
-            $this->versions->expect($role, $version);
-
-            // Members first, then the addresses invited AT this role and not yet joined. The database lets the delete
-            // through (an invitation's role is set to null, so accepted ones stay as history), and the person would
-            // only find out at the link that it can no longer be used.
-            $holders = $this->memberships->holdersOfRole($company->getId(), $roleId, self::NAMED_HOLDERS + 1);
-            $holders = array_merge($holders, $this->invitedToRole($company, $role));
-            if ([] !== $holders) {
-                throw new RoleInUse($role->getName(), \array_slice($holders, 0, self::NAMED_HOLDERS), \count($holders) > self::NAMED_HOLDERS);
-            }
+            $role = $this->deletable($company, $roleId, $version);
 
             // Recorded before the row goes: afterwards the name and the permissions exist nowhere else, and they are
             // the whole content of the question "what could somebody with this role do?".
             $this->record($company, $role, self::DELETED, $actorUserId);
             $this->roles->remove($role);
         });
+    }
+
+    /**
+     * What `create` refuses, read before the person is asked to prove who they are (nobody proves it only to be told
+     * no); `create` decides it again in its transaction.
+     *
+     * @param list<string>           $permissions
+     * @param \Closure(string): bool $actorMay
+     *
+     * @throws RoleNameTaken
+     * @throws UnknownPermission
+     * @throws PermissionNotHeld
+     */
+    public function assertMayCreate(Company $company, string $name, array $permissions, \Closure $actorMay): void
+    {
+        $this->creatable($company, $name, $permissions, $actorMay);
+    }
+
+    /**
+     * What `revise` refuses, read before the proof; decided again in its transaction.
+     *
+     * @param list<string>           $permissions
+     * @param \Closure(string): bool $actorMay
+     *
+     * @throws RoleNotFound
+     * @throws RoleNotEditable
+     * @throws RoleNameTaken
+     * @throws UnknownPermission
+     * @throws PermissionNotHeld
+     * @throws RecordChanged
+     */
+    public function assertMayRevise(Company $company, Uuid $roleId, string $name, array $permissions, \Closure $actorMay, ?int $version = null): void
+    {
+        $this->revisable($company, $roleId, $name, $permissions, $actorMay, $version);
+    }
+
+    /**
+     * What `delete` refuses, read before the proof; decided again in its transaction.
+     *
+     * @throws RoleNotFound
+     * @throws RoleNotEditable
+     * @throws RoleInUse
+     * @throws RecordChanged
+     */
+    public function assertMayDelete(Company $company, Uuid $roleId, int $version): void
+    {
+        $this->deletable($company, $roleId, $version);
+    }
+
+    /**
+     * @param list<string>           $permissions
+     * @param \Closure(string): bool $actorMay
+     *
+     * @return string the name as kept
+     *
+     * @throws RoleNameTaken
+     * @throws UnknownPermission
+     * @throws PermissionNotHeld
+     */
+    private function creatable(Company $company, string $name, array $permissions, \Closure $actorMay): string
+    {
+        $name = $this->cleanName($company, $name);
+        $this->assertKnown($permissions);
+        $this->assertHeld($permissions, $actorMay);
+
+        return $name;
+    }
+
+    /**
+     * @param list<string>           $permissions
+     * @param \Closure(string): bool $actorMay
+     *
+     * @return array{Role, string} the role and the name as kept
+     *
+     * @throws RoleNotFound
+     * @throws RoleNotEditable
+     * @throws RoleNameTaken
+     * @throws UnknownPermission
+     * @throws PermissionNotHeld
+     * @throws RecordChanged
+     */
+    private function revisable(Company $company, Uuid $roleId, string $name, array $permissions, \Closure $actorMay, ?int $version): array
+    {
+        $role = $this->editable($company, $roleId);
+        if (null !== $version) {
+            $this->versions->expect($role, $version);
+        }
+        $name = $this->cleanName($company, $name, $roleId);
+        $this->assertKnown($permissions);
+        // Only what is being ADDED must be held: a role may already carry what its editor lacks, and keeping it is not granting it.
+        $this->assertHeld(array_values(array_diff($permissions, $role->getPermissions())), $actorMay);
+
+        return [$role, $name];
+    }
+
+    /**
+     * @throws RoleNotFound
+     * @throws RoleNotEditable
+     * @throws RoleInUse
+     * @throws RecordChanged
+     */
+    private function deletable(Company $company, Uuid $roleId, int $version): Role
+    {
+        $role = $this->editable($company, $roleId);
+        // What it permits goes with it: a role revised since the screen read it is not erased unseen.
+        $this->versions->expect($role, $version);
+
+        // Members first, then the addresses invited AT this role and not yet joined. The database lets the delete
+        // through (an invitation's role is set to null, so accepted ones stay as history), and the person would
+        // only find out at the link that it can no longer be used.
+        $holders = $this->memberships->holdersOfRole($company->getId(), $roleId, self::NAMED_HOLDERS + 1);
+        $holders = array_merge($holders, $this->invitedToRole($company, $role));
+        if ([] !== $holders) {
+            throw new RoleInUse($role->getName(), \array_slice($holders, 0, self::NAMED_HOLDERS), \count($holders) > self::NAMED_HOLDERS);
+        }
+
+        return $role;
     }
 
     /**

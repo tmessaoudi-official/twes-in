@@ -89,9 +89,6 @@ final readonly class RestoreRecords implements DeclaresAuditActions
                 throw $removal->noLongerPending();
             }
             $merge = RemovalKind::Merge === $removal->getKind();
-            if (($merge || $this->onRestore) && (null === $actorUserId || !$this->stepUp->isRecent($actorUserId))) {
-                throw new StepUpRequired($merge ? 'Undoing a merge takes a proof given again in the last few minutes.' : 'This installation asks a proof given again in the last few minutes to restore.');
-            }
             $naming = $this->catalogue->naming($removal->getSubject());
             $kept = $removal->kept();
             if ($merge && null !== $kept) {
@@ -105,6 +102,10 @@ final readonly class RestoreRecords implements DeclaresAuditActions
                 if ([] !== $traded) {
                     throw new MergeTransacted($traded);
                 }
+            }
+            // Asked once every refusal above is said: nobody proves who they are only to be told no.
+            if (($merge || $this->onRestore) && (null === $actorUserId || !$this->stepUp->isRecent($actorUserId))) {
+                throw new StepUpRequired($merge ? 'Undoing a merge takes a proof given again in the last few minutes.' : 'This installation asks a proof given again in the last few minutes to restore.');
             }
             // The rows first: a refused restore leaves the removal as it was, in memory too. What a merge moved goes back
             // once the records it names stand again.

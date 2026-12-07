@@ -133,8 +133,17 @@ final readonly class VendorImport implements DeclaresImport
         return RowIdentity::ofColumns($record, $this->identityColumns());
     }
 
+    /**
+     * A row setting or changing bank details asks who is at the screen again, once for the whole file and only once
+     * every row is read: a file refused for its rows is said so first, and nothing is kept before the proof.
+     *
+     * @throws StepUpRequired
+     */
     public function finished(Company $company, ImportContext $context, ?Uuid $actorUserId): void
     {
+        if ($context->proofAsked() && (null === $actorUserId || !$this->stepUp->isRecent($actorUserId))) {
+            throw new StepUpRequired();
+        }
     }
 
     public function subjectFor(Company $company): ImportSubject
@@ -181,8 +190,8 @@ final readonly class VendorImport implements DeclaresImport
             // Judged before the write, which changes the vendor in place.
             $phone = $this->manage->phoneKept($company, $input, $existing);
             $numbers = $this->manage->numbersDoubted($company, $input, $existing);
-            if (!$context->dryRun && $input->profile->changesBankDetailsOf($existing?->getProfile()) && (null === $actorUserId || !$this->stepUp->isRecent($actorUserId))) {
-                throw new StepUpRequired();
+            if (!$context->dryRun && $input->profile->changesBankDetailsOf($existing?->getProfile())) {
+                $context->asksProof();
             }
             if (null === $existing) {
                 $written = $this->manage->create($company, $input, $actorUserId);

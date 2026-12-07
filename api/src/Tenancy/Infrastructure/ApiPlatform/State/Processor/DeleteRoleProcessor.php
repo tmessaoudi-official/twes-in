@@ -35,11 +35,14 @@ final readonly class DeleteRoleProcessor implements ProcessorInterface
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): null
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), CompanyProfileResource::WRITE_PERMISSION);
-        $this->proof->demand($this->guard->account()->getId());
         $version = DeleteVersion::of($context);
+        $roleId = CompanyPath::identifier($uriVariables, 'roleId');
 
         try {
-            $this->roles->delete($company, CompanyPath::identifier($uriVariables, 'roleId'), $this->guard->account()->getId(), $version);
+            // What the role refuses is said first: nobody proves who they are only to be told no.
+            $this->roles->assertMayDelete($company, $roleId, $version);
+            $this->proof->demand($this->guard->account()->getId());
+            $this->roles->delete($company, $roleId, $this->guard->account()->getId(), $version);
         } catch (RoleNotFound $missing) {
             throw new NotFoundHttpException($missing->getMessage(), $missing);
         } catch (RoleNotEditable $refused) {

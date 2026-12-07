@@ -30,6 +30,7 @@ use App\Module\Vendors\Domain\ValueObject\VendorProfile;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -462,7 +463,8 @@ final class ProductMergeTest extends ApiTestCase
     }
 
     /** Merges are undone last first: the earlier one waits while the product it kept is merged into another. */
-    public function testAMergeWhoseProductKeptWasMergedSinceIsUndoneOnlyAfterThatOne(): void
+    #[DataProvider('proofOrNone')]
+    public function testAMergeWhoseProductKeptWasMergedSinceIsUndoneOnlyAfterThatOne(bool $proved): void
     {
         $this->signedIn();
         [$first, $second, $last] = [$this->products['VIS-6B'], $this->products['VIS-6'], $this->products['VIS-6C']];
@@ -470,10 +472,14 @@ final class ProductMergeTest extends ApiTestCase
         $this->receivedEarlier();
         $earlier = $this->stringAt($this->merged($second, [$first]), 'id');
         $later = $this->stringAt($this->merged($last, [$second]), 'id');
+        if (!$proved) {
+            $this->withoutProof(self::PASSWORD);
+        }
 
         $this->postJson($this->path("record-removals/$earlier/restore"), null);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame('merge_alias', $this->json()['error'] ?? null);
+        $this->stepUp(self::PASSWORD);
         $this->postJson($this->path("record-removals/$later/restore"), null);
         self::assertResponseIsSuccessful();
 

@@ -84,6 +84,27 @@ final class PlatformWritesStepUpTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
     }
 
+    /**
+     * What refuses a new company whatever the proof is said before it: a name another company has (which the platform's
+     * list, read without a proof, shows anyway), a country no preset serves.
+     */
+    #[DataProvider('proofOrNone')]
+    public function testWhatRefusesANewCompanyIsSaidBeforeTheProof(bool $proved): void
+    {
+        $this->createCompany('Acme');
+        if ($proved) {
+            $this->stepUp(self::PASSWORD);
+        }
+
+        $this->postJson('/api/companies', ['name' => 'Acme', 'countryCode' => 'TN', 'currency' => 'TND', 'locale' => 'fr', 'timezone' => 'Africa/Tunis']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a name taken');
+        $this->postJson('/api/companies', ['name' => 'Berlin GmbH', 'countryCode' => 'DE', 'currency' => 'EUR', 'locale' => 'fr', 'timezone' => 'Europe/Berlin']);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a country no preset serves');
+
+        $this->postJson('/api/companies', ['name' => 'Globex', 'countryCode' => 'TN', 'currency' => 'TND', 'locale' => 'fr', 'timezone' => 'Africa/Tunis']);
+        self::assertResponseStatusCodeSame($proved ? Response::HTTP_CREATED : Response::HTTP_FORBIDDEN);
+    }
+
     public function testReadingThePlatformAsksNothing(): void
     {
         $this->client->request('GET', '/api/platform/companies', [], [], ['HTTP_ACCEPT' => 'application/ld+json']);

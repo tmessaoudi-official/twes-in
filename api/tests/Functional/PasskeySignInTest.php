@@ -14,6 +14,7 @@ use App\Settings\Application\ChangeSettings;
 use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Tests\Support\FakeAuthenticator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -52,26 +53,35 @@ final class PasskeySignInTest extends ApiTestCase
         self::assertSame(['passkey_sign_in_on'], $this->securityNotices(), 'its owner is told by mail');
         self::assertSame(1, $this->audited('auth.passkey_sign_in_on'));
         self::assertTrue($this->switchState());
+
+        // Already on: nothing to prove, nothing said.
+        $this->forgetStepUp();
+        $this->sendJson('PUT', self::SWITCH, ['enabled' => true]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertSame([], $this->securityNotices(), 'nothing queued by a switch already on');
+        self::assertSame(1, $this->audited('auth.passkey_sign_in_on'));
     }
 
-    public function testItIsOfferedOnlyBesideTheAuthenticatorAndAPasskeyThatCanSignInAlone(): void
+    #[DataProvider('proofOrNone')]
+    public function testItIsOfferedOnlyBesideTheAuthenticatorAndAPasskeyThatCanSignInAlone(bool $proved): void
     {
         $this->createUser(self::EMAIL, self::PASSWORD);
         $this->login(self::EMAIL, self::PASSWORD);
         $this->registerPasskey(new FakeAuthenticator(), residentKey: true);
 
-        $this->stepUp(self::PASSWORD);
+        $this->proofOrForget($proved);
         $this->sendJson('PUT', self::SWITCH, ['enabled' => true]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame('passkey_sign_in_needs_authenticator', $this->json()['error'] ?? null);
     }
 
-    public function testAPasskeyTheBrowserKeptOffTheDeviceCannotBeTheWayIn(): void
+    #[DataProvider('proofOrNone')]
+    public function testAPasskeyTheBrowserKeptOffTheDeviceCannotBeTheWayIn(bool $proved): void
     {
         $this->signedInWithAuthenticator();
         $this->registerPasskey(new FakeAuthenticator(), residentKey: false);
 
-        $this->stepUp(self::PASSWORD);
+        $this->proofOrForget($proved);
         $this->sendJson('PUT', self::SWITCH, ['enabled' => true]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame('passkey_sign_in_needs_passkey', $this->json()['error'] ?? null);
@@ -83,7 +93,8 @@ final class PasskeySignInTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
     }
 
-    public function testTheInstallationsOperatorsMayKeepItOffForEveryone(): void
+    #[DataProvider('proofOrNone')]
+    public function testTheInstallationsOperatorsMayKeepItOffForEveryone(bool $proved): void
     {
         $this->signedInWithAuthenticator();
         $this->registerPasskey(new FakeAuthenticator(), residentKey: true);
@@ -93,7 +104,7 @@ final class PasskeySignInTest extends ApiTestCase
 
         $this->getJson('/api/auth/me');
         self::assertFalse($this->boolAt($this->section($this->json(), 'mfa'), 'passkeySignInAllowed'));
-        $this->stepUp(self::PASSWORD);
+        $this->proofOrForget($proved);
         $this->sendJson('PUT', self::SWITCH, ['enabled' => true]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame('passkey_sign_in_off', $this->json()['error'] ?? null);
@@ -205,7 +216,7 @@ final class PasskeySignInTest extends ApiTestCase
     }
 
     /** @param \Closure(self, FakeAuthenticator): array<string, mixed> $credential */
-    #[\PHPUnit\Framework\Attributes\DataProvider('signInRefusals')]
+    #[DataProvider('signInRefusals')]
     public function testEveryRefusalAnswersTheSame(\Closure $credential): void
     {
         $known = $this->switchedOn();
@@ -305,6 +316,17 @@ final class PasskeySignInTest extends ApiTestCase
         $this->getJson('/api/auth/me');
 
         return $this->boolAt($this->section($this->json(), 'mfa'), 'passkeySignIn');
+    }
+
+    /** A fresh proof, or none at all: registering a passkey left one behind. */
+    /** A proof given now, or the last one let grow older than the API keeps it: signing in again would ask the passkey. */
+    private function proofOrForget(bool $proved): void
+    {
+        if ($proved) {
+            $this->stepUp(self::PASSWORD);
+        } else {
+            $this->moveClock('+6 minutes');
+        }
     }
 
     /** A new sign-in carries no proof of who is at the screen: the second factor finishes the login, it is not the step-up. */

@@ -89,13 +89,16 @@ final readonly class ReportExportController implements BulkFile, DeclaresAuditAc
             // The company guard has already refused anyone not signed in, so this is a contradiction, not a user error.
             throw new \LogicException('A report file is served behind the firewall.');
         }
-        // Asked after the company and the report, so a stranger still meets the same 404 as for any company of others.
-        if (!$this->stepUp->isRecent($account->getId())) {
-            return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
-        }
-
         try {
-            $result = $this->run->run($report, $reading, $asked->periodFor($report, $reading), $asked->comparison);
+            // What the question asks that the report cannot answer is refused before a proof is asked: one given for it
+            // would be asked for nothing.
+            $period = $asked->periodFor($report, $reading);
+            $this->run->refuseWhatCannotRun($report, $reading, $asked->comparison);
+            // Asked after the company and the report, so a stranger still meets the same 404 as for any company of others.
+            if (!$this->stepUp->isRecent($account->getId())) {
+                return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
+            }
+            $result = $this->run->run($report, $reading, $period, $asked->comparison);
         } catch (InvalidReportRequest $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason, $refused->params, $refused);
         }

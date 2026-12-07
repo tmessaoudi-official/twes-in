@@ -12,6 +12,7 @@ namespace App\Tests\Functional;
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Tenancy\Domain\Model\Company;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -97,6 +98,41 @@ final class VendorBankDetailsStepUpTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
+    /**
+     * What refuses a vendor with bank details whatever the proof is said before it: a number another vendor has, a
+     * version saved since. Nobody proves who they are only to be told so.
+     */
+    #[DataProvider('proofOrNone')]
+    public function testWhatRefusesTheVendorIsSaidBeforeTheProof(bool $proved): void
+    {
+        $id = $this->createdWithBankDetails();
+        $this->sendJson('PUT', $this->path($id), $this->vendor(['version' => 1, 'iban' => self::IBAN, 'bic' => 'BIATTNTT', 'city' => 'Sfax']));
+        self::assertResponseIsSuccessful();
+        if ($proved) {
+            $this->stepUp(self::PASSWORD);
+        }
+
+        $this->postJson($this->path(), $this->vendor(['name' => 'Autre', 'iban' => self::IBAN]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a number another vendor has');
+        $this->sendJson('PUT', $this->path($id), $this->vendor(['version' => 1, 'iban' => 'TN7004018104003691000188']));
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a version saved since');
+        self::assertSame('/problems/record-changed', $this->json()['type']);
+
+        $this->sendJson('PUT', $this->path($id), $this->vendor(['version' => 2, 'iban' => 'TN7004018104003691000188']));
+        if ($proved) {
+            self::assertResponseIsSuccessful();
+        } else {
+            $this->assertStepUpRequired();
+        }
+        $this->postJson($this->path(), $this->vendor(['number' => 'FRN-0002', 'iban' => self::IBAN]));
+        if ($proved) {
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        } else {
+            $this->assertStepUpRequired();
+            self::assertSame(1, $this->vendors());
+        }
+    }
+
     public function testAnImportSettingBankDetailsWaitsForTheProofAndKeepsNothingBefore(): void
     {
         $file = self::HEADER."\nFRN-0001,Aciers du Sud,".self::IBAN.",BIATTNTT\nFRN-0002,Outillage Pro,,\n";
@@ -110,6 +146,25 @@ final class VendorBankDetailsStepUpTest extends ApiTestCase
         $this->import($file);
         self::assertResponseIsSuccessful();
         self::assertSame(2, $this->vendors());
+    }
+
+    /** A file refused for one of its rows says so whatever the proof: the proof is asked once every row is read. */
+    #[DataProvider('proofOrNone')]
+    public function testAnImportRefusedForItsRowsSaysSoBeforeTheProof(bool $proved): void
+    {
+        if ($proved) {
+            $this->stepUp(self::PASSWORD);
+        }
+
+        $this->import(self::HEADER."\nFRN-0001,Aciers du Sud,".self::IBAN.",BIATTNTT\n,Sans numéro,,\n");
+
+        // Its report, as for any file stopped on its rows, never the proof.
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $rejected = $this->json()['rejected'];
+        self::assertIsArray($rejected);
+        self::assertSame([3], array_column($rejected, 'line'));
+        self::assertFalse($this->json()['committed']);
+        self::assertSame(0, $this->vendors());
     }
 
     public function testAnImportChangingAVendorsBankDetailsWaitsForTheProof(): void

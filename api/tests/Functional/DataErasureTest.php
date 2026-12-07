@@ -35,6 +35,7 @@ use App\Shared\Infrastructure\Realtime\LiveChangesAnswer;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tests\Unit\Files\Application\AttachmentsTest;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
@@ -140,6 +141,15 @@ final class DataErasureTest extends ApiTestCase
             ['part' => 'drafts', 'counts' => ['drafts' => 2, 'quotes' => 1]],
         ], $this->json()['parts']);
         self::assertNull($this->json()['pending']);
+    }
+
+    #[DataProvider('proofOrNone')]
+    public function testPartsNoErasureKnowsAreRefused(bool $proved): void
+    {
+        $this->signedIn('owner@twes.local', 'owner');
+        if ($proved) {
+            $this->stepUp(self::PASSWORD);
+        }
 
         $this->postJson($this->path('data-erasures'), ['parts' => ['stock_map', 'nothing_of_the_kind']]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -147,6 +157,13 @@ final class DataErasureTest extends ApiTestCase
         $this->postJson($this->path('data-erasures'), ['parts' => []]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame(['no_part', []], $this->refusalOf('parts'));
+
+        $this->postJson($this->path('data-erasures'), ['parts' => ['stock_map']]);
+        self::assertResponseStatusCodeSame($proved ? Response::HTTP_CREATED : Response::HTTP_FORBIDDEN);
+        if (!$proved) {
+            self::assertSame('step_up_required', $this->json()['error'] ?? null);
+            self::assertSame(0, $this->rowsOf('SELECT COUNT(*) FROM data_erasure'));
+        }
     }
 
     public function testErasingTakesThePartsAwayAtOnceAndUndoPutsBackEveryRowAsItWas(): void
@@ -238,17 +255,31 @@ final class DataErasureTest extends ApiTestCase
         self::assertSame($before, $this->snapshot());
     }
 
-    public function testWhileOneErasureMayStillBeUndoneAnotherWaits(): void
+    #[DataProvider('proofOrNone')]
+    public function testWhileOneErasureMayStillBeUndoneAnotherWaits(bool $proved): void
     {
         $this->signedIn('owner@twes.local', 'owner');
         $this->stepUp(self::PASSWORD);
         $this->postJson($this->path('data-erasures'), ['parts' => ['stock_map']]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $first = $this->stringAt($this->json(), 'id');
+        if (!$proved) {
+            $this->withoutProof(self::PASSWORD);
+        }
 
         $this->postJson($this->path('data-erasures'), ['parts' => ['drafts']]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame(['error' => 'erasure_pending', 'id' => $first], $this->json());
+        if (!$proved) {
+            // The undo asks no proof; once nothing waits, the erasure asks one again.
+            $this->postJson($this->path("data-erasures/$first/undo"), null);
+            self::assertResponseIsSuccessful();
+            $this->postJson($this->path('data-erasures'), ['parts' => ['drafts']]);
+            self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+            self::assertSame('step_up_required', $this->json()['error'] ?? null);
+
+            return;
+        }
 
         $this->postJson($this->path("data-erasures/$first/undo"), null);
         self::assertResponseIsSuccessful();

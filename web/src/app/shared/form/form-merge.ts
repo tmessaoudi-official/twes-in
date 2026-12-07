@@ -2,6 +2,7 @@
 
 import type { DescriptorFormGroup } from './form-builder';
 import type { FieldValue, FormValues } from './form-types';
+import { typedText } from './typed-text';
 
 /** A field both people changed: what is typed here, and what the other person saved. */
 export interface FieldConflict {
@@ -47,4 +48,76 @@ export function mergeSavedVersion(
 
 function same(a: FieldValue | undefined, b: FieldValue | undefined): boolean {
   return (a ?? null) === (b ?? null) || String(a ?? '') === String(b ?? '');
+}
+
+const DECIMAL = /^(-?)(\d+)(?:\.(\d+))?$/;
+
+/**
+ * Whether what is typed is what the API keeps of it: the same value, or the same text but for what `typedText` takes off its ends (spaces, a paste's marks),
+ * or the same decimal written at another scale (1350 kept as 1350.000). Compared as written, never as a float, since an
+ * amount here holds more digits than a float keeps.
+ */
+export function keptAs(typed: FieldValue | undefined, saved: FieldValue | undefined): boolean {
+  if (same(typed, saved)) return true;
+  const mine = typedText(String(typed ?? ''));
+  const theirs = typedText(String(saved ?? ''));
+  return mine === theirs || (decimal(mine) ?? mine) === (decimal(theirs) ?? theirs);
+}
+
+/**
+ * `keptAs` for what a page compares outside its form, a part shown as one text: a document's lines written as JSON are
+ * read value by value, so a price typed 2.50 is the 2.5000 the API keeps; a text that is not JSON is read as one value.
+ */
+export function partKeptAs(shown: string, saved: string): boolean {
+  if (shown === saved) return true;
+  const mine = parsed(shown);
+  const theirs = parsed(saved);
+  if (mine === undefined || theirs === undefined) return keptAs(shown, saved);
+  return deeplyKeptAs(mine, theirs);
+}
+
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+function deeplyKeptAs(mine: unknown, theirs: unknown): boolean {
+  if (Array.isArray(mine) || Array.isArray(theirs)) {
+    return (
+      Array.isArray(mine) &&
+      Array.isArray(theirs) &&
+      mine.length === theirs.length &&
+      mine.every((value, index) => deeplyKeptAs(value, theirs[index]))
+    );
+  }
+  if (isRecord(mine) || isRecord(theirs)) {
+    if (!isRecord(mine) || !isRecord(theirs)) return false;
+    const keys = new Set([...Object.keys(mine), ...Object.keys(theirs)]);
+    return [...keys].every((key) => deeplyKeptAs(mine[key], theirs[key]));
+  }
+  return keptAs(leaf(mine), leaf(theirs));
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function leaf(value: unknown): FieldValue | undefined {
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+    ? value
+    : value === null
+      ? null
+      : undefined;
+}
+
+function decimal(text: string): string | null {
+  const parts = DECIMAL.exec(text);
+  if (parts === null) return null;
+  const whole = parts[2].replace(/^0+(?=\d)/, '');
+  const fraction = (parts[3] ?? '').replace(/0+$/, '');
+  const written = fraction === '' ? whole : `${whole}.${fraction}`;
+  return written === '0' ? '0' : `${parts[1]}${written}`;
 }

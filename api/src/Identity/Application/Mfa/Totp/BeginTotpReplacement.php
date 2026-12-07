@@ -44,13 +44,13 @@ final readonly class BeginTotpReplacement
      */
     public function handle(Uuid $userId): TotpEnrolment
     {
-        if (!$this->stepUp->isRecent($userId)) {
-            throw new StepUpRequired();
-        }
-
+        // Refused before a proof is asked: one given to replace an app that is not there would be asked for nothing.
         $user = $this->users->ofId($userId);
         if (null === $user || !$user->hasTotp()) {
             throw new AuthenticatorNotEnrolled();
+        }
+        if (!$this->stepUp->isRecent($userId)) {
+            throw new StepUpRequired();
         }
 
         $secret = $this->totp->generateSecret();

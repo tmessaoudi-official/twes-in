@@ -664,7 +664,7 @@ export class ProductPage {
       this.feedback.success('products.saved');
     } else if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      await this.sync.savedElsewhere();
+      if ((await this.sync.savedElsewhere()) === 'mine') this.feedback.success('products.saved');
     } else {
       this.showRefused();
     }
@@ -696,7 +696,7 @@ export class ProductPage {
       );
     } else if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      await this.sync.savedElsewhere();
+      await this.sync.changedMeanwhile();
     }
   }
 
@@ -706,7 +706,7 @@ export class ProductPage {
    */
   protected async productMoved(how: 'saved' | 'changed'): Promise<void> {
     if (how === 'saved') await this.sync.savedBeside();
-    else await this.sync.savedElsewhere();
+    else await this.sync.changedMeanwhile();
   }
 
   /** Each field the API refused said on that field; the line above the form stays for what it says as a whole. */
