@@ -64,6 +64,9 @@ export class BuildApi {
               stepUpSeconds: body.web.stepUpSeconds,
               recordsUndoableSeconds: body.web.recordsUndoableSeconds,
               erasureUndoableSeconds: body.web.erasureUndoableSeconds,
+              attachmentMaxBytes: body.web.attachmentMaxBytes,
+              attachmentTypes: body.web.attachmentTypes,
+              attachmentsPerSubject: body.web.attachmentsPerSubject,
             },
           }
         : {}),

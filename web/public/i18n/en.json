@@ -854,6 +854,7 @@
     "file": {
       "drop": "or drop it here",
       "limits": "{{types}} · up to {{size}}",
+      "limits_files": "{{types}} · up to {{size}} and {{max}} {max, plural, one {file} other {files}}",
       "refused": "This type of file is not accepted ({{types}}).",
       "too_large": "This file is over {{size}}.",
       "mb": "{{count}} MB",
@@ -2125,9 +2126,9 @@
       "invalid": "This was refused. Check the product, the location and the quantity.",
       "level_taken": "Another floor of this establishment is already at that level.",
       "cost_known": "The cost of this receipt is already known.",
-      "file_refused": "This file is not kept: a non-empty PDF, PNG, JPEG or WebP, and at most 10 files per loss.",
+      "file_refused": "This file is not kept: check its type, its size and how many files are already attached.",
       "files_full": "This file cannot come back: the loss already holds as many files as it may. Remove one first.",
-      "file_too_large": "This file is over 10 MB."
+      "file_too_large": "This file is too large to be sent."
     },
     "stock": {
       "title": "Stock",
@@ -2241,7 +2242,7 @@
       },
       "files": {
         "title": "Files of the loss",
-        "hint": "A photo of what was lost or broken, the complaint filed for a theft, a destruction certificate: PDF, PNG, JPEG or WebP, at most 10 MB, 10 files per loss.",
+        "hint": "A photo of what was lost or broken, the complaint filed for a theft, a destruction certificate.",
         "none": "No file for this loss.",
         "add": "Attach a photo or a proof",
         "remove": "Remove {{name}} from the loss",
@@ -2538,7 +2539,7 @@
     "attachments": {
       "title": "Receipts",
       "add": "Attach a file",
-      "hint": "PDF, PNG, JPEG or WebP, up to 10 MB and 10 files. The type is read from the file itself.",
+      "hint": "The type is read from the file itself.",
       "none": "No receipt attached yet.",
       "remove": "Remove {{name}}",
       "remove_short": "Remove",
@@ -2573,9 +2574,9 @@
       "conflict": "Only a draft expense can be changed, deleted or have a receipt removed.",
       "name_taken": "Another category under the same parent already has this name.",
       "invalid": "The change was refused. Check the vendor, the category, the tax and the amount.",
-      "file_refused": "The file was refused: it must be a PDF, PNG, JPEG or WebP image of up to 10 MB, not empty, and the expense may hold at most 10 files.",
+      "file_refused": "The file was refused: check its type, its size and how many files are already attached.",
       "files_full": "This file cannot come back: the expense already holds as many files as it may. Remove one first.",
-      "file_too_large": "The file is larger than 10 MB.",
+      "file_too_large": "The file is too large to be sent.",
       "period_closed": "The books are closed on that day: choose a day after the closing."
     },
     "withheld": "Withheld at {{rate}}%: {{amount}} · paid {{paid}}",
@@ -3479,7 +3480,7 @@
     "attachments": {
       "title": "Attachments",
       "add": "Attach a file",
-      "hint": "The signed agreement, the customer's request… PDF, PNG, JPEG or WebP, up to 10 MB and 10 files.",
+      "hint": "The signed agreement, the customer's request…",
       "none": "No attachment yet.",
       "remove": "Remove {{name}}",
       "remove_short": "Remove",
@@ -3497,7 +3498,7 @@
       "conflict": "The quote changed state meanwhile, or an invoice drawn from it already exists.",
       "invalid": "The quote was refused. Check the customer, the lines and the dates.",
       "customer_unavailable": "This customer has been deactivated, or merged into another, since: choose the customer on the draft (after a merge, the customer kept), or reactivate it on its record.",
-      "file_refused": "The file was refused: it must be a PDF or a PNG, JPEG or WebP image of at most 10 MB, not empty, and a quote holds at most 10 files.",
+      "file_refused": "The file was refused: check its type, its size and how many files are already attached.",
       "files_full": "This file cannot come back: the quote already holds as many files as it may. Remove one first.",
       "deposit_refused": "This deposit is refused: it stays under the quote's total and under what its other deposits leave, to the currency's smallest unit.",
       "deposit_pending": "A deposit invoice of this quote is still a draft: issue or abandon it before invoicing the quote."

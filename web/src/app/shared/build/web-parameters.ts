@@ -24,6 +24,19 @@ export interface WebParameterValues {
   recordsUndoableSeconds: number;
   /** How long an erasure can be taken back, in seconds (`app.erasure.undoable_for`). */
   erasureUndoableSeconds: number;
+  /** The most a file attached to a record holds, in bytes (`app.files.upload_max_bytes`). */
+  attachmentMaxBytes: number;
+  /** The media types such a file may be, read by the API from its bytes (`app.files.attachment_types`). */
+  attachmentTypes: readonly string[];
+  /** The most files one record keeps (`app.files.attachments_per_subject`). */
+  attachmentsPerSubject: number;
+}
+
+/** What a file attached to a record may be, which the zone taking one states and checks before sending it. */
+export interface AttachmentLimits {
+  maxBytes: number;
+  types: readonly string[];
+  perSubject: number;
 }
 
 /**
@@ -41,6 +54,9 @@ export const WEB_PARAMETERS_UNTIL_TOLD: WebParameterValues = {
   stepUpSeconds: 300,
   recordsUndoableSeconds: 86400,
   erasureUndoableSeconds: 86400,
+  attachmentMaxBytes: 10485760,
+  attachmentTypes: ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'],
+  attachmentsPerSubject: 10,
 };
 
 /**
@@ -79,6 +95,24 @@ export class WebParameters {
   readonly stepUpSeconds = computed(() => this.values().stepUpSeconds);
   readonly recordsUndoableSeconds = computed(() => this.values().recordsUndoableSeconds);
   readonly erasureUndoableSeconds = computed(() => this.values().erasureUndoableSeconds);
+
+  /** What a file attached to a record may be: an expense's, a quote's, a loss's, never a fixed 10 MB. */
+  readonly attachments = computed(
+    (): AttachmentLimits => {
+      const values = this.values();
+      return {
+        maxBytes: values.attachmentMaxBytes,
+        types: values.attachmentTypes,
+        perSubject: values.attachmentsPerSubject,
+      };
+    },
+    {
+      equal: (a, b) =>
+        a.maxBytes === b.maxBytes &&
+        a.perSubject === b.perSubject &&
+        a.types.join(',') === b.types.join(','),
+    },
+  );
 
   /** What the API said; the last answer wins, so an operator's change reaches a page left open. */
   tell(values: WebParameterValues): void {

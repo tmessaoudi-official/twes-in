@@ -22,11 +22,16 @@ export class CustomerView {
 
   readonly active = computed(() => (this.session.me()?.customerScreenCompanyId ?? null) !== null);
 
-  /** Holds the sign-in on the working company's screen; false when there is none or the API would not. */
+  /**
+   * Holds the sign-in on the working company's screen; false when there is none or the API would not, which it says,
+   * since the screen then goes home: a refusal said already (the demo's) is not said again.
+   */
   async on(): Promise<boolean> {
     if (this.active()) return true;
     const company = this.session.me()?.company?.id;
-    return company !== undefined && (await this.hold.hold(company));
+    const held = company === undefined ? false : await this.hold.hold(company);
+    if (held === false) this.feedback.failure('customer_screen.hold_failed');
+    return held === true;
   }
 
   /** Leaving takes the password or a passkey; true once it is off, false when the person gave up or the API kept it. */

@@ -244,14 +244,14 @@ describe('CustomerScreenPage', () => {
     expect(all('customer-screen-name').map((e) => e.textContent?.trim())).toEqual(['Écrou']);
   });
 
-  it('says so and goes home when the API would not hold the sign-in on the screen', async () => {
+  it('goes home when the API would not hold the sign-in on the screen, CustomerView saying why', async () => {
     fixture.destroy();
     view.on.mockResolvedValueOnce(false);
     fixture = TestBed.createComponent(CustomerScreenPage);
     await settle();
 
     const said = (TestBed.inject(Feedback) as RecordedFeedback).said.map((toast) => toast.key);
-    expect(said).toContain('customer_screen.hold_failed');
+    expect(said).not.toContain('customer_screen.hold_failed');
     expect(router.navigateByUrl).toHaveBeenCalledWith('/');
   });
 

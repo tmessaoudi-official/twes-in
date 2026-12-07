@@ -74,6 +74,8 @@ export class FileDrop {
   readonly label = input.required<string>();
   readonly accept = input('');
   readonly maxBytes = input<number | null>(null);
+  /** How many files the record keeps, said with the size when given (`app.files.attachments_per_subject`). */
+  readonly maxFiles = input<number | null>(null);
   readonly disabled = input(false);
   readonly testId = input('');
   readonly chosenName = input<string | null>(null);
@@ -101,7 +103,14 @@ export class FileDrop {
     const types = this.typesText();
     const max = this.maxBytes();
     if (max === null) return types;
-    return this.translate.instant('form.file.limits', { types, size: this.sizeText(max) });
+    const files = this.maxFiles();
+    return files === null
+      ? this.translate.instant('form.file.limits', { types, size: this.sizeText(max) })
+      : this.translate.instant('form.file.limits_files', {
+          types,
+          size: this.sizeText(max),
+          max: files,
+        });
   }
 
   protected dragOver(event: DragEvent): void {

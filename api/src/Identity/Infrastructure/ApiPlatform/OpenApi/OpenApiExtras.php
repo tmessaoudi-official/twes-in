@@ -98,7 +98,7 @@ final readonly class OpenApiExtras implements OpenApiFactoryInterface
                 ],
                 'web' => [
                     'type' => 'object',
-                    'required' => ['errorReportsPerPage', 'errorReportBytes', 'errorMessageLength', 'errorStackLength', 'submissionRetryMinutes', 'passwordResetSeconds', 'signupSeconds', 'stepUpSeconds', 'recordsUndoableSeconds', 'erasureUndoableSeconds'],
+                    'required' => ['errorReportsPerPage', 'errorReportBytes', 'errorMessageLength', 'errorStackLength', 'submissionRetryMinutes', 'passwordResetSeconds', 'signupSeconds', 'stepUpSeconds', 'recordsUndoableSeconds', 'erasureUndoableSeconds', 'attachmentMaxBytes', 'attachmentTypes', 'attachmentsPerSubject'],
                     'description' => 'What the operator set for the page itself, read as it starts',
                     'properties' => [
                         'errorReportsPerPage' => ['type' => 'integer', 'description' => 'The errors one page load reports to POST /api/client-errors (app.client_errors.per_page); 0 sends none'],
@@ -111,6 +111,9 @@ final readonly class OpenApiExtras implements OpenApiFactoryInterface
                         'stepUpSeconds' => ['type' => 'integer', 'description' => 'How long a confirmed step-up proof holds, in seconds (app.step_up.valid_for)'],
                         'recordsUndoableSeconds' => ['type' => 'integer', 'description' => 'How long a delete, a merge or an import can be taken back, in seconds (app.records.undoable_for)'],
                         'erasureUndoableSeconds' => ['type' => 'integer', 'description' => 'How long an erasure can be taken back, in seconds (app.erasure.undoable_for)'],
+                        'attachmentMaxBytes' => ['type' => 'integer', 'description' => 'The most a file attached to a record holds, in bytes (app.files.upload_max_bytes)'],
+                        'attachmentTypes' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The media types a file attached to a record may be, read from its bytes (app.files.attachment_types)'],
+                        'attachmentsPerSubject' => ['type' => 'integer', 'description' => 'The most files one record keeps (app.files.attachments_per_subject)'],
                     ],
                 ],
             ],

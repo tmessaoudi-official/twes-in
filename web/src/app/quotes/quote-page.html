@@ -377,8 +377,9 @@
                 <app-file-drop
                   class="w-full max-w-sm"
                   [label]="'quotes.attachments.add' | translate"
-                  accept="application/pdf,image/png,image/jpeg,image/webp"
-                  [maxBytes]="maxBytes"
+                  [accept]="fileLimits().types.join(',')"
+                  [maxBytes]="fileLimits().maxBytes"
+                  [maxFiles]="fileLimits().perSubject"
                   [disabled]="busy()"
                   testId="quote-attach"
                   [refused]="fileRefused()"

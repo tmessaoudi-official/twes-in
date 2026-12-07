@@ -23,7 +23,6 @@ import { Router } from '@angular/router';
 import { CompanyBrand } from '../company/company-brand';
 import { TranslatePipe } from '@ngx-translate/core';
 import { CustomerView } from '../shared/customer-view/customer-view';
-import { Feedback } from '../shared/feedback/feedback';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { AmountPipe, DayPipe } from '../shared/i18n/format-pipes';
 import { Session } from '../shared/session/session';
@@ -69,7 +68,6 @@ export class CustomerScreenPage {
   private readonly session = inject(Session);
   private readonly view = inject(CustomerView);
   private readonly router = inject(Router);
-  private readonly feedback = inject(Feedback);
   private readonly format = inject(FormatFacade);
   private readonly storage = inject(CUSTOMER_SCREEN_PLACE_STORAGE);
   private readonly injector = inject(Injector);
@@ -204,10 +202,9 @@ export class CustomerScreenPage {
     this.choosing.set(places.length > 1);
   }
 
-  /** Without the API's hold the screen would be a page any other tab could leave: it says so and goes home instead. */
+  /** Without the API's hold the screen would be a page any other tab could leave: it goes home instead, `CustomerView` saying why. */
   private async holdTheSignIn(): Promise<void> {
     if (await this.view.on()) return;
-    this.feedback.failure('customer_screen.hold_failed');
     await this.router.navigateByUrl('/');
   }
 

@@ -68,6 +68,9 @@ describe('BuildApi', () => {
           stepUpSeconds: 300,
           recordsUndoableSeconds: 7200,
           erasureUndoableSeconds: 86400,
+          attachmentMaxBytes: 5242880,
+          attachmentTypes: ['application/pdf', 'image/png'],
+          attachmentsPerSubject: 3,
         },
       },
       { status: 503, statusText: 'Service Unavailable' },
@@ -83,6 +86,9 @@ describe('BuildApi', () => {
       stepUpSeconds: 300,
       recordsUndoableSeconds: 7200,
       erasureUndoableSeconds: 86400,
+      attachmentMaxBytes: 5242880,
+      attachmentTypes: ['application/pdf', 'image/png'],
+      attachmentsPerSubject: 3,
     });
   });
 

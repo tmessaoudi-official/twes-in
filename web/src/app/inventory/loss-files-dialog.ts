@@ -9,7 +9,7 @@ import { FileDrop } from '../shared/form/file-drop';
 import type { FieldError } from '../shared/form/form-builder';
 import { FormStep } from '../shared/form/form-step';
 import { RefusalFigures } from '../shared/form/refusal-figures';
-import { ATTACHMENT_MAX_BYTES } from '../shared/form/file-limits';
+import { WebParameters } from '../shared/build/web-parameters';
 import { MomentPipe } from '../shared/i18n/format-pipes';
 import { InventoryFacade } from './inventory-facade';
 import type { StockLossFile } from './inventory-types';
@@ -105,8 +105,9 @@ export interface LossFilesDialogData {
         @if (data.mayWrite) {
           <app-file-drop
             [label]="'inventory.loss.files.add' | translate"
-            accept="application/pdf,image/png,image/jpeg,image/webp"
-            [maxBytes]="maxBytes"
+            [accept]="fileLimits().types.join(',')"
+            [maxBytes]="fileLimits().maxBytes"
+            [maxFiles]="fileLimits().perSubject"
             [disabled]="busy()"
             testId="loss-files-add"
             [refused]="fileRefused()"
@@ -128,7 +129,8 @@ export class LossFilesDialog {
   private readonly facade = inject(InventoryFacade);
   private readonly feedback = inject(Feedback);
 
-  protected readonly maxBytes = ATTACHMENT_MAX_BYTES;
+  /** What a file attached here may be, as the operator set it. */
+  protected readonly fileLimits = inject(WebParameters).attachments;
   /** Null until read, and again when they could not be. */
   protected readonly files = signal<readonly StockLossFile[] | null>(null);
   protected readonly busy = this.facade.busy;

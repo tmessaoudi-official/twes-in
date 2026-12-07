@@ -366,11 +366,11 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
     }
   }
 
-  async hold(companyId: string): Promise<boolean> {
+  async hold(companyId: string): Promise<boolean | null> {
     try {
       await this.api.lockCustomerScreen(companyId);
-    } catch {
-      return false;
+    } catch (error) {
+      return saidAlready(error) ? null : false;
     }
     await this.refresh();
     return true;

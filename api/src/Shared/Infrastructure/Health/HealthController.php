@@ -35,10 +35,12 @@ use Symfony\Component\Routing\Attribute\Route;
  * (app.submissions.retry_minutes); and the durations a screen states, in seconds, so it never says a fixed hour the
  * operator changed: a reset link's life (app.password_reset.valid_for), a signup link's (app.signup.valid_for), a step-up
  * proof's (app.step_up.valid_for), and how long a delete, a merge or an import's undo (app.records.undoable_for) and an
- * erasure (app.erasure.undoable_for) can be taken back. Container parameters, so a degraded API still says them.
+ * erasure (app.erasure.undoable_for) can be taken back; and what a file attached to a record may be, its size, types and
+ * count (app.files.*), which the zone taking one states. Container parameters, so a degraded API still says them.
  */
 final readonly class HealthController
 {
+    /** @param list<string> $attachmentTypes */
     public function __construct(
         private DatabaseProbe $database,
         private ReadSetting $settings,
@@ -58,6 +60,10 @@ final readonly class HealthController
         #[Autowire(param: ClientErrorBounds::MAX_BODY)] private int $errorReportBytes,
         #[Autowire(param: ClientErrorBounds::MAX_MESSAGE)] private int $errorMessageLength,
         #[Autowire(param: ClientErrorBounds::MAX_STACK)] private int $errorStackLength,
+        // What a file attached to a record may be, which the zone taking one states before anything is chosen.
+        #[Autowire(param: 'app.files.upload_max_bytes')] private int $attachmentMaxBytes,
+        #[Autowire(param: 'app.files.attachment_types')] private array $attachmentTypes,
+        #[Autowire(param: 'app.files.attachments_per_subject')] private int $attachmentsPerSubject,
         // How much of the build anyone may read: the whole of it unless the operator says the release alone.
         #[Autowire(param: HealthBounds::PUBLIC_BUILD)] private string $publicBuild = HealthBounds::PUBLIC_BUILD_FULL,
     ) {
@@ -87,6 +93,9 @@ final readonly class HealthController
                     'stepUpSeconds' => self::seconds($this->stepUpValidFor),
                     'recordsUndoableSeconds' => self::seconds($this->recordsUndoableFor),
                     'erasureUndoableSeconds' => self::seconds($this->erasureUndoableFor),
+                    'attachmentMaxBytes' => $this->attachmentMaxBytes,
+                    'attachmentTypes' => $this->attachmentTypes,
+                    'attachmentsPerSubject' => $this->attachmentsPerSubject,
                 ],
             ],
             $reachable ? Response::HTTP_OK : Response::HTTP_SERVICE_UNAVAILABLE,

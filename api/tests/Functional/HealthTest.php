@@ -22,7 +22,7 @@ final class HealthTest extends WebTestCase
         self::assertResponseHeaderSame('content-type', 'application/json');
         $body = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         // An image built with no version (here, the test kernel) says so rather than inventing one.
-        self::assertSame(['status' => 'ok', 'database' => 'ok', 'build' => ['version' => null, 'commit' => null, 'mode' => 'test'], 'deployment' => null, 'statusUrl' => null, 'passkeys' => ['host' => 'localhost', 'address' => 'http://localhost:8090'], 'web' => ['errorReportsPerPage' => 5, 'errorReportBytes' => 16384, 'errorMessageLength' => 500, 'errorStackLength' => 4000, 'submissionRetryMinutes' => 15, 'passwordResetSeconds' => 3600, 'signupSeconds' => 86400, 'stepUpSeconds' => 300, 'recordsUndoableSeconds' => 86400, 'erasureUndoableSeconds' => 86400]], $body);
+        self::assertSame(['status' => 'ok', 'database' => 'ok', 'build' => ['version' => null, 'commit' => null, 'mode' => 'test'], 'deployment' => null, 'statusUrl' => null, 'passkeys' => ['host' => 'localhost', 'address' => 'http://localhost:8090'], 'web' => ['errorReportsPerPage' => 5, 'errorReportBytes' => 16384, 'errorMessageLength' => 500, 'errorStackLength' => 4000, 'submissionRetryMinutes' => 15, 'passwordResetSeconds' => 3600, 'signupSeconds' => 86400, 'stepUpSeconds' => 300, 'recordsUndoableSeconds' => 86400, 'erasureUndoableSeconds' => 86400, 'attachmentMaxBytes' => 10485760, 'attachmentTypes' => ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'], 'attachmentsPerSubject' => 10]], $body);
     }
 
     /**
@@ -44,7 +44,8 @@ final class HealthTest extends WebTestCase
      * What the operator sets for the page itself, read by every page as it starts, a signed-out one too: how many errors
      * one page load reports (app.client_errors.per_page), how long a write whose answer never came keeps its key
      * (app.submissions.retry_minutes), and the durations the screens state: a reset or signup link's life, a step-up
-     * proof's, and how long a delete, an import's undo or an erasure can be taken back. Container parameters, so a
+     * proof's, and how long a delete, an import's undo or an erasure can be taken back; and what a file attached to a
+     * record may be, so the zone that takes one states the operator's limits. Container parameters, so a
      * degraded API still says them.
      */
     public function testHealthTellsThePageWhatTheOperatorSetForIt(): void
@@ -66,6 +67,9 @@ final class HealthTest extends WebTestCase
             'stepUpSeconds' => self::seconds($container->getParameter('app.step_up.valid_for')),
             'recordsUndoableSeconds' => self::seconds($container->getParameter('app.records.undoable_for')),
             'erasureUndoableSeconds' => self::seconds($container->getParameter('app.erasure.undoable_for')),
+            'attachmentMaxBytes' => $container->getParameter('app.files.upload_max_bytes'),
+            'attachmentTypes' => $container->getParameter('app.files.attachment_types'),
+            'attachmentsPerSubject' => $container->getParameter('app.files.attachments_per_subject'),
         ], $body['web'] ?? null);
     }
 

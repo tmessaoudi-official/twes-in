@@ -7,7 +7,8 @@
  */
 export abstract class CustomerScreenHold {
   /** Holds the sign-in on this company's customer screen; false when the API would not. */
-  abstract hold(companyId: string): Promise<boolean>;
+  /** Holds the sign-in on the company's screen; false when the API would not, null when that was said already. */
+  abstract hold(companyId: string): Promise<boolean | null>;
   /**
    * Lets go of it, which takes a fresh proof of who is at the screen; false when the API kept it, null when its failure
    * was said already or its answer came for a session that moved (`saidAlready`), which nobody says again.

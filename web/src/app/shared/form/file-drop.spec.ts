@@ -19,6 +19,7 @@ class StaticLoader implements TranslateLoader {
         file: {
           drop: 'or drop it here',
           limits: '{{types}} · up to {{size}}',
+          limits_files: '{{types}} · up to {{size}} and {{max}} files',
           refused: 'Not accepted: {{types}}.',
           too_large: 'Over {{size}}.',
           empty_said: 'Empty: choose another.',
@@ -58,6 +59,18 @@ class RefusedHost {
   readonly refused = signal<FieldError | null>({ key: 'form.file.empty_said', params: {} });
 }
 
+@Component({
+  imports: [FileDrop],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<app-file-drop
+    label="Attach a file"
+    accept="application/pdf,image/gif"
+    [maxBytes]="10485760"
+    [maxFiles]="3"
+  />`,
+})
+class CountedHost {}
+
 describe('FileDrop', () => {
   let fixture: ComponentFixture<Host>;
   const q = (id: string): HTMLElement | null =>
@@ -93,6 +106,18 @@ describe('FileDrop', () => {
     expect(q('file-drop-limits')!.textContent).toBe('PNG, JPEG, WEBP · up to 2 MB');
     expect(q('file-drop-zone')!.textContent).toContain('Choose a logo');
     expect(q('file-drop-zone')!.textContent).toContain('or drop it here');
+  });
+
+  it('says how many files a record keeps when told, and a type it has no name for by its subtype', async () => {
+    const counted = TestBed.createComponent(CountedHost);
+    counted.detectChanges();
+    await counted.whenStable();
+    counted.detectChanges();
+
+    expect(
+      (counted.nativeElement as HTMLElement).querySelector('[data-testid="file-drop-limits"]')!
+        .textContent,
+    ).toBe('PDF, GIF · up to 10 MB and 3 files');
   });
 
   it('hands over a file dropped on it, and one chosen through the input', async () => {

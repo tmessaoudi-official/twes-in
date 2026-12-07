@@ -73,7 +73,7 @@ import { RecordDeletes } from '../shared/records/record-deletes';
 import type { ScreenAction } from '../shared/actions/screen-action';
 import { RecordBar } from '../shared/form/record-bar';
 import { FileDrop } from '../shared/form/file-drop';
-import { ATTACHMENT_MAX_BYTES } from '../shared/form/file-limits';
+import { WebParameters } from '../shared/build/web-parameters';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
@@ -109,7 +109,8 @@ import { refusalKey } from '../shared/errors/unknown-refusal';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ExpensePage {
-  protected readonly maxBytes = ATTACHMENT_MAX_BYTES;
+  /** What a file attached here may be, as the operator set it. */
+  protected readonly fileLimits = inject(WebParameters).attachments;
   private readonly facade = inject(ExpensesFacade);
   private readonly unsaved = inject(UnsavedChanges);
   private readonly feedback = inject(Feedback);

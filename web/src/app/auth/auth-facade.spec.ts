@@ -531,6 +531,8 @@ describe('AuthFacade', () => {
 
     api.lockCustomerScreen.mockRejectedValueOnce(new AuthRefused('network'));
     expect(await facade.hold('c1')).toBe(false);
+    api.lockCustomerScreen.mockRejectedValueOnce(refusedByTheDemo(new AuthRefused('network')));
+    expect(await facade.hold('c1')).toBeNull();
 
     api.me.mockResolvedValueOnce({ ...owner, customerScreenCompanyId: 'c1' });
     await facade.reread();

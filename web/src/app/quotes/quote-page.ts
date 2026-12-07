@@ -55,7 +55,7 @@ import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
 import { refusedError } from '../shared/form/refusal-words';
 import { unsavedChanges } from '../shared/form/dirty-count';
 import { FileDrop } from '../shared/form/file-drop';
-import { ATTACHMENT_MAX_BYTES } from '../shared/form/file-limits';
+import { WebParameters } from '../shared/build/web-parameters';
 import { buildFormGroup } from '../shared/form/form-builder';
 import { liveRecord } from '../shared/form/live-record';
 import { LiveChanges } from '../shared/realtime/live-changes';
@@ -184,7 +184,8 @@ export class QuotePage {
     this.refusalFigures,
   );
   protected readonly attachments = this.facade.attachments;
-  protected readonly maxBytes = ATTACHMENT_MAX_BYTES;
+  /** What a file attached here may be, as the operator set it. */
+  protected readonly fileLimits = inject(WebParameters).attachments;
   protected readonly scale = computed(() => this.options()?.currencyScale ?? null);
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
   protected readonly mayWrite = computed(() => this.auth.hasPermission('quote.write'));

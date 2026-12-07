@@ -59,8 +59,16 @@ describe('CustomerView', () => {
   });
 
   it('says so when the API would not hold it, and holds nothing twice', async () => {
+    const said = () => (TestBed.inject(Feedback) as RecordedFeedback).said;
+    hold.hold.mockResolvedValueOnce(null);
+    expect(await view().on()).toBe(false);
+    expect(said()).toEqual([]);
+
     hold.hold.mockResolvedValueOnce(false);
     expect(await view().on()).toBe(false);
+    expect(said()).toEqual([
+      { kind: 'failure', key: 'customer_screen.hold_failed', params: undefined },
+    ]);
 
     me.set(signedIn('c1'));
     hold.hold.mockClear();
@@ -73,6 +81,9 @@ describe('CustomerView', () => {
 
     expect(await view().on()).toBe(false);
     expect(hold.hold).not.toHaveBeenCalled();
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said.map((toast) => toast.key)).toEqual([
+      'customer_screen.hold_failed',
+    ]);
   });
 
   it('is left only once the person proved who they are and the API let go', async () => {

@@ -24,7 +24,7 @@ import { RefusalFigures } from '../shared/form/refusal-figures';
 import { revealInvalid } from '../shared/form/reveal-invalid';
 import { lengthSaid } from '../shared/form/length-said';
 import { RefusedField } from '../shared/form/refused-field';
-import { ATTACHMENT_MAX_BYTES } from '../shared/form/file-limits';
+import { WebParameters } from '../shared/build/web-parameters';
 import {
   type ReceiverChoice,
   type ReceiverContact,
@@ -114,8 +114,8 @@ export interface QuoteAnswered {
         @if (data.kind === 'accept') {
           <app-file-drop
             [label]="'quotes.answer.signed' | translate"
-            accept="application/pdf,image/png,image/jpeg,image/webp"
-            [maxBytes]="maxBytes"
+            [accept]="fileLimits().types.join(',')"
+            [maxBytes]="fileLimits().maxBytes"
             [chosenName]="signed()?.name ?? null"
             testId="quote-signed"
             (picked)="signed.set($event)"
@@ -175,7 +175,8 @@ export interface QuoteAnswered {
 export class QuoteAnswerDialog {
   protected readonly ref = inject<MatDialogRef<QuoteAnswerDialog, boolean>>(MatDialogRef);
   protected readonly data = inject<QuoteAnswerDialogData>(MAT_DIALOG_DATA);
-  protected readonly maxBytes = ATTACHMENT_MAX_BYTES;
+  /** What a file attached here may be, as the operator set it. */
+  protected readonly fileLimits = inject(WebParameters).attachments;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   /** Empty is the company's today; anything else must be a day, which the day input says (`date`). */
   protected readonly day = new FormControl('', { nonNullable: true });

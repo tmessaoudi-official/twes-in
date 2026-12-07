@@ -7,9 +7,6 @@ const MEGABYTE = 1024 * 1024;
 /** `CompanyLogo::MAX_BYTES` in the API: a logo is refused above it. */
 export const LOGO_MAX_BYTES = 2 * MEGABYTE;
 
-/** `app.files.upload_max_bytes` in `api/config/services.yaml`: an attachment is refused above it. */
-export const ATTACHMENT_MAX_BYTES = 10 * MEGABYTE;
-
 /**
  * An import has no limit of its own: the ceiling is the 12 MB body nginx (`infra/web/nginx.conf`) and PHP
  * (`infra/api/conf.d/10-app.ini`) accept, so a larger file never reaches the import.
@@ -30,13 +27,17 @@ const TYPE_NAMES: Readonly<Record<string, string>> = {
 
 /**
  * The types a file may be, by the names a person knows them by, each once: the zone that takes a file says them before
- * anything is chosen, and a refusal of the API names them the same way. A type with no name of its own is said by its
- * extension, in capitals.
+ * anything is chosen, and a refusal of the API names them the same way. A type with no name of its own, which an
+ * operator may add to what an attachment may be, is said by its extension or its media subtype, in capitals
+ * (`image/gif` as GIF).
  */
 export function typeNames(tokens: readonly string[]): string {
-  return [
-    ...new Set(tokens.map((token) => TYPE_NAMES[token] ?? token.replace(/^\./, '').toUpperCase())),
-  ].join(', ');
+  return [...new Set(tokens.map((token) => TYPE_NAMES[token] ?? unnamedType(token)))].join(', ');
+}
+
+function unnamedType(token: string): string {
+  const slash = token.lastIndexOf('/');
+  return (slash >= 0 ? token.slice(slash + 1) : token.replace(/^\./, '')).toUpperCase();
 }
 
 /** The most a file holds, as a person reads it: in megabytes from one, else in kilobytes. */

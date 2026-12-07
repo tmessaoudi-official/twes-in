@@ -18,6 +18,9 @@ describe('WebParameters', () => {
       stepUpSeconds: 300,
       recordsUndoableSeconds: 86400,
       erasureUndoableSeconds: 86400,
+      attachmentMaxBytes: 10485760,
+      attachmentTypes: ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'],
+      attachmentsPerSubject: 10,
     });
     expect(parameters.errorReportsPerPage()).toBe(5);
     expect(parameters.errorReportBounds()).toEqual({
@@ -27,6 +30,11 @@ describe('WebParameters', () => {
     });
     expect(parameters.submissionRetryMs()).toBe(15 * 60 * 1000);
     expect(parameters.passwordResetSeconds()).toBe(3600);
+    expect(parameters.attachments()).toEqual({
+      maxBytes: 10485760,
+      types: ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'],
+      perSubject: 10,
+    });
   });
 
   it('takes what the API last said', () => {
@@ -48,6 +56,9 @@ describe('WebParameters', () => {
       stepUpSeconds: 90,
       recordsUndoableSeconds: 172800,
       erasureUndoableSeconds: 3600,
+      attachmentMaxBytes: 5242880,
+      attachmentTypes: ['application/pdf'],
+      attachmentsPerSubject: 3,
     });
 
     expect(parameters.errorReportsPerPage()).toBe(12);
@@ -63,5 +74,11 @@ describe('WebParameters', () => {
     expect(parameters.stepUpSeconds()).toBe(90);
     expect(parameters.recordsUndoableSeconds()).toBe(172800);
     expect(parameters.erasureUndoableSeconds()).toBe(3600);
+    // What a file attached to a record may be is the operator's too, never the shipped 10 MB.
+    expect(parameters.attachments()).toEqual({
+      maxBytes: 5242880,
+      types: ['application/pdf'],
+      perSubject: 3,
+    });
   });
 });
