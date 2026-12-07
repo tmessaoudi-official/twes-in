@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Texts\Application;
 
+use App\Shared\Domain\ValueObject\KeptWording;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -21,9 +22,11 @@ interface TextsInForce
     /**
      * @template T
      *
-     * @param callable(): T $write what is written, a template rendered or a mail composed
+     * @param callable(): T    $write what is written, a template rendered or a mail composed
+     * @param KeptWording|null $kept  the printed labels' wording a document kept, which it prints in place of the wording
+     *                                in force: a label it names as kept, any other as the release ships it
      *
      * @return T
      */
-    public function for(?Uuid $companyId, callable $write): mixed;
+    public function for(?Uuid $companyId, callable $write, ?KeptWording $kept = null): mixed;
 }

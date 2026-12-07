@@ -24,6 +24,7 @@ use App\Module\Quotes\Domain\ValueObject\QuoteStatus;
 use App\Shared\Domain\Service\CompanyOwned;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\KeptLogo;
+use App\Shared\Domain\ValueObject\KeptWording;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Domain\ValueObject\ReceiverCorrection;
 use App\Shared\Domain\ValueObject\ReceiverRule;
@@ -239,7 +240,7 @@ class Quote implements CompanyOwned
      * @throws QuoteNotDraft
      * @throws InvalidQuote
      */
-    public function send(string $number, \DateTimeImmutable $issueDate, int $validityDays, QuotePrint $print, PrintedNames $names, \DateTimeImmutable $now, ?RoundingPoint $vatRoundingPoint = null, ?StoredFile $logo = null): void
+    public function send(string $number, \DateTimeImmutable $issueDate, int $validityDays, QuotePrint $print, PrintedNames $names, \DateTimeImmutable $now, ?RoundingPoint $vatRoundingPoint = null, ?StoredFile $logo = null, KeptWording $wording = new KeptWording()): void
     {
         if (null !== $logo && !$logo->getCompany()->getId()->equals($this->company->getId())) {
             throw new \LogicException('A quote keeps a logo of its own company.');
@@ -264,7 +265,7 @@ class Quote implements CompanyOwned
 
         $this->customerSnapshot = CustomerSnapshot::of($this->customer)->toArray();
         $this->sellerSnapshot = SellerSnapshot::of($this->company, $this->establishment)->toArray();
-        $this->printSettings = [...$print->toArray(), KeptLogo::KEPT => true];
+        $this->printSettings = [...$print->toArray(), KeptLogo::KEPT => true, KeptWording::KEPT => $wording->labels];
         $this->logoFile = $logo;
         $this->printedNames = $names->toArray();
         $this->vatRoundingPoint = $vatRoundingPoint;
@@ -420,7 +421,12 @@ class Quote implements CompanyOwned
         }
         $print = QuotePrint::fromArray($this->printSettings);
 
-        return true === ($this->printSettings[KeptLogo::KEPT] ?? null) ? $print->withLogo(new KeptLogo($this->logoFile?->getId())) : $print;
+        if (true === ($this->printSettings[KeptLogo::KEPT] ?? null)) {
+            $print = $print->withLogo(new KeptLogo($this->logoFile?->getId()));
+        }
+        $wording = KeptWording::fromStored($this->printSettings[KeptWording::KEPT] ?? null);
+
+        return null === $wording ? $print : $print->withWording($wording);
     }
 
     public function getHeader(): QuoteHeader

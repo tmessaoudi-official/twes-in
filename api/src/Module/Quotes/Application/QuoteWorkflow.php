@@ -37,6 +37,7 @@ use App\Tenancy\Application\Numbering\AllocateNumber;
 use App\Tenancy\Application\Numbering\NoNumberingSeries;
 use App\Tenancy\Domain\Exception\InvalidNumbering;
 use App\Tenancy\Domain\Model\Company;
+use App\Texts\Application\PrintedWordings;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -74,6 +75,7 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
         private QuoteDeliveryNotes $deliveries,
         private ChooseReceiver $receivers,
         private CompanyLogo $logos,
+        private PrintedWordings $wordings,
     ) {
     }
 
@@ -105,7 +107,7 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
             }
             $printing = QuotePrinting::today($this->settings, $quote);
             $units = array_map(static fn (QuoteLine $line): Unit => $line->getUnit(), $quote->getLines());
-            $quote->send($allocated->number, $allocated->issueDate, QuotePrinting::validityDays($this->settings, $quote), $printing, $this->names->now($company, $printing->language, $units), $this->clock->now(), $this->totals->pointOf($quote), logo: $this->logos->currentFile($company));
+            $quote->send($allocated->number, $allocated->issueDate, QuotePrinting::validityDays($this->settings, $quote), $printing, $this->names->now($company, $printing->language, $units), $this->clock->now(), $this->totals->pointOf($quote), logo: $this->logos->currentFile($company), wording: $this->wordings->inForce($company->getId(), $printing->language));
             $this->quotes->save($quote);
             $this->record($company, $quote, self::SENT, ['number' => $allocated->number], $actorUserId);
 

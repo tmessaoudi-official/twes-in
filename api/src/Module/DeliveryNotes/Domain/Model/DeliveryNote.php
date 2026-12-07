@@ -29,6 +29,7 @@ use App\Shared\Domain\Event\DomainEvent;
 use App\Shared\Domain\Model\PostalAddress;
 use App\Shared\Domain\Service\CompanyOwned;
 use App\Shared\Domain\ValueObject\KeptLogo;
+use App\Shared\Domain\ValueObject\KeptWording;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Domain\ValueObject\ReceiverCorrection;
 use App\Shared\Domain\ValueObject\ReceiverRule;
@@ -258,7 +259,7 @@ class DeliveryNote implements CompanyOwned
      * @throws DeliveryNoteNotDraft
      * @throws InvalidDeliveryNote
      */
-    public function validate(string $number, \DateTimeImmutable $issueDate, DeliveryNotePrint $print, PrintedNames $names, \DateTimeImmutable $now, ?Receiver $receiver = null, ReceiverRule $rule = ReceiverRule::Optional, ?Uuid $actorId = null, ?RoundingPoint $vatRoundingPoint = null, ?StoredFile $logo = null): void
+    public function validate(string $number, \DateTimeImmutable $issueDate, DeliveryNotePrint $print, PrintedNames $names, \DateTimeImmutable $now, ?Receiver $receiver = null, ReceiverRule $rule = ReceiverRule::Optional, ?Uuid $actorId = null, ?RoundingPoint $vatRoundingPoint = null, ?StoredFile $logo = null, KeptWording $wording = new KeptWording()): void
     {
         if (null !== $logo && !$logo->getCompany()->getId()->equals($this->company->getId())) {
             throw new \LogicException('A delivery note keeps a logo of its own company.');
@@ -289,7 +290,7 @@ class DeliveryNote implements CompanyOwned
         }
         $this->customerSnapshot = CustomerSnapshot::of($this->customer)->toArray();
         $this->sellerSnapshot = SellerSnapshot::of($this->company, $this->establishment)->toArray();
-        $this->printSettings = [...$print->toArray(), KeptLogo::KEPT => true];
+        $this->printSettings = [...$print->toArray(), KeptLogo::KEPT => true, KeptWording::KEPT => $wording->labels];
         $this->logoFile = $logo;
         $this->printedNames = $names->toArray();
         if (null !== $receiver || ReceiverRule::Off === $rule) {
@@ -491,7 +492,12 @@ class DeliveryNote implements CompanyOwned
         }
         $print = DeliveryNotePrint::fromArray($this->printSettings);
 
-        return true === ($this->printSettings[KeptLogo::KEPT] ?? null) ? $print->withLogo(new KeptLogo($this->logoFile?->getId())) : $print;
+        if (true === ($this->printSettings[KeptLogo::KEPT] ?? null)) {
+            $print = $print->withLogo(new KeptLogo($this->logoFile?->getId()));
+        }
+        $wording = KeptWording::fromStored($this->printSettings[KeptWording::KEPT] ?? null);
+
+        return null === $wording ? $print : $print->withWording($wording);
     }
 
     /** The seller as the document printed it the day the note was validated; null while it is a draft or was cancelled as one. */

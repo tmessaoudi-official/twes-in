@@ -28,7 +28,7 @@ final readonly class TwigQuoteTemplate implements QuoteTemplate
     {
         $company = $page->quote->getCompany();
 
-        // In the wording the company gives its printed labels, else the installation's.
+        // In the wording its printed labels kept, else the company's, else the installation's.
         return $this->texts->for($company->getId(), fn (): string => $this->twig->render('pdf/quote.html.twig', [
             'page' => $page,
             'quote' => $page->quote,
@@ -40,6 +40,6 @@ final readonly class TwigQuoteTemplate implements QuoteTemplate
             'locale' => $page->language,
             'logo' => $this->logo->printed($company, $page->design),
             'demo' => $this->demos->isDemo($company->getId()),
-        ]));
+        ]), $page->design->wording);
     }
 }

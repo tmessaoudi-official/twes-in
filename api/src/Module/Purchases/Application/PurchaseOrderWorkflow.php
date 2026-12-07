@@ -38,6 +38,7 @@ use App\Tenancy\Application\Numbering\AllocateNumber;
 use App\Tenancy\Application\Numbering\NoNumberingSeries;
 use App\Tenancy\Domain\Exception\InvalidNumbering;
 use App\Tenancy\Domain\Model\Company;
+use App\Texts\Application\PrintedWordings;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -70,6 +71,7 @@ final readonly class PurchaseOrderWorkflow implements DeclaresAuditActions
         private ReadSetting $settings,
         private DocumentNames $names,
         private CompanyLogo $logos,
+        private PrintedWordings $wordings,
     ) {
     }
 
@@ -109,7 +111,7 @@ final readonly class PurchaseOrderWorkflow implements DeclaresAuditActions
             $order->keepVendorCodes($this->products->vendorCodes($company, $order->getVendorId(), array_map(static fn (PurchaseOrderLine $line): Uuid => $line->getProductId(), $order->getLines())));
             $printing = PurchaseOrderPrinting::today($this->settings, $order);
             $units = array_map(static fn (PurchaseOrderLine $line): Unit => $line->getUnit(), $order->getLines());
-            $order->send($allocated->number, $allocated->issueDate, VendorCard::of($vendor), $printing, $this->names->now($company, $printing->language, $units), $this->clock->now(), logo: $this->logos->currentFile($company));
+            $order->send($allocated->number, $allocated->issueDate, VendorCard::of($vendor), $printing, $this->names->now($company, $printing->language, $units), $this->clock->now(), logo: $this->logos->currentFile($company), wording: $this->wordings->inForce($company->getId(), $printing->language));
             $this->orders->save($order);
             $this->record($company, $order, self::SENT, ['number' => $allocated->number], $actorUserId);
 

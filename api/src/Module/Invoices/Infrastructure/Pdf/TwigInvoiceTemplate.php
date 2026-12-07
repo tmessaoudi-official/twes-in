@@ -34,7 +34,7 @@ final readonly class TwigInvoiceTemplate implements InvoiceTemplate
         // and its subtotal below the other.
         $sections = SectionSubtotals::of(array_map(static fn (InvoiceLine $line, array $fixed): array => [$line->getSection(), $fixed['net']], $page->invoice->getLines(), $page->figures->lines));
 
-        // In the wording the company gives its printed labels, else the installation's.
+        // In the wording its printed labels kept, else the company's, else the installation's.
         return $this->texts->for($company->getId(), fn (): string => $this->twig->render('pdf/invoice.html.twig', [
             'page' => $page,
             'invoice' => $page->invoice,
@@ -49,6 +49,6 @@ final readonly class TwigInvoiceTemplate implements InvoiceTemplate
             'demo' => $this->demos->isDemo($company->getId()),
             'sectionStarts' => array_column(array_map(static fn (SectionSubtotal $section): array => ['at' => $section->firstLine, 'section' => $section], $sections), 'section', 'at'),
             'sectionEnds' => array_column(array_map(static fn (SectionSubtotal $section): array => ['at' => $section->lastLine(), 'section' => $section], $sections), 'section', 'at'),
-        ]));
+        ]), $page->design->wording);
     }
 }

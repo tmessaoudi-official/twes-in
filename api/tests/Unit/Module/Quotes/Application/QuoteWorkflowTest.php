@@ -47,6 +47,7 @@ use App\Tests\Support\InMemoryAuditTrail;
 use App\Tests\Support\InMemoryCompanyLogos;
 use App\Tests\Support\InMemoryEstablishments;
 use App\Tests\Support\InMemoryNumberingSeries;
+use App\Tests\Support\InMemoryPrintedWordings;
 use App\Tests\Support\InMemoryQuotes;
 use App\Tests\Support\InMemoryReceiverContacts;
 use App\Tests\Support\InMemorySettings;
@@ -105,6 +106,7 @@ final class QuoteWorkflowTest extends TestCase
             self::noDeliveries(),
             new ChooseReceiver($this->contacts = new InMemoryReceiverContacts()),
             InMemoryCompanyLogos::make(),
+            new InMemoryPrintedWordings(),
         );
         $this->customer = Customer::create($this->company, 'CLI-0001', new CustomerProfile(CustomerKind::Company, 'Carthage Conseil'), null, new CustomerTaxRegime('TN', 'standard', 'fiscal.regime.standard', [], null, 0, $this->clock->now()), [], $this->clock->now());
         $this->actor = Uuid::v7();

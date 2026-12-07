@@ -9,7 +9,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Texts;
 
+use App\Shared\Domain\ValueObject\KeptWording;
 use App\Tenancy\Domain\Model\Company;
+use App\Texts\Application\PrintedWordings;
 use App\Texts\Application\ShippedTexts;
 use App\Texts\Application\TextsInForce;
 use App\Texts\Domain\Model\TextOverride;
@@ -40,6 +42,27 @@ final class TextsInForceTest extends KernelTestCase
         self::assertSame('Facture client|Proposition|'.$this->shipped('invoice.due_date'), $inForce->for($company->getId(), static fn (): string => $twig->render()));
         self::assertSame('Facture de vente|Proposition|'.$this->shipped('invoice.due_date'), $twig->render(), 'written for no company: the installation\'s');
         self::assertSame('Facture de vente|Proposition|'.$this->shipped('invoice.due_date'), $inForce->for(null, static fn (): string => $twig->render()), 'named as the installation');
+    }
+
+    public function testAKeptWordingPrintsWhatItKeptAndTheReleasesLabelsForTheRestWhateverIsWordedNow(): void
+    {
+        $company = $this->company();
+        $kept = static::getContainer()->get(PrintedWordings::class)->inForce($company->getId(), 'fr');
+        self::assertSame([], $kept->labels, 'nothing worded: nothing to keep');
+        $this->word(null, new TextAddress('fr', 'pdf', 'quote.title'), 'Proposition');
+        $this->word($company, new TextAddress('fr', 'pdf', 'invoice.title'), 'Facture client');
+        $this->word($company, new TextAddress('fr', 'pdf', 'totals.total'), 'Rien');
+        $this->word($company, new TextAddress('en', 'pdf', 'invoice.due_date'), 'Pay by');
+        $kept = static::getContainer()->get(PrintedWordings::class)->inForce($company->getId(), 'fr');
+        self::assertSame(['invoice.title' => 'Facture client', 'quote.title' => 'Proposition'], $kept->labels, 'the company\'s and the installation\'s, in the document\'s language, nothing locked');
+
+        $this->word($company, new TextAddress('fr', 'pdf', 'invoice.due_date'), 'Payable le');
+        $twig = static::getContainer()->get(Environment::class)->createTemplate("{{ 'invoice.title'|trans({}, 'pdf', 'fr') }}|{{ 'invoice.due_date'|trans({}, 'pdf', 'fr') }}|{{ 'totals.total'|trans({}, 'pdf', 'fr') }}");
+        $inForce = static::getContainer()->get(TextsInForce::class);
+
+        self::assertSame('Facture client|'.$this->shipped('invoice.due_date').'|'.$this->shipped('totals.total'), $inForce->for($company->getId(), static fn (): string => $twig->render(), $kept), 'a label worded since prints as shipped, as it did then');
+        self::assertSame('Facture client|Payable le|'.$this->shipped('totals.total'), $inForce->for($company->getId(), static fn (): string => $twig->render()), 'with nothing kept, today\'s');
+        self::assertSame('Facture client|'.$this->shipped('invoice.due_date').'|'.$this->shipped('totals.total'), $inForce->for($company->getId(), static fn (): string => $twig->render(), new KeptWording(['invoice.title' => 'Facture client'])));
     }
 
     public function testAMailsWordingKeepsItsParametersFilledIn(): void

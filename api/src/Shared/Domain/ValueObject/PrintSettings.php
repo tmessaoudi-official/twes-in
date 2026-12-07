@@ -62,6 +62,12 @@ final readonly class PrintSettings
         return new self($this->printedNotes, $this->dateFormat, $this->numberFormat, $this->amountInWords, $this->howToPay, $this->design->withLogo($logo), $this->savingsLine, $this->exemptionReference);
     }
 
+    /** These settings with the wording their document's labels kept. */
+    public function withWording(KeptWording $wording): self
+    {
+        return new self($this->printedNotes, $this->dateFormat, $this->numberFormat, $this->amountInWords, $this->howToPay, $this->design->withWording($wording), $this->savingsLine, $this->exemptionReference);
+    }
+
     /** @return array{printedNotes: string, dateFormat: string, numberFormat: string, amountInWords: bool, howToPay: bool, savingsLine: bool, exemptionReference: ?string, layout: string, accent: string} */
     public function toArray(): array
     {

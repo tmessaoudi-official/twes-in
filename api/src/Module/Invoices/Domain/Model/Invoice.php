@@ -40,6 +40,7 @@ use App\Shared\Domain\Event\DomainEvent;
 use App\Shared\Domain\Service\CompanyOwned;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\KeptLogo;
+use App\Shared\Domain\ValueObject\KeptWording;
 use App\Shared\Domain\ValueObject\PrintSettings;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Domain\ValueObject\ReceiverCorrection;
@@ -746,12 +747,13 @@ class Invoice implements CompanyOwned
      * Records `invoice.issued`.
      *
      * @param StoredFile|null                $logo    the company's logo that day, which the document prints from then on; null with none
+     * @param KeptWording                    $wording its printed labels as worded that day, which it prints from then on
      * @param \Closure(self): InvoiceFigures $figures what the document comes to, asked once its taxes are the issue day's
      *
      * @throws InvoiceNotDraft
      * @throws InvalidInvoice
      */
-    public function issue(InvoiceIssue $issue, \Closure $figures, \DateTimeImmutable $now, ?StoredFile $logo = null): void
+    public function issue(InvoiceIssue $issue, \Closure $figures, \DateTimeImmutable $now, ?StoredFile $logo = null, KeptWording $wording = new KeptWording()): void
     {
         if (null !== $logo && !$logo->getCompany()->getId()->equals($this->company->getId())) {
             throw new \LogicException('An invoice keeps a logo of its own company.');
@@ -790,7 +792,7 @@ class Invoice implements CompanyOwned
 
         $this->customerSnapshot = CustomerSnapshot::of($this->customer)->toArray();
         $this->sellerSnapshot = SellerSnapshot::of($this->company, $this->establishment)->toArray();
-        $this->printSettings = [...$issue->print->toArray(), KeptLogo::KEPT => true];
+        $this->printSettings = [...$issue->print->toArray(), KeptLogo::KEPT => true, KeptWording::KEPT => $wording->labels];
         $this->logoFile = $logo;
         $this->printedNames = $issue->names->toArray();
         $this->printedReceiverName = $this->receivedByName;
@@ -1211,7 +1213,12 @@ class Invoice implements CompanyOwned
         }
         $print = PrintSettings::fromArray($this->printSettings);
 
-        return true === ($this->printSettings[KeptLogo::KEPT] ?? null) ? $print->withLogo(new KeptLogo($this->logoFile?->getId())) : $print;
+        if (true === ($this->printSettings[KeptLogo::KEPT] ?? null)) {
+            $print = $print->withLogo(new KeptLogo($this->logoFile?->getId()));
+        }
+        $wording = KeptWording::fromStored($this->printSettings[KeptWording::KEPT] ?? null);
+
+        return null === $wording ? $print : $print->withWording($wording);
     }
 
     /**

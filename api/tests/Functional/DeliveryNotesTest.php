@@ -686,14 +686,16 @@ final class DeliveryNotesTest extends ApiTestCase
     }
 
     // docs/SPEC.md § 7, 2026-11-06 21:17: a validated note's copy keeps the logo it was validated with, unless the company reprints in today's look.
-    public function testAValidatedNotesCopyKeepsTheLogoItWasValidatedWith(): void
+    public function testAValidatedNotesCopyKeepsTheLogoAndWordingItWasValidatedWith(): void
     {
         $this->signedIn(['delivery_note.read', 'delivery_note.write', 'delivery_note.validate']);
         $this->companyLogo($this->company->getId(), self::RED_LOGO);
+        $this->printedLabel($this->company->getId(), 'delivery_note.title', 'Livraison-Alpha');
         $id = $this->draftWithALine();
         $this->postJson($this->path($id).'/validate-and-deliver', ['receivedBy' => ['name' => 'Sami']]);
         self::assertResponseIsSuccessful();
         $this->companyLogo($this->company->getId(), self::BLUE_LOGO);
+        $this->printedLabel($this->company->getId(), 'delivery_note.title', null);
         $copy = function () use ($id): string {
             $this->client->request('GET', $this->path($id).'/pdf/delivered');
             self::assertResponseIsSuccessful();
@@ -701,9 +703,13 @@ final class DeliveryNotesTest extends ApiTestCase
             return (string) $this->client->getResponse()->getContent();
         };
 
-        self::assertStringContainsString(self::RED_LOGO, $copy(), 'the copy prints the logo it was validated with');
+        $kept = $copy();
+        self::assertStringContainsString(self::RED_LOGO, $kept, 'the copy prints the logo it was validated with');
+        self::assertStringContainsString('Livraison-Alpha', $kept, 'and its title as worded then, though taken back since');
         static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($this->em()->find(Company::class, $this->company->getId()) ?? throw new \LogicException('no company')), 'document.look_as_issued', SettingLevel::Company, false, null);
-        self::assertStringContainsString(self::BLUE_LOGO, $copy(), 'in today\'s look, today\'s logo');
+        $today = $copy();
+        self::assertStringContainsString(self::BLUE_LOGO, $today, 'in today\'s look, today\'s logo');
+        self::assertStringNotContainsString('Livraison-Alpha', $today, 'and the title as the release ships it');
     }
 
     public function testADraftPrintsOnRequestAndAValidatedNotePrintsAsItWasIssued(): void

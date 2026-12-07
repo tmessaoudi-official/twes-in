@@ -68,6 +68,7 @@ use App\Shared\Domain\ValueObject\DocumentDesign;
 use App\Shared\Domain\ValueObject\DocumentLayout;
 use App\Shared\Domain\ValueObject\DocumentWatermark;
 use App\Shared\Domain\ValueObject\KeptLogo;
+use App\Shared\Domain\ValueObject\KeptWording;
 use App\Shared\Domain\ValueObject\PrintSettings;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Domain\ValueObject\WatermarkIntensity;
@@ -86,6 +87,7 @@ use App\Tests\Support\InMemoryInvoiceChains;
 use App\Tests\Support\InMemoryInvoices;
 use App\Tests\Support\InMemoryMemberships;
 use App\Tests\Support\InMemoryNumberingSeries;
+use App\Tests\Support\InMemoryPrintedWordings;
 use App\Tests\Support\InMemoryReceiverContacts;
 use App\Tests\Support\InMemorySettings;
 use App\Tests\Support\InMemorySourceDeliveryNoteLines;
@@ -191,6 +193,7 @@ final class InvoiceWorkflowTest extends TestCase
                 },
             ),
             InMemoryCompanyLogos::make(),
+            new InMemoryPrintedWordings(),
         );
         foreach ([$this->company, $this->globex] as $company) {
             $company->reviseProfile(new CompanyProfile(legalName: $company->getName().' SARL', identifiers: self::MATRICULE, addressLine1: 'Rue de Marseille', city: 'Tunis'), new \DateTimeImmutable());
@@ -342,7 +345,7 @@ final class InvoiceWorkflowTest extends TestCase
         $this->change->change(new SettingContext($this->company), 'document.watermark_copies', SettingLevel::Company, '12', null);
 
         $watermark = new DocumentWatermark(WatermarkIntensity::Marked, 6, WatermarkSpread::Spread);
-        self::assertEquals(new PrintSettings('Virement à 30 jours.', 'ymd', 'auto', true, true, new DocumentDesign(DocumentLayout::Modern, '#1f6feb', watermark: $watermark, logo: new KeptLogo(null))), $invoice->getPrintSettings(), 'the words and how to pay are on by default, and the design is frozen with the rest, with no logo that day');
+        self::assertEquals(new PrintSettings('Virement à 30 jours.', 'ymd', 'auto', true, true, new DocumentDesign(DocumentLayout::Modern, '#1f6feb', watermark: $watermark, logo: new KeptLogo(null), wording: new KeptWording())), $invoice->getPrintSettings(), 'the words and how to pay are on by default, and the design is frozen with the rest, with no logo that day and every label as shipped');
     }
 
     /**

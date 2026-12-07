@@ -9,7 +9,9 @@ declare(strict_types=1);
 
 namespace App\Texts\Infrastructure\Translation;
 
+use App\Shared\Domain\ValueObject\KeptWording;
 use App\Tenancy\Domain\Model\Company;
+use App\Texts\Application\PrintedWordings;
 use App\Texts\Application\ShippedTexts;
 use App\Texts\Application\TextsInForce;
 use App\Texts\Domain\Model\TextOverride;
@@ -34,12 +36,15 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * Lays the wording of the company a text is written for, then the installation's, over what the API writes from its own
  * domains (`emails`, `pdf`, `imports`, `roles`), each filled in as the shipped text is. A locked text, the fiscal domain
  * whole, stays the release's whatever a row says. Each level's wording is read once a request, a mail or a message,
- * and forgotten when the worker resets.
+ * and forgotten when the worker resets. A document printing the wording it kept has its printed labels from that alone,
+ * the release's where it kept none, whatever either level says now.
  */
 #[AsDecorator('translator')]
 final class OverridingTranslator implements TranslatorInterface, TranslatorBagInterface, LocaleAwareInterface, WarmableInterface, TextsInForce, ResetInterface
 {
     private ?Uuid $companyId = null;
+
+    private ?KeptWording $kept = null;
 
     /** @var array<string, array<string, string>> each level's wording, by `<company or ''>|<language>`, then `<domain>|<key>` */
     private array $read = [];
@@ -54,14 +59,14 @@ final class OverridingTranslator implements TranslatorInterface, TranslatorBagIn
     ) {
     }
 
-    public function for(?Uuid $companyId, callable $write): mixed
+    public function for(?Uuid $companyId, callable $write, ?KeptWording $kept = null): mixed
     {
-        $before = $this->companyId;
-        $this->companyId = $companyId;
+        [$before, $keptBefore] = [$this->companyId, $this->kept];
+        [$this->companyId, $this->kept] = [$companyId, $kept];
         try {
             return $write();
         } finally {
-            $this->companyId = $before;
+            [$this->companyId, $this->kept] = [$before, $keptBefore];
         }
     }
 
@@ -103,6 +108,7 @@ final class OverridingTranslator implements TranslatorInterface, TranslatorBagIn
     public function reset(): void
     {
         $this->companyId = null;
+        $this->kept = null;
         $this->read = [];
         if ($this->inner instanceof ResetInterface) {
             $this->inner->reset();
@@ -117,9 +123,12 @@ final class OverridingTranslator implements TranslatorInterface, TranslatorBagIn
             && !$this->locks->locked($address);
     }
 
-    /** The company's wording, else the installation's, else none. */
+    /** The wording kept for a printed label, else the company's wording, else the installation's, else none. */
     private function worded(TextAddress $address): ?string
     {
+        if (null !== $this->kept && PrintedWordings::DOMAIN === $address->domain) {
+            return $this->kept->labels[$address->key] ?? null;
+        }
         $at = $address->domain.'|'.$address->key;
         if (null !== $this->companyId) {
             $own = $this->level($this->companyId, $address->language)[$at] ?? null;

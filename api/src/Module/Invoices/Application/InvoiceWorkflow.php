@@ -59,6 +59,7 @@ use App\Tenancy\Application\Numbering\AllocateNumber;
 use App\Tenancy\Application\Numbering\NoNumberingSeries;
 use App\Tenancy\Domain\Exception\InvalidNumbering;
 use App\Tenancy\Domain\Model\Company;
+use App\Texts\Application\PrintedWordings;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -96,6 +97,7 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
         private SaleStock $stock,
         private TellCreditWatchers $creditWatchers,
         private CompanyLogo $logos,
+        private PrintedWordings $wordings,
     ) {
     }
 
@@ -201,7 +203,7 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
                 ),
                 fn (Invoice $issuing): InvoiceFigures => null === $corrected ? $this->totals->issued($issuing) : $corrected->fitsCredit($this->totals->issued($issuing)),
                 $now = $this->clock->now(),
-                logo: $this->logos->currentFile($company),
+                logo: $this->logos->currentFile($company), wording: $this->wordings->inForce($company->getId(), $language),
             );
             $excess = null === $corrected ? '0.000' : $corrected->creditExcess($invoice->getIssuedFigures() ?? throw new \LogicException('An issued credit note has its figures.'));
             $destination = Decimal::of($excess)->compare(0) > 0

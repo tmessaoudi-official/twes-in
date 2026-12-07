@@ -50,6 +50,7 @@ use App\Shared\Application\Phones\TypedPhones;
 use App\Shared\Application\Receivers\ChooseReceiver;
 use App\Shared\Application\Receivers\ReceiverChoice;
 use App\Shared\Domain\ValueObject\KeptLogo;
+use App\Shared\Domain\ValueObject\KeptWording;
 use App\Shared\Domain\ValueObject\PrintSettings;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Infrastructure\Intl\LibPhoneNumbers;
@@ -67,6 +68,7 @@ use App\Tests\Support\InMemoryDeliveryNotes;
 use App\Tests\Support\InMemoryEstablishments;
 use App\Tests\Support\InMemoryInvoices;
 use App\Tests\Support\InMemoryNumberingSeries;
+use App\Tests\Support\InMemoryPrintedWordings;
 use App\Tests\Support\InMemoryReceiverContacts;
 use App\Tests\Support\InMemoryRecordVersions;
 use App\Tests\Support\InMemorySettings;
@@ -136,6 +138,7 @@ final class DeliveryNoteWorkflowTest extends TestCase
             new ChooseReceiver($this->contacts = new InMemoryReceiverContacts()),
             new AllowingSaleStock(),
             InMemoryCompanyLogos::make(),
+            new InMemoryPrintedWordings(),
         );
         $now = $this->clock->now();
         $this->customer = Customer::create($this->company, 'CLI-0001', new CustomerProfile(CustomerKind::Company, 'Carthage Conseil'), null, new CustomerTaxRegime('TN', 'standard', 'fiscal.regime.standard', [], null, 0, $now), [], $now);
@@ -153,7 +156,7 @@ final class DeliveryNoteWorkflowTest extends TestCase
         $note = $this->workflow->validate($this->company, $this->draft()->getId(), null);
 
         self::assertEquals(
-            new DeliveryNotePrint('en', false, true, new PrintSettings('Marchandise voyageant aux risques du client.', 'auto', 'space-comma', true))->withLogo(new KeptLogo(null)),
+            new DeliveryNotePrint('en', false, true, new PrintSettings('Marchandise voyageant aux risques du client.', 'auto', 'space-comma', true))->withLogo(new KeptLogo(null))->withWording(new KeptWording()),
             $note->getPrintSettings(),
         );
     }

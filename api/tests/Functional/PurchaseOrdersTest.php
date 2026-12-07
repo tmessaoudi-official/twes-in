@@ -604,17 +604,27 @@ final class PurchaseOrdersTest extends ApiTestCase
     }
 
     // docs/SPEC.md § 7, 2026-11-06 21:21: a sent order keeps the logo it was sent with, as it keeps its design.
-    public function testASentOrderKeepsTheLogoItWasSentWith(): void
+    public function testASentOrderKeepsTheLogoAndWordingItWasSentWith(): void
     {
         $this->signedIn('buyer', self::BUYER);
         $this->companyLogo($this->company->getId(), self::RED_LOGO);
+        $this->printedLabel(null, 'purchase_order.title', 'Commande-Alpha');
         $id = $this->sent([['productId' => $this->screws, 'quantity' => '10']]);
         $this->companyLogo($this->company->getId(), self::BLUE_LOGO);
+        $this->printedLabel(null, 'purchase_order.title', null);
+        $this->printedLabel($this->company->getId(), 'purchase_order.title', 'Commande-Beta');
 
-        self::assertStringContainsString(self::RED_LOGO, $this->printed($id), 'the logo it was sent with');
-        self::assertStringContainsString(self::BLUE_LOGO, $this->printed($this->draft()), 'a draft prints today\'s');
+        $sent = $this->printed($id);
+        self::assertStringContainsString(self::RED_LOGO, $sent, 'the logo it was sent with');
+        self::assertStringContainsString('Commande-Alpha', $sent, 'and the installation\'s wording of its title then');
+        self::assertStringNotContainsString('Commande-Beta', $sent);
+        $draft = $this->printed($this->draft());
+        self::assertStringContainsString(self::BLUE_LOGO, $draft, 'a draft prints today\'s');
+        self::assertStringContainsString('Commande-Beta', $draft);
         $this->give('document.look_as_issued', false);
-        self::assertStringContainsString(self::BLUE_LOGO, $this->printed($id), 'in today\'s look, today\'s logo');
+        $today = $this->printed($id);
+        self::assertStringContainsString(self::BLUE_LOGO, $today, 'in today\'s look, today\'s logo');
+        self::assertStringContainsString('Commande-Beta', $today, 'and today\'s wording');
     }
 
     private function printed(string $id): string

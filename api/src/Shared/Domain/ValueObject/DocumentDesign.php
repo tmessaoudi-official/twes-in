@@ -51,6 +51,8 @@ final readonly class DocumentDesign
         public DocumentWatermark $watermark = new DocumentWatermark(),
         /** The logo the document kept; null reads the company's logo as it is now. Never in toArray(): its document keeps it as a file. */
         public ?KeptLogo $logo = null,
+        /** The wording its printed labels kept; null reads the wording in force now. Never in toArray(): its document keeps it beside. */
+        public ?KeptWording $wording = null,
     ) {
         // Written into the document's stylesheet: anything but a colour is refused, never escaped.
         if (1 !== preg_match('/^#[0-9a-fA-F]{6}$/', $accent)) {
@@ -99,7 +101,13 @@ final readonly class DocumentDesign
     /** This design with the logo its document kept. */
     public function withLogo(KeptLogo $logo): self
     {
-        return new self($this->layout, $this->accent, $this->logoWidthMm, $this->logoHeightMm, $this->logoKeepsProportions, $this->watermark, $logo);
+        return new self($this->layout, $this->accent, $this->logoWidthMm, $this->logoHeightMm, $this->logoKeepsProportions, $this->watermark, $logo, $this->wording);
+    }
+
+    /** This design with the wording its document's labels kept. */
+    public function withWording(KeptWording $wording): self
+    {
+        return new self($this->layout, $this->accent, $this->logoWidthMm, $this->logoHeightMm, $this->logoKeepsProportions, $this->watermark, $this->logo, $wording);
     }
 
     /** @return array{layout: string, accent: string, logoWidthMm: int, logoHeightMm: int, logoKeepsProportions: bool, watermark: array{intensity: string, copies: int, spread: string}} */

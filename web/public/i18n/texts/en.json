@@ -2,8 +2,8 @@
   "texts": {
     "title": "Texts",
     "title_installation": "Installation texts",
-    "intro_company": "Replace the application's words with yours, in each language: your screens, mails and printed documents take them at once. The tax mentions stay as the law writes them.",
-    "intro_installation": "The application's words for every company of this installation, in each language. Each company can still replace them with its own. The tax mentions stay as the law writes them.",
+    "intro_company": "Replace the application's words with yours, in each language: your screens, mails and printed documents take them at once; a document already issued or sent keeps the labels it had, unless its copies print in today's layout. The tax mentions stay as the law writes them.",
+    "intro_installation": "The application's words for every company of this installation, in each language. Each company can still replace them with its own. A document already issued or sent keeps the labels it had, except in a company that prints its copies in today's layout. The tax mentions stay as the law writes them.",
     "language": "Language",
     "none": "No text to change yet.",
     "columns": {

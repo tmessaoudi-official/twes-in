@@ -739,12 +739,14 @@ final class QuotesTest extends ApiTestCase
     }
 
     // docs/SPEC.md § 7, 2026-11-06 21:17: a sent quote keeps the logo it was sent with, as it keeps its design.
-    public function testASentQuoteKeepsTheLogoItWasSentWith(): void
+    public function testASentQuoteKeepsTheLogoAndWordingItWasSentWith(): void
     {
         $this->signedIn(self::WRITER);
         $this->companyLogo($this->company->getId(), self::RED_LOGO);
+        $this->printedLabel($this->company->getId(), 'quote.title', 'Devis-Alpha');
         $id = $this->sent();
         $this->companyLogo($this->company->getId(), self::BLUE_LOGO);
+        $this->printedLabel($this->company->getId(), 'quote.title', 'Devis-Beta');
         $printed = function (string $id): string {
             $this->client->request('GET', $this->path($id).'/pdf');
             self::assertResponseIsSuccessful();
@@ -752,10 +754,17 @@ final class QuotesTest extends ApiTestCase
             return (string) end(static::getContainer()->get(FakePdfRenderer::class)->rendered);
         };
 
-        self::assertStringContainsString(self::RED_LOGO, $printed($id), 'the logo it was sent with');
-        self::assertStringContainsString(self::BLUE_LOGO, $printed($this->draft()), 'a draft prints today\'s');
+        $sent = $printed($id);
+        self::assertStringContainsString(self::RED_LOGO, $sent, 'the logo it was sent with');
+        self::assertStringContainsString('Devis-Alpha', $sent, 'and its title as worded then');
+        self::assertStringNotContainsString('Devis-Beta', $sent);
+        $draft = $printed($this->draft());
+        self::assertStringContainsString(self::BLUE_LOGO, $draft, 'a draft prints today\'s');
+        self::assertStringContainsString('Devis-Beta', $draft);
         $this->give(SettingLevel::Company, 'document.look_as_issued', false);
-        self::assertStringContainsString(self::BLUE_LOGO, $printed($id), 'in today\'s look, today\'s logo');
+        $today = $printed($id);
+        self::assertStringContainsString(self::BLUE_LOGO, $today, 'in today\'s look, today\'s logo');
+        self::assertStringContainsString('Devis-Beta', $today, 'and today\'s wording');
     }
 
     /** @param array<string, mixed> $changes */

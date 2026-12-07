@@ -563,6 +563,41 @@ final class InvoicesTest extends ApiTestCase
         self::assertStringContainsString(self::RED_LOGO, $copy('duplicate'), 'a removed logo still prints on what kept it');
     }
 
+    public function testACopyOfAnIssuedInvoiceKeepsTheWordingOfItsLabels(): void
+    {
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
+        $this->printedLabel($this->company->getId(), 'invoice.title', 'Facture de vente');
+        $this->printedLabel(null, 'invoice.customer', 'Acheteur');
+        $this->postJson($this->path(), $this->invoice(['lines' => [['productId' => $this->productId, 'quantity' => '1']]]));
+        $id = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path($id).'/issue', null);
+        self::assertResponseIsSuccessful();
+
+        $this->printedLabel($this->company->getId(), 'invoice.title', 'Note de débit');
+        $this->printedLabel(null, 'invoice.customer', null);
+        $this->printedLabel($this->company->getId(), 'invoice.issue_date', 'Émise le');
+        $print = function (string $path) use ($id): string {
+            $this->client->request('GET', $this->path($id).$path);
+            self::assertResponseIsSuccessful();
+
+            return (string) $this->client->getResponse()->getContent();
+        };
+        foreach (['/pdf/duplicate', '/pdf/current', '/pdf'] as $path) {
+            $printed = $print($path);
+            self::assertStringContainsString('Facture de vente', $printed, $path.' prints the title as worded when issued');
+            self::assertStringContainsString('Acheteur', $printed, $path.' keeps the installation\'s wording taken back since');
+            self::assertStringNotContainsString('Note de débit', $printed);
+            self::assertStringNotContainsString('Émise le', $printed, $path.' takes no wording given since, the shipped one being kept');
+        }
+
+        $this->give('document.look_as_issued', false);
+        $copy = $print('/pdf/duplicate');
+        self::assertStringContainsString('Note de débit', $copy, 'in today\'s look a copy takes today\'s wording');
+        self::assertStringContainsString('Émise le', $copy);
+        self::assertStringNotContainsString('Acheteur', $copy);
+        self::assertStringContainsString('Facture de vente', $print('/pdf'), 'the original keeps its look whatever the company chose');
+    }
+
     public function testAnInvoiceIssuedWithNoLogoPrintsNoneOnItsCopiesOnceOneIsSet(): void
     {
         $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);

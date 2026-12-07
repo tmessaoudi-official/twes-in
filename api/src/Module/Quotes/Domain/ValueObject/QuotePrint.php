@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Module\Quotes\Domain\ValueObject;
 
 use App\Shared\Domain\ValueObject\KeptLogo;
+use App\Shared\Domain\ValueObject\KeptWording;
 use App\Shared\Domain\ValueObject\PrintSettings;
 
 /**
@@ -29,6 +30,12 @@ final readonly class QuotePrint
     public function withLogo(KeptLogo $logo): self
     {
         return new self($this->language, $this->signatureBlock, $this->print->withLogo($logo));
+    }
+
+    /** These settings with the wording their document's labels kept. */
+    public function withWording(KeptWording $wording): self
+    {
+        return new self($this->language, $this->signatureBlock, $this->print->withWording($wording));
     }
 
     /** @return array<string, string|bool|null> */

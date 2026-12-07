@@ -2,8 +2,8 @@
   "texts": {
     "title": "Textes",
     "title_installation": "Textes de l’installation",
-    "intro_company": "Remplacez les mots de l’application par les vôtres, dans chaque langue : vos écrans, vos courriels et vos documents imprimés les prennent aussitôt. Les mentions fiscales restent celles de la loi.",
-    "intro_installation": "Les mots de l’application pour toutes les sociétés de cette installation, dans chaque langue. Chaque société peut encore les remplacer par les siens. Les mentions fiscales restent celles de la loi.",
+    "intro_company": "Remplacez les mots de l’application par les vôtres, dans chaque langue : vos écrans, vos courriels et vos documents imprimés les prennent aussitôt ; un document déjà émis ou envoyé garde les libellés qu’il avait, sauf si ses copies s’impriment dans la mise en page d’aujourd’hui. Les mentions fiscales restent celles de la loi.",
+    "intro_installation": "Les mots de l’application pour toutes les sociétés de cette installation, dans chaque langue. Chaque société peut encore les remplacer par les siens. Un document déjà émis ou envoyé garde les libellés qu’il avait, sauf dans une société qui imprime ses copies dans la mise en page d’aujourd’hui. Les mentions fiscales restent celles de la loi.",
     "language": "Langue",
     "none": "Aucun texte à modifier pour l’instant.",
     "columns": {

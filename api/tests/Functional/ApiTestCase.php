@@ -38,6 +38,8 @@ use App\Tests\Support\Events\HandOverEvents;
 use App\Tests\Support\InboxDown;
 use App\Tests\Support\MailServerDown;
 use App\Tests\Support\PastFiscalGuard;
+use App\Texts\Application\OverrideText;
+use App\Texts\Domain\ValueObject\TextAddress;
 use Doctrine\Bundle\DoctrineBundle\DataCollector\DoctrineDataCollector;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -153,6 +155,21 @@ abstract class ApiTestCase extends WebTestCase
         }
 
         return $logos->set($company, 'logo.png', (string) base64_decode($base64, true), null)->getFile()->getId();
+    }
+
+    /**
+     * Words a printed label (`pdf`, in French) for a company, or for the installation when no company is named, through
+     * the container as it stands now; null takes the wording back.
+     */
+    protected function printedLabel(?Uuid $companyId, string $key, ?string $value): void
+    {
+        $company = null === $companyId ? null : ($this->em()->find(Company::class, $companyId) ?? throw new \LogicException('No such company.'));
+        $texts = static::getContainer()->get(OverrideText::class);
+        $address = new TextAddress('fr', 'pdf', $key);
+        $texts->reset($company, $address, null);
+        if (null !== $value) {
+            $texts->override($company, $address, $value, 0, null);
+        }
     }
 
     /**

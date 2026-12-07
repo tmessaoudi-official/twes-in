@@ -23,6 +23,7 @@ use App\Module\Purchases\Domain\ValueObject\VendorSnapshot;
 use App\Shared\Domain\Service\CompanyOwned;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\KeptLogo;
+use App\Shared\Domain\ValueObject\KeptWording;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Domain\ValueObject\ReceiverRule;
 use App\Tenancy\Domain\Model\Company;
@@ -218,7 +219,7 @@ class PurchaseOrder implements CompanyOwned
      * @throws PurchaseOrderTransitionRefused
      * @throws InvalidPurchaseOrder
      */
-    public function send(string $number, \DateTimeImmutable $issueDate, VendorSnapshot $vendor, PurchaseOrderPrint $print, PrintedNames $names, \DateTimeImmutable $now, ?StoredFile $logo = null): void
+    public function send(string $number, \DateTimeImmutable $issueDate, VendorSnapshot $vendor, PurchaseOrderPrint $print, PrintedNames $names, \DateTimeImmutable $now, ?StoredFile $logo = null, KeptWording $wording = new KeptWording()): void
     {
         if (null !== $logo && !$logo->getCompany()->getId()->equals($this->company->getId())) {
             throw new \LogicException('An order keeps a logo of its own company.');
@@ -230,7 +231,7 @@ class PurchaseOrder implements CompanyOwned
         $this->vendorSnapshot = $vendor->toArray();
         $this->vendorName = $vendor->name;
         $this->buyerSnapshot = SellerSnapshot::of($this->company, $this->establishment)->toArray();
-        $this->printSettings = [...$print->toArray(), KeptLogo::KEPT => true];
+        $this->printSettings = [...$print->toArray(), KeptLogo::KEPT => true, KeptWording::KEPT => $wording->labels];
         $this->logoFile = $logo;
         $this->printedNames = $names->toArray();
         $this->status = PurchaseOrderStatus::Sent;
@@ -527,7 +528,12 @@ class PurchaseOrder implements CompanyOwned
         }
         $print = PurchaseOrderPrint::fromArray($this->printSettings);
 
-        return true === ($this->printSettings[KeptLogo::KEPT] ?? null) ? $print->withLogo(new KeptLogo($this->logoFile?->getId())) : $print;
+        if (true === ($this->printSettings[KeptLogo::KEPT] ?? null)) {
+            $print = $print->withLogo(new KeptLogo($this->logoFile?->getId()));
+        }
+        $wording = KeptWording::fromStored($this->printSettings[KeptWording::KEPT] ?? null);
+
+        return null === $wording ? $print : $print->withWording($wording);
     }
 
     /** What the order called its units when it was sent; null for a draft and for an order sent before orders kept them. */

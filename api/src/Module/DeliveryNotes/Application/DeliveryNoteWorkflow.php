@@ -48,6 +48,7 @@ use App\Tenancy\Application\Numbering\AllocateNumber;
 use App\Tenancy\Application\Numbering\NoNumberingSeries;
 use App\Tenancy\Domain\Exception\InvalidNumbering;
 use App\Tenancy\Domain\Model\Company;
+use App\Texts\Application\PrintedWordings;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -81,6 +82,7 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
         private ChooseReceiver $receivers,
         private SaleStock $stock,
         private CompanyLogo $logos,
+        private PrintedWordings $wordings,
     ) {
     }
 
@@ -224,7 +226,7 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
         }
         $printing = DeliveryNotePrinting::today($this->settings, $note);
         $units = array_map(static fn (DeliveryNoteLine $line): Unit => $line->getUnit(), $note->getLines());
-        $note->validate($allocated->number, $allocated->issueDate, $printing, $this->names->now($company, $printing->language, $units), $this->clock->now(), $receiver, DeliveryNoteSettings::receiverRule($this->settings, $note), $actorUserId, $this->totals->pointOf($note), logo: $this->logos->currentFile($company));
+        $note->validate($allocated->number, $allocated->issueDate, $printing, $this->names->now($company, $printing->language, $units), $this->clock->now(), $receiver, DeliveryNoteSettings::receiverRule($this->settings, $note), $actorUserId, $this->totals->pointOf($note), logo: $this->logos->currentFile($company), wording: $this->wordings->inForce($company->getId(), $printing->language));
         $this->totals->checked($note);
         $this->notes->save($note);
         // The read above answers at once and takes no lock; what decides is read again under the stock's locks here, so
