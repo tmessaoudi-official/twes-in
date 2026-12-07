@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Purchases\Domain\ValueObject;
 
+use App\Shared\Domain\ValueObject\KeptLogo;
 use App\Shared\Domain\ValueObject\PrintSettings;
 
 /**
@@ -21,6 +22,12 @@ final readonly class PurchaseOrderPrint
         public string $language,
         public PrintSettings $print,
     ) {
+    }
+
+    /** This print with the logo its document kept. */
+    public function withLogo(KeptLogo $logo): self
+    {
+        return new self($this->language, $this->print->withLogo($logo));
     }
 
     /** @return array<string, string|bool|null> */

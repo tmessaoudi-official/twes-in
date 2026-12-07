@@ -16,10 +16,13 @@ use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Files\Application\AttachmentRefused;
 use App\Files\Application\Attachments;
+use App\Files\Application\Files;
 use App\Files\Application\StoredFileCorrupted;
 use App\Files\Application\StoredFileMissing;
 use App\Files\Domain\Model\Attachment;
+use App\Files\Domain\Model\StoredFile;
 use App\Shared\Application\Transactions;
+use App\Shared\Domain\ValueObject\DocumentDesign;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\Uid\Uuid;
 
@@ -43,6 +46,7 @@ final readonly class CompanyLogo implements DeclaresAuditActions
         private Attachments $attachments,
         private AuditTrail $audit,
         private Transactions $transactions,
+        private Files $files,
     ) {
     }
 
@@ -75,6 +79,33 @@ final readonly class CompanyLogo implements DeclaresAuditActions
     public function versionsOf(array $companyIds): array
     {
         return $this->attachments->fileIdsOf(self::SUBJECT, $companyIds);
+    }
+
+    /** The stored file of the company's logo now, which a document issued, validated or sent keeps; null with none. */
+    public function currentFile(Company $company): ?StoredFile
+    {
+        return $this->current($company)?->getFile();
+    }
+
+    /**
+     * The logo a page of a document prints, as a `data:` URI: the one its design kept, or the company's as it is now
+     * when the design kept none (a draft, a preview, a reprint in today's look, a document kept before logos were).
+     * A kept file that can no longer be read prints no logo rather than today's, which the document never showed.
+     */
+    public function printed(Company $company, DocumentDesign $design): ?string
+    {
+        if (null === $design->logo) {
+            return $this->dataUri($company);
+        }
+        $file = null === $design->logo->fileId ? null : $this->files->ofIdInCompany($company->getId(), $design->logo->fileId);
+        if (null === $file) {
+            return null;
+        }
+        try {
+            return \sprintf('data:%s;base64,%s', $file->getMime(), base64_encode($this->files->contents($file)));
+        } catch (StoredFileMissing|StoredFileCorrupted) {
+            return null;
+        }
     }
 
     /** The picture as bytes, or null when the company has none or its stored file cannot be read. */

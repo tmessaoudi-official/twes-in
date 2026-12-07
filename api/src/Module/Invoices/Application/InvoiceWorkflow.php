@@ -54,6 +54,7 @@ use App\Shared\Application\ShortSales\ShortSaleConsent;
 use App\Shared\Application\ShortSales\SoldDocument;
 use App\Shared\Application\ShortSales\SoldLine;
 use App\Shared\Application\Transactions;
+use App\Tenancy\Application\Company\CompanyLogo;
 use App\Tenancy\Application\Numbering\AllocateNumber;
 use App\Tenancy\Application\Numbering\NoNumberingSeries;
 use App\Tenancy\Domain\Exception\InvalidNumbering;
@@ -94,6 +95,7 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
         private DeliveryNoteRoom $noteRoom,
         private SaleStock $stock,
         private TellCreditWatchers $creditWatchers,
+        private CompanyLogo $logos,
     ) {
     }
 
@@ -199,6 +201,7 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
                 ),
                 fn (Invoice $issuing): InvoiceFigures => null === $corrected ? $this->totals->issued($issuing) : $corrected->fitsCredit($this->totals->issued($issuing)),
                 $now = $this->clock->now(),
+                logo: $this->logos->currentFile($company),
             );
             $excess = null === $corrected ? '0.000' : $corrected->creditExcess($invoice->getIssuedFigures() ?? throw new \LogicException('An issued credit note has its figures.'));
             $destination = Decimal::of($excess)->compare(0) > 0

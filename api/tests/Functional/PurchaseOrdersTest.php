@@ -603,6 +603,20 @@ final class PurchaseOrdersTest extends ApiTestCase
         self::assertStringContainsString('lang="en"', $old);
     }
 
+    // docs/SPEC.md § 7, 2026-11-06 21:21: a sent order keeps the logo it was sent with, as it keeps its design.
+    public function testASentOrderKeepsTheLogoItWasSentWith(): void
+    {
+        $this->signedIn('buyer', self::BUYER);
+        $this->companyLogo($this->company->getId(), self::RED_LOGO);
+        $id = $this->sent([['productId' => $this->screws, 'quantity' => '10']]);
+        $this->companyLogo($this->company->getId(), self::BLUE_LOGO);
+
+        self::assertStringContainsString(self::RED_LOGO, $this->printed($id), 'the logo it was sent with');
+        self::assertStringContainsString(self::BLUE_LOGO, $this->printed($this->draft()), 'a draft prints today\'s');
+        $this->give('document.look_as_issued', false);
+        self::assertStringContainsString(self::BLUE_LOGO, $this->printed($id), 'in today\'s look, today\'s logo');
+    }
+
     private function printed(string $id): string
     {
         $this->client->request('GET', $this->path($id).'/pdf');

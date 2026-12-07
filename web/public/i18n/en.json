@@ -3293,7 +3293,7 @@
   },
   "documents": {
     "title": "Document templates",
-    "intro": "Choose how your invoices, credit notes and delivery notes print. An issued document keeps the design it had that day; the mandatory mentions are printed whatever the design.",
+    "intro": "Choose how your invoices, credit notes, delivery notes, quotes and purchase orders print. A change reaches drafts and what is issued or sent from now on: the original of an issued document keeps the design and logo it had that day. Its copies, and a quote or order already sent and printed again, keep them too, unless “Print copies in the layout of the day they were issued” is switched off in the company’s settings. The mandatory mentions are printed whatever the design.",
     "layout": "Layout",
     "layouts": {
       "classic": {

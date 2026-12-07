@@ -45,7 +45,7 @@ final readonly class TwigInvoiceTemplate implements InvoiceTemplate
             'country' => strtolower($company->getCountryCode()),
             'scale' => $this->scales->of($page->seller->currency),
             'locale' => $page->language,
-            'logo' => $this->logo->dataUri($company),
+            'logo' => $this->logo->printed($company, $page->design),
             'demo' => $this->demos->isDemo($company->getId()),
             'sectionStarts' => array_column(array_map(static fn (SectionSubtotal $section): array => ['at' => $section->firstLine, 'section' => $section], $sections), 'section', 'at'),
             'sectionEnds' => array_column(array_map(static fn (SectionSubtotal $section): array => ['at' => $section->lastLine(), 'section' => $section], $sections), 'section', 'at'),

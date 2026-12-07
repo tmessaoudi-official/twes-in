@@ -49,6 +49,8 @@ final readonly class DocumentDesign
         public int $logoHeightMm = self::DEFAULT_LOGO_HEIGHT_MM,
         public bool $logoKeepsProportions = true,
         public DocumentWatermark $watermark = new DocumentWatermark(),
+        /** The logo the document kept; null reads the company's logo as it is now. Never in toArray(): its document keeps it as a file. */
+        public ?KeptLogo $logo = null,
     ) {
         // Written into the document's stylesheet: anything but a colour is refused, never escaped.
         if (1 !== preg_match('/^#[0-9a-fA-F]{6}$/', $accent)) {
@@ -92,6 +94,12 @@ final readonly class DocumentDesign
         [$light, $dark] = [self::luminance($one), self::luminance($other)];
 
         return (max($light, $dark) + 0.05) / (min($light, $dark) + 0.05);
+    }
+
+    /** This design with the logo its document kept. */
+    public function withLogo(KeptLogo $logo): self
+    {
+        return new self($this->layout, $this->accent, $this->logoWidthMm, $this->logoHeightMm, $this->logoKeepsProportions, $this->watermark, $logo);
     }
 
     /** @return array{layout: string, accent: string, logoWidthMm: int, logoHeightMm: int, logoKeepsProportions: bool, watermark: array{intensity: string, copies: int, spread: string}} */

@@ -33,6 +33,7 @@ use App\Shared\Application\Receivers\ReceiverChoice;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Domain\ValueObject\Refusal;
+use App\Tenancy\Application\Company\CompanyLogo;
 use App\Tenancy\Application\Numbering\AllocateNumber;
 use App\Tenancy\Application\Numbering\NoNumberingSeries;
 use App\Tenancy\Domain\Exception\InvalidNumbering;
@@ -68,6 +69,7 @@ final readonly class PurchaseOrderWorkflow implements DeclaresAuditActions
         private ChooseReceiptReceiver $receivers,
         private ReadSetting $settings,
         private DocumentNames $names,
+        private CompanyLogo $logos,
     ) {
     }
 
@@ -107,7 +109,7 @@ final readonly class PurchaseOrderWorkflow implements DeclaresAuditActions
             $order->keepVendorCodes($this->products->vendorCodes($company, $order->getVendorId(), array_map(static fn (PurchaseOrderLine $line): Uuid => $line->getProductId(), $order->getLines())));
             $printing = PurchaseOrderPrinting::today($this->settings, $order);
             $units = array_map(static fn (PurchaseOrderLine $line): Unit => $line->getUnit(), $order->getLines());
-            $order->send($allocated->number, $allocated->issueDate, VendorCard::of($vendor), $printing, $this->names->now($company, $printing->language, $units), $this->clock->now());
+            $order->send($allocated->number, $allocated->issueDate, VendorCard::of($vendor), $printing, $this->names->now($company, $printing->language, $units), $this->clock->now(), logo: $this->logos->currentFile($company));
             $this->orders->save($order);
             $this->record($company, $order, self::SENT, ['number' => $allocated->number], $actorUserId);
 

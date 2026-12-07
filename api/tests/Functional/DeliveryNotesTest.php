@@ -685,6 +685,27 @@ final class DeliveryNotesTest extends ApiTestCase
         self::assertStringContainsString('<img class="logo" src="data:image/png;base64,', (string) $this->client->getResponse()->getContent());
     }
 
+    // docs/SPEC.md § 7, 2026-11-06 21:17: a validated note's copy keeps the logo it was validated with, unless the company reprints in today's look.
+    public function testAValidatedNotesCopyKeepsTheLogoItWasValidatedWith(): void
+    {
+        $this->signedIn(['delivery_note.read', 'delivery_note.write', 'delivery_note.validate']);
+        $this->companyLogo($this->company->getId(), self::RED_LOGO);
+        $id = $this->draftWithALine();
+        $this->postJson($this->path($id).'/validate-and-deliver', ['receivedBy' => ['name' => 'Sami']]);
+        self::assertResponseIsSuccessful();
+        $this->companyLogo($this->company->getId(), self::BLUE_LOGO);
+        $copy = function () use ($id): string {
+            $this->client->request('GET', $this->path($id).'/pdf/delivered');
+            self::assertResponseIsSuccessful();
+
+            return (string) $this->client->getResponse()->getContent();
+        };
+
+        self::assertStringContainsString(self::RED_LOGO, $copy(), 'the copy prints the logo it was validated with');
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($this->em()->find(Company::class, $this->company->getId()) ?? throw new \LogicException('no company')), 'document.look_as_issued', SettingLevel::Company, false, null);
+        self::assertStringContainsString(self::BLUE_LOGO, $copy(), 'in today\'s look, today\'s logo');
+    }
+
     public function testADraftPrintsOnRequestAndAValidatedNotePrintsAsItWasIssued(): void
     {
         $this->signedIn(['delivery_note.read', 'delivery_note.write', 'delivery_note.validate']);

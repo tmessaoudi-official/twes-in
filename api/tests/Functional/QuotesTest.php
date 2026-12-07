@@ -738,6 +738,26 @@ final class QuotesTest extends ApiTestCase
         self::assertSame([['12.000', '48.000']], array_map(null, array_column($this->arrayAt($this->json(), 'lines'), 'discountAmount'), array_column($this->arrayAt($this->json(), 'lines'), 'net')));
     }
 
+    // docs/SPEC.md § 7, 2026-11-06 21:17: a sent quote keeps the logo it was sent with, as it keeps its design.
+    public function testASentQuoteKeepsTheLogoItWasSentWith(): void
+    {
+        $this->signedIn(self::WRITER);
+        $this->companyLogo($this->company->getId(), self::RED_LOGO);
+        $id = $this->sent();
+        $this->companyLogo($this->company->getId(), self::BLUE_LOGO);
+        $printed = function (string $id): string {
+            $this->client->request('GET', $this->path($id).'/pdf');
+            self::assertResponseIsSuccessful();
+
+            return (string) end(static::getContainer()->get(FakePdfRenderer::class)->rendered);
+        };
+
+        self::assertStringContainsString(self::RED_LOGO, $printed($id), 'the logo it was sent with');
+        self::assertStringContainsString(self::BLUE_LOGO, $printed($this->draft()), 'a draft prints today\'s');
+        $this->give(SettingLevel::Company, 'document.look_as_issued', false);
+        self::assertStringContainsString(self::BLUE_LOGO, $printed($id), 'in today\'s look, today\'s logo');
+    }
+
     /** @param array<string, mixed> $changes */
     private function sent(array $changes = []): string
     {

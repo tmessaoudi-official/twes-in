@@ -35,7 +35,7 @@ final readonly class TwigStatementTemplate implements StatementTemplate
             'customer' => $page->customer,
             'country' => strtolower($company->getCountryCode()),
             'locale' => $page->language,
-            'logo' => $this->logo->dataUri($company),
+            'logo' => $this->logo->printed($company, $page->design),
             'demo' => $this->demos->isDemo($company->getId()),
         ]));
     }

@@ -32,6 +32,7 @@ use App\Shared\Application\Receivers\ReceiverChoice;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Domain\ValueObject\Refusal;
+use App\Tenancy\Application\Company\CompanyLogo;
 use App\Tenancy\Application\Numbering\AllocateNumber;
 use App\Tenancy\Application\Numbering\NoNumberingSeries;
 use App\Tenancy\Domain\Exception\InvalidNumbering;
@@ -72,6 +73,7 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
         private ExcludedTaxFamilies $excluded,
         private QuoteDeliveryNotes $deliveries,
         private ChooseReceiver $receivers,
+        private CompanyLogo $logos,
     ) {
     }
 
@@ -103,7 +105,7 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
             }
             $printing = QuotePrinting::today($this->settings, $quote);
             $units = array_map(static fn (QuoteLine $line): Unit => $line->getUnit(), $quote->getLines());
-            $quote->send($allocated->number, $allocated->issueDate, QuotePrinting::validityDays($this->settings, $quote), $printing, $this->names->now($company, $printing->language, $units), $this->clock->now(), $this->totals->pointOf($quote));
+            $quote->send($allocated->number, $allocated->issueDate, QuotePrinting::validityDays($this->settings, $quote), $printing, $this->names->now($company, $printing->language, $units), $this->clock->now(), $this->totals->pointOf($quote), logo: $this->logos->currentFile($company));
             $this->quotes->save($quote);
             $this->record($company, $quote, self::SENT, ['number' => $allocated->number], $actorUserId);
 

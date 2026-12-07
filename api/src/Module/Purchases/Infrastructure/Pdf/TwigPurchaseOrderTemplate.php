@@ -40,7 +40,7 @@ final readonly class TwigPurchaseOrderTemplate implements PurchaseOrderTemplate
             // (0.3333 a piece) is printed whole, so the vendor can check what each line comes to.
             'scale' => $this->scales->of($page->buyer->currency),
             'locale' => $page->language,
-            'logo' => $this->logo->dataUri($company),
+            'logo' => $this->logo->printed($company, $page->design),
             'demo' => $this->demos->isDemo($company->getId()),
         ]));
     }

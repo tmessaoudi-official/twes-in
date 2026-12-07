@@ -51,6 +51,12 @@ final readonly class Files
         return $keys;
     }
 
+    /** The company's file with this id; null when it has none such, another company's being none of its own. */
+    public function ofIdInCompany(Uuid $companyId, Uuid $id): ?StoredFile
+    {
+        return $this->records->ofIdsInCompany([$id], $companyId)[0] ?? null;
+    }
+
     /**
      * Where the bytes of every file the company keeps are, for deleteContents() once the company itself is gone.
      *

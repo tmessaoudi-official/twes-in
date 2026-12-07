@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Purchases\Domain\Model;
 
+use App\Files\Domain\Model\StoredFile;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\ValueObject\PrintedNames;
 use App\Module\Purchases\Domain\Exception\InvalidPurchaseOrder;
@@ -21,6 +22,7 @@ use App\Module\Purchases\Domain\ValueObject\ReceivedGoods;
 use App\Module\Purchases\Domain\ValueObject\VendorSnapshot;
 use App\Shared\Domain\Service\CompanyOwned;
 use App\Shared\Domain\Service\TypedText;
+use App\Shared\Domain\ValueObject\KeptLogo;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Domain\ValueObject\ReceiverRule;
 use App\Tenancy\Domain\Model\Company;
@@ -43,6 +45,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(name: 'idx_purchase_order_company', columns: ['company_id'])]
 #[ORM\Index(name: 'idx_purchase_order_establishment', columns: ['establishment_id'])]
 #[ORM\Index(name: 'idx_purchase_order_vendor', columns: ['vendor_id'])]
+#[ORM\Index(name: 'idx_purchase_order_logo_file', columns: ['logo_file_id'])]
 #[ORM\UniqueConstraint(name: 'uniq_purchase_order_company_number', columns: ['company_id', 'number'])]
 class PurchaseOrder implements CompanyOwned
 {
@@ -96,6 +99,11 @@ class PurchaseOrder implements CompanyOwned
     /** @var array<string, mixed>|null PurchaseOrderPrint::toArray(), written when the order is sent; null on one sent before orders kept it */
     #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
     private ?array $printSettings = null;
+
+    /** The logo it printed when it was sent, kept while it names it; null with none that day, or before logos were kept. */
+    #[ORM\ManyToOne(targetEntity: StoredFile::class)]
+    #[ORM\JoinColumn(name: 'logo_file_id', nullable: true)]
+    private ?StoredFile $logoFile = null;
 
     /** @var array<array-key, mixed>|null PrintedNames::toArray(), written when the order is sent; null on one sent before orders kept them */
     #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
@@ -210,8 +218,11 @@ class PurchaseOrder implements CompanyOwned
      * @throws PurchaseOrderTransitionRefused
      * @throws InvalidPurchaseOrder
      */
-    public function send(string $number, \DateTimeImmutable $issueDate, VendorSnapshot $vendor, PurchaseOrderPrint $print, PrintedNames $names, \DateTimeImmutable $now): void
+    public function send(string $number, \DateTimeImmutable $issueDate, VendorSnapshot $vendor, PurchaseOrderPrint $print, PrintedNames $names, \DateTimeImmutable $now, ?StoredFile $logo = null): void
     {
+        if (null !== $logo && !$logo->getCompany()->getId()->equals($this->company->getId())) {
+            throw new \LogicException('An order keeps a logo of its own company.');
+        }
         $this->assertDraft('is sent', sending: true);
         if ($this->lines->isEmpty()) {
             throw new InvalidPurchaseOrder('lines', 'An order is sent with at least one line.', 'lines_required');
@@ -219,7 +230,8 @@ class PurchaseOrder implements CompanyOwned
         $this->vendorSnapshot = $vendor->toArray();
         $this->vendorName = $vendor->name;
         $this->buyerSnapshot = SellerSnapshot::of($this->company, $this->establishment)->toArray();
-        $this->printSettings = $print->toArray();
+        $this->printSettings = [...$print->toArray(), KeptLogo::KEPT => true];
+        $this->logoFile = $logo;
         $this->printedNames = $names->toArray();
         $this->status = PurchaseOrderStatus::Sent;
         $this->number = $number;
@@ -510,7 +522,12 @@ class PurchaseOrder implements CompanyOwned
     /** How the order prints as it was sent; null for a draft and for an order sent before orders kept it. */
     public function getPrintSettings(): ?PurchaseOrderPrint
     {
-        return null === $this->printSettings ? null : PurchaseOrderPrint::fromArray($this->printSettings);
+        if (null === $this->printSettings) {
+            return null;
+        }
+        $print = PurchaseOrderPrint::fromArray($this->printSettings);
+
+        return true === ($this->printSettings[KeptLogo::KEPT] ?? null) ? $print->withLogo(new KeptLogo($this->logoFile?->getId())) : $print;
     }
 
     /** What the order called its units when it was sent; null for a draft and for an order sent before orders kept them. */

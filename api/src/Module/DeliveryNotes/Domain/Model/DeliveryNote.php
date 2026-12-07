@@ -28,6 +28,7 @@ use App\Module\Products\Domain\ValueObject\ProductTracking;
 use App\Shared\Domain\Event\DomainEvent;
 use App\Shared\Domain\Model\PostalAddress;
 use App\Shared\Domain\Service\CompanyOwned;
+use App\Shared\Domain\ValueObject\KeptLogo;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Domain\ValueObject\ReceiverCorrection;
 use App\Shared\Domain\ValueObject\ReceiverRule;
@@ -51,6 +52,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(name: 'idx_delivery_note_establishment', columns: ['establishment_id'])]
 #[ORM\Index(name: 'idx_delivery_note_customer', columns: ['customer_id'])]
 #[ORM\Index(name: 'idx_delivery_note_pdf_file', columns: ['pdf_file_id'])]
+#[ORM\Index(name: 'idx_delivery_note_logo_file', columns: ['logo_file_id'])]
 #[ORM\Index(name: 'idx_delivery_note_invoiced_by_invoice', columns: ['invoiced_by_invoice_id'])]
 #[ORM\UniqueConstraint(name: 'uniq_delivery_note_company_number', columns: ['company_id', 'number'])]
 class DeliveryNote implements CompanyOwned
@@ -139,6 +141,11 @@ class DeliveryNote implements CompanyOwned
     /** @var array<string, mixed>|null DeliveryNotePrint::toArray(), written by validation */
     #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
     private ?array $printSettings = null;
+
+    /** The logo it printed when it was validated, kept while it names it; null with none that day, or before logos were kept. */
+    #[ORM\ManyToOne(targetEntity: StoredFile::class)]
+    #[ORM\JoinColumn(name: 'logo_file_id', nullable: true)]
+    private ?StoredFile $logoFile = null;
 
     /** @var array<string, mixed>|null PrintedNames::toArray(), written by validation */
     #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
@@ -251,8 +258,11 @@ class DeliveryNote implements CompanyOwned
      * @throws DeliveryNoteNotDraft
      * @throws InvalidDeliveryNote
      */
-    public function validate(string $number, \DateTimeImmutable $issueDate, DeliveryNotePrint $print, PrintedNames $names, \DateTimeImmutable $now, ?Receiver $receiver = null, ReceiverRule $rule = ReceiverRule::Optional, ?Uuid $actorId = null, ?RoundingPoint $vatRoundingPoint = null): void
+    public function validate(string $number, \DateTimeImmutable $issueDate, DeliveryNotePrint $print, PrintedNames $names, \DateTimeImmutable $now, ?Receiver $receiver = null, ReceiverRule $rule = ReceiverRule::Optional, ?Uuid $actorId = null, ?RoundingPoint $vatRoundingPoint = null, ?StoredFile $logo = null): void
     {
+        if (null !== $logo && !$logo->getCompany()->getId()->equals($this->company->getId())) {
+            throw new \LogicException('A delivery note keeps a logo of its own company.');
+        }
         $this->assertDraft('is validated', validating: true);
         $refused = ReceiverRule::Off === $rule ? $rule->refusal($receiver) : null;
         if (null !== $refused) {
@@ -279,7 +289,8 @@ class DeliveryNote implements CompanyOwned
         }
         $this->customerSnapshot = CustomerSnapshot::of($this->customer)->toArray();
         $this->sellerSnapshot = SellerSnapshot::of($this->company, $this->establishment)->toArray();
-        $this->printSettings = $print->toArray();
+        $this->printSettings = [...$print->toArray(), KeptLogo::KEPT => true];
+        $this->logoFile = $logo;
         $this->printedNames = $names->toArray();
         if (null !== $receiver || ReceiverRule::Off === $rule) {
             $this->receive($receiver);
@@ -475,7 +486,12 @@ class DeliveryNote implements CompanyOwned
     /** How the note printed the day it was validated; null while it is a draft, or for a note validated before this was kept. */
     public function getPrintSettings(): ?DeliveryNotePrint
     {
-        return null === $this->printSettings ? null : DeliveryNotePrint::fromArray($this->printSettings);
+        if (null === $this->printSettings) {
+            return null;
+        }
+        $print = DeliveryNotePrint::fromArray($this->printSettings);
+
+        return true === ($this->printSettings[KeptLogo::KEPT] ?? null) ? $print->withLogo(new KeptLogo($this->logoFile?->getId())) : $print;
     }
 
     /** The seller as the document printed it the day the note was validated; null while it is a draft or was cancelled as one. */

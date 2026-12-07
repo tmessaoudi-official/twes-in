@@ -40,7 +40,7 @@
       "names_as_issued": "Print copies with the unit and tax names of the day they were issued (otherwise, today’s)",
       "names_as_issued_hint": "Applies to a copy of an invoice or credit note, and to a quote or purchase order printed after it was sent. An invoice’s original always keeps the names it was issued with.",
       "look_as_issued": "Print copies in the layout of the day they were issued (otherwise, today’s)",
-      "look_as_issued_hint": "Applies to a copy of an invoice, credit note or delivery note, and to a quote or purchase order printed after it was sent: the layout, the colour, the logo’s size and the watermark. What the document says stays as issued, and the original always keeps its layout.",
+      "look_as_issued_hint": "Applies to a copy of an invoice, credit note or delivery note, and to a quote or purchase order printed after it was sent: the layout, the colour, the logo and its size, and the watermark. What the document says stays as issued, and the original always keeps its layout.",
       "late_payment_rate": "Late payment penalty rate",
       "late_payment_rate_hint": "Printed where the law asks for it, for example « three times the legal interest rate ».",
       "exemption_reference": "VAT exemption provision",

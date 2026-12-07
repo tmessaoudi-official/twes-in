@@ -3293,7 +3293,7 @@
   },
   "documents": {
     "title": "Modèles de documents",
-    "intro": "Choisissez comment s’impriment vos factures, avoirs et bons de livraison. Un document émis garde la présentation qu’il avait ce jour-là ; les mentions obligatoires sont imprimées quelle que soit la présentation.",
+    "intro": "Choisissez comment s’impriment vos factures, avoirs, bons de livraison, devis et commandes fournisseur. Un changement vaut pour les brouillons et pour ce qui sera émis ou envoyé ensuite : l’original d’un document émis garde la présentation et le logo qu’il avait ce jour-là. Ses copies, et un devis ou une commande déjà envoyés imprimés de nouveau, les gardent aussi, sauf si « Imprimer les copies dans la mise en page du jour de l’émission » est désactivé dans les réglages de l’entreprise. Les mentions obligatoires sont imprimées quelle que soit la présentation.",
     "layout": "Mise en page",
     "layouts": {
       "classic": {

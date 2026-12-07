@@ -9,8 +9,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Tenancy\Application;
 
-use App\Files\Application\Attachments;
-use App\Files\Application\Files;
 use App\Identity\Application\Account\DemoAccounts;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\ValueObject\Email;
@@ -23,13 +21,9 @@ use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Model\Role;
 use App\Tenancy\Domain\ValueObject\InvitationToken;
 use App\Tenancy\Domain\ValueObject\Permission;
-use App\Tests\Support\FakeTransactions;
-use App\Tests\Support\InMemoryAttachments;
-use App\Tests\Support\InMemoryAuditTrail;
-use App\Tests\Support\InMemoryFileStorage;
+use App\Tests\Support\InMemoryCompanyLogos;
 use App\Tests\Support\InMemoryInvitations;
 use App\Tests\Support\InMemoryMemberships;
-use App\Tests\Support\InMemoryStoredFiles;
 use App\Tests\Support\SupportDoubles;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -156,13 +150,7 @@ final class CompanyDirectoryTest extends TestCase
 
     private function logos(): CompanyLogo
     {
-        $clock = new MockClock();
-
-        return new CompanyLogo(
-            new Attachments(new Files(new InMemoryFileStorage(), new InMemoryStoredFiles(), $clock), new InMemoryAttachments(), $clock, 1024, ['image/png'], 2),
-            new InMemoryAuditTrail(),
-            new FakeTransactions(),
-        );
+        return InMemoryCompanyLogos::make();
     }
 
     private function join(User $user, string $name): Company

@@ -44,6 +44,7 @@ use App\Tenancy\Application\Numbering\AllocateNumber;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\FakeTransactions;
 use App\Tests\Support\InMemoryAuditTrail;
+use App\Tests\Support\InMemoryCompanyLogos;
 use App\Tests\Support\InMemoryEstablishments;
 use App\Tests\Support\InMemoryNumberingSeries;
 use App\Tests\Support\InMemoryQuotes;
@@ -103,6 +104,7 @@ final class QuoteWorkflowTest extends TestCase
             new ExcludedTaxFamilies(ShippedFiscalPresets::presets()),
             self::noDeliveries(),
             new ChooseReceiver($this->contacts = new InMemoryReceiverContacts()),
+            InMemoryCompanyLogos::make(),
         );
         $this->customer = Customer::create($this->company, 'CLI-0001', new CustomerProfile(CustomerKind::Company, 'Carthage Conseil'), null, new CustomerTaxRegime('TN', 'standard', 'fiscal.regime.standard', [], null, 0, $this->clock->now()), [], $this->clock->now());
         $this->actor = Uuid::v7();

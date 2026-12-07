@@ -106,9 +106,12 @@ final class ScaleGenerator
         'support_grant' => 'the windows an owner opened to support: a clone opened none',
     ];
 
-    /** Foreign keys of a cloned table that a copy points at a row of its own copy, or empties: `table.column`. */
+    /**
+     * Foreign keys of a cloned table that a copy points at a row of its own copy, or empties, or keeps: `table.column`.
+     * A copy stays in its original's company, so it keeps the logo its original kept and prints the same.
+     */
     private const array REMAPPED = [
-        'customer.merged_into_id', 'invoice.corrects_invoice_id', 'invoice.customer_id', 'invoice.pdf_file_id',
+        'customer.merged_into_id', 'invoice.corrects_invoice_id', 'invoice.customer_id', 'invoice.logo_file_id', 'invoice.pdf_file_id',
         'invoice_line.invoice_id', 'invoice_line.deducts_invoice_id', 'invoice_line_tax.line_id', 'invoice_tax.invoice_id', 'payment.invoice_id',
     ];
 

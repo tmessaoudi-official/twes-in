@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Quotes\Domain\Model;
 
+use App\Files\Domain\Model\StoredFile;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\ValueObject\PrintedNames;
 use App\Module\Customers\Domain\Model\Customer;
@@ -22,6 +23,7 @@ use App\Module\Quotes\Domain\ValueObject\QuotePrint;
 use App\Module\Quotes\Domain\ValueObject\QuoteStatus;
 use App\Shared\Domain\Service\CompanyOwned;
 use App\Shared\Domain\Service\TypedText;
+use App\Shared\Domain\ValueObject\KeptLogo;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Domain\ValueObject\ReceiverCorrection;
 use App\Shared\Domain\ValueObject\ReceiverRule;
@@ -46,6 +48,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(name: 'idx_quote_company', columns: ['company_id'])]
 #[ORM\Index(name: 'idx_quote_establishment', columns: ['establishment_id'])]
 #[ORM\Index(name: 'idx_quote_customer', columns: ['customer_id'])]
+#[ORM\Index(name: 'idx_quote_logo_file', columns: ['logo_file_id'])]
 #[ORM\UniqueConstraint(name: 'uniq_quote_company_number', columns: ['company_id', 'number'])]
 class Quote implements CompanyOwned
 {
@@ -107,6 +110,11 @@ class Quote implements CompanyOwned
     /** @var array<string, mixed>|null QuotePrint::toArray(), written by sending */
     #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
     private ?array $printSettings = null;
+
+    /** The logo it printed when it was sent, kept while it names it; null with none that day, or before logos were kept. */
+    #[ORM\ManyToOne(targetEntity: StoredFile::class)]
+    #[ORM\JoinColumn(name: 'logo_file_id', nullable: true)]
+    private ?StoredFile $logoFile = null;
 
     /** @var array<string, mixed>|null PrintedNames::toArray(), written by sending */
     #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
@@ -231,8 +239,11 @@ class Quote implements CompanyOwned
      * @throws QuoteNotDraft
      * @throws InvalidQuote
      */
-    public function send(string $number, \DateTimeImmutable $issueDate, int $validityDays, QuotePrint $print, PrintedNames $names, \DateTimeImmutable $now, ?RoundingPoint $vatRoundingPoint = null): void
+    public function send(string $number, \DateTimeImmutable $issueDate, int $validityDays, QuotePrint $print, PrintedNames $names, \DateTimeImmutable $now, ?RoundingPoint $vatRoundingPoint = null, ?StoredFile $logo = null): void
     {
+        if (null !== $logo && !$logo->getCompany()->getId()->equals($this->company->getId())) {
+            throw new \LogicException('A quote keeps a logo of its own company.');
+        }
         $this->assertDraft('is sent', sending: true);
         if ($this->lines->isEmpty()) {
             throw new InvalidQuote('lines', 'A quote is sent with at least one line.', 'lines_required');
@@ -253,7 +264,8 @@ class Quote implements CompanyOwned
 
         $this->customerSnapshot = CustomerSnapshot::of($this->customer)->toArray();
         $this->sellerSnapshot = SellerSnapshot::of($this->company, $this->establishment)->toArray();
-        $this->printSettings = $print->toArray();
+        $this->printSettings = [...$print->toArray(), KeptLogo::KEPT => true];
+        $this->logoFile = $logo;
         $this->printedNames = $names->toArray();
         $this->vatRoundingPoint = $vatRoundingPoint;
         $this->status = QuoteStatus::Sent;
@@ -403,7 +415,12 @@ class Quote implements CompanyOwned
     /** How the quote printed the day it was sent; null while it is a draft. */
     public function getPrintSettings(): ?QuotePrint
     {
-        return null === $this->printSettings ? null : QuotePrint::fromArray($this->printSettings);
+        if (null === $this->printSettings) {
+            return null;
+        }
+        $print = QuotePrint::fromArray($this->printSettings);
+
+        return true === ($this->printSettings[KeptLogo::KEPT] ?? null) ? $print->withLogo(new KeptLogo($this->logoFile?->getId())) : $print;
     }
 
     public function getHeader(): QuoteHeader

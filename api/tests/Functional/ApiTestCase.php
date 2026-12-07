@@ -28,6 +28,7 @@ use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Domain\Model\PostalAddress;
 use App\Shared\Infrastructure\Effects\EffectsAnswer;
 use App\Shared\Infrastructure\Submissions\Submissions;
+use App\Tenancy\Application\Company\CompanyLogo;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Model\Role;
@@ -130,6 +131,28 @@ abstract class ApiTestCase extends WebTestCase
     protected function em(): EntityManagerInterface
     {
         return static::getContainer()->get(EntityManagerInterface::class);
+    }
+
+    /** A one-pixel red picture, set as a company's logo where a test tells two logos apart by their bytes. */
+    protected const string RED_LOGO = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGM4wcAAAAJcAMlDyBJGAAAAAElFTkSuQmCC';
+    /** A one-pixel blue picture, the other of the two. */
+    protected const string BLUE_LOGO = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYDgBAADMAMkncsFaAAAAAElFTkSuQmCC';
+
+    /**
+     * Sets a company's logo to a picture given in base64, through the container as it stands now (each request reboots
+     * the kernel), and answers the id of its stored file; null removes the logo.
+     */
+    protected function companyLogo(Uuid $companyId, ?string $base64): ?Uuid
+    {
+        $company = $this->em()->find(Company::class, $companyId) ?? throw new \LogicException('No such company.');
+        $logos = static::getContainer()->get(CompanyLogo::class);
+        if (null === $base64) {
+            $logos->remove($company, null);
+
+            return null;
+        }
+
+        return $logos->set($company, 'logo.png', (string) base64_decode($base64, true), null)->getFile()->getId();
     }
 
     /**

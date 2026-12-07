@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Files\Infrastructure\Doctrine\UnnamedFiles;
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Fiscal\Domain\Calculation\Decimal;
@@ -526,6 +527,54 @@ final class InvoicesTest extends ApiTestCase
         static::getContainer()->get(CompanyLogo::class)->remove($this->em()->find(Company::class, $this->company->getId()) ?? throw new \LogicException('no company'), null);
         $this->client->request('GET', $this->path($id).'/pdf');
         self::assertStringContainsString('<img class="logo" src="data:image/png;base64,', (string) $this->client->getResponse()->getContent(), 'an issued invoice is served as it was issued, logo included');
+    }
+
+    // docs/SPEC.md § 7, 2026-11-06 21:17: a copy printed again keeps the logo it was issued with, unless the company reprints in today's look.
+    public function testACopyOfAnIssuedInvoiceKeepsTheLogoItWasIssuedWith(): void
+    {
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
+        $this->postJson($this->path(), $this->invoice(['lines' => [['productId' => $this->productId, 'quantity' => '1']]]));
+        $id = $this->stringAt($this->json(), 'id');
+        $kept = $this->companyLogo($this->company->getId(), self::RED_LOGO);
+        self::assertNotNull($kept);
+        $this->postJson($this->path($id).'/issue', null);
+        self::assertResponseIsSuccessful();
+
+        $this->companyLogo($this->company->getId(), self::BLUE_LOGO);
+        $copy = function (string $kind) use ($id): string {
+            $this->client->request('GET', $this->path($id).'/pdf/'.$kind);
+            self::assertResponseIsSuccessful();
+
+            return (string) $this->client->getResponse()->getContent();
+        };
+        self::assertStringContainsString(self::RED_LOGO, $copy('duplicate'), 'a duplicate prints the logo it was issued with');
+        self::assertStringNotContainsString(self::BLUE_LOGO, $copy('duplicate'));
+        self::assertStringContainsString(self::RED_LOGO, $copy('current'));
+        $this->client->request('GET', $this->path($id).'/pdf');
+        self::assertStringContainsString(self::RED_LOGO, (string) $this->client->getResponse()->getContent(), 'the original is as issued');
+        self::assertSame([], static::getContainer()->get(UnnamedFiles::class)->among($this->company->getId(), [$kept->toRfc4122()]), 'the logo it kept is named while it names it, so no erasure or undo takes it');
+
+        $this->give('document.look_as_issued', false);
+        self::assertStringContainsString(self::BLUE_LOGO, $copy('duplicate'), 'in today\'s look it prints today\'s logo');
+        $this->companyLogo($this->company->getId(), null);
+        self::assertStringNotContainsString('class="logo"', $copy('duplicate'), 'and none once it is removed');
+
+        $this->give('document.look_as_issued', true);
+        self::assertStringContainsString(self::RED_LOGO, $copy('duplicate'), 'a removed logo still prints on what kept it');
+    }
+
+    public function testAnInvoiceIssuedWithNoLogoPrintsNoneOnItsCopiesOnceOneIsSet(): void
+    {
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
+        $this->postJson($this->path(), $this->invoice(['lines' => [['productId' => $this->productId, 'quantity' => '1']]]));
+        $id = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path($id).'/issue', null);
+        self::assertResponseIsSuccessful();
+
+        $this->companyLogo($this->company->getId(), self::RED_LOGO);
+        $this->client->request('GET', $this->path($id).'/pdf/duplicate');
+        self::assertResponseIsSuccessful();
+        self::assertStringNotContainsString('class="logo"', (string) $this->client->getResponse()->getContent(), 'it had no logo when issued, so its copy has none');
     }
 
     public function testACopyOfAnIssuedInvoiceSaysSoAndNeverTouchesTheStoredOriginal(): void
@@ -2927,5 +2976,11 @@ final class InvoicesTest extends ApiTestCase
     private function path(?string $id = null): string
     {
         return $this->companyPath().'/invoices'.(null === $id ? '' : '/'.$id);
+    }
+
+    private function give(string $key, int|bool|string $value): void
+    {
+        // The test client's requests reboot the kernel: the company is the one its entity manager holds now.
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($this->em()->find(Company::class, $this->company->getId()) ?? throw new \LogicException('no company')), $key, SettingLevel::Company, $value, null);
     }
 }

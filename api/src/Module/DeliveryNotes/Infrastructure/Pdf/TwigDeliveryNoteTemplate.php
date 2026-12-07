@@ -38,7 +38,7 @@ final readonly class TwigDeliveryNoteTemplate implements DeliveryNoteTemplate
             'country' => strtolower($company->getCountryCode()),
             'scale' => $this->scales->of($page->seller->currency),
             'locale' => $page->language,
-            'logo' => $this->logo->dataUri($company),
+            'logo' => $this->logo->printed($company, $page->design),
             'demo' => $this->demos->isDemo($company->getId()),
         ]));
     }

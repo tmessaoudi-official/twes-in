@@ -67,6 +67,7 @@ use App\Shared\Domain\Model\PostalAddress;
 use App\Shared\Domain\ValueObject\DocumentDesign;
 use App\Shared\Domain\ValueObject\DocumentLayout;
 use App\Shared\Domain\ValueObject\DocumentWatermark;
+use App\Shared\Domain\ValueObject\KeptLogo;
 use App\Shared\Domain\ValueObject\PrintSettings;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Domain\ValueObject\WatermarkIntensity;
@@ -77,6 +78,7 @@ use App\Tenancy\Domain\ValueObject\CompanyProfile;
 use App\Tests\Support\AllowingSaleStock;
 use App\Tests\Support\FakeTransactions;
 use App\Tests\Support\InMemoryAuditTrail;
+use App\Tests\Support\InMemoryCompanyLogos;
 use App\Tests\Support\InMemoryCustomerCredits;
 use App\Tests\Support\InMemoryDepositQuotes;
 use App\Tests\Support\InMemoryEstablishments;
@@ -188,6 +190,7 @@ final class InvoiceWorkflowTest extends TestCase
                     }
                 },
             ),
+            InMemoryCompanyLogos::make(),
         );
         foreach ([$this->company, $this->globex] as $company) {
             $company->reviseProfile(new CompanyProfile(legalName: $company->getName().' SARL', identifiers: self::MATRICULE, addressLine1: 'Rue de Marseille', city: 'Tunis'), new \DateTimeImmutable());
@@ -339,7 +342,7 @@ final class InvoiceWorkflowTest extends TestCase
         $this->change->change(new SettingContext($this->company), 'document.watermark_copies', SettingLevel::Company, '12', null);
 
         $watermark = new DocumentWatermark(WatermarkIntensity::Marked, 6, WatermarkSpread::Spread);
-        self::assertEquals(new PrintSettings('Virement à 30 jours.', 'ymd', 'auto', true, true, new DocumentDesign(DocumentLayout::Modern, '#1f6feb', watermark: $watermark)), $invoice->getPrintSettings(), 'the words and how to pay are on by default, and the design is frozen with the rest');
+        self::assertEquals(new PrintSettings('Virement à 30 jours.', 'ymd', 'auto', true, true, new DocumentDesign(DocumentLayout::Modern, '#1f6feb', watermark: $watermark, logo: new KeptLogo(null))), $invoice->getPrintSettings(), 'the words and how to pay are on by default, and the design is frozen with the rest, with no logo that day');
     }
 
     /**

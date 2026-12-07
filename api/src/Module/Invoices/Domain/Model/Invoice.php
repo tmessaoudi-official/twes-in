@@ -39,6 +39,7 @@ use App\Module\Products\Domain\ValueObject\ProductTracking;
 use App\Shared\Domain\Event\DomainEvent;
 use App\Shared\Domain\Service\CompanyOwned;
 use App\Shared\Domain\Service\TypedText;
+use App\Shared\Domain\ValueObject\KeptLogo;
 use App\Shared\Domain\ValueObject\PrintSettings;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Domain\ValueObject\ReceiverCorrection;
@@ -69,6 +70,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(name: 'idx_invoice_customer', columns: ['customer_id'])]
 #[ORM\Index(name: 'idx_invoice_corrects', columns: ['corrects_invoice_id'])]
 #[ORM\Index(name: 'idx_invoice_pdf_file', columns: ['pdf_file_id'])]
+#[ORM\Index(name: 'idx_invoice_logo_file', columns: ['logo_file_id'])]
 #[ORM\Index(name: 'idx_invoice_quote', columns: ['company_id', 'quote_id'], options: ['where' => '(quote_id IS NOT NULL)'])]
 #[ORM\UniqueConstraint(name: 'uniq_invoice_company_type_number', columns: ['company_id', 'document_type', 'number'])]
 // One document per place of a series' chain: a fork is refused by the database, whoever writes. Also the head's index.
@@ -288,6 +290,11 @@ class Invoice implements CompanyOwned
     #[ORM\ManyToOne(targetEntity: StoredFile::class)]
     #[ORM\JoinColumn(name: 'pdf_file_id', nullable: true)]
     private ?StoredFile $pdfFile = null;
+
+    /** The logo it printed when it was issued, kept while it names it; null with none that day, or before logos were kept. */
+    #[ORM\ManyToOne(targetEntity: StoredFile::class)]
+    #[ORM\JoinColumn(name: 'logo_file_id', nullable: true)]
+    private ?StoredFile $logoFile = null;
 
     /** @var list<DomainEvent> recorded since they were last released; never stored */
     private array $events = [];
@@ -738,13 +745,17 @@ class Invoice implements CompanyOwned
      * the language, the mentions, the footer and the due day (the issue day plus the terms) are kept as they stand.
      * Records `invoice.issued`.
      *
+     * @param StoredFile|null                $logo    the company's logo that day, which the document prints from then on; null with none
      * @param \Closure(self): InvoiceFigures $figures what the document comes to, asked once its taxes are the issue day's
      *
      * @throws InvoiceNotDraft
      * @throws InvalidInvoice
      */
-    public function issue(InvoiceIssue $issue, \Closure $figures, \DateTimeImmutable $now): void
+    public function issue(InvoiceIssue $issue, \Closure $figures, \DateTimeImmutable $now, ?StoredFile $logo = null): void
     {
+        if (null !== $logo && !$logo->getCompany()->getId()->equals($this->company->getId())) {
+            throw new \LogicException('An invoice keeps a logo of its own company.');
+        }
         $this->assertDraft('is issued', issuing: true);
         if ($this->lines->isEmpty()) {
             throw new InvalidInvoice('lines', 'An invoice is issued with at least one line.', 'lines_required');
@@ -779,7 +790,8 @@ class Invoice implements CompanyOwned
 
         $this->customerSnapshot = CustomerSnapshot::of($this->customer)->toArray();
         $this->sellerSnapshot = SellerSnapshot::of($this->company, $this->establishment)->toArray();
-        $this->printSettings = $issue->print->toArray();
+        $this->printSettings = [...$issue->print->toArray(), KeptLogo::KEPT => true];
+        $this->logoFile = $logo;
         $this->printedNames = $issue->names->toArray();
         $this->printedReceiverName = $this->receivedByName;
         $this->status = InvoiceStatus::Issued;
@@ -1194,7 +1206,12 @@ class Invoice implements CompanyOwned
     /** The notes and formats the document printed the day it was issued; null while it is a draft, or for one issued before this was kept. */
     public function getPrintSettings(): ?PrintSettings
     {
-        return null === $this->printSettings ? null : PrintSettings::fromArray($this->printSettings);
+        if (null === $this->printSettings) {
+            return null;
+        }
+        $print = PrintSettings::fromArray($this->printSettings);
+
+        return true === ($this->printSettings[KeptLogo::KEPT] ?? null) ? $print->withLogo(new KeptLogo($this->logoFile?->getId())) : $print;
     }
 
     /**
