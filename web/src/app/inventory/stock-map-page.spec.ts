@@ -269,7 +269,7 @@ describe('StockMapPage', () => {
       fixture.componentInstance as unknown as { drawingFormGroup: () => FormGroup }
     ).drawingFormGroup();
 
-  beforeEach(async () => {
+  async function arrange(): Promise<void> {
     readFailed.set(false);
     planStorage = new PageMemoryStorage();
     error.set(null);
@@ -362,7 +362,17 @@ describe('StockMapPage', () => {
     await TestBed.inject(Router).navigateByUrl('/?mode=arrange');
     fixture = TestBed.createComponent(StockMapPage);
     await settle();
+  }
+
+  // The page's first render on a fresh worker costs several cases' time, and under a loaded machine it outran the first
+  // case's five seconds: it is paid here, once, under the hook's own limit.
+  beforeAll(async () => {
+    await arrange();
+    fixture.destroy();
+    TestBed.resetTestingModule();
   });
+
+  beforeEach(arrange);
 
   afterEach(() => {
     document.body.querySelectorAll('.cdk-overlay-container').forEach((overlay) => overlay.remove());

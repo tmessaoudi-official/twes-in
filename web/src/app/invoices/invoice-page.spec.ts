@@ -439,7 +439,7 @@ describe('InvoicePage', () => {
     fixture.detectChanges();
   }
 
-  beforeEach(() => {
+  function arrange(): void {
     deletes.remove.mockReset().mockResolvedValue(true);
     error.set(null);
     refusals.set([]);
@@ -510,7 +510,19 @@ describe('InvoicePage', () => {
         { provide: PREVIEW_DELAY, useValue: 0 },
       ],
     });
+  }
+
+  // The page's first render on a fresh worker costs several cases' time, and under a loaded machine it outran the first
+  // case's five seconds: it is paid here, once, under the hook's own limit.
+  beforeAll(async () => {
+    arrange();
+    invoice.set(draft);
+    await open('i1');
+    fixture.destroy();
+    TestBed.resetTestingModule();
   });
+
+  beforeEach(arrange);
 
   afterEach(() => {
     document.body.querySelectorAll('.cdk-overlay-container').forEach((overlay) => overlay.remove());

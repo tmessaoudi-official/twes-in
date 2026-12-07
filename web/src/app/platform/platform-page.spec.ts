@@ -466,7 +466,7 @@ describe('PlatformPage', () => {
     reject: vi.fn(async () => true),
   };
 
-  beforeEach(async () => {
+  async function arrange(): Promise<void> {
     waiting.set([row]);
     signup.set({
       enabled: false,
@@ -534,7 +534,9 @@ describe('PlatformPage', () => {
         }),
       ],
     }).compileComponents();
-  });
+  }
+
+  beforeEach(arrange);
 
   /** The page on one of its tabs, as an address names it. */
   async function render(address = '/') {
@@ -548,6 +550,15 @@ describe('PlatformPage', () => {
       query(id)!.querySelector('button[role="switch"]') as HTMLButtonElement;
     return { fixture, query, switchOf };
   }
+
+  // The page's first render on a fresh worker costs several cases' time, and under a loaded machine it outran the first
+  // case's five seconds: it is paid here, once, under the hook's own limit.
+  beforeAll(async () => {
+    await arrange();
+    const { fixture } = await render('/?tab=companies&company=c1');
+    fixture.destroy();
+    TestBed.resetTestingModule();
+  });
 
   it('opens a company subscription panel, saves its terms and closes it again', async () => {
     const { fixture, query } = await render('/?tab=companies&company=c1');

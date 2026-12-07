@@ -334,7 +334,7 @@ describe('DeliveryNotePage', () => {
     fixture.detectChanges();
   }
 
-  beforeEach(() => {
+  function arrange(): void {
     deletes.remove.mockReset().mockResolvedValue(true);
     scans.piecesPerScan.mockReset().mockResolvedValue(null);
     scans.named.mockReset().mockResolvedValue(null);
@@ -396,7 +396,19 @@ describe('DeliveryNotePage', () => {
         { provide: PREVIEW_DELAY, useValue: 0 },
       ],
     });
+  }
+
+  // The page's first render on a fresh worker costs several cases' time, and under a loaded machine it outran the first
+  // case's five seconds: it is paid here, once, under the hook's own limit.
+  beforeAll(async () => {
+    arrange();
+    note.set(draft);
+    await open('n1');
+    fixture.destroy();
+    TestBed.resetTestingModule();
   });
+
+  beforeEach(arrange);
 
   /** The preview's answer, asked once typing rests: the zero delay, the API's promise, then what it sets. */
   async function figuresAnswered(): Promise<void> {

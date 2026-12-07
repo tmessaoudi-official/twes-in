@@ -50,11 +50,12 @@ final class TextsInForceTest extends KernelTestCase
         $kept = static::getContainer()->get(PrintedWordings::class)->inForce($company->getId(), 'fr');
         self::assertSame([], $kept->labels, 'nothing worded: nothing to keep');
         $this->word(null, new TextAddress('fr', 'pdf', 'quote.title'), 'Proposition');
+        $this->word(null, new TextAddress('fr', 'pdf', 'invoice.title'), 'Facture de vente');
         $this->word($company, new TextAddress('fr', 'pdf', 'invoice.title'), 'Facture client');
         $this->word($company, new TextAddress('fr', 'pdf', 'totals.total'), 'Rien');
         $this->word($company, new TextAddress('en', 'pdf', 'invoice.due_date'), 'Pay by');
         $kept = static::getContainer()->get(PrintedWordings::class)->inForce($company->getId(), 'fr');
-        self::assertSame(['invoice.title' => 'Facture client', 'quote.title' => 'Proposition'], $kept->labels, 'the company\'s and the installation\'s, in the document\'s language, nothing locked');
+        self::assertSame(['invoice.title' => 'Facture client', 'quote.title' => 'Proposition'], $kept->labels, 'the company\'s over the installation\'s, in the document\'s language, nothing locked');
 
         $this->word($company, new TextAddress('fr', 'pdf', 'invoice.due_date'), 'Payable le');
         $twig = static::getContainer()->get(Environment::class)->createTemplate("{{ 'invoice.title'|trans({}, 'pdf', 'fr') }}|{{ 'invoice.due_date'|trans({}, 'pdf', 'fr') }}|{{ 'totals.total'|trans({}, 'pdf', 'fr') }}");

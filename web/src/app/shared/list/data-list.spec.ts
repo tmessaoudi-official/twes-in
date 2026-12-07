@@ -461,6 +461,15 @@ describe('DataList', () => {
     await settle();
   }
 
+  // The page's first render on a fresh worker costs several cases' time, and under a loaded machine it outran the first
+  // case's five seconds: it is paid here, once, under the hook's own limit.
+  beforeAll(async () => {
+    storage = new PageMemoryStorage();
+    await mount();
+    fixture.destroy();
+    TestBed.resetTestingModule();
+  });
+
   beforeEach(async () => {
     storage = new PageMemoryStorage();
     await mount();
