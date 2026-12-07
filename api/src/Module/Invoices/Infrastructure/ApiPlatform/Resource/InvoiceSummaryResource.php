@@ -68,14 +68,25 @@ final class InvoiceSummaryResource
     #[Groups([self::READ])]
     public ?int $oldestOverdueDays = null;
 
-    /** @var list<array{bucket: string, amount: string, count: int}> */
+    /**
+     * What is still due by lateness, where the company cuts it (AgedBalanceSettings' home bounds): `not_due`, then
+     * `late_1` to `late_3`, one fewer for each two equal bounds, each with the days `from` and `to` it holds, and
+     * `late_last`, past the days `after`.
+     *
+     * @var list<array{bucket: string, params: array<string, int>, amount: string, count: int}>
+     */
     #[ApiProperty(schema: [
         'type' => 'array',
         'items' => [
             'type' => 'object',
-            'required' => ['bucket', 'amount', 'count'],
+            'required' => ['bucket', 'params', 'amount', 'count'],
             'properties' => [
-                'bucket' => ['type' => 'string', 'enum' => ['not_due', 'days_1_15', 'days_16_30', 'days_31_45', 'days_over_45']],
+                'bucket' => ['type' => 'string', 'pattern' => '^(not_due|late_[1-3]|late_last)$'],
+                'params' => [
+                    'type' => 'object',
+                    'properties' => ['from' => ['type' => 'integer'], 'to' => ['type' => 'integer'], 'after' => ['type' => 'integer']],
+                    'additionalProperties' => false,
+                ],
                 'amount' => self::TEXT,
                 'count' => ['type' => 'integer'],
             ],

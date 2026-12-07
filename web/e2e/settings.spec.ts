@@ -168,7 +168,7 @@ test('the fields of one row line up, whatever the length of their labels', async
     await top('field-document__paid_stamp', '.mdc-checkbox__background'),
   );
   // Two switches share a row, the reprint's look takes the next whole, then the credit limit stands beside the aged
-  // balance's first bound and its other two share the last row: no cell is left alone.
+  // balance's first bound and its other two share the next row: no cell is left alone.
   expect(await top('field-document__savings_line', '.mdc-checkbox__background')).toBe(
     await top('field-document__names_as_issued', '.mdc-checkbox__background'),
   );
@@ -183,6 +183,13 @@ test('the fields of one row line up, whatever the length of their labels', async
   );
   expect(await top('field-aged_balance__second_days', self)).toBe(
     await top('field-aged_balance__third_days', self),
+  );
+  // The home's own three bounds follow, its last beside how far ahead a cheque or traite is watched.
+  expect(await top('field-aged_balance__home_first_days', self)).toBe(
+    await top('field-aged_balance__home_second_days', self),
+  );
+  expect(await top('field-aged_balance__home_third_days', self)).toBe(
+    await top('field-watch__instruments_days', self),
   );
   await expect(page.getByTestId('settings-title')).toHaveText('Valeurs par défaut');
 });

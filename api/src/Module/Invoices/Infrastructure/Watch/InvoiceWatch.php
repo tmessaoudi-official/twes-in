@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Invoices\Infrastructure\Watch;
 
+use App\Module\Invoices\Application\InstrumentWatchSettings;
 use App\Module\Invoices\Application\InvoiceWatchSettings;
 use App\Module\Invoices\Domain\ValueObject\InstrumentStatus;
 use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
@@ -41,13 +42,9 @@ final readonly class InvoiceWatch implements DeclaresWatch
     public const string INSTRUMENTS_DUE = 'invoices.instruments_due';
 
     /**
-     * The days of « this week » for a cheque or traite, today included: deposited a few days early, it clears on its day.
-     */
-    public const int INSTRUMENTS_WINDOW_DAYS = 7;
-
-    /**
-     * An instrument still promising money whose day falls within this week or has passed (§ 7, 2026-09-24 11:55: « cheques
-     * and traites due this week »): the count and the rows read the same condition, and it is the
+     * An instrument still promising money whose day falls within the company's days ahead (InstrumentWatchSettings,
+     * seven by default: « cheques and traites due this week ») or has passed: the count and the rows read the same
+     * condition, and it is the
      * `(company, status, due_on)` index's own order, so the number never reads an invoice.
      */
     public const string INSTRUMENTS_WHERE = 'pi.company_id = :company AND pi.status IN (:open) AND pi.due_on <= :until';
@@ -231,7 +228,7 @@ final readonly class InvoiceWatch implements DeclaresWatch
             [
                 'company' => $company->getId()->toRfc4122(),
                 'open' => [InstrumentStatus::Held->value, InstrumentStatus::Deposited->value],
-                'until' => $today->modify('+'.(self::INSTRUMENTS_WINDOW_DAYS - 1).' days')->format('Y-m-d'),
+                'until' => $today->modify('+'.($this->days($company, InstrumentWatchSettings::DAYS) - 1).' days')->format('Y-m-d'),
             ],
             ['open' => ArrayParameterType::STRING],
         ];

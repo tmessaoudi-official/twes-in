@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { agingBars, chaseDue, collectedBars, initials } from './invoice-summary-view';
+import { agingBars, agingLabel, chaseDue, collectedBars, initials } from './invoice-summary-view';
+import type { AgingBucket } from './invoices-types';
 
 describe('invoice summary view', () => {
   it('says how late an invoice to chase is, or when it falls due', () => {
@@ -29,15 +30,28 @@ describe('invoice summary view', () => {
 
   it('shares the aging bar by what each bucket has due, leaving out the empty ones', () => {
     const bars = agingBars([
-      { bucket: 'not_due', amount: '300.000', count: 1 },
-      { bucket: 'days_1_15', amount: '0.000', count: 0 },
-      { bucket: 'days_over_45', amount: '100.000', count: 1 },
+      { bucket: 'not_due', params: {}, amount: '300.000', count: 1 },
+      { bucket: 'late_1', params: { from: 1, to: 15 }, amount: '0.000', count: 0 },
+      { bucket: 'late_last', params: { after: 45 }, amount: '100.000', count: 1 },
     ]);
-    expect(bars.map((bar) => [bar.bucket, bar.share])).toEqual([
-      ['not_due', 75],
-      ['days_over_45', 25],
+    expect(bars.map((bar) => [bar.bucket, bar.share, bar.params])).toEqual([
+      ['not_due', 75, {}],
+      ['late_last', 25, { after: 45 }],
     ]);
-    expect(agingBars([{ bucket: 'not_due', amount: '0.000', count: 0 }])).toEqual([]);
+    expect(agingBars([{ bucket: 'not_due', params: {}, amount: '0.000', count: 0 }])).toEqual([]);
+  });
+
+  it('labels a bracket with its days, the open one past the last bound with its own words', () => {
+    expect(
+      ['not_due', 'late_1', 'late_3', 'late_last'].map((bucket) =>
+        agingLabel(bucket as AgingBucket),
+      ),
+    ).toEqual([
+      'invoices.home.aging.not_due',
+      'invoices.home.aging.late',
+      'invoices.home.aging.late',
+      'invoices.home.aging.late_last',
+    ]);
   });
 
   it('writes a customer’s initials', () => {

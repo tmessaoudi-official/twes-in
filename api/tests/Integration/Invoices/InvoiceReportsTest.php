@@ -52,6 +52,7 @@ use App\Module\Reports\Application\ReportDocument;
 use App\Module\Reports\Application\ReportPeriod;
 use App\Module\Reports\Application\ReportResult;
 use App\Module\Reports\Application\RunReport;
+use App\Settings\Application\ReadSetting;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Shared\Domain\ValueObject\PaymentMethod;
@@ -543,7 +544,7 @@ final class InvoiceReportsTest extends KernelTestCase
 
     private function summary(): \App\Module\Invoices\Application\InvoiceSummary
     {
-        $summarize = new SummarizeInvoices(static::getContainer()->get(InvoiceSummarySource::class), $this->clock, static::getContainer()->get(CurrencyScales::class));
+        $summarize = new SummarizeInvoices(static::getContainer()->get(InvoiceSummarySource::class), $this->clock, static::getContainer()->get(CurrencyScales::class), static::getContainer()->get(ReadSetting::class));
         $company = $this->em()->find(Company::class, $this->company->getId());
         self::assertNotNull($company);
 

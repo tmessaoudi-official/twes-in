@@ -23,7 +23,6 @@ use App\Module\Reports\Application\ReportDrill;
 use App\Module\Reports\Application\ReportPeriod;
 use App\Module\Reports\Application\ReportRow;
 use App\Settings\Application\ReadSetting;
-use App\Settings\Application\SettingContext;
 use App\Shared\Infrastructure\Doctrine\KeptRecords;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
@@ -35,7 +34,7 @@ use Symfony\Component\Uid\Uuid;
  * invoice, in the bracket its due day puts it in. It reads today, not a period: what was owed on a past day would have
  * to be rebuilt from every payment and credit note since, and a figure rebuilt is no longer the one the documents hold.
  * A customer's row opens the invoices list on that customer's invoices still to be paid, which add up to its total.
- * Where lateness is cut is the company's: three bounds of days late, AgedBalanceSettings, read in order.
+ * Where lateness is cut is the company's: three bounds of days late, AgedBalanceSettings, read through LatenessBrackets.
  */
 final readonly class AgedBalanceReport implements DeclaresReport
 {
@@ -163,35 +162,13 @@ final readonly class AgedBalanceReport implements DeclaresReport
     }
 
     /**
-     * The brackets of lateness, in days past the due day: what is not due yet, one bracket up to each of the company's
-     * bounds in order, and the open one past the last. Each carries the days its heading says.
+     * The company's brackets of lateness, through the canon the home's bar reads too.
      *
      * @return list<array{key: string, low: ?int, high: ?int, params: array<string, int>}>
      */
     private function brackets(ReportContext $context): array
     {
-        $bounds = array_values(array_unique(array_map(fn (string $key): int => $this->days($context, $key), [
-            AgedBalanceSettings::FIRST_DAYS,
-            AgedBalanceSettings::SECOND_DAYS,
-            AgedBalanceSettings::THIRD_DAYS,
-        ])));
-        sort($bounds);
-        $brackets = [['key' => 'not_due', 'low' => null, 'high' => 0, 'params' => []]];
-        $low = 0;
-        foreach ($bounds as $index => $high) {
-            $brackets[] = ['key' => 'late_'.($index + 1), 'low' => $low, 'high' => $high, 'params' => ['from' => $low + 1, 'to' => $high]];
-            $low = $high;
-        }
-        $brackets[] = ['key' => 'late_last', 'low' => $low, 'high' => null, 'params' => ['after' => $low]];
-
-        return $brackets;
-    }
-
-    private function days(ReportContext $context, string $key): int
-    {
-        $value = $this->settings->value(new SettingContext($context->company), $key);
-
-        return \is_int($value) ? $value : throw new \LogicException(\sprintf('%s is not an integer.', $key));
+        return AgedBalanceSettings::report($this->settings, $context->company)->brackets;
     }
 
     /**

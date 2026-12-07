@@ -44,8 +44,6 @@ final readonly class StockWatch implements DeclaresWatch
     public const string LOT_EXPIRED = 'stock.lot_expired';
     /** The unit a row's quantity is in, as the screens name it, of the product `p`: a quantity is said with its unit. */
     private const string UNIT = '(SELECT u.name FROM unit u WHERE u.id = p.unit_id) AS unit';
-    /** The pace is read over the last this many days. */
-    private const int PACE_DAYS = 30;
 
     public function __construct(private Connection $connection, private ReadSetting $settings)
     {
@@ -202,13 +200,15 @@ final readonly class StockWatch implements DeclaresWatch
     /**
      * Days left is on-hand over the average daily quantity out, a move's or a merge's half that leaves being no quantity
      * gone; what a product merged away sold and holds is read under the product kept, as the reports read it: a
-     * product nothing left in the last 30 days is not
-     * running out, and one with nothing left on hand is its reorder point's business.
+     * product nothing left over the company's pace days (StockWatchSettings::PACE_DAYS) is not running out, and one with
+     * nothing left on hand is its reorder point's business.
      *
      * @return array{string, array<string, mixed>, string, \Closure(array<string, mixed>): WatchItem}
      */
     private function runningOut(Company $company, \DateTimeImmutable $today): array
     {
+        $pace = $this->days($company, StockWatchSettings::PACE_DAYS);
+
         return [
             'WITH hand AS (
                   SELECT '.KeptRecords::id('mp').' AS product_id, SUM(m.quantity) AS on_hand
@@ -232,8 +232,8 @@ final readonly class StockWatch implements DeclaresWatch
                 'merge' => StockMovement::SOURCE_MERGE,
                 'import_undo' => StockMovement::SOURCE_IMPORT_UNDO,
                 'import_redo' => StockMovement::SOURCE_IMPORT_REDO,
-                'since' => $today->modify('-'.self::PACE_DAYS.' days')->format('Y-m-d'),
-                'window' => self::PACE_DAYS,
+                'since' => $today->modify('-'.$pace.' days')->format('Y-m-d'),
+                'window' => $pace,
                 'lead' => $this->days($company, StockWatchSettings::LEAD_DAYS),
             ],
             'ratio, p.reference, p.id',

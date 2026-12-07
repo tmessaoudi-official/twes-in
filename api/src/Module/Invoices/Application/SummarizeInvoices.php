@@ -11,6 +11,7 @@ namespace App\Module\Invoices\Application;
 
 use App\Fiscal\Application\CurrencyScales;
 use App\Fiscal\Domain\Calculation\Decimal;
+use App\Settings\Application\ReadSetting;
 use App\Shared\Application\MonthSoFar;
 use App\Tenancy\Domain\Model\Company;
 use BcMath\Number;
@@ -29,17 +30,16 @@ use Psr\Clock\ClockInterface;
  * - VAT: the VAT-family taxes of the documents issued this month, credit notes included, so a correction nets out. It
  *   is the VAT invoiced, not the VAT cashed: the basis a company declares on is not modelled yet.
  *
- * The database adds the amounts up (InvoiceSummarySource); which bucket, which month and what is late is decided here.
+ * The database adds the amounts up (InvoiceSummarySource); which bucket, which month and what is late is decided here,
+ * the buckets where the company cuts the home's lateness (AgedBalanceSettings::home).
  */
 final readonly class SummarizeInvoices
 {
     private const int CHASE_AHEAD_DAYS = 7;
     private const int CHASE_SHOWN = 4;
     private const int MONTHS = 6;
-    /** The upper bound in days late of each bucket after `not_due`; the last has none. */
-    private const array BUCKETS = ['days_1_15' => 15, 'days_16_30' => 30, 'days_31_45' => 45, 'days_over_45' => null];
 
-    public function __construct(private InvoiceSummarySource $source, private ClockInterface $clock, private CurrencyScales $scales)
+    public function __construct(private InvoiceSummarySource $source, private ClockInterface $clock, private CurrencyScales $scales, private ReadSetting $settings)
     {
     }
 
@@ -50,13 +50,17 @@ final readonly class SummarizeInvoices
         $thisMonth = $today->modify('first day of this month');
 
         $notYetDue = $overdue = $chaseAmount = Decimal::zero();
-        $aging = ['not_due' => [Decimal::zero(), 0]] + array_map(static fn (): array => [Decimal::zero(), 0], self::BUCKETS);
+        $brackets = AgedBalanceSettings::home($this->settings, $company);
+        $aging = [];
+        foreach ($brackets->brackets as $bracket) {
+            $aging[$bracket['key']] = [Decimal::zero(), 0];
+        }
         $overdueCount = $chaseCount = 0;
         $oldest = null;
         foreach ($this->source->openByDueDate($company->getId()) as $group) {
             $due = Decimal::of($group['amount']);
             $daysLate = self::daysLate($group['dueDate'], $today);
-            $bucket = self::bucket($daysLate);
+            $bucket = $brackets->bracketOf($daysLate);
             $aging[$bucket] = [$aging[$bucket][0]->add($due), $aging[$bucket][1] + $group['count']];
             if ('not_due' === $bucket) {
                 $notYetDue = $notYetDue->add($due);
@@ -108,7 +112,7 @@ final readonly class SummarizeInvoices
             $amount($overdue),
             $overdueCount,
             $oldest,
-            array_map(static fn (string $bucket, array $sum): array => ['bucket' => $bucket, 'amount' => $amount($sum[0]), 'count' => $sum[1]], array_keys($aging), $aging),
+            array_map(static fn (array $bracket): array => ['bucket' => $bracket['key'], 'params' => $bracket['params'], 'amount' => $amount($aging[$bracket['key']][0]), 'count' => $aging[$bracket['key']][1]], $brackets->brackets),
             $chase,
             $chaseCount,
             $amount($chaseAmount),
@@ -132,20 +136,5 @@ final readonly class SummarizeInvoices
     private static function daysLate(?\DateTimeImmutable $dueDate, \DateTimeImmutable $today): ?int
     {
         return null === $dueDate ? null : (int) $dueDate->diff($today)->format('%r%a');
-    }
-
-    /** `not_due` until the day after the due day; an invoice without a due day is never late. */
-    private static function bucket(?int $daysLate): string
-    {
-        if (null === $daysLate || $daysLate <= 0) {
-            return 'not_due';
-        }
-        foreach (self::BUCKETS as $bucket => $upTo) {
-            if (null === $upTo || $daysLate <= $upTo) {
-                return $bucket;
-            }
-        }
-
-        throw new \LogicException('The last bucket has no bound.');
     }
 }

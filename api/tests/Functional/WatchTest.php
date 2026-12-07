@@ -327,6 +327,41 @@ final class WatchTest extends ApiTestCase
         self::assertSame(['COLLE', 'VIS'], $this->stockTab('no'), 'and the rest');
     }
 
+    public function testThePaceAProductRunsOutAtIsReadOverTheDaysTheCompanyChose(): void
+    {
+        $this->signedIn(['company.read', 'product.read', 'stock.read', 'stock.write']);
+        // 10 received, 9 delivered today, 1 left: at the pace of 30 days it lasts 3 days, at the pace of 10 days 1.
+        $this->receive('GANT', '10');
+        $this->deliver('GANT', '9');
+        $days = fn (): array => array_map(static fn (array $row): mixed => \is_array($row[2]) ? $row[2]['days'] : null, $this->rows('stock.running_out'));
+        self::assertSame([3], $days());
+
+        $this->em()->persist(new Setting(SettingAddress::company($this->managed()), 'watch.pace_days', 10, self::heldNow()));
+        $this->em()->flush();
+        self::assertSame([1], $days(), 'the pace is the company\'s window, the count and the rows alike');
+        $this->getJson($this->watch());
+        self::assertSame([['stock.running_out', 1]], $this->subjects());
+    }
+
+    public function testTheDaysAChequeOrTraiteIsWatchedAheadOfItsDayAreTheCompanys(): void
+    {
+        $this->signedIn(['company.read', 'invoice.read', 'invoice.write', 'invoice.issue', 'payment.write', 'product.read']);
+        $invoiceId = $this->issuedInvoice('VIS');
+        $nine = new \DateTimeImmutable($this->today)->modify('+9 days')->format('Y-m-d');
+        $this->postJson($this->company().'/invoices/'.$invoiceId.'/instruments', ['kind' => 'check', 'amount' => '1', 'dueOn' => $nine, 'number' => 'CHQ-9']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+
+        $this->getJson($this->watch());
+        self::assertSame([], $this->subjects(), 'nine days ahead is outside the seven days kept by default');
+
+        // Ten days, today included, reach the ninth day ahead.
+        $this->em()->persist(new Setting(SettingAddress::company($this->managed()), 'watch.instruments_days', 10, self::heldNow()));
+        $this->em()->flush();
+        $this->getJson($this->watch());
+        self::assertSame([['invoices.instruments_due', 1]], $this->subjects());
+        self::assertCount(1, $this->rows('invoices.instruments_due'), 'the rows read the same window as the count');
+    }
+
     public function testAChequeOrTraiteFallenDueIsASubjectUntilItIsCashedOrComesBackUnpaid(): void
     {
         $this->signedIn(['company.read', 'invoice.read', 'invoice.write', 'invoice.issue', 'payment.write', 'product.read']);

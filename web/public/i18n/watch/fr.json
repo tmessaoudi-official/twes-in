@@ -4,7 +4,7 @@
       "invoices": {
         "instruments_due": {
           "title": "Chèques et traites à échéance",
-          "hint": "Des chèques et traites qui arrivent à échéance dans la semaine, ou dont le jour est passé, et qui sont encore en portefeuille ou remis en banque. Remettez-les, puis encaissez-les."
+          "hint": "Des chèques et traites qui arrivent bientôt à échéance (dans les jours réglés dans les paramètres), ou dont le jour est passé, et qui sont encore en portefeuille ou remis en banque. Remettez-les, puis encaissez-les."
         },
         "late_customer": {
           "title": "Clients en retard de paiement",
@@ -27,7 +27,7 @@
         },
         "running_out": {
           "title": "Bientôt en rupture",
-          "hint": "Des produits dont le stock, au rythme des 30 derniers jours, dure moins que le délai de réapprovisionnement."
+          "hint": "Des produits dont le stock, au rythme des derniers jours réglés dans les paramètres, dure moins que le délai de réapprovisionnement."
         },
         "lot_expired": {
           "title": "Lots périmés",

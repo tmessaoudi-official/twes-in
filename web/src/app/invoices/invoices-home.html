@@ -197,7 +197,7 @@
                       [style.background]="bar.colour"
                     ></span>
                     <dt class="text-on-surface-variant">
-                      {{ 'invoices.home.aging.' + bar.bucket | translate }}
+                      {{ bar.label | translate: bar.params }}
                     </dt>
                     <dd class="tabular-nums">{{ bar.amount | amount: s.currencyScale }}</dd>
                   </div>

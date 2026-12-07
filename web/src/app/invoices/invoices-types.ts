@@ -528,18 +528,29 @@ export interface IssuePreview {
   operationCategory: OperationCategory | null;
 }
 
-/** Where an amount still due stands against its due day: not yet due, then by how many days late. */
-export type AgingBucket = 'not_due' | 'days_1_15' | 'days_16_30' | 'days_31_45' | 'days_over_45';
+/**
+ * Where an amount still due stands against its due day: not yet due, then by days late as the company cuts them, up to
+ * three brackets (`late_1` to `late_3`, one fewer for each two equal bounds) and the open one past the last.
+ */
+export type AgingBucket = 'not_due' | 'late_1' | 'late_2' | 'late_3' | 'late_last';
 export const AGING_BUCKETS: readonly AgingBucket[] = [
   'not_due',
-  'days_1_15',
-  'days_16_30',
-  'days_31_45',
-  'days_over_45',
+  'late_1',
+  'late_2',
+  'late_3',
+  'late_last',
 ];
+
+/** The days a bracket holds, as its label says them: `from` and `to`, or past `after` for the last. */
+export interface AgingDays {
+  readonly from?: number;
+  readonly to?: number;
+  readonly after?: number;
+}
 
 export interface AgingAmount {
   readonly bucket: AgingBucket;
+  readonly params: AgingDays;
   readonly amount: string;
   readonly count: number;
 }

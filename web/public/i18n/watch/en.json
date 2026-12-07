@@ -4,7 +4,7 @@
       "invoices": {
         "instruments_due": {
           "title": "Cheques and traites due",
-          "hint": "Cheques and traites falling due within a week, or already past their day, that are still held or deposited. Deposit them, then cash them."
+          "hint": "Cheques and traites falling due soon (within the days set in the settings), or already past their day, that are still held or deposited. Deposit them, then cash them."
         },
         "late_customer": {
           "title": "Customers late paying",
@@ -27,7 +27,7 @@
         },
         "running_out": {
           "title": "Running out soon",
-          "hint": "Products whose stock, at the pace of the last 30 days, lasts fewer days than it takes to restock."
+          "hint": "Products whose stock, at the pace of the last days set in the settings, lasts fewer days than it takes to restock."
         },
         "lot_expired": {
           "title": "Expired lots",

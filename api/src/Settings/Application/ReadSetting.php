@@ -42,6 +42,30 @@ final readonly class ReadSetting
     }
 
     /**
+     * Several settings declared as whole numbers, read together (one query per chain): each its declared default when
+     * nobody chose one.
+     *
+     * @param list<string> $keys
+     *
+     * @return list<int> in the order of the keys
+     *
+     * @throws UnknownSetting
+     * @throws \UnexpectedValueException when a key is not a whole-number setting, which is a bug in the caller
+     */
+    public function integers(SettingContext $context, array $keys): array
+    {
+        $values = [];
+        foreach ($this->resolve->several($context, $keys) as $key => $resolved) {
+            if (!\is_int($resolved->value)) {
+                throw new \UnexpectedValueException(\sprintf('%s holds %s, not a whole number.', $key, get_debug_type($resolved->value)));
+            }
+            $values[] = $resolved->value;
+        }
+
+        return $values;
+    }
+
+    /**
      * A setting declared as text, which always holds text: its declared default when nobody chose one.
      *
      * @throws UnknownSetting

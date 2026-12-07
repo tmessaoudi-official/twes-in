@@ -135,9 +135,9 @@ describe('InvoicesApi', () => {
       overdueCount: 3,
       oldestOverdueDays: 82,
       aging: [
-        { bucket: 'not_due', amount: '1500.000', count: 2 },
-        { bucket: 'days_over_45', amount: '881.000', count: 1 },
-        { bucket: 'someday', amount: '1.000', count: 1 },
+        { bucket: 'not_due', params: {}, amount: '1500.000', count: 2 },
+        { bucket: 'late_last', params: { after: 45 }, amount: '881.000', count: 1 },
+        { bucket: 'someday', params: {}, amount: '1.000', count: 1 },
       ],
       toChase: [
         {
@@ -169,7 +169,10 @@ describe('InvoicesApi', () => {
       withheldLastMonth: '4.000',
     });
     const summary = await pending;
-    expect(summary.aging.map((each) => each.bucket)).toEqual(['not_due', 'days_over_45']);
+    expect(summary.aging.map((each) => [each.bucket, each.params])).toEqual([
+      ['not_due', {}],
+      ['late_last', { after: 45 }],
+    ]);
     expect(summary.vat.map((tax) => tax.name)).toEqual(['TVA 19 %', null]);
     expect(summary).toMatchObject({
       today: '2026-09-21',

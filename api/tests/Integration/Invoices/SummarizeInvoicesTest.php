@@ -20,6 +20,7 @@ use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\CustomerKind;
 use App\Module\Customers\Domain\ValueObject\CustomerProfile;
+use App\Module\Invoices\Application\AgedBalanceSettings;
 use App\Module\Invoices\Application\InvoiceSummarySource;
 use App\Module\Invoices\Application\SummarizeInvoices;
 use App\Module\Invoices\Domain\Model\CustomerCreditEntry;
@@ -33,6 +34,10 @@ use App\Module\Invoices\Domain\ValueObject\InvoiceIssue;
 use App\Module\Invoices\Domain\ValueObject\InvoiceLineDetails;
 use App\Module\Invoices\Domain\ValueObject\InvoiceSearch;
 use App\Module\Invoices\Domain\ValueObject\PaymentDetails;
+use App\Settings\Application\ChangeSettings;
+use App\Settings\Application\ReadSetting;
+use App\Settings\Application\SettingContext;
+use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Domain\ValueObject\PaymentMethod;
 use App\Shared\Domain\ValueObject\PrintSettings;
 use App\Tenancy\Domain\Model\Company;
@@ -70,7 +75,7 @@ final class SummarizeInvoicesTest extends KernelTestCase
             $this->em()->flush();
             $provision->handle($company);
         }
-        $this->summarize = new SummarizeInvoices(static::getContainer()->get(InvoiceSummarySource::class), $this->clock, static::getContainer()->get(CurrencyScales::class));
+        $this->summarize = new SummarizeInvoices(static::getContainer()->get(InvoiceSummarySource::class), $this->clock, static::getContainer()->get(CurrencyScales::class), static::getContainer()->get(ReadSetting::class));
     }
 
     public function testTheHomeFiguresAreWorkedOutFromIssuedDocumentsOnTheCompanysDay(): void
@@ -104,11 +109,11 @@ final class SummarizeInvoicesTest extends KernelTestCase
         self::assertSame(['TND', 3, '2026-09-21'], [$summary->currency, $summary->currencyScale, $summary->today]);
         self::assertSame(['3531.050', '1500.000', '2031.050', 3, 82], [$summary->outstanding, $summary->notYetDue, $summary->overdue, $summary->overdueCount, $summary->oldestOverdueDays]);
         self::assertSame([
-            ['bucket' => 'not_due', 'amount' => '1500.000', 'count' => 2],
-            ['bucket' => 'days_1_15', 'amount' => '850.050', 'count' => 1],
-            ['bucket' => 'days_16_30', 'amount' => '0.000', 'count' => 0],
-            ['bucket' => 'days_31_45', 'amount' => '300.000', 'count' => 1],
-            ['bucket' => 'days_over_45', 'amount' => '881.000', 'count' => 1],
+            ['bucket' => 'not_due', 'params' => [], 'amount' => '1500.000', 'count' => 2],
+            ['bucket' => 'late_1', 'params' => ['from' => 1, 'to' => 15], 'amount' => '850.050', 'count' => 1],
+            ['bucket' => 'late_2', 'params' => ['from' => 16, 'to' => 30], 'amount' => '0.000', 'count' => 0],
+            ['bucket' => 'late_3', 'params' => ['from' => 31, 'to' => 45], 'amount' => '300.000', 'count' => 1],
+            ['bucket' => 'late_last', 'params' => ['after' => 45], 'amount' => '881.000', 'count' => 1],
         ], $summary->aging);
         self::assertSame(
             [['FAC-O3', 'Transports Sahel', '2026-07-01', '881.000', 82], ['FAC-O2', 'Garage Ben Arous', '2026-08-10', '300.000', 42], ['FAC-O1', 'Pharmacie Ennasr', '2026-09-11', '850.050', 10], ['FAC-S', 'Sousse Print', '2026-09-24', '300.000', -3]],
@@ -127,6 +132,28 @@ final class SummarizeInvoicesTest extends KernelTestCase
         $vat = static::getContainer()->get(TaxComponentRepository::class)->ofCodeInCompany('TVA19', $this->company->getId())?->getName();
         self::assertNotNull($vat);
         self::assertSame([[['code' => 'TVA19', 'rate' => '19.000', 'name' => $vat, 'amount' => '171.000']], '171.000'], [$summary->vat, $summary->vatTotal]);
+    }
+
+    public function testTheHomeCutsLatenessWhereTheCompanyChoseAsTheAgedBalanceDoes(): void
+    {
+        $change = static::getContainer()->get(ChangeSettings::class);
+        foreach ([AgedBalanceSettings::HOME_FIRST_DAYS => 60, AgedBalanceSettings::HOME_SECOND_DAYS => 30, AgedBalanceSettings::HOME_THIRD_DAYS => 30] as $key => $days) {
+            $change->change(new SettingContext($this->company), $key, SettingLevel::Company, $days, null);
+        }
+        // Ten, forty-two and eighty-two days late.
+        $this->issued('FAC-O1', 'Pharmacie Ennasr', '2026-08-12', 30, '850.050');
+        $this->issued('FAC-O2', 'Garage Ben Arous', '2026-07-11', 30, '300.000');
+        $this->issued('FAC-O3', 'Transports Sahel', '2026-06-01', 30, '1190.000');
+        $this->em()->clear();
+
+        $aging = $this->summarize->handle($this->company)->aging;
+
+        self::assertSame([
+            ['not_due', [], 0],
+            ['late_1', ['from' => 1, 'to' => 30], 1],
+            ['late_2', ['from' => 31, 'to' => 60], 1],
+            ['late_last', ['after' => 60], 1],
+        ], array_map(static fn (array $bracket): array => [$bracket['bucket'], $bracket['params'], $bracket['count']], $aging));
     }
 
     public function testAnInvoiceDueTodayIsNotLateAndOneDueInAWeekIsToChase(): void

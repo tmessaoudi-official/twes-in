@@ -68,6 +68,40 @@ final readonly class ResolveSettings
         return $this->resolve($key, $definition, $this->stored($context->addresses($definition->chain))[$key] ?? [], $this->countryDefaults($context));
     }
 
+    /**
+     * Several settings at once, read with one query over the addresses of every chain they belong to rather than one per
+     * key: a screen reading a handful of bounds costs what reading one does. A row found at a level outside a key's
+     * chain is never read for it, as resolve() walks that chain's levels alone.
+     *
+     * @param list<string> $keys
+     *
+     * @return array<string, ResolvedSetting> by key, in the order asked
+     *
+     * @throws UnknownSetting
+     */
+    public function several(SettingContext $context, array $keys): array
+    {
+        if ([] === $keys) {
+            return [];
+        }
+        $definitions = [];
+        $addresses = [];
+        foreach ($keys as $key) {
+            $definitions[$key] = $this->catalog->definitionOf($key) ?? throw new UnknownSetting(\sprintf('No setting is declared as %s.', $key));
+            foreach ($context->addresses($definitions[$key]->chain) as $address) {
+                $addresses[$address->level->value.'|'.$address->levelId] = $address;
+            }
+        }
+        $stored = $this->stored(array_values($addresses));
+        $defaults = $this->countryDefaults($context);
+        $resolved = [];
+        foreach ($definitions as $key => $definition) {
+            $resolved[$key] = $this->resolve($key, $definition, $stored[$key] ?? [], $defaults);
+        }
+
+        return $resolved;
+    }
+
     /** @return array<string, mixed> what the context's company's country defaults, none for a context naming no company */
     private function countryDefaults(SettingContext $context): array
     {

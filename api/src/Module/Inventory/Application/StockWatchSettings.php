@@ -21,8 +21,8 @@ use BcMath\Number;
 
 /**
  * The thresholds of what the stock puts on « À surveiller » (docs/SPEC.md § 7, 2026-09-24 12:10), each a company
- * setting: a dated lot is watched this many days before it expires, a product whose stock at the last 30 days'
- * pace lasts fewer days than it takes to restock, and, where the company gives one, the reorder point of a product
+ * setting: a dated lot is watched this many days before it expires, a product whose stock at the pace of the last
+ * days the company chose (30 unless it chose otherwise) lasts fewer days than it takes to restock, and, where the company gives one, the reorder point of a product
  * that has none of its own in an establishment where its stock is kept. That default is off unless the company
  * switches it on, so a product with no point raises nothing, as it always did; a quantity alone cannot say « none »,
  * zero being a point a company may want.
@@ -31,6 +31,7 @@ final readonly class StockWatchSettings implements DeclaresSettings
 {
     public const string LOT_EXPIRY_DAYS = 'watch.lot_expiry_days';
     public const string LEAD_DAYS = 'watch.lead_days';
+    public const string PACE_DAYS = 'watch.pace_days';
     public const string DEFAULT_REORDER_POINT_APPLIES = 'stock.default_reorder_point_applies';
     public const string DEFAULT_REORDER_POINT = 'stock.default_reorder_point';
     /** A reorder point is a quantity, NUMERIC(14,3). */
@@ -42,6 +43,7 @@ final readonly class StockWatchSettings implements DeclaresSettings
 
         yield new SettingDefinition(self::LOT_EXPIRY_DAYS, SettingType::Int, 30, SettingChain::Articles, $company, 'settings.watch.lot_expiry_days', MoveStockForDeliveryNotes::MODULE, min: 1, max: 365);
         yield new SettingDefinition(self::LEAD_DAYS, SettingType::Int, 7, SettingChain::Articles, $company, 'settings.watch.lead_days', MoveStockForDeliveryNotes::MODULE, min: 1, max: 90);
+        yield new SettingDefinition(self::PACE_DAYS, SettingType::Int, 30, SettingChain::Articles, $company, 'settings.watch.pace_days', MoveStockForDeliveryNotes::MODULE, min: 7, max: 365);
         yield new SettingDefinition(self::DEFAULT_REORDER_POINT_APPLIES, SettingType::Bool, false, SettingChain::Articles, $company, 'settings.watch.default_reorder_point_applies', MoveStockForDeliveryNotes::MODULE);
         yield new SettingDefinition(self::DEFAULT_REORDER_POINT, SettingType::Decimal, '0', SettingChain::Articles, $company, 'settings.watch.default_reorder_point', MoveStockForDeliveryNotes::MODULE, min: '0', max: self::QUANTITY_MAX);
     }

@@ -18,7 +18,8 @@ use App\Settings\Domain\ValueObject\SettingType;
 /**
  * The thresholds of what the invoices module puts on « À surveiller » (docs/SPEC.md § 7, 2026-09-24 12:10), each a
  * company setting: a customer is watched once an invoice is this many days late, a product once it has not been sold
- * for this many days.
+ * for this many days. How far ahead a cheque or traite is watched is InstrumentWatchSettings, declared after the aged
+ * balance's bounds so that the settings page keeps its pairs.
  */
 final readonly class InvoiceWatchSettings implements DeclaresSettings
 {

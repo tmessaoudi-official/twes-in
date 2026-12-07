@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Settings\Application;
 
+use App\Module\Inventory\Application\StockWatchSettings;
+use App\Module\Invoices\Application\AgedBalanceSettings;
 use App\Settings\Application\PresentationSettings;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\ResolveSettings;
@@ -41,6 +43,21 @@ final class ReadSettingTest extends TestCase
         self::assertSame(\App\Tests\Support\ShippedLanguages::catalogue()->default(), $read->text(new SettingContext(), PresentationSettings::LANGUAGE));
         $this->expectException(\UnexpectedValueException::class);
         $read->text(new SettingContext(), 'presentation.show-coming');
+    }
+
+    /** Several whole numbers come back in the order asked, from two chains, each its choice or its declared default. */
+    public function testSeveralWholeNumbersAreReadTogetherInTheOrderAsked(): void
+    {
+        $settings = new InMemorySettings();
+        $company = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
+        $settings->save(new Setting(SettingAddress::company($company), AgedBalanceSettings::SECOND_DAYS, 75, new \DateTimeImmutable()));
+        $settings->save(new Setting(SettingAddress::company($company), StockWatchSettings::PACE_DAYS, 12, new \DateTimeImmutable()));
+        $read = new ReadSetting(new ResolveSettings(new SettingCatalog([new AgedBalanceSettings(), new StockWatchSettings()]), $settings));
+
+        self::assertSame([12, 30, 75, 90], $read->integers(new SettingContext($company), [StockWatchSettings::PACE_DAYS, AgedBalanceSettings::FIRST_DAYS, AgedBalanceSettings::SECOND_DAYS, AgedBalanceSettings::THIRD_DAYS]));
+        self::assertSame([], $read->integers(new SettingContext($company), []));
+        $this->expectException(\UnexpectedValueException::class);
+        $read->integers(new SettingContext($company), [AgedBalanceSettings::FIRST_DAYS, StockWatchSettings::DEFAULT_REORDER_POINT_APPLIES]);
     }
 
     public function testCodeCannotReadAKeyNobodyDeclared(): void

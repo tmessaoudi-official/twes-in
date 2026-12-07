@@ -822,9 +822,9 @@ function toSummary(raw: InvoiceSummaryInvoiceSummaryRead): InvoiceSummary {
     overdue: raw.overdue ?? '0',
     overdueCount: raw.overdueCount ?? 0,
     oldestOverdueDays: raw.oldestOverdueDays ?? null,
-    aging: (raw.aging ?? []).flatMap(({ bucket, amount, count }): AgingAmount[] => {
+    aging: (raw.aging ?? []).flatMap(({ bucket, params, amount, count }): AgingAmount[] => {
       const known = AGING_BUCKETS.find((each) => each === bucket);
-      return known === undefined ? [] : [{ bucket: known, amount, count }];
+      return known === undefined ? [] : [{ bucket: known, params: { ...params }, amount, count }];
     }),
     toChase: (raw.toChase ?? []).map(
       ({ invoiceId, number, customerName, dueDate, amountDue, daysLate }) => ({

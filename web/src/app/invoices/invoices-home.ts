@@ -21,18 +21,21 @@ import { LiveChanges } from '../shared/realtime/live-changes';
 import { withSessionKinds } from '../shared/session/session-kinds';
 import { KpiTile } from '../shared/ui/kpi-tile';
 import { versus } from '../shared/ui/versus';
-import { agingBars, chaseDue, collectedBars, initials } from './invoice-summary-view';
+import { agingBars, agingLabel, chaseDue, collectedBars, initials } from './invoice-summary-view';
 import { InvoicesFacade } from './invoices-facade';
 import type { AgingBucket } from './invoices-types';
 import { Label } from '../shared/a11y/label';
 
-/** Each aging bucket's colour, from the theme's status tokens: the later, the warmer. */
+/**
+ * Each aging bucket's colour, from the theme's status tokens: the later, the warmer, by its rank, the open bracket past
+ * the last bound always the worst, however many brackets the company's bounds make.
+ */
 const AGING_COLOURS: Readonly<Record<AgingBucket, string>> = {
   not_due: 'var(--twes-status-info-dot)',
-  days_1_15: 'var(--twes-status-warning-dot)',
-  days_16_30: 'var(--twes-status-purple-dot)',
-  days_31_45: 'var(--twes-status-danger-dot)',
-  days_over_45: 'var(--twes-aging-worst)',
+  late_1: 'var(--twes-status-warning-dot)',
+  late_2: 'var(--twes-status-purple-dot)',
+  late_3: 'var(--twes-status-danger-dot)',
+  late_last: 'var(--twes-aging-worst)',
 };
 
 /**
@@ -91,6 +94,7 @@ export class InvoicesHome {
     agingBars(this.summary()?.aging ?? []).map((bar) => ({
       ...bar,
       colour: AGING_COLOURS[bar.bucket],
+      label: agingLabel(bar.bucket),
     })),
   );
   protected readonly chase = computed(() =>
@@ -110,9 +114,10 @@ export class InvoicesHome {
     });
     // A payment, a credit note or an invoice issued by a colleague moves what is to collect and to chase at once
     // (payments are recorded as `invoice`), and a customer renamed changes a line to chase. The margin is the API's
-    // only for a reader of costs, so a role or membership changed reads it again too.
+    // only for a reader of costs, so a role or membership changed reads it again too, and the overdue bar's brackets are
+    // the company's settings.
     inject(LiveChanges).reloadOn(
-      withSessionKinds(['invoice', 'customer']),
+      withSessionKinds(['invoice', 'customer', 'setting']),
       () => this.retry(),
       inject(DestroyRef),
     );

@@ -1550,7 +1550,8 @@ final class InvoicesTest extends ApiTestCase
         $collected = $this->arrayAt($summary, 'collected');
         self::assertCount(6, $collected);
         self::assertSame(['month' => substr($today, 0, 7), 'amount' => '100.000'], $collected[5]);
-        self::assertSame(['not_due', 'days_1_15', 'days_16_30', 'days_31_45', 'days_over_45'], array_column($this->arrayAt($summary, 'aging'), 'bucket'));
+        self::assertSame(['not_due', 'late_1', 'late_2', 'late_3', 'late_last'], array_column($this->arrayAt($summary, 'aging'), 'bucket'));
+        self::assertSame([[], ['from' => 1, 'to' => 15], ['from' => 16, 'to' => 30], ['from' => 31, 'to' => 45], ['after' => 45]], array_column($this->arrayAt($summary, 'aging'), 'params'), 'each bracket carries the days its heading says');
         self::assertSame(['TVA19'], array_column($this->arrayAt($summary, 'vat'), 'code'));
         self::assertSame(1, array_sum(array_column($this->arrayAt($summary, 'aging'), 'count')), 'the one issued invoice, in whichever bucket its terms put it');
 

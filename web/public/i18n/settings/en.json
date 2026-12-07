@@ -124,13 +124,17 @@
       "lot_expiry_days": "Watch: a lot is flagged this many days before its expiry date",
       "lot_expiry_days_hint": "In “To watch”, a dated lot still in stock shows as expiring within this many days; once its date has passed, it is flagged as expired whatever this number.",
       "lead_days": "Watch: restocking lead time (days) under which stock running out is flagged",
-      "lead_days_hint": "The stock left is divided by the average daily quantity out over the last 30 days: a product lasting fewer days than this is flagged in “To watch”.",
+      "lead_days_hint": "The stock left is divided by the average daily quantity out over the days of the pace set: a product lasting fewer days than this is flagged in “To watch”.",
       "default_reorder_point_applies": "Watch: a default reorder point for products that have none",
       "default_reorder_point_applies_hint": "Ticked, a product whose stock is tracked and that has no reorder point in an establishment where it was once in stock is flagged in “To watch”, and its stock keepers are told, when its stock there falls to the point below. Unticked, only a point given to the product counts.",
       "default_reorder_point": "Default reorder point",
       "default_reorder_point_hint": "A quantity, counted in each product’s own unit; a point given to the product in an establishment wins. It only acts when the box above is ticked.",
       "late_after_days_hint": "In “To watch”, a customer is flagged when an invoice is this many days late.",
-      "unsold_after_days_hint": "In “To watch”, a product is flagged when it has not sold for this many days."
+      "unsold_after_days_hint": "In “To watch”, a product is flagged when it has not sold for this many days.",
+      "pace_days": "Watch: pace of goods out read over this many days",
+      "pace_days_hint": "For “Running out soon”, the average daily quantity out is read over this many last days: short, it follows a change quickly; long, it smooths quiet weeks.",
+      "instruments_days": "Watch: cheques and bills flagged this many days before they fall due",
+      "instruments_days_hint": "Today included: at 7, a cheque or bill shows in “To watch” the week of its day, to be deposited in time; once its day has passed, it stays there until it is cashed."
     },
     "aged_balance": {
       "first_days": "Aged balance: end of the 1st bracket (days)",
@@ -138,7 +142,13 @@
       "second_days": "Aged balance: end of the 2nd bracket (days)",
       "second_days_hint": "The next column runs from the day after the first bound up to this many days late. Two equal bounds make one column fewer.",
       "third_days": "Aged balance: end of the 3rd bracket (days)",
-      "third_days_hint": "An invoice later than the largest of the three bounds goes in the “Over … days late” column. The bounds are read in order, whatever order they were typed in."
+      "third_days_hint": "An invoice later than the largest of the three bounds goes in the “Over … days late” column. The bounds are read in order, whatever order they were typed in.",
+      "home_first_days": "Home: end of the 1st late bracket (days)",
+      "home_first_days_hint": "On the home page, the overdue bar counts in its first bracket the invoices from 1 day late up to this many days. It has bounds of its own, beside the “Aged balance” report’s.",
+      "home_second_days": "Home: end of the 2nd late bracket (days)",
+      "home_second_days_hint": "The next bracket runs from the day after the first bound up to this many days late. Two equal bounds make one bracket fewer.",
+      "home_third_days": "Home: end of the 3rd late bracket (days)",
+      "home_third_days_hint": "An invoice later than the largest of the three bounds goes in the last bracket. The bounds are read in order, whatever order they were typed in."
     },
     "delivery_note": {
       "show_prices": "Show prices on delivery notes",

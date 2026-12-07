@@ -68,10 +68,8 @@ class StaticLoader implements TranslateLoader {
           six_months: '6 derniers mois',
           aging: {
             not_due: 'Pas encore dû',
-            days_1_15: '1–15 j',
-            days_16_30: '16–30 j',
-            days_31_45: '31–45 j',
-            days_over_45: '> 45 j',
+            late: '{{from}}–{{to}} j',
+            late_last: '> {{after}} j',
           },
         },
       },
@@ -89,11 +87,11 @@ const summary: InvoiceSummary = {
   overdueCount: 3,
   oldestOverdueDays: 82,
   aging: [
-    { bucket: 'not_due', amount: '1500.000', count: 2 },
-    { bucket: 'days_1_15', amount: '850.050', count: 1 },
-    { bucket: 'days_16_30', amount: '0.000', count: 0 },
-    { bucket: 'days_31_45', amount: '300.000', count: 1 },
-    { bucket: 'days_over_45', amount: '881.000', count: 1 },
+    { bucket: 'not_due', params: {}, amount: '1500.000', count: 2 },
+    { bucket: 'late_1', params: { from: 1, to: 15 }, amount: '850.050', count: 1 },
+    { bucket: 'late_2', params: { from: 16, to: 30 }, amount: '0.000', count: 0 },
+    { bucket: 'late_3', params: { from: 31, to: 45 }, amount: '300.000', count: 1 },
+    { bucket: 'late_last', params: { after: 45 }, amount: '881.000', count: 1 },
   ],
   toChase: [
     {
@@ -198,7 +196,7 @@ describe('InvoicesHome', () => {
     expect(facade.loadSummary).toHaveBeenLastCalledWith('c2');
   });
 
-  it.each(['invoice', 'customer', 'role', 'membership', 'module'])(
+  it.each(['invoice', 'customer', 'setting', 'role', 'membership', 'module'])(
     'reads the summary again when %s changes elsewhere, as a payment a colleague records or a role that loses the costs and with them the margin',
     async (kind) => {
       // The owner chased a customer a colleague had just recorded paid (hunt C1).
@@ -302,8 +300,11 @@ describe('InvoicesHome', () => {
     const bars = fixture.nativeElement.querySelectorAll('[data-testid^="home-month-"]');
     expect(bars.length).toBe(6);
     expect(q('home-month-2026-09')?.getAttribute('data-current')).toBe('true');
-    expect(q('home-aging-days_16_30')).toBeNull();
-    expect(q('home-aging-days_over_45')?.textContent).toContain('881,000');
+    expect(q('home-aging-late_2')).toBeNull();
+    expect(q('home-aging-late_1')?.textContent).toContain('1–15 j');
+    expect(q('home-aging-late_3')?.textContent).toContain('31–45 j');
+    expect(q('home-aging-late_last')?.textContent).toContain('> 45 j');
+    expect(q('home-aging-late_last')?.textContent).toContain('881,000');
   });
 
   it('says when nothing is late or to chase, and why the figures are missing', async () => {

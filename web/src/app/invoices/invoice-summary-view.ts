@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { formatMonth } from '../shared/i18n/format';
-import type { AgingAmount, AgingBucket, MonthCollected } from './invoices-types';
+import type { AgingAmount, AgingBucket, AgingDays, MonthCollected } from './invoices-types';
 import { typedText } from '../shared/form/typed-text';
 
 /** A bar of the payments chart: its height is a share of the best month, in percent. */
@@ -17,6 +17,7 @@ export interface CollectedBar {
 /** A segment of the aging bar: its width is its share of everything still due, in percent. */
 export interface AgingBar {
   readonly bucket: AgingBucket;
+  readonly params: AgingDays;
   readonly amount: string;
   readonly count: number;
   readonly share: number;
@@ -57,6 +58,11 @@ export function agingBars(aging: readonly AgingAmount[]): readonly AgingBar[] {
       ...bucket,
       share: Math.round((Number(bucket.amount) / total) * 1000) / 10,
     }));
+}
+
+/** The text a bracket is labelled with, said with its days: not due, a bracket's days, or past the last bound. */
+export function agingLabel(bucket: AgingBucket): string {
+  return `invoices.home.aging.${bucket === 'not_due' || bucket === 'late_last' ? bucket : 'late'}`;
 }
 
 /** Up to two initials of a name, for the avatar beside it. */
