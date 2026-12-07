@@ -390,6 +390,10 @@ final class InvoicesTest extends ApiTestCase
         $this->sendJson('PUT', $this->path($id), $this->invoice(['version' => $this->storedVersion('invoice', $id)]));
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'an issued invoice is no longer revised');
         self::assertSame(['invoice_no_longer_draft', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');
+        // Sent again as the screen held it before its answer was lost: the state it stands in is said, never a save since.
+        $this->sendJson('PUT', $this->path($id), $this->invoice(['version' => $this->storedVersion('invoice', $id) - 1]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a resend with the version the screen held');
+        self::assertSame(['invoice_no_longer_draft', ['reference']], $this->refusedWholeAs(), 'said as its state, not as a save since');
         $this->postJson($this->path($id).'/cancel', null);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'an issued invoice is corrected by a credit note, never cancelled');
         self::assertSame(['invoice_not_cancellable', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');

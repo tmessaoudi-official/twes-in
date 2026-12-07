@@ -76,8 +76,8 @@ import { FileDrop } from '../shared/form/file-drop';
 import { ATTACHMENT_MAX_BYTES } from '../shared/form/file-limits';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { ReadFailed } from '../shared/feedback/read-failed';
-import { RefusalLine } from '../shared/documents/refusal-line';
-import { sayRefusal } from '../shared/form/refusal-words';
+import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
+import { refusedError, sayRefusal } from '../shared/form/refusal-words';
 import { saidAlready } from '../shared/errors/said-already';
 import { refusalKey } from '../shared/errors/unknown-refusal';
 
@@ -575,8 +575,17 @@ export class ExpensePage {
     }
   }
 
-  /** A save made over a version saved since is merged and said; any other refusal is shown where it belongs. */
+  /**
+   * A step refused for the state the document has moved to reads it again and says that refusal; a save made over a
+   * version saved since is merged and said; any other refusal stays as the screen shows it.
+   */
   private async refused(): Promise<void> {
+    const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
+    if (moved !== null) {
+      this.facade.clearError();
+      await this.sync.movedOn(refusedError(this.translate, moved));
+      return;
+    }
     if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
       await this.sync.savedElsewhere();

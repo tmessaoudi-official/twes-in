@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { FieldRefusal } from '../form/field-refusals';
 import type { RefusalFigures } from '../form/refusal-figures';
 import { UNKNOWN_REFUSAL } from '../errors/unknown-refusal';
-import { RefusalLine } from './refusal-line';
+import { movedOnRefusal, RefusalLine } from './refusal-line';
 
 describe('RefusalLine', () => {
   const translate = {
@@ -84,5 +84,29 @@ describe('RefusalLine', () => {
     kept.set([lines]);
 
     expect(said.for('invalid')).toEqual({ key: 'import.rejections.lines_required', params: {} });
+  });
+});
+
+describe('movedOnRefusal', () => {
+  const issued: FieldRefusal = {
+    field: '',
+    reason: 'invoice_no_longer_draft',
+    params: { reference: 'F-7' },
+  };
+  const quantity: FieldRefusal = {
+    field: 'lines[0].quantity',
+    reason: 'left_to_deliver',
+    params: {},
+  };
+
+  it('is the conflict refused as a whole: the document moved on from the state the screen stood on', () => {
+    expect(movedOnRefusal('conflict', [quantity, issued])).toBe(issued);
+  });
+
+  it('is nothing for a refused value, a conflict on a field, another code or no answer', () => {
+    expect(movedOnRefusal('invalid', [issued])).toBeNull();
+    expect(movedOnRefusal('conflict', [quantity])).toBeNull();
+    expect(movedOnRefusal('record_changed', [])).toBeNull();
+    expect(movedOnRefusal(null, [issued])).toBeNull();
   });
 });

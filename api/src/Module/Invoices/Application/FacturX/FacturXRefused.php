@@ -10,8 +10,8 @@ declare(strict_types=1);
 namespace App\Module\Invoices\Application\FacturX;
 
 /**
- * A document that is not written as Factur-X: not issued yet (`not_issued`), of a country the product writes no Factur-X
- * for (`preset_not_supported`), lacking what EN 16931 asks for (`incomplete_document`, each gap named by its own code
+ * A document that is not written as Factur-X: not issued yet (`not_issued`), of a company whose preset writes no Factur-X
+ * (`preset_not_supported`), lacking what EN 16931 asks for (`incomplete_document`, each gap named by its own code
  * and parameters for a screen to translate), or made by the PDF engine with Factur-X or PDF/A-3 violations left
  * (`pdf_not_conformant`, with their count as `violations` when the engine said one). A file a validator would refuse is
  * never handed out instead.

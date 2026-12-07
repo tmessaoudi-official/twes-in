@@ -4,7 +4,7 @@ import { DestroyRef, effect, inject, untracked } from '@angular/core';
 import { Feedback } from '../feedback/feedback';
 import { RequestActivity } from '../feedback/request-activity';
 import { type LiveChange, LiveChanges } from '../realtime/live-changes';
-import type { DescriptorFormGroup } from './form-builder';
+import type { DescriptorFormGroup, FieldError } from './form-builder';
 import type { FormValues } from './form-types';
 import type { FieldConflict } from './form-merge';
 import { type ChangedBy, RecordSync } from './record-sync';
@@ -80,6 +80,13 @@ export class LiveRecord<V = number | null> extends RecordSync {
    * nothing is said, the tab having said it.
    */
   savedBeside: () => Promise<void> = async () => undefined;
+
+  /**
+   * Reads the record again and merges it after a step was refused for the state it has moved to (issued, sent,
+   * recorded), often by this person's own step whose answer was lost: the screen stood on a state that is gone, so it
+   * takes the record as it is and says the refusal in its own words, never a save made since or a step done.
+   */
+  movedOn: (said: FieldError) => Promise<void> = async () => undefined;
 
   constructor(
     private readonly parts: readonly LivePart[] = [],
@@ -204,6 +211,14 @@ export function liveRecord<V = number | null>(options: LiveRecordOptions<V>): Li
     const incoming = options.saved();
     if (form !== null && incoming !== null) sync.merge(form, incoming, null);
     feedback.failure('live.saved_since');
+  };
+
+  sync.movedOn = async (said) => {
+    await activity.quietly(options.reload);
+    const form = options.form();
+    const incoming = options.saved();
+    if (form !== null && incoming !== null) sync.merge(form, incoming, null);
+    feedback.failure(said.key, said.params);
   };
 
   sync.savedBeside = async () => {

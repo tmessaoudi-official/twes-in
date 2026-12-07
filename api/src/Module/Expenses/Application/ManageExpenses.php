@@ -187,10 +187,11 @@ final readonly class ManageExpenses implements DeclaresAuditActions
     {
         return $this->transactions->run(function () use ($company, $id, $input, $actorUserId, $version): Expense {
             $expense = $this->get($company, $id);
+            // A document past its draft says so before any version: a resend of what the screen held is told the state it stands in, never a save since.
+            $expense->assertDraft('revised');
             if (null !== $version) {
                 $this->versions->expect($expense, $version);
             }
-            $expense->assertDraft('revised');
             $changed = $expense->revise($input->details, $this->amounts($company, $input), $this->vendor($company, $input->vendorId, $expense->getVendor()), $this->category($company, $input->categoryId), $this->scales->of($company->getCurrency()), $this->points->ofCompany($company), $this->clock->now());
             if ([] !== $changed) {
                 $this->expenses->save($expense);

@@ -78,6 +78,8 @@ class StaticLoader implements TranslateLoader {
           above_due: 'Un paiement couvre au plus ce qui reste à payer, {{amount}}.',
           receiver_off: 'Ce document ne remet aucune marchandise.',
           invoice_not_cancellable: 'Le document « {{reference}} » est émis.',
+          invoice_no_longer_draft:
+            'Le document « {{reference}} » est émis : seul un brouillon se modifie.',
         },
       },
       invoices: {
@@ -1728,6 +1730,35 @@ describe('InvoicePage', () => {
       invoice.set({ ...draft, version: 2, customerReference: 'BC-7' }),
     );
   }
+
+  it('after a save refused because the invoice is issued, as its own lost issue left it, reads it again and says so, never a save since', async () => {
+    invoice.set(draft);
+    await open('i1');
+    facade.revise.mockImplementationOnce(async () => {
+      error.set('conflict');
+      refusals.set([
+        { field: '', reason: 'invoice_no_longer_draft', params: { reference: 'FAC-2026-00045' } },
+      ]);
+      return null;
+    });
+    facade.clearError.mockImplementationOnce(() => error.set(null));
+    facade.loadInvoice.mockImplementationOnce(async () =>
+      invoice.set({ ...issued, status: 'issued', version: 2 }),
+    );
+
+    type('line-0-quantity', '3');
+    await settle();
+    q('document-action-save')!.click();
+    await settle();
+    await vi.waitFor(() => expect(facade.loadInvoice).toHaveBeenCalled());
+    await settle();
+
+    expect(error()).toBeNull();
+    expect(failureToasts()).toEqual(['import.rejections.invoice_no_longer_draft']);
+    expect(failureToasts()).not.toContain('live.saved_since');
+    expect(successToasts()).not.toContain('invoices.saved');
+    expect(q('document-action-save')).toBeNull();
+  });
 
   it('after a save refused as made over a version saved since, merges what was saved, says nothing was, and saves on it next', async () => {
     invoice.set(draft);

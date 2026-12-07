@@ -355,6 +355,10 @@ final class DeliveryNotesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a validated note is no longer revised');
         self::assertSame(['note_no_longer_draft', ['reference']], $this->refusedWholeAs());
         self::assertStringNotContainsString('record-changed', (string) $this->client->getResponse()->getContent(), 'fixed, not saved since');
+        // Sent again as the screen held it before its answer was lost: the state it stands in is said, never a save since.
+        $this->sendJson('PUT', $this->path($id), $this->note(['version' => $this->storedVersion('delivery_note', $id) - 1]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a resend with the version the screen held');
+        self::assertSame(['note_no_longer_draft', ['reference']], $this->refusedWholeAs(), 'said as its state, not as a save since');
         $this->postJson($this->path($id).'/validate', null);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a note is numbered once');
         self::assertSame(['note_validated_already', ['reference']], $this->refusedWholeAs());

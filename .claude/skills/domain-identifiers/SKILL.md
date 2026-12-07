@@ -130,7 +130,7 @@ Examples computed with python3 on 2026-10-21; « → » gives its output. -->
 - The check is Luhn over the 9 and the 14.  [Inferred: not named by INSEE; holds on 4 SIRETs read on INSEE avis PDFs, 4 more from avis URLs not opened]
 - La Poste (SIREN `356000000`): some SIRETs fail Luhn with a digit sum divisible by 5 (`35600000009075`), its head office
   `35600000000048` passes Luhn. Rule: Luhn OR (SIREN 356000000 AND sum mod 5 = 0).  [Source: INSEE avis
-  https://api-avis-situation-sirene.insee.fr/identification/pdf/35600000009075, read 2026-10-21; code `Fiscal/Domain/ValueObject/IdentifierCheck.php:25-39`]
+  https://api-avis-situation-sirene.insee.fr/identification/pdf/35600000009075, read 2026-10-21; code: `IdentifierCheck` `Luhn` and `DigitSumFive`, the alternative named as data by `api/config/fiscal/FR.yaml` `check_alternatives` (prefix `356000000`, `digit_sum_5`), never instead of Luhn]
 - Digits only. Valid `120027016`, `12002701600365`. Invalid `120027017`, `12002701600366`.
 
 ## 9. French VAT number (TVA intracommunautaire)

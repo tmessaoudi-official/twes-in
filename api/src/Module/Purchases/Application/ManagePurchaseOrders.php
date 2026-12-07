@@ -133,10 +133,11 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
         return $this->transactions->run(function () use ($company, $id, $input, $seesCost, $actorUserId, $version): PurchaseOrder {
             // Held until this transaction ends and read as it stands: a draft check on it cannot be overtaken.
             $order = $this->orders->lockedOfIdInCompany($id, $company->getId()) ?? throw new PurchaseOrderNotFound();
+            // A document past its draft says so before any version: a resend of what the screen held is told the state it stands in, never a save since.
+            $order->assertDraft('changes');
             if (null !== $version) {
                 $this->versions->expect($order, $version);
             }
-            $order->assertDraft('changes');
             [$establishment, $vendor, $lines] = $this->checked($company, $input, $seesCost, $order);
             $changed = $order->revise($establishment, $vendor->id, $vendor->name, $input->header, $lines, $this->clock->now());
             $order->keepVendorCodes($this->vendorCodes($company, $order));

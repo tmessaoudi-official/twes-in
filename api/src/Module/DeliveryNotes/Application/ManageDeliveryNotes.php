@@ -145,6 +145,8 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
         return $this->transactions->run(function () use ($company, $id, $input, $actorUserId, $version): DeliveryNote {
             // Held until this transaction ends and read as it stands: a draft check on it cannot be overtaken.
             $note = $this->notes->lockedOfIdsInCompany([$id], $company->getId())[0] ?? throw new DeliveryNoteNotFound();
+            // A document past its draft says so before any version: a resend of what the screen held is told the state it stands in, never a save since.
+            $note->assertDraft('changes');
             if (null !== $version) {
                 $this->versions->expect($note, $version);
             }

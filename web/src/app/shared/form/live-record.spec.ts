@@ -238,6 +238,28 @@ describe('liveRecord', () => {
         { kind: 'failure', key: 'live.saved_since', params: undefined },
       ]);
     });
+
+    it('after a step refused for the state the record has moved to, reads it again and says the refusal, never a save since', async () => {
+      const page = setUp();
+      version.set(3);
+      page.nowSaved({ ...saved, phone: '0698' });
+
+      await page.sync.movedOn({
+        key: 'import.rejections.invoice_no_longer_draft',
+        params: { reference: 'F-7' },
+      });
+
+      expect(reloads).toBe(1);
+      expect(page.form()?.controls['phone'].value).toBe('0698');
+      expect(page.sync.version()).toBe(3);
+      expect(page.feedback.said).toEqual([
+        {
+          kind: 'failure',
+          key: 'import.rejections.invoice_no_longer_draft',
+          params: { reference: 'F-7' },
+        },
+      ]);
+    });
   });
 
   it('takes what this tab changed from another place, such as a toast’s action, without saying who', async () => {

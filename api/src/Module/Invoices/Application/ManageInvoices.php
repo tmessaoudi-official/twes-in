@@ -289,6 +289,8 @@ final readonly class ManageInvoices implements DeclaresAuditActions
     {
         return $this->transactions->run(function () use ($company, $id, $input, $actorUserId, $version): Invoice {
             $invoice = $this->locked($company, $id);
+            // A document past its draft says so before any version: a resend of what the screen held is told the state it stands in, never a save since.
+            $invoice->assertDraft('changes');
             if (null !== $version) {
                 $this->versions->expect($invoice, $version);
             }

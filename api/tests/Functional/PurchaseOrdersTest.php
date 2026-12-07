@@ -181,6 +181,10 @@ final class PurchaseOrdersTest extends ApiTestCase
         $this->sendJson('PUT', $this->path($id), ['vendorId' => $this->vendor, 'version' => $this->intAt($order, 'version'), 'lines' => [['productId' => $this->screws, 'quantity' => '1']]]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a sent order is the vendor\'s now');
         self::assertSame(['order_no_longer_draft', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');
+        // Sent again as the screen held it before its answer was lost: the state it stands in is said, never a save since.
+        $this->sendJson('PUT', $this->path($id), ['vendorId' => $this->vendor, 'version' => $this->intAt($order, 'version') - 1, 'lines' => [['productId' => $this->screws, 'quantity' => '1']]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a resend with the version the screen held');
+        self::assertSame(['order_no_longer_draft', ['reference']], $this->refusedWholeAs(), 'said as its state, not as a save since');
         $this->postJson($this->path($id).'/send', null);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame(['order_sent_already', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');

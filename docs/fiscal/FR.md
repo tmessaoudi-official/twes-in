@@ -24,8 +24,8 @@ trading, so a company closed down in the app is kept until 31 December of the ye
 Unvalidated.
 
 The start is the preset's `retention_counted_from: closing_year_end`, its only value today: a start the law names
-later, once sourced, is a new value there. The platform's setting « Années gardées en plus de la loi pour une
-entreprise fermée » adds whole years (0 by default, at most 20), never fewer, so the law's years stay the floor. The day is fixed when the company closes:
+later, once sourced, is a new value there. The platform's setting « Années gardées en plus après fermeture »
+(`company.retention_extra_years`) adds whole years (0 by default, at most 20), never fewer, so the law's years stay the floor. The day is fixed when the company closes:
 a company already closed keeps the day it was given, whatever either value says later.
 
 ## 2. VAT (TVA)

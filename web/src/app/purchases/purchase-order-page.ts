@@ -33,7 +33,8 @@ import { DescriptorForm } from '../shared/form/descriptor-form';
 import { revealInvalid } from '../shared/form/reveal-invalid';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
-import { RefusalLine } from '../shared/documents/refusal-line';
+import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
+import { refusedError } from '../shared/form/refusal-words';
 import { unsavedChanges } from '../shared/form/dirty-count';
 import { buildFormGroup } from '../shared/form/form-builder';
 import { liveRecord } from '../shared/form/live-record';
@@ -549,8 +550,19 @@ export class PurchaseOrderPage {
     }
   };
 
-  /** A save made over a version saved since is merged and said; any other refusal stays as the screen shows it. */
+  /**
+   * A step refused for the state the document has moved to reads it again and says that refusal; a save made over a
+   * version saved since is merged and said; any other refusal stays as the screen shows it.
+   */
   private async refused(): Promise<void> {
+    const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
+    if (moved !== null) {
+      this.facade.clearError();
+      await this.sync.movedOn(
+        refusedError(this.translate, moved, moved.params, this.refusalFigures),
+      );
+      return;
+    }
     if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
       await this.sync.savedElsewhere();

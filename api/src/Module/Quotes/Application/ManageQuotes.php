@@ -150,6 +150,8 @@ final readonly class ManageQuotes implements DeclaresAuditActions
         return $this->transactions->run(function () use ($company, $id, $input, $actorUserId, $version): Quote {
             // Held until this transaction ends and read as it stands: a draft check on it cannot be overtaken.
             $quote = $this->quotes->lockedOfIdInCompany($id, $company->getId()) ?? throw new QuoteNotFound();
+            // A document past its draft says so before any version: a resend of what the screen held is told the state it stands in, never a save since.
+            $quote->assertDraft('changes');
             if (null !== $version) {
                 $this->versions->expect($quote, $version);
             }

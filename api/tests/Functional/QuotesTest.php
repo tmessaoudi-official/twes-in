@@ -139,6 +139,10 @@ final class QuotesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a sent quote is fixed');
         self::assertSame(['quote_no_longer_draft', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');
         self::assertStringNotContainsString('record-changed', (string) $this->client->getResponse()->getContent(), 'fixed, not saved since');
+        // Sent again as the screen held it before its answer was lost: the state it stands in is said, never a save since.
+        $this->sendJson('PUT', $this->path($first), $this->quote(['version' => $this->storedVersion('quote', $first) - 1]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a resend with the version the screen held');
+        self::assertSame(['quote_no_longer_draft', ['reference']], $this->refusedWholeAs(), 'said as its state, not as a save since');
         $this->postJson($this->path($first).'/send', null);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'and numbered once');
         self::assertSame(['quote_sent_already', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');

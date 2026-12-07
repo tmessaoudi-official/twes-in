@@ -372,6 +372,10 @@ final class ExpensesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame(['expense_not_draft_changed', []], $this->refusedWholeAs(), 'the reason it is said with');
         self::assertStringNotContainsString('record-changed', (string) $this->client->getResponse()->getContent(), 'refused as recorded, not as stale');
+        // Sent again as the screen held it before its answer was lost: the state it stands in is said, never a save since.
+        $this->sendJson('PUT', $this->path($id), $this->expense(['version' => $this->versionOf($id) - 1, 'categoryId' => null]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a resend with the version the screen held');
+        self::assertSame(['expense_not_draft_changed', []], $this->refusedWholeAs(), 'said as its state, not as a save since');
         foreach (['paid_before_expense' => $today->modify('-11 days'), 'paid_after_today' => $today->modify('+1 day')] as $reason => $impossible) {
             $this->postJson($this->path($id).'/pay', ['paymentMethod' => 'cash', 'paidOn' => $impossible->format('Y-m-d')]);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $impossible->format('Y-m-d'));

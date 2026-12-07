@@ -51,3 +51,15 @@ export class RefusalLine {
       : refusedError(this.translate, first, first.params, this.figures);
   }
 }
+
+/**
+ * The refusal saying a document has moved on from the state its screen stood on: a conflict refused as a whole, such
+ * as a revision or an issue refused once it is issued, sent or recorded, often by this person's own step whose answer
+ * was lost. The page reads the record again and says it (`LiveRecord.movedOn`); a conflict on a field stays under it.
+ */
+export function movedOnRefusal(
+  code: string | UnknownRefusal | null,
+  refusals: readonly FieldRefusal[],
+): FieldRefusal | null {
+  return code === 'conflict' ? (refusals.find((each) => each.field === '') ?? null) : null;
+}
