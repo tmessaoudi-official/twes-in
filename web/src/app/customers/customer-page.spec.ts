@@ -192,6 +192,7 @@ describe('CustomerPage', () => {
     on: (kinds: readonly string[], handler: (changes: readonly LiveChange[]) => void) =>
       heard.push({ kinds, handler }),
     reloadOn: vi.fn(),
+    onReadAgain: vi.fn(),
   };
   /** Another person's save of this customer arrives: the API now holds `saved`. */
   async function savedElsewhere(saved: CustomerRow): Promise<void> {

@@ -21,6 +21,7 @@ const saved = { name: 'Durand', phone: '0612' };
 
 describe('liveRecord', () => {
   let handlers: { kinds: readonly string[]; handler: (changes: readonly LiveChange[]) => void }[];
+  let readAgain: (() => void)[];
   let reloads: number;
   let version: ReturnType<typeof signal<number | null>>;
 
@@ -31,6 +32,7 @@ describe('liveRecord', () => {
     kind: string | readonly string[] = 'customer',
   ) {
     handlers = [];
+    readAgain = [];
     reloads = 0;
     version = signal<number | null>(1);
     TestBed.configureTestingModule({
@@ -41,6 +43,7 @@ describe('liveRecord', () => {
           useValue: {
             on: (kinds: readonly string[], handler: (changes: readonly LiveChange[]) => void) =>
               handlers.push({ kinds, handler }),
+            onReadAgain: (read: () => void) => readAgain.push(read),
           },
         },
       ],
@@ -185,6 +188,39 @@ describe('liveRecord', () => {
     expect(page.form()?.controls['phone'].value).toBe('0613');
     expect(page.sync.changedBy()).toEqual(nadia);
     expect(page.feedback.said).toEqual([]);
+  });
+
+  describe('when the tab reads everything again, a delete having found nothing there', () => {
+    async function readEverythingAgain(): Promise<void> {
+      for (const read of readAgain) read();
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+
+    it('on a quiet form, takes what is saved without a word, as the person did it', async () => {
+      const page = setUp();
+      page.nowSaved({ ...saved, phone: '0698' });
+
+      await readEverythingAgain();
+
+      expect(reloads).toBe(1);
+      expect(page.form()?.controls['phone'].value).toBe('0698');
+      expect(page.sync.changedBy()).toBeNull();
+      expect(page.feedback.said).toEqual([]);
+    });
+
+    it('while typing, reads the record again for what the page shows and leaves the form as typed, with no banner', async () => {
+      const page = setUp();
+      page.form()?.controls['phone'].setValue('0613');
+      page.nowSaved({ ...saved, name: 'Dupont' });
+
+      await readEverythingAgain();
+
+      expect(reloads).toBe(1);
+      expect(page.form()?.controls['phone'].value).toBe('0613');
+      expect(page.form()?.controls['name'].value).toBe('Durand');
+      expect(page.sync.changedBy()).toBeNull();
+      expect(page.feedback.said).toEqual([]);
+    });
   });
 
   describe('with the version a save sends back', () => {

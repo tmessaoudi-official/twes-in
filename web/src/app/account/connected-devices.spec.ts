@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import {
   provideTranslateLoader,
@@ -7,7 +8,13 @@ import {
   TranslateLoader,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
-import { effectToasts, provideQuietFeedback } from '../shared/testing/feedback';
+import {
+  effectToasts,
+  failureToasts,
+  noticeToasts,
+  provideQuietFeedback,
+} from '../shared/testing/feedback';
+import { sayNothingFound } from '../shared/submissions/found-nothing-api';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { provideStillAppearance } from '../shared/testing/appearance';
 import { type ConnectedDevice, ConnectedDevicesApi } from './connected-devices-api';
@@ -95,6 +102,33 @@ describe('ConnectedDevices', () => {
     expect(api.end).toHaveBeenCalledWith('b');
     expect(api.list).toHaveBeenCalledTimes(2);
     expect(effectToasts()).toEqual(['account.devices.ended:corrigeable']);
+  });
+
+  it('says a device already disconnected as such, not as a failure, and reads the list again', async () => {
+    api.end.mockRejectedValue(
+      new HttpErrorResponse({ status: 404, error: { error: 'session_not_found' } }),
+    );
+    const { fixture, query } = await render();
+
+    query<HTMLButtonElement>('device-1-end')!.click();
+    await fixture.whenStable();
+
+    expect(noticeToasts().map((toast) => toast.key)).toEqual(['account.devices.already_ended']);
+    expect(failureToasts()).toEqual([]);
+    expect(api.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('says nothing more of a failure an interceptor already said', async () => {
+    const answer = new HttpErrorResponse({ status: 404, error: { type: '/errors/404' } });
+    sayNothingFound(answer);
+    api.end.mockRejectedValue(answer);
+    const { fixture, query } = await render();
+
+    query<HTMLButtonElement>('device-1-end')!.click();
+    await fixture.whenStable();
+
+    expect(failureToasts()).toEqual([]);
+    expect(noticeToasts()).toEqual([]);
   });
 
   it('ends every other session through the shared step, reads the list again, and offers it only when there is another', async () => {

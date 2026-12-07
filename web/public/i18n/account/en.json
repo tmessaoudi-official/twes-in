@@ -11,6 +11,7 @@
       "ended": "{{device}} is signed out.",
       "others_ended": "Other devices signed out: {{count}}.",
       "failed": "The session could not be ended.",
+      "already_ended": "This device was already disconnected.",
       "unreachable": "The list of devices could not be read.",
       "end_others_title": "Sign out of all the other devices?",
       "end_others_message": "Every session of this account ends but this one: those devices will have to sign in again. If someone else is using this account, change its password too: only that keeps them out.",

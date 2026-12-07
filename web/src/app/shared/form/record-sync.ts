@@ -51,12 +51,7 @@ export class RecordSync {
     parts: PartsOutcome = { updated: [], conflicts: [], typing: false },
   ): 'updated' | 'editing' | 'unchanged' {
     const base = this.base ?? incoming;
-    const typing =
-      parts.typing ||
-      Object.entries(form.controls).some(
-        ([field, control]) =>
-          field in base && String(control.value ?? '') !== String(base[field] ?? ''),
-      );
+    const typing = parts.typing || typedOver(form, base);
     const outcome = mergeSavedVersion(form, base, incoming);
     this.base = incoming;
     const updated = [...outcome.updated, ...parts.updated];
@@ -83,6 +78,11 @@ export class RecordSync {
     this.forget(field);
   }
 
+  /** Whether a field holds something typed here, other than the saved version the form stands on. */
+  typedIn(form: DescriptorFormGroup): boolean {
+    return this.base !== null && typedOver(form, this.base);
+  }
+
   /** Drops what was typed and shows the saved version as it now stands. */
   reloadSaved(form: DescriptorFormGroup): void {
     if (this.base === null) return;
@@ -99,4 +99,11 @@ export class RecordSync {
       conflicts.filter((conflict) => conflict.field !== field),
     );
   }
+}
+
+function typedOver(form: DescriptorFormGroup, base: FormValues): boolean {
+  return Object.entries(form.controls).some(
+    ([field, control]) =>
+      field in base && String(control.value ?? '') !== String(base[field] ?? ''),
+  );
 }

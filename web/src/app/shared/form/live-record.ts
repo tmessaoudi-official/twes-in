@@ -142,6 +142,17 @@ export class LiveRecord<V = number | null> extends RecordSync {
     return outcome;
   }
 
+  /** Whether a field or a part holds something typed here, other than the saved version the form stands on. */
+  override typedIn(form: DescriptorFormGroup): boolean {
+    return (
+      super.typedIn(form) ||
+      this.parts.some((part) => {
+        const base = this.partBases.get(part.field);
+        return base !== undefined && part.shown() !== base;
+      })
+    );
+  }
+
   override takeTheirs(form: DescriptorFormGroup, field: string): void {
     const part = this.parts.find((candidate) => candidate.field === field);
     if (part === undefined) {
@@ -272,8 +283,22 @@ export function liveRecord<V = number | null>(options: LiveRecordOptions<V>): Li
   const destroyRef = inject(DestroyRef);
   live.on(kinds, (changes) => void receive(changes), destroyRef);
   if (options.readsAgainOn !== undefined) {
-    live.reloadOn(options.readsAgainOn, () => sync.savedBeside(), destroyRef);
+    live.reloadOn(options.readsAgainOn, () => sync.savedBeside(), destroyRef, {
+      readsAgainOnItsOwn: true,
+    });
   }
+  // What this tab did is already so, its answer lost (a delete that found nothing there): the page shows the record as
+  // it now stands, and a quiet form takes it without a word, as the person did it; a form being typed in is left as it
+  // is, with no banner, since nobody else changed it, and a later announcement merges it as usual.
+  live.onReadAgain(() => {
+    const form = options.form();
+    const typing = form !== null && sync.typedIn(form);
+    void activity.quietly(options.reload).then(() => {
+      const shown = options.form();
+      const incoming = options.saved();
+      if (!typing && shown !== null && incoming !== null) sync.merge(shown, incoming, null);
+    });
+  }, destroyRef);
 
   return sync;
 }

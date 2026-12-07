@@ -81,6 +81,7 @@ export class LiveChanges {
   // Read when a reload runs, so a screen that only listens needs nothing the activity bar needs.
   private readonly injector = inject(Injector);
   private readonly listeners = new Set<Listener>();
+  private readonly againReaders = new Set<() => void>();
 
   receive(data: unknown): void {
     const change = readLiveChange(data, tabId());
@@ -128,7 +129,12 @@ export class LiveChanges {
    * One read at a time: reads side by side pile up on a slow answer, and an older one landing last shows what was
    * there before. What changes during a read is read once after it, so the screen ends on the latest state.
    */
-  reloadOn(kinds: readonly string[], reload: () => Promise<unknown>, destroyRef: DestroyRef): void {
+  reloadOn(
+    kinds: readonly string[],
+    reload: () => Promise<unknown>,
+    destroyRef: DestroyRef,
+    { readsAgainOnItsOwn = false }: { readonly readsAgainOnItsOwn?: boolean } = {},
+  ): void {
     let reading = false;
     let again = false;
     const read = async (): Promise<void> => {
@@ -151,5 +157,21 @@ export class LiveChanges {
       if (failure) throw failure.error;
     };
     this.on(kinds, () => void read(), destroyRef);
+    if (!readsAgainOnItsOwn) this.onReadAgain(() => void read(), destroyRef);
+  }
+
+  /** Calls `read` each time the tab's screens are all read again (`readAgain`), until the screen that asked is gone. */
+  onReadAgain(read: () => void, destroyRef: DestroyRef): void {
+    this.againReaders.add(read);
+    destroyRef.onDestroy(() => this.againReaders.delete(read));
+  }
+
+  /**
+   * Reads every screen of this tab again, quietly: what one of its writes meant to change is already so while its
+   * answer never said it (a delete that found nothing there, made by its own earlier sending or by someone else), so
+   * nothing names the kind that changed. Every `reloadOn` reads as on a change; an editor reads in its own way.
+   */
+  readAgain(): void {
+    for (const read of [...this.againReaders]) read();
   }
 }

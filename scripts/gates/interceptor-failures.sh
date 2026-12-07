@@ -19,7 +19,7 @@ while (($#)); do
   esac
 done
 declare -A listed=(
-  [web/src/app/shared/submissions/submission-interceptor.ts]="a write still being made, or made with its answer lost, is a status, not a refusal: said as a notice (docs/SPEC.md § 7, 2026-10-21 21:19)"
+  [web/src/app/shared/submissions/submission-interceptor.ts]="a write still being made, or made with its answer lost, is a status, not a refusal: said as a notice (docs/SPEC.md § 7, 2026-10-21 21:19); so is a DELETE that found nothing there, said once as no longer there"
 )
 mapfile -t files < <(cd "$root" && git ls-files -- 'web/src/app/*-interceptor.ts')
 status=0

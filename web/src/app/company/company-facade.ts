@@ -7,7 +7,8 @@ import { Feedback } from '../shared/feedback/feedback';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { CompanyApi, CompanyRefused } from './company-api';
 import type { CompanyError, CompanyOption } from './company-types';
-import { sessionLeft } from '../shared/errors/said-already';
+import { answersUnder, saidAlready, sessionLeft } from '../shared/errors/said-already';
+import { nothingFoundSaid } from '../shared/submissions/found-nothing-api';
 import { sessionSignal } from '../shared/session/session-data';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 
@@ -157,7 +158,12 @@ export class CompanyFacade {
       return true;
     } catch (error) {
       if (sessionLeft(error)) return false;
-      this.feedback.failure('company.switch_failed');
+      // Left already by its own first sending, whose answer was lost: said as such where it was answered.
+      if (answersUnder(error).some(nothingFoundSaid)) {
+        await this.auth.load();
+        return true;
+      }
+      if (!saidAlready(error)) this.feedback.failure('company.switch_failed');
       return false;
     } finally {
       this.switchingSignal.set(false);

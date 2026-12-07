@@ -83,6 +83,9 @@ import frEffects from '../../public/i18n/effects/fr.json';
 import arSpentBudget from '../../public/i18n/spent-budget/ar.json';
 import enSpentBudget from '../../public/i18n/spent-budget/en.json';
 import frSpentBudget from '../../public/i18n/spent-budget/fr.json';
+import arDeleteGone from '../../public/i18n/delete-gone/ar.json';
+import enDeleteGone from '../../public/i18n/delete-gone/en.json';
+import frDeleteGone from '../../public/i18n/delete-gone/fr.json';
 import arStorageFull from '../../public/i18n/storage-full/ar.json';
 import enStorageFull from '../../public/i18n/storage-full/en.json';
 import frStorageFull from '../../public/i18n/storage-full/fr.json';
@@ -181,6 +184,7 @@ const parts: Record<string, Record<string, unknown>> = {
   'passkeys-moved': { fr: frPasskeysMoved, en: enPasskeysMoved, ar: arPasskeysMoved },
   'spent-budget': { fr: frSpentBudget, en: enSpentBudget, ar: arSpentBudget },
   'storage-full': { fr: frStorageFull, en: enStorageFull, ar: arStorageFull },
+  'delete-gone': { fr: frDeleteGone, en: enDeleteGone, ar: arDeleteGone },
   effects: { fr: frEffects, en: enEffects, ar: arEffects },
   'not-allowed': { fr: frNotAllowed, en: enNotAllowed, ar: arNotAllowed },
   schedule: { fr: frSchedule, en: enSchedule, ar: arSchedule },

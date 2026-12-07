@@ -5,7 +5,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { noticeToasts, provideQuietFeedback } from '../testing/feedback';
 import { WEB_PARAMETERS_UNTIL_TOLD, WebParameters } from '../build/web-parameters';
-import { submissionInterceptor } from './submission-interceptor';
+import { saidAlready } from '../errors/said-already';
+import { TextsParts } from '../i18n/texts-part';
+import { LiveChanges } from '../realtime/live-changes';
+import { DELETE_GONE_TEXTS, submissionInterceptor } from './submission-interceptor';
 import {
   SUBMISSION_IN_PROGRESS,
   SUBMISSION_KEY_HEADER,
@@ -19,12 +22,19 @@ const PAYMENTS = '/api/companies/a/invoices/i1/payments';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 describe('submissionInterceptor', () => {
+  let opened: string[];
+
   beforeEach(() => {
+    opened = [];
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([submissionInterceptor])),
         provideHttpClientTesting(),
         provideQuietFeedback(),
+        {
+          provide: TextsParts,
+          useValue: { open: (name: string) => (opened.push(name), Promise.resolve()) },
+        },
       ],
     });
   });
@@ -116,6 +126,65 @@ describe('submissionInterceptor', () => {
       expect(noticeToasts().map((toast) => toast.key)).toEqual(['feedback.submission_unanswered']);
     },
   );
+
+  describe('a delete that finds nothing there', () => {
+    const PAYMENT = '/api/companies/a/invoices/i1/payments/p1';
+    // What API Platform answers a delete of a record that is not there: a problem naming no code of its own.
+    const NOT_THERE = {
+      title: 'An error occurred',
+      detail: 'No such payment.',
+      status: 404,
+      type: '/errors/404',
+    };
+
+    function deleted(body: object, method = 'DELETE'): unknown {
+      let failure: unknown = null;
+      TestBed.inject(HttpClient)
+        .request(method, PAYMENT, { body: method === 'DELETE' ? null : {} })
+        .subscribe({ error: (error: unknown) => (failure = error) });
+      TestBed.inject(HttpTestingController)
+        .expectOne(PAYMENT)
+        .flush(body, { status: 404, statusText: 'Not Found' });
+      return failure;
+    }
+
+    it('says once that it is no longer there, keeps the screen from saying more and reads the tab again', async () => {
+      const readAgain = vi.spyOn(TestBed.inject(LiveChanges), 'readAgain');
+
+      const failure = deleted(NOT_THERE);
+      // Marked and read again at once, so the screen's own catch already reads it said; the words follow their texts.
+      expect(saidAlready(failure)).toBe(true);
+      expect(readAgain).toHaveBeenCalledOnce();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(opened).toEqual([DELETE_GONE_TEXTS]);
+      expect(noticeToasts().map((toast) => toast.key)).toEqual(['delete_gone.said']);
+    });
+
+    it('leaves a 404 naming its own code to the reader, which has words for it', async () => {
+      const readAgain = vi.spyOn(TestBed.inject(LiveChanges), 'readAgain');
+
+      const failure = deleted({ error: 'session_not_found' });
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(opened).toEqual([]);
+
+      expect(noticeToasts()).toEqual([]);
+      expect(saidAlready(failure)).toBe(false);
+      expect(readAgain).not.toHaveBeenCalled();
+    });
+
+    it.each(['PUT', 'POST'])('leaves a %s answered 404 to its reader', async (method) => {
+      const failure = deleted(NOT_THERE, method);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(noticeToasts()).toEqual([]);
+      expect(saidAlready(failure)).toBe(false);
+    });
+  });
 
   it('says nothing about a read, nor about a file outside the API', () => {
     const http = TestBed.inject(HttpClient);

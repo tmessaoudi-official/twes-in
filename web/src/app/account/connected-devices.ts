@@ -10,9 +10,10 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
+import { saidAlready } from '../shared/errors/said-already';
 import { Feedback } from '../shared/feedback/feedback';
 import { FormatFacade } from '../shared/i18n/format-facade';
-import { type ConnectedDevice, ConnectedDevicesApi } from './connected-devices-api';
+import { alreadyEnded, type ConnectedDevice, ConnectedDevicesApi } from './connected-devices-api';
 import { deviceLabel } from './device-label';
 import { EndOtherSessions } from './end-other-sessions';
 
@@ -75,8 +76,10 @@ export class ConnectedDevices implements OnInit {
     this.busy.set(true);
     try {
       await act();
-    } catch {
-      this.feedback.failure('account.devices.failed');
+    } catch (error) {
+      // Its own first sending ended it, its answer lost, or another tab did: what was asked is already so.
+      if (alreadyEnded(error)) this.feedback.notice('account.devices.already_ended');
+      else if (!saidAlready(error)) this.feedback.failure('account.devices.failed');
     } finally {
       this.busy.set(false);
     }

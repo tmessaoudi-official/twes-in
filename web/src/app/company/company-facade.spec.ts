@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
@@ -11,6 +12,7 @@ import { CompanyFacade } from './company-facade';
 import type { CompanyOption } from './company-types';
 import { refusedFor } from '../shared/errors/said-already';
 import { SessionLeft } from '../shared/session/session-left';
+import { sayNothingFound } from '../shared/submissions/found-nothing-api';
 
 const acme: CompanyOption = {
   id: 'c1',
@@ -106,6 +108,16 @@ describe('CompanyFacade', () => {
     expect(await facade.leave()).toBe(false);
     expect(failureToasts()).toEqual(['company.switch_failed']);
     expect(facade.switching()).toBe(false);
+  });
+
+  it('takes a leave its own first sending already made, its answer lost, as left, and says nothing more', async () => {
+    const answer = new HttpErrorResponse({ status: 404, error: { type: '/errors/404' } });
+    sayNothingFound(answer);
+    api.leave.mockRejectedValue(refusedFor(answer, new CompanyRefused('not_found')));
+
+    expect(await facade.leave()).toBe(true);
+    expect(auth.load).toHaveBeenCalled();
+    expect(failureToasts()).toEqual([]);
   });
 
   it('offers no switcher when there is only one company', async () => {

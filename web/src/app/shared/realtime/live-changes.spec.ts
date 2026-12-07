@@ -238,4 +238,51 @@ describe('LiveChanges', () => {
 
     expect(reload).toHaveBeenCalledTimes(2);
   });
+
+  it('reads every screen of the tab again, quietly, when what a write meant to change is already so', async () => {
+    const vendors = vi.fn().mockResolvedValue(undefined);
+    const stock = vi.fn().mockResolvedValue(undefined);
+    const heard = vi.fn();
+    let destroyVendors!: () => void;
+    const injector = TestBed.inject(Injector);
+    const kept = { onDestroy: () => () => undefined } as unknown as DestroyRef;
+    const ending = {
+      onDestroy: (callback: () => void) => {
+        destroyVendors = callback;
+        return () => undefined;
+      },
+    } as unknown as DestroyRef;
+    runInInjectionContext(injector, () => live.reloadOn(['vendor'], vendors, ending));
+    runInInjectionContext(injector, () => live.reloadOn(['stock'], stock, kept));
+    listen(['vendor'], heard);
+
+    live.readAgain();
+    await vi.advanceTimersByTimeAsync(LIVE_BATCH_MS);
+
+    expect([vendors.mock.calls.length, stock.mock.calls.length]).toEqual([1, 1]);
+    expect(quietly).toHaveBeenCalledTimes(2);
+    expect(heard).not.toHaveBeenCalled();
+
+    destroyVendors();
+    live.readAgain();
+    await vi.advanceTimersByTimeAsync(LIVE_BATCH_MS);
+    expect([vendors.mock.calls.length, stock.mock.calls.length]).toEqual([1, 2]);
+  });
+
+  it('leaves out a reader that reads again in its own way, as an open editor does', async () => {
+    const reload = vi.fn().mockResolvedValue(undefined);
+    const own = vi.fn();
+    const injector = TestBed.inject(Injector);
+    const kept = { onDestroy: () => () => undefined } as unknown as DestroyRef;
+    runInInjectionContext(injector, () =>
+      live.reloadOn(['vendor'], reload, kept, { readsAgainOnItsOwn: true }),
+    );
+    runInInjectionContext(injector, () => live.onReadAgain(own, kept));
+
+    live.readAgain();
+    await vi.advanceTimersByTimeAsync(LIVE_BATCH_MS);
+
+    expect(reload).not.toHaveBeenCalled();
+    expect(own).toHaveBeenCalledOnce();
+  });
 });

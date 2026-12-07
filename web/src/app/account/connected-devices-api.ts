@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
@@ -34,4 +34,16 @@ export class ConnectedDevicesApi {
   async endOthers(): Promise<number> {
     return (await firstValueFrom(this.http.delete<{ ended: number }>('/api/auth/sessions'))).ended;
   }
+}
+
+/** The API's answer for a session already ended: there is nothing left to disconnect. */
+export function alreadyEnded(error: unknown): boolean {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 404) return false;
+  const body: unknown = error.error;
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    'error' in body &&
+    body.error === 'session_not_found'
+  );
 }

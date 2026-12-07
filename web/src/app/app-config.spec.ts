@@ -8,6 +8,11 @@ import { TranslateService } from '@ngx-translate/core';
 import type { Me } from './api/types.gen';
 import { appConfig } from './app.config';
 import { AuthFacade } from './auth/auth-facade';
+import { InvoicesApi, InvoicesRefused } from './invoices/invoices-api';
+import { saidAlready } from './shared/errors/said-already';
+import { Feedback } from './shared/feedback/feedback';
+import { TextsParts } from './shared/i18n/texts-part';
+import { RecordedFeedback } from './shared/testing/feedback';
 import { SessionData } from './shared/session/session-data';
 import { SessionLeft } from './shared/session/session-left';
 
@@ -92,6 +97,42 @@ describe('the application configuration', () => {
     http.expectOne('/api/companies/y/first-steps').flush({ steps: 'y' });
     expect(readsOnChange).toEqual(['x', 'y']);
     expect(onChange).toEqual({ body: { steps: 'y' } });
+  });
+
+  it('says a delete that found nothing there once, through the whole chain, and the reader’s refusal as said', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        ...appConfig.providers,
+        provideHttpClientTesting(),
+        { provide: Feedback, useClass: RecordedFeedback },
+        // Its words come from a texts part; what this case reads is who says what, not how the words are fetched.
+        { provide: TextsParts, useValue: { open: () => Promise.resolve() } },
+      ],
+    });
+    const address = '/api/companies/a/invoices/i1/payments/p1';
+    let refusal: unknown = null;
+    const deleted = TestBed.inject(InvoicesApi)
+      .deletePayment('a', 'i1', 'p1')
+      .catch((error: unknown) => (refusal = error));
+
+    // What the API answers a payment already deleted: a problem naming no code of its own.
+    TestBed.inject(HttpTestingController)
+      .expectOne(address)
+      .flush(
+        { title: 'An error occurred', status: 404, type: '/errors/404' },
+        { status: 404, statusText: 'Not Found' },
+      );
+    await deleted;
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(refusal).toBeInstanceOf(InvoicesRefused);
+    expect(saidAlready(refusal)).toBe(true);
+    const said = (TestBed.inject(Feedback) as RecordedFeedback).said.map(({ kind, key }) => ({
+      kind,
+      key,
+    }));
+    expect(said).toEqual([{ kind: 'notice', key: 'delete_gone.said' }]);
   });
 });
 

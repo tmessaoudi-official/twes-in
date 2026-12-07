@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import type { ActionConfirm } from '../shared/actions/screen-action';
+import { saidAlready } from '../shared/errors/said-already';
 import { Feedback } from '../shared/feedback/feedback';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { ConfirmDialog } from '../shared/ui/confirm-dialog';
@@ -49,8 +50,8 @@ export class EndOtherSessions {
     let ended: number;
     try {
       ended = await this.api.endOthers();
-    } catch {
-      this.feedback.failure('account.devices.failed');
+    } catch (error) {
+      if (!saidAlready(error)) this.feedback.failure('account.devices.failed');
       return null;
     }
     this.feedback.effect('account.devices.others_ended', { count: ended }, ASK.kind, {
