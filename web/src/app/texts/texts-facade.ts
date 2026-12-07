@@ -2,6 +2,7 @@
 
 import { computed, inject, Injectable } from '@angular/core';
 import { saidAlready } from '../shared/errors/said-already';
+import { keptAs } from '../shared/form/form-merge';
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import { sessionSignal } from '../shared/session/session-data';
 import { StepUp } from '../shared/step-up/step-up';
@@ -61,7 +62,47 @@ export class TextsFacade {
     value: string,
     version: number,
   ): Promise<TextOutcome<SavedText>> {
-    return this.outcome(level, () => this.api.write(level, language, text, value, version));
+    return this.outcome(level, () => this.api.write(level, language, text, value, version)).then(
+      async (outcome) =>
+        !outcome.kept && outcome.refusal === 'changed'
+          ? await this.heldAsSent(level, language, text, value, outcome)
+          : outcome,
+    );
+  }
+
+  /**
+   * Sent again after its answer was lost, a wording met the version its own first send moved on: the level holding the
+   * words sent, it is this write, kept at the version held now; otherwise another person's wording, refused as before.
+   */
+  private async heldAsSent(
+    level: TextLevel,
+    language: string,
+    text: Pick<TextRow, 'domain' | 'key'>,
+    value: string,
+    refused: TextOutcome<SavedText>,
+  ): Promise<TextOutcome<SavedText>> {
+    let rows: readonly TextRow[];
+    try {
+      // The catalogue's words match a text's key; the page's largest size finds it among the others sharing them.
+      rows = (
+        await this.api.page(level, language, {
+          words: text.key,
+          place: null,
+          changed: false,
+          forms: false,
+          page: 1,
+          itemsPerPage: 200,
+        })
+      ).rows;
+    } catch {
+      return refused;
+    }
+    const row = rows.find((one) => one.domain === text.domain && one.key === text.key);
+    const own =
+      row === undefined ? null : level.kind === 'installation' ? row.installation : row.company;
+    return row !== undefined && own !== null && keptAs(value, own)
+      ? { kept: true, answer: { value: own, version: row.version } }
+      : refused;
   }
 
   reset(

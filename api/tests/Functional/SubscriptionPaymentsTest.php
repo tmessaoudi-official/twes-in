@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Licensing\Application\ManagePayments;
+use App\Licensing\Application\PaymentMails;
 use App\Licensing\Domain\Exception\InvalidPayment;
 use App\Licensing\Domain\Model\PaymentDeclaration;
 use App\Licensing\Domain\Model\Subscription;
@@ -21,6 +22,7 @@ use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Role;
+use App\Tests\Support\MailServerDown;
 use App\Tests\Support\ShippedLanguages;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\Email as MimeEmail;
@@ -62,8 +64,8 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         self::assertSame('declared', $this->json()['status']);
 
-        // The operator was told, at the address they signed up with. Asserted here: the mailer collector answers for
-        // the request that just ran, and the reads below would leave it empty.
+        // The operator was told, at the address they signed up with, by the worker the declaration queued the mail for.
+        $this->deliverQueued();
         $message = self::getMailerMessage();
         self::assertInstanceOf(MimeEmail::class, $message);
         self::assertSame('op@twes.local', $message->getTo()[0]->getAddress());
@@ -233,6 +235,7 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertSame('rejected', $this->json()['status']);
 
+        $this->deliverQueued();
         $message = self::mailsSince($mark)[0] ?? null;
         self::assertInstanceOf(MimeEmail::class, $message);
         self::assertSame('owner@twes.local', $message->getTo()[0]->getAddress());
@@ -287,6 +290,153 @@ final class SubscriptionPaymentsTest extends ApiTestCase
     }
 
     /** A payment's notices carry its currency's decimals, so the bell writes its amount as the screen writes amounts. */
+    /**
+     * A declaration and its decision are stored before their mails are sent: a mail server out of reach then must not
+     * turn either answer into a failure after the change was made. Each mail waits for the worker, which tries again.
+     */
+    public function testAMailServerOutOfReachDelaysThePaymentsMailsNotThePayment(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->createUser('owner@twes.local', 'password-1234', $company);
+        $this->subscribe($company, ['paidThrough' => $this->day(-30), 'graceDays' => 0, 'unpaidMode' => 'read_only']);
+        $this->login('owner@twes.local', 'password-1234');
+        $server = $this->mailServerDown();
+
+        $this->postJson($this->paymentsOf($company), $this->payment());
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, 'the payment is declared and said so, whatever the mail server does');
+        $declarationId = $this->stringAt($this->json(), 'id');
+        self::assertSame(0, $server->refused, 'the declaration sends no mail itself');
+        self::assertSame(['op@twes.local'], $this->sentOnceTheServerAnswers($server), 'the operator\'s mail kept for the next try, and sent once');
+
+        $server->down = true;
+        $refusedBefore = $server->refused;
+        $this->signInOperator();
+        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/reject', ['note' => 'rien reçu']);
+
+        self::assertResponseIsSuccessful('the decision is made and said so, whatever the mail server does');
+        self::assertSame($refusedBefore, $server->refused, 'the decision sends no mail itself');
+        self::assertSame(['owner@twes.local'], $this->sentOnceTheServerAnswers($server), 'the owner\'s mail kept for the next try, and sent once');
+    }
+
+    public function testAPaymentsMailsAreQueuedWithTheDeclarationAndTheDecisionThemselves(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->createUser('owner@twes.local', 'password-1234', $company);
+        $this->subscribe($company, ['paidThrough' => $this->day(-30), 'graceDays' => 0, 'unpaidMode' => 'read_only']);
+        $this->login('owner@twes.local', 'password-1234');
+        $this->replacePort(PaymentMails::class, self::unwritableQueue());
+
+        $this->postJson($this->paymentsOf($company), $this->payment());
+
+        self::assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
+        self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM payment_declaration WHERE company_id = ?', [$company->getId()->toRfc4122()]), 'a mail that cannot be queued takes the declaration back with it');
+
+        $this->client->enableReboot();
+        $this->postJson($this->paymentsOf($company), $this->payment());
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $declarationId = $this->stringAt($this->json(), 'id');
+        $this->signInOperator();
+        $this->replacePort(PaymentMails::class, self::unwritableQueue());
+
+        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/reject', ['note' => 'rien reçu']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
+        self::assertSame('declared', $this->em()->getConnection()->fetchOne('SELECT status FROM payment_declaration WHERE id = ?', [$declarationId]), 'nor the decision');
+    }
+
+    public function testAPaymentsNotificationsAreToldWithinTheDeclarationAndTheDecisionThemselves(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->createUser('owner@twes.local', 'password-1234', $company);
+        $this->subscribe($company, ['paidThrough' => $this->day(-30), 'graceDays' => 0, 'unpaidMode' => 'read_only']);
+        $this->login('owner@twes.local', 'password-1234');
+        $this->inboxDown();
+
+        $this->postJson($this->paymentsOf($company), $this->payment());
+
+        // Refused whole, never « made, answer lost ».
+        self::assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
+        self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM payment_declaration WHERE company_id = ?', [$company->getId()->toRfc4122()]), 'a notification that cannot be written takes the declaration back with it');
+
+        $this->client->enableReboot();
+        $this->postJson($this->paymentsOf($company), $this->payment());
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $declarationId = $this->stringAt($this->json(), 'id');
+        $this->signInOperator();
+        $this->inboxDown();
+
+        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/reject', ['note' => 'rien reçu']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
+        self::assertSame('declared', $this->em()->getConnection()->fetchOne('SELECT status FROM payment_declaration WHERE id = ?', [$declarationId]), 'nor the decision');
+    }
+
+    private static function unwritableQueue(): PaymentMails
+    {
+        return new class implements PaymentMails {
+            public function declared(Uuid $declarationId, Uuid $operatorId): void
+            {
+                throw new \RuntimeException('The queue cannot be written.');
+            }
+
+            public function decided(Uuid $declarationId, Uuid $ownerId, ?\DateTimeImmutable $paidThrough): void
+            {
+                throw new \RuntimeException('The queue cannot be written.');
+            }
+        };
+    }
+
+    public function testADeclarationDecidedBeforeItsMailLeftIsNotMailedToTheOperator(): void
+    {
+        $company = $this->createCompany('Acme');
+        $owner = $this->createUser('owner@twes.local', 'password-1234', $company);
+        $this->subscribe($company, ['paidThrough' => $this->day(-30), 'graceDays' => 0, 'unpaidMode' => 'read_only']);
+        $operator = $this->createUser('other-op@twes.local', 'password-1234', operator: true);
+        // Both through the use case in one kernel: the test's in-memory queue is emptied between requests, where the
+        // worker's database keeps it, and here the declaration's mail must still wait when the decision is made.
+        $payments = static::getContainer()->get(ManagePayments::class);
+        $company = $this->em()->find(Company::class, $company->getId());
+        self::assertNotNull($company, 're-read after the requests, as the kernel was rebooted');
+        $declaration = $payments->declare($company, new DeclaredPayment('600.000', 'TND', PaymentMethod::Cash, self::dayAsDate($company, '-1 day')), $owner->getId());
+        $payments->decide($declaration->getId(), false, $operator->getId(), 'rien reçu');
+        $mark = self::mailMark();
+
+        $this->deliverQueued();
+
+        $to = $this->addressesSince($mark);
+        self::assertSame([], array_values(array_intersect($to, ['op@twes.local', 'other-op@twes.local'])), 'a payment already decided is no longer said to wait');
+        self::assertContains('owner@twes.local', $to, 'the decision is still said to the owner');
+    }
+
+    /** @return list<string> who the worker mailed once the server answered again, having failed while it did not */
+    private function sentOnceTheServerAnswers(MailServerDown $server): array
+    {
+        try {
+            $this->deliverQueued();
+            self::fail('the worker could not send it while the server was out of reach');
+        } catch (\Throwable $failure) {
+            self::assertStringContainsString('smtp:25', $failure->getMessage());
+        }
+        $server->down = false;
+        $mark = self::mailMark();
+        $this->deliverQueued();
+
+        return $this->addressesSince($mark);
+    }
+
+    /** @return list<string> */
+    private function addressesSince(int $mark): array
+    {
+        $to = array_map(
+            static fn (MimeEmail $mail): string => $mail->getTo()[0]->getAddress(),
+            array_values(array_filter(self::mailsSince($mark), static fn ($mail): bool => $mail instanceof MimeEmail)),
+        );
+        sort($to);
+
+        return $to;
+    }
+
     public function testAPaymentsNoticesCarryTheDecimalsOfItsCurrency(): void
     {
         $company = $this->createCompany('Acme');
@@ -299,6 +449,7 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $declarationId = $this->stringAt($this->json(), 'id');
         // French groups thousands with a no-break space and writes a decimal comma; English, a comma and a decimal point.
+        $this->deliverQueued();
         $declared = self::getMailerMessage();
         self::assertInstanceOf(MimeEmail::class, $declared);
         self::assertSame("Acme a déclaré un règlement de 1\u{a0}234,50 EUR", $declared->getSubject());
@@ -307,6 +458,7 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         $mark = self::mailMark();
         $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/reject', ['note' => 'rien reçu']);
         self::assertResponseIsSuccessful();
+        $this->deliverQueued();
         $rejected = self::mailsSince($mark)[0] ?? null;
         self::assertInstanceOf(MimeEmail::class, $rejected);
         self::assertStringContainsString('Payment of 1,234.50 EUR not confirmed', (string) $rejected->getHtmlBody());
@@ -340,6 +492,7 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         $mark = self::mailMark();
         $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/confirm', []);
         self::assertResponseIsSuccessful();
+        $this->deliverQueued();
         $confirmed = self::mailsSince($mark)[0] ?? null;
         self::assertInstanceOf(MimeEmail::class, $confirmed);
         self::assertSame('owner@twes.local', $confirmed->getTo()[0]->getAddress());
@@ -513,9 +666,10 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($company, userId: $id), $key, SettingLevel::User, $value, $id);
     }
 
-    /** The body of the last mail sent to that address. */
+    /** The body of the last mail sent to that address, once the worker sent what was queued. */
     private function mailTo(string $address): string
     {
+        $this->deliverQueued();
         $found = null;
         foreach (self::getMailerMessages() as $mail) {
             if ($mail instanceof MimeEmail && $address === $mail->getTo()[0]->getAddress()) {

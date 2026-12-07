@@ -6,6 +6,7 @@ import { ProductsApi, ProductsRefused } from './products-api';
 import { ProductsFacade } from './products-facade';
 import type { ProductReorderPointRow, ProductsError } from './products-types';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { keptAs } from '../shared/form/form-merge';
 
 /** What became of a write: `changed` is a product saved since, which the product page reads again and says. */
 export type ReorderPointWrite = 'saved' | 'refused' | 'changed';
@@ -59,7 +60,14 @@ export class ProductReorderPoints {
     if (done) return 'saved';
     if (this.state.error() !== 'record_changed') return 'refused';
     this.state.clearError();
-    await this.load(companyId, productId);
+    const read = await this.run(
+      async () => this.rowsSignal.set(await this.api.reorderPoints(companyId, productId)),
+      true,
+    );
+    // Sent again after its answer was lost, the point met the version its own first send moved on: the establishment
+    // holding the quantity sent, it is this write, which the product page takes as saved beside its form.
+    const held = this.rowsSignal().find((row) => row.establishmentId === establishmentId);
+    if (read && held !== undefined && keptAs(quantity, held.quantity)) return 'saved';
     return 'changed';
   }
 

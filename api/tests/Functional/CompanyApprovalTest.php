@@ -11,9 +11,12 @@ namespace App\Tests\Functional;
 
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
+use App\Tenancy\Application\Approval\CompanyDecision;
+use App\Tenancy\Application\Approval\CompanyDecisionMails;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\Email as MimeEmail;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * A company that signed up waits for an operator (docs/SPEC.md § 7, 2026-09-15): operators see the ones waiting,
@@ -77,11 +80,13 @@ final class CompanyApprovalTest extends ApiTestCase
         $this->signedInAsOperator();
         $this->postJson($this->pathOf($company, 'approve'), []);
         self::assertResponseIsSuccessful();
+        $this->deliverQueued();
         $mark = self::mailMark();
 
         $this->postJson($this->pathOf($company, 'approve'), []);
 
         self::assertResponseIsSuccessful();
+        $this->deliverQueued();
         self::assertSame([], self::mailsSince($mark));
         self::assertSame(['company.approved'], $this->auditActionsFor($company));
     }
@@ -121,6 +126,36 @@ final class CompanyApprovalTest extends ApiTestCase
         self::assertSame('Matricule introuvable au registre', $signedIn['suspensionReason']);
     }
 
+    /**
+     * A decision is stored before its mail is sent: a mail server out of reach then must not turn the answer into a
+     * failure after the change was made. The mail waits for the worker, which tries again until the server is back.
+     */
+    public function testAMailServerOutOfReachDelaysTheDecisionsMailNotTheDecision(): void
+    {
+        $company = $this->pendingCompany('Nouvelle Société', 'nadia@example.test');
+        $this->signedInAsOperator();
+        $server = $this->mailServerDown();
+
+        $this->postJson($this->pathOf($company, 'approve'), []);
+
+        self::assertResponseIsSuccessful('the company is approved and said so, whatever the mail server does');
+        self::assertSame(0, $server->refused, 'the request sends no mail itself');
+        try {
+            $this->deliverQueued();
+            self::fail('the worker could not send it while the server was out of reach');
+        } catch (\Throwable $failure) {
+            self::assertStringContainsString('smtp:25', $failure->getMessage());
+        }
+        $server->down = false;
+        $mark = self::mailMark();
+
+        $this->deliverQueued();
+
+        $mails = array_values(array_filter(self::mailsSince($mark), static fn ($mail): bool => $mail instanceof MimeEmail));
+        self::assertCount(1, $mails, 'kept for the next try, and sent once');
+        self::assertSame('nadia@example.test', $mails[0]->getTo()[0]->getAddress());
+    }
+
     /** A reply to the closing mail reaches the support address the platform names, never the sender nobody reads. */
     public function testAReplyToTheClosingMailReachesTheSupportAddress(): void
     {
@@ -132,6 +167,7 @@ final class CompanyApprovalTest extends ApiTestCase
         $this->postJson($this->pathOf($company, 'reject'), []);
 
         self::assertResponseIsSuccessful();
+        $this->deliverQueued();
         $message = self::getMailerMessage();
         self::assertInstanceOf(MimeEmail::class, $message);
         self::assertSame(['aide@twes.test'], array_map(static fn ($address) => $address->getAddress(), $message->getReplyTo()));
@@ -146,6 +182,7 @@ final class CompanyApprovalTest extends ApiTestCase
         $this->postJson($this->pathOf($company, 'reject'), []);
 
         self::assertResponseIsSuccessful();
+        $this->deliverQueued();
         $message = self::getMailerMessage();
         self::assertInstanceOf(MimeEmail::class, $message);
         self::assertSame([], $message->getReplyTo());
@@ -202,6 +239,7 @@ final class CompanyApprovalTest extends ApiTestCase
         $this->signedInAsOperator();
         $this->postJson($this->pathOf($company, 'reject'), ['reason' => 'Impayé de mars']);
         self::assertResponseIsSuccessful();
+        $this->deliverQueued();
         $mark = self::mailMark();
 
         $this->postJson($this->pathOf($company, 'reject'), ['reason' => 'Impayé de mars et avril']);
@@ -209,6 +247,7 @@ final class CompanyApprovalTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertSame('Impayé de mars', $this->em()->getConnection()->fetchOne('SELECT suspension_reason FROM company WHERE id = ?', [$company->getId()->toRfc4122()]));
         self::assertSame(['company.suspended'], $this->auditActionsFor($company));
+        $this->deliverQueued();
         self::assertSame([], self::mailsSince($mark));
     }
 
@@ -242,7 +281,45 @@ final class CompanyApprovalTest extends ApiTestCase
         self::assertResponseStatusCodeSame(409);
         self::assertSame([['propertyPath' => '', 'reason' => 'suspension_reason_unchanged', 'params' => []]], $this->refusals());
         self::assertCount(2, $this->auditActionsFor($company));
+        $this->deliverQueued();
         self::assertSame([], self::mailsSince($mark));
+    }
+
+    public function testTheDecisionsMailIsQueuedWithTheDecisionItself(): void
+    {
+        $company = $this->pendingCompany('Nouvelle Société', 'nadia@example.test');
+        $this->signedInAsOperator();
+        $this->replacePort(CompanyDecisionMails::class, new class implements CompanyDecisionMails {
+            public function queue(Uuid $companyId, Uuid $ownerId, CompanyDecision $decision, ?string $reason): void
+            {
+                throw new \RuntimeException('The queue cannot be written.');
+            }
+        });
+
+        $this->postJson($this->pathOf($company, 'approve'), []);
+
+        self::assertResponseStatusCodeSame(500);
+        self::assertSame('pending', $this->em()->getConnection()->fetchOne('SELECT status FROM company WHERE id = ?', [$company->getId()->toRfc4122()]), 'a mail that cannot be queued takes the decision back with it');
+    }
+
+    public function testWithTheSwitchOnARefusalsReasonSaidAnewIsStillARefusal(): void
+    {
+        $company = $this->pendingCompany('Nouvelle Société', 'nadia@example.test');
+        $this->em()->persist(new Setting(SettingAddress::platform(), 'approval.resuspend_updates_reason', true, self::heldNow()));
+        $this->em()->flush();
+        $this->signedInAsOperator();
+        $this->postJson($this->pathOf($company, 'reject'), ['reason' => 'Matricule introuvable']);
+        self::assertResponseIsSuccessful();
+        $this->deliverQueued();
+
+        $this->postJson($this->pathOf($company, 'reject'), ['reason' => 'Matricule introuvable au registre']);
+
+        self::assertResponseIsSuccessful();
+        // Never opened, so never suspended: its owner is told again that it was not accepted, with the new reason.
+        $mail = $this->lastMailTo('nadia@example.test');
+        self::assertStringContainsString('n’a pas été acceptée', $mail);
+        self::assertStringNotContainsString('est suspendu', $mail);
+        self::assertStringContainsString('Matricule introuvable au registre', $mail);
     }
 
     public function testRestoringASuspendedCompanySaysAccessIsBackNeverThatItWasApproved(): void
@@ -356,8 +433,10 @@ final class CompanyApprovalTest extends ApiTestCase
         );
     }
 
+    /** The last mail, once the worker sent what the decision queued. */
     private function lastMailTo(string $address): string
     {
+        $this->deliverQueued();
         $message = self::newestMail();
         self::assertInstanceOf(MimeEmail::class, $message);
         self::assertSame($address, $message->getTo()[0]->getAddress());

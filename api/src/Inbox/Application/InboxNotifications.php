@@ -14,7 +14,6 @@ use App\Inbox\Domain\Model\InboxItem;
 use App\Inbox\Domain\Repository\InboxRepository;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
-use App\Shared\Application\RealtimePublisher;
 use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Repository\CompanyRepository;
 use App\Tenancy\Domain\Repository\MembershipRepository;
@@ -24,8 +23,9 @@ use Symfony\Component\Uid\Uuid;
 /**
  * The notification centre behind the `Notifications` port (docs/SPEC.md § 7, 2026-09-13). A `user:` channel keeps
  * one row for that user; a `company:` channel keeps one row for each member of that company at this moment. The
- * rows are written first and the push follows, so a page that was closed, or a push that never arrived, still
- * finds the notification in the centre. A `user:` notification about one of the user's companies keeps that company,
+ * rows are written first and the bell rings once the unit writing them commits (`NotificationSignals`), so a page that
+ * was closed, or a ring that never arrived, still finds the notification in the centre, and a screen hearing it reads
+ * rows that are there. A `user:` notification about one of the user's companies keeps that company,
  * which is where its kind is counted and chosen; a type no context declared is refused before anything is written.
  * Each row's reader is then queued its mail, unless the kind is mailed on its own by its context. A person whose
  * account was deleted after the notification was raised is told nothing; any other unknown recipient is a contradiction.
@@ -39,7 +39,7 @@ final readonly class InboxNotifications implements Notifications
         private CompanyRepository $companies,
         private MembershipRepository $memberships,
         private InboxRepository $inbox,
-        private RealtimePublisher $realtime,
+        private NotificationSignals $signals,
         private ClockInterface $clock,
         private NotificationKinds $kinds,
         private NotificationMailQueue $mails,
@@ -86,7 +86,7 @@ final readonly class InboxNotifications implements Notifications
 
         $this->inbox->add(...$items);
 
-        $this->realtime->push($notification->channel, ['type' => $notification->type, 'payload' => $notification->payload]);
+        $this->signals->ring($notification->channel, ['type' => $notification->type, 'payload' => $notification->payload]);
 
         if ($kind->mailed) {
             foreach ($items as $item) {

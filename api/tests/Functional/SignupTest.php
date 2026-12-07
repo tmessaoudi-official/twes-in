@@ -176,6 +176,21 @@ final class SignupTest extends ApiTestCase
         self::assertSame(['company' => 'Nouvelle Société', 'email' => self::ADDRESS], array_intersect_key($payload, ['company' => true, 'email' => true]));
     }
 
+    public function testTheOperatorsAreToldWithinTheSignupsOwnUnit(): void
+    {
+        $this->createUser('op@twes.local', 'password-1234', operator: true);
+        $this->openSignup();
+        $token = $this->requestALink();
+        $this->inboxDown();
+
+        $this->postJson('/api/signup/'.$token.'/complete', $this->finish());
+
+        // Refused whole, never « made, answer lost »: no account and no company are left behind, and the link still works.
+        self::assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
+        self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM "user" WHERE email = ?', [self::ADDRESS]));
+        self::assertSame(0, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM company WHERE name = 'Nouvelle Société'"));
+    }
+
     public function testACompanyOpenAtOnceTellsNoOperator(): void
     {
         $this->createUser('op@twes.local', 'password-1234', operator: true);

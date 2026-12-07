@@ -67,7 +67,7 @@ final readonly class AcceptInvitation implements DeclaresAuditActions
     /** @throws InvitationNotUsable|AccountDetailsRequired|PasswordBreached|UnknownRole */
     public function handle(AcceptRequest $request): AcceptOutcome
     {
-        [$outcome, $joined] = $this->transactions->run(function () use ($request): array {
+        return $this->transactions->run(function () use ($request): AcceptOutcome {
             $invitation = $this->usable($request->rawToken);
             $company = $invitation->getCompany();
             // The role it was sent for, by identity: whoever sent it was allowed to give that role then, and a rename
@@ -118,27 +118,22 @@ final readonly class AcceptInvitation implements DeclaresAuditActions
                 $company->getId(),
             ));
 
-            return [
-                new AcceptOutcome(
-                    $user->getId()->toRfc4122(),
-                    $company->getId()->toRfc4122(),
-                    $company->getName(),
-                    $role->getName(),
-                    $passwordSet,
-                ),
-                new Notification(
-                    'company:'.$company->getId()->toRfc4122(),
-                    self::ACCEPTED,
-                    ['user_id' => $user->getId()->toRfc4122(), 'display_name' => $user->getDisplayName(), 'role' => $role->getName()],
-                    actorId: $user->getId()->toRfc4122(),
-                ),
-            ];
+            // Told inside the join's own unit: a join rolled back tells nobody, and one made is never answered as failed.
+            $this->notifications->publish(new Notification(
+                'company:'.$company->getId()->toRfc4122(),
+                self::ACCEPTED,
+                ['user_id' => $user->getId()->toRfc4122(), 'display_name' => $user->getDisplayName(), 'role' => $role->getName()],
+                actorId: $user->getId()->toRfc4122(),
+            ));
+
+            return new AcceptOutcome(
+                $user->getId()->toRfc4122(),
+                $company->getId()->toRfc4122(),
+                $company->getName(),
+                $role->getName(),
+                $passwordSet,
+            );
         });
-
-        // Published once the membership is committed, so nobody is told of a join that was rolled back.
-        $this->notifications->publish($joined);
-
-        return $outcome;
     }
 
     private function usable(string $rawToken): Invitation

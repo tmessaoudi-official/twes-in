@@ -14,7 +14,6 @@ use App\Audit\Application\AuditTrail;
 use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
-use App\Identity\Domain\Model\User;
 use App\Settings\Application\PlatformSettings;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
@@ -28,7 +27,6 @@ use App\Tenancy\Domain\Model\Role;
 use App\Tenancy\Domain\Repository\CompanyRepository;
 use App\Tenancy\Domain\Repository\MembershipRepository;
 use Psr\Clock\ClockInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -52,11 +50,9 @@ final readonly class DecideCompanyApproval implements DeclaresAuditActions
     public function __construct(
         private CompanyRepository $companies,
         private MembershipRepository $memberships,
-        private CompanyApprovalMailer $mailer,
+        private CompanyDecisionMails $mails,
         private AuditTrail $audit,
         private ClockInterface $clock,
-        #[Autowire(param: 'app.signup.login_url')]
-        private string $loginUrl,
         private Transactions $transactions,
         private ReadSetting $settings,
     ) {
@@ -66,30 +62,21 @@ final readonly class DecideCompanyApproval implements DeclaresAuditActions
     public function approve(Uuid $companyId, Uuid $operatorId): Company
     {
         // Decided on the row held, never on an earlier read: a suspension saved in between is what is approved.
-        [$company, $action] = $this->transactions->run(function () use ($companyId, $operatorId): array {
+        return $this->transactions->run(function () use ($companyId, $operatorId): Company {
             $company = $this->heldCompany($companyId);
             if ($company->isActive()) {
-                return [$company, null];
+                return $company;
             }
             $from = $company->getStatus();
             $action = $company->wasOpened() ? self::RESTORED : self::APPROVED;
             $company->activate($this->clock->now());
             $this->companies->save($company);
             $this->record($company, $action, $from, $operatorId);
+            // Queued with the decision, never sent after it: a mail server out of reach then would fail a decision made.
+            $this->tellOwners($company, self::RESTORED === $action ? CompanyDecision::Restored : CompanyDecision::Approved, null);
 
-            return [$company, $action];
-        });
-        if (null === $action) {
             return $company;
-        }
-
-        // The owners hear of it once the decision is stored, never of one that rolled back.
-        foreach ($this->owners($company) as $owner) {
-            $mail = new CompanyApprovedMail($owner->getEmail()->value, $company->getName(), $this->loginUrl, $owner->getLocale());
-            self::RESTORED === $action ? $this->mailer->restored($mail) : $this->mailer->approved($mail);
-        }
-
-        return $company;
+        });
     }
 
     /**
@@ -104,11 +91,12 @@ final readonly class DecideCompanyApproval implements DeclaresAuditActions
     {
         $reason = null === $reason ? null : TypedText::trimmed($reason);
         $reason = '' === $reason ? null : $reason;
-        [$company, $action] = $this->transactions->run(function () use ($companyId, $operatorId, $reason): array {
+
+        return $this->transactions->run(function () use ($companyId, $operatorId, $reason): Company {
             $company = $this->heldCompany($companyId);
             if (Company::STATUS_SUSPENDED === $company->getStatus()) {
                 if (!$this->reasonSaidAnew()) {
-                    return [$company, null];
+                    return $company;
                 }
                 if ($reason === $company->getSuspensionReason()) {
                     throw new SuspensionReasonUnchanged('The company is already suspended with this reason.');
@@ -116,28 +104,20 @@ final readonly class DecideCompanyApproval implements DeclaresAuditActions
                 $company->changeSuspensionReason($reason);
                 $this->companies->save($company);
                 $this->record($company, self::REASON_CHANGED, Company::STATUS_SUSPENDED, $operatorId);
+                // A refused company is held as suspended too: its owners hear its refusal again, never a suspension.
+                $this->tellOwners($company, $company->wasOpened() ? CompanyDecision::Suspended : CompanyDecision::Refused, $reason);
 
-                return [$company, self::REASON_CHANGED];
+                return $company;
             }
             $from = $company->getStatus();
             $action = $company->wasOpened() ? self::SUSPENDED : self::REJECTED;
             $company->suspend($this->clock->now(), $reason);
             $this->companies->save($company);
             $this->record($company, $action, $from, $operatorId);
+            $this->tellOwners($company, self::SUSPENDED === $action ? CompanyDecision::Suspended : CompanyDecision::Refused, $reason);
 
-            return [$company, $action];
-        });
-        if (null === $action) {
             return $company;
-        }
-
-        // A company an operator made waits for its first owner, so a refusal of it reaches nobody, as an approval would.
-        foreach ($this->owners($company) as $owner) {
-            $mail = new CompanyDecisionMail($owner->getEmail()->value, $company->getName(), $owner->getLocale(), $reason);
-            $company->wasOpened() ? $this->mailer->suspended($mail) : $this->mailer->refused($mail);
-        }
-
-        return $company;
+        });
     }
 
     private function reasonSaidAnew(): bool
@@ -145,17 +125,14 @@ final readonly class DecideCompanyApproval implements DeclaresAuditActions
         return true === $this->settings->value(new SettingContext(), PlatformSettings::RESUSPEND_UPDATES_REASON);
     }
 
-    /** @return list<User> */
-    private function owners(Company $company): array
+    /** A company an operator made waits for its first owner, so a decision on it reaches nobody. */
+    private function tellOwners(Company $company, CompanyDecision $decision, ?string $reason): void
     {
-        $owners = [];
         foreach ($this->memberships->ofCompany($company->getId()) as $membership) {
             if (Role::OWNER === $membership->getRole()->getName()) {
-                $owners[] = $membership->getUser();
+                $this->mails->queue($company->getId(), $membership->getUser()->getId(), $decision, $reason);
             }
         }
-
-        return $owners;
     }
 
     private function heldCompany(Uuid $companyId): Company

@@ -70,6 +70,17 @@ describe('ProductReorderPoints', () => {
     expect(facade.busy()).toBe(false);
   });
 
+  it('takes a point sent again after its answer was lost as saved, the establishment holding what was sent', async () => {
+    api.setReorderPoint.mockRejectedValue(new ProductsRefused('record_changed'));
+    // The first send was saved: the point is held as the API keeps it, 12 at three decimals.
+    api.reorderPoints.mockResolvedValue([row('12.000')]);
+
+    expect(await facade.set('c1', 'p1', 'e1', '12', 4)).toBe('saved');
+
+    expect(facade.error()).toBeNull();
+    expect(facade.rows()).toEqual([row('12.000')]);
+  });
+
   it('clears a point on the product version read and reads the points again', async () => {
     api.reorderPoints.mockResolvedValue([row(null)]);
 

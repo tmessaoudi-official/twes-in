@@ -160,7 +160,14 @@ export class ProductHomes {
     if (done) return 'saved';
     if (this.state.error() !== 'record_changed') return 'refused';
     this.state.clearError();
-    await this.run(async () => this.homesSignal.set(await this.api.homes(companyId, productId)));
+    const read = await this.run(async () =>
+      this.homesSignal.set(await this.api.homes(companyId, productId)),
+    );
+    // Sent again after its answer was lost, the list met the version its own first send moved on: the establishment's
+    // homes being the list sent, in its order, it is this write, which the product page takes as saved beside its form.
+    const held = this.groups().find((group) => group.establishmentId === establishmentId);
+    const now = (held?.homes ?? []).map((home) => home.locationId);
+    if (read && now.length === ids.length && now.every((id, at) => id === ids[at])) return 'saved';
     return 'changed';
   }
 

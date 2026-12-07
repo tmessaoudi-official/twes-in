@@ -82,6 +82,7 @@ import {
   fittedWidth,
   wrapWidths,
   isColumnVisible,
+  keepingUndrawn,
   orderColumns,
   paginate,
   removeView,
@@ -1651,15 +1652,24 @@ export class DataList<Row> implements OnInit {
     this.save({ widths: { ...this.preferences().widths, [id]: clampWidth(width) } });
   }
 
-  /** The chooser writes the whole layout, so a column hidden by default stays hidden once others are placed. */
+  /**
+   * The chooser writes the whole layout, so a column hidden by default stays hidden once others are placed; a column it
+   * does not draw yet (a custom field's, until its definitions are read) keeps what was saved of it.
+   */
   private saveLayout(
     order: string[],
     entries: readonly { column: ListColumn<Row>; visible: boolean }[],
   ): void {
-    this.save({
-      order,
-      hidden: entries.filter((entry) => !entry.visible).map((entry) => entry.column.id),
-    });
+    this.save(
+      keepingUndrawn(
+        this.preferences(),
+        this.descriptor().columns.map((column) => column.id),
+        {
+          order,
+          hidden: entries.filter((entry) => !entry.visible).map((entry) => entry.column.id),
+        },
+      ),
+    );
   }
 
   private save(patch: Partial<ListPreferences>): void {

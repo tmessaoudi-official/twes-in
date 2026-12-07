@@ -191,6 +191,9 @@ export class PlatformApi {
         country: platformCountry(rows),
         phones: platformPhones(rows),
         versions: platformVersions(rows),
+        values: Object.fromEntries(
+          rows.flatMap((row) => (row.key === undefined ? [] : [[row.key, row.value]])),
+        ),
       };
     });
   }

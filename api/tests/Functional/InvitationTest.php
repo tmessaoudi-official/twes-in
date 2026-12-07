@@ -242,6 +242,34 @@ final class InvitationTest extends ApiTestCase
         }, $told));
     }
 
+    public function testAnInvitationToAnAccountIsToldWithinItsOwnUnit(): void
+    {
+        $this->createUser('stranger@twes.local', 'their-own-password');
+        $this->createUser('owner@twes.local', 'password-1234', $this->company, ['*'], Role::OWNER);
+        $this->login('owner@twes.local', 'password-1234');
+        $this->stepUp('password-1234');
+        $this->inboxDown();
+
+        $this->postJson('/api/companies/'.$this->company->getId()->toRfc4122().'/members', ['email' => 'stranger@twes.local', 'role' => Role::MEMBER]);
+
+        // Refused whole, never « made, answer lost »: the invitation is not stored, and nothing was mailed for it.
+        self::assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
+        self::assertSame(0, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM invitation WHERE email = 'stranger@twes.local'"));
+    }
+
+    public function testAJoinIsToldWithinItsOwnUnit(): void
+    {
+        $token = $this->inviteAndReadTheToken();
+        $this->signOut();
+        $this->inboxDown();
+
+        $this->postJson('/api/invitations/'.$token.'/accept', ['displayName' => 'New Person', 'password' => self::PASSWORD]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
+        self::assertSame(0, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM \"user\" WHERE email = 'stranger@twes.local'"), 'no account is made');
+        self::assertSame(1, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM membership WHERE company_id = ?', [$this->company->getId()->toRfc4122()]), 'nobody joined but the owner');
+    }
+
     public function testAnInvitationJoinsTheRoleItWasSentForEvenOnceAnotherRoleTakesItsName(): void
     {
         // Resolving the role by name at the link let an editor invite a second address of their own into a role they

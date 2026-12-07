@@ -170,6 +170,8 @@ export interface PlatformSettings {
   /** Null where the API declares no such setting. */
   readonly phones: PlatformPhones | null;
   readonly versions: Readonly<Record<string, number>>;
+  /** Each key's value as the platform holds it, which a save sent again after its answer was lost is compared with. */
+  readonly values: Readonly<Record<string, unknown>>;
 }
 
 /**

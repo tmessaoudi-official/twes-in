@@ -17,6 +17,7 @@ use App\Inbox\Application\InboxNotifications;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKind;
 use App\Inbox\Application\NotificationKinds;
+use App\Inbox\Infrastructure\Realtime\StagedNotificationSignals;
 use App\Shared\Application\Notification;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Membership;
@@ -234,7 +235,7 @@ final class InboxNotificationsTest extends TestCase
             }
         };
 
-        return new InboxNotifications($this->users, $this->companies, $this->memberships, $this->inbox, $this->realtime, new MockClock('2026-09-13 10:00:00'), $kinds, $this->mails, $deleted);
+        return new InboxNotifications($this->users, $this->companies, $this->memberships, $this->inbox, new StagedNotificationSignals($this->realtime), new MockClock('2026-09-13 10:00:00'), $kinds, $this->mails, $deleted);
     }
 
     private function user(string $email): User

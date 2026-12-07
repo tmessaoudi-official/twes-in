@@ -157,6 +157,17 @@ describe('ProductHomes', () => {
     expect(facade.homes()).toEqual([home('l3', 'e2')]);
   });
 
+  it('takes a list sent again after its answer was lost as saved, the homes held being the list sent', async () => {
+    await facade.load('c1', 'p1');
+    api.replaceHomes.mockRejectedValue(new ProductsRefused('record_changed'));
+    // The first send was saved and moved the version: the establishment's homes are already l1 then l2.
+    api.homes.mockResolvedValue([home('l1'), home('l2', 'e1', 1)]);
+
+    expect(await facade.add('c1', 'p1', 'l2', 7)).toBe('saved');
+    expect(facade.error()).toBeNull();
+    expect(facade.homes()).toEqual([home('l1'), home('l2', 'e1', 1)]);
+  });
+
   it('calls anything else a network failure rather than passing it on', async () => {
     api.homes.mockRejectedValue(new Error('boom'));
 

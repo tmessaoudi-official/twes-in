@@ -260,6 +260,18 @@ describe('RecurringPage', () => {
     expect(successToasts()).toEqual([]);
   });
 
+  it('says a pause sent again after its answer was lost as done, the row being paused', async () => {
+    api.revise.mockRejectedValue(new RecurringRefused('record_changed'));
+    await open();
+    api.list.mockClear().mockResolvedValue([{ ...rent, version: 4, paused: true }, over]);
+
+    q('row-action-pause-r1')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(successToasts()).toEqual(['recurring.paused']));
+    expect(failureToasts()).toEqual([]);
+  });
+
   it('offers a reader no change', async () => {
     auth.hasPermission.mockReturnValue(false);
     await open();

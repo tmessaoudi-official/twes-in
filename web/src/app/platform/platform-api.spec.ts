@@ -565,6 +565,24 @@ describe('PlatformApi', () => {
         'platform.country': 9,
         'platform.phones.outside_ranges': 10,
       },
+      // Each key's value as held, which a save sent again after its answer was lost is compared with.
+      values: {
+        'signup.enabled': true,
+        'signup.approval_required': false,
+        'support.phone': '+216 71 000 000',
+        'support.email': '',
+        'support.status_url': 'https://status.twes.test',
+        'account.deletion_days': 10,
+        'company.reopen_days': null,
+        'demo.enabled': false,
+        'identity.passkey_sign_in': false,
+        'identity.passkeys_on_tailnet_name': true,
+        'presentation.show-coming': true,
+        'demo.sandboxes_max': 12,
+        'import.max_rows': 1200,
+        'platform.country': 'FR',
+        'platform.phones.outside_ranges': 'keep',
+      },
     });
   });
 

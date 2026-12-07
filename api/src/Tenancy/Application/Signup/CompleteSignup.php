@@ -98,7 +98,7 @@ final readonly class CompleteSignup implements DeclaresAuditActions
         $companyLocale = \in_array($signup->getLocale(), $preset->documentLanguages, true) ? $signup->getLocale() : ($preset->documentLanguages[0] ?? $signup->getLocale());
         $now = $this->clock->now();
 
-        $outcome = $this->transactions->run(function () use ($request, $signup, $preset, $companyLocale, $owner, $breached, $now): CompleteSignupOutcome {
+        return $this->transactions->run(function () use ($request, $signup, $preset, $companyLocale, $owner, $breached, $now): CompleteSignupOutcome {
             $user = new User($signup->getEmail(), $request->displayName, $signup->getLocale(), $now);
             $user->setPasswordHash($this->hasher->hash($request->plainPassword), $now);
             $this->users->save($user);
@@ -132,13 +132,13 @@ final readonly class CompleteSignup implements DeclaresAuditActions
                 ));
             }
 
+            // Told inside the signup's own unit: a signup rolled back tells nobody, and one made is never answered as failed.
+            if (Company::STATUS_PENDING === $company->getStatus()) {
+                $this->tellOperators($company->getName(), $signup->getEmail()->value);
+            }
+
             return new CompleteSignupOutcome($user->getId()->toRfc4122(), $company->getName(), $company->getStatus());
         });
-        if (Company::STATUS_PENDING === $outcome->companyStatus) {
-            $this->tellOperators($outcome->companyName, $signup->getEmail()->value);
-        }
-
-        return $outcome;
     }
 
     /** A company waits for their approval: nobody saw it until they opened the platform's page again. */

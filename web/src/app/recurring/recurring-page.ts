@@ -245,9 +245,16 @@ export class RecurringPage implements OnInit {
       });
     } catch (error) {
       if (error instanceof RecurringRefused && error.code === 'record_changed') {
-        // Saved since, by a person or a draft the run made: nothing was written, and the row is read as it is now.
+        // Saved since, by a person or a draft the run made: the row is read as it is now. Already as asked, this pause
+        // sent again after its answer was lost is said done; otherwise nothing was written.
         await this.refresh(companyId);
-        this.feedback.failure('live.saved_since');
+        if (this.rows().find((one) => one.id === row.id)?.paused === paused) {
+          this.feedback.success(paused ? 'recurring.paused' : 'recurring.resumed', {
+            customer: row.customerName,
+          });
+        } else {
+          this.feedback.failure('live.saved_since');
+        }
       } else {
         this.requests.refuse(error);
       }

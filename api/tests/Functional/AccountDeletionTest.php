@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Identity\Application\Account\AccountDeletionMails;
 use App\Identity\Application\Account\FinalizeAccountDeletions;
 use App\Identity\Domain\Model\User;
 use App\Settings\Application\ChangeSettings;
@@ -21,6 +22,7 @@ use App\Tenancy\Domain\Model\Role;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\Email as MimeEmail;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * A person deletes their own account (docs/plans/threat-model.plan.md, Decisions Log 2026-10-13 12:22 to 12:39). The
@@ -118,7 +120,8 @@ final class AccountDeletionTest extends ApiTestCase
         self::assertEqualsWithDelta(self::heldNow()->modify('+7 days')->getTimestamp(), $finalAt->getTimestamp(), 60);
         self::assertTrue($this->reload($this->leaving)->isDeletionPending());
         self::assertSame(1, $this->journalCount('account.deletion_requested'));
-        // The mailer's record is the last request's, so it is read before the next one.
+        // Queued with the deletion, sent by the worker.
+        $this->deliverQueued();
         $mails = array_values(array_filter(self::getMailerMessages(), static fn ($mail): bool => $mail instanceof MimeEmail));
         self::assertCount(1, $mails);
         self::assertSame(self::LEAVING, $mails[0]->getTo()[0]->getAddress());
@@ -127,6 +130,74 @@ final class AccountDeletionTest extends ApiTestCase
 
         $this->getJson('/api/auth/me');
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED, 'the session that asked is over too');
+    }
+
+    /**
+     * The deletion is stored before its mail is sent: a mail server out of reach then must not turn the answer into a
+     * failure after the change was made (the « made, answer lost » the API says of a 500 after a commit). The mail waits
+     * for the worker, which tries again until the server is back.
+     */
+    public function testAMailServerOutOfReachDelaysTheMailNotTheDeletion(): void
+    {
+        $this->login(self::LEAVING, self::PASSWORD);
+        $this->stepUp(self::PASSWORD);
+        $server = $this->mailServerDown();
+
+        $this->sendJson('DELETE', '/api/auth/account');
+
+        self::assertResponseIsSuccessful('the deletion is made and said so, whatever the mail server does');
+        self::assertTrue($this->reload($this->leaving)->isDeletionPending());
+        self::assertSame(0, $server->refused, 'the request sends no mail itself');
+        try {
+            $this->deliverQueued();
+            self::fail('the worker could not send it while the server was out of reach');
+        } catch (\Throwable $failure) {
+            self::assertStringContainsString('smtp:25', $failure->getMessage());
+        }
+        $server->down = false;
+        $mark = self::mailMark();
+
+        $this->deliverQueued();
+
+        $mails = array_values(array_filter(self::mailsSince($mark), static fn ($mail): bool => $mail instanceof MimeEmail));
+        self::assertCount(1, $mails, 'kept for the next try, and sent once');
+        self::assertSame(self::LEAVING, $mails[0]->getTo()[0]->getAddress());
+    }
+
+    public function testTheDeletionsMailIsQueuedWithTheDeletionItself(): void
+    {
+        $this->login(self::LEAVING, self::PASSWORD);
+        $this->stepUp(self::PASSWORD);
+        $this->replacePort(AccountDeletionMails::class, new class implements AccountDeletionMails {
+            public function queue(Uuid $userId, int $days, \DateTimeImmutable $finalAt): void
+            {
+                throw new \RuntimeException('The queue cannot be written.');
+            }
+        });
+
+        $this->sendJson('DELETE', '/api/auth/account');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
+        // Read from the database: the kernel kept for the case still holds the object the rolled-back request changed.
+        self::assertNull($this->em()->getConnection()->fetchOne('SELECT deletion_requested_at FROM "user" WHERE id = ?', [$this->leaving->getId()->toRfc4122()]), 'a mail that cannot be queued takes the deletion back with it');
+    }
+
+    public function testADeletionTakenBackBeforeItsMailLeftIsNotAnnounced(): void
+    {
+        $this->login(self::LEAVING, self::PASSWORD);
+        $this->stepUp(self::PASSWORD);
+        $this->sendJson('DELETE', '/api/auth/account');
+        self::assertResponseIsSuccessful();
+        // Taken back as a sign-in does, before the worker sends what the deletion queued (no request in between: the
+        // test's in-memory queue would be emptied by one, where the worker's database keeps it).
+        $user = $this->reload($this->leaving);
+        $user->cancelDeletion(self::heldNow());
+        $this->em()->flush();
+        $mark = self::mailMark();
+
+        $this->deliverQueued();
+
+        self::assertSame([], array_values(array_filter(self::mailsSince($mark), static fn ($mail): bool => $mail instanceof MimeEmail)), 'no mail says an account goes that stays');
     }
 
     public function testTheMailWritesTheFinalDayInThePersonsOwnOrder(): void
@@ -139,6 +210,7 @@ final class AccountDeletionTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         $finalAt = new \DateTimeImmutable($this->stringAt($this->json(), 'finalAt'));
+        $this->deliverQueued();
         $mail = array_values(array_filter(self::getMailerMessages(), static fn ($mail): bool => $mail instanceof MimeEmail))[0] ?? null;
         self::assertInstanceOf(MimeEmail::class, $mail);
         self::assertStringContainsString($finalAt->format('m/d/Y'), (string) $mail->getHtmlBody());

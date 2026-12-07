@@ -668,6 +668,28 @@ describe('DataList', () => {
     expect(preferences().hidden).toEqual(['city']);
   });
 
+  // A custom field's column is not drawn until its definitions are read: a layout change made meanwhile keeps its place
+  // and its hiding, or it comes back hidden or out of place once read.
+  it('keeps the place and the hiding of a column it does not draw when the layout changes', async () => {
+    await mount({
+      ...NO_LIST_PREFERENCES,
+      order: ['name', 'cf_late', 'city', 'balance', 'status'],
+      hidden: ['cf_gone'],
+    });
+    q('list-columns')!.click();
+    await settle();
+    q('list-column-toggle-city')!.click();
+    await settle();
+
+    expect(preferences().order).toEqual(['name', 'cf_late', 'city', 'balance', 'status']);
+    expect(preferences().hidden).toEqual(['city', 'cf_gone']);
+
+    q('list-column-up-balance')!.click();
+    await settle();
+
+    expect(preferences().order).toEqual(['name', 'cf_late', 'balance', 'city', 'status']);
+  });
+
   it('offers no way to hide a column the screen says must stay', async () => {
     q('list-columns')!.click();
     await settle();

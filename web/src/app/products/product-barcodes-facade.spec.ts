@@ -10,13 +10,14 @@ import type { ProductBarcode } from './products-types';
 const unit: ProductBarcode = { role: 'unit', code: '3017620422003', quantity: 1, supplierId: null };
 
 describe('ProductBarcodes', () => {
-  const api = { replaceBarcodes: vi.fn() };
+  const api = { replaceBarcodes: vi.fn(), product: vi.fn() };
   const products = { barcodesSaved: vi.fn() };
   const vendors = { vendors: vi.fn() };
   let facade: ProductBarcodes;
 
   beforeEach(() => {
     api.replaceBarcodes.mockReset();
+    api.product.mockReset();
     products.barcodesSaved.mockReset();
     vendors.vendors.mockReset();
     TestBed.configureTestingModule({
@@ -70,10 +71,38 @@ describe('ProductBarcodes', () => {
       }),
     );
 
+    // Another person's codes are held now, not those sent.
+    api.product.mockResolvedValue({
+      barcodes: [{ ...unit, code: '4006381333931' }],
+      version: 5,
+    });
+
     expect(await facade.save('c1', 'p1', [unit], 3)).toBe('changed');
 
     expect(facade.refusal()).toBeNull();
     expect(facade.busy()).toBe(false);
+    expect(products.barcodesSaved).not.toHaveBeenCalled();
+  });
+
+  it('takes codes sent again after their answer was lost as saved, the product holding those sent', async () => {
+    api.replaceBarcodes.mockRejectedValue(
+      new BarcodesRefused({
+        code: 'record_changed',
+        index: null,
+        field: null,
+        heldBy: null,
+        reason: null,
+        params: {},
+      }),
+    );
+    // The first send was saved and moved the version to 4.
+    api.product.mockResolvedValue({ barcodes: [unit], version: 4 });
+
+    expect(await facade.save('c1', 'p1', [{ ...unit, code: ' 3017620422003' }], 3)).toBe('saved');
+
+    expect(api.product).toHaveBeenCalledWith('c1', 'p1');
+    expect(products.barcodesSaved).toHaveBeenCalledWith('p1', [unit], 4);
+    expect(facade.refusal()).toBeNull();
   });
 
   it('names the vendors when they could not be read for the supplier choice, and the network only when it was', async () => {

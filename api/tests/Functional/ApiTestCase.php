@@ -17,6 +17,8 @@ use App\Identity\Infrastructure\Mail\SecurityNoticeToMail;
 use App\Identity\Infrastructure\Mfa\OtphpTotpCodes;
 use App\Identity\Infrastructure\Mfa\SodiumSecretCipher;
 use App\Identity\Infrastructure\Security\CsrfRequestListener;
+use App\Inbox\Domain\Repository\InboxRepository;
+use App\Inbox\Infrastructure\Doctrine\DoctrineInboxRepository;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\CustomerKind;
 use App\Module\Customers\Domain\ValueObject\CustomerProfile;
@@ -32,6 +34,8 @@ use App\Tenancy\Domain\Model\Role;
 use App\Tenancy\Domain\ValueObject\CompanyProfile;
 use App\Tenancy\Domain\ValueObject\Permission;
 use App\Tests\Support\Events\HandOverEvents;
+use App\Tests\Support\InboxDown;
+use App\Tests\Support\MailServerDown;
 use App\Tests\Support\PastFiscalGuard;
 use Doctrine\Bundle\DoctrineBundle\DataCollector\DoctrineDataCollector;
 use Doctrine\ORM\EntityManagerInterface;
@@ -39,9 +43,12 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Profiler\Profile;
+use Symfony\Component\Mailer\Mailer;
+use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
@@ -826,6 +833,56 @@ abstract class ApiTestCase extends WebTestCase
     protected static function mailMark(): int
     {
         return \count(self::getMailerMessages());
+    }
+
+    /**
+     * A mail server that cannot be reached for the case's next requests and for what the worker sends meanwhile: a kernel
+     * of its own, kept between requests, whose mailer throws until the case sets `down` to false. Sign in before it.
+     */
+    protected function mailServerDown(): MailServerDown
+    {
+        $this->client->getKernel()->shutdown();
+        $this->client->getKernel()->boot();
+        $this->client->disableReboot();
+        // Built as the framework builds its own, from the same transports, bus and listeners: the real one cannot be read
+        // first, since a service read once can no longer be replaced.
+        $transports = static::getContainer()->get('mailer.transports');
+        self::assertInstanceOf(TransportInterface::class, $transports);
+        $bus = static::getContainer()->get(MessageBusInterface::class);
+        $dispatcher = static::getContainer()->get('event_dispatcher');
+        self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
+        $down = new MailServerDown(new Mailer($transports, $bus, $dispatcher));
+        static::getContainer()->set('mailer.mailer', $down);
+
+        return $down;
+    }
+
+    /**
+     * A port replaced by a double for the case's next requests: a kernel of its own, kept between requests. Used with a
+     * double that throws, it proves what goes through the port is part of the change: the change is not stored either.
+     * Sign in before it.
+     *
+     * @param class-string $port
+     */
+    protected function replacePort(string $port, object $double): void
+    {
+        $this->client->getKernel()->shutdown();
+        $this->client->getKernel()->boot();
+        $this->client->disableReboot();
+        static::getContainer()->set($port, $double);
+    }
+
+    /**
+     * The notification centre's table refusing every new notification for the case's next requests, read through the
+     * real one: a request telling someone inside its unit is then refused whole, and nothing it changed is stored.
+     * Sign in before it.
+     */
+    protected function inboxDown(): void
+    {
+        $this->client->getKernel()->shutdown();
+        $this->client->getKernel()->boot();
+        $this->client->disableReboot();
+        static::getContainer()->set(InboxRepository::class, new InboxDown(new DoctrineInboxRepository($this->em())));
     }
 
     /** @return list<RawMessage> the mails sent since the mark, in the order they went */

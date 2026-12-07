@@ -5,6 +5,7 @@ import { VendorsApi, VendorsRefused } from '../vendors/vendors-api';
 import { unreadPart } from '../shared/errors/unknown-refusal';
 import { BarcodesRefused, ProductsApi } from './products-api';
 import { ProductsFacade } from './products-facade';
+import { keptAs } from '../shared/form/form-merge';
 import type { BarcodesRefusal, BarcodesShown, ProductBarcode } from './products-types';
 
 /** A supplier a supplier's code can name. */
@@ -85,11 +86,44 @@ export class ProductBarcodes {
         error instanceof BarcodesRefused
           ? error.refusal
           : { code: 'network', index: null, field: null, heldBy: null, reason: null, params: {} };
-      if (refusal.code === 'record_changed') return 'changed';
+      if (refusal.code === 'record_changed')
+        return await this.heldAsSent(companyId, productId, rows);
       this.refusalSignal.set(refusal);
       return 'refused';
     } finally {
       this.busySignal.set(false);
+    }
+  }
+
+  /**
+   * Sent again after its answer was lost, the list met the version its own first send moved on: the product holding the
+   * codes sent, it is this save, kept as saved; otherwise a product saved since, which the product page reads again.
+   */
+  private async heldAsSent(
+    companyId: string,
+    productId: string,
+    rows: readonly ProductBarcode[],
+  ): Promise<'saved' | 'changed'> {
+    try {
+      const held = await this.api.product(companyId, productId);
+      const same =
+        held.barcodes.length === rows.length &&
+        rows.every((row, at) => {
+          const kept = held.barcodes[at];
+          return (
+            kept !== undefined &&
+            kept.role === row.role &&
+            keptAs(row.code, kept.code) &&
+            kept.quantity === row.quantity &&
+            (kept.supplierId ?? null) === (row.supplierId ?? null)
+          );
+        });
+      if (!same) return 'changed';
+      this.products.barcodesSaved(productId, held.barcodes, held.version);
+      return 'saved';
+    } catch {
+      // Unread, the product page reads it again as after any save made since, and says it.
+      return 'changed';
     }
   }
 

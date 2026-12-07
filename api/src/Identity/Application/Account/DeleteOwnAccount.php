@@ -18,7 +18,6 @@ use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Application\StepUp\StepUpRequired;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\Repository\UserRepository;
-use App\Settings\Application\ReaderFormats;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
 use App\Shared\Application\Transactions;
@@ -41,11 +40,10 @@ final readonly class DeleteOwnAccount implements DeclaresAuditActions
         private CompaniesOwnedAlone $ownedAlone,
         private ConfirmStepUp $stepUp,
         private ReadSetting $settings,
-        private AccountDeletionMailer $mailer,
+        private AccountDeletionMails $mails,
         private AuditTrail $audit,
         private Transactions $transactions,
         private ClockInterface $clock,
-        private ReaderFormats $formats,
     ) {
     }
 
@@ -62,19 +60,20 @@ final readonly class DeleteOwnAccount implements DeclaresAuditActions
             throw new StepUpRequired();
         }
         $days = $this->days();
-        [$user, $finalAt] = $this->transactions->run(function () use ($userId, $days): array {
+
+        return $this->transactions->run(function () use ($userId, $days): \DateTimeImmutable {
             // Again under the lock: a company may have been left to this person alone while the proof was given.
             $user = $this->refuseWhatCannotGo($this->users->lockedOfId($userId), $userId);
             $now = $this->clock->now();
             $user->requestDeletion($now);
             $this->users->save($user);
             $this->audit->record(new AuditEntry(ManageAccounts::ENTITY_TYPE, $userId, self::REQUESTED, $userId, []));
+            $finalAt = $now->modify(\sprintf('+%d days', $days));
+            // Queued with the change, never sent after it: a mail server out of reach then would fail a deletion made.
+            $this->mails->queue($userId, $days, $finalAt);
 
-            return [$user, $now->modify(\sprintf('+%d days', $days))];
+            return $finalAt;
         });
-        $this->mailer->send(new AccountDeletionMail($user->getEmail()->value, $user->getLocale(), $days, $finalAt, $this->formats->of($userId, null)['dateFormat']));
-
-        return $finalAt;
     }
 
     private function refuseWhatCannotGo(?User $user, Uuid $userId): User

@@ -315,6 +315,35 @@ describe('RecurringExpensesPage', () => {
       expect(successToasts()).toEqual([]);
     });
 
+    it('says a pause sent again after its answer was lost as done, the row being paused', async () => {
+      api.revise.mockRejectedValueOnce(changed);
+      await open();
+      api.list.mockClear().mockResolvedValue([{ ...rent, version: 4, paused: true }, power]);
+
+      await rowAction('pause', 'r1');
+
+      await vi.waitFor(() => expect(successToasts()).toEqual(['expenses.recurring.paused']));
+      expect(failureToasts()).toEqual([]);
+    });
+
+    it('says a revision sent again after its answer was lost as made, the row holding what was sent', async () => {
+      api.revise.mockRejectedValueOnce(changed);
+      await open();
+      api.list.mockResolvedValue([
+        { ...rent, version: 4, schedule: { ...rent.schedule, every: 3 } },
+        power,
+      ]);
+
+      await rowAction('revise', 'r1');
+      type('field-every', '3');
+      anywhere('recurring-expense-dialog-confirm')!.click();
+      await settle();
+
+      await vi.waitFor(() => expect(successToasts()).toEqual(['expenses.recurring.revised']));
+      expect(failureToasts()).toEqual([]);
+      expect(api.revise).toHaveBeenCalledTimes(1);
+    });
+
     it('asks again over the version saved, keeping what was typed and taking what they changed', async () => {
       api.revise.mockRejectedValueOnce(changed);
       await open();

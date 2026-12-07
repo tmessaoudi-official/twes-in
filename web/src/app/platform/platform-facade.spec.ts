@@ -91,6 +91,18 @@ const SETTINGS = {
     'import.max_rows': 3,
     'platform.phones.outside_ranges': 5,
   },
+  values: {
+    'support.phone': '+216 71 000 000',
+    'support.whatsapp': '',
+    'support.email': '',
+    'support.status_url': '',
+    'account.deletion_days': 7,
+    'company.reopen_days': 7,
+    'demo.enabled': true,
+    'demo.sandboxes_max': 10,
+    'import.max_rows': 5000,
+    'platform.phones.outside_ranges': 'refuse',
+  } as Readonly<Record<string, unknown>>,
 };
 
 describe('PlatformFacade', () => {
@@ -512,6 +524,23 @@ describe('PlatformFacade', () => {
     expect(facade.delays()?.[0]?.value).toBe(7);
   });
 
+  it('takes a save sent again after its answer was lost as saved, the platform holding what it sent', async () => {
+    await facade.load();
+    api.saveSettings.mockRejectedValueOnce(new PlatformRefused('record_changed'));
+    // The first send was saved and moved the version; what is held now is what this save sends.
+    api.settings.mockResolvedValue({
+      ...SETTINGS,
+      support: { ...SETTINGS.support, email: 'help@twes.test' },
+      versions: { ...SETTINGS.versions, 'support.email': 3 },
+      values: { ...SETTINGS.values, 'support.email': 'help@twes.test' },
+    });
+
+    expect(await facade.saveSupport({ email: ' help@twes.test ' })).toBe(true);
+
+    expect(facade.error()).toBeNull();
+    expect(facade.support()?.email).toBe('help@twes.test');
+  });
+
   it('keeps the support channels as they were when the platform refuses one', async () => {
     await facade.load();
     api.saveSettings.mockRejectedValue(new PlatformRefused('refused'));
@@ -529,6 +558,7 @@ describe('PlatformFacade', () => {
       ...SETTINGS,
       support: { ...SETTINGS.support, email: 'ops@twes.test' },
       versions: { ...SETTINGS.versions, 'support.email': 3 },
+      values: { ...SETTINGS.values, 'support.email': 'ops@twes.test' },
     };
     api.settings.mockResolvedValue(since);
 
@@ -685,6 +715,54 @@ describe('PlatformFacade', () => {
 
     expect(facade.error()).toBe('record_changed');
     expect(facade.subscription()).toEqual(theirs);
+  });
+
+  it('takes terms sent again after their answer was lost as set, the platform holding them as sent', async () => {
+    const terms = {
+      periodCount: 1,
+      periodUnit: 'month' as const,
+      trialEndsOn: null,
+      paidThrough: '2026-12-31',
+      price: '800',
+      currency: 'TND',
+      graceDays: null,
+      unpaidMode: null,
+      holdDays: null,
+    };
+    const held = {
+      ...terms,
+      price: '800.000',
+      companyId: 'c1',
+      stage: 'paid' as const,
+      access: 'full' as const,
+      coveredUntil: '2026-12-31T23:59:59+01:00',
+      graceEndsAt: '2027-01-07T23:59:59+01:00',
+      daysLeft: 105,
+      updatedAt: '2026-09-17T10:00:00+00:00',
+      version: 2,
+    };
+    api.companies.mockResolvedValue({ rows: [], total: 0 });
+    await facade.loadCompanies(LIST);
+    api.companies.mockClear();
+    api.setSubscription.mockRejectedValue(new PlatformRefused('record_changed'));
+    api.subscription.mockResolvedValue(held);
+
+    expect(await facade.saveSubscription('c1', terms, 1)).toBe(true);
+
+    expect(facade.error()).toBeNull();
+    expect(facade.subscription()).toEqual(held);
+    expect(api.companies).toHaveBeenCalledWith(LIST);
+  });
+
+  it('takes a stop sent again after its answer was lost as done, no terms being held', async () => {
+    api.companies.mockResolvedValue({ rows: [], total: 0 });
+    api.stopSubscription.mockRejectedValue(new PlatformRefused('record_changed'));
+    api.subscription.mockResolvedValue(null);
+
+    expect(await facade.stopSubscription('c1', 2)).toBe(true);
+
+    expect(facade.error()).toBeNull();
+    expect(facade.subscription()).toBeNull();
   });
 
   // docs/SPEC.md § 7, the step-up list: every platform write waits for the operator to prove who is at the screen.

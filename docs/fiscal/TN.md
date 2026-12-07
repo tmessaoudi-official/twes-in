@@ -359,6 +359,11 @@ text differs.
   mention not printed yet.
 - The forfaitaire's mention wording (§ 9a), unsourced; the stamp on a forfaitaire's invoice and the regime's thresholds (§ 9a), not read.
 - Credit notes (§ 4a): who bears a credit note's own stamp, whether a refused or fully credited invoice's stamp is ever given back (art. 118-13°, art. 74), and whether art. 6-I's « droits et taxes » takes the stamp into the VAT base (§ 4).
+- Stock written off (S6.12): Code de la TVA art. 9 § IV.1 asks the VAT deducted on goods that disappear without
+  justification to be regularised as § III says (read in a private consolidation to 22-12-2022,
+  jurisitetunisie.com/tunisie/codes/tva/tva1040.htm, not the JORT); what counts as justified (theft reported, a
+  breakage witnessed, a destruction recorded) and the proof asked were not found. The product records a loss and
+  regularises nothing; the accountant says which losses owe it before anything is built. France: not sourced.
 - Advances (§ 2b): VAT shown on a goods advance, the stamp on a deposit invoice and FODEC on an advance, not found in a text; an untaxed goods advance (art. 5-2) is not offered.
 
 ## Sources

@@ -86,4 +86,62 @@ describe('TextsFacade', () => {
       refusal: null,
     });
   });
+
+  describe('a wording refused as made over a version saved since', () => {
+    const row = (company: string | null, installation: string | null = null) => ({
+      ...title,
+      original: 'Facture',
+      installation,
+      company,
+      version: 6,
+      originalChanged: false,
+      counted: false,
+      formsMissing: false,
+    });
+
+    it('is this write, kept at the version held, when the level holds the words sent', async () => {
+      api.write.mockRejectedValueOnce(refusedFor(new Error('409'), new TextRefused('changed')));
+      // The first send was saved and moved the version; another text sharing the words is beside it.
+      api.page.mockResolvedValueOnce({
+        rows: [{ ...row('Autre'), key: 'invoice.title_short' }, row('Facture client')],
+        total: 2,
+      });
+
+      expect(await facade.write(company, 'fr', title, ' Facture client ', 5)).toEqual({
+        kept: true,
+        answer: { value: 'Facture client', version: 6 },
+      });
+      expect(api.page).toHaveBeenCalledWith(company, 'fr', {
+        words: 'invoice.title',
+        place: null,
+        changed: false,
+        forms: false,
+        page: 1,
+        itemsPerPage: 200,
+      });
+    });
+
+    it('is another person’s, still refused, when the level holds other words or none could be read', async () => {
+      api.write.mockRejectedValue(refusedFor(new Error('409'), new TextRefused('changed')));
+      api.page.mockResolvedValueOnce({ rows: [row('Facture de vente')], total: 1 });
+      expect(await facade.write(company, 'fr', title, 'Facture client', 5)).toEqual({
+        kept: false,
+        refusal: 'changed',
+      });
+
+      // The installation's own level is read, never the company's.
+      api.page.mockResolvedValueOnce({ rows: [row('Facture client', 'Autre')], total: 1 });
+      proof.request.mockResolvedValue(true);
+      expect(await facade.write(installation, 'fr', title, 'Facture client', 5)).toEqual({
+        kept: false,
+        refusal: 'changed',
+      });
+
+      api.page.mockRejectedValueOnce(new Error('down'));
+      expect(await facade.write(company, 'fr', title, 'Facture client', 5)).toEqual({
+        kept: false,
+        refusal: 'changed',
+      });
+    });
+  });
 });

@@ -137,7 +137,11 @@ imports the files as the import screen sends them, publishes the commit and take
 table, the products list and the migrations back (about twenty minutes, on 80 and 443: never beside `make onprem-check`).
 Tried on this machine: v2026.10.27.1 to c162caa3 on the hardware shop's files, nothing lost (2026-10-28).
 
-Each release: steps 1 to 3 of « Promote to production ». Shops then take it by their policy: `auto` inside their daily
+Each release: on the commit to tag, the lines of `docs/release-notes/next.md` « Defaults changed » move into that
+release's notes and `api/tests/Architecture/setting-defaults.json` is written again from what ships (the message of
+`SettingDefaultsChangedTest` prints it), so the next release's notes start empty; a default changed under the shops
+is told to them, never found. Untried: the first release since it exists does it first. Then steps 1 to 3 of
+« Promote to production ». Shops then take it by their policy: `auto` inside their daily
 window, `notify` tells their owners, who update with `twes update`; never in the minutes after a start.
 
 A container's logs are the container's: an update recreates every service whose image or configuration changed, and

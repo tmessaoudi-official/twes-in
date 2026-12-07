@@ -60,6 +60,33 @@ export function orderColumns<Row>(
   });
 }
 
+/**
+ * A layout the chooser wrote over the columns it draws, keeping what was saved of the columns it does not: a custom
+ * field's column is drawn only once its definitions are read, so one placed or hidden earlier keeps its place, after the
+ * column it followed, and its hiding.
+ */
+export function keepingUndrawn(
+  saved: ListPreferences,
+  drawn: readonly string[],
+  layout: { order: readonly string[]; hidden: readonly string[] },
+): { order: string[]; hidden: string[] } {
+  const known = new Set(drawn);
+  const order = [...layout.order];
+  let previous: string | null = null;
+  for (const id of saved.order) {
+    if (!known.has(id) && !order.includes(id)) {
+      order.splice(previous === null ? 0 : order.indexOf(previous) + 1, 0, id);
+    }
+    if (order.includes(id)) previous = id;
+  }
+  const hidden = [...layout.hidden];
+  for (const id of saved.hidden) {
+    if (!known.has(id) && !hidden.includes(id)) hidden.push(id);
+  }
+
+  return { order, hidden };
+}
+
 export function isColumnVisible<Row>(
   column: ListColumn<Row>,
   preferences: ListPreferences,

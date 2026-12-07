@@ -322,6 +322,34 @@ describe('DocumentDesignPage', () => {
     ]);
   });
 
+  it('takes a save sent again after its answer was lost, the design saved being what was chosen, as saved', async () => {
+    await open();
+    settings.save.mockImplementationOnce(async () => {
+      error.set('record_changed');
+      return false;
+    });
+    settings.load.mockImplementationOnce(async () => {
+      rows.set([
+        { ...row('document.layout', 'classic', 'compact'), versions: { company: 2 } },
+        row('document.accent', '#1f2328', '#1f6feb'),
+        row('document.logo_width', 48),
+        row('document.logo_height', 17),
+        row('document.logo_keep_proportions', true),
+        ...LOOK_ROWS,
+      ]);
+    });
+    (q('documents-layout-compact')?.querySelector('input') as HTMLInputElement).click();
+    await settle();
+
+    button('record-save').click();
+    await settle();
+
+    expect(layoutChecked()).toBe('documents-layout-compact');
+    expect(successToasts()).toEqual(['documents.saved']);
+    expect(failureToasts()).toEqual([]);
+    expect(button('record-save').disabled).toBe(true);
+  });
+
   it('goes back to the saved design, and shows it again', async () => {
     await open();
     (q('documents-layout-classic')?.querySelector('input') as HTMLInputElement).click();

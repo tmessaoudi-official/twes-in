@@ -16,7 +16,7 @@ import { AuthFacade } from '../auth/auth-facade';
 import { expensesTabs, RECURRING_EXPENSES_MODULE } from '../expenses/expenses-nav';
 import { Feedback } from '../shared/feedback/feedback';
 import { buildFormGroup } from '../shared/form/form-builder';
-import { mergeSavedVersion, type FieldConflict } from '../shared/form/form-merge';
+import { mergeSavedVersion, partKeptAs, type FieldConflict } from '../shared/form/form-merge';
 import type { FormValues } from '../shared/form/form-types';
 import { todayIn } from '../shared/i18n/format';
 import { AmountPipe, DayPipe } from '../shared/i18n/format-pipes';
@@ -42,6 +42,7 @@ import { RecurringExpenseRefused, RecurringExpensesApi } from './recurring-expen
 import {
   recurringExpenseState,
   type RecurringExpenseError,
+  type RecurringExpenseRevision,
   type RecurringExpenseRow,
 } from './recurring-expenses-types';
 import { requestState } from '../shared/feedback/request-state';
@@ -332,6 +333,12 @@ export class RecurringExpensesPage implements OnInit {
       this.busy.set(false);
     }
     if (saved === undefined) return;
+    // Sent again after its answer was lost, the revision met the version its own first send moved on: the row holding
+    // every value sent, it is this revision, said as made.
+    if (saved !== null && heldAsSent(recurringExpenseRevision(row, values), saved)) {
+      this.feedback.success(`${TEXTS}.revised`, { description: row.description });
+      return;
+    }
     this.feedback.failure('live.saved_since');
     if (saved === null) return;
     const typed = buildFormGroup(descriptor, values);
@@ -369,9 +376,16 @@ export class RecurringExpensesPage implements OnInit {
       });
     } catch (error) {
       if (error instanceof RecurringExpenseRefused && error.code === 'record_changed') {
-        // Saved since, by a person or a draft the run made: nothing was written, and the row is read as it is now.
+        // Saved since, by a person or a draft the run made: the row is read as it is now. Already as asked, this pause
+        // sent again after its answer was lost is said done; otherwise nothing was written.
         await this.refresh(companyId);
-        this.feedback.failure('live.saved_since');
+        if (this.rows().find((one) => one.id === row.id)?.paused === paused) {
+          this.feedback.success(paused ? `${TEXTS}.paused` : `${TEXTS}.resumed`, {
+            description: row.description,
+          });
+        } else {
+          this.feedback.failure('live.saved_since');
+        }
       } else {
         this.requests.refuse(error);
       }
@@ -396,4 +410,13 @@ export class RecurringExpensesPage implements OnInit {
       this.busy.set(false);
     }
   }
+}
+
+/** Whether the row holds what a revision sent, each value as the API keeps it, its version and pause aside. */
+function heldAsSent(sent: RecurringExpenseRevision, held: RecurringExpenseRow): boolean {
+  const kept = recurringExpenseRevision(held, recurringExpenseValues(held));
+  return partKeptAs(
+    JSON.stringify({ ...sent, paused: null, version: null }),
+    JSON.stringify({ ...kept, paused: null, version: null }),
+  );
 }

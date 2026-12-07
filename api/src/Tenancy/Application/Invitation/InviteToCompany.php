@@ -78,7 +78,7 @@ final readonly class InviteToCompany implements DeclaresAuditActions
     /** @throws CompanyNotFound|UnknownRole|RoleNotManageable|AlreadyAMember */
     public function handle(InviteRequest $request, ?Uuid $actorUserId): InviteOutcome
     {
-        [$company, $email, $existing] = $this->transactions->run(function () use ($request, $actorUserId): array {
+        $email = $this->transactions->run(function () use ($request, $actorUserId): Email {
             // Checked before anything is written or sent, so a bad role cannot leave a half-made invitation behind.
             [$company, $role] = $this->bounded($request, $actorUserId);
 
@@ -121,17 +121,18 @@ final readonly class InviteToCompany implements DeclaresAuditActions
             // link the mail carries, and the one made here is never written out.
             $this->mailQueue->queue($invitation->getId());
 
-            return [$company, $email, $existing];
-        });
+            // The link stays in the mail: a notification is stored and shown to whoever holds the session later. Told in
+            // the same unit, so an invitation rolled back tells nobody and one made is never answered as failed.
+            if (null !== $existing) {
+                $this->notifications->publish(new Notification(
+                    'user:'.$existing->getId()->toRfc4122(),
+                    self::RECEIVED,
+                    ['company_id' => $company->getId()->toRfc4122(), 'company' => $company->getName(), 'role' => $request->roleName],
+                ));
+            }
 
-        // The link stays in the mail: a notification is stored and shown to whoever holds the session later.
-        if (null !== $existing) {
-            $this->notifications->publish(new Notification(
-                'user:'.$existing->getId()->toRfc4122(),
-                self::RECEIVED,
-                ['company_id' => $company->getId()->toRfc4122(), 'company' => $company->getName(), 'role' => $request->roleName],
-            ));
-        }
+            return $email;
+        });
 
         return new InviteOutcome($email->value, $request->roleName);
     }

@@ -4,6 +4,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { StepUp } from '../shared/step-up/step-up';
 import type { FieldValue } from '../shared/form/form-types';
+import { keptAs } from '../shared/form/form-merge';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { PlatformApi, PlatformRefused } from './platform-api';
 import {
@@ -221,13 +222,25 @@ export class PlatformFacade {
     );
     if (saved === false && this.state.error() === 'record_changed') {
       try {
-        this.subscriptionSignal.set(await this.api.subscription(companyId));
+        const now = await this.api.subscription(companyId);
+        this.subscriptionSignal.set(now);
+        // Sent again after its answer was lost, the save met the version its own first send moved on: what is held
+        // now being what was sent, it is this save, said as saved.
+        if (now !== null && sameTerms(terms, now)) return await this.savedAfterAll();
       } catch (error) {
         this.state.fail(error);
       }
     }
 
     return saved;
+  }
+
+  /** A write the platform holds after all: the error is put aside and what its success reads is read. */
+  private async savedAfterAll(): Promise<true> {
+    this.state.clearError();
+    await this.refreshCompanies();
+    await this.auth.refresh();
+    return true;
   }
 
   /**
@@ -245,7 +258,10 @@ export class PlatformFacade {
     });
     if (stopped === false && this.state.error() === 'record_changed') {
       try {
-        this.subscriptionSignal.set(await this.api.subscription(companyId));
+        const now = await this.api.subscription(companyId);
+        this.subscriptionSignal.set(now);
+        // No terms left is what the stop asked: one sent again after its answer was lost is this stop.
+        if (now === null) return await this.savedAfterAll();
       } catch (error) {
         this.state.fail(error);
       }
@@ -457,7 +473,13 @@ export class PlatformFacade {
     );
     if (!saved && this.state.error() === 'record_changed') {
       try {
-        this.holdSettings(await this.api.settings());
+        const now = await this.api.settings();
+        this.holdSettings(now);
+        // Every key holding what was sent, the save met the versions its own first send moved on: it is this save.
+        if (changes.every(({ key, value }) => keptAs(value, fieldValue(now.values[key])))) {
+          this.state.clearError();
+          return true;
+        }
       } catch (error) {
         this.state.fail(error);
       }
@@ -586,4 +608,20 @@ export interface PlatformRefusals {
 
 function codeOf(error: unknown): PlatformError | UnknownRefusal {
   return error instanceof PlatformRefused ? error.code : 'network';
+}
+
+/** Whether the terms held are those sent, each as the API keeps it (a price's scale, a text's ends). */
+function sameTerms(sent: SubscriptionTerms, held: SubscriptionTerms): boolean {
+  return (Object.keys(sent) as (keyof SubscriptionTerms)[]).every((term) =>
+    keptAs(sent[term], held[term]),
+  );
+}
+
+/** A setting's value as a field holds it; anything else reads as no value. */
+function fieldValue(value: unknown): FieldValue | undefined {
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+    ? value
+    : value === null
+      ? null
+      : undefined;
 }

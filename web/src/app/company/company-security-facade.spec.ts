@@ -82,15 +82,28 @@ describe('CompanySecurityFacade', () => {
     expect(facade.passkeyEntry()).toEqual({ on: false, version: 3, writable: true });
   });
 
-  it('says a passkey entry another person saved meanwhile, and keeps what it read', async () => {
+  it('says a passkey entry another person saved meanwhile, and shows it as now saved', async () => {
     api.read.mockResolvedValue({ mfaRequired: false, writable: true });
     await facade.load('c1');
     settings.changeAll.mockRejectedValue(new SettingsRefused('record_changed'));
+    settings.chain.mockResolvedValueOnce([entryRow(true, 4)]);
 
     expect(await facade.takePasskeys('c1', false)).toBe(false);
 
     expect(facade.error()).toBe('record_changed');
-    expect(facade.passkeyEntry()).toEqual({ on: true, version: 0, writable: true });
+    expect(facade.passkeyEntry()).toEqual({ on: true, version: 4, writable: true });
+  });
+
+  it('takes a passkey entry sent again after its answer was lost, saved as sent, as saved', async () => {
+    api.read.mockResolvedValue({ mfaRequired: false, writable: true });
+    await facade.load('c1');
+    settings.changeAll.mockRejectedValue(new SettingsRefused('record_changed'));
+    settings.chain.mockResolvedValueOnce([entryRow(false, 4)]);
+
+    expect(await facade.takePasskeys('c1', false)).toBe(true);
+
+    expect(facade.error()).toBeNull();
+    expect(facade.passkeyEntry()).toEqual({ on: false, version: 4, writable: true });
   });
 
   it('saves a change, then reads the signed-in state again, which decides whether this account must enrol', async () => {

@@ -238,18 +238,22 @@ export class DocumentDesignPage implements OnInit {
 
   protected async save(): Promise<void> {
     const companyId = this.company()?.id;
-    const changes = designChanges(this.saved(), this.chosen());
+    const chosen = this.chosen();
+    const changes = designChanges(this.saved(), chosen);
     if (!companyId || this.busy() || this.form.invalid || changes.length === 0) return;
     if (await this.settings.save(companyId, versioned(changes, this.versions))) {
       this.adopt(savedDesign(this.settings.rows()));
       this.feedback.success('documents.saved');
     } else if (this.settings.error() === 'record_changed') {
-      // The form shows the design as it is now saved; what was chosen here was not kept, which the toast says.
+      // The form shows the design as it is now saved. What is saved is what was chosen here when this save was sent
+      // again after its answer was lost: it is said as saved; otherwise what was chosen was not kept, as the toast says.
       this.settings.clearError();
       await this.settings.load(companyId);
-      this.adopt(savedDesign(this.settings.rows()));
+      const now = savedDesign(this.settings.rows());
+      this.adopt(now);
       await this.showPreview();
-      this.feedback.failure('live.saved_since');
+      if (designChanges(now, chosen).length === 0) this.feedback.success('documents.saved');
+      else this.feedback.failure('live.saved_since');
     }
   }
 

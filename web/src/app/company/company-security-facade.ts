@@ -12,6 +12,7 @@ import {
 } from './company-security-api';
 import { sessionSignal } from '../shared/session/session-data';
 import { SettingsApi, SettingsRefused } from '../shared/settings/settings-api';
+import { sessionLeft } from '../shared/errors/said-already';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import type { SettingRow } from '../shared/settings/settings-types';
 
@@ -59,9 +60,24 @@ export class CompanySecurityFacade {
     const current = this.passkeyEntrySignal();
     if (current === null) return false;
     return this.state.write(async () => {
-      await this.settings.changeAll(companyId, 'company', [
-        { key: PASSKEY_ENTRY, value: on, version: current.version },
-      ]);
+      try {
+        await this.settings.changeAll(companyId, 'company', [
+          { key: PASSKEY_ENTRY, value: on, version: current.version },
+        ]);
+      } catch (error) {
+        if (
+          sessionLeft(error) ||
+          !(error instanceof SettingsRefused && error.code === 'record_changed')
+        ) {
+          throw error;
+        }
+        // Saved since: the switch shows what is saved now. When that is what was sent, this save was sent again after
+        // its answer was lost and is the person's own, said as saved; otherwise it was not kept.
+        const now = passkeyEntryOf(await this.settings.chain(companyId, 'presentation'));
+        this.passkeyEntrySignal.set(now);
+        if (now?.on !== on) throw error;
+        return;
+      }
       this.passkeyEntrySignal.set(
         passkeyEntryOf(await this.settings.chain(companyId, 'presentation')),
       );
