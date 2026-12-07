@@ -338,12 +338,13 @@ describe('RecordDeletes', () => {
 
   it('asks the API what a merge of aliases moves and leaves, offers it, and merges into the one kept', async () => {
     const preview = [
-      { id: 'v1', label: 'F-001 Sotumag', moves: [], stays: [] },
+      { id: 'v1', label: 'F-001 Sotumag', moves: [], stays: [], carries: [] },
       {
         id: 'v2',
         label: 'F-002 Sotumag Sfax',
         moves: [{ table: 'purchase_order', count: 1 }],
         stays: [{ table: 'expense', count: 3 }],
+        carries: [],
       },
     ];
     api.previewMerge.mockResolvedValue(preview);

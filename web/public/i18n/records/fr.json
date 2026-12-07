@@ -27,7 +27,17 @@
       "alias": "« {{name}} » reste, désactivée, et renvoie vers la fiche gardée. Ce qui passe dans la fiche gardée : {{moves}}.",
       "alias_empty": "« {{name}} » reste, désactivée, et renvoie vers la fiche gardée. Rien ne passe dans la fiche gardée.",
       "alias_stays": "Ce qui reste au nom de « {{name}} », tel que les livres et le stock l’ont enregistré : {{stays}}.",
-      "undo_hint_alias": "La fusion peut être annulée pendant {{duration}}, depuis le message qui suit ou « Récemment supprimés », tant que rien n’a été reçu ni enregistré au nom de la fiche gardée."
+      "undo_hint_alias": "La fusion peut être annulée pendant {{duration}}, depuis le message qui suit ou « Récemment supprimés », tant que rien n’a été reçu ni enregistré au nom de la fiche gardée.",
+      "carries": {
+        "stock": "Le stock de « {{name}} » passe à la fiche gardée : {{quantity}} sur {places, plural, one {{{places}} emplacement} other {{{places}} emplacements}}, d’une valeur de {{value}}.",
+        "stock_units": "Le stock de « {{name}} » passe à la fiche gardée : {{quantity}} sur {places, plural, one {{{places}} emplacement} other {{{places}} emplacements}}.",
+        "stock_held": "Le stock de « {{name}} » passe à la fiche gardée.",
+        "stock_unseen": "« {{name}} » détient {{quantity}} sur {places, plural, one {{{places}} emplacement} other {{{places}} emplacements}}, qui passe à la fiche gardée à sa valeur : seule une personne qui voit les coûts peut la fusionner.",
+        "stock_unseen_held": "« {{name}} » détient du stock, qui passe à la fiche gardée à sa valeur : seule une personne qui voit les coûts peut la fusionner.",
+        "cost_pending": "Une réception de « {{name}} » attend son coût : la fusion sera refusée tant qu’il n’est pas saisi.",
+        "main_contacts": "« {{name}} » a un contact principal, comme une autre fiche choisie : l’entreprise refuse la fusion tant qu’il en reste plus d’un.",
+        "other": "La fusion fera aussi passer à la fiche gardée d’autres éléments de « {{name}} », qu’elle dira une fois faite."
+      }
     },
     "tables": {
       "stock_movement": "{{count}} {count, plural, one {mouvement de stock} other {mouvements de stock}}",

@@ -113,7 +113,8 @@ the end of § Lessons here; one about writing a test goes to
   `MergedAway`: an alias stays switched off pointing at the record kept (`merged_into_id`, which `RecordReferenceCoverage`
   requires of its table), a removed one goes as a delete does; a subject that says nothing is not merged; a subject may be only some of its table's rows (`whereColumn`: a document's drafts, an issued one answering
   404) and named through another table (`labelTable`: a draft by its customer); `PreviewMerge`
-  says what moves and what stays, and the undo is the removal's restore; what no row carries a module does through
+  says what moves and what stays, and what a module's `MergeEffects` carries beyond the rows (`previewing`: a product's
+  stock, its places and, to a cost reader, its worth, or the refusal known whichever is kept, `MergedStockHeld`; a customer's `main_contacts`), and `refusing` says a module's refusal before the proof is asked, read only, `merging` deciding again under the merge's locks; the undo is the removal's restore; what no row carries a module does through
   `MergeEffects`, asking `MergeActor` for a right the merge needs, such as the stock a product held, which
   `Inventory/Application/Merge/CarryMergedStock` carries to the product kept as `merge` movements and back on an undo,
   after which the stock store refuses any movement of the product merged away; a screen naming a vendor merged away
@@ -298,3 +299,6 @@ The gates holding the API and the web together (`effect-kinds.sh`, `typed-emails
   (`ScalarColumnHydrator` is `fetchFirstColumn()`): a uuid column comes back as its text under a `@var list<Uuid>`
   nobody checks. Read it through `Uuid::fromString(Rows::text($id))`; `PurchaseOrderRepository::vendorIds` and
   `VendorRepository::idsNamed` do (2026-12-01, S0.10t-po2).
+- php-cs-fixer is not idempotent on a long `match` either: `make check FIX=1` broke one over lines without its trailing
+  comma, the next `make check` said « ok » from the fixer's cache, and the snapshot gate's run reddened on the comma
+  (2026-12-06, S5.68). After `FIX=1`, check the PHP files with `--using-cache=no` before staging.

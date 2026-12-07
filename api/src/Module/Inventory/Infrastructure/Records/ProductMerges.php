@@ -10,7 +10,9 @@ declare(strict_types=1);
 namespace App\Module\Inventory\Infrastructure\Records;
 
 use App\Module\Inventory\Application\Merge\CarryMergedStock;
+use App\Module\Inventory\Application\Merge\MergedStockHeld;
 use App\Module\Inventory\Application\Merge\StockNotCarried;
+use App\Module\Inventory\Infrastructure\ApiPlatform\Security\StockPermission;
 use App\Module\Products\Infrastructure\ApiPlatform\Security\ProductPermission;
 use App\Records\Application\Merge\MergeActor;
 use App\Records\Application\Merge\MergeEffects;
@@ -23,13 +25,27 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class ProductMerges implements MergeEffects
 {
-    public function __construct(private CarryMergedStock $stock)
+    public function __construct(private CarryMergedStock $stock, private MergedStockHeld $held)
     {
     }
 
     public function subject(): string
     {
         return 'product';
+    }
+
+    public function previewing(Uuid $companyId, array $ids, MergeActor $actor): array
+    {
+        return $this->held->said($companyId, $ids, $actor->may(StockPermission::READ), $actor->may(ProductPermission::COST_READ));
+    }
+
+    public function refusing(Uuid $companyId, Uuid $keptId, array $mergedIds, MergeActor $actor): void
+    {
+        try {
+            $this->stock->refusal($companyId, $keptId, $mergedIds, $actor->may(ProductPermission::COST_READ));
+        } catch (StockNotCarried $refused) {
+            throw new MergeRefused($refused->reason, $refused->getMessage(), $refused->params);
+        }
     }
 
     public function merging(Uuid $companyId, Uuid $mergeId, Uuid $keptId, array $mergedIds, MergeActor $actor, \DateTimeImmutable $at): void

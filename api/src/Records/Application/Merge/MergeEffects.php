@@ -24,6 +24,27 @@ interface MergeEffects
     public function subject(): string;
 
     /**
+     * What merging these records would do beyond pointing rows elsewhere, said of each before anything runs and true
+     * whichever of them is kept, read only: a kind the screens word and its figures, only those the actor may read.
+     *
+     * @param non-empty-list<Uuid> $ids
+     *
+     * @return array<string, list<array{kind: string, params: array<string, string|int>}>> by record id, a record carrying nothing left out
+     */
+    public function previewing(Uuid $companyId, array $ids, MergeActor $actor): array;
+
+    /**
+     * Why this merge would be refused, asked before the proof is, read only and without a lock: a person is never asked
+     * to prove who they are for a merge refused anyway. `merging` asks again under the merge's locks, which decide; a
+     * record the company does not hold is left to the merge, which refuses it as unknown.
+     *
+     * @param non-empty-list<Uuid> $mergedIds
+     *
+     * @throws MergeRefused
+     */
+    public function refusing(Uuid $companyId, Uuid $keptId, array $mergedIds, MergeActor $actor): void;
+
+    /**
      * Before the records merged away are aliased, while they still stand as themselves; what the merge writes beyond
      * merging, the actor must hold the right to.
      *

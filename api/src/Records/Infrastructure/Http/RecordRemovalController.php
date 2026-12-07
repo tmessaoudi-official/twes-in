@@ -119,7 +119,7 @@ final readonly class RecordRemovalController
         $this->moduleOn($company, $subject);
         $ids = $request->query->all()['ids'] ?? null;
 
-        return $this->answer(fn (): Response => new JsonResponse($this->preview->handle($company, $subject, $ids)));
+        return $this->answer(fn (): Response => new JsonResponse($this->preview->handle($company, $subject, $ids, new MergeActor($this->guard->account()->getId(), fn (string $permission): bool => $this->guard->may($company, $permission)))));
     }
 
     #[Route('/api/companies/{companyId}/record-removals', name: 'api_record_removal_list', methods: ['GET'])]

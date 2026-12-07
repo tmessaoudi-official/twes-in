@@ -57,12 +57,22 @@ export interface TableCount {
 }
 
 /**
- * What a merge would do to one record, said before it runs: what names it and moves to the record kept, and what names
- * it and stays, as the books and the stock recorded it. Counts only.
+ * What a merge would do to one record, said before it runs: what names it and moves to the record kept, what names it
+ * and stays, as the books and the stock recorded it, and what its module carries beyond the rows. Counts only.
  */
 export interface MergePreview extends RemovedItem {
   readonly moves: readonly TableCount[];
   readonly stays: readonly TableCount[];
+  readonly carries: readonly MergeCarry[];
+}
+
+/**
+ * What a merge carries of one record beyond its rows, as the subject's module says it before the merge runs: a kind the
+ * screen words and its figures, only those the reader may read (a product's goods, their places and their worth).
+ */
+export interface MergeCarry {
+  readonly kind: string;
+  readonly params: Readonly<Record<string, string | number>>;
 }
 
 /** Why the API refused, as the screens translate it. */

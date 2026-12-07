@@ -263,6 +263,54 @@ final class ProductMergeTest extends ApiTestCase
         self::assertSame(['1.000', '1.000', '0.000'], [$this->lotOf($kept, 'SN-1')[0], $this->lotOf($kept, 'SN-2')[0], $this->lotOf($merged, 'SN-2')[0]]);
     }
 
+    /** A refusal known before anything is written, the merge's own or the stock's, is told before a proof is asked: nobody proves who they are for a merge refused anyway. */
+    public function testARefusalKnownBeforeTheProofIsSaidWithoutAskingIt(): void
+    {
+        $this->signedIn(prove: false);
+        $this->postJson($this->path('record-merges'), ['subject' => 'product', 'keptId' => $this->products['VIS-6'], 'ids' => [$this->products['VIS-P']]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['merge_mismatch', 'unit_id'], [$this->json()['error'] ?? null, $this->json()['column'] ?? null], 'the merge\'s own refusal too');
+
+        [$kept, $merged] = [$this->products['PC-S'], $this->products['PC-S2']];
+        $this->received($kept, '1', '900.000', 'SN-1');
+        $this->received($merged, '1', '900.000', 'SN-1');
+
+        $this->postJson($this->path('record-merges'), ['subject' => 'product', 'keptId' => $kept, 'ids' => [$merged]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['merge_refused', 'serial_held', 'SN-1'], [$this->json()['error'] ?? null, $this->json()['reason'] ?? null, $this->json()['code'] ?? null]);
+
+        $this->received($this->products['VIS-6B'], '5', '2.000');
+        $this->signedIn(prove: false, email: 'stock@twes.local', costs: false);
+        $this->postJson($this->path('record-merges'), ['subject' => 'product', 'keptId' => $this->products['VIS-6'], 'ids' => [$this->products['VIS-6B']]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['merge_refused', 'costs_unseen'], [$this->json()['error'] ?? null, $this->json()['reason'] ?? null]);
+
+        $this->postJson($this->path('record-merges'), ['subject' => 'product', 'keptId' => $this->products['VIS-6'], 'ids' => [$this->products['VIS-6C']]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        self::assertSame('step_up_required', $this->json()['error'] ?? null, 'a merge nothing refuses still takes the proof');
+    }
+
+    /**
+     * Read before the proof and without a lock, a refusal can be missed: two products merged away holding one lot code
+     * dated otherwise meet only once the first is carried. The merge's own run, under its locks, still refuses it.
+     */
+    public function testTwoLotsMergedAwayDatedOtherwiseAreRefusedByTheMergeItself(): void
+    {
+        $this->aProduct('VIS-L3', 'C62', ProductKind::Goods, ProductTracking::Lot, self::heldNow());
+        $this->em()->flush();
+        $this->signedIn();
+        [$kept, $first, $second] = [$this->products['VIS-L'], $this->products['VIS-L2'], $this->products['VIS-L3']];
+        $this->received($first, '1', '1.000', 'L-1', '2027-01-31');
+        $this->received($second, '1', '1.000', 'L-1', '2027-03-31');
+
+        $this->postJson($this->path('record-merges'), ['subject' => 'product', 'keptId' => $kept, 'ids' => [$first, $second]]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['merge_refused', 'lot_dated_otherwise', 'L-1'], [$this->json()['error'] ?? null, $this->json()['reason'] ?? null, $this->json()['code'] ?? null]);
+        self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM stock_lot WHERE product_id = ?', [$kept]), 'nothing the refused merge opened stays');
+        self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM product WHERE merged_into_id IS NOT NULL'));
+    }
+
     /** One lot has one date: two lots of one code dated differently are two things the shop must sort out first. */
     public function testALotOfTheSameCodeDatedOtherwiseRefusesTheMerge(): void
     {
@@ -529,7 +577,82 @@ final class ProductMergeTest extends ApiTestCase
             'label' => 'VIS-6B VIS-6B',
             'moves' => [['table' => 'invoice_line', 'count' => 1], ['table' => 'product_barcode', 'count' => 1], ['table' => 'purchase_order_line', 'count' => 1]],
             'stays' => [['table' => 'invoice_line', 'count' => 1]],
+            'carries' => [],
         ]], $this->json());
+    }
+
+    /**
+     * What a merge carries beyond its rows is said before it runs, of each product whichever is kept: the goods it holds,
+     * how many places hold them and, to whoever reads costs, their worth, the very figures the merge then says it carried.
+     */
+    public function testThePreviewSaysTheStockEachProductWouldCarry(): void
+    {
+        $this->signedIn();
+        [$kept, $merged, $other] = [$this->products['VIS-6'], $this->products['VIS-6B'], $this->products['VIS-6C']];
+        $this->received($kept, '3', '4.000');
+        $this->received($merged, '5', '2.000');
+        $this->received($other, '2', '2.500');
+        $this->receivedEarlier();
+
+        self::assertSame([
+            $kept => [['kind' => 'stock', 'params' => ['quantity' => '3.000', 'places' => 1, 'value' => '12.0000']]],
+            $merged => [['kind' => 'stock', 'params' => ['quantity' => '5.000', 'places' => 1, 'value' => '10.0000']]],
+            $other => [['kind' => 'stock', 'params' => ['quantity' => '2.000', 'places' => 1, 'value' => '5.0000']]],
+        ], $this->carries('product', [$kept, $merged, $other]));
+
+        $this->merged($kept, [$merged, $other]);
+        self::assertSame(
+            [['kind' => 'stock.merge_carried', 'id' => $kept, 'params' => ['quantity' => '7.000', 'value' => '15.0000']]],
+            $this->effects('stock.merge_carried'),
+            'the merge carries what its preview said: 5 + 2 units, worth 10 + 5',
+        );
+    }
+
+    /**
+     * Goods held refuse the merge of whoever reads no costs, since they move what the product kept is worth: the preview
+     * says so, the goods and their places but never their worth, and a product holding nothing says nothing.
+     */
+    public function testThePreviewTellsWhoeverReadsNoCostsThatGoodsHeldRefuseTheMerge(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->products['VIS-L'], $this->products['VIS-L2']];
+        $this->received($merged, '4', '1.000', 'L-1', '2027-01-31');
+        $this->received($merged, '1', '1.000', 'L-2', '2027-02-28');
+        $this->signedIn(email: 'stock@twes.local', costs: false);
+
+        self::assertSame([
+            $kept => [],
+            $merged => [['kind' => 'stock_unseen', 'params' => ['quantity' => '5.000', 'places' => 1]]],
+        ], $this->carries('product', [$kept, $merged]), 'two lots on one shelf are one place');
+    }
+
+    /** Whoever reads no stock is told goods are carried, never how many nor where. */
+    public function testThePreviewNamesNoQuantityToWhoeverReadsNoStock(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->products['VIS-6'], $this->products['VIS-6B']];
+        $this->received($merged, '5', '2.000');
+        $this->signedIn(email: 'catalogue@twes.local', stock: false);
+
+        self::assertSame([
+            $kept => [],
+            $merged => [['kind' => 'stock', 'params' => []]],
+        ], $this->carries('product', [$kept, $merged]));
+    }
+
+    /** A receipt waiting for its cost refuses the merge whichever product is kept, which the preview says of that product. */
+    public function testThePreviewSaysAReceiptAwaitingItsCostRefusesTheMerge(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->products['VIS-6'], $this->products['VIS-6B']];
+        $this->received($kept, '1', '4.000');
+        $this->received($merged, '3', '2.000');
+        $this->em()->getConnection()->executeStatement('UPDATE stock_movement SET unit_cost = NULL, cost_to_complete = true WHERE product_id = ?', [$merged]);
+
+        self::assertSame([
+            $kept => [['kind' => 'stock', 'params' => ['quantity' => '1.000', 'places' => 1, 'value' => '4.0000']]],
+            $merged => [['kind' => 'cost_pending', 'params' => []]],
+        ], $this->carries('product', [$kept, $merged]));
     }
 
     /** What still names a product merged away is never written anew: its drafts are refused it, its form is read again. */
@@ -801,6 +924,25 @@ final class ProductMergeTest extends ApiTestCase
     }
 
     /**
+     * @param list<string> $ids
+     *
+     * @return array<string, mixed> what the merge's preview says each record carries beyond its rows, by id
+     */
+    private function carries(string $subject, array $ids): array
+    {
+        $this->getJson($this->path('record-merges/preview?subject='.$subject.'&ids[]='.implode('&ids[]=', $ids)));
+        self::assertResponseIsSuccessful();
+        $carries = [];
+        foreach ($this->json() as $record) {
+            self::assertIsArray($record);
+            self::assertIsString($record['id'] ?? null);
+            $carries[$record['id']] = $record['carries'] ?? null;
+        }
+
+        return $carries;
+    }
+
+    /**
      * The goods arrived a minute before the merge: a movement of the product kept dated in the merge's own second is
      * taken as one after it, which would leave the merge no longer undone.
      */
@@ -899,10 +1041,12 @@ final class ProductMergeTest extends ApiTestCase
         return $id;
     }
 
-    private function signedIn(bool $prove = true, string $email = 'shop@twes.local', bool $costs = true): void
+    private function signedIn(bool $prove = true, string $email = 'shop@twes.local', bool $costs = true, bool $stock = true): void
     {
-        $permissions = ['company.read', 'customer.read', 'invoice.read', 'invoice.write', 'quote.read', 'quote.write', 'delivery_note.read', 'delivery_note.write', 'delivery_note.validate', 'vendor.read', 'purchase.read', 'purchase.write', 'purchase.receive', 'stock.read', 'stock.write', 'product.read', 'product.write', ...($costs ? ['product.cost.read'] : [])];
-        $this->createUser($email, self::PASSWORD, $this->em()->find(Company::class, $this->company->getId()) ?? $this->company, $permissions, $costs ? 'member' : 'stock keeper');
+        $permissions = ['company.read', 'customer.read', 'invoice.read', 'invoice.write', 'quote.read', 'quote.write', 'delivery_note.read', 'delivery_note.write', 'delivery_note.validate', 'vendor.read', 'purchase.read', 'purchase.write', 'purchase.receive', ...($stock ? ['stock.read'] : []), 'stock.write', 'product.read', 'product.write', ...($costs ? ['product.cost.read'] : [])];
+        $this->createUser($email, self::PASSWORD, $this->em()->find(Company::class, $this->company->getId()) ?? $this->company, $permissions, match (true) {
+            !$costs => 'stock keeper', !$stock => 'catalogue keeper', default => 'member',
+        });
         $this->login($email, self::PASSWORD);
         self::assertResponseIsSuccessful();
         if ($prove) {

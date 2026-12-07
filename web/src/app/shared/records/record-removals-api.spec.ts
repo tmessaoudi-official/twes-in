@@ -160,13 +160,14 @@ describe('RecordRemovalsApi', () => {
     ]);
   });
 
-  it('previews a merge: what moves to the record kept and what stays naming each record, by table', async () => {
+  it('previews a merge: what moves to the record kept, what stays naming each record, by table, and what each carries', async () => {
     const preview = [
       {
         id: 'm/1',
         label: 'F-002 Sotumag Sfax',
         moves: [{ table: 'purchase_order', count: 1 }],
         stays: [{ table: 'expense', count: 3 }],
+        carries: [],
       },
     ];
     const asked = api.previewMerge('c/1', 'vendor', ['k1', 'm/1']);

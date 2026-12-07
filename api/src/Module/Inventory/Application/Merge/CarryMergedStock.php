@@ -51,6 +51,51 @@ final readonly class CarryMergedStock
     }
 
     /**
+     * Why carrying this stock would be refused, read before the merge asks its proof: the same tests `carry` makes, read
+     * only and without a lock, so the merge's own run decides. A product the company does not hold is left to the merge.
+     *
+     * @param non-empty-list<Uuid> $mergedIds
+     * @param bool                 $readsCosts whether the person merging reads costs
+     *
+     * @throws StockNotCarried
+     */
+    public function refusal(Uuid $companyId, Uuid $keptId, array $mergedIds, bool $readsCosts): void
+    {
+        $kept = $this->products->ofIdInCompany($keptId, $companyId);
+        if (null === $kept) {
+            return;
+        }
+        $this->refuseAwaitingCost($companyId, $kept);
+        foreach (self::sorted($mergedIds) as $mergedId) {
+            $merged = $this->products->ofIdInCompany($mergedId, $companyId);
+            if (null === $merged) {
+                continue;
+            }
+            // In `carry`'s order: every lot's twin first, then the receipts, then what each place holds.
+            $twins = [];
+            foreach ($this->lots->ofProduct($merged->getId()) as $lot) {
+                $twins[$lot->getId()->toRfc4122()] = $this->datedTwin($kept, $lot);
+            }
+            $this->refuseAwaitingCost($companyId, $merged);
+            foreach ($this->movements->levelsOf($companyId, $merged->getId()) as $level) {
+                $quantity = is_numeric($level->quantity) ? $level->quantity : throw new \LogicException('A level\'s quantity is a number.');
+                if (0 === new Number($quantity)->compare(0)) {
+                    continue;
+                }
+                $this->refuseUnseen($readsCosts, $kept, $merged);
+                $lot = null === $level->lotId ? null : $this->lots->ofIdInCompany($level->lotId, $companyId);
+                if (null === $lot) {
+                    continue;
+                }
+                $key = $lot->getId()->toRfc4122();
+                // A lot opened while nothing was locked has its twin found now, as `carry` finds it.
+                $twin = \array_key_exists($key, $twins) ? $twins[$key] : ($twins[$key] = $this->datedTwin($kept, $lot));
+                $this->refuseSerialHeld($kept, $lot->getCode(), null === $twin ? '0' : $this->movements->onHandOfLot($twin->getId()), $quantity);
+            }
+        }
+    }
+
+    /**
      * @param non-empty-list<Uuid> $mergedIds
      * @param bool                 $readsCosts whether the person merging reads costs: goods carried move what the product kept is worth
      *
@@ -59,11 +104,7 @@ final readonly class CarryMergedStock
     public function carry(Uuid $companyId, Uuid $mergeId, Uuid $keptId, array $mergedIds, bool $readsCosts, Uuid $actorUserId): void
     {
         $kept = $this->product($keptId, $companyId);
-        // A cost entered later shares its difference over what left the product since the receipt; goods carried in
-        // and back by an undo would read as goods gone, so a receipt awaiting its cost holds the product kept too.
-        if ($this->movements->awaitsCost($companyId, $kept->getId())) {
-            throw new StockNotCarried('cost_pending', \sprintf('A receipt of %s waits for its cost: enter it before merging.', $kept->getReference()), ['reference' => $kept->getReference()]);
-        }
+        $this->refuseAwaitingCost($companyId, $kept);
         $arrived = [];
         foreach (self::sorted($mergedIds) as $mergedId) {
             $merged = $this->product($mergedId, $companyId);
@@ -76,26 +117,21 @@ final readonly class CarryMergedStock
             foreach (self::sorted([$kept->getId(), $merged->getId()]) as $locked) {
                 $this->movements->lockValueOf($locked);
             }
-            // A cost entered later corrects the receipt's own product, which a product merged away no longer moves.
-            if ($this->movements->awaitsCost($companyId, $merged->getId())) {
-                throw new StockNotCarried('cost_pending', \sprintf('A receipt of %s waits for its cost: enter it before merging.', $merged->getReference()), ['reference' => $merged->getReference()]);
-            }
+            $this->refuseAwaitingCost($companyId, $merged);
             $carried = [];
             foreach ($this->movements->levelsOf($companyId, $merged->getId()) as $level) {
                 $quantity = is_numeric($level->quantity) ? $level->quantity : throw new \LogicException('A level\'s quantity is a number.');
                 if (0 === new Number($quantity)->compare(0)) {
                     continue;
                 }
-                if (!$readsCosts) {
-                    throw new StockNotCarried('costs_unseen', \sprintf('%s holds goods, which go to %s at what they are worth: only whoever reads costs merges them.', $merged->getReference(), $kept->getReference()));
-                }
+                $this->refuseUnseen($readsCosts, $kept, $merged);
                 $location = $this->locations->ofIdInCompany($level->locationId, $companyId)
                     ?? throw new \LogicException('A level is of one of the company\'s locations.');
                 $lot = null === $level->lotId ? null : ($this->lots->ofIdInCompany($level->lotId, $companyId) ?? throw new \LogicException('A level is of one of the company\'s lots.'));
                 // A lot opened for it while the merge waited for its stock has its twin found now.
                 $twin = null === $lot ? null : ($twins[$lot->getId()->toRfc4122()] ??= $this->twin($kept, $lot));
-                if (null !== $twin && ProductTracking::Serial === $kept->getTracking() && 1 === new Number($this->movements->onHandOfLot($twin->getId()))->add($quantity)->compare(1)) {
-                    throw new StockNotCarried('serial_held', \sprintf('%s already holds the serial number %s.', $kept->getReference(), $twin->getCode()), ['code' => $twin->getCode()]);
+                if (null !== $twin) {
+                    $this->refuseSerialHeld($kept, $twin->getCode(), $this->movements->onHandOfLot($twin->getId()), $quantity);
                 }
                 $pair = StockMovement::carried($merged, $lot, $kept, $twin, $location, $quantity, self::sourceOf($mergeId, $merged), $actorUserId, $this->clock->now());
                 array_push($carried, ...$pair);
@@ -179,16 +215,78 @@ final readonly class CarryMergedStock
 
             return $twin;
         }
-        $date = $lot->getExpiresOn()?->format('Y-m-d');
-        $twinDate = $twin->getExpiresOn()?->format('Y-m-d');
-        if (null !== $date && null !== $twinDate && $date !== $twinDate) {
-            throw new StockNotCarried('lot_dated_otherwise', \sprintf('The lot %s is used by %s on %s and by %s on %s: one lot has one date.', $lot->getCode(), $kept->getReference(), $twinDate, $lot->getProduct()->getReference(), $date), ['code' => $lot->getCode()]);
-        }
+        self::refuseDatedOtherwise($kept, $lot, $twin);
         if ($twin->dated($lot->getExpiresOn())) {
             $this->lots->save($twin);
         }
 
         return $twin;
+    }
+
+    /**
+     * A cost entered later shares its difference over what left the product since the receipt; goods carried in and back
+     * by an undo would read as goods gone, and a product merged away no longer moves: either waiting holds the merge.
+     *
+     * @throws StockNotCarried
+     */
+    private function refuseAwaitingCost(Uuid $companyId, Product $product): void
+    {
+        if ($this->movements->awaitsCost($companyId, $product->getId())) {
+            throw new StockNotCarried('cost_pending', \sprintf('A receipt of %s waits for its cost: enter it before merging.', $product->getReference()), ['reference' => $product->getReference()]);
+        }
+    }
+
+    /**
+     * The lot of the product kept under this lot's code, read without a lock and refused when dated otherwise; null
+     * where the merge would open it.
+     *
+     * @throws StockNotCarried
+     */
+    private function datedTwin(Product $kept, StockLot $lot): ?StockLot
+    {
+        $twin = $this->lots->ofCode($kept->getId(), $lot->getCode());
+        if (null !== $twin) {
+            self::refuseDatedOtherwise($kept, $lot, $twin);
+        }
+
+        return $twin;
+    }
+
+    /** @throws StockNotCarried */
+    private function refuseUnseen(bool $readsCosts, Product $kept, Product $merged): void
+    {
+        if (!$readsCosts) {
+            throw new StockNotCarried('costs_unseen', \sprintf('%s holds goods, which go to %s at what they are worth: only whoever reads costs merges them.', $merged->getReference(), $kept->getReference()));
+        }
+    }
+
+    /**
+     * A serial number is one unit: the product kept holding it already, or more of it arriving, refuses the merge.
+     *
+     * @param numeric-string $onHand   what the product kept holds of that number
+     * @param numeric-string $quantity what arrives of it
+     *
+     * @throws StockNotCarried
+     */
+    private function refuseSerialHeld(Product $kept, string $code, string $onHand, string $quantity): void
+    {
+        if (ProductTracking::Serial === $kept->getTracking() && 1 === new Number($onHand)->add($quantity)->compare(1)) {
+            throw new StockNotCarried('serial_held', \sprintf('%s already holds the serial number %s.', $kept->getReference(), $code), ['code' => $code]);
+        }
+    }
+
+    /**
+     * One lot has one date: a twin dated otherwise refuses the merge.
+     *
+     * @throws StockNotCarried
+     */
+    private static function refuseDatedOtherwise(Product $kept, StockLot $lot, StockLot $twin): void
+    {
+        $date = $lot->getExpiresOn()?->format('Y-m-d');
+        $twinDate = $twin->getExpiresOn()?->format('Y-m-d');
+        if (null !== $date && null !== $twinDate && $date !== $twinDate) {
+            throw new StockNotCarried('lot_dated_otherwise', \sprintf('The lot %s is used by %s on %s and by %s on %s: one lot has one date.', $lot->getCode(), $kept->getReference(), $twinDate, $lot->getProduct()->getReference(), $date), ['code' => $lot->getCode()]);
+        }
     }
 
     private function product(Uuid $id, Uuid $companyId): Product

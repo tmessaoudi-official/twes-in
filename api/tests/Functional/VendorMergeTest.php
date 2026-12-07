@@ -600,6 +600,7 @@ final class VendorMergeTest extends ApiTestCase
             'label' => 'F-002 Sotumag Sfax',
             'moves' => [['table' => 'expense', 'count' => 1], ['table' => 'product_barcode', 'count' => 1], ['table' => 'product_vendor', 'count' => 1], ['table' => 'purchase_order', 'count' => 1]],
             'stays' => [['table' => 'expense', 'count' => 1], ['table' => 'stock_movement', 'count' => 1]],
+            'carries' => [],
         ]], $this->json());
     }
 

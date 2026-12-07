@@ -29,6 +29,9 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class CustomerMerges implements MergeEffects
 {
+    /** More than one of the customers holds a main contact, which the company chose to refuse a merge over. */
+    public const string MAIN_CONTACTS = 'main_contacts';
+
     public function __construct(private Connection $connection, private MergeChanges $changes, private ReadSetting $settings, private CompanyRepository $companies)
     {
     }
@@ -38,12 +41,29 @@ final readonly class CustomerMerges implements MergeEffects
         return 'customer';
     }
 
+    /**
+     * Which main contact stays depends on the customer kept, said once merged; whether the company refuses the merge
+     * does not: each customer holding a main contact says it, whichever is kept.
+     */
+    public function previewing(Uuid $companyId, array $ids, MergeActor $actor): array
+    {
+        $main = $this->mainContacts($companyId, $ids);
+        if (\count($main) < 2 || !$this->refusedWhileBothHaveOne($companyId)) {
+            return [];
+        }
+
+        return array_map(static fn (): array => [['kind' => self::MAIN_CONTACTS, 'params' => []]], $main);
+    }
+
+    public function refusing(Uuid $companyId, Uuid $keptId, array $mergedIds, MergeActor $actor): void
+    {
+        $this->refuseWhileBothHaveOne($companyId, $this->mainContacts($companyId, [$keptId, ...$mergedIds]));
+    }
+
     public function merging(Uuid $companyId, Uuid $mergeId, Uuid $keptId, array $mergedIds, MergeActor $actor, \DateTimeImmutable $at): void
     {
         $main = $this->mainContacts($companyId, [$keptId, ...$mergedIds]);
-        if (\count($main) > 1 && $this->refusedWhileBothHaveOne($companyId)) {
-            throw new MergeRefused('main_contacts', 'More than one of these customers has a main contact, and the company chose not to merge them so: leave one main contact among them first.');
-        }
+        $this->refuseWhileBothHaveOne($companyId, $main);
         $staying = $main[$keptId->toRfc4122()] ?? null;
         $demoted = [];
         foreach ($mergedIds as $mergedId) {
@@ -63,6 +83,18 @@ final readonly class CustomerMerges implements MergeEffects
     public function unmerging(Uuid $companyId, Uuid $mergeId, Uuid $keptId, array $mergedIds, ?Uuid $actorUserId, \DateTimeImmutable $at): void
     {
         // Undoing the merge puts each contact back, main or not, with every link it noted.
+    }
+
+    /**
+     * @param array<string, string> $main each customer's main contact
+     *
+     * @throws MergeRefused
+     */
+    private function refuseWhileBothHaveOne(Uuid $companyId, array $main): void
+    {
+        if (\count($main) > 1 && $this->refusedWhileBothHaveOne($companyId)) {
+            throw new MergeRefused(self::MAIN_CONTACTS, 'More than one of these customers has a main contact, and the company chose not to merge them so: leave one main contact among them first.');
+        }
     }
 
     private function refusedWhileBothHaveOne(Uuid $companyId): bool

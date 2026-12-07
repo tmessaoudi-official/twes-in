@@ -27,7 +27,17 @@
       "alias": "“{{name}}” stays, switched off, and points to the record kept. What moves to the record kept: {{moves}}.",
       "alias_empty": "“{{name}}” stays, switched off, and points to the record kept. Nothing moves to the record kept.",
       "alias_stays": "What stays under “{{name}}”, as the books and the stock recorded it: {{stays}}.",
-      "undo_hint_alias": "The merge can be undone for {{duration}}, from the message that follows or from “Recently deleted”, as long as nothing has been received or recorded under the record kept."
+      "undo_hint_alias": "The merge can be undone for {{duration}}, from the message that follows or from “Recently deleted”, as long as nothing has been received or recorded under the record kept.",
+      "carries": {
+        "stock": "The stock of “{{name}}” goes to the record kept: {{quantity}} in {places, plural, one {{{places}} place} other {{{places}} places}}, worth {{value}}.",
+        "stock_units": "The stock of “{{name}}” goes to the record kept: {{quantity}} in {places, plural, one {{{places}} place} other {{{places}} places}}.",
+        "stock_held": "The stock of “{{name}}” goes to the record kept.",
+        "stock_unseen": "“{{name}}” holds {{quantity}} in {places, plural, one {{{places}} place} other {{{places}} places}}, which goes to the record kept at its value: only someone who sees costs can merge it.",
+        "stock_unseen_held": "“{{name}}” holds stock, which goes to the record kept at its value: only someone who sees costs can merge it.",
+        "cost_pending": "A receipt of “{{name}}” is waiting for its cost: the merge will be refused until it is entered.",
+        "main_contacts": "“{{name}}” has a primary contact, as another record chosen does: the company refuses the merge while more than one is left.",
+        "other": "The merge also carries more of “{{name}}” to the record kept, which it will say once done."
+      }
     },
     "tables": {
       "stock_movement": "{{count}} {count, plural, one {stock movement} other {stock movements}}",

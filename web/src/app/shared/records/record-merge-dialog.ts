@@ -6,7 +6,8 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatRadioModule } from '@angular/material/radio';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { DurationPipe, DurationWords } from '../i18n/duration-pipe';
-import type { RemovedItem, TableCount } from './record-removals-api';
+import { FormatFacade } from '../i18n/format-facade';
+import type { MergeCarry, RemovedItem, TableCount } from './record-removals-api';
 import { tableCounts } from './record-tables';
 
 /**
@@ -16,7 +17,14 @@ import { tableCounts } from './record-tables';
 export interface MergeCandidate extends RemovedItem {
   readonly moves: readonly TableCount[];
   readonly stays?: readonly TableCount[];
+  /** What its module carries beyond the rows, a product's stock, said before the merge runs. */
+  readonly carries?: readonly MergeCarry[];
 }
+
+/** What refuses the merge whichever record is kept, so it is said of the one kept too. */
+const REFUSED_WHICHEVER_KEPT: ReadonlySet<string> = new Set(['cost_pending', 'main_contacts']);
+/** What refuses the merge when its record is merged away, and only then. */
+const REFUSED_WHEN_MERGED_AWAY: ReadonlySet<string> = new Set(['stock_unseen']);
 
 export interface RecordMergeDialogData {
   /** The subject's table, which names the records in the title. */
@@ -82,14 +90,17 @@ export interface RecordMergeDialogData {
       <button mat-button type="button" (click)="ref.close(null)" data-testid="record-merge-cancel">
         {{ 'records.merge.cancel' | translate }}
       </button>
-      <button
-        mat-flat-button
-        type="button"
-        (click)="ref.close(kept())"
-        data-testid="record-merge-confirm"
-      >
-        {{ 'records.merge.confirm' | translate }}
-      </button>
+      <!-- A merge the preview already says is refused is not offered: it would only be refused once proved. -->
+      @if (!refused()) {
+        <button
+          mat-flat-button
+          type="button"
+          (click)="ref.close(kept())"
+          data-testid="record-merge-confirm"
+        >
+          {{ 'records.merge.confirm' | translate }}
+        </button>
+      }
     </mat-dialog-actions>
   `,
 })
@@ -98,6 +109,7 @@ export class RecordMergeDialog {
     inject<MatDialogRef<RecordMergeDialog, RemovedItem | null>>(MatDialogRef);
   protected readonly data = inject<RecordMergeDialogData>(MAT_DIALOG_DATA);
   private readonly translate = inject(TranslateService);
+  private readonly format = inject(FormatFacade);
   /** How long the merge can be taken back, the working company's window. */
   protected readonly durations = inject(DurationWords);
 
@@ -111,11 +123,30 @@ export class RecordMergeDialog {
     return kept === undefined ? null : { id: kept.id, label: kept.label };
   });
 
-  /** What happens to each record but the one kept, in words. */
+  /** Whether what the records carry refuses this merge, with the record kept as picked. */
+  protected readonly refused = computed(() =>
+    this.data.candidates.some((candidate) =>
+      (candidate.carries ?? []).some(
+        (carry) =>
+          REFUSED_WHICHEVER_KEPT.has(carry.kind) ||
+          (candidate.id !== this.keptId() && REFUSED_WHEN_MERGED_AWAY.has(carry.kind)),
+      ),
+    ),
+  );
+
+  /**
+   * What happens to each record but the one kept, in words, with what its module carries beyond the rows; of the one
+   * kept, only what refuses the merge whichever is kept.
+   */
   protected readonly preview = computed(() =>
-    this.data.candidates
-      .filter((candidate) => candidate.id !== this.keptId())
-      .map((candidate) => ({ id: candidate.id, text: this.said(candidate) })),
+    this.data.candidates.flatMap((candidate) => {
+      const kept = candidate.id === this.keptId();
+      const carried = (candidate.carries ?? [])
+        .filter((carry) => !kept || REFUSED_WHICHEVER_KEPT.has(carry.kind))
+        .map((carry) => this.carried(candidate.label, carry));
+      const said = kept ? carried : [this.said(candidate), ...carried];
+      return said.length === 0 ? [] : [{ id: candidate.id, text: said.join(' ') }];
+    }),
   );
 
   /**
@@ -136,6 +167,40 @@ export class RecordMergeDialog {
       : `${fate} ${this.translate.instant('records.merge.alias_stays', { name, stays })}`;
   }
 
+  /**
+   * One thing a record carries, in words: a product's goods with their places and, to whoever reads costs, their worth;
+   * or why the merge will be refused. A kind this screen has no words for is still said, as something more carried.
+   */
+  private carried(name: string, carry: MergeCarry): string {
+    const quantity = carry.params['quantity'];
+    const value = carry.params['value'];
+    const figures =
+      typeof quantity === 'string'
+        ? {
+            name,
+            quantity: this.format.amount(quantity, decimals(quantity)),
+            places: carry.params['places'] ?? 1,
+          }
+        : null;
+    const say = (key: string, params: Record<string, string | number>): string =>
+      this.translate.instant(`records.merge.carries.${key}`, params) as string;
+    switch (carry.kind) {
+      case 'stock':
+        if (figures === null) return say('stock_held', { name });
+        return typeof value === 'string'
+          ? say('stock', { ...figures, value: this.format.amount(value, null) })
+          : say('stock_units', figures);
+      case 'stock_unseen':
+        return figures === null ? say('stock_unseen_held', { name }) : say('stock_unseen', figures);
+      case 'cost_pending':
+        return say('cost_pending', { name });
+      case 'main_contacts':
+        return say('main_contacts', { name });
+      default:
+        return say('other', { name });
+    }
+  }
+
   /** « 2 produits et 1 sous-catégorie », or null when no table counts a row. */
   private counted(tables: readonly TableCount[]): string | null {
     const counted = tableCounts(tables);
@@ -150,4 +215,9 @@ export class RecordMergeDialog {
       this.translate.getCurrentLang() ?? this.translate.getFallbackLang() ?? undefined;
     return new Intl.ListFormat(language, { type: 'conjunction' }).format(parts);
   }
+}
+
+/** The decimals a quantity carries once its trailing zeros are left: « 2.000 » reads 2, « 0.250 » 0,25. */
+function decimals(value: string): number {
+  return (value.split('.')[1] ?? '').replace(/0+$/, '').length;
 }

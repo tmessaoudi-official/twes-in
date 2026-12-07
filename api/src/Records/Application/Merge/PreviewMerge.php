@@ -16,24 +16,31 @@ use App\Records\Application\RecordSubject;
 use App\Records\Application\RemoveRecords;
 use App\Records\Application\UnknownRecords;
 use App\Tenancy\Domain\Model\Company;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
- * What a merge would do to each record, said before anything runs: what moves to the record kept, by table, and what
- * stays naming the record merged away. Counts only, never what the rows hold.
+ * What a merge would do to each record, said before anything runs: what moves to the record kept, by table, what
+ * stays naming the record merged away, and what its subject's module carries beyond the rows (a product's stock), as
+ * its `MergeEffects` says it to this person. Counts only, never what the rows hold.
  */
 final readonly class PreviewMerge
 {
-    public function __construct(private RecordCatalogue $catalogue, private RecordStore $store)
-    {
+    public function __construct(
+        private RecordCatalogue $catalogue,
+        private RecordStore $store,
+        /** @var iterable<MergeEffects> */
+        #[AutowireIterator('app.record.merge_effects')]
+        private iterable $effects = [],
+    ) {
     }
 
     /**
-     * @return list<array{id: string, label: string, moves: list<array{table: string, count: int}>, stays: list<array{table: string, count: int}>}>
+     * @return list<array{id: string, label: string, moves: list<array{table: string, count: int}>, stays: list<array{table: string, count: int}>, carries: list<array{kind: string, params: array<string, string|int>}>}>
      *
      * @throws NoRecordChosen
      * @throws UnknownRecords
      */
-    public function handle(Company $company, RecordSubject $subject, mixed $ids): array
+    public function handle(Company $company, RecordSubject $subject, mixed $ids, MergeActor $actor): array
     {
         if (null === $subject->mergedAway) {
             throw new UnknownRecords(\sprintf('A %s is not merged.', $subject->table));
@@ -45,10 +52,16 @@ final readonly class PreviewMerge
             throw new UnknownRecords(\sprintf('The company has not every %s asked for.', $subject->table));
         }
         $merging = $this->store->merging($company->getId(), $chosen, $this->catalogue->naming($subject->table));
+        $carries = [];
+        foreach ($this->effects as $effects) {
+            if ($effects->subject() === $subject->table) {
+                $carries = $effects->previewing($company->getId(), $chosen, $actor);
+            }
+        }
         $preview = [];
         foreach ($chosen as $id) {
             $key = $id->toRfc4122();
-            $preview[] = ['id' => $key, 'label' => $labels[$key], 'moves' => $merging[$key]['moves'], 'stays' => $merging[$key]['stays']];
+            $preview[] = ['id' => $key, 'label' => $labels[$key], 'moves' => $merging[$key]['moves'], 'stays' => $merging[$key]['stays'], 'carries' => $carries[$key] ?? []];
         }
 
         return $preview;

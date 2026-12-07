@@ -85,9 +85,6 @@ final readonly class MergeRecords implements DeclaresAuditActions
         if (\in_array($kept->toRfc4122(), array_map(static fn (Uuid $id): string => $id->toRfc4122(), $merged), true)) {
             throw new MergeIntoItself('The record kept is among those merged into it.');
         }
-        if (!$this->stepUp->isRecent($actorUserId)) {
-            throw new StepUpRequired('Merging takes a proof given again in the last few minutes.');
-        }
 
         return $this->transactions->run(function () use ($company, $subject, $kept, $merged, $actor, $actorUserId): RecordRemoval {
             $all = [$kept, ...$merged];
@@ -110,6 +107,16 @@ final readonly class MergeRecords implements DeclaresAuditActions
                 if ($reference->table === $subject->table && \in_array($reference->onMerge, [RecordMerge::Moves, RecordMerge::MovesOrDrops], true) && $this->store->descendsFrom($company->getId(), $kept, $merged, $reference)) {
                     throw new MergeCycle(\sprintf('The %s kept sits under one merged into it.', $subject->table));
                 }
+            }
+            // Every refusal known before anything is written is said before a proof is asked: nobody proves who they
+            // are for a merge refused anyway. The modules' own, read without their locks, are asked again as they run.
+            foreach ($this->effects as $effects) {
+                if ($effects->subject() === $subject->table) {
+                    $effects->refusing($company->getId(), $kept, $merged, $actor);
+                }
+            }
+            if (!$this->stepUp->isRecent($actorUserId)) {
+                throw new StepUpRequired('Merging takes a proof given again in the last few minutes.');
             }
             $moving = array_values(array_filter($naming, static fn (RecordReference $reference): bool => \in_array($reference->onMerge, [RecordMerge::Moves, RecordMerge::MovesOrDrops], true)));
             $owned = array_values(array_filter($naming, static fn (RecordReference $reference): bool => RecordUse::Owned === $reference->onDelete));

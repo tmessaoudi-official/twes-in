@@ -9,9 +9,14 @@ import {
   provideTranslateService,
   TranslateService,
 } from '@ngx-translate/core';
+import { FormatFacade } from '../i18n/format-facade';
 import { PluralCompiler } from '../i18n/plural-compiler';
 import { Session } from '../session/session';
-import { RecordMergeDialog, type RecordMergeDialogData } from './record-merge-dialog';
+import {
+  RecordMergeDialog,
+  type MergeCandidate,
+  type RecordMergeDialogData,
+} from './record-merge-dialog';
 
 /** The French texts the dialog says; the parity spec holds the shipped files to these keys. */
 const FR = {
@@ -71,6 +76,7 @@ describe('RecordMergeDialog', () => {
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: MatDialogRef, useValue: { close } },
         { provide: MAT_DIALOG_DATA, useValue: DATA },
+        { provide: FormatFacade, useValue: { amount: (value: string) => value } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -198,6 +204,7 @@ describe('RecordMergeDialog, records merged away as aliases', () => {
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
         { provide: MAT_DIALOG_DATA, useValue: VENDORS },
+        { provide: FormatFacade, useValue: { amount: (value: string) => value } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -225,6 +232,209 @@ describe('RecordMergeDialog, records merged away as aliases', () => {
   });
 });
 
+describe('RecordMergeDialog, products carrying their stock', () => {
+  const PRODUCTS: RecordMergeDialogData = {
+    subject: 'product',
+    candidates: [
+      {
+        id: 'p1',
+        label: 'VIS-6',
+        moves: [],
+        stays: [],
+        carries: [{ kind: 'cost_pending', params: {} }],
+      },
+      {
+        id: 'p2',
+        label: 'VIS-6B',
+        moves: [],
+        stays: [],
+        carries: [{ kind: 'stock', params: { quantity: '5.000', places: 1, value: '10.0000' } }],
+      },
+      {
+        id: 'p3',
+        label: 'VIS-6C',
+        moves: [],
+        stays: [],
+        carries: [{ kind: 'stock', params: { quantity: '2.500', places: 2 } }],
+      },
+      { id: 'p4', label: 'VIS-6D', moves: [], stays: [], carries: [{ kind: 'stock', params: {} }] },
+      {
+        id: 'p5',
+        label: 'VIS-6E',
+        moves: [],
+        stays: [],
+        carries: [
+          { kind: 'stock_unseen', params: { quantity: '4.000', places: 1 } },
+          { kind: 'lots_renamed', params: {} },
+        ],
+      },
+    ],
+    settings: false,
+    aliased: true,
+  };
+  const CARRIES_FR = {
+    records: {
+      ...FR.records,
+      merge: {
+        ...FR.records.merge,
+        alias_empty: '« {{name}} » reste.',
+        carries: {
+          stock:
+            'Le stock de « {{name}} » passe : {{quantity}} sur {places, plural, one {{{places}} emplacement} other {{{places}} emplacements}}, d’une valeur de {{value}}.',
+          stock_units:
+            'Le stock de « {{name}} » passe : {{quantity}} sur {places, plural, one {{{places}} emplacement} other {{{places}} emplacements}}.',
+          stock_held: 'Le stock de « {{name}} » passe.',
+          stock_unseen:
+            '« {{name}} » détient {{quantity}} sur {places, plural, one {{{places}} emplacement} other {{{places}} emplacements}} : seule une personne qui voit les coûts peut la fusionner.',
+          stock_unseen_held: '« {{name}} » détient du stock.',
+          cost_pending: 'Une réception de « {{name}} » attend son coût.',
+          other: 'La fusion fera aussi passer d’autres éléments de « {{name}} ».',
+        },
+      },
+      recent: {
+        subjects: { product: '{{count}} {count, plural, one {produit} other {produits}}' },
+      },
+    },
+  };
+  let root: HTMLElement;
+  let detect: () => void;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [RecordMergeDialog],
+      providers: [
+        provideTranslateService({ fallbackLang: 'fr' }),
+        provideTranslateCompiler(PluralCompiler),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: MatDialogRef, useValue: { close: vi.fn() } },
+        { provide: MAT_DIALOG_DATA, useValue: PRODUCTS },
+        { provide: FormatFacade, useValue: { amount: (value: string) => `~${value}` } },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('fr', CARRIES_FR);
+    translate.use('fr');
+    const fixture = TestBed.createComponent(RecordMergeDialog);
+    fixture.detectChanges();
+    root = fixture.nativeElement as HTMLElement;
+    detect = () => fixture.detectChanges();
+  });
+
+  const preview = (): string[] =>
+    [...root.querySelectorAll('[data-testid="record-merge-preview"] li')].map(
+      (line) => line.textContent?.trim() ?? '',
+    );
+
+  it('says before the merge runs the stock each product merged away carries, its worth only where the API gave it', () => {
+    expect(preview()).toEqual([
+      'Une réception de « VIS-6 » attend son coût.',
+      '« VIS-6B » reste. Le stock de « VIS-6B » passe : ~5.000 sur 1 emplacement, d’une valeur de ~10.0000.',
+      '« VIS-6C » reste. Le stock de « VIS-6C » passe : ~2.500 sur 2 emplacements.',
+      '« VIS-6D » reste. Le stock de « VIS-6D » passe.',
+      '« VIS-6E » reste. « VIS-6E » détient ~4.000 sur 1 emplacement : seule une personne qui voit les coûts peut la fusionner. La fusion fera aussi passer d’autres éléments de « VIS-6E ».',
+    ]);
+  });
+
+  it('leaves out the stock of the product kept, which stays where it is', () => {
+    root.querySelector<HTMLInputElement>('[data-testid="record-merge-keep-p2"] input')?.click();
+    detect();
+
+    expect(preview()[0]).toBe('« VIS-6 » reste. Une réception de « VIS-6 » attend son coût.');
+    expect(preview().join(' ')).not.toContain('VIS-6B');
+  });
+});
+
+describe('RecordMergeDialog over a refusal it already knows', () => {
+  const candidate = (id: string, carries: MergeCandidate['carries']): MergeCandidate => ({
+    id,
+    label: id.toUpperCase(),
+    moves: [],
+    carries,
+  });
+
+  function open(candidates: readonly MergeCandidate[]): {
+    root: HTMLElement;
+    keep: (id: string) => void;
+  } {
+    TestBed.configureTestingModule({
+      imports: [RecordMergeDialog],
+      providers: [
+        provideTranslateService({ fallbackLang: 'fr' }),
+        provideTranslateCompiler(PluralCompiler),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: MatDialogRef, useValue: { close: vi.fn() } },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            subject: 'customer',
+            candidates,
+            settings: false,
+          } satisfies RecordMergeDialogData,
+        },
+        { provide: FormatFacade, useValue: { amount: (value: string) => `~${value}` } },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('fr', {
+      ...FR,
+      records: {
+        ...FR.records,
+        merge: {
+          ...FR.records.merge,
+          carries: {
+            stock_unseen_held: '« {{name}} » détient du stock.',
+            main_contacts: '« {{name}} » a un contact principal.',
+          },
+        },
+      },
+    });
+    translate.use('fr');
+    const fixture = TestBed.createComponent(RecordMergeDialog);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    return {
+      root,
+      keep: (id) => {
+        root
+          .querySelector<HTMLInputElement>(`[data-testid="record-merge-keep-${id}"] input`)
+          ?.click();
+        fixture.detectChanges();
+      },
+    };
+  }
+
+  const confirm = (root: HTMLElement): HTMLElement | null =>
+    root.querySelector('[data-testid="record-merge-confirm"]');
+
+  it('offers the merge when nothing the records carry refuses it', () => {
+    const { root } = open([candidate('c1', []), candidate('c2', [])]);
+
+    expect(confirm(root)).not.toBeNull();
+  });
+
+  it('offers no merge the main contacts refuse, whichever record is kept, and says why of each', () => {
+    const refused = [{ kind: 'main_contacts', params: {} }];
+    const { root, keep } = open([candidate('c1', refused), candidate('c2', refused)]);
+
+    expect(confirm(root)).toBeNull();
+    expect(root.textContent).toContain('« C1 » a un contact principal.');
+    keep('c2');
+    expect(confirm(root)).toBeNull();
+    expect(root.textContent).toContain('« C2 » a un contact principal.');
+  });
+
+  it('offers the merge again once the record whose stock only a cost reader may carry is the one kept', () => {
+    const { root, keep } = open([
+      candidate('c1', []),
+      candidate('c2', [{ kind: 'stock_unseen', params: {} }]),
+    ]);
+
+    expect(confirm(root)).toBeNull();
+    keep('c2');
+    expect(confirm(root)).not.toBeNull();
+  });
+});
+
 describe('RecordMergeDialog’s undo window', () => {
   it('says the working company’s own window, which its merges keep, never the operator’s', () => {
     TestBed.configureTestingModule({
@@ -235,6 +445,7 @@ describe('RecordMergeDialog’s undo window', () => {
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
         { provide: MAT_DIALOG_DATA, useValue: DATA },
+        { provide: FormatFacade, useValue: { amount: (value: string) => value } },
         {
           provide: Session,
           useValue: {

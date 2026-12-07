@@ -145,6 +145,32 @@ final class CustomerMergeTest extends ApiTestCase
         self::assertSame([true, false], [$connection->fetchOne('SELECT is_primary FROM contact WHERE id = ?', [$keptPrimary]), $connection->fetchOne('SELECT is_primary FROM contact WHERE id = ?', [$mergedPrimary])]);
     }
 
+    /**
+     * Whether the company refuses the merge over its main contacts does not depend on the customer kept: the preview
+     * says it of each customer holding one, and the merge says it before asking a proof it would refuse anyway.
+     */
+    public function testARefusalOverMainContactsIsSaidBeforeTheMergeAndBeforeItsProof(): void
+    {
+        $this->signedIn(prove: false);
+        [$kept, $merged, $other] = [$this->customerId('C-001'), $this->customerId('C-002'), $this->customerId('C-003')];
+        $this->aContact($kept, 'Amel', primary: true);
+        $this->aContact($merged, 'Karim', primary: true);
+
+        $this->getJson($this->path('record-merges/preview?subject=customer&ids[]='.$kept.'&ids[]='.$merged.'&ids[]='.$other));
+        self::assertResponseIsSuccessful();
+        self::assertSame([[], [], []], array_map(static fn (mixed $record): mixed => \is_array($record) ? ($record['carries'] ?? null) : null, $this->json()), 'the main contact of the customer kept stays: nothing refuses it');
+
+        $this->aCompanySetting('customer.merge_main_contact', 'refuse_while_both_have_one');
+        $this->getJson($this->path('record-merges/preview?subject=customer&ids[]='.$kept.'&ids[]='.$merged.'&ids[]='.$other));
+        self::assertResponseIsSuccessful();
+        $refused = [['kind' => 'main_contacts', 'params' => []]];
+        self::assertSame([$refused, $refused, []], array_map(static fn (mixed $record): mixed => \is_array($record) ? ($record['carries'] ?? null) : null, $this->json()));
+
+        $this->postJson($this->path('record-merges'), ['subject' => 'customer', 'keptId' => $other, 'ids' => [$kept, $merged]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['error' => 'merge_refused', 'reason' => 'main_contacts'], $this->json());
+    }
+
     /** The one main contact among the customers merged stays main under either choice, whichever customer brought it. */
     public function testOneMainContactAmongTheCustomersIsMergedUnderEitherChoice(): void
     {
@@ -723,6 +749,7 @@ final class CustomerMergeTest extends ApiTestCase
             'label' => 'C-002 Carthage Conseil Sfax',
             'moves' => [['table' => 'contact', 'count' => 1], ['table' => 'invoice', 'count' => 1], ['table' => 'price_list', 'count' => 1]],
             'stays' => [['table' => 'customer_credit_entry', 'count' => 1], ['table' => 'invoice', 'count' => 1]],
+            'carries' => [],
         ]], $this->json());
     }
 

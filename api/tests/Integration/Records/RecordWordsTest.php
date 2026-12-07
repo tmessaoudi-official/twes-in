@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Records;
 
+use App\Module\Customers\Infrastructure\Records\CustomerMerges;
+use App\Module\Inventory\Application\Merge\MergedStockHeld;
 use App\Records\Application\RecordCatalogue;
 use App\Records\Application\RecordMerge;
 use App\Records\Application\RecordUse;
@@ -69,6 +71,28 @@ final class RecordWordsTest extends KernelTestCase
             self::assertContains($table, $named, "$table is missing from NAMED_TABLES");
             foreach ($languages as $language) {
                 self::assertIsString(self::at($words[$language], "records.tables.$table"), "records.tables.$table in $language");
+            }
+        }
+    }
+
+    /**
+     * What a merge's preview says a record carries beyond its rows is a kind the dialog words: each kind a module
+     * previews has its sentence in every language and its case in the dialog, which otherwise says it only as « more ».
+     */
+    public function testEveryKindAMergePreviewCarriesIsWorded(): void
+    {
+        $web = \dirname(__DIR__, 4).'/web';
+        $dialog = self::read($web.'/src/app/shared/records/record-merge-dialog.ts');
+        $kinds = [...array_values(new \ReflectionClass(MergedStockHeld::class)->getConstants()), CustomerMerges::MAIN_CONTACTS];
+        self::assertCount(4, $kinds, 'the stock carried, unseen, or waiting for a cost; a main contact in more than one customer');
+        foreach (ShippedLanguages::catalogue()->interface() as $language) {
+            $texts = json_decode(self::read($web.'/public/i18n/records/'.$language.'.json'), true, flags: \JSON_THROW_ON_ERROR);
+            self::assertIsArray($texts, $language);
+            self::assertIsString(self::at($texts, 'records.merge.carries.other'), "records.merge.carries.other in $language");
+            foreach ($kinds as $kind) {
+                self::assertIsString($kind);
+                self::assertIsString(self::at($texts, "records.merge.carries.$kind"), "records.merge.carries.$kind in $language");
+                self::assertStringContainsString("case '$kind':", $dialog, "the merge dialog words $kind");
             }
         }
     }
