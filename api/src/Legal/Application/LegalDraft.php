@@ -18,4 +18,10 @@ final readonly class LegalDraft
     public function __construct(public LegalPage $page, public LegalLanguage $language, public string $body)
     {
     }
+
+    /** What names this draft's text: a version keeps it, so a later release's changed draft is told. */
+    public function hash(): string
+    {
+        return hash('sha256', $this->body);
+    }
 }

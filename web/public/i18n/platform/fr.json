@@ -229,6 +229,10 @@
       "by": "par {{who}}",
       "validated_by": "validée par {{who}}",
       "reuse": "Reprendre ce texte",
+      "draft_changed": "Texte livré changé",
+      "draft_changed_intro": "Le texte que la plateforme livre pour cette page a changé depuis la version publiée. Lisez-le : publier une version, la vôtre ou ce texte repris, dit qu’il a été lu.",
+      "take_shipped": "Reprendre le texte livré",
+      "shipped_failed": "Le texte livré n’a pas pu être lu. Réessayez.",
       "failed": "Les pages légales ne peuvent pas être lues pour le moment.",
       "save_failed": "L’enregistrement n’a pas pu être confirmé : vérifiez la connexion, puis relisez la page avant d’enregistrer à nouveau.",
       "identity": {

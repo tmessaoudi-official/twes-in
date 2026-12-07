@@ -5,6 +5,9 @@ import { TestBed } from '@angular/core/testing';
 import { StepUp } from '../shared/step-up/step-up';
 import { LegalIdentityRefused, LegalTextRefused, PlatformLegalApi } from './platform-legal-api';
 import { PlatformLegalFacade } from './platform-legal-facade';
+import { Feedback } from '../shared/feedback/feedback';
+import { provideQuietFeedback, type RecordedFeedback } from '../shared/testing/feedback';
+import { demoAnswer } from '../shared/testing/said-answers';
 
 // The proof dialog is answered by the test; `retrying` itself is StepUp's own.
 const stepUp = Object.assign(Object.create(StepUp.prototype) as StepUp, {
@@ -27,6 +30,7 @@ describe('PlatformLegalFacade', () => {
     versions: vi.fn(async () => []),
     write: vi.fn(),
     validate: vi.fn(),
+    draft: vi.fn<() => Promise<string>>(),
   };
   let facade: PlatformLegalFacade;
 
@@ -39,9 +43,29 @@ describe('PlatformLegalFacade', () => {
       providers: [
         { provide: PlatformLegalApi, useValue: api },
         { provide: StepUp, useValue: stepUp },
+        provideQuietFeedback(),
       ],
     });
     facade = TestBed.inject(PlatformLegalFacade);
+  });
+
+  it("reads the open page's shipped text, and says once when it could not be read", async () => {
+    const said = () => (TestBed.inject(Feedback) as RecordedFeedback).said.map((each) => each.key);
+    expect(await facade.shippedDraft()).toBeNull();
+    expect(api.draft).not.toHaveBeenCalled();
+
+    await facade.open('privacy', 'fr');
+    api.draft.mockResolvedValueOnce('## Données');
+    expect(await facade.shippedDraft()).toBe('## Données');
+    expect(api.draft).toHaveBeenCalledWith('privacy', 'fr');
+
+    api.draft.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
+    expect(await facade.shippedDraft()).toBeNull();
+    expect(said()).toEqual(['platform.legal.shipped_failed']);
+
+    api.draft.mockRejectedValueOnce(demoAnswer());
+    expect(await facade.shippedDraft()).toBeNull();
+    expect(said()).toEqual(['platform.legal.shipped_failed']);
   });
 
   it('asks the operator for the proof the platform wants, then publishes the version', async () => {

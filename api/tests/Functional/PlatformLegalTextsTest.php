@@ -12,6 +12,9 @@ namespace App\Tests\Functional;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\ValueObject\Email;
 use App\Legal\Application\ManageLegalTexts;
+use App\Legal\Domain\Model\LegalText;
+use App\Legal\Domain\ValueObject\LegalLanguage;
+use App\Legal\Domain\ValueObject\LegalPage;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -79,6 +82,40 @@ final class PlatformLegalTextsTest extends ApiTestCase
         self::assertNull($security[0]['publishedOn']);
     }
 
+    /** A release whose draft of a page changed tells it over the version published, offers the draft to read, and stops once a version is published. */
+    public function testAChangedShippedDraftIsToldAndOfferedUntilAVersionIsPublished(): void
+    {
+        $this->signedInAsOperator();
+        $this->em()->persist(LegalText::draft(LegalPage::Privacy, LegalLanguage::of('fr'), 'le brouillon d’une version passée', null, self::heldNow()->modify('-30 days')));
+        $this->em()->flush();
+
+        self::assertTrue($this->statusOf('privacy', 'fr')['draftChanged']);
+        self::assertFalse($this->statusOf('cookies', 'fr')['draftChanged'], 'a page never written is not told: the seed writes it');
+
+        $this->getJson('/api/platform/legal-texts/privacy/fr/draft');
+        self::assertResponseIsSuccessful();
+        $draft = $this->json();
+        self::assertSame(['page' => 'privacy', 'language' => 'fr'], ['page' => $draft['page'], 'language' => $draft['language']]);
+        self::assertStringEqualsFile(\dirname(__DIR__, 2).'/resources/legal/privacy.fr.md', \is_string($draft['body']) ? $draft['body'] : '');
+
+        $this->postJson('/api/platform/legal-texts/privacy/fr/versions', ['body' => 'relue et gardée']);
+        self::assertResponseIsSuccessful();
+        self::assertFalse($this->statusOf('privacy', 'fr')['draftChanged']);
+    }
+
+    /** @return array<string, mixed> */
+    private function statusOf(string $page, string $language): array
+    {
+        $this->getJson('/api/platform/legal-texts');
+        self::assertResponseIsSuccessful();
+        foreach ($this->jsonList() as $row) {
+            if ($page === $row['page'] && $language === $row['language']) {
+                return $row;
+            }
+        }
+        self::fail("no status for {$page} {$language}");
+    }
+
     public function testAnEmptyTextAnUnknownPageAndValidatingNothingAreRefused(): void
     {
         $this->signedInAsOperator();
@@ -106,6 +143,8 @@ final class PlatformLegalTextsTest extends ApiTestCase
         $this->postJson('/api/platform/legal-texts/mentions/fr/validate', []);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         $this->getJson('/api/platform/legal-texts');
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        $this->getJson('/api/platform/legal-texts/privacy/fr/draft');
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
     }
 

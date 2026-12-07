@@ -149,6 +149,11 @@
                     {{ 'platform.legal.draft' | translate: { date: row.publishedOn | day } }}
                   }
                 </button>
+                @if (row?.draftChanged) {
+                  <span class="block text-xs" [attr.data-testid]="'legal-shipped-' + page">{{
+                    'platform.legal.draft_changed' | translate
+                  }}</span>
+                }
               </td>
               <td
                 [attr.data-label]="'platform.legal.others' | translate"
@@ -179,6 +184,11 @@
       <h2 id="legal-editor-title" class="text-heading" data-testid="legal-editor-title">
         {{ 'legal.pages.' + current.page | translate }} — <bdi>{{ names[current.language] }}</bdi>
       </h2>
+      @if (statusOf(current.page, current.language)?.draftChanged) {
+        <p class="max-w-prose text-sm" data-testid="legal-shipped-intro">
+          {{ 'platform.legal.draft_changed_intro' | translate }}
+        </p>
+      }
       <div class="flex flex-wrap gap-2">
         <button
           mat-stroked-button
@@ -189,6 +199,17 @@
         >
           {{ (previewing() ? 'platform.legal.edit' : 'platform.legal.preview') | translate }}
         </button>
+        @if (statusOf(current.page, current.language)?.draftChanged) {
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="loading()"
+            (click)="takeShipped()"
+            data-testid="legal-take-shipped"
+          >
+            {{ 'platform.legal.take_shipped' | translate }}
+          </button>
+        }
       </div>
       @if (previewing()) {
         <app-legal-markdown [body]="text()" [language]="current.language" [values]="filled()" />

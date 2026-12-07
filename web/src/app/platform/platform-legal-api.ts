@@ -4,6 +4,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, Injector } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type {
+  LegalDraftLegalDraftRead,
   LegalTextStatusLegalTextStatusRead,
   SettingChangesSettingChangesWriteRecordReviseValidationSettingChangesWriteRecordRevise as PlatformSettingChangesBody,
   SettingSettingRead,
@@ -50,7 +51,16 @@ export class PlatformLegalApi {
       written: row.written,
       publishedOn: row.publishedOn ?? null,
       validated: row.validated,
+      draftChanged: row.draftChanged,
     }));
+  }
+
+  /** The draft the platform ships of a page in a language, in Markdown, as the release carries it. */
+  async draft(page: LegalPage, language: LegalLanguage): Promise<string> {
+    const draft = await firstValueFrom(
+      this.http.get<LegalDraftLegalDraftRead>(this.path(page, language, 'draft')),
+    );
+    return draft.body;
   }
 
   async versions(page: LegalPage, language: LegalLanguage): Promise<LegalVersionRow[]> {

@@ -55,6 +55,11 @@ final class LegalTextStatusResource
     #[Groups([self::READ])]
     public bool $validated = false;
 
+    /** Whether the release ships a draft of the page other than the one its latest version was written beside. */
+    #[ApiProperty(writable: false, required: true)]
+    #[Groups([self::READ])]
+    public bool $draftChanged = false;
+
     public static function of(LegalTextStatus $status): self
     {
         $resource = new self();
@@ -63,6 +68,7 @@ final class LegalTextStatusResource
         $resource->written = null !== $status->latest;
         $resource->publishedOn = $status->latest?->getPublishedOn()->format('Y-m-d');
         $resource->validated = $status->latest?->isValidated() ?? false;
+        $resource->draftChanged = $status->draftChanged;
 
         return $resource;
     }

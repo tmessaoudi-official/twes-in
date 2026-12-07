@@ -69,6 +69,9 @@ class StaticLoader implements TranslateLoader {
           by: 'par {{who}}',
           validated_by: 'validée par {{who}}',
           reuse: 'Reprendre ce texte',
+          draft_changed: 'Texte livré changé',
+          draft_changed_intro: 'Le texte livré a changé depuis la version publiée.',
+          take_shipped: 'Reprendre le texte livré',
           identity: {
             title: 'Éditeur et hébergeur',
             save: 'Enregistrer',
@@ -109,6 +112,7 @@ function overviewWith(
       written: false,
       publishedOn: null,
       validated: false,
+      draftChanged: false,
       ...written[`${page}.${language}`],
     })),
   );
@@ -135,6 +139,7 @@ describe('PlatformLegalPage', () => {
     open: ReturnType<typeof vi.fn>;
     write: ReturnType<typeof vi.fn>;
     validate: ReturnType<typeof vi.fn>;
+    shippedDraft: ReturnType<typeof vi.fn>;
   };
   let histories: Record<string, LegalVersionRow[]>;
 
@@ -212,6 +217,7 @@ describe('PlatformLegalPage', () => {
       }),
       write: vi.fn(async () => true),
       validate: vi.fn(async () => true),
+      shippedDraft: vi.fn(async () => '## Éditeur\n\nle texte livré'),
     };
   });
 
@@ -450,6 +456,47 @@ describe('PlatformLegalPage', () => {
     await settle();
     expect(facade.write).toHaveBeenCalledWith('## Éditeur\n\ntwes SAS');
     expect(said()).toContainEqual(expect.objectContaining({ key: 'platform.legal.published' }));
+  });
+
+  it('tells a page whose shipped text changed since its version, and takes that text into the editor unpublished', async () => {
+    facade.overview.set(
+      overviewWith({
+        'mentions.fr': { written: true, publishedOn: '2026-09-20', draftChanged: true },
+      }),
+    );
+    await render();
+    expect(q('legal-shipped-mentions')?.textContent).toContain('Texte livré changé');
+    expect(q('legal-shipped-cookies')).toBeNull();
+
+    q('legal-cell-mentions-fr')!.click();
+    await settle();
+    expect(q('legal-shipped-intro')?.textContent).toContain('Le texte livré a changé');
+    q('legal-take-shipped')!.click();
+    await settle();
+
+    expect(facade.shippedDraft).toHaveBeenCalled();
+    expect(body().value).toBe('## Éditeur\n\nle texte livré');
+    expect(facade.write).not.toHaveBeenCalled();
+    expect((q('legal-publish') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('offers no shipped text on a page whose draft did not change, and keeps the editor when it cannot be read', async () => {
+    await render();
+    q('legal-cell-mentions-fr')!.click();
+    await settle();
+    expect(q('legal-shipped-intro')).toBeNull();
+    expect(q('legal-take-shipped')).toBeNull();
+
+    facade.overview.set(
+      overviewWith({
+        'mentions.fr': { written: true, publishedOn: '2026-09-20', draftChanged: true },
+      }),
+    );
+    facade.shippedDraft.mockResolvedValueOnce(null);
+    await settle();
+    q('legal-take-shipped')!.click();
+    await settle();
+    expect(body().value).toBe('## Éditeur\n\ntwes');
   });
 
   it('validates the latest version while it is a draft, and says so', async () => {

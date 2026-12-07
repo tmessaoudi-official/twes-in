@@ -229,6 +229,10 @@
       "by": "by {{who}}",
       "validated_by": "validated by {{who}}",
       "reuse": "Start from this text",
+      "draft_changed": "Shipped text changed",
+      "draft_changed_intro": "The text the platform ships for this page has changed since the published version. Read it: publishing a version, yours or this text taken over, says it was read.",
+      "take_shipped": "Take the shipped text",
+      "shipped_failed": "The shipped text could not be read. Try again.",
       "failed": "The legal pages cannot be read right now.",
       "save_failed": "The save could not be confirmed: check the connection, then read the page over before saving again.",
       "identity": {

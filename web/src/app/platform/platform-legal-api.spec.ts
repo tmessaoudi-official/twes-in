@@ -110,6 +110,27 @@ describe('PlatformLegalApi', () => {
     expect(await lost.catch((failure: unknown) => failure)).not.toBeInstanceOf(LegalTextRefused);
   });
 
+  it('reads whether each page’s shipped text changed since its version, and that text at the page and language path', async () => {
+    const overview = api.overview();
+    http.expectOne('/api/platform/legal-texts').flush([
+      {
+        page: 'privacy',
+        language: 'fr',
+        written: true,
+        publishedOn: '2026-06-01',
+        validated: true,
+        draftChanged: true,
+      },
+    ]);
+    expect((await overview)[0]?.draftChanged).toBe(true);
+
+    const draft = api.draft('privacy', 'fr');
+    const read = http.expectOne('/api/platform/legal-texts/privacy/fr/draft');
+    expect(read.request.method).toBe('GET');
+    read.flush({ page: 'privacy', language: 'fr', body: '## Données' });
+    expect(await draft).toBe('## Données');
+  });
+
   it('writes a new version and validates the latest at the page and language path', async () => {
     const written = api.write('mentions', 'ar', 'نص');
     const write = http.expectOne('/api/platform/legal-texts/mentions/ar/versions');

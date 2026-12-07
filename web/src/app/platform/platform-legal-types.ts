@@ -3,13 +3,17 @@
 import type { LegalLanguage } from '../shared/legal/legal-api';
 import type { LegalPage } from '../shared/legal/legal-pages';
 
-/** Where one legal page stands in one language: written or not, and its latest version's date and validation. */
+/**
+ * Where one legal page stands in one language: written or not, its latest version's date and validation, and whether
+ * the platform now ships a draft of it other than the one that version was written beside.
+ */
 export interface LegalStatusRow {
   readonly page: LegalPage;
   readonly language: LegalLanguage;
   readonly written: boolean;
   readonly publishedOn: string | null;
   readonly validated: boolean;
+  readonly draftChanged: boolean;
 }
 
 /** One version of a page in a language, as the operator's history lists it. */

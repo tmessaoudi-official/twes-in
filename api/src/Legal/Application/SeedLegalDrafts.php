@@ -16,7 +16,8 @@ use Psr\Clock\ClockInterface;
 /**
  * Writes each shipped draft as a first version where its page has none in its language, so a new platform shows a
  * page rather than nothing, marked unvalidated. Never over a version that exists: what an operator wrote is theirs.
- * Run at every start (infra/api/docker-entrypoint.sh), so a draft added in a release reaches existing platforms.
+ * Run at every start (infra/api/docker-entrypoint.sh), so a draft added in a release reaches existing platforms; a
+ * draft CHANGED in a release is told on the operator's legal screen instead (`LegalTextStatus::$draftChanged`).
  */
 final readonly class SeedLegalDrafts
 {
@@ -32,7 +33,7 @@ final readonly class SeedLegalDrafts
             if (null !== $this->texts->latest($draft->page, $draft->language)) {
                 continue;
             }
-            $this->texts->add(LegalText::draft($draft->page, $draft->language, $draft->body, null, $this->clock->now()));
+            $this->texts->add(LegalText::draft($draft->page, $draft->language, $draft->body, null, $this->clock->now(), $draft->hash()));
             ++$written;
         }
 

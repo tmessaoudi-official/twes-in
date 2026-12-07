@@ -45,6 +45,7 @@ final readonly class ManageLegalTexts implements DeclaresAuditActions
         private ClockInterface $clock,
         private LegalLanguages $languages,
         private LiveChanges $liveChanges,
+        private LegalDrafts $drafts,
     ) {
     }
 
@@ -58,7 +59,8 @@ final readonly class ManageLegalTexts implements DeclaresAuditActions
         }
 
         return $this->transactions->run(function () use ($page, $language, $body, $actorUserId, $actorEmail): LegalText {
-            $text = LegalText::draft($page, $language, $body, $actorEmail, $this->clock->now());
+            // Written while the shipped draft is there to read, the version counts as having read it.
+            $text = LegalText::draft($page, $language, $body, $actorEmail, $this->clock->now(), $this->draftOf($page, $language)?->hash());
             $this->texts->add($text);
             $this->audit->record(new AuditEntry(self::ENTITY_TYPE, $text->getId(), self::WRITTEN, $actorUserId, self::about($page, $language)));
             $this->liveChanges->stage(self::moved(self::WRITTEN));
@@ -96,18 +98,58 @@ final readonly class ManageLegalTexts implements DeclaresAuditActions
     /** @return list<LegalTextStatus> every page in every language, in declaration order, with its latest version or none */
     public function overview(): array
     {
-        $latest = [];
+        $versions = [];
         foreach ($this->texts->all() as $text) {
-            $latest[$text->getPage()->value.'.'.$text->getLanguage()->value] ??= $text;
+            $versions[$text->getPage()->value.'.'.$text->getLanguage()->value][] = $text;
+        }
+        $drafts = [];
+        foreach ($this->drafts->all() as $draft) {
+            $drafts[$draft->page->value.'.'.$draft->language->value] = $draft;
         }
         $overview = [];
         foreach (LegalPage::cases() as $page) {
             foreach ($this->languages->all() as $language) {
-                $overview[] = new LegalTextStatus($page, $language, $latest[$page->value.'.'.$language->value] ?? null);
+                $key = $page->value.'.'.$language->value;
+                $pair = $versions[$key] ?? [];
+                $overview[] = new LegalTextStatus($page, $language, $pair[0] ?? null, self::draftChanged($pair, $drafts[$key] ?? null));
             }
         }
 
         return $overview;
+    }
+
+    /** The draft the release ships of a page in a language, or null. */
+    public function draftOf(LegalPage $page, LegalLanguage $language): ?LegalDraft
+    {
+        foreach ($this->drafts->all() as $draft) {
+            if ($draft->page === $page && $draft->language->equals($language)) {
+                return $draft;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether the shipped draft differs from the one the latest version was written beside. A version kept no draft
+     * before it was kept: it reads the nearest earlier version that did, or a seeded one, which IS the draft it wrote.
+     * A text equal to the draft is never told, nor a page never written (the seed writes it).
+     *
+     * @param list<LegalText> $versions the page's versions in one language, the latest first
+     */
+    private static function draftChanged(array $versions, ?LegalDraft $draft): bool
+    {
+        if (null === $draft || [] === $versions || $versions[0]->getBody() === $draft->body) {
+            return false;
+        }
+        foreach ($versions as $version) {
+            $from = $version->getDraftHash() ?? (null === $version->getCreatedBy() ? hash('sha256', $version->getBody()) : null);
+            if (null !== $from) {
+                return $from !== $draft->hash();
+            }
+        }
+
+        return true;
     }
 
     /**

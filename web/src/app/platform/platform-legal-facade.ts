@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { computed, inject, Injectable } from '@angular/core';
+import { Feedback } from '../shared/feedback/feedback';
 import { requestState } from '../shared/feedback/request-state';
+import { saidAlready, sessionLeft } from '../shared/errors/said-already';
 import type { LegalLanguage } from '../shared/legal/legal-api';
 import type { LegalPage } from '../shared/legal/legal-pages';
 import { StepUp } from '../shared/step-up/step-up';
@@ -19,6 +21,7 @@ import { sessionSignal } from '../shared/session/session-data';
 export class PlatformLegalFacade {
   private readonly api = inject(PlatformLegalApi);
   private readonly stepUp = inject(StepUp);
+  private readonly feedback = inject(Feedback);
   private readonly overviewSignal = sessionSignal<readonly LegalStatusRow[]>([]);
   private readonly versionsSignal = sessionSignal<readonly LegalVersionRow[]>([]);
   /** A failure is one thing here, the API not reached or refusing: the page says so without a reason. */
@@ -137,6 +140,23 @@ export class PlatformLegalFacade {
           error instanceof LegalTextRefused ? (error.refusals[0] ?? null) : null,
         ),
     );
+  }
+
+  /**
+   * The draft the platform now ships of the open page, to read in the editor; null when it could not be read, which is
+   * said here, unless an interceptor said it already or the session moved.
+   */
+  async shippedDraft(): Promise<string | null> {
+    const opened = this.opened;
+    if (opened === null) return null;
+    try {
+      return await this.api.draft(opened.page, opened.language);
+    } catch (error) {
+      if (!sessionLeft(error) && !saidAlready(error)) {
+        this.feedback.failure('platform.legal.shipped_failed');
+      }
+      return null;
+    }
   }
 
   /** The text was typed again: what the API said of the last one no longer says what it holds. */

@@ -18,7 +18,8 @@ use Symfony\Component\Uid\Uuid;
 /**
  * One version of one legal page in one language, in Markdown. Versions are only ever added: a change is a new version,
  * which starts unvalidated until someone with the right to publish says it was checked (docs/SPEC.md § 7,
- * 2026-09-27). The platform's own, belonging to no company. A version the seed wrote was created by no one.
+ * 2026-09-27). The platform's own, belonging to no company. A version the seed wrote was created by no one. Each
+ * keeps the shipped draft it was written beside, so a release whose draft of the page changed tells the operator.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'legal_text')]
@@ -55,8 +56,16 @@ class LegalText
     #[ORM\Column(length: 180, nullable: true)]
     private ?string $createdBy;
 
-    private function __construct(LegalPage $page, LegalLanguage $language, string $body, ?string $createdBy, \DateTimeImmutable $now)
+    /**
+     * The SHA-256 of the shipped draft of this page and language when this version was written; null where none was
+     * shipped, and on a version written before it was kept, which reads the draft an earlier seeded version was.
+     */
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $draftHash;
+
+    private function __construct(LegalPage $page, LegalLanguage $language, string $body, ?string $createdBy, \DateTimeImmutable $now, ?string $draftHash)
     {
+        $this->draftHash = $draftHash;
         $this->id = Uuid::v7();
         $this->page = $page;
         $this->language = $language->value;
@@ -66,10 +75,13 @@ class LegalText
         $this->createdBy = $createdBy;
     }
 
-    /** A new version, unvalidated, dated the day it was written; `$createdBy` is null for the seed's own. */
-    public static function draft(LegalPage $page, LegalLanguage $language, string $body, ?string $createdBy, \DateTimeImmutable $now): self
+    /**
+     * A new version, unvalidated, dated the day it was written; `$createdBy` is null for the seed's own, `$draftHash`
+     * the shipped draft's beside which it was written.
+     */
+    public static function draft(LegalPage $page, LegalLanguage $language, string $body, ?string $createdBy, \DateTimeImmutable $now, ?string $draftHash = null): self
     {
-        return new self($page, $language, $body, $createdBy, $now);
+        return new self($page, $language, $body, $createdBy, $now, $draftHash);
     }
 
     public function validate(string $by, \DateTimeImmutable $now): void
@@ -126,5 +138,10 @@ class LegalText
     public function getCreatedBy(): ?string
     {
         return $this->createdBy;
+    }
+
+    public function getDraftHash(): ?string
+    {
+        return $this->draftHash;
     }
 }

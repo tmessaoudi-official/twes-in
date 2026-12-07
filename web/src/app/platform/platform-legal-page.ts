@@ -372,6 +372,19 @@ export class PlatformLegalPage implements OnInit {
     this.previewing.set(false);
   }
 
+  /**
+   * The draft the platform now ships, taken into the editor as typed text: nothing is published until « Publier », and
+   * publishing any version, this one or the operator's own, says the draft was read.
+   */
+  protected async takeShipped(): Promise<void> {
+    const opened = this.opened();
+    const body = await this.facade.shippedDraft();
+    if (body === null || opened === null || !this.isOpen(opened.page, opened.language)) return;
+    this.text.set(body);
+    this.previewing.set(false);
+    this.facade.forgetBodyRefusal();
+  }
+
   protected async publish(): Promise<void> {
     const opened = this.opened();
     if (opened === null || !(await this.facade.write(this.text()))) return;
