@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Module\Invoices\Application\FacturX;
 
 use App\Fiscal\Application\CurrencyScales;
+use App\Fiscal\Application\Preset\FiscalPreset;
 use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Fiscal\Application\Preset\PresetRegime;
 use App\Fiscal\Domain\Calculation\Decimal;
@@ -40,9 +41,6 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class DescribeFacturX
 {
-    /** The presets whose invoices are written as Factur-X: France's identifiers (SIREN, VAT number) are what the seller and buyer blocks read. */
-    private const array PRESETS = ['FR'];
-
     /** The line price's and quantity's decimals, as their columns hold them. */
     private const int PRICE_SCALE = 4;
     private const int QUANTITY_SCALE = 3;
@@ -70,10 +68,12 @@ final readonly class DescribeFacturX
             throw new FacturXRefused(\sprintf('The document is %s: only an issued invoice or credit note is written as Factur-X.', $invoice->getStatus()->value), FacturXRefused::NOT_ISSUED, ['status' => $invoice->getStatus()->value]);
         }
         $presetKey = $company->getFiscalPreset();
-        if (!\in_array($presetKey, self::PRESETS, true)) {
+        // Which formats a country's invoices are written in is its law's, so its preset's (docs/fiscal/FR.md § 9). The
+        // seller and buyer blocks read France's identifiers (SIREN, VAT number): a preset naming it carries them.
+        $preset = $this->presets->get($presetKey);
+        if (!$preset->writes(FiscalPreset::FACTUR_X)) {
             throw new FacturXRefused(\sprintf('No Factur-X is written for a company on the %s preset.', $presetKey), 'preset_not_supported', ['preset' => $presetKey]);
         }
-        $preset = $this->presets->get($presetKey);
         // Every document issued since the snapshot existed carries one, and the migration froze the older ones.
         $seller = $invoice->getSellerSnapshot() ?? SellerSnapshot::of($company, $invoice->getEstablishment());
         $scale = $this->scales->of($seller->currency);

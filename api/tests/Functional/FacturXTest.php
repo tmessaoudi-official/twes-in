@@ -62,6 +62,22 @@ final class FacturXTest extends ApiTestCase
         $this->customerId = $this->customer($this->company, 'standard', ['siren' => '542065479', 'vat_number' => 'FR82542065479'])->getId()->toRfc4122();
     }
 
+    /** Every screen reads which e-invoice formats the company's invoices are written in from the session: its preset's. */
+    public function testTheSessionSaysTheFormatsItsCountrysInvoicesAreWrittenIn(): void
+    {
+        $this->signedIn();
+        $this->client->request('GET', '/api/auth/me');
+        self::assertSame(['factur_x'], $this->section($this->json(), 'company')['eInvoicingFormats'] ?? null);
+
+        $tunisian = new Company('Carthage', 'TN', 'TND', 'fr', 'Africa/Tunis', self::heldNow());
+        $this->em()->persist($tunisian);
+        $this->em()->flush();
+        $this->createUser('tunis@twes.local', 'password-1234', $tunisian, ['invoice.read'], 'member');
+        $this->login('tunis@twes.local', 'password-1234');
+        $this->client->request('GET', '/api/auth/me');
+        self::assertSame([], $this->section($this->json(), 'company')['eInvoicingFormats'] ?? null);
+    }
+
     public function testAnIssuedInvoiceAnswersItsCrossIndustryInvoice(): void
     {
         $this->signedIn();

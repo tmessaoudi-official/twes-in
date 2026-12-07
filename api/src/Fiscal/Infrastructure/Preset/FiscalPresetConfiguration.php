@@ -9,11 +9,14 @@ declare(strict_types=1);
 
 namespace App\Fiscal\Infrastructure\Preset;
 
+use App\Fiscal\Application\Preset\FiscalPreset;
 use App\Fiscal\Application\Preset\IdentifierPart;
 use App\Fiscal\Application\Preset\PresetInvoiceFields;
+use App\Fiscal\Application\Preset\PresetParties;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\ValueObject\IdentifierCheck;
+use App\Fiscal\Domain\ValueObject\RetentionStart;
 use App\Fiscal\Domain\ValueObject\StampOnCorrection;
 use App\Fiscal\Domain\ValueObject\TaxFamily;
 use App\Fiscal\Domain\ValueObject\TaxKind;
@@ -43,6 +46,8 @@ final class FiscalPresetConfiguration implements ConfigurationInterface
             ->scalarNode('timezone')->isRequired()->cannotBeEmpty()->end()
             ->integerNode('minor_unit')->isRequired()->min(0)->max(4)->end()
             ->integerNode('retention_years')->isRequired()->min(1)->max(30)->end()
+            // From when those years run for a company closed down (docs/fiscal/<CC>.md § 1a): never a start that keeps less.
+            ->enumNode('retention_counted_from')->values(array_map(static fn (RetentionStart $start) => $start->value, RetentionStart::cases()))->defaultValue(RetentionStart::ClosingYearEnd->value)->end()
             ->arrayNode('document_languages')->isRequired()->requiresAtLeastOneElement()->scalarPrototype()->end()->end()
             ->arrayNode('rounding')->isRequired()
                 ->children()
@@ -69,6 +74,15 @@ final class FiscalPresetConfiguration implements ConfigurationInterface
                         ->scalarNode('example')->isRequired()->cannotBeEmpty()->end()
                         ->arrayNode('required_for')->scalarPrototype()->end()->end()
                         ->enumNode('check')->values(array_map(static fn (IdentifierCheck $check) => $check->value, IdentifierCheck::cases()))->end()
+                        // Second ways in beside the check, each for the numbers starting with its prefix (La Poste's SIRETs).
+                        ->arrayNode('check_alternatives')
+                            ->arrayPrototype()
+                                ->children()
+                                    ->scalarNode('prefix')->isRequired()->cannotBeEmpty()->end()
+                                    ->enumNode('check')->isRequired()->values(array_map(static fn (IdentifierCheck $check) => $check->value, IdentifierCheck::cases()))->end()
+                                ->end()
+                            ->end()
+                        ->end()
                         ->arrayNode('foreign_patterns')->normalizeKeys(false)->useAttributeAsKey('prefix')->scalarPrototype()->end()->end()
                         ->arrayNode('parts')
                             ->arrayPrototype()
@@ -140,6 +154,24 @@ final class FiscalPresetConfiguration implements ConfigurationInterface
                         ->children()
                             ->scalarNode('mention_key')->isRequired()->cannotBeEmpty()->end()
                             ->scalarNode('authorized_mention_key')->isRequired()->cannotBeEmpty()->end()
+                        ->end()
+                    ->end()
+                ->end()
+            ->end()
+            // The e-invoice formats the country's invoices are written in (docs/fiscal/FR.md § 9): the law's, never a
+            // company's switch, each one the product writes.
+            ->arrayNode('e_invoicing')
+                ->children()
+                    ->arrayNode('formats')->enumPrototype()->values(FiscalPreset::E_INVOICING_FORMATS)->end()->end()
+                ->end()
+            ->end()
+            // What the country's law adds to what an invoice says of its parties, beyond the floor kept in code: only more.
+            ->arrayNode('parties')
+                ->children()
+                    ->arrayNode('required_fields')
+                        ->children()
+                            ->arrayNode('seller')->enumPrototype()->values(PresetParties::SELLER_FIELDS)->end()->end()
+                            ->arrayNode('customer')->enumPrototype()->values(PresetParties::CUSTOMER_FIELDS)->end()->end()
                         ->end()
                     ->end()
                 ->end()

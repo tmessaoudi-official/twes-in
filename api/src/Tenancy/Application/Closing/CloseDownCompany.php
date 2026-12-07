@@ -17,6 +17,8 @@ use App\Audit\Domain\ValueObject\Recorded;
 use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Application\StepUp\StepUpRequired;
+use App\Settings\Application\ReadSetting;
+use App\Settings\Application\SettingContext;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
 use App\Shared\Application\Transactions;
@@ -35,10 +37,11 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * « Fermer l'entreprise »: its owner, within minutes of proving again who is at the screen, closes the company down. It
- * stops working at once and its members keep reading it until the last day its country's records must be kept: the end
- * of the year it closed plus the preset's years, fixed now, so a later change of the law's reading shortens nothing
- * already promised. No one new comes in: its open invitations go and support's access ends. Within the days the platform
- * sets, its owner reopens it; after them the closing is final, and the nightly run removes it once its retention ends.
+ * stops working at once and its members keep reading it until the last day its country's records must be kept: its
+ * preset's years, counted from the day its law starts them, plus any years the platform adds, fixed now, so a later
+ * change of the law's reading or of the platform's years shortens nothing already promised. No one new comes in: its
+ * open invitations go and support's access ends. Within the days the platform sets, its owner reopens it; after them
+ * the closing is final, and the nightly run removes it once its retention ends.
  */
 final readonly class CloseDownCompany implements DeclaresAuditActions
 {
@@ -57,6 +60,7 @@ final readonly class CloseDownCompany implements DeclaresAuditActions
         private Transactions $transactions,
         private ClockInterface $clock,
         private Notifications $notifications,
+        private ReadSetting $settings,
     ) {
     }
 
@@ -65,8 +69,12 @@ final readonly class CloseDownCompany implements DeclaresAuditActions
     {
         $owner = $this->provedOwner($company, $userId);
         $now = $this->clock->now();
-        $year = (int) $now->setTimezone(new \DateTimeZone($company->getTimezone()))->format('Y');
-        $retainUntil = new \DateTimeImmutable(\sprintf('%04d-12-31', $year + $this->presets->get($company->getFiscalPreset())->retentionYears));
+        $preset = $this->presets->get($company->getFiscalPreset());
+        $extra = $this->settings->value(new SettingContext(), RetentionSettings::EXTRA_YEARS);
+        if (!\is_int($extra)) {
+            throw new \LogicException(\sprintf('%s is no number of years.', RetentionSettings::EXTRA_YEARS));
+        }
+        $retainUntil = $preset->retentionCountedFrom->lastDay($now->setTimezone(new \DateTimeZone($company->getTimezone())), $preset->retentionYears, $extra);
 
         $this->transactions->run(function () use ($company, $owner, $now, $retainUntil): void {
             $company = $this->held($company);

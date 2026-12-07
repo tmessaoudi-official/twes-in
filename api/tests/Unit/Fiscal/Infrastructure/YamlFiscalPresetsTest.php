@@ -95,7 +95,8 @@ final class YamlFiscalPresetsTest extends TestCase
         self::assertSame('^[0-9]{5}$', $fr->establishment->codePattern);
         self::assertSame('5.5', $fr->component('TVA5_5')->rate);
         self::assertSame('fiscal.mention.fr.franchise', $fr->companyVatRegimes[1]->mentionKey);
-        self::assertSame([IdentifierCheck::Luhn, IdentifierCheck::Siret, IdentifierCheck::FrenchVatKey], array_map(static fn ($identifier) => $identifier->check, $fr->identifiers));
+        self::assertSame([IdentifierCheck::Luhn, IdentifierCheck::Luhn, IdentifierCheck::FrenchVatKey], array_map(static fn ($identifier) => $identifier->check, $fr->identifiers));
+        self::assertEquals([new \App\Fiscal\Application\Preset\PresetCheckAlternative('356000000', IdentifierCheck::DigitSumFive)], $fr->identifiers[1]->checkAlternatives, "La Poste's SIRETs, FR.md § 5");
         self::assertNull($tn->identifiers[0]->check, "the matricule fiscal's check letter is not sourced (docs/fiscal/TN.md § 8)");
         // Every other member state's VAT number, by the prefix VIES gives it (Greece is EL), and Northern Ireland's.
         self::assertSame(
@@ -117,6 +118,10 @@ final class YamlFiscalPresetsTest extends TestCase
         self::assertSame(['fiscal.mention.tn.stamp_on_declaration', 'fiscal.mention.tn.stamp_on_declaration_authorized'], [$tn->invoiceFields->stampOnDeclarationMentionKey, $tn->invoiceFields->stampOnDeclarationAuthorizedMentionKey]);
         self::assertTrue($tn->invoiceFields->offersStampOnDeclaration());
         self::assertFalse($fr->invoiceFields->offersStampOnDeclaration());
+        // Which e-invoice formats a country's invoices are written in is its law's, so its preset's: France's Factur-X
+        // (docs/fiscal/FR.md § 9); Tunisia's El Fatoora is not built (docs/fiscal/TN.md § 12).
+        self::assertSame(['factur_x'], $fr->eInvoicingFormats);
+        self::assertSame([], $tn->eInvoicingFormats);
         // A sale under VAT suspension is made on the customer's purchase attestation, whose number and date its invoice
         // carries (Code de la TVA art. 11-I, art. 18-II): a regime says so, never the code; France has no such regime.
         self::assertSame(['suspended'], self::attested($tn->customerTaxRegimes));
@@ -296,6 +301,15 @@ final class YamlFiscalPresetsTest extends TestCase
         yield 'a letter part that also lets a small letter through, kept when it does not fit' => ['identifiers.0.parts.2', ['name' => 'vat_code', 'pattern' => '[ABDNPabdnp]', 'on_mismatch' => 'mark'], 'on_mismatch'];
         yield 'a purchase attestation that is not a yes or a no' => ['customer_tax_regimes.2.purchase_attestation', 'yes', 'purchase_attestation'];
         yield 'a purchase attestation asked of the company itself' => ['company_vat_regimes.1.purchase_attestation', true, 'purchase_attestation'];
+        yield 'an e-invoice format the product does not write' => ['e_invoicing', ['formats' => ['ubl']], 'formats'];
+        yield 'an e-invoice format named twice' => ['e_invoicing', ['formats' => ['factur_x', 'factur_x']], 'formats'];
+        yield 'a second way in beside no check' => ['identifiers.0.check_alternatives', [['prefix' => '1', 'check' => 'digit_sum_5']], 'needs a check to stand beside'];
+        yield 'a second way in by a check the product does not implement' => ['identifiers.0.check_alternatives', [['prefix' => '1', 'check' => 'mod23']], 'mod23'];
+        yield 'a second way in for no prefix' => ['identifiers.0.check_alternatives', [['check' => 'digit_sum_5']], 'prefix'];
+        yield 'a party field the product does not ask for' => ['parties', ['required_fields' => ['seller' => ['website']]], 'website'];
+        yield 'a party field the law already asks, which no preset decides' => ['parties', ['required_fields' => ['customer' => ['billingCity']]], 'billingCity'];
+        yield 'a party field named twice' => ['parties', ['required_fields' => ['customer' => ['billingPostalCode', 'billingPostalCode']]], 'names a field twice'];
+        yield 'a retention start the product does not know' => ['retention_counted_from', 'closing_day', 'closing_day'];
         yield 'an unknown key' => ['vat_rates', ['19'], 'vat_rates'];
     }
 

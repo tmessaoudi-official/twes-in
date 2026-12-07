@@ -122,6 +122,7 @@ function meIn(company: string): Me {
       refused: false,
       suspensionReason: null,
       recordsUndoableSeconds: 7200,
+      eInvoicingFormats: [],
     },
     permissions: ['*'],
     mfa: {

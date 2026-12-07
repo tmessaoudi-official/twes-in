@@ -60,9 +60,6 @@ export type FacturXAnswer =
       gaps: readonly FacturXGap[];
     };
 
-/** The countries whose preset the API writes Factur-X for; the API refuses every other as `preset_not_supported`. */
-export const FACTUR_X_COUNTRIES: readonly string[] = ['FR'];
-
 export type InvoiceType = 'invoice' | 'credit_note';
 /**
  * The kind a list shows and filters by: the type, with a facture d'acompte told apart from an invoice, since its VAT

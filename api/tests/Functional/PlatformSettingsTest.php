@@ -41,6 +41,8 @@ final class PlatformSettingsTest extends ApiTestCase
             'approval.resuspend_updates_reason',
             // The days the owner of a company closed down may take it back (Tenancy\Application\Company\CompanyClosingSettings).
             'company.reopen_days',
+            // The years the platform keeps a closed company beyond its country's law, never fewer (Tenancy\Application\Closing\RetentionSettings).
+            'company.retention_extra_years',
             // Whether visitors may try the demo, and how many sandboxes may exist at once (Demo\Application\DemoSettings).
             'demo.enabled', 'demo.sandboxes_max',
             // Whether anyone may sign in with a passkey alone (Identity\Application\Login\PasskeySignInSettings).
@@ -69,6 +71,7 @@ final class PlatformSettingsTest extends ApiTestCase
         self::assertSame('', $rows['legal.publisher.name']['value']);
         self::assertSame(7, $rows['account.deletion_days']['value']);
         self::assertSame(7, $rows['company.reopen_days']['value']);
+        self::assertSame([0, 0, 20], [$rows['company.retention_extra_years']['value'], $rows['company.retention_extra_years']['min'] ?? null, $rows['company.retention_extra_years']['max'] ?? null], 'none added unless the platform says');
         self::assertSame([5000, 1, 5000], [$rows['import.max_rows']['value'], $rows['import.max_rows']['min'] ?? null, $rows['import.max_rows']['max'] ?? null]);
         self::assertSame(7, $rows['licensing.grace_days']['value']);
         self::assertSame(7, $rows['licensing.hold_days']['value']);

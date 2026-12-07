@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Identity\Infrastructure\ApiPlatform\Output;
 
 use ApiPlatform\Metadata\ApiProperty;
+use App\Fiscal\Application\Preset\FiscalPreset;
 
 final readonly class MeCompany
 {
@@ -37,6 +38,12 @@ final readonly class MeCompany
         #[ApiProperty(required: true)] public ?string $suspensionReason = null,
         /** how long a delete, a merge or an import in this company can be taken back, in seconds: what every screen says */
         #[ApiProperty(required: true)] public int $recordsUndoableSeconds = 0,
+        /**
+         * the e-invoice formats its country's invoices are written in, its fiscal preset's (docs/fiscal/FR.md § 9).
+         *
+         * @var list<string>
+         */
+        #[ApiProperty(required: true, schema: ['type' => 'array', 'items' => ['type' => 'string', 'enum' => FiscalPreset::E_INVOICING_FORMATS]])] public array $eInvoicingFormats = [],
     ) {
     }
 }

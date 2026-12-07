@@ -101,6 +101,7 @@ describe('InvoiceActions', () => {
   const granted = new Set<string>();
   const modules = new Set<string>();
   let country = 'TN';
+  let formats: string[] = [];
   const facade = {
     busy: signal(false).asReadonly(),
     pdfUrl: (companyId: string, id: string) => `/api/companies/${companyId}/invoices/${id}/pdf`,
@@ -149,6 +150,7 @@ describe('InvoiceActions', () => {
     modules.clear();
     modules.add('recurring');
     country = 'TN';
+    formats = [];
     dialog.open.mockReset();
     facade.recordPayment.mockClear();
     deletes.remove.mockReset().mockResolvedValue(true);
@@ -161,7 +163,14 @@ describe('InvoiceActions', () => {
         {
           provide: AuthFacade,
           useValue: {
-            me: () => ({ company: { id: 'c1', timezone: 'Africa/Tunis', countryCode: country } }),
+            me: () => ({
+              company: {
+                id: 'c1',
+                timezone: 'Africa/Tunis',
+                countryCode: country,
+                eInvoicingFormats: formats,
+              },
+            }),
             hasPermission: (permission: string) => granted.has(permission),
             hasModule: (module: string) => modules.has(module),
           },
@@ -305,11 +314,19 @@ describe('InvoiceActions', () => {
   });
 
   it('offers the Factur-X files only where the company’s preset writes them, of an issued document', () => {
-    country = 'FR';
+    // The preset decides, never the country: a Tunisian company whose preset wrote Factur-X would be offered it.
+    formats = ['factur_x'];
     expect(onPage(due)).toContain('factur-x-pdf:rare');
     expect(onPage(due)).toContain('factur-x-xml:rare');
     expect(onPage(draft)).not.toContain('factur-x-pdf:rare');
     expect(onPage(abandoned)).not.toContain('factur-x-pdf:rare');
+  });
+
+  it('offers no Factur-X to a French company whose preset writes none', () => {
+    country = 'FR';
+    formats = [];
+    expect(onPage(due)).not.toContain('factur-x-pdf:rare');
+    expect(onPage(due)).not.toContain('factur-x-xml:rare');
   });
 
   it('asks before abandoning a draft, with the words that say it is for good', () => {

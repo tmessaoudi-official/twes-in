@@ -35,6 +35,7 @@ use App\Shared\Domain\Model\PostalAddress;
 use App\Shared\Domain\ValueObject\PrintSettings;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\ValueObject\CompanyProfile;
+use App\Tests\Support\EditedFiscalPresets;
 use App\Tests\Support\InMemoryEstablishments;
 use App\Tests\Support\InMemoryInvoices;
 use App\Tests\Support\InMemoryNumberingSeries;
@@ -251,6 +252,24 @@ final class DescribeFacturXTest extends TestCase
 
         $this->expectException(InvoiceNotFound::class);
         $this->describe->describe($tunisian, $draft->getId());
+    }
+
+    /** Which formats a country's invoices are written in is its preset's: a France whose preset names none writes no Factur-X. */
+    public function testAPresetNamingNoFacturXWritesNone(): void
+    {
+        $invoice = $this->issued($this->customer('standard'), [$this->line('Réglage du tour', '2', 'C62', '150', null, 'TVA20')]);
+        $describe = new DescribeFacturX($this->invoices, $this->totals, EditedFiscalPresets::with('FR', static function (array $france): array {
+            unset($france['e_invoicing']);
+
+            return $france;
+        }), ShippedFiscalPresets::scales());
+
+        try {
+            $describe->describe($this->company, $invoice->getId());
+            self::fail('A French invoice was described though its preset names no Factur-X.');
+        } catch (FacturXRefused $refused) {
+            self::assertSame(['preset_not_supported', ['preset' => 'FR']], [$refused->reason, $refused->params]);
+        }
     }
 
     public function testTheSameDocumentIsDescribedTheSameWayTwice(): void

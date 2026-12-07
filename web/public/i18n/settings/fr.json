@@ -6,6 +6,7 @@
       "demo_sandboxes_max": "Démos au plus en même temps",
       "import_max_rows": "Lignes au plus par fichier importé",
       "company_reopen_days": "Jours pour rouvrir une entreprise fermée",
+      "retention_extra_years": "Années gardées en plus de la loi pour une entreprise fermée",
       "licensing_grace_days": "Jours de grâce après la fin d’un abonnement",
       "licensing_hold_days": "Jours d’accès pour un paiement à confirmer",
       "passkey_sign_in": "Connexion par clé d’accès seule",

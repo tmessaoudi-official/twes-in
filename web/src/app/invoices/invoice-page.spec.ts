@@ -329,8 +329,8 @@ describe('InvoicePage', () => {
     facturX: vi.fn(),
   };
   const saver = { save: vi.fn() };
-  /** The company's country, which says whether Factur-X is written for it at all; none in most cases. */
-  let country: string | undefined;
+  /** The e-invoice formats the company's preset writes, which say whether Factur-X is written for it at all; none in most cases. */
+  let formats: string[] = [];
   const scans = { piecesPerScan: vi.fn(), named: vi.fn() };
   const inventory = { onHand: vi.fn(), failedMoves: vi.fn() };
   const display = {
@@ -347,7 +347,13 @@ describe('InvoicePage', () => {
   const auth = {
     me: () => ({
       user: { id: 'u1' },
-      company: { id: 'c1', name: 'Acme', timezone: 'Africa/Tunis', countryCode: country },
+      company: {
+        id: 'c1',
+        name: 'Acme',
+        timezone: 'Africa/Tunis',
+        countryCode: 'TN',
+        eInvoicingFormats: formats,
+      },
       plannedModules: [
         { key: 'mailing', planned: 'v1' },
         { key: 'whatsapp', planned: 'v1' },
@@ -438,7 +444,7 @@ describe('InvoicePage', () => {
     invoice.set(null);
     granted.clear();
     modulesOn.clear();
-    country = undefined;
+    formats = [];
     facade.facturX.mockReset();
     saver.save.mockReset();
     facade.productPrice.mockReset().mockResolvedValue(null);
@@ -1996,9 +2002,9 @@ describe('InvoicePage', () => {
     expect(over('document-menu-print-current')).toBeNull();
   });
 
-  /** Factur-X is written for a French company's issued documents only, so nobody else is offered it. */
-  it('offers the Factur-X files of a French company’s issued invoice', async () => {
-    country = 'FR';
+  /** Factur-X is written only where the company's preset names it, of issued documents, so nobody else is offered it. */
+  it('offers the Factur-X files of an issued invoice where the company’s preset writes them', async () => {
+    formats = ['factur_x'];
     invoice.set(issued);
     await open('i1');
     q('document-more')!.click();
@@ -2009,18 +2015,23 @@ describe('InvoicePage', () => {
 
   // One page a case: four pages in one case outran Vitest's five seconds under a gate's load.
   it.each([
-    { of: 'a French draft', place: 'FR', record: () => draft, menu: 'shown' },
+    { of: 'a draft', writes: ['factur_x'], record: () => draft, menu: 'shown' },
     // A cancelled invoice was issued once, but the API writes Factur-X only of what stands. With what is coming hidden,
     // it may have nothing to fold into « ⋮ » at all.
     {
-      of: 'a French cancelled invoice',
-      place: 'FR',
+      of: 'a cancelled invoice',
+      writes: ['factur_x'],
       record: () => ({ ...issued, status: 'cancelled' as const }),
       menu: 'maybe',
     },
-    { of: 'a Tunisian issued invoice', place: 'TN', record: () => issued, menu: 'shown' },
-  ] as const)('offers no Factur-X file of $of', async ({ place, record, menu }) => {
-    country = place;
+    {
+      of: 'an issued invoice where the preset writes none',
+      writes: [],
+      record: () => issued,
+      menu: 'shown',
+    },
+  ] as const)('offers no Factur-X file of $of', async ({ writes, record, menu }) => {
+    formats = [...writes];
     invoice.set(record());
     await open('i1');
     if (menu === 'shown') q('document-more')!.click();
@@ -2031,7 +2042,7 @@ describe('InvoicePage', () => {
   });
 
   it('hands over the Factur-X file under the name the API gave it', async () => {
-    country = 'FR';
+    formats = ['factur_x'];
     const file = new Blob(['<xml/>']);
     facade.facturX.mockResolvedValue({
       kind: 'file',
@@ -2051,7 +2062,7 @@ describe('InvoicePage', () => {
 
   /** A refused file says what is missing, item by item, rather than leaving a download that never comes. */
   it('names every gap that keeps the Factur-X from being written', async () => {
-    country = 'FR';
+    formats = ['factur_x'];
     facade.facturX.mockResolvedValue({
       kind: 'refused',
       code: 'incomplete_document',

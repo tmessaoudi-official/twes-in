@@ -125,7 +125,7 @@ final class IdentifierRules
             if (1 !== preg_match('#'.str_replace('#', '\#', $foreign ?? $identifier->pattern).'#u', $value)) {
                 return new IdentifierRefusal($field, \sprintf('This %s does not have the shape the %s preset expects.', $identifier->key, $preset->country), 'identifier_shape', $example);
             }
-            if (null === $foreign && null !== $identifier->check && !$identifier->check->accepts($value)) {
+            if (null === $foreign && !$identifier->accepts($value)) {
                 return new IdentifierRefusal($field, \sprintf('This %s fails its check digits.', $identifier->key), 'identifier_checksum', $example);
             }
         }

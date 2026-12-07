@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Identity\Infrastructure\ApiPlatform\Output;
 
+use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Identity\Application\Account\DemoAccounts;
 use App\Identity\Application\CompanyProof\EntryProof;
 use App\Identity\Application\CustomerScreen\CustomerScreenLock;
@@ -74,6 +75,7 @@ final readonly class MeFactory
         private CompanyRepository $companies,
         private RecordsUndoWindow $windows,
         private PhonePolicy $phonePolicy,
+        private FiscalPresets $presets,
     ) {
     }
 
@@ -91,7 +93,19 @@ final readonly class MeFactory
             array_filter($this->catalog->all(), static fn (ModuleManifest $manifest) => null !== $manifest->planned),
         ));
 
-        return Me::of($user, $context, $this->mfaRequirement->appliesTo($user), $modules, \count($passkeys = $this->passkeys->ofUser($user)), $standing, $planned, $this->customerScreen->lockedFor($user->getId())?->toRfc4122(), $this->support(), $this->demoAccounts->isDemo($user->getId()), $this->recoveryCodes->countFor($user), true === $this->settings->value(new SettingContext(), PasskeySignInSettings::ALLOWED), $this->proofAsked($user, $context), $this->phonePolicy->keepsOutsideRanges() ? PhoneSettings::KEEP : PhoneSettings::REFUSE, $this->screenProofs->ofStepUp($user), \count(array_filter($passkeys, fn (Passkey $passkey): bool => !$this->passkeyHost->madeHere($passkey->getHost()))), $this->recordsUndoableSeconds($context));
+        return Me::of($user, $context, $this->mfaRequirement->appliesTo($user), $modules, \count($passkeys = $this->passkeys->ofUser($user)), $standing, $planned, $this->customerScreen->lockedFor($user->getId())?->toRfc4122(), $this->support(), $this->demoAccounts->isDemo($user->getId()), $this->recoveryCodes->countFor($user), true === $this->settings->value(new SettingContext(), PasskeySignInSettings::ALLOWED), $this->proofAsked($user, $context), $this->phonePolicy->keepsOutsideRanges() ? PhoneSettings::KEEP : PhoneSettings::REFUSE, $this->screenProofs->ofStepUp($user), \count(array_filter($passkeys, fn (Passkey $passkey): bool => !$this->passkeyHost->madeHere($passkey->getHost()))), $this->recordsUndoableSeconds($context), $this->eInvoicingFormats($context));
+    }
+
+    /**
+     * Which e-invoice formats the working company's invoices are written in: its country's law, so its preset's.
+     *
+     * @return list<string>
+     */
+    private function eInvoicingFormats(?WorkingContext $context): array
+    {
+        $company = null === $context ? null : $this->companies->ofId(Uuid::fromString($context->companyId));
+
+        return null === $company ? [] : $this->presets->get($company->getFiscalPreset())->eInvoicingFormats;
     }
 
     /** What every screen says of how long a delete stays undoable: the company's window, none without a company. */

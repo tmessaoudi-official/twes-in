@@ -45,6 +45,10 @@ final readonly class PartyIdentity
         if (null === $profile->billingAddress->city) {
             $missing[] = 'billingCity';
         }
+        // Beyond that floor, what the country's law adds, its preset's (docs/fiscal/<CC>.md): never less.
+        if ($preset->parties->asksOfCustomer('billingPostalCode') && null === $profile->billingAddress->postalCode) {
+            $missing[] = 'billingPostalCode';
+        }
         $refusal = IdentifierRules::refusal($preset, $profile->identifiers, $profile->isDomesticBusiness($company->getCountryCode()) ? IdentifierRules::BUSINESS_CUSTOMER : '');
         if (null !== $refusal) {
             $missing[] = $refusal->field;

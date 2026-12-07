@@ -13,16 +13,19 @@ use App\Fiscal\Application\Preset\FiscalPreset;
 use App\Fiscal\Application\Preset\IdentifierPart;
 use App\Fiscal\Application\Preset\IdentifierPartRule;
 use App\Fiscal\Application\Preset\IdentifierParts;
+use App\Fiscal\Application\Preset\PresetCheckAlternative;
 use App\Fiscal\Application\Preset\PresetEstablishment;
 use App\Fiscal\Application\Preset\PresetIdentifier;
 use App\Fiscal\Application\Preset\PresetInvoiceFields;
 use App\Fiscal\Application\Preset\PresetNumbering;
+use App\Fiscal\Application\Preset\PresetParties;
 use App\Fiscal\Application\Preset\PresetRegime;
 use App\Fiscal\Application\Preset\PresetTaxComponent;
 use App\Fiscal\Application\Preset\PresetUnit;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\ValueObject\IdentifierCheck;
+use App\Fiscal\Domain\ValueObject\RetentionStart;
 use App\Fiscal\Domain\ValueObject\StampOnCorrection;
 use App\Fiscal\Domain\ValueObject\TaxFamily;
 use App\Fiscal\Domain\ValueObject\TaxKind;
@@ -107,7 +110,47 @@ final readonly class PresetReader
             $timezone,
             $this->settings($config),
             $this->invoiceFields($config),
+            $this->eInvoicingFormats($config),
+            $this->parties($config),
+            RetentionStart::from($this->string($config, 'retention_counted_from', 'retention_counted_from')),
         );
+    }
+
+    /**
+     * @param array<mixed> $config
+     *
+     * @return list<string>
+     */
+    private function eInvoicingFormats(array $config): array
+    {
+        if (!\is_array($config['e_invoicing'] ?? null) || !isset($config['e_invoicing']['formats'])) {
+            return [];
+        }
+        $formats = $this->strings($config['e_invoicing'], 'formats', 'e_invoicing.formats');
+        if (\count($formats) !== \count(array_unique($formats))) {
+            $this->refuse('e_invoicing.formats', 'names a format twice');
+        }
+
+        return $formats;
+    }
+
+    /**
+     * What the law adds to the parties' floor, each field once.
+     *
+     * @param array<mixed> $config
+     */
+    private function parties(array $config): PresetParties
+    {
+        $required = \is_array($config['parties'] ?? null) && \is_array($config['parties']['required_fields'] ?? null) ? $config['parties']['required_fields'] : [];
+        $fields = [];
+        foreach (['seller', 'customer'] as $party) {
+            $fields[$party] = isset($required[$party]) ? $this->strings($required, $party, "parties.required_fields.$party") : [];
+            if (\count($fields[$party]) !== \count(array_unique($fields[$party]))) {
+                $this->refuse("parties.required_fields.$party", 'names a field twice');
+            }
+        }
+
+        return new PresetParties($fields['seller'], $fields['customer']);
     }
 
     /**
@@ -153,13 +196,13 @@ final readonly class PresetReader
                 $this->refuse("$path.pattern", 'must be anchored at both ends when other states\' patterns join it');
             }
             $check = \is_string($node['check'] ?? null) ? IdentifierCheck::from($node['check']) : null;
+            $alternatives = $this->checkAlternatives($node, "$path.check_alternatives");
+            if ([] !== $alternatives && null === $check) {
+                $this->refuse("$path.check_alternatives", 'needs a check to stand beside, never one instead of it');
+            }
             // Shown to whoever fills in a file, so it is a number the preset itself accepts.
             $example = $this->string($node, 'example', "$path.example");
-            if (1 !== preg_match("\x01".$pattern."\x01u", $example) || (null !== $check && !$check->accepts($example))
-                || (null !== $parts && $parts->normalised($example) !== $example)) {
-                $this->refuse("$path.example", 'must be a number the pattern, the parts and the check accept, as it is stored');
-            }
-            $identifiers[] = new PresetIdentifier(
+            $identifier = new PresetIdentifier(
                 $this->string($node, 'key', "$path.key"),
                 $this->translationKey($node, 'label_key', "$path.label_key"),
                 $pattern,
@@ -169,10 +212,41 @@ final readonly class PresetReader
                 $foreign,
                 $parts,
                 $this->translationKey($node, 'hint_key', "$path.hint_key"),
+                $alternatives,
             );
+            if (1 !== preg_match("\x01".$pattern."\x01u", $example) || !$identifier->accepts($example)
+                || (null !== $parts && $parts->normalised($example) !== $example)) {
+                $this->refuse("$path.example", 'must be a number the pattern, the parts and the check accept, as it is stored');
+            }
+            $identifiers[] = $identifier;
         }
 
         return $identifiers;
+    }
+
+    /**
+     * The second ways a number passes its check, each for the numbers starting with its prefix.
+     *
+     * @param array<mixed> $node
+     *
+     * @return list<PresetCheckAlternative>
+     */
+    private function checkAlternatives(array $node, string $path): array
+    {
+        $listed = $node['check_alternatives'] ?? [];
+        if (!\is_array($listed)) {
+            $this->refuse($path, 'is a list');
+        }
+        $alternatives = [];
+        foreach (array_values($listed) as $i => $alternative) {
+            $alternative = $this->asNode($alternative, "$path.$i");
+            $alternatives[] = new PresetCheckAlternative(
+                $this->string($alternative, 'prefix', "$path.$i.prefix"),
+                IdentifierCheck::from($this->string($alternative, 'check', "$path.$i.check")),
+            );
+        }
+
+        return $alternatives;
     }
 
     /**

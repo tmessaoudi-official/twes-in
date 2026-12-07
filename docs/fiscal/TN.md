@@ -21,6 +21,11 @@ disagree, both are cited and the preset's choice is stated.
 The article does not say from when the ten years run, so a company closed down in the app is kept until 31 December of
 the year it closed plus ten years, which is never shorter than the law whichever start applies. Unvalidated.
 
+The start is the preset's `retention_counted_from: closing_year_end`, its only value today: a start the law names
+later, once sourced, is a new value there. The platform's setting « Années gardées en plus de la loi pour une
+entreprise fermée » adds whole years (0 by default, at most 20), never fewer, so the law's years stay the floor. The day is fixed when the company closes:
+a company already closed keeps the day it was given, whatever either value says later.
+
 ## 2. VAT (TVA)
 
 | Rule | Preset | Source | Status |
@@ -199,6 +204,11 @@ those invoices naming each one's purchase attestation [17]. The printed invoice'
 (`api/templates/pdf/invoice.html.twig`), **except the suspended VAT amount, which it does not print** (C107: a
 suspended line's VAT is left out, not computed). The preset's `mentions` lists none of them; each customer regime
 names its own mention.
+
+What issuing refuses without, of the two parties, is a floor kept in code under every preset: the seller's legal name,
+address and city, the customer's address and city, and the tax identifier each holder must carry. A preset may only
+add to it (`parties.required_fields`: the seller's `postalCode`, the customer's `billingPostalCode`); Tunisia's adds
+nothing, as art. 18-II names an address and no postal code. Unvalidated.
 
 **The regime mentions' wording (C107).** Code de la TVA art. 11-I: « Pour les affaires réalisées à l'exportation ou
 en suspension de la taxe sur la valeur ajoutée, l'une des mentions suivantes doit être portée sur la facture « vente à

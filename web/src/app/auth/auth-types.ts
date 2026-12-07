@@ -134,6 +134,8 @@ export interface WorkingCompany {
   suspensionReason?: string | null;
   /** How long a delete, a merge or an import in this company can be taken back, in seconds: what every screen says. */
   recordsUndoableSeconds?: number;
+  /** The e-invoice formats its invoices are written in, which its country's preset names: none, or `factur_x`. */
+  eInvoicingFormats?: readonly string[];
 }
 
 /** Until when a closed company is kept (a day) and until when its owner may still reopen it (a moment). */

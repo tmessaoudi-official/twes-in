@@ -8,6 +8,8 @@ timezone: Europe/Paris
 minor_unit: 2
 # Years every record is kept, counted to the end of a closed-down company's last year (docs/fiscal § 1a).
 retention_years: 10
+# From when they run for a company closed down (docs/fiscal/FR.md § 1a).
+retention_counted_from: closing_year_end
 document_languages: [fr]
 
 rounding:
@@ -35,7 +37,12 @@ identifiers:
       pattern: '^[0-9]{14}$'
       example: '12345678200010'
       required_for: [company]
-      check: siret
+      check: luhn
+      # La Poste numbers its establishments outside Luhn: their digits add up to a multiple of five, a second way in
+      # beside Luhn, never instead of it, as its head office passes Luhn and not the sum (docs/fiscal/FR.md § 5).
+      check_alternatives:
+          - prefix: '356000000'
+            check: digit_sum_5
     - key: vat_number
       label_key: fiscal.identifier.fr.vat_number
       hint_key: fiscal.identifier.fr.vat_number_hint
@@ -147,6 +154,10 @@ invoice_fields:
         # « Lorsque le prestataire a opté » is unconditional: every invoice of a company that opted (services_only is
         # the other reading, the option concerning services). Unvalidated until the accountant confirms (FR.md § 4a).
         mention_scope: every_invoice
+
+# The e-invoice formats France's invoices are written in, the law's and never a company's (docs/fiscal/FR.md § 9).
+e_invoicing:
+    formats: [factur_x]
 
 # The establishment part of a registration number: the five-digit NIC closing a SIRET (docs/fiscal/FR.md § 5).
 # The defaults this country gives settings where custom differs by country (docs/fiscal/FR.md § 4).

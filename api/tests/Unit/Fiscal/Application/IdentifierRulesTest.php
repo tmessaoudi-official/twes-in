@@ -13,6 +13,7 @@ use App\Fiscal\Application\Preset\IdentifierRefusal;
 use App\Fiscal\Application\Preset\IdentifierRules;
 use App\Fiscal\Infrastructure\Preset\YamlFiscalPresets;
 use App\Shared\Domain\Service\RegistrationNumbers;
+use App\Tests\Support\EditedFiscalPresets;
 use App\Tests\Support\MarkingFiscalPresets;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -34,6 +35,48 @@ final class IdentifierRulesTest extends TestCase
             IdentifierRules::refusal($fr, ['siren' => '732829321', 'siret' => '73282932000074'], IdentifierRules::COMPANY),
         );
         self::assertSame('identifiers.vat_number', IdentifierRules::refusal($fr, ['siren' => '732829320', 'siret' => '73282932000074', 'vat_number' => 'FR45732829320'], IdentifierRules::COMPANY)?->field);
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function laPosteSirets(): iterable
+    {
+        yield "La Poste's head office, which Luhn accepts though its digits do not add up to a multiple of five" => ['35600000000048', true];
+        yield "La Poste's SIRET adding up to a multiple of five, which Luhn refuses" => ['35600000000015', true];
+        yield "La Poste's SIRET from INSEE's notice, which only its sum accepts" => ['35600000009075', true];
+        yield 'a La Poste SIRET that neither Luhn nor its sum accepts' => ['35600000009076', false];
+        yield 'another SIRET adding up to a multiple of five, which only La Poste may' => ['73282932000072', false];
+    }
+
+    /**
+     * La Poste numbers its establishments outside Luhn, a second way in its preset names by La Poste's SIREN, beside
+     * Luhn and never instead of it (docs/fiscal/FR.md § 5).
+     */
+    #[DataProvider('laPosteSirets')]
+    public function testLaPostesSiretsPassTheWayTheFrenchPresetNames(string $siret, bool $accepted): void
+    {
+        $fr = (new YamlFiscalPresets(self::SHIPPED, \App\Tests\Support\ShippedLanguages::catalogue()))->get('FR');
+
+        self::assertSame($accepted, null === IdentifierRules::refusal($fr, ['siret' => $siret], ''));
+    }
+
+    /** The second way in is the preset's: a preset naming none checks La Poste's numbers by Luhn alone. */
+    public function testAPresetNamingNoSecondWayChecksEverySiretByLuhnAlone(): void
+    {
+        $fr = EditedFiscalPresets::with('FR', static function (array $file): array {
+            $identifiers = $file['identifiers'];
+            self::assertIsArray($identifiers);
+            foreach ($identifiers as $i => $identifier) {
+                self::assertIsArray($identifier);
+                unset($identifier['check_alternatives']);
+                $identifiers[$i] = $identifier;
+            }
+            $file['identifiers'] = $identifiers;
+
+            return $file;
+        })->get('FR');
+
+        self::assertSame('identifier_checksum', IdentifierRules::refusal($fr, ['siret' => '35600000009075'], '')?->reason);
+        self::assertNull(IdentifierRules::refusal($fr, ['siret' => '35600000000048'], ''));
     }
 
     public function testABusinessCustomerNeedsItsSirenButNotASiret(): void

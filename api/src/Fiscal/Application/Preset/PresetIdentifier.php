@@ -15,15 +15,17 @@ use App\Fiscal\Domain\ValueObject\IdentifierCheck;
 final readonly class PresetIdentifier
 {
     /**
-     * @param string                $pattern         a regular expression the whole value matches, without delimiters
-     * @param string                $example         a number the pattern and the check accept, which a guide shows
-     * @param list<string>          $requiredFor     who must carry it: company, business_customer
-     * @param array<string, string> $foreignPatterns the same number as other states issue it, by the prefix it starts
-     *                                               with: a customer or a supplier abroad holds its own country's, the
-     *                                               company never does; each pattern anchored at both ends
-     * @param IdentifierParts|null  $parts           how it is read part by part, when the preset says, which `pattern`
-     *                                               is then made from
-     * @param string|null           $hintKey         a `fiscal` text a form shows under the field beside the example
+     * @param string                       $pattern           a regular expression the whole value matches, without delimiters
+     * @param string                       $example           a number the pattern and the check accept, which a guide shows
+     * @param list<string>                 $requiredFor       who must carry it: company, business_customer
+     * @param array<string, string>        $foreignPatterns   the same number as other states issue it, by the prefix it starts
+     *                                                        with: a customer or a supplier abroad holds its own country's, the
+     *                                                        company never does; each pattern anchored at both ends
+     * @param IdentifierParts|null         $parts             how it is read part by part, when the preset says, which `pattern`
+     *                                                        is then made from
+     * @param string|null                  $hintKey           a `fiscal` text a form shows under the field beside the example
+     * @param list<PresetCheckAlternative> $checkAlternatives the second ways in beside `check`, each for the numbers
+     *                                                        starting with its prefix
      */
     public function __construct(
         public string $key,
@@ -35,7 +37,23 @@ final readonly class PresetIdentifier
         public array $foreignPatterns = [],
         public ?IdentifierParts $parts = null,
         public ?string $hintKey = null,
+        public array $checkAlternatives = [],
     ) {
+    }
+
+    /** Whether a number of the right shape passes its check, or one of the second ways in beside it; with no check, it does. */
+    public function accepts(string $value): bool
+    {
+        if (null === $this->check || $this->check->accepts($value)) {
+            return true;
+        }
+        foreach ($this->checkAlternatives as $alternative) {
+            if ($alternative->accepts($value)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param string $holder one of the IdentifierRules holder constants, or '' for someone the preset requires nothing of */

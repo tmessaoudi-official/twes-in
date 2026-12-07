@@ -23,6 +23,11 @@ The preset keeps the longer of the two. Neither article's start can run later th
 trading, so a company closed down in the app is kept until 31 December of the year it closed plus ten years.
 Unvalidated.
 
+The start is the preset's `retention_counted_from: closing_year_end`, its only value today: a start the law names
+later, once sourced, is a new value there. The platform's setting « Années gardées en plus de la loi pour une
+entreprise fermée » adds whole years (0 by default, at most 20), never fewer, so the law's years stay the floor. The day is fixed when the company closes:
+a company already closed keeps the day it was given, whatever either value says later.
+
 ## 2. VAT (TVA)
 
 | Rule | Preset | Source | Status |
@@ -95,6 +100,12 @@ in another [4][5]. The preset keeps the art. 293 B wording; changing it later is
   operation (goods, services or both) and whether the seller opted to pay VAT on debits. They apply from
   1 September 2026 for large and mid-sized companies and from 1 September 2027 for SMEs and micro-businesses [6][7].
 
+What issuing refuses without, of the two parties, is a floor kept in code under every preset: the seller's legal name,
+address and city, the customer's address and city, and each registration number its identifier requires. A preset may
+only add to it (`parties.required_fields`: the seller's `postalCode`, the customer's `billingPostalCode`), never take
+from it. France's adds nothing: whether « adresse » in art. 242 nonies A reads with the postal code is the accountant's
+to confirm, and today's invoices issue without one. Unvalidated.
+
 ### 4a. The category of the operations and the débits option (row 44, 2026-10-09)
 
 Art. 242 nonies A, version in force since 1 January 2025 (décret n° 2024-1195), read on Légifrance [6]:
@@ -134,10 +145,12 @@ unsourced as law.
 | The NIC, the SIRET's last five digits, tells a company's establishments apart | `establishment.code_pattern` `^[0-9]{5}$`; a company's first establishment starts as `00001`, a placeholder the company corrects to its real NIC | INSEE, secondary sources | unvalidated |
 | Intra-EU VAT number: `FR`, a two-character key, the SIREN; key = (12 + 3 × (SIREN mod 97)) mod 97 | `^FR[0-9A-Z]{2}[0-9]{9}$` | secondary sources | unvalidated |
 
-The preset names each identifier's check beside its pattern: `luhn` for the SIREN, `siret` for the SIRET (Luhn, or, for
-La Poste's SIREN 356000000, a digit sum divisible by five as a second way in: its head office 35600000000048 passes Luhn
-and not the sum, while 35600000009075 passes only the sum) and `fr_vat_key` for the VAT number, whose key is checked
-only when it is two digits. Unvalidated, like the rest of this section.
+The preset names each identifier's check beside its pattern: `luhn` for the SIREN and the SIRET, and `fr_vat_key` for
+the VAT number, whose key is checked only when it is two digits. La Poste's establishments are the SIRET's one known
+exception, so the preset names it as data, `check_alternatives`: for the numbers starting with La Poste's SIREN
+356000000, a digit sum divisible by five (`digit_sum_5`) is a second way in, beside Luhn and never instead of it, as its
+head office 35600000000048 passes Luhn and not the sum, while 35600000009075 passes only the sum. Another such exception
+is a line of data once sourced here, never code. Unvalidated, like the rest of this section.
 
 Each identifier also carries an `example` the preset itself accepts (`123456782`, `12345678200010`, `FR11123456782`,
 synthetic numbers that pass their checks), which an import guide shows; the reader refuses a preset whose example its own
@@ -236,6 +249,12 @@ company setting « Timbre de la facture sur un avoir » (`credit_note.stamp`), w
 Receiving electronic invoices is mandatory for every business from 1 September 2026. Issuing them is mandatory for
 large and mid-sized companies from 1 September 2026 and for SMEs and micro-businesses from 1 September 2027 [7].
 E-invoicing comes after the POC (docs/SPEC.md § 2).
+
+Which e-invoice formats a country's invoices are written in is the law's, so the preset's (`e_invoicing.formats`), never
+a company switch: France's preset names `factur_x`, the hybrid PDF/A-3 and CII format in its EN 16931 profile [21],
+which twes-in writes on request of an issued invoice or credit note. Whether the reform's platforms take it is not read
+in a primary source here (the calendar's page refused the fetch, [7]). No other format is built; one becomes a preset
+value once written and sourced here. Unvalidated.
 
 ## Known gaps
 

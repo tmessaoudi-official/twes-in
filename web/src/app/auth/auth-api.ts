@@ -340,6 +340,7 @@ function toState(me: Me): SignedInState {
             refused: me.company.refused,
             suspensionReason: me.company.suspensionReason ?? null,
             recordsUndoableSeconds: me.company.recordsUndoableSeconds,
+            eInvoicingFormats: me.company.eInvoicingFormats,
             closing:
               me.company.closing === null
                 ? null

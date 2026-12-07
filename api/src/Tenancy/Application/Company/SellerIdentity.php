@@ -41,6 +41,11 @@ final class SellerIdentity
         if (null === $city || '' === TypedText::trimmed($city)) {
             $missing[] = 'city';
         }
+        // Beyond that floor, what the country's law adds, its preset's (docs/fiscal/<CC>.md): never less.
+        $postalCode = null !== $establishment?->getAddressLine1() ? $establishment->getPostalCode() : $profile->postalCode;
+        if ($preset->parties->asksOfSeller('postalCode') && (null === $postalCode || '' === TypedText::trimmed($postalCode))) {
+            $missing[] = 'postalCode';
+        }
         $refusal = IdentifierRules::refusal($preset, $profile->identifiers, IdentifierRules::COMPANY);
         if (null !== $refusal) {
             $missing[] = $refusal->field;

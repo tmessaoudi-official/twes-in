@@ -362,6 +362,19 @@ final class CompanyClosingTest extends ApiTestCase
         self::assertResponseIsSuccessful();
     }
 
+    /**
+     * The platform may keep a closed company longer than its country's law, never shorter; a company closed before keeps
+     * the day it was given.
+     */
+    public function testThePlatformMayAddYearsToTheRetention(): void
+    {
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext(), 'company.retention_extra_years', SettingLevel::Platform, 5, null);
+        $this->closeDown();
+
+        $year = (int) substr(self::dayOf($this->company), 0, 4);
+        self::assertSame(($year + 15).'-12-31', $this->stringAt($this->json(), 'retainUntil'), "ten years of Tunisia's, five of the platform's");
+    }
+
     public function testOnlyTheOwnerReopensIt(): void
     {
         $this->createUser('manager@twes.local', self::PASSWORD, $this->company, ['*'], 'manager');

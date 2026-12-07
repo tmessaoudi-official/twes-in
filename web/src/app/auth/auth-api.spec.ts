@@ -37,6 +37,7 @@ const owner: Me = {
     refused: false,
     suspensionReason: null,
     recordsUndoableSeconds: 7200,
+    eInvoicingFormats: ['factur_x'],
   },
   permissions: ['*'],
   mfa: {
@@ -90,6 +91,7 @@ describe('AuthApi', () => {
     expect(state.company?.role).toBe('owner');
     expect(state.company?.logoVersion).toBe('f1');
     expect(state.company?.recordsUndoableSeconds).toBe(7200);
+    expect(state.company?.eInvoicingFormats).toEqual(['factur_x']);
     expect(state.permissions).toEqual(['*']);
     expect(state.modules).toEqual(['customers']);
     expect(state.plannedModules).toEqual([

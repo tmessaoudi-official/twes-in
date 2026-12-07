@@ -44,7 +44,7 @@ import {
   stillOwed,
 } from './invoice-forms';
 import { InvoicesFacade } from './invoices-facade';
-import { FACTUR_X_COUNTRIES, type FacturXFormat, type InvoiceRow } from './invoices-types';
+import { type FacturXFormat, type InvoiceRow } from './invoices-types';
 import { OverpaymentDialog, type OverpaymentDialogData } from './overpayment-dialog';
 import { overpaymentForm, overpaymentInput, overpaymentValues } from './overpayment-form';
 import { PaymentDialog, type PaymentDialogData } from './payment-dialog';
@@ -190,14 +190,15 @@ export class InvoiceActions {
   private readonly refusalFigures = inject(RefusalFigures);
 
   rights(): InvoiceRights {
-    const country = this.auth.me()?.company?.countryCode;
+    // Which e-invoice formats a company's invoices are written in is its preset's, read from the session.
+    const formats = this.auth.me()?.company?.eInvoicingFormats ?? [];
     return {
       write: this.auth.hasPermission('invoice.write'),
       issue: this.auth.hasPermission('invoice.issue'),
       pay: this.auth.hasPermission('payment.write'),
       credit: this.auth.hasPermission('invoice.credit'),
       recurring: this.auth.hasModule(RECURRING_MODULE),
-      facturX: country !== undefined && FACTUR_X_COUNTRIES.includes(country),
+      facturX: formats.includes('factur_x'),
       deliver:
         this.auth.hasPermission('delivery_note.write') &&
         this.auth.hasModule(DELIVERY_NOTES_MODULE),
