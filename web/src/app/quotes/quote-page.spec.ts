@@ -59,6 +59,7 @@ class StaticLoader implements TranslateLoader {
       quotes: {
         statuses: { draft: 'Brouillon', sent: 'Envoyé', expired: 'Expiré', accepted: 'Accepté' },
         fixed: { sent: 'Il attend la réponse du client.' },
+        actions: { send_message_numbered: 'N° {{number}} · {{total}} · {{customer}}' },
       },
     });
   }
@@ -207,6 +208,7 @@ describe('QuotePage', () => {
     create: vi.fn(),
     revise: vi.fn(),
     reviseAndSend: vi.fn(),
+    nextNumber: vi.fn(),
     accept: vi.fn(),
     refuse: vi.fn(),
     correctReceiver: vi.fn(),
@@ -292,6 +294,7 @@ describe('QuotePage', () => {
     facade.revise.mockReset().mockResolvedValue(draft);
     facade.preview.mockReset().mockResolvedValue(null);
     facade.reviseAndSend.mockReset().mockResolvedValue(sent);
+    facade.nextNumber.mockReset().mockResolvedValue(null);
     facade.accept.mockReset().mockResolvedValue({ kept: accepted });
     facade.refuse.mockReset().mockResolvedValue({ kept: { ...sent, status: 'refused' } });
     facade.correctReceiver.mockReset().mockResolvedValue({ kept: accepted });
@@ -495,6 +498,34 @@ describe('QuotePage', () => {
     expect(document.activeElement).toBe(q('line-0-quantity'));
   });
 
+  it('says before sending the number the draft will carry, its total and who it is for', async () => {
+    facade.nextNumber.mockResolvedValue('DEV-2026-10-00007');
+    quote.set(draft);
+    await open('q1');
+
+    expect(facade.nextNumber).toHaveBeenCalledWith('c1', 'q1');
+    q('document-action-send')!.click();
+    await settle();
+
+    const message = over('confirm-message')?.textContent ?? '';
+    expect(message).toContain('N° DEV-2026-10-00007');
+    expect(message).toContain('Carthage');
+    expect(message).toMatch(/595/);
+  });
+
+  it('says what sending does in general while something typed is unsaved, its total not yet known', async () => {
+    facade.nextNumber.mockResolvedValue('DEV-2026-10-00007');
+    quote.set(draft);
+    await open('q1');
+
+    typeIn(q('line-0-quantity') as HTMLInputElement, '3');
+    await settle();
+    q('document-action-send')!.click();
+    await settle();
+
+    expect(over('confirm-message')?.textContent ?? '').not.toContain('DEV-2026-10-00007');
+  });
+
   it('marks a draft sent only once asked, with the lines shown saved first', async () => {
     quote.set(draft);
     await open('q1');
@@ -517,7 +548,8 @@ describe('QuotePage', () => {
       1,
       expect.any(Function),
     );
-    await vi.waitFor(() => expect(effectToasts()).toEqual(['quotes.sent:definitif']));
+    // Classed without follow-up while it waits for its answer, a sent quote is corrected, as a validated note is.
+    await vi.waitFor(() => expect(effectToasts()).toEqual(['quotes.sent:corrigeable']));
     expect(effectsSaid()).toEqual([
       {
         key: 'quotes.sent',
@@ -1607,6 +1639,22 @@ describe('QuotePage', () => {
       quote.set(draft);
       await open('q1');
       expect(await menuEntry('delete')).toBeNull();
+    });
+
+    it('offers a quote waiting for its answer « Classer sans suite », its number kept, as a validated note is cancelled', async () => {
+      quote.set(sent);
+      await open('q1');
+
+      const entry = await menuEntry('cancel');
+      expect(entry).not.toBeNull();
+      expect(entry?.getAttribute('data-kind')).toBe('definitif');
+    });
+
+    it('offers no « Classer sans suite » once the customer answered', async () => {
+      quote.set(accepted);
+      await open('q1');
+
+      expect(await menuEntry('cancel')).toBeNull();
     });
 
     it('offers a draft nothing names its delete alone where the company offers its cancel once a delete is refused', async () => {

@@ -360,13 +360,16 @@ class Quote implements CompanyOwned
     }
 
     /**
-     * A draft that will not be sent. A sent quote is answered, never cancelled: its number stays where it was given.
+     * A draft that will not be sent, or a sent quote no longer pursued before the customer answered, as a validated
+     * delivery note is cancelled: a sent one keeps its number, which is never given again. An answer is kept.
      *
      * @throws QuoteNotDraft
      */
     public function cancel(\DateTimeImmutable $now): void
     {
-        $this->assertDraft('is cancelled', cancelling: true);
+        if (QuoteStatus::Sent !== $this->status) {
+            $this->assertDraft('or a sent quote is classed without follow-up', cancelling: true);
+        }
         $this->status = QuoteStatus::Cancelled;
         $this->updatedAt = $now;
     }
@@ -451,6 +454,7 @@ class Quote implements CompanyOwned
             $refused = \sprintf('The quote %s is %s: only a draft %s.', $this->reference(), $this->status->value, $what);
             throw match (true) {
                 null === $this->number => new QuoteNotDraft($refused, 'quote_draft_cancelled'),
+                QuoteStatus::Cancelled === $this->status => new QuoteNotDraft($refused, 'quote_cancelled', ['reference' => $this->number]),
                 $sending => new QuoteNotDraft($refused, 'quote_sent_already', ['reference' => $this->number]),
                 $cancelling => new QuoteNotDraft($refused, 'quote_not_cancellable', ['reference' => $this->number]),
                 default => new QuoteNotDraft($refused, 'quote_no_longer_draft', ['reference' => $this->number]),
@@ -468,7 +472,7 @@ class Quote implements CompanyOwned
             $refused = \sprintf('The quote %s is %s: only a sent quote is %s.', $this->reference(), $this->status->value, $what);
             throw match ($this->status) {
                 QuoteStatus::Draft => new QuoteTransitionRefused($refused, 'quote_not_sent'),
-                QuoteStatus::Cancelled => new QuoteTransitionRefused($refused, 'quote_draft_cancelled'),
+                QuoteStatus::Cancelled => new QuoteTransitionRefused($refused, ...$this->unlessAbandoned('quote_draft_cancelled')),
                 default => new QuoteTransitionRefused($refused, 'quote_answered_already', ['reference' => $this->reference()]),
             };
         }
@@ -519,14 +523,18 @@ class Quote implements CompanyOwned
     }
 
     /**
-     * The reason a refusal of this quote is said with: its own, or that the draft was abandoned, which is all there is to
-     * say of one.
+     * The reason a refusal of this quote is said with: its own, or that it was classed without follow-up, which is all
+     * there is to say of one, by its number once it was sent.
      *
-     * @return array{string}
+     * @return array{0: string, 1?: array{reference: string}}
      */
     private function unlessAbandoned(string $reason): array
     {
-        return [QuoteStatus::Cancelled === $this->status ? 'quote_draft_cancelled' : $reason];
+        return match (true) {
+            QuoteStatus::Cancelled !== $this->status => [$reason],
+            null === $this->number => ['quote_draft_cancelled'],
+            default => ['quote_cancelled', ['reference' => $this->number]],
+        };
     }
 
     private static function day(\DateTimeImmutable $moment): \DateTimeImmutable

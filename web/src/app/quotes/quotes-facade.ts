@@ -98,6 +98,15 @@ export class QuotesFacade implements LineCatalogue {
     });
   }
 
+  /** The number a draft would carry if sent now, or null when it cannot be said; never an error on screen. */
+  async nextNumber(companyId: string, id: string): Promise<string | null> {
+    try {
+      return await this.api.nextNumber(companyId, id);
+    } catch {
+      return null;
+    }
+  }
+
   /** What the quote screen needs: the form's options, and the quote and its files unless it is new. */
   async loadQuote(companyId: string, id: string | null): Promise<void> {
     this.fileRefusalSignal.set(null);

@@ -13,6 +13,7 @@ import type {
   DeliveryNoteDeliveryNoteWriteRecordReviseValidationDeliveryNoteWriteRecordRevise as DeliveryNoteDeliveryNoteRevise,
   DeliveryNoteDeliveryNoteWriteValidationDeliveryNoteWrite as DeliveryNoteDeliveryNoteWrite,
   DeliveryNoteJsonldDeliveryNoteRead,
+  DeliveryNoteNextNumberDeliveryNoteNextNumberRead,
   DeliveryNoteCustomerPickDeliveryNoteCustomerPickRead,
   DeliveryNoteOptionsDeliveryNoteOptionsRead,
   DeliveryNoteProductPickDeliveryNoteProductPickRead,
@@ -79,6 +80,25 @@ export class DeliveryNotesApi {
   private readonly http = inject(HttpClient);
   private readonly injector = inject(Injector);
   private readonly invoices = inject(InvoicesApi);
+
+  /**
+   * The number a draft would carry if it were validated now, said on the question before validating; null when it
+   * cannot be said (the note is no longer a draft, or its establishment cannot number it today), which validating then
+   * says.
+   */
+  async nextNumber(companyId: string, id: string): Promise<string | null> {
+    try {
+      const answer = await firstValueFrom(
+        this.http.get<DeliveryNoteNextNumberDeliveryNoteNextNumberRead>(
+          `${companyPath(companyId)}/delivery-notes/${encodeURIComponent(id)}/next-number`,
+        ),
+      );
+      return answer.number;
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 409) return null;
+      throw refusedFor(error, new DeliveryNotesRefused(codeOf(error)));
+    }
+  }
 
   /** What the note form offers: the currency, and the active establishments, units and line taxes. */
   async options(companyId: string): Promise<DeliveryNoteOptions> {

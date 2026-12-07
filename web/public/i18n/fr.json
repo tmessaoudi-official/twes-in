@@ -1206,7 +1206,7 @@
       "discountAmount": "Remise sur le document",
       "total": "Total TTC",
       "amountDue": "Reste à payer",
-      "notesPrinted": "Notes imprimées sur la facture",
+      "notesPrinted": "Notes imprimées",
       "notesInternal": "Notes internes",
       "receivedBy": "Reçu par",
       "operationCategory": "Nature des opérations",
@@ -1646,7 +1646,7 @@
     "sections": {
       "parties": "Client et établissement",
       "delivery_address": "Adresse de livraison",
-      "remarks": "Remarques"
+      "remarks": "Notes"
     },
     "fields": {
       "number": "Numéro",
@@ -1663,7 +1663,7 @@
       "deliveryPostalCode": "Code postal",
       "deliveryCity": "Ville",
       "deliveryCountryCode": "Pays",
-      "remarksPrinted": "Remarques imprimées sur le bon",
+      "remarksPrinted": "Notes imprimées",
       "notesInternal": "Notes internes",
       "receivedBy": "Reçu par"
     },
@@ -1737,10 +1737,12 @@
       "pdf_draft": "Aperçu du PDF",
       "validate_title": "Valider ce bon ?",
       "validate_message": "Il reçoit son numéro et ses lignes ne se modifient plus.",
+      "validate_message_numbered": "Il recevra le numéro {{number}}, pour {{total}} à {{customer}}, et ses lignes ne se modifieront plus.",
       "confirm_validate": "Valider",
       "validate_deliver": "Valider et livrer",
       "validate_deliver_title": "Valider et livrer ce bon ?",
       "validate_deliver_message": "Il reçoit son numéro et il est livré aujourd’hui.",
+      "validate_deliver_message_numbered": "Il recevra le numéro {{number}}, pour {{total}} à {{customer}}, et il sera livré aujourd’hui.",
       "on_map": "Voir sur le plan",
       "correct_receiver": "Corriger qui a reçu…",
       "pdf_delivered": "Copie livrée (PDF)"
@@ -3409,7 +3411,7 @@
     "sections": {
       "parties": "Client et établissement",
       "terms": "Conditions",
-      "notes": "Remarques"
+      "notes": "Notes"
     },
     "fields": {
       "number": "Numéro",
@@ -3423,7 +3425,7 @@
       "answeredOn": "Réponse le",
       "total": "Total TTC",
       "discountAmount": "Remise sur le devis (HT)",
-      "notesPrinted": "Remarques imprimées sur le devis",
+      "notesPrinted": "Notes imprimées",
       "notesInternal": "Notes internes",
       "receivedBy": "Reçu par"
     },
@@ -3450,7 +3452,8 @@
       "save": "Enregistrer le brouillon",
       "send": "Marquer envoyé",
       "send_title": "Marquer ce devis envoyé ?",
-      "send_message": "Il reçoit son numéro et sa date de validité, et ses lignes ne se modifient plus.",
+      "send_message": "Il reçoit son numéro et sa date de validité, et ses lignes ne se modifient plus. Tant que le client n’a pas répondu, il peut encore être classé sans suite.",
+      "send_message_numbered": "Il recevra le numéro {{number}}, pour {{total}} à {{customer}}, et ses lignes ne se modifieront plus. Tant que le client n’a pas répondu, il peut encore être classé sans suite.",
       "confirm_send": "Marquer envoyé",
       "accept": "Marquer accepté",
       "refuse": "Marquer refusé",
@@ -3460,7 +3463,7 @@
       "pdf_draft": "Aperçu du PDF",
       "cancel": "Classer sans suite…",
       "cancel_title": "Classer ce devis sans suite ?",
-      "cancel_message": "Un devis classé sans suite ne peut plus être envoyé.",
+      "cancel_message": "Il ne change plus, ne s’envoie plus et ne reçoit plus de réponse. Un devis déjà envoyé garde son numéro, qui n’est jamais redonné.",
       "confirm_cancel": "Classer sans suite",
       "keep": "Garder le devis",
       "deposit": "Facture d’acompte",
@@ -3585,7 +3588,7 @@
       "name": "Nom",
       "vendorId": "Fournisseur",
       "expectedOn": "Livraison attendue",
-      "remarksPrinted": "Remarques imprimées",
+      "remarksPrinted": "Notes imprimées",
       "notesInternal": "Notes internes",
       "establishmentId": "Établissement"
     },

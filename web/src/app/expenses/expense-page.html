@@ -231,19 +231,6 @@
         </mat-card>
       }
     }
-    @if (mayWrite() && isDraft() && current()) {
-      <div class="flex flex-wrap justify-end gap-2">
-        <button
-          mat-stroked-button
-          type="button"
-          (click)="record()"
-          [disabled]="busy()"
-          data-testid="expense-record"
-        >
-          {{ 'expenses.actions.record' | translate }}
-        </button>
-      </div>
-    }
   }
 
   @if (current()?.status === 'recorded' && mayWrite()) {

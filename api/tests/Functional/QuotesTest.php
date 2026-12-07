@@ -54,6 +54,34 @@ final class QuotesTest extends ApiTestCase
         $this->productId = $product->getId()->toRfc4122();
     }
 
+    /**
+     * The question before sending names the number the draft will carry, as an invoice's does before issuing, and
+     * asking takes nothing from the series; a sent quote has none left to be told, and another company's is no one's.
+     */
+    public function testADraftIsToldTheNumberSendingWillGiveItAndAskingTakesNone(): void
+    {
+        $this->signedIn(self::WRITER);
+        $first = $this->draft();
+        $second = $this->draft();
+
+        $this->getJson($this->path($first).'/next-number');
+        self::assertResponseIsSuccessful();
+        $told = $this->stringAt($this->json(), 'number');
+        $this->getJson($this->path($second).'/next-number');
+        self::assertSame($told, $this->stringAt($this->json(), 'number'), 'asking took nothing from the series');
+        $this->postJson($this->path($first).'/send', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame($told, $this->stringAt($this->json(), 'number'), 'the number said is the number given');
+
+        $this->getJson($this->path($first).'/next-number');
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['quote_sent_already', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');
+        $this->getJson($this->path($second).'/next-number');
+        self::assertNotSame($told, $this->stringAt($this->json(), 'number'), 'the next draft is told the next number');
+        $this->getJson('/api/companies/'.$this->createCompany('Elsewhere')->getId()->toRfc4122().'/quotes/'.$second.'/next-number');
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
     public function testAWriterDraftsAQuoteFiguredAsTheInvoiceWillBeWithoutItsStamp(): void
     {
         $this->signedIn(self::WRITER);
@@ -146,8 +174,18 @@ final class QuotesTest extends ApiTestCase
         $this->postJson($this->path($first).'/send', null);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'and numbered once');
         self::assertSame(['quote_sent_already', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');
+        // A quote sent by mistake, or no longer pursued, is classed without follow-up as a validated note is cancelled:
+        // its number stays given, and it is never refused on the customer's behalf to get it out of the way.
         $this->postJson($this->path($first).'/cancel', null);
-        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a sent quote is answered, never cancelled');
+        self::assertResponseIsSuccessful();
+        self::assertSame(['cancelled', $number(1)], [$this->json()['status'], $this->json()['number']], 'its number kept');
+        $this->postJson($this->path($first).'/accept', ['answeredOn' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'no answer after it');
+        self::assertSame(['quote_cancelled', ['reference']], $this->refusedWholeAs(), 'said by its number');
+        $this->postJson($this->path($second).'/accept', ['answeredOn' => null]);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->path($second).'/cancel', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'an answered quote is not classed');
         self::assertSame(['quote_not_cancellable', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');
         self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM numbering_series WHERE document_type = 'quote' AND company_id = ?", [$this->company->getId()->toRfc4122()]));
     }

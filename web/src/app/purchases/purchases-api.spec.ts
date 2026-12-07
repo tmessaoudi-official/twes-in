@@ -83,6 +83,20 @@ describe('PurchasesApi', () => {
 
   afterEach(() => http.verify());
 
+  it('reads the number a draft would carry, and none once it is sent', async () => {
+    const told = api.nextNumber('c1', 'o1');
+    http
+      .expectOne('/api/companies/c1/purchase-orders/o1/next-number')
+      .flush({ number: 'BCF-2026-12-00004' });
+    expect(await told).toBe('BCF-2026-12-00004');
+
+    const none = api.nextNumber('c1', 'o1');
+    http
+      .expectOne('/api/companies/c1/purchase-orders/o1/next-number')
+      .flush({ violations: [] }, { status: 409, statusText: 'Conflict' });
+    expect(await none).toBeNull();
+  });
+
   it('asks a page of orders with only what the search names', async () => {
     const search: PurchaseOrderSearch = {
       page: 2,

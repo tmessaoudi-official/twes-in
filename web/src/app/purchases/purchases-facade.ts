@@ -87,6 +87,15 @@ export class PurchasesFacade {
     return this.pick(() => this.api.pickProducts(companyId, asked));
   }
 
+  /** The number a draft would carry if sent now, or null when it cannot be said; never an error on screen. */
+  async nextNumber(companyId: string, id: string): Promise<string | null> {
+    try {
+      return await this.api.nextNumber(companyId, id);
+    } catch {
+      return null;
+    }
+  }
+
   /** The order, or nothing for a new one. */
   async loadOrder(companyId: string, id: string | null): Promise<void> {
     await this.read(async () =>

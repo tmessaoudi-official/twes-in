@@ -10,6 +10,7 @@ import type {
   GoodsReceiptGoodsReceiptWriteValidationGoodsReceiptWrite as GoodsReceiptWrite,
   GoodsReceiptPurchaseOrderResourcePurchaseOrderReadValidationGoodsReceiptWrite as GoodsReceiptAnswer,
   PurchaseOrderJsonldPurchaseOrderRead,
+  PurchaseOrderNextNumberPurchaseOrderNextNumberRead,
   PurchaseOrderProductPickPurchaseOrderProductPickRead,
   PurchaseOrderPurchaseOrderRead,
   PurchaseOrderPurchaseOrderWriteRecordReviseValidationPurchaseOrderWriteRecordReviseWritable as PurchaseOrderRevise,
@@ -191,6 +192,26 @@ export class PurchasesApi {
         ),
       ),
     );
+  }
+
+  /**
+   * The number a draft would carry if it were sent now, said on the question before sending; null when it cannot be
+   * said (the order is no longer a draft, or its establishment cannot number it today), which sending then says.
+   */
+  async nextNumber(companyId: string, id: string): Promise<string | null> {
+    return this.guard(async () => {
+      try {
+        const answer = await firstValueFrom(
+          this.http.get<PurchaseOrderNextNumberPurchaseOrderNextNumberRead>(
+            `${companyPath(companyId)}/purchase-orders/${encodeURIComponent(id)}/next-number`,
+          ),
+        );
+        return answer.number;
+      } catch (error) {
+        if (error instanceof HttpErrorResponse && error.status === 409) return null;
+        throw error;
+      }
+    });
   }
 
   /** Numbers a draft and records the vendor as it reads now; 409 when it is not a draft, 422 without lines. */

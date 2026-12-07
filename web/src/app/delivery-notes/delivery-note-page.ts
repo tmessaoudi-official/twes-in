@@ -74,6 +74,7 @@ import { Feedback } from '../shared/feedback/feedback';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { unsavedChanges } from '../shared/form/dirty-count';
+import { typedText } from '../shared/form/typed-text';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { DocumentActions } from '../shared/ui/document-actions';
@@ -367,6 +368,41 @@ export class DeliveryNotePage {
     return picked !== (current?.customerId ?? null) ? 1 : 0;
   });
   protected readonly customerShown = computed(() => pickedCustomer(this.customer()));
+  /** The number the draft would carry if validated now, said on the question before validating; null until known. */
+  private readonly nextNumber = signal<string | null>(null);
+
+  /**
+   * What validating will do, said precisely before it is done, as an invoice's issue is: the number, who the note is
+   * for and its total. Until the number is known, or while something typed is unsaved (validating saves it first, and
+   * the total may move), the question says what validating does in general.
+   */
+  private validatePreview(delivering: boolean): {
+    message: string;
+    messageParams?: Record<string, string>;
+  } {
+    const current = this.current();
+    const number = this.nextNumber();
+    const scale = this.scale();
+    const unsaved = this.headerChanges() + this.lineChanges() + this.customerChanges();
+    if (!current || number === null || scale === null || unsaved > 0)
+      return {
+        message: delivering
+          ? 'delivery_notes.actions.validate_deliver_message'
+          : 'delivery_notes.actions.validate_message',
+      };
+    return {
+      message: delivering
+        ? 'delivery_notes.actions.validate_deliver_message_numbered'
+        : 'delivery_notes.actions.validate_message_numbered',
+      messageParams: {
+        number,
+        customer: current.customerName,
+        total: typedText(
+          `${this.format.amount(current.total, scale)} ${this.options()?.currency ?? ''}`,
+        ),
+      },
+    };
+  }
   /**
    * Where the customer's goods go, offered beside the note's own address so one part is corrected rather than all
    * typed; nothing is offered for a customer whose record holds no address.
@@ -527,7 +563,7 @@ export class DeliveryNotePage {
         confirm: {
           kind: 'corrigeable',
           title: 'delivery_notes.actions.validate_title',
-          message: 'delivery_notes.actions.validate_message',
+          ...this.validatePreview(false),
           confirmLabel: 'delivery_notes.actions.confirm_validate',
           keepLabel: 'delivery_notes.actions.keep',
         },
@@ -542,7 +578,7 @@ export class DeliveryNotePage {
         confirm: {
           kind: 'corrigeable',
           title: 'delivery_notes.actions.validate_deliver_title',
-          message: 'delivery_notes.actions.validate_deliver_message',
+          ...this.validatePreview(true),
           confirmLabel: 'delivery_notes.actions.validate_deliver',
           keepLabel: 'delivery_notes.actions.keep',
         },
@@ -861,6 +897,19 @@ export class DeliveryNotePage {
     // The same list the bar draws also answers the keyboard, the palette and the "?" sheet (row 45): one
     // declaration, so an action cannot be offered in one of them and missing from another.
     inject(ScreenActions).declare(this.actions);
+    // Read again whenever the draft is read again: a save, another person's change, another note validated.
+    effect(() => {
+      const companyId = this.company()?.id;
+      const current = this.current();
+      const asked = companyId && current && this.canValidate() ? current : null;
+      untracked(() => {
+        this.nextNumber.set(null);
+        if (asked === null || !companyId) return;
+        void this.facade.nextNumber(companyId, asked.id).then((number) => {
+          if (this.current() === asked) this.nextNumber.set(number);
+        });
+      });
+    });
     takeInAdded({
       add: this.add,
       ready: () => {

@@ -84,6 +84,7 @@ final readonly class PrintPurchaseOrder
             QuantityTotals::ofUnits(array_map(static fn (PurchaseOrderLine $line): array => [$line->getUnit(), $line->getQuantity()], $order->getLines()), $names),
             $names,
             $prices,
+            $printing->print->printedNotes,
         ))));
     }
 

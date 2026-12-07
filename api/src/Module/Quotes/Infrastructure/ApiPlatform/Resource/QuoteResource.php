@@ -175,6 +175,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         new Post(
             uriTemplate: '/companies/{companyId}/quotes/{quoteId}/cancel',
             status: 200,
+            openapi: new OpenApiOperation(summary: 'Classes a draft, or a sent quote the customer has not answered, without follow-up.', description: 'Asks quote.write. A sent quote keeps its number, which is never given again; it no longer changes or takes an answer, and prints across « ANNULÉ ». 409 on an accepted or refused quote, or on one classed already.'),
             processor: CancelQuoteProcessor::class,
             security: 'is_granted("ROLE_USER")',
             read: false,

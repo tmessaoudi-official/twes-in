@@ -6,6 +6,7 @@ import {
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   input,
   signal,
@@ -424,7 +425,8 @@ export class ExpensePage {
         id: 'save',
         label: 'form.save',
         icon: 'save',
-        primary: true,
+        // Kept in a phone's bar, or a new expense there offers no way to save it.
+        keep: true,
         shortcut: 's',
         // A save that is always available teaches nothing about whether there is anything to save.
         disabled: busy || changes === 0,
@@ -437,6 +439,31 @@ export class ExpensePage {
         disabled: busy,
         run: () => this.revert(),
         shown: may && changes > 0,
+      },
+      // A document page keeps its next step in view, in the bar, on E and in Ctrl K: recording the draft, then paying it.
+      {
+        id: 'record',
+        next: true,
+        label: 'expenses.actions.record',
+        icon: 'check',
+        primary: true,
+        disabled: busy,
+        run: () => void this.record(),
+        shown: may && this.current() != null,
+      },
+      {
+        id: 'pay',
+        next: true,
+        label: 'expenses.actions.pay',
+        icon: 'payments',
+        primary: true,
+        shortcut: 'p',
+        disabled: busy,
+        run: () => this.toPayment(),
+        shown:
+          this.mayWrite() &&
+          this.current()?.status === 'recorded' &&
+          this.paymentFormGroup() !== null,
       },
       {
         id: 'make-recurring',
@@ -510,6 +537,16 @@ export class ExpensePage {
   private readonly billView = viewChild(ExpenseBill);
   /** The payment's form, which says what the payment was refused on. */
   private readonly paymentView = viewChild<DescriptorForm>('paymentForm');
+  private readonly paymentHost = viewChild<string, ElementRef<HTMLElement>>('paymentForm', {
+    read: ElementRef,
+  });
+
+  /** « Payer » from the bar puts the cursor in the payment, which focusing brings into view: one answer is asked there. */
+  private toPayment(): void {
+    this.paymentHost()
+      ?.nativeElement.querySelector<HTMLElement>('input, textarea, mat-select')
+      ?.focus();
+  }
 
   /** From the bar beside the title, which holds no form of its own. */
   protected saveFromBar(): void {

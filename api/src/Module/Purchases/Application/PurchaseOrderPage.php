@@ -49,6 +49,8 @@ final readonly class PurchaseOrderPage
         public array $quantities = [],
         public PrintedNames $names = new PrintedNames([], []),
         public bool $prices = true,
+        /** The company's `document.printed_notes`, as the order was sent or, a draft, as today. */
+        public string $printedNotes = '',
     ) {
     }
 }

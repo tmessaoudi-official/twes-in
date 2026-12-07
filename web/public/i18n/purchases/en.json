@@ -48,13 +48,13 @@
       "issueDate": "Sent on",
       "expectedOn": "Expected on",
       "totalNet": "Total excl. tax",
-      "remarksPrinted": "Remarks for the vendor",
+      "remarksPrinted": "Printed notes",
       "notesInternal": "Internal notes",
       "receivers": "Received by"
     },
     "sections": {
       "order": "Order",
-      "notes": "Remarks and notes"
+      "notes": "Notes"
     },
     "form": {
       "no_vendor_found": "No active vendor matches.",
@@ -92,6 +92,8 @@
       "send": "Mark sent",
       "send_title": "Mark the order sent?",
       "send_message": "It gets its number and no longer changes. While nothing is received, it can still be cancelled.",
+      "send_message_numbered": "It will be numbered {{number}}, for {{vendor}}, and will no longer change. While nothing is received, it can still be cancelled.",
+      "send_message_numbered_total": "It will be numbered {{number}}, for {{total}} from {{vendor}}, and will no longer change. While nothing is received, it can still be cancelled.",
       "receive": "Receive",
       "pdf": "Download the PDF",
       "pdf_draft": "Preview the PDF",

@@ -36,6 +36,7 @@ import type {
   ExpenseVendorOption,
 } from './expenses-types';
 import type { PickAsked } from '../shared/form/pick-api';
+import { ScreenActions } from '../shared/actions/screen-actions';
 import { Feedback } from '../shared/feedback/feedback';
 import { provideQuietFeedback, RecordedFeedback, successToasts } from '../shared/testing/feedback';
 import { announceSaved } from '../shared/testing/live';
@@ -431,7 +432,7 @@ describe('ExpensePage', () => {
     expect(q('expense-gross')?.textContent).toContain('TND');
 
     type('bill-line-0-net', '120');
-    q('expense-record')!.click();
+    q('record-record')!.click();
     await settle();
     expect(facade.reviseExpense).toHaveBeenCalledWith(
       'c1',
@@ -446,7 +447,7 @@ describe('ExpensePage', () => {
 
     facade.recordExpense.mockClear();
     facade.reviseExpense.mockResolvedValue(null);
-    q('expense-record')!.click();
+    q('record-record')!.click();
     await settle();
     expect(facade.recordExpense).not.toHaveBeenCalled();
   });
@@ -499,7 +500,7 @@ describe('ExpensePage', () => {
       expense.set({ ...draft, version: 2, reference: 'FA-77' }),
     );
 
-    q('expense-record')!.click();
+    q('record-record')!.click();
     await settle();
     await vi.waitFor(() => expect((q('field-reference') as HTMLInputElement).value).toBe('FA-77'));
     expect(facade.recordExpense).not.toHaveBeenCalled();
@@ -508,6 +509,24 @@ describe('ExpensePage', () => {
       key: 'live.saved_since',
       params: undefined,
     });
+  });
+
+  it('keeps a draft’s next step, recording it, in the bar, on E and in Ctrl K, as every other document does', async () => {
+    expense.set(draft);
+    await open('e1');
+    expect(q('record-record')).not.toBeNull();
+    expect(q('expense-record')).toBeNull();
+    expect(TestBed.inject(ScreenActions).next()?.id).toBe('record');
+  });
+
+  it('keeps a recorded expense’s next step, paying it, in the bar, and puts the cursor in the payment', async () => {
+    expense.set({ ...draft, status: 'recorded' });
+    await open('e1');
+    expect(TestBed.inject(ScreenActions).next()?.id).toBe('pay');
+    q('record-pay')!.click();
+    await settle();
+    const form = q('expense-payment-form')!;
+    expect(form.contains(document.activeElement)).toBe(true);
   });
 
   it('pays a recorded expense, which can no longer be edited or deleted', async () => {
@@ -915,7 +934,7 @@ describe('ExpensePage', () => {
       refusals.set([{ field: 'categoryId', reason: 'value_required', params: {} }]);
       return null;
     });
-    q('expense-record')!.click();
+    q('record-record')!.click();
     // Saved first, then recorded: two answers come back before the refusal is said.
     await settle();
     await settle();

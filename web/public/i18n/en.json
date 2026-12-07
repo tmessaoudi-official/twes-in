@@ -1206,7 +1206,7 @@
       "discountAmount": "Document discount",
       "total": "Total incl. tax",
       "amountDue": "Amount due",
-      "notesPrinted": "Notes printed on the invoice",
+      "notesPrinted": "Printed notes",
       "notesInternal": "Internal notes",
       "receivedBy": "Received by",
       "operationCategory": "Operations",
@@ -1646,7 +1646,7 @@
     "sections": {
       "parties": "Customer and establishment",
       "delivery_address": "Delivery address",
-      "remarks": "Remarks"
+      "remarks": "Notes"
     },
     "fields": {
       "number": "Number",
@@ -1663,7 +1663,7 @@
       "deliveryPostalCode": "Postal code",
       "deliveryCity": "City",
       "deliveryCountryCode": "Country",
-      "remarksPrinted": "Remarks printed on the note",
+      "remarksPrinted": "Printed notes",
       "notesInternal": "Internal notes",
       "receivedBy": "Received by"
     },
@@ -1737,10 +1737,12 @@
       "pdf_draft": "Preview the PDF",
       "validate_title": "Validate this note?",
       "validate_message": "It receives its number and its lines no longer change.",
+      "validate_message_numbered": "It will be numbered {{number}}, for {{total}} to {{customer}}, and its lines will no longer change.",
       "confirm_validate": "Validate",
       "validate_deliver": "Validate and deliver",
       "validate_deliver_title": "Validate and deliver this note?",
       "validate_deliver_message": "It receives its number and is delivered today.",
+      "validate_deliver_message_numbered": "It will be numbered {{number}}, for {{total}} to {{customer}}, and delivered today.",
       "on_map": "See on the plan",
       "correct_receiver": "Correct who received…",
       "pdf_delivered": "Delivered copy (PDF)"
@@ -3409,7 +3411,7 @@
     "sections": {
       "parties": "Customer and establishment",
       "terms": "Terms",
-      "notes": "Remarks"
+      "notes": "Notes"
     },
     "fields": {
       "number": "Number",
@@ -3423,7 +3425,7 @@
       "answeredOn": "Answered on",
       "total": "Total incl. tax",
       "discountAmount": "Quote discount (before tax)",
-      "notesPrinted": "Remarks printed on the quote",
+      "notesPrinted": "Printed notes",
       "notesInternal": "Internal notes",
       "receivedBy": "Received by"
     },
@@ -3450,7 +3452,8 @@
       "save": "Save the draft",
       "send": "Mark sent",
       "send_title": "Mark this quote sent?",
-      "send_message": "It gets its number and its validity date, and its lines no longer change.",
+      "send_message": "It gets its number and its validity date, and its lines no longer change. Until the customer answers, it can still be closed as not pursued.",
+      "send_message_numbered": "It will be numbered {{number}}, for {{total}} to {{customer}}, and its lines will no longer change. Until the customer answers, it can still be closed as not pursued.",
       "confirm_send": "Mark sent",
       "accept": "Mark accepted",
       "refuse": "Mark refused",
@@ -3460,7 +3463,7 @@
       "pdf_draft": "Preview the PDF",
       "cancel": "Close as not pursued…",
       "cancel_title": "Close this quote as not pursued?",
-      "cancel_message": "A quote not pursued can no longer be sent.",
+      "cancel_message": "It no longer changes, is no longer sent and takes no answer. A quote already sent keeps its number, never given again.",
       "confirm_cancel": "Close as not pursued",
       "keep": "Keep the quote",
       "deposit": "Deposit invoice",
@@ -3585,7 +3588,7 @@
       "name": "Name",
       "vendorId": "Vendor",
       "expectedOn": "Expected delivery",
-      "remarksPrinted": "Printed remarks",
+      "remarksPrinted": "Printed notes",
       "notesInternal": "Internal notes",
       "establishmentId": "Establishment"
     },

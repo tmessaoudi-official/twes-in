@@ -22,6 +22,7 @@ use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Tenancy\Application\Company\CompanyLogo;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Model\Establishment;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -203,6 +204,28 @@ final class CustomerStatementTest extends ApiTestCase
         $this->em()->flush();
         $this->client->request('GET', $this->path().'/pdf');
         self::assertStringContainsString('width: 48mm; height: 30mm; object-fit: contain;', (string) $this->client->getResponse()->getContent());
+    }
+
+    /** A statement spans the company's establishments, so it prints the main one's address, whichever is listed first. */
+    public function testThePdfPrintsTheMainEstablishment(): void
+    {
+        $this->signedIn(['customer.read', 'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit', 'payment.write']);
+        $this->issue('100');
+        $main = array_find($this->em()->getRepository(Establishment::class)->findBy(['company' => $this->company->getId()]), static fn (Establishment $e): bool => $e->isDefault())
+            ?? throw new \LogicException('A company always has a main establishment.');
+        $main->revise($main->getCode(), $main->getName(), '1 rue du Siège', null, '1000', 'Tunis', null, null, self::heldNow());
+        // The client's requests reboot the kernel: the company is the one its entity manager holds now.
+        $company = $this->em()->find(Company::class, $this->company->getId()) ?? throw new \LogicException('no company');
+        $other = Establishment::create($company, 'AAA', 'Annexe', false, self::heldNow());
+        $other->revise('AAA', 'Annexe', '9 avenue de l’Annexe', null, '3000', 'Sfax', null, null, self::heldNow());
+        $this->em()->persist($other);
+        $this->em()->flush();
+
+        $this->client->request('GET', $this->path().'/pdf');
+        self::assertResponseIsSuccessful();
+        $page = (string) $this->client->getResponse()->getContent();
+        self::assertStringContainsString('1 rue du Siège', $page);
+        self::assertStringNotContainsString('avenue de l’Annexe', $page);
     }
 
     public function testThePdfTakesTheSamePeriodAndTheSameRights(): void

@@ -108,10 +108,11 @@
     <p class="muted">{{ 'totals.currency'|trans({'%currency%': buyer.currency}, t, locale) }}</p>
   {%- endif %}
 
-  {%- if header.remarksPrinted %}
+  {%- if header.remarksPrinted or page.printedNotes %}
     <div class="remarks">
       <h2 class="muted" style="font-size: 9pt; margin: 0 0 4px;">{{ 'purchase_order.remarks'|trans({}, t, locale) }}</h2>
-      <p dir="auto" style="margin: 0;">{{ header.remarksPrinted|nl2br }}</p>
+      {% if header.remarksPrinted %}<p dir="auto" style="margin: 0;">{{ header.remarksPrinted|nl2br }}</p>{% endif %}
+      {% if page.printedNotes %}<p dir="auto" style="margin: 4px 0 0;">{{ page.printedNotes|nl2br }}</p>{% endif %}
     </div>
   {%- endif %}
 </body>

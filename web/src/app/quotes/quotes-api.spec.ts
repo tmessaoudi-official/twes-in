@@ -96,6 +96,20 @@ describe('QuotesApi', () => {
 
   afterEach(() => http.verify());
 
+  it('reads the number a draft would carry, and none once it is sent', async () => {
+    const told = api.nextNumber('c1', 'q1');
+    http
+      .expectOne('/api/companies/c1/quotes/q1/next-number')
+      .flush({ number: 'DEV-2026-10-00007' });
+    expect(await told).toBe('DEV-2026-10-00007');
+
+    const none = api.nextNumber('c1', 'q1');
+    http
+      .expectOne('/api/companies/c1/quotes/q1/next-number')
+      .flush({ violations: [] }, { status: 409, statusText: 'Conflict' });
+    expect(await none).toBeNull();
+  });
+
   it('reads the options under the quote, not the invoice', async () => {
     const pending = api.options('c 1');
     http.expectOne('/api/companies/c%201/quote-options').flush({

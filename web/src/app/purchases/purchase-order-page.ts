@@ -36,6 +36,7 @@ import { RefusalFigures } from '../shared/form/refusal-figures';
 import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
 import { refusedError } from '../shared/form/refusal-words';
 import { unsavedChanges } from '../shared/form/dirty-count';
+import { typedText } from '../shared/form/typed-text';
 import { buildFormGroup } from '../shared/form/form-builder';
 import { liveRecord } from '../shared/form/live-record';
 import { PartConflict } from '../shared/form/part-conflict';
@@ -232,6 +233,36 @@ export class PurchaseOrderPage {
     return current === undefined ? null : linesArray(current?.lines ?? null).getRawValue();
   });
   protected readonly lineChanges = unsavedChanges(this.lines, this.savedLines);
+  /** The number the draft would carry if sent now, said on the question before sending; null until known. */
+  private readonly nextNumber = signal<string | null>(null);
+
+  /**
+   * What sending will do, said precisely before it is done, as an invoice's issue is: the number, the vendor and,
+   * to whoever may read its prices, its total. Until the number is known, or while something typed is unsaved
+   * (sending saves it first), the question says what sending does in general.
+   */
+  private sendPreview(): { message: string; messageParams?: Record<string, string> } {
+    const current = this.current();
+    const number = this.nextNumber();
+    if (!current || number === null || this.headerChanges() + this.lineChanges() > 0)
+      return { message: 'purchases.actions.send_message' };
+    const currency = this.company()?.currency;
+    if (current.totalNet === null || currency === undefined)
+      return {
+        message: 'purchases.actions.send_message_numbered',
+        messageParams: { number, vendor: current.vendorName },
+      };
+    return {
+      message: 'purchases.actions.send_message_numbered_total',
+      messageParams: {
+        number,
+        vendor: current.vendorName,
+        total: typedText(
+          `${this.format.amount(current.totalNet, current.currencyScale)} ${currency}`,
+        ),
+      },
+    };
+  }
 
   /** Who the header names, as the picker answered it; the form carries the id. */
   private readonly vendor = signal<VendorOption | null>(null);
@@ -340,7 +371,7 @@ export class PurchaseOrderPage {
         confirm: {
           kind: 'corrigeable',
           title: 'purchases.actions.send_title',
-          message: 'purchases.actions.send_message',
+          ...this.sendPreview(),
           confirmLabel: 'purchases.actions.send',
           keepLabel: 'purchases.actions.keep',
         },
@@ -445,6 +476,19 @@ export class PurchaseOrderPage {
   constructor() {
     // The same list the bar draws also answers the keyboard, the palette and the "?" sheet.
     inject(ScreenActions).declare(this.actions);
+    // Read again whenever the draft is read again: a save, another person's change, another order sent.
+    effect(() => {
+      const companyId = this.company()?.id;
+      const current = this.current();
+      const asked = companyId && current && this.canSend() ? current : null;
+      untracked(() => {
+        this.nextNumber.set(null);
+        if (asked === null || !companyId) return;
+        void this.facade.nextNumber(companyId, asked.id).then((number) => {
+          if (this.current() === asked) this.nextNumber.set(number);
+        });
+      });
+    });
     takeInAdded({
       add: this.add,
       ready: () => {

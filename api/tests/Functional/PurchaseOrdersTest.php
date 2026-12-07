@@ -190,6 +190,34 @@ final class PurchaseOrdersTest extends ApiTestCase
         self::assertSame(['order_sent_already', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');
     }
 
+    /**
+     * The question before sending names the number the draft will carry, as an invoice's does before issuing, and
+     * asking takes nothing from the series; a sent order has none left to be told, and another company's is no one's.
+     */
+    public function testADraftOrderIsToldTheNumberSendingWillGiveItAndAskingTakesNone(): void
+    {
+        $this->signedIn('writer', self::WRITER);
+        $first = $this->draft();
+        $second = $this->draft();
+
+        $this->getJson($this->path($first).'/next-number');
+        self::assertResponseIsSuccessful();
+        $told = $this->stringAt($this->json(), 'number');
+        $this->getJson($this->path($second).'/next-number');
+        self::assertSame($told, $this->stringAt($this->json(), 'number'), 'asking took nothing from the series');
+        $this->postJson($this->path($first).'/send', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame($told, $this->stringAt($this->json(), 'number'), 'the number said is the number given');
+
+        $this->getJson($this->path($first).'/next-number');
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['order_sent_already', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');
+        $this->getJson($this->path($second).'/next-number');
+        self::assertNotSame($told, $this->stringAt($this->json(), 'number'), 'the next draft is told the next number');
+        $this->getJson('/api/companies/'.$this->createCompany('Elsewhere')->getId()->toRfc4122().'/purchase-orders/'.$second.'/next-number');
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
     public function testACompanyMayRefuseToSendAnOrderToAVendorDeactivatedSinceItsDraft(): void
     {
         $this->signedIn('writer', self::WRITER);
@@ -601,6 +629,20 @@ final class PurchaseOrdersTest extends ApiTestCase
         $old = $this->printed($before);
         self::assertStringContainsString('class="layout-modern"', $old, 'an order sent before orders kept how they print reads today\'s settings');
         self::assertStringContainsString('lang="en"', $old);
+    }
+
+    /** The company's printed note reaches the order as it reaches the invoice, the quote and the note, kept as it was sent. */
+    public function testASentOrderPrintsTheCompanysNoteItWasSentWith(): void
+    {
+        $this->signedIn('buyer', self::BUYER);
+        $this->give('document.printed_notes', 'Merci de rappeler notre numéro de commande.');
+        $id = $this->sent([['productId' => $this->screws, 'quantity' => '10']]);
+        $this->give('document.printed_notes', 'Livraison le matin uniquement.');
+
+        $sent = $this->printed($id);
+        self::assertStringContainsString('Merci de rappeler notre numéro de commande.', $sent, 'the note it was sent with');
+        self::assertStringNotContainsString('Livraison le matin uniquement.', $sent);
+        self::assertStringContainsString('Livraison le matin uniquement.', $this->printed($this->draft()), 'a draft prints today\'s');
     }
 
     // docs/SPEC.md § 7, 2026-11-06 21:21: a sent order keeps the logo it was sent with, as it keeps its design.

@@ -28,7 +28,7 @@
       "language": "Document language",
       "language_hint": "The language invoices, credit notes, quotes, delivery notes, purchase orders and statements print in. An issued document keeps its own.",
       "printed_notes": "Notes printed on documents",
-      "printed_notes_hint": "A text printed in the “Remarks” block of invoices, credit notes, quotes and delivery notes, below the document’s own remarks.",
+      "printed_notes_hint": "A text printed in the “Remarks” block of invoices, credit notes, quotes, delivery notes and purchase orders, below the document’s own remarks.",
       "how_to_pay": "Print how to pay on invoices (IBAN, BIC, number to quote)",
       "how_to_pay_hint": "Under an invoice’s totals, the company’s IBAN and BIC, with the invoice number as the reference to quote. Nothing prints without a saved IBAN, nor on a credit note.",
       "amount_in_words": "Write the total out in words on documents",

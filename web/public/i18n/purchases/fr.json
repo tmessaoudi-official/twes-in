@@ -48,13 +48,13 @@
       "issueDate": "Envoyée le",
       "expectedOn": "Attendue le",
       "totalNet": "Total HT",
-      "remarksPrinted": "Remarques pour le fournisseur",
+      "remarksPrinted": "Notes imprimées",
       "notesInternal": "Notes internes",
       "receivers": "Reçu par"
     },
     "sections": {
       "order": "Commande",
-      "notes": "Remarques et notes"
+      "notes": "Notes"
     },
     "form": {
       "no_vendor_found": "Aucun fournisseur actif ne correspond.",
@@ -92,6 +92,8 @@
       "send": "Marquer envoyée",
       "send_title": "Marquer la commande envoyée ?",
       "send_message": "Elle reçoit son numéro et ne se modifie plus. Tant que rien n’est reçu, elle peut encore être annulée.",
+      "send_message_numbered": "Elle recevra le numéro {{number}}, pour {{vendor}}, et ne se modifiera plus. Tant que rien n’est reçu, elle peut encore être annulée.",
+      "send_message_numbered_total": "Elle recevra le numéro {{number}}, pour {{total}} chez {{vendor}}, et ne se modifiera plus. Tant que rien n’est reçu, elle peut encore être annulée.",
       "receive": "Réceptionner",
       "pdf": "Télécharger le PDF",
       "pdf_draft": "Aperçu du PDF",

@@ -140,6 +140,15 @@ export class DeliveryNotesFacade {
     }
   }
 
+  /** The number a draft would carry if validated now, or null when it cannot be said; never an error on screen. */
+  async nextNumber(companyId: string, id: string): Promise<string | null> {
+    try {
+      return await this.api.nextNumber(companyId, id);
+    } catch {
+      return null;
+    }
+  }
+
   /** What the note screen needs: the form's options, and the note unless it is new. */
   async loadNote(companyId: string, id: string | null): Promise<void> {
     await this.read(async () => {

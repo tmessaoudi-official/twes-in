@@ -54,6 +54,7 @@ import { RefusalFigures } from '../shared/form/refusal-figures';
 import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
 import { refusedError } from '../shared/form/refusal-words';
 import { unsavedChanges } from '../shared/form/dirty-count';
+import { typedText } from '../shared/form/typed-text';
 import { FileDrop } from '../shared/form/file-drop';
 import { WebParameters } from '../shared/build/web-parameters';
 import { buildFormGroup } from '../shared/form/form-builder';
@@ -374,6 +375,33 @@ export class QuotePage {
     return picked !== (current?.customerId ?? null) ? 1 : 0;
   });
 
+  /** The number the draft would carry if sent now, said on the question before sending; null until known. */
+  private readonly nextNumber = signal<string | null>(null);
+
+  /**
+   * What sending will do, said precisely before it is done, as an invoice's issue is: the number, who it is for and
+   * its total. Until the number is known, or while something typed is unsaved (sending saves it first, and the total
+   * may move), the question says what sending does in general.
+   */
+  private sendPreview(): { message: string; messageParams?: Record<string, string> } {
+    const current = this.current();
+    const number = this.nextNumber();
+    const scale = this.scale();
+    const unsaved = this.headerChanges() + this.lineChanges() + this.customerChanges();
+    if (!current || number === null || scale === null || unsaved > 0)
+      return { message: 'quotes.actions.send_message' };
+    return {
+      message: 'quotes.actions.send_message_numbered',
+      messageParams: {
+        number,
+        customer: current.customerName,
+        total: typedText(
+          `${this.format.amount(current.total, scale)} ${this.options()?.currency ?? ''}`,
+        ),
+      },
+    };
+  }
+
   /** Who the quote is for, as the picker answered it: the whole row, with what its regime refuses and its discount. */
   protected readonly customer = signal<CustomerOption | null>(null);
   protected readonly customerShown = computed(() => pickedCustomer(this.customer()));
@@ -452,11 +480,12 @@ export class QuotePage {
         disabled: busy,
         run: () => void this.send(),
         shown: status === 'draft' && this.mayWrite(),
-        // Numbering is for good and the content is fixed from then on.
+        // Numbering is for good and the content is fixed from then on, but a quote not yet answered is classed without
+        // follow-up, its number kept, as a validated delivery note is cancelled: corrected, not final.
         confirm: {
-          kind: 'definitif',
+          kind: 'corrigeable',
           title: 'quotes.actions.send_title',
-          message: 'quotes.actions.send_message',
+          ...this.sendPreview(),
           confirmLabel: 'quotes.actions.confirm_send',
           keepLabel: 'quotes.actions.keep',
         },
@@ -557,8 +586,11 @@ export class QuotePage {
         destructive: true,
         disabled: busy,
         run: () => void this.cancel(),
-        // Beside the delete, which takes the same right, unless the company offers it only once a delete is refused.
-        shown: status === 'draft' && this.mayWrite() && this.current()?.offersCancel !== false,
+        // Beside a draft's delete, which takes the same right, unless the company offers it only once a delete is refused;
+        // a sent quote, which no delete takes, until the customer answers.
+        shown:
+          this.mayWrite() &&
+          ((status === 'draft' && this.current()?.offersCancel !== false) || status === 'sent'),
         confirm: {
           kind: 'definitif',
           title: 'quotes.actions.cancel_title',
@@ -663,6 +695,19 @@ export class QuotePage {
       const editable = this.editable();
       if (lines === null) return;
       untracked(() => (editable ? lines.enable() : lines.disable()));
+    });
+    // Read again whenever the draft is read again: a save, another person's change, another quote sent.
+    effect(() => {
+      const companyId = this.company()?.id;
+      const current = this.current();
+      const asked = companyId && current?.status === 'draft' && this.mayWrite() ? current : null;
+      untracked(() => {
+        this.nextNumber.set(null);
+        if (asked === null || !companyId) return;
+        void this.facade.nextNumber(companyId, asked.id).then((number) => {
+          if (this.current() === asked) this.nextNumber.set(number);
+        });
+      });
     });
     // A saved quote names its customer by id alone; the picker is shown the row that id resolves to.
     effect(() => {

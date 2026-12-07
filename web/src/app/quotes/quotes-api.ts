@@ -16,6 +16,7 @@ import type {
   QuoteDocumentPreviewDocumentPreviewValidationQuoteWrite,
   QuoteCustomerPickQuoteCustomerPickRead,
   QuoteJsonldQuoteRead,
+  QuoteNextNumberQuoteNextNumberRead,
   QuoteOptionsQuoteOptionsRead,
   QuoteProductPickQuoteProductPickRead,
   QuoteQuoteAnswerQuoteRefuseValidationQuoteAnswerQuoteRefuse as QuoteRefuseBody,
@@ -73,6 +74,24 @@ export class QuotesApi {
   private readonly http = inject(HttpClient);
   private readonly injector = inject(Injector);
   private readonly invoices = inject(InvoicesApi);
+
+  /**
+   * The number a draft would carry if it were sent now, said on the question before sending; null when it cannot be
+   * said (the quote is no longer a draft, or its establishment cannot number it today), which sending then says.
+   */
+  async nextNumber(companyId: string, id: string): Promise<string | null> {
+    try {
+      const answer = await firstValueFrom(
+        this.http.get<QuoteNextNumberQuoteNextNumberRead>(
+          `${companyPath(companyId)}/quotes/${encodeURIComponent(id)}/next-number`,
+        ),
+      );
+      return answer.number;
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 409) return null;
+      throw refusedFor(error, new QuotesRefused(codeOf(error, undefined)));
+    }
+  }
 
   /** What the quote form offers, read with quote.read alone: the currency, establishments, units and taxes. */
   async options(companyId: string): Promise<InvoiceOptions> {

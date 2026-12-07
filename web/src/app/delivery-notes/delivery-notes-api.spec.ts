@@ -117,6 +117,20 @@ describe('DeliveryNotesApi', () => {
     });
   });
 
+  it('reads the number a draft would carry, and none once it is validated', async () => {
+    const told = api.nextNumber('c1', 'n1');
+    http
+      .expectOne('/api/companies/c1/delivery-notes/n1/next-number')
+      .flush({ number: 'BL-2026-00012' });
+    expect(await told).toBe('BL-2026-00012');
+
+    const none = api.nextNumber('c1', 'n1');
+    http
+      .expectOne('/api/companies/c1/delivery-notes/n1/next-number')
+      .flush({ violations: [] }, { status: 409, statusText: 'Conflict' });
+    expect(await none).toBeNull();
+  });
+
   it('reads the form options', async () => {
     const pending = api.options('c 1');
     http.expectOne('/api/companies/c%201/delivery-note-options').flush({

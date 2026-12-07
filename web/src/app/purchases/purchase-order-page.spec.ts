@@ -61,6 +61,10 @@ class StaticLoader implements TranslateLoader {
       },
       purchases: {
         lines: { refused: 'Refusé par le serveur : {{ field }}', quantity: 'Quantité' },
+        actions: {
+          send_message_numbered: 'N° {{number}} · {{vendor}}',
+          send_message_numbered_total: 'N° {{number}} · {{total}} · {{vendor}}',
+        },
       },
     });
   }
@@ -166,6 +170,7 @@ describe('PurchaseOrderPage', () => {
     create: vi.fn(),
     revise: vi.fn(),
     reviseAndSend: vi.fn(),
+    nextNumber: vi.fn(),
     receiving: vi.fn(),
     receive: vi.fn(),
     correctReceiver: vi.fn(),
@@ -260,6 +265,7 @@ describe('PurchaseOrderPage', () => {
     facade.create.mockReset().mockResolvedValue({ ...orderIn('draft'), id: 'o9' });
     facade.revise.mockReset().mockResolvedValue(orderIn('draft'));
     facade.reviseAndSend.mockReset().mockResolvedValue(orderIn('sent'));
+    facade.nextNumber.mockReset().mockResolvedValue(null);
     facade.receiving.mockReset().mockResolvedValue(receiving);
     facade.receive.mockReset().mockResolvedValue(orderIn('received'));
     facade.correctReceiver.mockReset().mockResolvedValue({ kept: orderIn('partly_received') });
@@ -384,6 +390,28 @@ describe('PurchaseOrderPage', () => {
     await open('o1');
     expect(await offered()).toContain('cancel');
   });
+
+  it.each([
+    [
+      'its total to whoever reads its prices',
+      '12.000',
+      'N° BCF-2026-12-00004 · 12,000 TND · Sotumag',
+    ],
+    ['no total where its prices are withheld', null, 'N° BCF-2026-12-00004 · Sotumag'],
+  ])(
+    'says before sending the number the draft will carry, its vendor and %s',
+    async (_case, totalNet, said) => {
+      facade.nextNumber.mockResolvedValue('BCF-2026-12-00004');
+      order.set({ ...orderIn('draft'), totalNet });
+      await open('o1');
+
+      expect(facade.nextNumber).toHaveBeenCalledWith('c1', 'o1');
+      q('document-action-send')!.click();
+      await settle();
+
+      expect((over('confirm-message')?.textContent ?? '').replace(/\s/g, ' ')).toContain(said);
+    },
+  );
 
   it('sends a draft once confirmed, saving what is shown at the version it was opened at', async () => {
     order.set(orderIn('draft'));

@@ -18,6 +18,7 @@ use App\Settings\Application\SettingContext;
 use App\Shared\Application\PdfRenderer;
 use App\Shared\Application\PdfRenderingFailed;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tenancy\Domain\ValueObject\SellerSnapshot;
 use Symfony\Component\Uid\Uuid;
@@ -52,7 +53,9 @@ final readonly class PrintStatement
         $context = new SettingContext($company, customerGroupId: $customer->standingFor()->getGroup()?->getId(), customerId: $customer->standingFor()->getId());
         $print = DocumentFormats::print($this->settings, $context, $company);
         $language = $this->settings->text($context, 'document.language');
-        $establishment = $this->establishments->ofCompany($company->getId())[0] ?? throw new \LogicException('A company always has an establishment.');
+        // A statement spans every establishment of the company, so it prints the main one, chosen as such, never by list order.
+        $establishment = array_find($this->establishments->ofCompany($company->getId()), static fn (Establishment $e): bool => $e->isDefault())
+            ?? throw new \LogicException('A company always has a main establishment.');
 
         return new PrintedStatement(
             \sprintf('statement-%s.pdf', str_replace('/', '-', $customer->getNumber())),

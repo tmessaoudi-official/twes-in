@@ -72,6 +72,10 @@ class StaticLoader implements TranslateLoader {
       },
       delivery_notes: {
         credit_over: 'Plafond de crédit dépassé',
+        actions: {
+          validate_message_numbered: 'N° {{number}} · {{total}} · {{customer}}',
+          validate_deliver_message_numbered: 'Livré N° {{number}} · {{total}} · {{customer}}',
+        },
         errors: { conflict: 'La note a changé d’état entre-temps.' },
         statuses: { draft: 'Brouillon', validated: 'Validé', invoiced: 'Facturé' },
         fixed_notes: {
@@ -227,6 +231,7 @@ describe('DeliveryNotePage', () => {
     create: vi.fn(),
     revise: vi.fn(),
     reviseAndValidate: vi.fn(),
+    nextNumber: vi.fn(),
     reviseValidateAndDeliver: vi.fn(),
     deliver: vi.fn(),
     cancel: vi.fn(),
@@ -364,6 +369,7 @@ describe('DeliveryNotePage', () => {
     facade.create.mockReset().mockResolvedValue({ ...draft, id: 'n9' });
     facade.revise.mockReset().mockResolvedValue(draft);
     facade.reviseAndValidate.mockReset().mockResolvedValue(validated);
+    facade.nextNumber.mockReset().mockResolvedValue(null);
     facade.reviseValidateAndDeliver
       .mockReset()
       .mockResolvedValue({ ...validated, status: 'delivered' });
@@ -526,6 +532,40 @@ describe('DeliveryNotePage', () => {
   });
 
   // One page a case: two pages in one case outran Vitest's five seconds under a gate's load.
+  it.each([
+    ['validate', 'N° BL-2026-00012'],
+    ['validate-deliver', 'Livré N° BL-2026-00012'],
+  ])(
+    'says before %s the number the draft will carry, its total and who it is for',
+    async (action, said) => {
+      facade.nextNumber.mockResolvedValue('BL-2026-00012');
+      note.set(draft);
+      await open('n1');
+
+      expect(facade.nextNumber).toHaveBeenCalledWith('c1', 'n1');
+      q(`document-action-${action}`)!.click();
+      await settle();
+
+      const message = over('confirm-message')?.textContent ?? '';
+      expect(message).toContain(said);
+      expect(message).toContain('Carthage');
+      expect(message).toMatch(/2\s?975/);
+    },
+  );
+
+  it('says what validating does in general while something typed is unsaved, its total not yet known', async () => {
+    facade.nextNumber.mockResolvedValue('BL-2026-00012');
+    note.set(draft);
+    await open('n1');
+
+    type('line-0-quantity', '3');
+    await settle();
+    q('document-action-validate')!.click();
+    await settle();
+
+    expect(over('confirm-message')?.textContent ?? '').not.toContain('BL-2026-00012');
+  });
+
   it('asks nothing of a validated note', async () => {
     note.set(validated);
     await open('n1');

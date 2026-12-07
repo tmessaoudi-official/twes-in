@@ -28,7 +28,7 @@
       "language": "Langue des documents",
       "language_hint": "La langue dans laquelle s’impriment les factures, avoirs, devis, bons de livraison, commandes fournisseurs et relevés. Un document émis garde la sienne.",
       "printed_notes": "Notes imprimées sur les documents",
-      "printed_notes_hint": "Un texte imprimé dans le bloc « Remarques » des factures, avoirs, devis et bons de livraison, sous les remarques propres au document.",
+      "printed_notes_hint": "Un texte imprimé dans le bloc « Remarques » des factures, avoirs, devis, bons de livraison et bons de commande, sous les remarques propres au document.",
       "how_to_pay": "Imprimer sur les factures comment payer (IBAN, BIC, numéro à rappeler)",
       "how_to_pay_hint": "Sous les totaux d’une facture, l’IBAN et le BIC de l’entreprise, avec le numéro de la facture comme référence à indiquer. Rien ne s’imprime sans IBAN enregistré, ni sur un avoir.",
       "amount_in_words": "Écrire le total en lettres sur les documents",

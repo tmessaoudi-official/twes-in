@@ -82,7 +82,7 @@ test('a recorded expense is counted by category, opens its list, and the report 
     await choose(page, 'bill-line-0-taxes', /19\s%\)?$/);
     await page.getByTestId('record-save').click();
     await expect(page).toHaveURL(/\/expenses\/[0-9a-f-]{36}$/);
-    await page.getByTestId('expense-record').click();
+    await page.getByTestId('record-record').click();
     await expect(page.getByTestId('expense-fixed')).toBeVisible();
 
     await page.goto('/reports');

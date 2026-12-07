@@ -204,7 +204,7 @@ final class QuoteTest extends TestCase
         self::assertNull($silent->getRefusalReason());
     }
 
-    public function testOnlyADraftIsCancelledAndOnlyASentQuoteIsAnswered(): void
+    public function testOnlyADraftOrAnUnansweredQuoteIsClassedAndOnlyASentQuoteIsAnswered(): void
     {
         $draft = $this->draft();
         try {
@@ -215,8 +215,10 @@ final class QuoteTest extends TestCase
         $draft->cancel($this->now);
         self::assertSame(QuoteStatus::Cancelled, $draft->getStatus());
 
+        $answered = $this->sent();
+        $answered->accept($this->now, $this->now, $this->now, ReceiverRule::Optional);
         $this->expectException(QuoteNotDraft::class);
-        $this->sent()->cancel($this->now);
+        $answered->cancel($this->now);
     }
 
     public function testOnlyAnAcceptedQuoteIsInvoiced(): void
@@ -344,14 +346,44 @@ final class QuoteTest extends TestCase
             'a sent quote revised' => [fn () => $sent->revise($this->establishment(), $this->customer, new QuoteHeader(), [$this->line('10')], $this->now), 'quote_no_longer_draft', $reference],
             'a sent quote sent again' => [fn () => $this->send($sent), 'quote_sent_already', $reference],
             'a sent quote sent again through the workflow\'s check' => [static fn () => $sent->assertDraft('is sent', sending: true), 'quote_sent_already', $reference],
-            'a sent quote abandoned' => [fn () => $sent->cancel($this->now), 'quote_not_cancellable', $reference],
             'an accepted quote abandoned' => [fn () => $accepted->cancel($this->now), 'quote_not_cancellable', $reference],
+            'a refused quote abandoned' => [fn () => $refused->cancel($this->now), 'quote_not_cancellable', $reference],
         ] as $case => [$attempt, $reason, $params]) {
             try {
                 $attempt();
                 self::fail("accepted: $case");
             } catch (QuoteNotDraft $refusal) {
                 self::assertSame([$reason, $params], [$refusal->reason, $refusal->params], $case);
+            }
+        }
+    }
+
+    /**
+     * A quote sent and not answered is classed without follow-up as a validated delivery note or a sent order is
+     * cancelled: its number stays given, never handed out again, and from then on it is refused everything by that number.
+     */
+    public function testASentQuoteClassedWithoutFollowUpKeepsItsNumberAndChangesNoMore(): void
+    {
+        $quote = $this->sent();
+        $later = $this->now->modify('+1 hour');
+        $quote->cancel($later);
+        self::assertSame([QuoteStatus::Cancelled, 'DEV-2026-10-00001', $later], [$quote->getStatus(), $quote->getNumber(), $quote->getUpdatedAt()]);
+
+        $reference = ['reference' => 'DEV-2026-10-00001'];
+        foreach ([
+            'revised' => [fn () => $quote->revise($this->establishment(), $this->customer, new QuoteHeader(), [$this->line('10')], $this->now), $reference],
+            'sent again' => [fn () => $this->send($quote), $reference],
+            'classed again' => [fn () => $quote->cancel($this->now), $reference],
+            'accepted' => [fn () => $quote->accept($this->now, $this->now, $this->now, ReceiverRule::Optional), $reference],
+            'refused' => [fn () => $quote->refuse($this->now, null, $this->now, $this->now, ReceiverRule::Optional), $reference],
+            'invoiced' => [static fn () => $quote->assertInvoiceable(), $reference],
+            'its receiver put right' => [fn () => $quote->correctReceiver(Receiver::named('Sami'), $this->now, null), $reference],
+        ] as $case => [$attempt, $params]) {
+            try {
+                $attempt();
+                self::fail("accepted: $case");
+            } catch (QuoteNotDraft|QuoteTransitionRefused $refusal) {
+                self::assertSame(['quote_cancelled', $params], [$refusal->reason, $refusal->params], $case);
             }
         }
     }
