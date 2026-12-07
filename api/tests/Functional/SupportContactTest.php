@@ -69,8 +69,8 @@ final class SupportContactTest extends ApiTestCase
 
     /**
      * The footer of every page links to the support phone, signed out too: a value of signs alone made a `tel:` link
-     * that called nothing. A phone holds 6 to 15 digits, the most an international number has; the e-mail follows the
-     * one rule every e-mail of the application does.
+     * that called nothing. A phone is judged by its country's numbering plan, as every phone of the platform is; the
+     * e-mail follows the one rule every e-mail of the application does.
      */
     public function testASupportChannelIsANumberOrAnAddressSomeoneCanReach(): void
     {
@@ -79,7 +79,7 @@ final class SupportContactTest extends ApiTestCase
         foreach (['------', '((( )))', '12 34 5', '+216 71 900 868 99999'] as $phone) {
             $this->sendJson('PUT', '/api/platform/settings/support.phone', ['value' => $phone]);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $phone);
-            self::assertSame('invalid_phone_digits', $this->refusalOf('support.phone')[0], $phone);
+            self::assertContains($this->refusalOf('support.phone')[0], ['phone_country', 'phone_length', 'invalid_phone'], $phone);
         }
         foreach (['a@b..c', '<x>@y.z', 'é@exemple.tn'] as $email) {
             $this->sendJson('PUT', '/api/platform/settings/support.email', ['value' => $email]);
@@ -144,7 +144,8 @@ final class SupportContactTest extends ApiTestCase
 
     /**
      * The monitor's public status page, which the footer of every page links to, signed out too: the public health
-     * answer carries it. Only an https address is taken, the one form a status page has.
+     * answer carries it. Only an https address is taken, the one rule every web address a setting holds follows:
+     * people who are not signed in open it.
      */
     public function testTheStatusPageTheOperatorSetsReachesThePublicHealthAnswer(): void
     {
@@ -155,6 +156,7 @@ final class SupportContactTest extends ApiTestCase
         foreach (['http://status.twes.test', 'status.twes.test', 'javascript:alert(1)', 'https://status twes'] as $value) {
             $this->sendJson('PUT', '/api/platform/settings/support.status_url', ['value' => $value]);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $value);
+            self::assertSame('invalid_secure_website', $this->refusalOf('support.status_url')[0], $value);
         }
         $this->sendJson('PUT', '/api/platform/settings/support.status_url', ['value' => 'https://status.twes.test']);
         self::assertResponseIsSuccessful();
@@ -163,6 +165,39 @@ final class SupportContactTest extends ApiTestCase
         $this->client->request('GET', '/api/health');
         self::assertResponseIsSuccessful();
         self::assertSame('https://status.twes.test', $this->json()['statusUrl']);
+    }
+
+    /**
+     * Every web address a setting holds is judged when it changes, through a single key or a page saving several: the
+     * source code's address the legal pages give was free text, and a value kept before the rule still reads and is
+     * sent back with its page.
+     */
+    public function testAWebAddressIsJudgedWhenItChangesAndOneKeptBeforeTheRuleStillReads(): void
+    {
+        $this->signedInAsOperator();
+
+        foreach (['support.status_url', 'legal.source.url'] as $key) {
+            $this->sendJson('PUT', '/api/platform/settings/'.$key, ['value' => 'forge.exemple.tn/twes-in']);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $key);
+            self::assertSame('invalid_secure_website', $this->refusalOf($key)[0], $key);
+
+            $this->sendJson('PUT', '/api/platform/settings', ['changes' => [['key' => $key, 'value' => 'http://forge.exemple.tn', 'version' => 0]]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $key.' in a page');
+            self::assertSame('invalid_secure_website', $this->refusalOf($key)[0], $key.' in a page');
+
+            $this->sendJson('PUT', '/api/platform/settings/'.$key, ['value' => 'https://forge.exemple.tn/twes-in']);
+            self::assertResponseIsSuccessful($key);
+            $this->sendJson('PUT', '/api/platform/settings/'.$key, ['value' => '']);
+            self::assertResponseIsSuccessful($key.' emptied');
+        }
+
+        $this->em()->getConnection()->executeStatement("UPDATE setting SET value = '\"sur demande\"' WHERE key = 'legal.source.url'");
+        $this->getJson('/api/platform/settings');
+        self::assertSame('sur demande', array_column($this->jsonList(), null, 'key')['legal.source.url']['value'], 'a value kept before the rule still reads');
+        $this->sendJson('PUT', '/api/platform/settings', ['changes' => [['key' => 'legal.source.url', 'value' => 'sur demande', 'version' => 2]]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT, 'sent back unchanged with the page');
+        $this->sendJson('PUT', '/api/platform/settings/legal.source.url', ['value' => 'sur demande, par courriel']);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'judged once it changes');
     }
 
     private function signedInAsOperator(): void

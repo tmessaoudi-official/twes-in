@@ -2820,6 +2820,7 @@
       "phone_length": "Ce numéro n’a pas le nombre de chiffres d’un téléphone de son pays (exemple : {{example}}). Avec + devant, l’indicatif choisit le pays.",
       "phone_country": "Sans pays connu, un téléphone commence par + et l’indicatif du pays (exemple : +216 71 900 868).",
       "invalid_website": "Une adresse web commence par https:// ou http:// puis le nom du site (exemple : https://exemple.tn).",
+      "invalid_secure_website": "Une adresse web commence par https:// puis le nom du site (exemple : https://exemple.tn).",
       "invalid_description": "Description refusée, car trop longue. Raccourcissez-la.",
       "invalid_barcode": "Un code-barres compte 1 à 64 caractères sans espace ni accent, et un code EAN ou UPC finit par sa clé de contrôle (exemple : 6190000000019). Rescannez-le ou recopiez-le chiffre par chiffre.",
       "invalid_price": "Prix refusé : un nombre à partir de 0, quatre décimales au plus (exemple : 12,5).",

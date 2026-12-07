@@ -38,7 +38,9 @@ final class ApiPatternsTest extends KernelTestCase
         foreach ($sent as $pattern => $delimited) {
             self::assertSame($delimited, $vectors[$pattern]['delimited'], "$pattern is sent ".($delimited ? 'with' : 'without').' its delimiters');
         }
-        self::assertGreaterThanOrEqual(12, \count($sent), 'fewer patterns found than the API sent when this test was written: the senders moved');
+        // Today's count: the support phone's, WhatsApp's and the status page's patterns left when phones and web
+        // addresses took the one rule each.
+        self::assertGreaterThanOrEqual(11, \count($sent), 'fewer patterns found than the API sent when this test was written: the senders moved');
     }
 
     public function testTheApiTakesEachValidValueAndRefusesEachInvalidOne(): void

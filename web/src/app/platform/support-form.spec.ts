@@ -1,20 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { buildFormGroup } from '../shared/form/form-builder';
-import { apiPattern, hintExamples } from '../shared/testing/hint-examples';
 import type { PlatformSupportRules } from './platform-types';
 import { supportForm } from './support-form';
 
-/** The rules the API sends with each channel, its patterns as hint-examples.json holds them to the API's own. */
+/**
+ * The rules the API sends with each channel: a phone and the status page's address carry no pattern, as the API judges
+ * them when they change (its numbering plans, an https address), the one rule of every phone and address a setting holds.
+ */
 const rules: PlatformSupportRules = {
-  phone: {
-    pattern: apiPattern('support_phone'),
-    patternReason: 'invalid_phone_digits',
-    maxLength: 30,
-  },
-  whatsapp: { pattern: apiPattern('whatsapp'), patternReason: 'invalid_whatsapp', maxLength: 30 },
+  phone: { pattern: null, patternReason: null, maxLength: null },
+  whatsapp: { pattern: null, patternReason: null, maxLength: null },
   email: { pattern: null, patternReason: null, maxLength: 254 },
-  status_url: { pattern: null, patternReason: null, maxLength: 200 },
+  status_url: { pattern: null, patternReason: null, maxLength: null },
 };
 
 describe('« Contact du support »', () => {
@@ -29,20 +27,13 @@ describe('« Contact du support »', () => {
     expect(hint('status_url')).toBe('platform.support.status_url_hint');
   });
 
-  // The hint under a channel and its refusal offer an example a person copies, its groups kept apart by no-break
-  // spaces (« +216 20 123 456 »), and in Arabic a direction mark before it: the field takes it as copied.
-  it.each([
-    ['phone', 'support_phone'],
-    ['whatsapp', 'whatsapp'],
-  ] as const)('takes every example the %s hint and refusal offer, as copied', (channel, kind) => {
+  // No pattern of its own: a channel is held to the rule every phone field shares, as the API's numbering plans hold
+  // it, a copied example with its marks and no-break spaces taken, signs alone refused.
+  it.each(['phone', 'whatsapp'] as const)('holds the %s to the one phone rule', (channel) => {
     const control = buildFormGroup(supportForm(rules)).controls[channel]!;
-    const examples = hintExamples(kind);
-    expect(examples.some((example) => /\u202f/.test(example))).toBe(true);
-    for (const example of examples) {
-      control.setValue(example);
-      expect(control.errors, example).toBeNull();
-    }
-    control.setValue('+216 20\u200b123 456');
-    expect(control.errors?.['pattern'], 'a zero-width mark is no space').toBeTruthy();
+    control.setValue('\u200f+216\u202f20\u202f123\u202f456');
+    expect(control.errors).toBeNull();
+    control.setValue('------');
+    expect(control.errors?.['phone']).toEqual({ key: 'import.rejections.invalid_phone' });
   });
 });

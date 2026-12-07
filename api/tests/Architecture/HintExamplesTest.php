@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace App\Tests\Architecture;
 
 use App\Module\Invoices\Application\Reminder\LateFeeSettings;
-use App\Settings\Application\SupportSettings;
 use App\Settings\Domain\ValueObject\SettingDefinition;
 use App\Shared\Domain\Service\ContactRules;
 use App\Shared\Domain\Service\TypedText;
@@ -35,8 +34,6 @@ final class HintExamplesTest extends TestCase
     /** What an example of each kind looks like in its sentence, marks a copy brings before it included. */
     private const array EXAMPLE = [
         'phone' => '/\p{Cf}*\+[0-9][0-9\p{Zs}().\-]*[0-9]/u',
-        'support_phone' => '/\p{Cf}*\+[0-9][0-9\p{Zs}().\-]*[0-9]/u',
-        'whatsapp' => '/\p{Cf}*\+[0-9][0-9\p{Zs}().\-]*[0-9]/u',
         'iban' => '/[A-Z]{2}[0-9]{2}(?:\p{Zs}?[A-Z0-9])+/u',
         'late_fee_tiers' => '/[0-9]+(?:[.,][0-9]+)?(?:\s*;\s*[0-9]+(?:[.,][0-9]+)?)+(?:\s*%)?/u',
     ];
@@ -58,7 +55,8 @@ final class HintExamplesTest extends TestCase
         }
 
         self::assertSame([], array_values(array_diff($named, array_keys($found))), 'a name in hint-examples.json no text shows any more');
-        self::assertGreaterThanOrEqual(12, \count($found), 'fewer texts found than were named on 2026-10-29: the texts moved');
+        // Today's count: the support phone's and WhatsApp's own refusals left when every phone setting took the one rule.
+        self::assertGreaterThanOrEqual(11, \count($found), 'fewer texts found than are named: the texts moved');
     }
 
     /** The patterns the web's specs run the examples through are the ones the API sends with each setting. */
@@ -114,12 +112,10 @@ final class HintExamplesTest extends TestCase
     private static function setting(string $kind): SettingDefinition
     {
         $key = match ($kind) {
-            'support_phone' => SupportSettings::PHONE,
-            'whatsapp' => SupportSettings::WHATSAPP,
             'late_fee_tiers' => LateFeeSettings::TIERS,
             default => self::fail("$kind is no setting"),
         };
-        foreach ([...(new SupportSettings())->settings(), ...(new LateFeeSettings())->settings()] as $definition) {
+        foreach ((new LateFeeSettings())->settings() as $definition) {
             if ($definition->key === $key) {
                 return $definition;
             }

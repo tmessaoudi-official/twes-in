@@ -659,7 +659,9 @@
     },
     "members": {
       "admin_grants_admin": "Admins give the admin role",
-      "admin_grants_admin_hint": "Otherwise only owners make someone an admin, by invitation or a change of role; admins still give the other roles."
+      "admin_grants_admin_hint": "Otherwise only owners make someone an admin, by invitation or a change of role; admins still give the other roles.",
+      "invitation_valid_days": "Days an invitation is valid",
+      "invitation_valid_days_hint": "An invitation’s link works for this many days, one to thirty; signup and password links stay set by the installation."
     },
     "customer": {
       "merge_main_contact": "Merging customers that each have a primary contact",

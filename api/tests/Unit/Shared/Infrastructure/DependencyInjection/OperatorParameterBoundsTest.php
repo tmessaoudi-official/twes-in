@@ -81,7 +81,6 @@ final class OperatorParameterBoundsTest extends TestCase
         self::assertNull($parameters['app.products.removed_photos_kept_for']);
         // ProductPhotosController's year before it was a parameter.
         self::assertSame(31_536_000, $parameters['app.products.photo_cache_max_age']);
-        self::assertSame('P7D', $parameters['app.invitation.valid_for']);
         self::assertSame([], $parameters['app.error_reporting.extra_masks']);
         self::assertFalse($parameters['app.step_up.on_restore'], 'a restore asks no proof until the operator says so');
         // ClientErrorController's constants and the web's MAX_REPORTS_PER_PAGE before they were parameters.
@@ -173,8 +172,6 @@ final class OperatorParameterBoundsTest extends TestCase
         yield 'removed photos kept for a day at least' => ['app.products.removed_photos_kept_for', 'P1D'];
         yield 'photos asked again each time they are shown' => ['app.products.photo_cache_max_age', 0];
         yield 'photos kept by the browser for a day' => ['app.products.photo_cache_max_age', 86_400];
-        yield 'an invitation for a day' => ['app.invitation.valid_for', 'P1D'];
-        yield 'an invitation for thirty days' => ['app.invitation.valid_for', 'P30D'];
         yield 'a report body of 1 KiB' => ['app.client_errors.max_body', 1_024];
         yield 'a report body of 64 KiB' => ['app.client_errors.max_body', 65_536];
         yield 'a message of 100 characters' => ['app.client_errors.max_message', 100];
@@ -287,8 +284,6 @@ final class OperatorParameterBoundsTest extends TestCase
         yield 'photos kept by the browser for less than nothing' => ['app.products.photo_cache_max_age', -1];
         yield 'photos kept by the browser past a year' => ['app.products.photo_cache_max_age', 31_536_001];
         yield 'photos kept by the browser for words' => ['app.products.photo_cache_max_age', 'P1Y'];
-        yield 'an invitation for 23 hours' => ['app.invitation.valid_for', 'PT23H'];
-        yield 'an invitation for 31 days' => ['app.invitation.valid_for', 'P31D'];
         yield 'a mask that is no regular expression' => ['app.error_reporting.extra_masks', [['pattern' => '/(unclosed/', 'replacement' => 'x']]];
         yield 'a mask with no replacement' => ['app.error_reporting.extra_masks', [['pattern' => '/x/']]];
         yield 'a mask with a key of its own' => ['app.error_reporting.extra_masks', [['pattern' => '/x/', 'replacement' => 'y', 'flags' => 'i']]];
@@ -489,7 +484,7 @@ final class OperatorParameterBoundsTest extends TestCase
         $file = Yaml::parseFile(__DIR__.'/../../../../../config/services.yaml', Yaml::PARSE_CONSTANT | Yaml::PARSE_CUSTOM_TAGS);
         self::assertIsArray($file);
         self::assertIsArray($file['parameters'] ?? null);
-        $names = ['app.session.touch_every', 'app.support.read_recorded_every', 'app.recovery_codes.per_set', 'app.password_reset.valid_for', 'app.password.min_length', 'app.notification.stop_keys', 'app.support.windows_hours', 'app.support.default_window_hours', 'app.health.public_build', 'app.products.removed_photos_kept_for', 'app.products.photo_cache_max_age', 'app.invitation.valid_for', 'app.error_reporting.extra_masks', 'app.step_up.on_restore', 'app.client_errors.max_body', 'app.client_errors.max_message', 'app.client_errors.max_stack', 'app.client_errors.per_page', 'app.submissions.retry_minutes', 'app.submissions.kept_hours', 'app.signup.valid_for', 'app.records.undoable_for', 'app.erasure.undoable_for', 'app.session.idle_ttl', 'app.session.absolute_ttl', 'app.auth.lock_duration', 'app.mfa.pending_ttl', 'app.company_proof.idle', 'app.company_proof.lifetime', 'app.realtime.token_lifetime', 'app.invitation.expired_shown_for', 'app.demo.idle_ttl', 'app.demo.build_gives_up_after', 'app.long_request.max_seconds', 'app.health.oldest_waiting_seconds', 'app.watch.drafts_to_validate_after_hours', 'app.company.removal_notice_days', 'app.subscription.lapse_notice_days', 'app.numbering.earlier_days_hours_max', 'app.auth.lock_after_failures', 'app.auth.account_lock_after_failures', 'app.files.unnamed_removed_after'];
+        $names = ['app.session.touch_every', 'app.support.read_recorded_every', 'app.recovery_codes.per_set', 'app.password_reset.valid_for', 'app.password.min_length', 'app.notification.stop_keys', 'app.support.windows_hours', 'app.support.default_window_hours', 'app.health.public_build', 'app.products.removed_photos_kept_for', 'app.products.photo_cache_max_age', 'app.error_reporting.extra_masks', 'app.step_up.on_restore', 'app.client_errors.max_body', 'app.client_errors.max_message', 'app.client_errors.max_stack', 'app.client_errors.per_page', 'app.submissions.retry_minutes', 'app.submissions.kept_hours', 'app.signup.valid_for', 'app.records.undoable_for', 'app.erasure.undoable_for', 'app.session.idle_ttl', 'app.session.absolute_ttl', 'app.auth.lock_duration', 'app.mfa.pending_ttl', 'app.company_proof.idle', 'app.company_proof.lifetime', 'app.realtime.token_lifetime', 'app.invitation.expired_shown_for', 'app.demo.idle_ttl', 'app.demo.build_gives_up_after', 'app.long_request.max_seconds', 'app.health.oldest_waiting_seconds', 'app.watch.drafts_to_validate_after_hours', 'app.company.removal_notice_days', 'app.subscription.lapse_notice_days', 'app.numbering.earlier_days_hours_max', 'app.auth.lock_after_failures', 'app.auth.account_lock_after_failures', 'app.files.unnamed_removed_after'];
         $names = [...$names, ...array_values(array_filter(array_map('strval', array_keys($file['parameters'])), static fn (string $name): bool => str_starts_with($name, 'app.rate_limit.')))];
         $shipped = [];
         foreach ($names as $name) {

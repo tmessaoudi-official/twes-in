@@ -694,7 +694,7 @@ describe('PlatformApi', () => {
     http.expectOne('/api/platform/settings').flush(
       {
         violations: [
-          { propertyPath: 'support.whatsapp', payload: { reason: 'invalid_whatsapp' } },
+          { propertyPath: 'support.whatsapp', payload: { reason: 'phone_country' } },
           {
             propertyPath: 'demo.sandboxes_max',
             payload: { reason: 'whole_number_between', params: { min: 3, max: 100 } },
@@ -706,7 +706,7 @@ describe('PlatformApi', () => {
     await expect(invalid).rejects.toMatchObject({
       code: 'invalid',
       refusals: [
-        { field: 'support.whatsapp', reason: 'invalid_whatsapp', params: {} },
+        { field: 'support.whatsapp', reason: 'phone_country', params: {} },
         {
           field: 'demo.sandboxes_max',
           reason: 'whole_number_between',

@@ -1523,7 +1523,8 @@ final class InvoicesTest extends ApiTestCase
         $many = $this->statementsFor($this->companyPath().'/invoice-summary');
 
         self::assertSame($few, $many, 'seven invoices cost what one does: the database adds them up');
-        // Measured 20, the session and the company's checks included; raise it only with a reason a person can read.
+        // Measured 22, the session, the company's checks and the one read of the overdue bar's bounds included; raise it
+        // only with a reason a person can read.
         self::assertLessThanOrEqual(22, $many);
     }
 

@@ -182,7 +182,7 @@ function valueAt(row: SettingRow, level: SettingLevel): unknown {
  * which main contact a merge of customers keeps, whether a credit note starts with its goods back in stock, which of
  * two price lists of one kind wins, whether an order prints for whoever may not read costs, how screens name a merged
  * vendor, when a draft offers to be abandoned, what deleting a category others are filed under does, whether admins
- * give the admin role, how long a delete stays undoable, how a report's file is headed, what putting back a followed
+ * give the admin role, how many days an invitation works, how long a delete stays undoable, how a report's file is headed, what putting back a followed
  * price leaves of its review, what a price following its cost keeps of its margin, which « À vérifier » reasons a
  * product leaves out, whether a photo keeps what its camera wrote, where a document's VAT is rounded, how a line's
  * discount amount is typed, what a credit
@@ -204,6 +204,7 @@ const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'document.drafts_offer_cancel',
   'records.configuration_links',
   'members.admin_grants_admin',
+  'members.invitation_valid_days',
   'records.undoable_for',
   'reports.export_headers',
   'article.after_price_restore',

@@ -16,6 +16,7 @@ use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Identity\Domain\Repository\UserRepository;
 use App\Identity\Domain\ValueObject\Email;
+use App\Settings\Application\ReadSetting;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
 use App\Shared\Application\Transactions;
@@ -33,7 +34,6 @@ use App\Tenancy\Domain\Repository\MembershipRepository;
 use App\Tenancy\Domain\Repository\RoleRepository;
 use App\Tenancy\Domain\ValueObject\InvitationToken;
 use Psr\Clock\ClockInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -58,8 +58,7 @@ final readonly class InviteToCompany implements DeclaresAuditActions
         private Notifications $notifications,
         private AuditTrail $audit,
         private ClockInterface $clock,
-        #[Autowire(param: 'app.invitation.valid_for')]
-        private string $validFor,
+        private ReadSetting $settings,
         private Transactions $transactions,
     ) {
     }
@@ -102,7 +101,7 @@ final readonly class InviteToCompany implements DeclaresAuditActions
                 $role,
                 InvitationToken::generate(),
                 $now,
-                new \DateInterval($this->validFor),
+                InvitationSettings::validFor($this->settings, $company),
                 null === $actorUserId ? null : $this->users->ofId($actorUserId),
             );
             $this->invitations->save($invitation);

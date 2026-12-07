@@ -54,6 +54,8 @@ describe('every pattern the API sends a screen', () => {
   });
 
   it('runs at least the patterns the API sent when it was written', () => {
-    expect(Object.keys(vectors).length).toBeGreaterThanOrEqual(14);
+    // Today's count: the support phone's, WhatsApp's and the status page's patterns left when phones and web
+    // addresses took the one rule each.
+    expect(Object.keys(vectors).length).toBeGreaterThanOrEqual(11);
   });
 });

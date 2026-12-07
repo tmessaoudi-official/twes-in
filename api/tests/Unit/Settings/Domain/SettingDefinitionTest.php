@@ -67,6 +67,8 @@ final class SettingDefinitionTest extends TestCase
 
         self::assertSame([['not_a_whole_number', []], ['whole_number_between', ['min' => 0, 'max' => 365]]], $reasons(self::of(SettingType::Int, 30, min: 0, max: 365)));
         self::assertSame([['invalid_value', []], ['invalid_text', ['max' => 3]], ['invalid_unit_code', []]], $reasons(self::of(SettingType::Text, 'C62', maxLength: 3, pattern: '/^[A-Z0-9]{3}$/')));
+        $address = new SettingDefinition('legal.source.url', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.example', 'core', url: true);
+        self::assertSame([['invalid_value', []], ['invalid_text', ['max' => SettingDefinition::TEXT_MAX_LENGTH]], ['invalid_secure_website', []]], $reasons($address));
     }
 
     /** A pattern says what it refuses with: its own sentence, the format and an example, never a bare « refusé ». */

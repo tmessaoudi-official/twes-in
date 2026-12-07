@@ -87,6 +87,18 @@ final class ContactRules
             : null;
     }
 
+    /** A web address opened by people who are not signed in, as a setting's link is: a web address, on https only. */
+    public static function secureWebsite(string $value): ?Refusal
+    {
+        return null === self::website($value) && 0 === strncasecmp($value, 'https://', 8) ? null : self::notASecureWebsite();
+    }
+
+    /** What `secureWebsite` refuses with, which a setting holding such an address names among its refusals. */
+    public static function notASecureWebsite(): Refusal
+    {
+        return new Refusal('invalid_secure_website', 'A web address starts with https:// and names a host.');
+    }
+
     public static function country(string $value): ?Refusal
     {
         return \in_array($value, self::COUNTRIES, true) ? null : new Refusal('invalid_country', 'Not a country code (ISO 3166-1 alpha-2).');

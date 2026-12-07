@@ -30,25 +30,19 @@ final readonly class SupportSettings implements DeclaresSettings
     /** The monitor's public status page, which the footer of every page links to, signed out too (`/api/health`). */
     public const string STATUS_URL = 'support.status_url';
 
-    // Each also takes the empty value, which is how a channel is taken away.
-    /**
-     * Every page links to the phone, signed out too: it holds 6 to 15 digits, the most an international number has, so
-     * signs alone (`------`) never make a link that calls nothing. Read the same way by the browser, which is handed it.
-     */
-    private const string PHONE_PATTERN = '/^((?=(?:[^0-9]*[0-9]){6,15}[^0-9]*$)\+?[0-9'.ContactRules::SPACES.'().\-]+)?$/u';
-    /** WhatsApp opens a chat only from the number in its international form, the country's code first. */
-    private const string WHATSAPP_PATTERN = '/^(\+[1-9][0-9'.ContactRules::SPACES.']{7,20})?$/u';
-    /** An https address only: the link is opened by people who are not signed in, from every page. */
-    private const string STATUS_URL_PATTERN = '#^(https://[^\s/?\#]+\.[^\s/?\#]+(/\S*)?)?$#';
+    // Each also takes the empty value, which is how a channel is taken away. A phone is judged by its country's numbering
+    // plan and kept international (E.164), so signs alone (`------`) never make a link that calls nothing, and WhatsApp
+    // gets the country's code first it needs to open a chat; the status page is an https address, opened by people who
+    // are not signed in. Both judged when they change, as every phone and web address a setting holds.
 
     public function settings(): iterable
     {
         $chain = SettingChain::Platform;
         $platform = [SettingLevel::Platform];
 
-        yield new SettingDefinition(self::PHONE, SettingType::Text, '', $chain, $platform, 'settings.platform.support.phone', self::MODULE, maxLength: 30, pattern: self::PHONE_PATTERN, patternReason: 'invalid_phone_digits', phone: true);
-        yield new SettingDefinition(self::WHATSAPP, SettingType::Text, '', $chain, $platform, 'settings.platform.support.whatsapp', self::MODULE, maxLength: 30, pattern: self::WHATSAPP_PATTERN, patternReason: 'invalid_whatsapp', phone: true);
+        yield new SettingDefinition(self::PHONE, SettingType::Text, '', $chain, $platform, 'settings.platform.support.phone', self::MODULE, phone: true);
+        yield new SettingDefinition(self::WHATSAPP, SettingType::Text, '', $chain, $platform, 'settings.platform.support.whatsapp', self::MODULE, phone: true);
         yield new SettingDefinition(self::EMAIL, SettingType::Text, '', $chain, $platform, 'settings.platform.support.email', self::MODULE, maxLength: ContactRules::EMAIL_MAX, pattern: ContactRules::EMAIL_OR_EMPTY, patternReason: 'invalid_email');
-        yield new SettingDefinition(self::STATUS_URL, SettingType::Text, '', $chain, $platform, 'settings.platform.support.status_url', self::MODULE, maxLength: 200, pattern: self::STATUS_URL_PATTERN, patternReason: 'invalid_status_url');
+        yield new SettingDefinition(self::STATUS_URL, SettingType::Text, '', $chain, $platform, 'settings.platform.support.status_url', self::MODULE, url: true);
     }
 }

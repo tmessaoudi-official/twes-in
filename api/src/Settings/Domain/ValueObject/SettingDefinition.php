@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Settings\Domain\ValueObject;
 
+use App\Shared\Domain\Service\ContactRules;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\Refusal;
 use BcMath\Number;
@@ -40,6 +41,8 @@ final readonly class SettingDefinition
      * @param bool               $phone         a phone number, which the change keeps as its country's numbering plan
      *                                          does (E.164) and refuses with that plan's reasons; with no country to
      *                                          read it by, it is written with « + » or « 00 » first
+     * @param bool               $url           a web address people open, judged as an https address when it changes
+     *                                          (`ContactRules::secureWebsite`), never when read back
      *
      * @throws \InvalidArgumentException for a malformed key, a level outside the chain, a pattern without its reason or a
      *                                   default it would refuse
@@ -60,6 +63,7 @@ final readonly class SettingDefinition
         public ?string $keyPattern = null,
         public ?string $patternReason = null,
         public bool $phone = false,
+        public bool $url = false,
     ) {
         if (1 !== preg_match(self::KEY, $key)) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not a setting key.', $key));
@@ -132,7 +136,7 @@ final readonly class SettingDefinition
             SettingType::Bool => [self::notYesOrNo()],
             SettingType::Int => [self::notAWholeNumber(), ...(null === $this->min && null === $this->max ? [] : [$this->outOfBounds(true)])],
             SettingType::Decimal, SettingType::Money => [self::notANumber(), ...(is_numeric($this->min) || is_numeric($this->max) ? [$this->outOfBounds(false)] : [])],
-            SettingType::Text => [self::notText(), $this->tooLong(), ...(null === $this->pattern ? [] : [$this->outsidePattern()]), ...($this->phone ? self::phoneRefusals() : [])],
+            SettingType::Text => [self::notText(), $this->tooLong(), ...(null === $this->pattern ? [] : [$this->outsidePattern()]), ...($this->phone ? self::phoneRefusals() : []), ...($this->url ? [ContactRules::notASecureWebsite()] : [])],
             SettingType::Enum, SettingType::Choices => [$this->unknownChoice()],
             SettingType::Colour => [new Refusal('not_a_colour', 'expected a colour written #rrggbb')],
             SettingType::Json => [new Refusal('invalid_value', 'expected a list or an object')],

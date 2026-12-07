@@ -54,6 +54,17 @@ final class ContactRulesTest extends TestCase
         self::assertSame($formAccepts, null === ContactRules::$rule(trim($value)), $formAccepts ? 'refused what the form accepted' : 'accepted what the form refused');
     }
 
+    /** A web address a page links to for people not signed in: a web address, on https only. */
+    public function testASecureWebsiteIsAWebsiteOnHttps(): void
+    {
+        foreach (['https://exemple.tn', 'HTTPS://EXEMPLE.TN', 'https://status.exemple.tn/', 'https://forge.exemple.tn/twes-in/twes-in'] as $value) {
+            self::assertNull(ContactRules::secureWebsite($value), $value);
+        }
+        foreach (['http://exemple.tn', 'exemple.tn', 'javascript:alert(1)', 'https://status twes', 'https://exemple', 'ftp://exemple.tn', 'https://'.str_repeat('a', 200).'.tn'] as $value) {
+            self::assertSame('invalid_secure_website', ContactRules::secureWebsite($value)?->reason, $value);
+        }
+    }
+
     public function testTheCountriesAreTheStandardsOwnList(): void
     {
         $codes = Countries::getCountryCodes();

@@ -15,7 +15,7 @@ import frRefusals from '../../../../public/i18n/settings-refusals/fr.json';
 import classes from '../form/hint-examples.json';
 
 /** The field an example is offered for, as `hint-examples.json` names it. */
-export type HintKind = 'phone' | 'iban' | 'support_phone' | 'whatsapp' | 'late_fee_tiers';
+export type HintKind = 'phone' | 'iban' | 'late_fee_tiers';
 
 /** The texts an example may sit in, each language's files together. */
 const TEXTS: Readonly<Record<string, readonly unknown[]>> = {
@@ -28,14 +28,12 @@ const PHONE = /\p{Cf}*\+[0-9][0-9\p{Zs}().-]*[0-9]/gu;
 /** What an example of each kind looks like in its sentence, the marks a copy brings before it included. */
 const EXAMPLE: Readonly<Record<HintKind, RegExp>> = {
   phone: PHONE,
-  support_phone: PHONE,
-  whatsapp: PHONE,
   iban: /[A-Z]{2}[0-9]{2}(?:\p{Zs}?[A-Z0-9])+/gu,
   late_fee_tiers: /[0-9]+(?:[.,][0-9]+)?(?:\s*;\s*[0-9]+(?:[.,][0-9]+)?)+(?:\s*%)?/gu,
 };
 
 /** The pattern the API sends with a setting, which a screen drawing it is handed (`settingRules`). */
-export function apiPattern(kind: 'support_phone' | 'whatsapp' | 'late_fee_tiers'): string {
+export function apiPattern(kind: 'late_fee_tiers'): string {
   return classes.apiPatterns[kind];
 }
 

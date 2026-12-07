@@ -27,6 +27,7 @@ use App\Shared\Application\LiveChanges;
 use App\Shared\Application\Phones\TypedPhones;
 use App\Shared\Application\RecordChanged;
 use App\Shared\Application\Transactions;
+use App\Shared\Domain\Service\ContactRules;
 use App\Shared\Domain\ValueObject\Refusal;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
@@ -81,7 +82,7 @@ final readonly class ChangeSettings implements DeclaresAuditActions
         if (null !== $refusal) {
             throw new InvalidSettingValue([$key => $refusal]);
         }
-        [$value, $refusal] = $this->phoneKept($definition, $address, $key, $definition->normalize($value));
+        [$value, $refusal] = $this->kept($definition, $address, $key, $definition->normalize($value));
         $refusal ??= $this->ruleOf($key)?->refusal($value, $context);
         if (null !== $refusal) {
             throw new InvalidSettingValue([$key => $refusal]);
@@ -127,7 +128,7 @@ final readonly class ChangeSettings implements DeclaresAuditActions
                 $refused[$change->key] = $refusal;
                 continue;
             }
-            [$value, $refusal] = $this->phoneKept($definition, $address, $change->key, $definition->normalize($change->value));
+            [$value, $refusal] = $this->kept($definition, $address, $change->key, $definition->normalize($change->value));
             $refusal ??= $this->ruleOf($change->key)?->refusal($value, $context);
             if (null !== $refusal) {
                 $refused[$change->key] = $refusal;
@@ -153,20 +154,26 @@ final readonly class ChangeSettings implements DeclaresAuditActions
     }
 
     /**
-     * A phone setting's value as the numbering plans keep it (`TypedPhones`), with no country to read it by, so written
-     * with « + » or « 00 »; what the setting already holds is judged only once it changes. Any other value as it came.
+     * A phone or a web address as the one rule of its kind keeps it, judged only once it changes, so a value held
+     * before the rule is sent back with its page: a phone as the numbering plans keep it (`TypedPhones`), with no
+     * country to read it by, so written with « + » or « 00 »; a web address as an https one. Empty is how either is
+     * taken away. Any other value as it came.
      *
      * @return array{mixed, ?Refusal}
      */
-    private function phoneKept(SettingDefinition $definition, SettingAddress $address, string $key, mixed $value): array
+    private function kept(SettingDefinition $definition, SettingAddress $address, string $key, mixed $value): array
     {
-        if (!$definition->phone || !\is_string($value)) {
+        if ((!$definition->phone && !$definition->url) || !\is_string($value)) {
             return [$value, null];
         }
         $held = $this->settings->find($address, $key)?->getValue();
-        $kept = $this->phones->kept($value, \is_string($held) ? $held : null, null);
+        if ($definition->phone) {
+            $kept = $this->phones->kept($value, \is_string($held) ? $held : null, null);
 
-        return [$kept->phone ?? '', $kept->refusal];
+            return [$kept->phone ?? '', $kept->refusal];
+        }
+
+        return [$value, '' === $value || $value === $held ? null : ContactRules::secureWebsite($value)];
     }
 
     /** @return list<PersonalSettingChanged> what to tell, inside the same transaction */

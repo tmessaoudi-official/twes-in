@@ -15,7 +15,10 @@ use App\Settings\Application\PresentationSettings;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\ResolveSettings;
 use App\Settings\Application\SettingCatalog;
+use App\Settings\Domain\Model\Setting;
+use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Application\Company\CompanyNotFound;
+use App\Tenancy\Application\Invitation\InvitationSettings;
 use App\Tenancy\Application\Invitation\InviteRequest;
 use App\Tenancy\Application\Invitation\InviteToCompany;
 use App\Tenancy\Application\Invitation\MailInvitation;
@@ -59,6 +62,7 @@ final class InviteToCompanyTest extends TestCase
     private InviteToCompany $invite;
     private InMemoryRoles $roles;
     private Company $company;
+    private InMemorySettings $settings;
 
     protected function setUp(): void
     {
@@ -75,6 +79,7 @@ final class InviteToCompanyTest extends TestCase
         $roles->save(new Role(Role::MEMBER, ['company.read'], null, new \DateTimeImmutable()));
         $roles->save(new Role(Role::ADMIN, ['user.read', 'user.write'], null, new \DateTimeImmutable()));
         $this->roles = $roles;
+        $this->settings = new InMemorySettings();
         $clock = new MockClock('2026-09-09 10:00:00');
         // The worker's part runs as soon as an invitation is queued: what these cases read is the mail it sends.
         $this->queue = new InMemoryInvitationMailQueue();
@@ -91,7 +96,7 @@ final class InviteToCompanyTest extends TestCase
             $this->notifications,
             $this->audit,
             $clock,
-            'P7D',
+            new ReadSetting(new ResolveSettings(new SettingCatalog([new InvitationSettings()]), $this->settings)),
             $transactions,
         );
 
@@ -195,6 +200,19 @@ final class InviteToCompanyTest extends TestCase
 
         self::assertEquals(
             new \DateTimeImmutable('2026-09-16 10:00:00'),
+            $this->invitations->invitations[0]->getExpiresAt(),
+        );
+    }
+
+    /** An owner inviting someone away for a while gives the link the days the company chose. */
+    public function testTheInvitationLivesTheDaysTheCompanyChose(): void
+    {
+        $this->settings->save(new Setting(SettingAddress::company($this->company), InvitationSettings::VALID_DAYS, 14, new \DateTimeImmutable()));
+
+        $this->invite->handle($this->request('stranger@twes.local'), null);
+
+        self::assertEquals(
+            new \DateTimeImmutable('2026-09-23 10:00:00'),
             $this->invitations->invitations[0]->getExpiresAt(),
         );
     }

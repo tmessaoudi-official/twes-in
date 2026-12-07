@@ -533,7 +533,7 @@ describe('PlatformFacade', () => {
 
   it('keeps the fields a save was refused on for the cards, and forgets one typed again', async () => {
     await facade.load();
-    const whatsapp = { field: 'support.whatsapp', reason: 'invalid_whatsapp', params: {} };
+    const whatsapp = { field: 'support.whatsapp', reason: 'phone_country', params: {} };
     const email = { field: 'support.email', reason: 'invalid_email', params: {} };
     api.saveSettings.mockRejectedValue(new PlatformRefused('invalid', [whatsapp, email]));
 

@@ -49,7 +49,6 @@ import { provideQuietFeedback, RecordedFeedback } from '../shared/testing/feedba
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { CompanyFacade } from '../company/company-facade';
 import type { CompanyOption } from '../company/company-types';
-import { apiPattern } from '../shared/testing/hint-examples';
 import { announceSaved } from '../shared/testing/live';
 
 class StaticLoader implements TranslateLoader {
@@ -79,16 +78,12 @@ class StaticLoader implements TranslateLoader {
           trial_or_paid_required: 'Remplissez « Fin de l’essai », « Payé jusqu’au » ou les deux.',
           not_a_whole_number: 'Attendu : un nombre entier.',
           at_least: 'Attendu : {{min}} ou plus.',
-          invalid_whatsapp:
-            'Un numéro WhatsApp s’écrit au format international (exemple : +216 20 123 456).',
           value_required: 'Cette case doit être remplie.',
           invalid_text: 'Texte refusé : {{max}} caractères au plus.',
           phone_length:
             'Ce numéro n’a pas le nombre de chiffres d’un téléphone de son pays (exemple : {{example}}).',
           invalid_phone:
             'Un téléphone s’écrit en chiffres, avec + devant l’indicatif (exemple : +216 71 900 868).',
-          invalid_phone_digits:
-            'Un téléphone compte de 6 à 15 chiffres (exemple : +216 71 900 868).',
           invalid_email:
             'Une adresse e-mail s’écrit nom@domaine.extension (exemple : compta@exemple.tn).',
         },
@@ -312,16 +307,8 @@ describe('PlatformPage', () => {
   });
   // The rules the API sends with each channel, which the browser checks before the API does.
   const supportRules = signal<PlatformSupportRules | null>({
-    phone: {
-      pattern: apiPattern('support_phone'),
-      patternReason: 'invalid_phone_digits',
-      maxLength: 30,
-    },
-    whatsapp: {
-      pattern: apiPattern('whatsapp'),
-      patternReason: 'invalid_whatsapp',
-      maxLength: 30,
-    },
+    phone: { pattern: null, patternReason: null, maxLength: null },
+    whatsapp: { pattern: null, patternReason: null, maxLength: null },
     email: {
       pattern: '/^([a-z]+@[a-z]+(?:\\.[a-z]+)+)?$/D',
       patternReason: 'invalid_email',
@@ -1242,12 +1229,12 @@ describe('PlatformPage', () => {
     const { fixture, query } = await render();
     refused.set({
       at: 'settings',
-      refusals: [{ field: 'support.whatsapp', reason: 'invalid_whatsapp', params: {} }],
+      refusals: [{ field: 'support.whatsapp', reason: 'invalid_phone', params: {} }],
     });
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(query('field-error-whatsapp')?.textContent).toContain('+216 20 123 456');
+    expect(query('field-error-whatsapp')?.textContent).toContain('+216 71 900 868');
     expect(query('field-error-phone')).toBeNull();
 
     const whatsapp = query<HTMLInputElement>('field-whatsapp')!;

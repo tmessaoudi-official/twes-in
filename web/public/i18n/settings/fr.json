@@ -659,7 +659,9 @@
     },
     "members": {
       "admin_grants_admin": "L’admin donne le rôle admin",
-      "admin_grants_admin_hint": "Sinon, seuls les propriétaires font d’un membre un admin, par invitation ou par changement de rôle ; l’admin donne toujours les autres rôles."
+      "admin_grants_admin_hint": "Sinon, seuls les propriétaires font d’un membre un admin, par invitation ou par changement de rôle ; l’admin donne toujours les autres rôles.",
+      "invitation_valid_days": "Jours de validité d’une invitation",
+      "invitation_valid_days_hint": "Le lien d’une invitation fonctionne ce nombre de jours, d’un à trente ; ceux d’inscription et de mot de passe restent fixés par l’installation."
     },
     "customer": {
       "merge_main_contact": "Fusion de clients ayant chacun un contact principal",
