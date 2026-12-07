@@ -15,8 +15,6 @@ use App\Licensing\Domain\ValueObject\Stage;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
 use App\Shared\Application\Transactions;
-use App\Tenancy\Domain\Model\Role;
-use App\Tenancy\Domain\Repository\MembershipRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -34,7 +32,6 @@ final readonly class TellLapsingSubscriptions
         private SubscriptionRepository $subscriptions,
         private PaymentDeclarationRepository $declarations,
         private CompanyStandings $standings,
-        private MembershipRepository $memberships,
         private Notifications $notifications,
         private Transactions $transactions,
         private ClockInterface $clock,
@@ -67,11 +64,8 @@ final readonly class TellLapsingSubscriptions
                     'covered_until' => $coveredUntil->setTimezone($zone)->format('Y-m-d'),
                     'grace_until' => $standing->graceEndsAt->setTimezone($zone)->format('Y-m-d'),
                 ];
-                foreach ($this->memberships->ofCompany($company->getId()) as $membership) {
-                    if (Role::OWNER === $membership->getRole()->getName()) {
-                        $this->notifications->publish(new Notification('user:'.$membership->getUser()->getId()->toRfc4122(), self::LAPSING, $payload, $company->getId()->toRfc4122()));
-                    }
-                }
+                // Told to whom the company chose, its owners unless it widened that.
+                $this->notifications->publish(new Notification('company:'.$company->getId()->toRfc4122(), self::LAPSING, $payload));
                 ++$told;
             }
 

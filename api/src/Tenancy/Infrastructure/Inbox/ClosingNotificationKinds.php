@@ -12,9 +12,9 @@ namespace App\Tenancy\Infrastructure\Inbox;
 use App\Inbox\Application\DeclaresNotificationKinds;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKind;
+use App\Inbox\Application\NotificationReach;
 use App\Tenancy\Application\Closing\CloseDownCompany;
 use App\Tenancy\Application\Closing\TellClosedCompaniesNearRemoval;
-use App\Tenancy\Domain\Model\Role;
 
 /**
  * An owner closed the company down, or took the closing back: told to everyone else working there, who would
@@ -25,9 +25,9 @@ final readonly class ClosingNotificationKinds implements DeclaresNotificationKin
     public function notificationKinds(): array
     {
         return [
-            new NotificationKind(CloseDownCompany::CLOSED_DOWN, NotificationAudience::Company, days: ['retain_until'], moments: ['reopen_until']),
-            new NotificationKind(CloseDownCompany::REOPENED, NotificationAudience::Company),
-            new NotificationKind(TellClosedCompaniesNearRemoval::REMOVAL_NEAR, NotificationAudience::Company, role: Role::OWNER, days: ['retain_until']),
+            new NotificationKind(CloseDownCompany::CLOSED_DOWN, NotificationAudience::Company, reach: NotificationReach::Everyone, days: ['retain_until'], moments: ['reopen_until']),
+            new NotificationKind(CloseDownCompany::REOPENED, NotificationAudience::Company, reach: NotificationReach::Everyone),
+            new NotificationKind(TellClosedCompaniesNearRemoval::REMOVAL_NEAR, NotificationAudience::Company, reach: NotificationReach::Owners, days: ['retain_until']),
         ];
     }
 }

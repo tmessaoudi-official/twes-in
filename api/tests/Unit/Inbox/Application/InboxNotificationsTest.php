@@ -18,7 +18,15 @@ use App\Inbox\Application\MailedApart;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKind;
 use App\Inbox\Application\NotificationKinds;
+use App\Inbox\Application\NotificationReach;
+use App\Inbox\Application\NotificationReaches;
+use App\Inbox\Application\NotificationReachSettings;
 use App\Inbox\Infrastructure\Realtime\StagedNotificationSignals;
+use App\Settings\Application\ReadSetting;
+use App\Settings\Application\ResolveSettings;
+use App\Settings\Application\SettingCatalog;
+use App\Settings\Domain\Model\Setting;
+use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Shared\Application\Notification;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Membership;
@@ -26,6 +34,7 @@ use App\Tenancy\Domain\Model\Role;
 use App\Tests\Support\InMemoryCompanies;
 use App\Tests\Support\InMemoryInbox;
 use App\Tests\Support\InMemoryMemberships;
+use App\Tests\Support\InMemorySettings;
 use App\Tests\Support\InMemoryUsers;
 use App\Tests\Support\RecordingNotificationMailQueue;
 use App\Tests\Support\RecordingRealtimePublisher;
@@ -47,6 +56,7 @@ final class InboxNotificationsTest extends TestCase
     private InMemoryInbox $inbox;
     private RecordingRealtimePublisher $realtime;
     private RecordingNotificationMailQueue $mails;
+    private InMemorySettings $settings;
 
     /** @var list<string> the accounts the journal says were deleted */
     private array $deleted = [];
@@ -59,6 +69,7 @@ final class InboxNotificationsTest extends TestCase
         $this->inbox = new InMemoryInbox();
         $this->realtime = new RecordingRealtimePublisher();
         $this->mails = new RecordingNotificationMailQueue();
+        $this->settings = new InMemorySettings();
     }
 
     public function testAPersonalChannelKeepsOneRowForThatUser(): void
@@ -92,6 +103,61 @@ final class InboxNotificationsTest extends TestCase
         foreach ($this->inbox->items as $item) {
             self::assertSame($acme, $item->getCompany());
         }
+    }
+
+    public function testAKindToldToTheOwnersAtItsDefaultReachesThemAloneAndRingsEachOne(): void
+    {
+        $acme = $this->company('Acme');
+        $owner = $this->member('owner@twes.local', $acme, Role::OWNER);
+        $this->member('admin@twes.local', $acme, Role::ADMIN);
+        $this->member('clerk@twes.local', $acme);
+
+        $this->notifications()->publish(new Notification('company:'.$acme->getId()->toRfc4122(), 'subscription.set', ['company' => 'Acme']));
+
+        self::assertSame([$owner], array_map(static fn ($item) => $item->getRecipient(), $this->inbox->items));
+        // The company's channel would ring every member's bell for a row only the owners have.
+        self::assertSame(['user:'.$owner->getId()->toRfc4122()], array_column($this->realtime->pushed, 'channel'));
+    }
+
+    public function testTheCompanyWidensWhoIsToldOfAKind(): void
+    {
+        $acme = $this->company('Acme');
+        $owner = $this->member('owner@twes.local', $acme, Role::OWNER);
+        $admin = $this->member('admin@twes.local', $acme, Role::ADMIN);
+        $clerk = $this->member('clerk@twes.local', $acme);
+        $this->settings->save(new Setting(SettingAddress::company($acme), NotificationReachSettings::PREFIX.'subscription.set', NotificationReach::OwnersAndAdmins->value, new \DateTimeImmutable()));
+
+        $this->notifications()->publish(new Notification('company:'.$acme->getId()->toRfc4122(), 'subscription.set', ['company' => 'Acme']));
+        self::assertSame([$owner, $admin], array_map(static fn ($item) => $item->getRecipient(), $this->inbox->items));
+
+        $this->settings->save(new Setting(SettingAddress::company($acme), NotificationReachSettings::PREFIX.'subscription.set', NotificationReach::Everyone->value, new \DateTimeImmutable()));
+        $this->inbox->items = [];
+        $this->realtime->pushed = [];
+        $this->notifications()->publish(new Notification('company:'.$acme->getId()->toRfc4122(), 'subscription.set', ['company' => 'Acme']));
+        self::assertSame([$owner, $admin, $clerk], array_map(static fn ($item) => $item->getRecipient(), $this->inbox->items));
+        self::assertSame(['company:'.$acme->getId()->toRfc4122()], array_column($this->realtime->pushed, 'channel'), 'told to everyone, the company channel rings once');
+    }
+
+    public function testTheCompanyNarrowsAKindToldToEveryone(): void
+    {
+        $acme = $this->company('Acme');
+        $owner = $this->member('owner@twes.local', $acme, Role::OWNER);
+        $this->member('clerk@twes.local', $acme);
+        $this->settings->save(new Setting(SettingAddress::company($acme), NotificationReachSettings::PREFIX.'invitation.accepted', NotificationReach::Owners->value, new \DateTimeImmutable()));
+
+        $this->notifications()->publish(new Notification('company:'.$acme->getId()->toRfc4122(), 'invitation.accepted', ['display_name' => 'Nour']));
+
+        self::assertSame([$owner], array_map(static fn ($item) => $item->getRecipient(), $this->inbox->items));
+    }
+
+    public function testAKindWithAReachIsNeverPublishedToItsMembersOneByOne(): void
+    {
+        $acme = $this->company('Acme');
+        $clerk = $this->member('clerk@twes.local', $acme);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('subscription.set');
+        $this->notifications()->publish(new Notification('user:'.$clerk->getId()->toRfc4122(), 'subscription.set', ['company' => 'Acme'], $acme->getId()->toRfc4122()));
     }
 
     public function testThePushCarriesTheTypeAndPayloadOnTheSameChannelAfterTheRowsAreWritten(): void
@@ -218,7 +284,8 @@ final class InboxNotificationsTest extends TestCase
             {
                 return [
                     new NotificationKind('membership.added', NotificationAudience::Personal, mailed: false, apart: MailedApart::OwnMail),
-                    new NotificationKind('invitation.accepted', NotificationAudience::Company),
+                    new NotificationKind('invitation.accepted', NotificationAudience::Company, reach: NotificationReach::Everyone),
+                    new NotificationKind('subscription.set', NotificationAudience::Company, reach: NotificationReach::Owners),
                     new NotificationKind('stock.low', NotificationAudience::Company),
                 ];
             }
@@ -236,7 +303,9 @@ final class InboxNotificationsTest extends TestCase
             }
         };
 
-        return new InboxNotifications($this->users, $this->companies, $this->memberships, $this->inbox, new StagedNotificationSignals($this->realtime), new MockClock('2026-09-13 10:00:00'), $kinds, $this->mails, $deleted);
+        $reaches = new NotificationReaches(new ReadSetting(new ResolveSettings(new SettingCatalog([new NotificationReachSettings()]), $this->settings)), $kinds);
+
+        return new InboxNotifications($this->users, $this->companies, $this->memberships, $this->inbox, new StagedNotificationSignals($this->realtime), new MockClock('2026-09-13 10:00:00'), $kinds, $this->mails, $deleted, $reaches);
     }
 
     private function user(string $email): User
@@ -255,10 +324,10 @@ final class InboxNotificationsTest extends TestCase
         return $company;
     }
 
-    private function member(string $email, Company $company): User
+    private function member(string $email, Company $company, string $role = Role::MEMBER): User
     {
         $user = $this->user($email);
-        $this->memberships->save(new Membership($user, $company, new Role(Role::MEMBER, ['company.read'], $company, new \DateTimeImmutable()), new \DateTimeImmutable()));
+        $this->memberships->save(new Membership($user, $company, new Role($role, ['company.read'], $company, new \DateTimeImmutable()), new \DateTimeImmutable()));
 
         return $user;
     }

@@ -11,7 +11,9 @@ namespace App\Inbox\Application;
 
 /**
  * One kind of notification a context publishes, and who receives it: a member is offered a choice only for what their
- * role is actually told, in a company whose module for it is on.
+ * role is actually told, in a company whose module for it is on. What happens to the company itself (a member joining,
+ * its subscription, support let in, its closing) is told by its reach, which the company may widen or narrow; what
+ * happens to its work is told by the permission or the module it concerns.
  */
 final readonly class NotificationKind
 {
@@ -19,7 +21,8 @@ final readonly class NotificationKind
      * @param string                   $type       the dotted code the notification carries
      * @param string|null              $module     the module it belongs to; switched off, nothing of it is told
      * @param string|null              $permission the permission its publisher tells, null when every member is told
-     * @param string|null              $role       the one role its publisher tells, such as the owner, null when any role may be
+     * @param NotificationReach|null   $reach      for what happens to the company itself, whom it is told by default, which the
+     *                                             company may change; null for a kind told by its permission or its module
      * @param bool                     $mailed     false for a kind the notification centre does not mail, which then names how it
      *                                             reaches its reader instead in $apart
      * @param list<string>             $amounts    the payload's amounts, which its mail writes as its reader writes amounts, at the
@@ -40,7 +43,7 @@ final readonly class NotificationKind
         public NotificationAudience $audience,
         public ?string $module = null,
         public ?string $permission = null,
-        public ?string $role = null,
+        public ?NotificationReach $reach = null,
         public bool $mailed = true,
         public array $amounts = [],
         public array $days = [],
@@ -54,6 +57,11 @@ final readonly class NotificationKind
         // The preferences say, where the e-mail switch would be, how a kind not mailed here reaches its reader.
         if ($mailed === (null !== $apart)) {
             throw new \LogicException(\sprintf('The notification kind "%s" is %s: it names how it reaches its reader instead only when it is not mailed here.', $type, $mailed ? 'mailed here' : 'not mailed here and says nothing of its mail'));
+        }
+        // A reach is a choice about the company's members: it never stands beside a permission or a module, which say whom
+        // the company's work concerns, nor on what is told to an account or to the platform.
+        if (null !== $reach && (NotificationAudience::Company !== $audience || null !== $permission || null !== $module)) {
+            throw new \LogicException(\sprintf('The notification kind "%s" has a reach: it is told to a company, by no permission and no module.', $type));
         }
         if ([] !== $quantities && null === $unit) {
             throw new \LogicException(\sprintf('The notification kind "%s" says a quantity without naming the field of its unit.', $type));

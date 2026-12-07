@@ -507,6 +507,85 @@
           "in_hand": "The establishment in hand's",
           "label": "Scan the label"
         }
+      },
+      "notifications": {
+        "reach": {
+          "invitation": {
+            "accepted": {
+              "owners": "The owners",
+              "owners_and_admins": "Owners and administrators",
+              "everyone": "Everyone"
+            }
+          },
+          "company": {
+            "closed_down": {
+              "owners": "The owners",
+              "owners_and_admins": "Owners and administrators",
+              "everyone": "Everyone"
+            },
+            "reopened": {
+              "owners": "The owners",
+              "owners_and_admins": "Owners and administrators",
+              "everyone": "Everyone"
+            },
+            "removal_near": {
+              "owners": "The owners",
+              "owners_and_admins": "Owners and administrators",
+              "everyone": "Everyone"
+            }
+          },
+          "support_access": {
+            "granted": {
+              "owners": "The owners",
+              "owners_and_admins": "Owners and administrators",
+              "everyone": "Everyone"
+            },
+            "ended": {
+              "owners": "The owners",
+              "owners_and_admins": "Owners and administrators",
+              "everyone": "Everyone"
+            }
+          },
+          "subscription": {
+            "set": {
+              "owners": "The owners",
+              "owners_and_admins": "Owners and administrators",
+              "everyone": "Everyone"
+            },
+            "stopped": {
+              "owners": "The owners",
+              "owners_and_admins": "Owners and administrators",
+              "everyone": "Everyone"
+            },
+            "lapsing": {
+              "owners": "The owners",
+              "owners_and_admins": "Owners and administrators",
+              "everyone": "Everyone"
+            },
+            "payment_decided": {
+              "owners": "The owners",
+              "owners_and_admins": "Owners and administrators",
+              "everyone": "Everyone"
+            }
+          },
+          "installation": {
+            "update_available": {
+              "owners": "The owners",
+              "owners_and_admins": "Owners and administrators",
+              "everyone": "Everyone"
+            },
+            "address_moved": {
+              "owners": "The owners",
+              "owners_and_admins": "Owners and administrators",
+              "everyone": "Everyone"
+            },
+            "security_updated": {
+              "owners": "The owners",
+              "owners_and_admins": "Owners and administrators",
+              "everyone": "Everyone"
+            }
+          }
+        }
       }
     },
     "overrides": {
@@ -686,6 +765,36 @@
     "scan": {
       "shared_location_code": "Shared location code",
       "shared_location_code_hint": "A location code is unique only within an establishment. Scanned while several use it, it names the one of the establishment in hand, or none until the location's label is scanned."
+    },
+    "notifications": {
+      "reach": {
+        "invitation_accepted": "Who hears a member joined",
+        "invitation_accepted_hint": "When an invited person joins the company. The owners are always told; each person then chooses the bell or e-mail in “My account › Notifications”.",
+        "company_closed_down": "Who hears the company closed",
+        "company_closed_down_hint": "When an owner closes the company down. The owners are always told; each person then chooses the bell or e-mail in “My account › Notifications”.",
+        "company_reopened": "Who hears it reopened",
+        "company_reopened_hint": "When an owner reopens the closed company. The owners are always told; each person then chooses the bell or e-mail in “My account › Notifications”.",
+        "company_removal_near": "Who hears its removal is near",
+        "company_removal_near_hint": "Some days before the closed company is removed with all it holds. The owners are always told; each person then chooses the bell or e-mail in “My account › Notifications”.",
+        "support_access_granted": "Who hears support was let in",
+        "support_access_granted_hint": "When an owner opens support access; whoever opens it is not told. The owners are always told; each person then chooses the bell or e-mail in “My account › Notifications”.",
+        "support_access_ended": "Who hears support access ended",
+        "support_access_ended_hint": "When an owner closes support access; whoever closes it is not told. The owners are always told; each person then chooses the bell or e-mail in “My account › Notifications”.",
+        "subscription_set": "Who hears the subscription changed",
+        "subscription_set_hint": "When the platform changes what the company pays or until when. The owners are always told; each person then chooses the bell or e-mail in “My account › Notifications”.",
+        "subscription_stopped": "Who hears the subscription stopped",
+        "subscription_stopped_hint": "When the platform stops managing the company’s subscription. The owners are always told; each person then chooses the bell or e-mail in “My account › Notifications”.",
+        "subscription_lapsing": "Who hears the subscription ends soon",
+        "subscription_lapsing_hint": "Some days before the paid period ends. The owners are always told; each person then chooses the bell or e-mail in “My account › Notifications”.",
+        "subscription_payment_decided": "Who hears a payment’s answer",
+        "subscription_payment_decided_hint": "When the platform confirms or refuses a declared payment. The owners are always told; each person then chooses the bell or e-mail in “My account › Notifications”.",
+        "installation_update_available": "Who hears a new version is out",
+        "installation_update_available_hint": "When a new version of the application is out for this installation. The owners are always told; each person then chooses the bell or e-mail in “My account › Notifications”.",
+        "installation_address_moved": "Who hears the address moved",
+        "installation_address_moved_hint": "When this installation’s network address changes. The owners are always told; each person then chooses the bell or e-mail in “My account › Notifications”.",
+        "installation_security_updated": "Who hears a security update",
+        "installation_security_updated_hint": "When a version mending a security flaw was applied outside the chosen window. The owners are always told; each person then chooses the bell or e-mail in “My account › Notifications”."
+      }
     }
   }
 }

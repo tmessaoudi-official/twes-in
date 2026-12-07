@@ -66,6 +66,30 @@ final readonly class ReadSetting
     }
 
     /**
+     * Several settings holding text, a choice among several included, read together (one query per chain): each its
+     * declared default when nobody chose one.
+     *
+     * @param list<string> $keys
+     *
+     * @return array<string, string> by key, in the order of the keys
+     *
+     * @throws UnknownSetting
+     * @throws \UnexpectedValueException when a key does not hold text, which is a bug in the caller
+     */
+    public function texts(SettingContext $context, array $keys): array
+    {
+        $values = [];
+        foreach ($this->resolve->several($context, $keys) as $key => $resolved) {
+            if (!\is_string($resolved->value)) {
+                throw new \UnexpectedValueException(\sprintf('%s holds %s, not text.', $key, get_debug_type($resolved->value)));
+            }
+            $values[$key] = $resolved->value;
+        }
+
+        return $values;
+    }
+
+    /**
      * A setting declared as text, which always holds text: its declared default when nobody chose one.
      *
      * @throws UnknownSetting

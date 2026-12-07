@@ -51,19 +51,26 @@ final readonly class NotificationKinds
 
     /**
      * What a member of a company is told, so what they may choose about there: a kind of a module switched on, told to
-     * a permission their role grants or to their role.
+     * a permission their role grants, or about the company itself and reaching their role there.
      *
-     * @param \Closure(string): bool $may      whether the member's role grants a permission
-     * @param \Closure(string): bool $moduleOn whether the company has a module on
+     * @param \Closure(string): bool                        $may      whether the member's role grants a permission
+     * @param \Closure(string): bool                        $moduleOn whether the company has a module on
+     * @param \Closure(NotificationKind): NotificationReach $reachOf  whom the company tells a kind having a reach
      *
      * @return list<NotificationKind>
      */
-    public function ofCompany(string $roleName, \Closure $may, \Closure $moduleOn): array
+    public function ofCompany(string $roleName, \Closure $may, \Closure $moduleOn, \Closure $reachOf): array
     {
         return array_values(array_filter($this->kinds, static fn (NotificationKind $kind): bool => NotificationAudience::Company === $kind->audience
             && (null === $kind->module || $moduleOn($kind->module))
             && (null === $kind->permission || $may($kind->permission))
-            && (null === $kind->role || $kind->role === $roleName)));
+            && (null === $kind->reach || $reachOf($kind)->reaches($roleName))));
+    }
+
+    /** @return list<NotificationKind> what happens to a company itself, whose reach the company chooses, by type */
+    public function withReach(): array
+    {
+        return array_values(array_filter($this->kinds, static fn (NotificationKind $kind): bool => null !== $kind->reach));
     }
 
     /** @return list<NotificationKind> what an account is told about itself */

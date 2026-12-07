@@ -12,6 +12,7 @@ namespace App\Tests\Functional;
 use App\Inbox\Application\MailedApart;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKinds;
+use App\Inbox\Application\NotificationReach;
 use App\Tenancy\Domain\Model\Role;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Command\Command;
@@ -180,17 +181,17 @@ final class InstallationTellTest extends ApiTestCase
         $release = $kinds->get('installation.update_available');
         self::assertNotNull($release);
         self::assertSame(NotificationAudience::Company, $release->audience);
-        self::assertSame(Role::OWNER, $release->role);
+        self::assertSame(NotificationReach::Owners, $release->reach);
         self::assertFalse($release->mailed);
         $moved = $kinds->get('installation.address_moved');
         self::assertNotNull($moved);
         self::assertSame(NotificationAudience::Company, $moved->audience);
-        self::assertSame(Role::OWNER, $moved->role);
+        self::assertSame(NotificationReach::Owners, $moved->reach);
         self::assertFalse($moved->mailed);
         $security = $kinds->get('installation.security_updated');
         self::assertNotNull($security);
         self::assertSame(NotificationAudience::Company, $security->audience);
-        self::assertSame(Role::OWNER, $security->role);
+        self::assertSame(NotificationReach::Owners, $security->reach);
         self::assertTrue($security->mailed, 'the owners did not choose the moment a security release is applied: they are mailed it');
         foreach (['rolled_back', 'update_failed', 'update_refused', 'update_behind', 'unhealthy', 'backup_failed', 'backup_stopped', 'clock_off'] as $name) {
             $kind = $kinds->get('installation.'.$name);

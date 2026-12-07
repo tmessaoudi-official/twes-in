@@ -34,6 +34,7 @@ final readonly class NotificationPreferences
         private NotificationPreferenceRepository $preferences,
         private NotificationKinds $kinds,
         private ModuleStates $modules,
+        private NotificationReaches $reaches,
     ) {
     }
 
@@ -59,6 +60,7 @@ final readonly class NotificationPreferences
                 $role->getName(),
                 static fn (string $permission): bool => $role->grants($permission),
                 fn (string $module): bool => $this->modules->isEnabled($company->getId(), $module),
+                $this->reaches->of($company),
             );
             foreach ($offered as $kind) {
                 $choices[] = $choice($company->getId()->toRfc4122(), $company->getName(), $kind);

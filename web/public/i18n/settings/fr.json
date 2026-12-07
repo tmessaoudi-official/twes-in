@@ -507,6 +507,85 @@
           "in_hand": "Celui de l’établissement en cours",
           "label": "Scanner l’étiquette"
         }
+      },
+      "notifications": {
+        "reach": {
+          "invitation": {
+            "accepted": {
+              "owners": "Les propriétaires",
+              "owners_and_admins": "Propriétaires et administrateurs",
+              "everyone": "Tout le monde"
+            }
+          },
+          "company": {
+            "closed_down": {
+              "owners": "Les propriétaires",
+              "owners_and_admins": "Propriétaires et administrateurs",
+              "everyone": "Tout le monde"
+            },
+            "reopened": {
+              "owners": "Les propriétaires",
+              "owners_and_admins": "Propriétaires et administrateurs",
+              "everyone": "Tout le monde"
+            },
+            "removal_near": {
+              "owners": "Les propriétaires",
+              "owners_and_admins": "Propriétaires et administrateurs",
+              "everyone": "Tout le monde"
+            }
+          },
+          "support_access": {
+            "granted": {
+              "owners": "Les propriétaires",
+              "owners_and_admins": "Propriétaires et administrateurs",
+              "everyone": "Tout le monde"
+            },
+            "ended": {
+              "owners": "Les propriétaires",
+              "owners_and_admins": "Propriétaires et administrateurs",
+              "everyone": "Tout le monde"
+            }
+          },
+          "subscription": {
+            "set": {
+              "owners": "Les propriétaires",
+              "owners_and_admins": "Propriétaires et administrateurs",
+              "everyone": "Tout le monde"
+            },
+            "stopped": {
+              "owners": "Les propriétaires",
+              "owners_and_admins": "Propriétaires et administrateurs",
+              "everyone": "Tout le monde"
+            },
+            "lapsing": {
+              "owners": "Les propriétaires",
+              "owners_and_admins": "Propriétaires et administrateurs",
+              "everyone": "Tout le monde"
+            },
+            "payment_decided": {
+              "owners": "Les propriétaires",
+              "owners_and_admins": "Propriétaires et administrateurs",
+              "everyone": "Tout le monde"
+            }
+          },
+          "installation": {
+            "update_available": {
+              "owners": "Les propriétaires",
+              "owners_and_admins": "Propriétaires et administrateurs",
+              "everyone": "Tout le monde"
+            },
+            "address_moved": {
+              "owners": "Les propriétaires",
+              "owners_and_admins": "Propriétaires et administrateurs",
+              "everyone": "Tout le monde"
+            },
+            "security_updated": {
+              "owners": "Les propriétaires",
+              "owners_and_admins": "Propriétaires et administrateurs",
+              "everyone": "Tout le monde"
+            }
+          }
+        }
       }
     },
     "overrides": {
@@ -686,6 +765,36 @@
     "scan": {
       "shared_location_code": "Code d’emplacement partagé",
       "shared_location_code_hint": "Un code d’emplacement n’est unique que dans un établissement. Scanné alors que plusieurs l’utilisent, il désigne celui de l’établissement en cours, ou aucun tant que l’étiquette de l’emplacement n’est pas scannée."
+    },
+    "notifications": {
+      "reach": {
+        "invitation_accepted": "Qui apprend l’arrivée d’un membre",
+        "invitation_accepted_hint": "Quand une personne invitée rejoint l’entreprise. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications ».",
+        "company_closed_down": "Qui apprend la fermeture de l’entreprise",
+        "company_closed_down_hint": "Quand un propriétaire ferme l’entreprise. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications ».",
+        "company_reopened": "Qui apprend sa réouverture",
+        "company_reopened_hint": "Quand un propriétaire rouvre l’entreprise fermée. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications ».",
+        "company_removal_near": "Qui apprend sa suppression prochaine",
+        "company_removal_near_hint": "Quelques jours avant que l’entreprise fermée soit supprimée avec tout ce qu’elle contient. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications ».",
+        "support_access_granted": "Qui apprend l’ouverture de l’accès du support",
+        "support_access_granted_hint": "Quand un propriétaire laisse entrer le support ; celui qui l’ouvre n’est pas prévenu. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications ».",
+        "support_access_ended": "Qui apprend la fin de l’accès du support",
+        "support_access_ended_hint": "Quand un propriétaire ferme l’accès du support ; celui qui le ferme n’est pas prévenu. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications ».",
+        "subscription_set": "Qui apprend un changement d’abonnement",
+        "subscription_set_hint": "Quand la plateforme change ce que l’entreprise paie ou jusqu’à quand. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications ».",
+        "subscription_stopped": "Qui apprend l’arrêt de l’abonnement",
+        "subscription_stopped_hint": "Quand la plateforme arrête de gérer l’abonnement de l’entreprise. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications ».",
+        "subscription_lapsing": "Qui apprend la fin proche de l’abonnement",
+        "subscription_lapsing_hint": "Quelques jours avant la fin de la période payée. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications ».",
+        "subscription_payment_decided": "Qui apprend la réponse à un paiement",
+        "subscription_payment_decided_hint": "Quand la plateforme confirme ou refuse un paiement déclaré. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications ».",
+        "installation_update_available": "Qui apprend une nouvelle version",
+        "installation_update_available_hint": "Quand une nouvelle version de l’application est sortie pour cette installation. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications ».",
+        "installation_address_moved": "Qui apprend un changement d’adresse",
+        "installation_address_moved_hint": "Quand l’adresse de cette installation sur le réseau change. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications ».",
+        "installation_security_updated": "Qui apprend une mise à jour de sécurité",
+        "installation_security_updated_hint": "Quand une version corrigeant une faille a été appliquée hors de la fenêtre choisie. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications »."
+      }
     }
   }
 }

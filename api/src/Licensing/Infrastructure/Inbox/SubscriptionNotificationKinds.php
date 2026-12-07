@@ -12,11 +12,11 @@ namespace App\Licensing\Infrastructure\Inbox;
 use App\Inbox\Application\DeclaresNotificationKinds;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKind;
+use App\Inbox\Application\NotificationReach;
 use App\Inbox\Application\NotificationVariant;
 use App\Licensing\Application\ManagePayments;
 use App\Licensing\Application\ManageSubscriptions;
 use App\Licensing\Application\TellLapsingSubscriptions;
-use App\Tenancy\Domain\Model\Role;
 
 /**
  * A payment declared tells the operators, who decide it; how it was decided tells the company's owners, the sentence
@@ -29,10 +29,10 @@ final readonly class SubscriptionNotificationKinds implements DeclaresNotificati
     {
         return [
             new NotificationKind(ManagePayments::NOTIFICATION_DECLARED, NotificationAudience::Platform, amounts: ['amount']),
-            new NotificationKind(ManagePayments::NOTIFICATION_DECIDED, NotificationAudience::Company, role: Role::OWNER, amounts: ['amount'], variant: new NotificationVariant('decision', ['confirmed', 'refused'])),
-            new NotificationKind(ManageSubscriptions::SET, NotificationAudience::Company, role: Role::OWNER),
-            new NotificationKind(ManageSubscriptions::STOPPED, NotificationAudience::Company, role: Role::OWNER),
-            new NotificationKind(TellLapsingSubscriptions::LAPSING, NotificationAudience::Company, role: Role::OWNER, days: ['covered_until', 'grace_until']),
+            new NotificationKind(ManagePayments::NOTIFICATION_DECIDED, NotificationAudience::Company, reach: NotificationReach::Owners, amounts: ['amount'], variant: new NotificationVariant('decision', ['confirmed', 'refused'])),
+            new NotificationKind(ManageSubscriptions::SET, NotificationAudience::Company, reach: NotificationReach::Owners),
+            new NotificationKind(ManageSubscriptions::STOPPED, NotificationAudience::Company, reach: NotificationReach::Owners),
+            new NotificationKind(TellLapsingSubscriptions::LAPSING, NotificationAudience::Company, reach: NotificationReach::Owners, days: ['covered_until', 'grace_until']),
         ];
     }
 }

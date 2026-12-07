@@ -13,6 +13,7 @@ use App\Inbox\Application\DeclaresNotificationKinds;
 use App\Inbox\Application\MailedApart;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKind;
+use App\Inbox\Application\NotificationReach;
 use App\Tenancy\Application\Invitation\AcceptInvitation;
 use App\Tenancy\Application\Invitation\InviteToCompany;
 use App\Tenancy\Application\Invitation\TellRunOutInvitations;
@@ -32,7 +33,7 @@ final readonly class MembershipNotificationKinds implements DeclaresNotification
     public function notificationKinds(): array
     {
         return [
-            new NotificationKind(AcceptInvitation::ACCEPTED, NotificationAudience::Company),
+            new NotificationKind(AcceptInvitation::ACCEPTED, NotificationAudience::Company, reach: NotificationReach::Everyone),
             new NotificationKind(InviteToCompany::RECEIVED, NotificationAudience::Personal, mailed: false, apart: MailedApart::OwnMail),
             new NotificationKind(ChangeMemberRole::ROLE_CHANGED, NotificationAudience::Company),
             new NotificationKind(RemoveMember::REMOVED, NotificationAudience::Personal),

@@ -13,8 +13,8 @@ use App\Inbox\Application\DeclaresNotificationKinds;
 use App\Inbox\Application\MailedApart;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKind;
+use App\Inbox\Application\NotificationReach;
 use App\Installation\Application\TellInstallation;
-use App\Tenancy\Domain\Model\Role;
 
 /**
  * A release out, a moved address and a security release applied are each company's owners' to know; the rest is the
@@ -32,7 +32,7 @@ final readonly class InstallationNotificationKinds implements DeclaresNotificati
         $kinds = [];
         foreach ($owners as $type) {
             $mailed = TellInstallation::SECURITY_UPDATED === $type;
-            $kinds[] = new NotificationKind($type, NotificationAudience::Company, role: Role::OWNER, mailed: $mailed, apart: $mailed ? null : MailedApart::None);
+            $kinds[] = new NotificationKind($type, NotificationAudience::Company, reach: NotificationReach::Owners, mailed: $mailed, apart: $mailed ? null : MailedApart::None);
         }
         foreach (TellInstallation::kinds() as $type) {
             if (!\in_array($type, $owners, true)) {

@@ -25,7 +25,10 @@ use Symfony\Component\Uid\Uuid;
  * one row for that user; a `company:` channel keeps one row for each member of that company at this moment. The
  * rows are written first and the bell rings once the unit writing them commits (`NotificationSignals`), so a page that
  * was closed, or a ring that never arrived, still finds the notification in the centre, and a screen hearing it reads
- * rows that are there. A `user:` notification about one of the user's companies keeps that company,
+ * rows that are there. What happens to the company itself goes to the members its reach takes in, as the company
+ * chose (`NotificationReaches`), and rings each of them alone unless every member is told, so no other member's page
+ * hears it; such a kind is published to its company, never to a member of it one by one, so that choice is the only
+ * one deciding. A `user:` notification about one of the user's companies keeps that company,
  * which is where its kind is counted and chosen; a type no context declared is refused before anything is written.
  * Each row's reader is then queued its mail, unless the kind is mailed on its own by its context. A person whose
  * account was deleted after the notification was raised is told nothing; any other unknown recipient is a contradiction.
@@ -44,6 +47,7 @@ final readonly class InboxNotifications implements Notifications
         private NotificationKinds $kinds,
         private NotificationMailQueue $mails,
         private DeletedAccounts $deleted,
+        private NotificationReaches $reaches,
     ) {
     }
 
@@ -61,7 +65,11 @@ final readonly class InboxNotifications implements Notifications
         $id = Uuid::fromString($match[2]);
         $now = $this->clock->now();
 
+        $reach = null;
         if ('user' === $match[1]) {
+            if (null !== $kind->reach && null !== $notification->companyId) {
+                throw new \LogicException(\sprintf('The notification kind %s is told to whom its company chose: publish it to the company, not to its members one by one.', $notification->type));
+            }
             $user = $this->users->ofId($id);
             if (null === $user && $this->deleted->wasDeleted($id)) {
                 return;
@@ -73,10 +81,12 @@ final readonly class InboxNotifications implements Notifications
         } else {
             $company = $this->companies->ofId($id)
                 ?? throw new \LogicException(\sprintf('A notification was published to company %s, which does not exist.', $id->toRfc4122()));
+            $reach = null === $kind->reach ? null : $this->reaches->of($company)($kind);
             // The member whose act this tells of already knows it: a bell and a mail about it would be noise to them.
             $told = array_filter(
                 $this->memberships->ofCompany($id),
-                static fn (Membership $membership): bool => $membership->getUser()->getId()->toRfc4122() !== $notification->actorId,
+                static fn (Membership $membership): bool => $membership->getUser()->getId()->toRfc4122() !== $notification->actorId
+                    && (null === $reach || $reach->reaches($membership->getRole()->getName())),
             );
             $items = array_map(
                 static fn (Membership $membership) => new InboxItem($membership->getUser(), $company, $notification->type, $notification->payload, $now),
@@ -86,7 +96,15 @@ final readonly class InboxNotifications implements Notifications
 
         $this->inbox->add(...$items);
 
-        $this->signals->ring($notification->channel, ['type' => $notification->type, 'payload' => $notification->payload]);
+        $ring = ['type' => $notification->type, 'payload' => $notification->payload];
+        if (null !== $reach && NotificationReach::Everyone !== $reach) {
+            // The company's channel reaches every member with the company open: only those told hear it.
+            foreach ($items as $item) {
+                $this->signals->ring('user:'.$item->getRecipient()->getId()->toRfc4122(), $ring);
+            }
+        } else {
+            $this->signals->ring($notification->channel, $ring);
+        }
 
         if ($kind->mailed) {
             foreach ($items as $item) {

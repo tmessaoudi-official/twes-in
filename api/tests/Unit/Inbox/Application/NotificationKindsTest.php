@@ -14,6 +14,7 @@ use App\Inbox\Application\MailedApart;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKind;
 use App\Inbox\Application\NotificationKinds;
+use App\Inbox\Application\NotificationReach;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
@@ -26,7 +27,7 @@ final class NotificationKindsTest extends TestCase
         $kinds = self::catalogue([
             new NotificationKind('stock.low', NotificationAudience::Company, module: 'inventory', permission: 'stock.write'),
             new NotificationKind('invitation.accepted', NotificationAudience::Company),
-            new NotificationKind('subscription.payment_decided', NotificationAudience::Company, role: 'owner'),
+            new NotificationKind('subscription.payment_decided', NotificationAudience::Company, reach: NotificationReach::Owners),
             new NotificationKind('invitation.received', NotificationAudience::Personal),
             new NotificationKind('subscription.payment_declared', NotificationAudience::Platform),
         ]);
@@ -35,15 +36,49 @@ final class NotificationKindsTest extends TestCase
         $nothing = static fn (string $permission): bool => false;
         $on = static fn (string $module): bool => true;
         $off = static fn (string $module): bool => false;
+        $declared = static fn (NotificationKind $kind): NotificationReach => $kind->reach ?? NotificationReach::Everyone;
 
-        self::assertSame(['invitation.accepted', 'stock.low', 'subscription.payment_decided'], self::types($kinds->ofCompany('owner', $everything, $on)));
-        self::assertSame(['invitation.accepted', 'stock.low'], self::types($kinds->ofCompany('admin', $everything, $on)), 'only an owner is told how a payment was decided');
-        self::assertSame(['invitation.accepted'], self::types($kinds->ofCompany('member', $nothing, $on)), 'a role that never receives a kind is not offered it');
-        self::assertSame(['invitation.accepted', 'subscription.payment_decided'], self::types($kinds->ofCompany('owner', $everything, $off)), 'a module switched off tells nothing');
+        self::assertSame(['invitation.accepted', 'stock.low', 'subscription.payment_decided'], self::types($kinds->ofCompany('owner', $everything, $on, $declared)));
+        self::assertSame(['invitation.accepted', 'stock.low'], self::types($kinds->ofCompany('admin', $everything, $on, $declared)), 'only an owner is told how a payment was decided');
+        self::assertSame(['invitation.accepted'], self::types($kinds->ofCompany('member', $nothing, $on, $declared)), 'a role that never receives a kind is not offered it');
+        self::assertSame(['invitation.accepted', 'subscription.payment_decided'], self::types($kinds->ofCompany('owner', $everything, $off, $declared)), 'a module switched off tells nothing');
         self::assertSame(['invitation.received'], self::types($kinds->personal()));
         self::assertSame(['subscription.payment_declared'], self::types($kinds->ofPlatform()));
         self::assertTrue($kinds->has('stock.low'));
         self::assertFalse($kinds->has('membership.removed'));
+    }
+
+    public function testTheReachTheCompanyChoseDecidesWhichRolesAreOfferedAKind(): void
+    {
+        $kinds = self::catalogue([new NotificationKind('subscription.set', NotificationAudience::Company, reach: NotificationReach::Owners)]);
+        $everything = static fn (string $permission): bool => true;
+        $on = static fn (string $module): bool => true;
+        $chosen = static fn (NotificationReach $reach): \Closure => static fn (NotificationKind $kind): NotificationReach => $reach;
+
+        self::assertSame([], self::types($kinds->ofCompany('admin', $everything, $on, $chosen(NotificationReach::Owners))));
+        self::assertSame(['subscription.set'], self::types($kinds->ofCompany('admin', $everything, $on, $chosen(NotificationReach::OwnersAndAdmins))));
+        self::assertSame([], self::types($kinds->ofCompany('cashier', $everything, $on, $chosen(NotificationReach::OwnersAndAdmins))), 'a company\'s own role is told only when everyone is');
+        self::assertSame(['subscription.set'], self::types($kinds->ofCompany('cashier', $everything, $on, $chosen(NotificationReach::Everyone))));
+        self::assertSame(['subscription.set'], self::types($kinds->ofCompany('owner', $everything, $on, $chosen(NotificationReach::Owners))), 'the owners are in every reach');
+        self::assertSame(['subscription.set'], self::types($kinds->withReach()));
+    }
+
+    /** @return iterable<string, array{NotificationAudience, ?string, ?string}> */
+    public static function kindsAReachCannotNarrow(): iterable
+    {
+        yield 'told to a person' => [NotificationAudience::Personal, null, null];
+        yield 'told to the operators' => [NotificationAudience::Platform, null, null];
+        yield 'told by a permission' => [NotificationAudience::Company, 'stock.write', null];
+        yield 'told while a module is on' => [NotificationAudience::Company, null, 'inventory'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('kindsAReachCannotNarrow')]
+    public function testAReachIsForAKindToldToACompanyByNoPermissionAndNoModule(NotificationAudience $audience, ?string $permission, ?string $module): void
+    {
+        // Two ways of choosing who is told would disagree: a permission or a module already decides it.
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('stock.odd');
+        new NotificationKind('stock.odd', $audience, module: $module, permission: $permission, reach: NotificationReach::Owners);
     }
 
     public function testAKindSayingAQuantityNamesTheFieldOfItsUnit(): void

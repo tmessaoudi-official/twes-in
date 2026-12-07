@@ -24,9 +24,7 @@ use App\Shared\Application\RecordVersions;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Application\Company\CompanyNotFound;
 use App\Tenancy\Domain\Model\Company;
-use App\Tenancy\Domain\Model\Role;
 use App\Tenancy\Domain\Repository\CompanyRepository;
-use App\Tenancy\Domain\Repository\MembershipRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -48,7 +46,6 @@ final readonly class ManageSubscriptions implements DeclaresAuditActions
         private ClockInterface $clock,
         private Transactions $transactions,
         private RecordVersions $versions,
-        private MembershipRepository $memberships,
         private Notifications $notifications,
     ) {
     }
@@ -118,22 +115,12 @@ final readonly class ManageSubscriptions implements DeclaresAuditActions
     }
 
     /**
-     * What the company pays, or until when, is its owners' business, and the platform changed it: each is told, and the
-     * subscription page says what it now is. Terms set again unchanged tell nothing.
+     * What the company pays, or until when, is its owners' business unless the company widened it, and the platform
+     * changed it: each is told, and the subscription page says what it now is. Terms set again unchanged tell nothing.
      */
     private function tellOwners(Company $company, string $type): void
     {
-        foreach ($this->memberships->ofCompany($company->getId()) as $membership) {
-            if (Role::OWNER !== $membership->getRole()->getName()) {
-                continue;
-            }
-            $this->notifications->publish(new Notification(
-                'user:'.$membership->getUser()->getId()->toRfc4122(),
-                $type,
-                ['company' => $company->getName()],
-                $company->getId()->toRfc4122(),
-            ));
-        }
+        $this->notifications->publish(new Notification('company:'.$company->getId()->toRfc4122(), $type, ['company' => $company->getName()]));
     }
 
     /** @param array<string, mixed> $changes */

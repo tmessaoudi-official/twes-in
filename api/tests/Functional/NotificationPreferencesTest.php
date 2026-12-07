@@ -10,7 +10,11 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Identity\Domain\Model\User;
+use App\Inbox\Application\NotificationReachSettings;
 use App\Inbox\Domain\Model\InboxItem;
+use App\Settings\Application\ChangeSettings;
+use App\Settings\Application\SettingContext;
+use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -53,6 +57,20 @@ final class NotificationPreferencesTest extends ApiTestCase
         self::assertArrayNotHasKey("$globex subscription.payment_decided", $rows, 'only an owner is told how a payment was decided');
         self::assertSame(['bell' => true, 'email' => true], $rows[' invitation.received'] ?? null, 'an invitation to a company is about the account');
         self::assertArrayNotHasKey(' subscription.payment_declared', $rows, 'what operators are told is not offered to a member');
+    }
+
+    public function testAKindAboutTheCompanyIsOfferedToWhomTheCompanyTellsIt(): void
+    {
+        // Globex tells everyone how a payment was decided: its member is told, so is asked how.
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($this->globex), NotificationReachSettings::PREFIX.'subscription.payment_decided', SettingLevel::Company, 'everyone', null);
+        $this->login('owner@twes.local', 'password-1234');
+
+        $this->getJson(self::PATH);
+
+        self::assertResponseIsSuccessful();
+        $rows = $this->rows();
+        self::assertArrayHasKey($this->globex->getId()->toRfc4122().' subscription.payment_decided', $rows);
+        self::assertArrayNotHasKey($this->globex->getId()->toRfc4122().' subscription.set', $rows, 'what Globex left to its owners stays theirs');
     }
 
     public function testAMutedKindIsListedButNotCountedAndOnlyInThatCompany(): void

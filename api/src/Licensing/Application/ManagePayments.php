@@ -15,7 +15,6 @@ use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Fiscal\Application\CurrencyScales;
-use App\Identity\Domain\Model\User;
 use App\Identity\Domain\Repository\UserRepository;
 use App\Licensing\Domain\Exception\InvalidPayment;
 use App\Licensing\Domain\Exception\PaymentAlreadyDeclared;
@@ -30,8 +29,6 @@ use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Model\Company;
-use App\Tenancy\Domain\Model\Role;
-use App\Tenancy\Domain\Repository\MembershipRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -58,7 +55,6 @@ final readonly class ManagePayments implements DeclaresAuditActions
     public function __construct(
         private PaymentDeclarationRepository $declarations,
         private SubscriptionRepository $subscriptions,
-        private MembershipRepository $memberships,
         private UserRepository $users,
         private Notifications $notifications,
         private AuditTrail $audit,
@@ -128,19 +124,6 @@ final readonly class ManagePayments implements DeclaresAuditActions
         $this->subscriptions->save($subscription);
     }
 
-    /** @return list<User> */
-    private function owners(PaymentDeclaration $declaration): array
-    {
-        $owners = [];
-        foreach ($this->memberships->ofCompany($declaration->getCompany()->getId()) as $membership) {
-            if (Role::OWNER === $membership->getRole()->getName()) {
-                $owners[] = $membership->getUser();
-            }
-        }
-
-        return $owners;
-    }
-
     private function tellOperators(PaymentDeclaration $declaration): void
     {
         $company = $declaration->getCompany();
@@ -163,22 +146,20 @@ final readonly class ManagePayments implements DeclaresAuditActions
     {
         $company = $declaration->getCompany();
         $confirmed = DeclarationStatus::Confirmed === $declaration->getStatus();
-        foreach ($this->owners($declaration) as $owner) {
-            $this->notifications->publish(new Notification(
-                'user:'.$owner->getId()->toRfc4122(),
-                self::NOTIFICATION_DECIDED,
-                [
-                    'company' => $company->getName(),
-                    'confirmed' => $confirmed,
-                    // Which answer, as a word the bell picks its sentence by: confirmed, or refused and another may be declared.
-                    'decision' => $confirmed ? 'confirmed' : 'refused',
-                    'amount' => $declaration->getAmount(),
-                    'currency' => $declaration->getCurrency(),
-                    'scale' => $this->scales->of($declaration->getCurrency()),
-                ],
-                $company->getId()->toRfc4122(),
-            ));
-        }
+        // Told to whom the company chose, its owners unless it widened that.
+        $this->notifications->publish(new Notification(
+            'company:'.$company->getId()->toRfc4122(),
+            self::NOTIFICATION_DECIDED,
+            [
+                'company' => $company->getName(),
+                'confirmed' => $confirmed,
+                // Which answer, as a word the bell picks its sentence by: confirmed, or refused and another may be declared.
+                'decision' => $confirmed ? 'confirmed' : 'refused',
+                'amount' => $declaration->getAmount(),
+                'currency' => $declaration->getCurrency(),
+                'scale' => $this->scales->of($declaration->getCurrency()),
+            ],
+        ));
     }
 
     private function record(PaymentDeclaration $declaration, string $action, Uuid $actorId): void

@@ -179,21 +179,24 @@ final class NotificationMailTest extends ApiTestCase
 
     public function testTermsThePlatformSetOrStoppedSayWhereToReadThemOrWhatFollows(): void
     {
-        $owner = $this->member('owner@twes.local', 'fr', Role::OWNER, ['*']);
-        $other = $this->member('other@twes.local', 'en', Role::OWNER, null);
-        $this->tell($owner, 'subscription.set', ['company' => 'Acme']);
-        $this->tell($other, 'subscription.stopped', ['company' => 'Acme']);
+        $this->member('owner@twes.local', 'fr', Role::OWNER, ['*']);
+        $this->member('other@twes.local', 'en', Role::OWNER, null);
+        // Told to the company, which tells its owners, each in their language.
+        $this->tellAcme('subscription.set', ['company' => 'Acme']);
         self::assertSame(2, $this->deliverQueued());
-
         $bodies = $this->bodiesTo();
         self::assertStringContainsString("La plateforme a modifié l’abonnement de Acme\u{a0}: ce que vous payez, ou jusqu’à quand, est dans «\u{a0}Abonnement\u{a0}».", $bodies['owner@twes.local']);
-        self::assertStringContainsString('The platform stopped the subscription of Acme: no payment is expected any more, and access stays whole.', $bodies['other@twes.local']);
+        self::assertArrayNotHasKey('keeper@twes.local', $bodies, 'a member who is no owner is not told, as the company left it');
+
+        $this->tellAcme('subscription.stopped', ['company' => 'Acme']);
+        self::assertSame(2, $this->deliverQueued());
+        self::assertStringContainsString('The platform stopped the subscription of Acme: no payment is expected any more, and access stays whole.', $this->bodiesTo()['other@twes.local']);
     }
 
     public function testTheEndOfWhatWasPaidForIsWrittenAsTheReaderWritesADay(): void
     {
-        $owner = $this->member('owner@twes.local', 'fr', Role::OWNER, ['*']);
-        $this->tell($owner, 'subscription.lapsing', ['company' => 'Acme', 'covered_until' => '2026-11-28', 'grace_until' => '2026-12-05']);
+        $this->member('owner@twes.local', 'fr', Role::OWNER, ['*']);
+        $this->tellAcme('subscription.lapsing', ['company' => 'Acme', 'covered_until' => '2026-11-28', 'grace_until' => '2026-12-05']);
         self::assertSame(1, $this->deliverQueued());
 
         self::assertStringContainsString("L’abonnement de Acme est couvert jusqu’au 28/11/2026. Sans règlement d’ici le 05/12/2026, l’accès sera restreint\u{a0}: déclarez votre règlement dans «\u{a0}Abonnement\u{a0}».", $this->bodiesTo()['owner@twes.local']);
@@ -201,27 +204,27 @@ final class NotificationMailTest extends ApiTestCase
 
     public function testAClosingSaysUntilWhenItMayBeTakenBackAndWhenEverythingGoes(): void
     {
-        $owner = $this->member('owner@twes.local', 'fr', Role::OWNER, ['*']);
-        $other = $this->member('other@twes.local', 'en', Role::OWNER, null);
-        $this->tell($owner, 'company.closed_down', ['company' => 'Acme', 'by' => 'Léa', 'reopen_until' => '2026-11-05 10:30', 'retain_until' => '2036-12-31']);
-        $this->tell($other, 'company.removal_near', ['company' => 'Acme', 'retain_until' => '2036-12-31']);
-        self::assertSame(2, $this->deliverQueued());
+        $this->member('owner@twes.local', 'fr', Role::OWNER, ['*']);
+        $this->member('other@twes.local', 'en', Role::OWNER, null);
+        // A closing is told to every member; its removal near, to the owners.
+        $this->tellAcme('company.closed_down', ['company' => 'Acme', 'by' => 'Léa', 'reopen_until' => '2026-11-05 10:30', 'retain_until' => '2036-12-31']);
+        self::assertSame(3, $this->deliverQueued());
+        self::assertStringContainsString("Léa a fermé Acme\u{a0}: plus rien ne s’y crée ni ne s’y modifie. Un propriétaire peut la rouvrir jusqu’au 05/11/2026 10:30\u{202f}; ses documents sont conservés jusqu’au 31/12/2036.", $this->bodiesTo()['owner@twes.local']);
 
-        $bodies = $this->bodiesTo();
-        self::assertStringContainsString("Léa a fermé Acme\u{a0}: plus rien ne s’y crée ni ne s’y modifie. Un propriétaire peut la rouvrir jusqu’au 05/11/2026 10:30\u{202f}; ses documents sont conservés jusqu’au 31/12/2036.", $bodies['owner@twes.local']);
-        self::assertStringContainsString('Acme, closed, will be deleted for good with all its data after 31/12/2036.', $bodies['other@twes.local']);
+        $this->tellAcme('company.removal_near', ['company' => 'Acme', 'retain_until' => '2036-12-31']);
+        self::assertSame(2, $this->deliverQueued());
+        self::assertStringContainsString('Acme, closed, will be deleted for good with all its data after 31/12/2036.', $this->bodiesTo()['other@twes.local']);
     }
 
     public function testADayAndAMomentAreWrittenAsTheReaderChoseAndEachReaderInTurnGetsTheirOwn(): void
     {
         $owner = $this->member('owner@twes.local', 'fr', Role::OWNER, ['*']);
-        $other = $this->member('other@twes.local', 'en', Role::OWNER, null);
+        $this->member('other@twes.local', 'en', Role::OWNER, null);
         $clerk = $this->member('clerk@twes.local', 'fr', 'clerk', ['expense.write', 'expense.read', 'company.read']);
         $this->choose($owner, 'presentation.date-format', 'mdy');
         $this->choose($clerk, 'presentation.date-format', 'dmy-dots');
         $granted = ['company' => 'Acme', 'by' => 'Léa', 'until' => '2027-01-29 18:30'];
-        $this->tell($owner, 'support_access.granted', $granted);
-        $this->tell($other, 'support_access.granted', $granted);
+        $this->tellAcme('support_access.granted', $granted);
         $this->tell($clerk, 'expense.recurring_drafted', ['description' => 'Loyer', 'dueOn' => '2027-02-01', 'expenseId' => Uuid::v7()->toRfc4122()]);
         self::assertSame(3, $this->deliverQueued());
 
@@ -258,8 +261,8 @@ final class NotificationMailTest extends ApiTestCase
     public function testAnOlderNoticeWhoseDayOrQuantityIsNotOneIsKeptAsSent(): void
     {
         $this->tell($this->keeper, 'stock.low', ['on_hand' => 'about 3', 'point' => '10'] + self::PRODUCT);
-        $owner = $this->member('owner@twes.local', 'en', Role::OWNER, ['*']);
-        $this->tell($owner, 'support_access.granted', ['company' => 'Acme', 'by' => 'Léa', 'until' => 'Friday']);
+        $this->member('owner@twes.local', 'en', Role::OWNER, ['*']);
+        $this->tellAcme('support_access.granted', ['company' => 'Acme', 'by' => 'Léa', 'until' => 'Friday']);
         self::assertSame(2, $this->deliverQueued());
 
         $bodies = $this->bodiesTo();
@@ -431,6 +434,16 @@ final class NotificationMailTest extends ApiTestCase
     private function tell(User $user, string $type, array $payload): void
     {
         $this->notifications()->publish(new Notification('user:'.$user->getId()->toRfc4122(), $type, $payload, $this->acme->getId()->toRfc4122()));
+    }
+
+    /**
+     * What happens to the company itself is told to the company, which tells whom it chose.
+     *
+     * @param array<string, scalar|null> $payload
+     */
+    private function tellAcme(string $type, array $payload): void
+    {
+        $this->notifications()->publish(new Notification('company:'.$this->acme->getId()->toRfc4122(), $type, $payload));
     }
 
     /** @param list<string>|null $permissions the role's, made with them; null joins the role already made under that name */

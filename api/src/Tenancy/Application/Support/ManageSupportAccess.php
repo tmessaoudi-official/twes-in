@@ -113,7 +113,7 @@ final readonly class ManageSupportAccess implements DeclaresAuditActions
             $this->endLive($company, $owner, $now);
             $this->grants->save($grant);
             $this->record($grant, self::GRANTED, $owner);
-            $this->tellOtherOwners($grant, self::GRANTED, $owner);
+            $this->tellTheCompany($grant, self::GRANTED, $owner);
 
             return $grant;
         });
@@ -126,7 +126,7 @@ final readonly class ManageSupportAccess implements DeclaresAuditActions
         $this->transactions->run(function () use ($company, $owner): void {
             $ended = $this->endLive($company, $owner, $this->clock->now());
             if (null !== $ended) {
-                $this->tellOtherOwners($ended, self::ENDED, $owner);
+                $this->tellTheCompany($ended, self::ENDED, $owner);
             }
         });
     }
@@ -188,21 +188,16 @@ final readonly class ManageSupportAccess implements DeclaresAuditActions
         $this->audit->record(new AuditEntry(self::ENTITY_TYPE, $grant->getId(), $action, $owner->getId(), ['fields' => $fields], $grant->getCompany()->getId()));
     }
 
-    private function tellOtherOwners(SupportGrant $grant, string $type, User $actor): void
+    /** Told to whom the company chose, its owners unless it widened that, but the one who opened or closed it. */
+    private function tellTheCompany(SupportGrant $grant, string $type, User $actor): void
     {
         $company = $grant->getCompany();
-        foreach ($this->memberships->ofCompany($company->getId()) as $membership) {
-            $owner = $membership->getUser();
-            if (Role::OWNER !== $membership->getRole()->getName() || $owner->getId()->equals($actor->getId())) {
-                continue;
-            }
-            $this->notifications->publish(new Notification(
-                'user:'.$owner->getId()->toRfc4122(),
-                $type,
-                ['company' => $company->getName(), 'by' => $actor->getDisplayName(), 'until' => $grant->getEndsAt()->setTimezone(new \DateTimeZone($company->getTimezone()))->format('Y-m-d H:i')],
-                $company->getId()->toRfc4122(),
-            ));
-        }
+        $this->notifications->publish(new Notification(
+            'company:'.$company->getId()->toRfc4122(),
+            $type,
+            ['company' => $company->getName(), 'by' => $actor->getDisplayName(), 'until' => $grant->getEndsAt()->setTimezone(new \DateTimeZone($company->getTimezone()))->format('Y-m-d H:i')],
+            actorId: $actor->getId()->toRfc4122(),
+        ));
     }
 
     public function auditActions(): array

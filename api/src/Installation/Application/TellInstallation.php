@@ -14,7 +14,6 @@ use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
 use App\Tenancy\Application\Company\DemoCompanies;
 use App\Tenancy\Domain\Repository\CompanyRepository;
-use App\Tenancy\Domain\Repository\MembershipRepository;
 
 /**
  * What a shop's installation script (scripts/onprem/twes) tells about the installation it runs: a release out goes to
@@ -66,7 +65,6 @@ final readonly class TellInstallation
     public function __construct(
         private UserRepository $users,
         private CompanyRepository $companies,
-        private MembershipRepository $memberships,
         private Notifications $notifications,
         private DemoCompanies $demo,
     ) {
@@ -81,7 +79,7 @@ final readonly class TellInstallation
     /**
      * @param list<string> $parameters each `name=value`
      *
-     * @return int how many people were told
+     * @return int how many companies and operators were told
      *
      * @throws InstallationLineRefused
      */
@@ -89,9 +87,9 @@ final readonly class TellInstallation
     {
         $payload = self::payload($kind, $parameters);
         if (self::UPDATE_AVAILABLE === $kind) {
-            return $this->tellOwners($kind, $payload);
+            return $this->tellCompanies($kind, $payload);
         }
-        $told = \in_array($kind, [self::ADDRESS_MOVED, self::SECURITY_UPDATED], true) ? $this->tellOwners($kind, $payload) : 0;
+        $told = \in_array($kind, [self::ADDRESS_MOVED, self::SECURITY_UPDATED], true) ? $this->tellCompanies($kind, $payload) : 0;
         foreach ($this->users->platformOperators() as $operator) {
             $this->notifications->publish(new Notification('user:'.$operator->getId()->toRfc4122(), $kind, $payload));
             ++$told;
@@ -101,7 +99,7 @@ final readonly class TellInstallation
     }
 
     /** @param array<string, string> $payload */
-    private function tellOwners(string $kind, array $payload): int
+    private function tellCompanies(string $kind, array $payload): int
     {
         $sandboxes = [];
         foreach ($this->demo->all() as $sandbox) {
@@ -113,18 +111,12 @@ final readonly class TellInstallation
                 $companies[] = $company->getId();
             }
         }
-        $told = 0;
-        foreach ($this->memberships->ownersOfCompanies($companies) as $membership) {
-            $this->notifications->publish(new Notification(
-                'user:'.$membership->getUser()->getId()->toRfc4122(),
-                $kind,
-                $payload,
-                $membership->getCompany()->getId()->toRfc4122(),
-            ));
-            ++$told;
+        // Each company tells whom it chose, its owners unless it widened that.
+        foreach ($companies as $company) {
+            $this->notifications->publish(new Notification('company:'.$company->toRfc4122(), $kind, $payload));
         }
 
-        return $told;
+        return \count($companies);
     }
 
     /**
