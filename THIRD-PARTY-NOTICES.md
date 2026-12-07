@@ -8,7 +8,7 @@ Base images and service containers (PostgreSQL, nginx, Gotenberg, Mailpit, Frank
 backup image installs (pgBackRest, MIT; restic, BSD-2-Clause; supercronic, MIT; curl, curl; see `docs/UPDATE.md`), are
 aggregated, not compiled into what we distribute, and are not listed here.
 
-## api (Composer) — 110 runtime, 54 dev
+## api (Composer) — 111 runtime, 54 dev
 
 | Package | Version | Licence | Role |
 |---|---|---|---|
@@ -60,7 +60,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | phpdocumentor/reflection-docblock | 6.0.3 | MIT | runtime |
 | phpdocumentor/type-resolver | 2.1.0 | MIT | runtime |
 | phpstan/extension-installer | 1.4.3 | MIT | dev |
-| phpstan/phpdoc-parser | 2.4.2 | MIT | runtime |
+| phpstan/phpdoc-parser | 2.6.1 | MIT | runtime |
 | phpstan/phpstan | 2.3.7 | MIT | dev |
 | phpstan/phpstan-doctrine | 2.1.2 | MIT | dev |
 | phpstan/phpstan-symfony | 2.1.1 | MIT | dev |
@@ -102,9 +102,10 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | sebastian/version | 7.1.0 | BSD-3-Clause | dev |
 | sentry/sentry | 4.36.0 | MIT | runtime |
 | sentry/sentry-symfony | 5.15.0 | MIT | runtime |
-| spomky-labs/cbor-php | 3.4.2 | MIT | runtime |
-| spomky-labs/otphp | 11.5.1 | MIT | runtime |
-| spomky-labs/pki-framework | 1.6.3 | MIT | runtime |
+| spomky-labs/aes-key-wrap | 7.0.1 | MIT | runtime |
+| spomky-labs/cbor-php | 3.5.0 | MIT | runtime |
+| spomky-labs/otphp | 11.6.0 | MIT | runtime |
+| spomky-labs/pki-framework | 1.6.4 | MIT | runtime |
 | staabm/side-effects-detector | 1.0.5 | MIT | dev |
 | symfony/asset | 8.2.0 | MIT | runtime |
 | symfony/browser-kit | 8.2.0 | MIT | dev |
@@ -172,8 +173,8 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | symfony/web-profiler-bundle | 8.2.0 | MIT | dev |
 | symfony/yaml | 8.2.0 | MIT | runtime |
 | twig/twig | 3.31.1 | BSD-3-Clause | runtime |
-| web-auth/cose-lib | 4.8.2 | MIT | runtime |
-| web-auth/webauthn-lib | 5.3.15 | MIT | runtime |
+| web-auth/cose-lib | 4.9.0 | MIT | runtime |
+| web-auth/webauthn-lib | 5.3.18 | MIT | runtime |
 | webmozart/assert | 2.5.1 | MIT | runtime |
 | willdurand/negotiation | 3.1.0 | MIT | runtime |
 
