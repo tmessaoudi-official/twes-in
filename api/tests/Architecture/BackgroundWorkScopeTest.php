@@ -21,8 +21,6 @@ use App\Identity\Infrastructure\Password\PasswordResetAskedHandler;
 use App\Identity\Infrastructure\Scheduler\FinalizeAccountDeletionsEveryNight;
 use App\Identity\Infrastructure\Scheduler\RemoveExpiredSessionsEveryHour;
 use App\Inbox\Infrastructure\Mail\NotificationToMailHandler;
-use App\Licensing\Infrastructure\Mail\PaymentDecidedToMailHandler;
-use App\Licensing\Infrastructure\Mail\PaymentDeclaredToMailHandler;
 use App\Licensing\Infrastructure\Scheduler\TellLapsingSubscriptionsEveryHour;
 use App\Module\Customers\Infrastructure\Scheduler\MarkKeptCustomerContactsEveryNight;
 use App\Module\DeliveryNotes\Infrastructure\Scheduler\StoreMissingDeliveryNotePdfsEveryQuarterHour;
@@ -72,8 +70,6 @@ final class BackgroundWorkScopeTest extends TestCase
         PurgeFailedSignInAddressesEveryNight::class => 'every company at once, on purpose: a failed sign-in is purged by its age alone, and it names no company',
         SecurityNoticeToMailHandler::class => 'the account by its id, no company: how a person signs in belongs to the account',
         AccountDeletionToMailHandler::class => 'the account by its id, no company: an account belongs to none',
-        PaymentDeclaredToMailHandler::class => 'the declaration by its id, which names its own company, and the operator by id',
-        PaymentDecidedToMailHandler::class => 'the declaration by its id, which names its own company, and that company\'s owner by id',
         CompanyDecisionToMailHandler::class => 'the company the operator decided on, and its owner, both by id',
         RunListener::class => 'the domain event it runs names its company itself (companyId), which its listener reads; the outbox hands over no request\'s scope',
         PurgeSubmissionsEveryHour::class => 'every company at once, on purpose: a write\'s key is forgotten by its age alone',

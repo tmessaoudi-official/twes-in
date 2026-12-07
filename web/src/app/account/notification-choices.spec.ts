@@ -28,7 +28,12 @@ class StaticLoader implements TranslateLoader {
           bell_of: 'Cloche : {{kind}}',
           email: 'E-mail',
           email_of: 'E-mail : {{kind}}',
-          mailed_apart: 'Son propre e-mail',
+          mailed_apart: {
+            own_mail: 'Son propre e-mail',
+            alert_address: 'Par l’installation, à son adresse d’alerte',
+            alert_address_why: 'On ne l’arrête pas d’ici.',
+            none: 'Pas d’e-mail',
+          },
           failed: 'Le choix n’a pas pu être enregistré.',
           unreachable: 'Les notifications n’ont pas pu être lues.',
         },
@@ -53,6 +58,7 @@ const told: NotificationChoice[] = [
     bell: true,
     email: true,
     mailed: true,
+    mailedApart: null,
   },
   {
     companyId: 'c1',
@@ -61,6 +67,7 @@ const told: NotificationChoice[] = [
     bell: false,
     email: true,
     mailed: true,
+    mailedApart: null,
   },
   {
     companyId: 'c2',
@@ -69,6 +76,7 @@ const told: NotificationChoice[] = [
     bell: true,
     email: false,
     mailed: true,
+    mailedApart: null,
   },
   {
     companyId: null,
@@ -77,6 +85,7 @@ const told: NotificationChoice[] = [
     bell: true,
     email: true,
     mailed: false,
+    mailedApart: 'own_mail',
   },
   {
     companyId: null,
@@ -85,6 +94,7 @@ const told: NotificationChoice[] = [
     bell: true,
     email: true,
     mailed: true,
+    mailedApart: null,
   },
 ];
 
@@ -192,6 +202,7 @@ describe('NotificationChoices', () => {
       bell: false,
       email: false,
       mailed: true,
+      mailedApart: null,
     });
     expect(bell.refresh).toHaveBeenCalled();
     expect(switchOf(root, 'notification-c2-stock.low-bell')?.getAttribute('aria-checked')).toBe(
@@ -221,6 +232,7 @@ describe('NotificationChoices', () => {
       bell: true,
       email: false,
       mailed: true,
+      mailedApart: null,
     });
     expect(switchOf(root, 'notification-c1-stock.low-email')?.getAttribute('aria-checked')).toBe(
       'false',
@@ -237,6 +249,31 @@ describe('NotificationChoices', () => {
     expect(switchOf(root, 'notification-account-invitation.received-bell')).not.toBeNull();
     expect(text(row)).toContain('Son propre e-mail');
   });
+
+  it.each([
+    ['alert_address', 'Par l’installation, à son adresse d’alerte On ne l’arrête pas d’ici.'],
+    ['none', 'Pas d’e-mail'],
+  ] as const)(
+    'says where a kind not mailed here goes instead (%s), with no e-mail switch',
+    async (apart, words) => {
+      api.list.mockResolvedValue([
+        {
+          companyId: null,
+          companyName: null,
+          type: 'installation.unhealthy',
+          bell: true,
+          email: true,
+          mailed: false,
+          mailedApart: apart,
+        },
+      ]);
+      const root = await render();
+      expect(switchOf(root, 'notification-account-installation.unhealthy-email')).toBeNull();
+      expect(text(byTestId(root, 'notification-account-installation.unhealthy-apart'))).toContain(
+        words,
+      );
+    },
+  );
 
   it('puts the switch back and says so when the choice was not kept', async () => {
     api.change.mockRejectedValue(new Error('offline'));

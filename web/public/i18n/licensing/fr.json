@@ -21,6 +21,7 @@
       "declare": "Déclarer un règlement",
       "declared": "Votre règlement a été déclaré. Vous serez prévenu dès qu’il sera confirmé.",
       "waiting": "Règlement de {{amount}} {{currency}} déclaré, en attente de confirmation.",
+      "decision_note": "Réponse de la plateforme :",
       "history": "Règlements déclarés",
       "none": "Aucun règlement déclaré pour l’instant.",
       "section": "Règlement",

@@ -41,8 +41,9 @@ use Symfony\Component\Uid\Uuid;
  * keep itself open by declaring again and again; a declaration held the lock off for the hold days either way, and a
  * rejection ends that at once.
  *
- * The mails are queued with the declaration or the decision, so a mail server out of reach delays them and fails
- * nothing; the notification centre is told once the change is stored, never of one that rolled back.
+ * Who is told is told through the notification centre, in the declaration's or the decision's own unit: its mails are
+ * queued there, so a mail server out of reach delays them and fails nothing, and nothing is told of a change that
+ * rolled back.
  */
 final readonly class ManagePayments implements DeclaresAuditActions
 {
@@ -60,7 +61,6 @@ final readonly class ManagePayments implements DeclaresAuditActions
         private MembershipRepository $memberships,
         private UserRepository $users,
         private Notifications $notifications,
-        private PaymentMails $mails,
         private AuditTrail $audit,
         private ClockInterface $clock,
         private Transactions $transactions,
@@ -86,9 +86,6 @@ final readonly class ManagePayments implements DeclaresAuditActions
             $declaration = new PaymentDeclaration($company, $payment, $userId, $this->clock->now());
             $this->declarations->save($declaration);
             $this->record($declaration, self::DECLARED, $userId);
-            foreach ($this->users->platformOperators() as $operator) {
-                $this->mails->declared($declaration->getId(), $operator->getId());
-            }
             $this->tellOperators($declaration);
 
             return $declaration;
@@ -110,9 +107,8 @@ final readonly class ManagePayments implements DeclaresAuditActions
             $confirmed ? $declaration->confirm($operatorId, $now, $note) : $declaration->reject($operatorId, $now, $note);
             $this->declarations->save($declaration);
             $this->record($declaration, $confirmed ? self::CONFIRMED : self::REJECTED, $operatorId);
-            $paidThrough = $confirmed ? $this->coverPaidPeriods($declaration, $periods, $now) : null;
-            foreach ($this->owners($declaration) as $owner) {
-                $this->mails->decided($declaration->getId(), $owner->getId(), $paidThrough);
+            if ($confirmed) {
+                $this->coverPaidPeriods($declaration, $periods, $now);
             }
             $this->tellOwners($declaration);
 
@@ -120,19 +116,16 @@ final readonly class ManagePayments implements DeclaresAuditActions
         });
     }
 
-    /** The end of the covered time once carried forward, or null when the company has no subscription to extend. */
-    private function coverPaidPeriods(PaymentDeclaration $declaration, int $periods, \DateTimeImmutable $now): ?\DateTimeImmutable
+    private function coverPaidPeriods(PaymentDeclaration $declaration, int $periods, \DateTimeImmutable $now): void
     {
         // A company whose subscription was stopped between the declaration and the decision has nothing to extend;
         // one revised since is carried forward as it is now.
         $subscription = $this->subscriptions->lockedOfCompany($declaration->getCompany()->getId());
         if (null === $subscription) {
-            return null;
+            return;
         }
         $subscription->coverPeriods($periods, $now);
         $this->subscriptions->save($subscription);
-
-        return $subscription->getTerms()->paidUntil;
     }
 
     /** @return list<User> */

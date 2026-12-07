@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Installation\Infrastructure\Inbox;
 
 use App\Inbox\Application\DeclaresNotificationKinds;
+use App\Inbox\Application\MailedApart;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKind;
 use App\Installation\Application\TellInstallation;
@@ -30,11 +31,13 @@ final readonly class InstallationNotificationKinds implements DeclaresNotificati
         $owners = [TellInstallation::UPDATE_AVAILABLE, TellInstallation::ADDRESS_MOVED, TellInstallation::SECURITY_UPDATED];
         $kinds = [];
         foreach ($owners as $type) {
-            $kinds[] = new NotificationKind($type, NotificationAudience::Company, role: Role::OWNER, mailed: TellInstallation::SECURITY_UPDATED === $type);
+            $mailed = TellInstallation::SECURITY_UPDATED === $type;
+            $kinds[] = new NotificationKind($type, NotificationAudience::Company, role: Role::OWNER, mailed: $mailed, apart: $mailed ? null : MailedApart::None);
         }
         foreach (TellInstallation::kinds() as $type) {
             if (!\in_array($type, $owners, true)) {
-                $kinds[] = new NotificationKind($type, NotificationAudience::Platform, mailed: false);
+                // The script mails its alerts to the installation's alert address; a wrong clock it only tells.
+                $kinds[] = new NotificationKind($type, NotificationAudience::Platform, mailed: false, apart: TellInstallation::CLOCK_OFF === $type ? MailedApart::None : MailedApart::AlertAddress);
             }
         }
 

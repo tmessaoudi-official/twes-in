@@ -16,7 +16,7 @@ use Symfony\Component\Translation\TranslatorBagInterface;
 
 /**
  * Every kind a context declares as mailed has its mail's words in every language the API writes: a subject (its short
- * name) and the sentence that tells it. The parity test keeps the two files' keys equal; this one keeps the declarations
+ * name) and the sentence that tells it, one per word of its variant. The parity test keeps the two files' keys equal; this one keeps the declarations
  * and the files together, so a new kind cannot reach a person's inbox as a raw key.
  */
 final class NotificationMailTextsTest extends KernelTestCase
@@ -39,7 +39,7 @@ final class NotificationMailTextsTest extends KernelTestCase
             $catalogue = $translator->getCatalogue($language);
             foreach ($mailed as $kind) {
                 $key = str_replace('.', '_', $kind->type);
-                foreach (["notification.kinds.$key", "notification.types.$key"] as $id) {
+                foreach (["notification.kinds.$key", ...$kind->sentenceKeys()] as $id) {
                     if (!$catalogue->defines($id, 'emails')) {
                         $missing[] = "$language $id";
                     }

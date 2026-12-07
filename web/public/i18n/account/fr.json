@@ -106,7 +106,12 @@
       "bell_of": "Cloche : {{kind}}",
       "email": "E-mail",
       "email_of": "E-mail : {{kind}}",
-      "mailed_apart": "Son propre e-mail",
+      "mailed_apart": {
+        "own_mail": "Son propre e-mail",
+        "alert_address": "Par l’installation, à son adresse d’alerte",
+        "alert_address_why": "Il part même quand l’application est arrêtée, pour qu’une sauvegarde en échec soit lue : on ne l’arrête pas d’ici.",
+        "none": "Pas d’e-mail"
+      },
       "failed": "Le choix n’a pas pu être enregistré.",
       "unreachable": "Les notifications n’ont pas pu être lues."
     },

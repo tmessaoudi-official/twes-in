@@ -9,13 +9,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Inbox\Application\NotificationMailQueue;
 use App\Licensing\Application\ManagePayments;
-use App\Licensing\Application\PaymentMails;
 use App\Licensing\Domain\Exception\InvalidPayment;
 use App\Licensing\Domain\Model\PaymentDeclaration;
 use App\Licensing\Domain\Model\Subscription;
 use App\Licensing\Domain\ValueObject\DeclaredPayment;
-use App\Licensing\Domain\ValueObject\PaymentMethod;
 use App\Licensing\Infrastructure\ApiPlatform\Resource\PaymentDeclarationResource;
 use App\Settings\Application\ChangeSettings;
 use App\Settings\Application\SettingContext;
@@ -23,13 +22,11 @@ use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Role;
 use App\Tests\Support\MailServerDown;
-use App\Tests\Support\ShippedLanguages;
 use App\Texts\Application\OverrideText;
 use App\Texts\Domain\ValueObject\TextAddress;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\Email as MimeEmail;
 use Symfony\Component\Uid\Uuid;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Cash payments (docs/SPEC.md § 7, 2026-09-17): the company declares what it paid, which keeps it open for the hold
@@ -66,12 +63,15 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         self::assertSame('declared', $this->json()['status']);
 
-        // The operator was told, at the address they signed up with, by the worker the declaration queued the mail for.
+        // The operator was told, at the address they signed up with, by the worker the declaration queued the mail for:
+        // the notification's own mail, its kind as the subject, the bell's sentence and the link that stops it.
         $this->deliverQueued();
         $message = self::getMailerMessage();
         self::assertInstanceOf(MimeEmail::class, $message);
         self::assertSame('op@twes.local', $message->getTo()[0]->getAddress());
-        self::assertStringContainsString('Acme', (string) $message->getSubject());
+        self::assertSame('Règlement déclaré par une société', $message->getSubject());
+        self::assertStringContainsString('Acme a déclaré un règlement de 600,000 TND.', (string) $message->getHtmlBody());
+        self::assertNotNull($message->getHeaders()->get('List-Unsubscribe'), 'its mail is switched off as every notification\'s is');
 
         // Held: the company works again while the operator has not answered.
         $this->getJson($this->subscriptionOf($company));
@@ -158,7 +158,7 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         // The bound the screen says a count past before the operator proves who is there.
         self::assertSame(60, $waiting[0]['periodsMax']);
 
-        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/confirm', ['periods' => 2, 'note' => 'reçu en espèces']);
+        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/confirm', ['periods' => 2, 'decisionNote' => 'reçu en espèces']);
         self::assertResponseIsSuccessful();
         self::assertSame('confirmed', $this->json()['status']);
 
@@ -233,7 +233,7 @@ final class SubscriptionPaymentsTest extends ApiTestCase
 
         $this->signInOperator();
         $mark = self::mailMark();
-        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/reject', ['note' => 'rien reçu']);
+        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/reject', ['decisionNote' => 'rien reçu']);
         self::assertResponseIsSuccessful();
         self::assertSame('rejected', $this->json()['status']);
 
@@ -241,17 +241,33 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         $message = self::mailsSince($mark)[0] ?? null;
         self::assertInstanceOf(MimeEmail::class, $message);
         self::assertSame('owner@twes.local', $message->getTo()[0]->getAddress());
+        $stop = $message->getHeaders()->get('List-Unsubscribe')?->getBodyAsString() ?? '';
+        self::assertSame(1, preg_match('#/notifications/stop/([^>]+)>$#', $stop, $token), 'the mail carries the link that stops it');
+        $stopToken = $token[1] ?? self::fail('the stop link names no token');
 
         $this->login('owner@twes.local', 'password-1234');
         $this->getJson($this->subscriptionOf($company));
         self::assertSame('unpaid', $this->json()['stage']);
         self::assertSame('read_only', $this->json()['access']);
+        self::assertSame('rien reçu', $this->jsonPayments()[0]['decisionNote'] ?? null, 'the owner reads what the operator answered beside the payment');
         $this->sendJson('PUT', $this->profileOf($company), ['version' => $this->storedVersion('company', $company->getId()->toRfc4122()), 'legalName' => 'Acme SARL']);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
 
         // Rejected, so the way is open to declare again.
         $this->postJson($this->paymentsOf($company), $this->payment());
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $again = $this->stringAt($this->json(), 'id');
+
+        // The owner turned this kind's mail off by its link: the next answer rings the bell and mails nothing.
+        $this->postJson('/api/notification-preferences/stop', ['token' => rawurldecode($stopToken)]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->signInOperator();
+        $mark = self::mailMark();
+        $this->postJson('/api/platform/payment-declarations/'.$again.'/reject', ['decisionNote' => 'toujours rien']);
+        self::assertResponseIsSuccessful();
+        $this->deliverQueued();
+        self::assertNotContains('owner@twes.local', $this->addressesSince($mark), 'a mail its reader stopped is not sent');
+        self::assertSame(2, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM inbox_item WHERE type = ?', ['subscription.payment_decided']), 'the bell still says it');
     }
 
     public function testAPaymentIsDecidedOnceAndOnlyByAnOperator(): void
@@ -314,7 +330,7 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         $server->down = true;
         $refusedBefore = $server->refused;
         $this->signInOperator();
-        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/reject', ['note' => 'rien reçu']);
+        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/reject', ['decisionNote' => 'rien reçu']);
 
         self::assertResponseIsSuccessful('the decision is made and said so, whatever the mail server does');
         self::assertSame($refusedBefore, $server->refused, 'the decision sends no mail itself');
@@ -327,7 +343,7 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         $this->createUser('owner@twes.local', 'password-1234', $company);
         $this->subscribe($company, ['paidThrough' => $this->day(-30), 'graceDays' => 0, 'unpaidMode' => 'read_only']);
         $this->login('owner@twes.local', 'password-1234');
-        $this->replacePort(PaymentMails::class, self::unwritableQueue());
+        $this->replacePort(NotificationMailQueue::class, self::unwritableQueue());
 
         $this->postJson($this->paymentsOf($company), $this->payment());
 
@@ -339,9 +355,9 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $declarationId = $this->stringAt($this->json(), 'id');
         $this->signInOperator();
-        $this->replacePort(PaymentMails::class, self::unwritableQueue());
+        $this->replacePort(NotificationMailQueue::class, self::unwritableQueue());
 
-        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/reject', ['note' => 'rien reçu']);
+        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/reject', ['decisionNote' => 'rien reçu']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
         self::assertSame('declared', $this->em()->getConnection()->fetchOne('SELECT status FROM payment_declaration WHERE id = ?', [$declarationId]), 'nor the decision');
@@ -368,47 +384,20 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         $this->signInOperator();
         $this->inboxDown();
 
-        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/reject', ['note' => 'rien reçu']);
+        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/reject', ['decisionNote' => 'rien reçu']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
         self::assertSame('declared', $this->em()->getConnection()->fetchOne('SELECT status FROM payment_declaration WHERE id = ?', [$declarationId]), 'nor the decision');
     }
 
-    private static function unwritableQueue(): PaymentMails
+    private static function unwritableQueue(): NotificationMailQueue
     {
-        return new class implements PaymentMails {
-            public function declared(Uuid $declarationId, Uuid $operatorId): void
-            {
-                throw new \RuntimeException('The queue cannot be written.');
-            }
-
-            public function decided(Uuid $declarationId, Uuid $ownerId, ?\DateTimeImmutable $paidThrough): void
+        return new class implements NotificationMailQueue {
+            public function queue(Uuid $userId, ?Uuid $companyId, string $type, array $payload): void
             {
                 throw new \RuntimeException('The queue cannot be written.');
             }
         };
-    }
-
-    public function testADeclarationDecidedBeforeItsMailLeftIsNotMailedToTheOperator(): void
-    {
-        $company = $this->createCompany('Acme');
-        $owner = $this->createUser('owner@twes.local', 'password-1234', $company);
-        $this->subscribe($company, ['paidThrough' => $this->day(-30), 'graceDays' => 0, 'unpaidMode' => 'read_only']);
-        $operator = $this->createUser('other-op@twes.local', 'password-1234', operator: true);
-        // Both through the use case in one kernel: the test's in-memory queue is emptied between requests, where the
-        // worker's database keeps it, and here the declaration's mail must still wait when the decision is made.
-        $payments = static::getContainer()->get(ManagePayments::class);
-        $company = $this->em()->find(Company::class, $company->getId());
-        self::assertNotNull($company, 're-read after the requests, as the kernel was rebooted');
-        $declaration = $payments->declare($company, new DeclaredPayment('600.000', 'TND', PaymentMethod::Cash, self::dayAsDate($company, '-1 day')), $owner->getId());
-        $payments->decide($declaration->getId(), false, $operator->getId(), 'rien reçu');
-        $mark = self::mailMark();
-
-        $this->deliverQueued();
-
-        $to = $this->addressesSince($mark);
-        self::assertSame([], array_values(array_intersect($to, ['op@twes.local', 'other-op@twes.local'])), 'a payment already decided is no longer said to wait');
-        self::assertContains('owner@twes.local', $to, 'the decision is still said to the owner');
     }
 
     /** @return list<string> who the worker mailed once the server answered again, having failed while it did not */
@@ -454,19 +443,17 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         $this->deliverQueued();
         $declared = self::getMailerMessage();
         self::assertInstanceOf(MimeEmail::class, $declared);
-        self::assertSame("Acme a déclaré un règlement de 1\u{a0}234,50 EUR", $declared->getSubject());
-        self::assertStringContainsString("Acme a déclaré 1\u{a0}234,50 EUR réglés le", (string) $declared->getHtmlBody());
+        self::assertStringContainsString("Acme a déclaré un règlement de 1\u{a0}234,50 EUR.", (string) $declared->getHtmlBody());
         $this->signInOperator();
         $mark = self::mailMark();
-        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/reject', ['note' => 'rien reçu']);
+        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/reject', ['decisionNote' => 'rien reçu']);
         self::assertResponseIsSuccessful();
         $this->deliverQueued();
         $rejected = self::mailsSince($mark)[0] ?? null;
         self::assertInstanceOf(MimeEmail::class, $rejected);
-        self::assertStringContainsString('Payment of 1,234.50 EUR not confirmed', (string) $rejected->getHtmlBody());
         // The subject names the company, among several an owner may have, and a refusal says what to do next.
-        self::assertSame('Your payment for Acme could not be confirmed', $rejected->getSubject());
-        self::assertStringContainsString('You may declare another payment.', (string) $rejected->getHtmlBody());
+        self::assertSame('Answer to your payment · Acme', $rejected->getSubject());
+        self::assertStringContainsString('Your payment of 1,234.50 EUR for Acme could not be confirmed. You may declare another.', (string) $rejected->getHtmlBody());
         $decided = json_decode(\is_string($raw = $this->em()->getConnection()->fetchOne('SELECT payload FROM inbox_item WHERE type = ?', ['subscription.payment_decided'])) ? $raw : '', true);
         self::assertIsArray($decided);
         self::assertSame('refused', $decided['decision'] ?? null, 'the bell says which answer it was');
@@ -498,14 +485,14 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         $confirmed = self::mailsSince($mark)[0] ?? null;
         self::assertInstanceOf(MimeEmail::class, $confirmed);
         self::assertSame('owner@twes.local', $confirmed->getTo()[0]->getAddress());
-        self::assertStringContainsString('Payment of 1,234.50 EUR confirmed', (string) $confirmed->getHtmlBody());
-        self::assertSame('Your payment for Acme has been confirmed', $confirmed->getSubject());
+        self::assertStringContainsString('Your payment of 1,234.50 EUR for Acme is confirmed.', (string) $confirmed->getHtmlBody());
+        self::assertSame('Answer to your payment · Acme', $confirmed->getSubject());
         $decided = json_decode(\is_string($raw = $this->em()->getConnection()->fetchOne('SELECT payload FROM inbox_item WHERE type = ?', ['subscription.payment_decided'])) ? $raw : '', true);
         self::assertIsArray($decided);
         self::assertSame('confirmed', $decided['decision'] ?? null);
     }
 
-    public function testEachPaymentMailWritesItsDayAndAmountAsItsOwnReaderChose(): void
+    public function testEachPaymentMailWritesItsAmountAsItsOwnReaderChose(): void
     {
         $company = $this->createCompany('Acme');
         $this->createUser('owner@twes.local', 'password-1234', $company);
@@ -513,27 +500,19 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         // The operator exists before the declaration, which is mailed to every operator; they sign in only to confirm.
         $this->createUser('op@twes.local', 'password-1234', operator: true);
         $this->operatorCreated = true;
-        $this->choose('op@twes.local', $company, 'presentation.date-format', 'mdy');
         $this->choose('op@twes.local', $company, 'presentation.number-format', 'comma-dot');
-        $this->choose('owner@twes.local', $company, 'presentation.date-format', 'dmy-dots');
+        $this->choose('owner@twes.local', $company, 'presentation.number-format', 'dot-comma');
         $this->subscribe($company, ['paidThrough' => $this->day(-30), 'graceDays' => 0, 'price' => '1234.50', 'currency' => 'EUR']);
         $this->login('owner@twes.local', 'password-1234');
-        $paidOn = $this->day(-1);
-        $this->postJson($this->paymentsOf($company), $this->payment(['amount' => '1234.50', 'currency' => 'EUR', 'method' => 'transfer', 'paidOn' => $paidOn]));
+        $this->postJson($this->paymentsOf($company), $this->payment(['amount' => '1234.50', 'currency' => 'EUR']));
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $declarationId = $this->stringAt($this->json(), 'id');
-        $declared = $this->mailTo('op@twes.local');
-        self::assertStringContainsString('Acme a déclaré 1,234.50 EUR réglés le '.new \DateTimeImmutable($paidOn)->format('m/d/Y').'.', $declared);
-        self::assertStringContainsString("Moyen\u{a0}: virement.", $declared);
+        self::assertStringContainsString('Acme a déclaré un règlement de 1,234.50 EUR.', $this->mailTo('op@twes.local'));
 
         $this->signInOperator();
         $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/confirm', []);
         self::assertResponseIsSuccessful();
-        $paidUntil = $this->em()->getConnection()->fetchOne('SELECT paid_until FROM subscription WHERE company_id = ?', [$company->getId()->toRfc4122()]);
-        self::assertIsString($paidUntil);
-        $through = new \DateTimeImmutable($paidUntil);
-        $day = $through->setTimezone(new \DateTimeZone($company->getTimezone()))->format('d.m.Y');
-        self::assertStringContainsString("Acme is paid through $day.", $this->mailTo('owner@twes.local'));
+        self::assertStringContainsString('Your payment of 1.234,50 EUR for Acme is confirmed.', $this->mailTo('owner@twes.local'));
     }
 
     /**
@@ -547,8 +526,8 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         $this->createUser('op@twes.local', 'password-1234', operator: true);
         $this->operatorCreated = true;
         $texts = static::getContainer()->get(OverrideText::class);
-        $texts->override($company, new TextAddress('fr', 'emails', 'payment_decided.confirmed_heading'), 'Merci, %amount% %currency% bien reçus', 0, null);
-        $texts->override($company, new TextAddress('fr', 'emails', 'payment_declared.heading'), '%company% dit avoir payé', 0, null);
+        $texts->override($company, new TextAddress('fr', 'emails', 'notification.types.subscription_payment_decided_confirmed'), 'Merci, %amount% %currency% bien reçus pour %company%', 0, null);
+        $texts->override($company, new TextAddress('fr', 'emails', 'notification.types.subscription_payment_declared'), '%company% dit avoir payé %amount% %currency%', 0, null);
         $this->subscribe($company, ['paidThrough' => $this->day(-30), 'graceDays' => 0]);
         $this->login('owner@twes.local', 'password-1234');
         $this->postJson($this->paymentsOf($company), $this->payment(['paidOn' => $this->day(-1)]));
@@ -560,17 +539,6 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/confirm', []);
         self::assertResponseIsSuccessful();
         self::assertMatchesRegularExpression('/Merci, \S.* bien reçus/u', $this->mailTo('owner@twes.local'));
-    }
-
-    public function testEveryPaymentMethodIsNamedInEveryMailLanguage(): void
-    {
-        $translator = static::getContainer()->get(TranslatorInterface::class);
-        foreach (PaymentMethod::cases() as $method) {
-            foreach (ShippedLanguages::catalogue()->interface() as $language) {
-                $key = 'payment_declared.methods.'.$method->value;
-                self::assertNotSame($key, $translator->trans($key, [], 'emails', $language), "$method->value in $language");
-            }
-        }
     }
 
     public function testACompanyWithoutASubscriptionHasNothingToDeclare(): void

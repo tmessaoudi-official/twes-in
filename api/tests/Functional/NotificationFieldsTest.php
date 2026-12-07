@@ -38,11 +38,13 @@ final class NotificationFieldsTest extends KernelTestCase
             $declared = [...$kind->amounts, ...$kind->days, ...$kind->moments, ...$kind->quantities];
             self::assertSame([], array_values(array_intersect($declared, self::PLAIN)), "$kind->type declares as a figure what is plain words");
             foreach (ShippedLanguages::catalogue()->interface() as $language) {
-                $sentence = $translator->getCatalogue($language)->get('notification.types.'.str_replace('.', '_', $kind->type), 'emails');
-                preg_match_all('/%(\w+)%/', $sentence, $names);
-                foreach ($names[1] as $name) {
-                    self::assertContains($name, [...$declared, ...self::PLAIN], "$kind->type ($language) writes %$name%, neither declared on its kind nor plain words");
-                    ++$checked;
+                foreach ($kind->sentenceKeys() as $key) {
+                    $sentence = $translator->getCatalogue($language)->get($key, 'emails');
+                    preg_match_all('/%(\w+)%/', $sentence, $names);
+                    foreach ($names[1] as $name) {
+                        self::assertContains($name, [...$declared, ...self::PLAIN], "$key ($language) writes %$name%, neither declared on its kind nor plain words");
+                        ++$checked;
+                    }
                 }
             }
         }
@@ -61,13 +63,15 @@ final class NotificationFieldsTest extends KernelTestCase
         $withForms = 0;
         foreach ($kinds->all() as $kind) {
             foreach (ShippedLanguages::catalogue()->interface() as $language) {
-                $sentence = $translator->getCatalogue($language)->get('notification.types.'.str_replace('.', '_', $kind->type), 'emails');
-                if (str_contains($sentence, '|')) {
-                    ++$withForms;
-                    self::assertNotNull($kind->count, "$kind->type ($language) gives forms but its kind names no count");
-                }
-                if (null !== $kind->count) {
-                    self::assertStringContainsString('%'.$kind->count.'%', $sentence, "$kind->type ($language) is counted on what it never writes");
+                foreach ($kind->sentenceKeys() as $key) {
+                    $sentence = $translator->getCatalogue($language)->get($key, 'emails');
+                    if (str_contains($sentence, '|')) {
+                        ++$withForms;
+                        self::assertNotNull($kind->count, "$key ($language) gives forms but its kind names no count");
+                    }
+                    if (null !== $kind->count) {
+                        self::assertStringContainsString('%'.$kind->count.'%', $sentence, "$key ($language) is counted on what it never writes");
+                    }
                 }
             }
         }

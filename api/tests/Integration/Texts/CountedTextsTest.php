@@ -47,7 +47,7 @@ final class CountedTextsTest extends KernelTestCase
         }
         foreach (static::getContainer()->get(NotificationKinds::class)->all() as $kind) {
             if ($kind->mailed && null !== $kind->count) {
-                $handed[] = 'notification.types.'.str_replace('.', '_', $kind->type);
+                array_push($handed, ...$kind->sentenceKeys());
             }
         }
         $handed = array_values(array_unique($handed));

@@ -14,6 +14,7 @@ use App\Identity\Domain\ValueObject\Email;
 use App\Inbox\Application\DeclaresNotificationKinds;
 use App\Inbox\Application\DeletedAccounts;
 use App\Inbox\Application\InboxNotifications;
+use App\Inbox\Application\MailedApart;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKind;
 use App\Inbox\Application\NotificationKinds;
@@ -216,7 +217,7 @@ final class InboxNotificationsTest extends TestCase
             public function notificationKinds(): array
             {
                 return [
-                    new NotificationKind('membership.added', NotificationAudience::Personal, mailed: false),
+                    new NotificationKind('membership.added', NotificationAudience::Personal, mailed: false, apart: MailedApart::OwnMail),
                     new NotificationKind('invitation.accepted', NotificationAudience::Company),
                     new NotificationKind('stock.low', NotificationAudience::Company),
                 ];

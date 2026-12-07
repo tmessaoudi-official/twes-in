@@ -16,7 +16,18 @@ import { notificationKindKey } from '../notifications/notifications-types';
 import { Feedback } from '../shared/feedback/feedback';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { SESSION_KINDS } from '../shared/session/session-kinds';
-import { type NotificationChoice, NotificationChoicesApi } from './notification-choices-api';
+import {
+  type MailedApart,
+  type NotificationChoice,
+  NotificationChoicesApi,
+} from './notification-choices-api';
+
+/** What stands where the e-mail switch would be, for a kind the notification centre does not mail. */
+const APART_KEYS: Readonly<Record<MailedApart, string>> = {
+  own_mail: 'account.notifications.mailed_apart.own_mail',
+  alert_address: 'account.notifications.mailed_apart.alert_address',
+  none: 'account.notifications.mailed_apart.none',
+};
 
 /** The kinds told in one company, or about the account when `companyId` is null. */
 interface ChoiceGroup {
@@ -71,6 +82,11 @@ export class NotificationChoices implements OnInit {
     // switched sees the kinds follow at once.
     this.live.reloadOn(SESSION_KINDS, () => this.load(), this.destroyRef);
     void this.load();
+  }
+
+  protected apartKey(choice: NotificationChoice): string {
+    // The API names how every kind it does not mail reaches its reader; one naming nothing is said as no mail.
+    return APART_KEYS[choice.mailedApart ?? 'none'];
   }
 
   protected testId(choice: NotificationChoice): string {

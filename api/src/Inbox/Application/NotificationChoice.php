@@ -18,8 +18,10 @@ final readonly class NotificationChoice
         public string $type,
         public bool $bell,
         public bool $email,
-        /** false for a kind mailed on its own by its context, whose e-mail switch then changes nothing */
+        /** false for a kind the notification centre does not mail, whose e-mail switch then changes nothing */
         public bool $mailed,
+        /** for such a kind, how it reaches its reader instead */
+        public ?MailedApart $mailedApart = null,
     ) {
     }
 }

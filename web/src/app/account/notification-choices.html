@@ -59,9 +59,16 @@
                     (change)="choose(choice, 'email', $event)"
                   />
                 } @else {
-                  <span class="text-on-surface-variant">{{
-                    'account.notifications.mailed_apart' | translate
-                  }}</span>
+                  <span
+                    class="text-on-surface-variant"
+                    [attr.data-testid]="testId(choice) + '-apart'"
+                    >{{ apartKey(choice) | translate }}
+                    @if (choice.mailedApart === 'alert_address') {
+                      <span class="block text-xs">{{
+                        'account.notifications.mailed_apart.alert_address_why' | translate
+                      }}</span>
+                    }
+                  </span>
                 }
               </td>
             </tr>

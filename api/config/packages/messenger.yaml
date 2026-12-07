@@ -63,8 +63,6 @@ framework:
             App\Identity\Infrastructure\Password\PasswordResetAsked: async
             App\Identity\Infrastructure\Mail\SecurityNoticeToMail: async
             App\Identity\Infrastructure\Mail\AccountDeletionToMail: async
-            App\Licensing\Infrastructure\Mail\PaymentDeclaredToMail: async
-            App\Licensing\Infrastructure\Mail\PaymentDecidedToMail: async
             App\Tenancy\Infrastructure\Signup\SignupAsked: async
             App\Tenancy\Infrastructure\Invitation\InvitationToMail: async
             App\Tenancy\Infrastructure\Mail\CompanyDecisionToMail: async

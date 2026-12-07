@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tenancy\Infrastructure\Inbox;
 
 use App\Inbox\Application\DeclaresNotificationKinds;
+use App\Inbox\Application\MailedApart;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKind;
 use App\Tenancy\Application\Invitation\AcceptInvitation;
@@ -32,7 +33,7 @@ final readonly class MembershipNotificationKinds implements DeclaresNotification
     {
         return [
             new NotificationKind(AcceptInvitation::ACCEPTED, NotificationAudience::Company),
-            new NotificationKind(InviteToCompany::RECEIVED, NotificationAudience::Personal, mailed: false),
+            new NotificationKind(InviteToCompany::RECEIVED, NotificationAudience::Personal, mailed: false, apart: MailedApart::OwnMail),
             new NotificationKind(ChangeMemberRole::ROLE_CHANGED, NotificationAudience::Company),
             new NotificationKind(RemoveMember::REMOVED, NotificationAudience::Personal),
             new NotificationKind(TellRunOutInvitations::EXPIRED, NotificationAudience::Company, permission: MemberPermission::WRITE),

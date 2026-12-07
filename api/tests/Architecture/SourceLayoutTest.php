@@ -88,8 +88,6 @@ final class SourceLayoutTest extends TestCase
         'App\Identity\Infrastructure\Scheduler\RemoveExpiredSessionsEveryHour',
         'App\Identity\Infrastructure\Security\SecurityUser',
         'App\Inbox\Infrastructure\Mail\NotificationToMail',
-        'App\Licensing\Infrastructure\Mail\PaymentDecidedToMail',
-        'App\Licensing\Infrastructure\Mail\PaymentDeclaredToMail',
         'App\Licensing\Infrastructure\Scheduler\TellLapsingSubscriptionsEveryHour',
         'App\Module\Customers\Infrastructure\Scheduler\MarkKeptCustomerContactsEveryNight',
         'App\Module\DeliveryNotes\Infrastructure\Scheduler\StoreMissingDeliveryNotePdfsEveryQuarterHour',

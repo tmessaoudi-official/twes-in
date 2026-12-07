@@ -30,6 +30,7 @@ describe('NotificationChoicesApi', () => {
           bell: false,
           email: true,
           mailed: true,
+          mailedApart: null,
         },
         {
           companyId: null,
@@ -38,6 +39,7 @@ describe('NotificationChoicesApi', () => {
           bell: true,
           email: true,
           mailed: false,
+          mailedApart: 'own_mail',
         },
       ],
     });
@@ -50,6 +52,7 @@ describe('NotificationChoicesApi', () => {
         bell: false,
         email: true,
         mailed: true,
+        mailedApart: null,
       },
       {
         companyId: null,
@@ -58,6 +61,7 @@ describe('NotificationChoicesApi', () => {
         bell: true,
         email: true,
         mailed: false,
+        mailedApart: 'own_mail',
       },
     ]);
   });
@@ -70,6 +74,7 @@ describe('NotificationChoicesApi', () => {
       bell: false,
       email: true,
       mailed: true,
+      mailedApart: null,
     });
     const request = http.expectOne({ method: 'PUT', url: '/api/me/notification-preferences' });
     expect(request.request.body).toEqual({

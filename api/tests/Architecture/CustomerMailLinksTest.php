@@ -28,7 +28,6 @@ final class CustomerMailLinksTest extends TestCase
         'Identity/Infrastructure/Mail/SymfonyPasswordResetMailer.php' => false,
         'Identity/Infrastructure/Mail/SymfonySecurityNoticeMailer.php' => false,
         'Inbox/Infrastructure/Mail/SymfonyNotificationMailer.php' => false,
-        'Licensing/Infrastructure/Mail/SymfonySubscriptionMailer.php' => false,
         'Tenancy/Infrastructure/Mail/SymfonyCompanyApprovalMailer.php' => false,
         'Tenancy/Infrastructure/Mail/SymfonyInvitationMailer.php' => false,
         'Tenancy/Infrastructure/Mail/SymfonySignupMailer.php' => false,

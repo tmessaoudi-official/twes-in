@@ -22,7 +22,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * A notification as a mail, in its reader's language: the kind's short name (and its company) as the subject, the
- * sentence the bell says as the body, its amounts, quantities (with their unit), days and moments written as the reader writes them (as a
+ * sentence the bell says as the body (the one its variant's word picks, as the bell picks it), its amounts, quantities (with their unit), days and moments written as the reader writes them (as a
  * printed document does, from the decimal string and never through a float). Its stop link, also given as List-Unsubscribe, opens the page whose button turns
  * that kind's mail off; it decides nothing by itself, since mail clients and scanners open links on their own.
  */
@@ -67,7 +67,7 @@ final readonly class SymfonyNotificationMailer implements NotificationMailer
             ->locale($mail->locale)
             ->context([
                 'kind' => $kind,
-                'sentence' => $this->translator->trans("notification.types.$key", $this->parameters($mail), 'emails', $mail->locale),
+                'sentence' => $this->translator->trans($this->kinds->get($mail->type)?->sentenceKey($mail->payload) ?? "notification.types.$key", $this->parameters($mail), 'emails', $mail->locale),
                 'companyName' => $mail->companyName,
                 'openUrl' => $this->openUrl,
                 'stopUrl' => $stopUrl,

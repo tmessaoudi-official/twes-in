@@ -58,28 +58,6 @@ company_decision:
         phone: 'Téléphone :'
         whatsapp: 'WhatsApp :'
         email: 'E-mail :'
-payment_declared:
-    subject: '%company% a déclaré un règlement de %amount% %currency%'
-    heading: '%company% déclare avoir payé'
-    intro: "%company% a déclaré %amount% %currency% réglés le %date%."
-    method: 'Moyen : %method%.'
-    methods:
-        cash: 'espèces'
-        transfer: 'virement'
-        cheque: 'chèque'
-        other: 'autre'
-    reference: 'Référence : %reference%.'
-    call_to_action: 'Ouvrir la page plateforme'
-    sign_in_first: "La décision se prend connecté : ce lien ouvre la page, il ne confirme rien par lui-même."
-payment_decided:
-    confirmed_subject: 'Votre règlement pour %company% a été confirmé'
-    rejected_subject: "Votre règlement pour %company% n’a pas pu être confirmé"
-    confirmed_heading: 'Règlement de %amount% %currency% confirmé'
-    rejected_heading: 'Règlement de %amount% %currency% non confirmé'
-    rejected_intro: "Nous n’avons pas pu confirmer le règlement déclaré pour %company%. Vous pouvez déclarer un autre règlement."
-    paid_through: '%company% est réglée jusqu’au %date%.'
-    note: 'Note : %note%'
-    call_to_action: 'Ouvrir %product%'
 notification:
     kinds:
         invitation_accepted: 'Nouveau membre'
@@ -112,6 +90,8 @@ notification:
         subscription_set: 'Abonnement modifié'
         subscription_stopped: 'Abonnement arrêté'
         subscription_lapsing: 'Abonnement bientôt à échéance'
+        subscription_payment_declared: 'Règlement déclaré par une société'
+        subscription_payment_decided: 'Réponse à votre règlement'
         company_closed_down: 'Entreprise fermée'
         company_reopened: 'Entreprise rouverte'
         company_removal_near: 'Suppression prochaine d’une entreprise fermée'
@@ -148,6 +128,10 @@ notification:
         subscription_set: 'La plateforme a modifié l’abonnement de %company% : ce que vous payez, ou jusqu’à quand, est dans « Abonnement ».'
         subscription_stopped: 'La plateforme a arrêté l’abonnement de %company% : plus aucun paiement n’est attendu, et l’accès reste entier.'
         subscription_lapsing: 'L’abonnement de %company% est couvert jusqu’au %covered_until%. Sans règlement d’ici le %grace_until%, l’accès sera restreint : déclarez votre règlement dans « Abonnement ».'
+        subscription_payment_declared: '%company% a déclaré un règlement de %amount% %currency%.'
+        subscription_payment_decided: 'Votre règlement de %amount% %currency% a reçu une réponse.'
+        subscription_payment_decided_confirmed: 'Votre règlement de %amount% %currency% pour %company% est confirmé.'
+        subscription_payment_decided_refused: 'Votre règlement de %amount% %currency% pour %company% n’a pas pu être confirmé. Vous pouvez en déclarer un autre.'
         company_closed_down: '%by% a fermé %company% : plus rien ne s’y crée ni ne s’y modifie. Un propriétaire peut la rouvrir jusqu’au %reopen_until% ; ses documents sont conservés jusqu’au %retain_until%.'
         company_reopened: '%by% a rouvert %company% : on peut de nouveau y travailler.'
         company_removal_near: '%company%, fermée, sera supprimée définitivement avec toutes ses données après le %retain_until%. Téléchargez d’ici là ce que vous devez garder.'

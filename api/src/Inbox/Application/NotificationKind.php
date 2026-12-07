@@ -16,21 +16,24 @@ namespace App\Inbox\Application;
 final readonly class NotificationKind
 {
     /**
-     * @param string       $type       the dotted code the notification carries
-     * @param string|null  $module     the module it belongs to; switched off, nothing of it is told
-     * @param string|null  $permission the permission its publisher tells, null when every member is told
-     * @param string|null  $role       the one role its publisher tells, such as the owner, null when any role may be
-     * @param bool         $mailed     false for a kind its context already mails on its own, such as an invitation, whose
-     *                                 mail is the only way to accept it
-     * @param list<string> $amounts    the payload's amounts, which its mail writes as its reader writes amounts, at the
-     *                                 payload's `scale` (the bell reads the same names from its own list)
-     * @param list<string> $days       the payload's days (`Y-m-d`), written in the reader's order of day, month and year
-     * @param list<string> $moments    the payload's moments (`Y-m-d H:i`, in the company's time zone), the same with the time
-     * @param list<string> $quantities the payload's quantities, decimal strings written with no trailing zero
-     * @param string|null  $unit       the payload's field holding the unit the quantities are counted in, written after
-     *                                 each (« -3 kg » is not « -3 » pieces); required of a kind that says a quantity
-     * @param string|null  $count      the payload's field whose number chooses the form of the noun its mail counts with it
-     *                                 (« 1 jour », « 2 jours »), handed to the sentence as %count%
+     * @param string                   $type       the dotted code the notification carries
+     * @param string|null              $module     the module it belongs to; switched off, nothing of it is told
+     * @param string|null              $permission the permission its publisher tells, null when every member is told
+     * @param string|null              $role       the one role its publisher tells, such as the owner, null when any role may be
+     * @param bool                     $mailed     false for a kind the notification centre does not mail, which then names how it
+     *                                             reaches its reader instead in $apart
+     * @param list<string>             $amounts    the payload's amounts, which its mail writes as its reader writes amounts, at the
+     *                                             payload's `scale` (the bell reads the same names from its own list)
+     * @param list<string>             $days       the payload's days (`Y-m-d`), written in the reader's order of day, month and year
+     * @param list<string>             $moments    the payload's moments (`Y-m-d H:i`, in the company's time zone), the same with the time
+     * @param list<string>             $quantities the payload's quantities, decimal strings written with no trailing zero
+     * @param string|null              $unit       the payload's field holding the unit the quantities are counted in, written after
+     *                                             each (« -3 kg » is not « -3 » pieces); required of a kind that says a quantity
+     * @param string|null              $count      the payload's field whose number chooses the form of the noun its mail counts with it
+     *                                             (« 1 jour », « 2 jours »), handed to the sentence as %count%
+     * @param NotificationVariant|null $variant    the payload's field whose word picks the sentence, as the bell picks it
+     * @param MailedApart|null         $apart      for a kind not mailed here, whether its context mails it, the installation
+     *                                             mails it to its alert address, or nothing does
      */
     public function __construct(
         public string $type,
@@ -45,9 +48,46 @@ final readonly class NotificationKind
         public array $quantities = [],
         public ?string $unit = null,
         public ?string $count = null,
+        public ?NotificationVariant $variant = null,
+        public ?MailedApart $apart = null,
     ) {
+        // The preferences say, where the e-mail switch would be, how a kind not mailed here reaches its reader.
+        if ($mailed === (null !== $apart)) {
+            throw new \LogicException(\sprintf('The notification kind "%s" is %s: it names how it reaches its reader instead only when it is not mailed here.', $type, $mailed ? 'mailed here' : 'not mailed here and says nothing of its mail'));
+        }
         if ([] !== $quantities && null === $unit) {
             throw new \LogicException(\sprintf('The notification kind "%s" says a quantity without naming the field of its unit.', $type));
         }
+    }
+
+    /**
+     * The key of the sentence its mail says: the kind's own, or the one its variant's word picks from the payload.
+     *
+     * @param array<string, scalar|null> $payload
+     */
+    public function sentenceKey(array $payload): string
+    {
+        $value = null === $this->variant ? null : $payload[$this->variant->field] ?? null;
+
+        return \is_string($value) && \in_array($value, $this->variant->values ?? [], true)
+            ? $this->baseKey().'_'.$value
+            : $this->baseKey();
+    }
+
+    /**
+     * Every sentence it may say: its own, then one per word of its variant.
+     *
+     * @return non-empty-list<string>
+     */
+    public function sentenceKeys(): array
+    {
+        $variants = array_map(fn (string $value): string => $this->baseKey().'_'.$value, $this->variant->values ?? []);
+
+        return [$this->baseKey(), ...$variants];
+    }
+
+    private function baseKey(): string
+    {
+        return 'notification.types.'.str_replace('.', '_', $this->type);
     }
 }

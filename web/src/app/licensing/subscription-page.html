@@ -128,6 +128,12 @@
               <span class="text-sm" [attr.data-testid]="'payment-status-' + payment.id">
                 {{ 'licensing.payment.statuses.' + payment.status | translate }}
               </span>
+              @if (payment.decisionNote) {
+                <p class="w-full text-sm" [attr.data-testid]="'payment-note-' + payment.id">
+                  {{ 'licensing.payment.decision_note' | translate }}
+                  <bdi>{{ payment.decisionNote }}</bdi>
+                </p>
+              }
             </li>
           }
         </ul>

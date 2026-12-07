@@ -19,9 +19,13 @@ export interface NotificationChoice {
   /** whether the bell counts it */
   readonly bell: boolean;
   readonly email: boolean;
-  /** false for a kind that has a mail of its own, so has no e-mail switch */
+  /** false for a kind the notification centre does not mail, so has no e-mail switch */
   readonly mailed: boolean;
+  /** for such a kind, how it reaches its reader instead: a mail of its own, the alert address, or no mail */
+  readonly mailedApart: MailedApart | null;
 }
+
+export type MailedApart = 'own_mail' | 'alert_address' | 'none';
 
 /** The HTTP edge of « Mon compte › Notifications »: the only code here that knows the endpoint and its types. */
 @Injectable({ providedIn: 'root' })
@@ -55,5 +59,6 @@ function toChoice(preference: NotificationPreference): NotificationChoice {
     bell: preference.bell,
     email: preference.email,
     mailed: preference.mailed,
+    mailedApart: preference.mailedApart,
   };
 }

@@ -49,7 +49,8 @@ class StaticLoader implements TranslateLoader {
           submit: 'Déclarer',
           cancel: 'Annuler',
           methods: { cash: 'Espèces' },
-          statuses: { declared: 'En attente', confirmed: 'Confirmé' },
+          statuses: { declared: 'En attente', confirmed: 'Confirmé', rejected: 'Refusé' },
+          decision_note: 'Réponse de la plateforme\u00a0:',
           fields: {
             amount: 'Montant',
             method: 'Moyen',
@@ -190,6 +191,22 @@ describe('SubscriptionPage', () => {
     expect(q('subscription-price')?.textContent).toContain('600,000 TND');
     expect(q('subscription-payments')?.textContent).toContain('600,000 TND');
     expect(q('subscription-payments')?.textContent).toContain('16/08/2026');
+  });
+
+  // The operator's answer was said only in a mail: whoever missed it, or reads the page later, never learnt why.
+  it('says what the operator answered beside the payment it answers, and nothing beside the others', async () => {
+    const refused: PaymentRow = {
+      ...confirmed,
+      id: 'p1',
+      status: 'rejected',
+      decisionNote: 'Rien reçu sur le compte',
+    };
+    subscription.set({ ...unpaid, payments: [refused, confirmed] });
+    await open();
+
+    expect(q('payment-note-p1')?.textContent).toContain('Réponse de la plateforme');
+    expect(q('payment-note-p1')?.textContent).toContain('Rien reçu sur le compte');
+    expect(q('payment-note-p0')).toBeNull();
   });
 
   it('declares a payment in the subscription’s own currency, never one that was typed', async () => {

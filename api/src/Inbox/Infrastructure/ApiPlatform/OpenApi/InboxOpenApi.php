@@ -73,14 +73,15 @@ final readonly class InboxOpenApi implements OpenApiFactoryInterface
 
         $schemas['NotificationPreference'] = new \ArrayObject([
             'type' => 'object',
-            'required' => ['companyId', 'companyName', 'type', 'bell', 'email', 'mailed'],
+            'required' => ['companyId', 'companyName', 'type', 'bell', 'email', 'mailed', 'mailedApart'],
             'properties' => [
                 'companyId' => ['anyOf' => [['type' => 'string', 'format' => 'uuid'], ['type' => 'null']], 'description' => 'The company it is told in; null for what is about the account.'],
                 'companyName' => ['anyOf' => [['type' => 'string'], ['type' => 'null']]],
                 'type' => ['type' => 'string', 'description' => 'A dotted code such as "stock.low".'],
                 'bell' => ['type' => 'boolean', 'description' => 'Whether the bell counts it; muted, it is still listed.'],
                 'email' => ['type' => 'boolean', 'description' => 'Whether it is also sent by e-mail.'],
-                'mailed' => ['type' => 'boolean', 'description' => 'False for a kind that has a mail of its own, whose e-mail switch changes nothing.'],
+                'mailed' => ['type' => 'boolean', 'description' => 'False for a kind the notification centre does not mail, whose e-mail switch changes nothing.'],
+                'mailedApart' => ['anyOf' => [['type' => 'string', 'enum' => ['own_mail', 'alert_address', 'none']], ['type' => 'null']], 'description' => 'For a kind not mailed here, how it reaches its reader instead: a mail of its own, the installation\'s alert address, or no mail at all; null for a kind mailed here.'],
             ],
         ]);
         $schemas['NotificationPreferences'] = new \ArrayObject([

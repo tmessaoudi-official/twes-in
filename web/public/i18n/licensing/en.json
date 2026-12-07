@@ -21,6 +21,7 @@
       "declare": "Declare a payment",
       "declared": "Your payment was declared. You will hear from us once it is confirmed.",
       "waiting": "A payment of {{amount}} {{currency}} was declared and is waiting to be confirmed.",
+      "decision_note": "The platform’s answer:",
       "history": "Declared payments",
       "none": "No payment declared yet.",
       "section": "Payment",

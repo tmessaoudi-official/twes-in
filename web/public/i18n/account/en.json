@@ -106,7 +106,12 @@
       "bell_of": "Bell: {{kind}}",
       "email": "E-mail",
       "email_of": "E-mail: {{kind}}",
-      "mailed_apart": "Its own e-mail",
+      "mailed_apart": {
+        "own_mail": "Its own e-mail",
+        "alert_address": "By the installation, to its alert address",
+        "alert_address_why": "It leaves even while the application is down, so that a failed backup is read: it cannot be stopped here.",
+        "none": "No e-mail"
+      },
       "failed": "The choice could not be saved.",
       "unreachable": "The notifications could not be read."
     },

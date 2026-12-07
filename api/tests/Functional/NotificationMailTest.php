@@ -301,10 +301,10 @@ final class NotificationMailTest extends ApiTestCase
         foreach ($this->arrayAt($this->json(), 'preferences') as $row) {
             self::assertIsArray($row);
             self::assertIsString($row['type']);
-            $mailed[$row['type']] = $row['mailed'];
+            $mailed[$row['type']] = [$row['mailed'], $row['mailedApart']];
         }
-        self::assertFalse($mailed['invitation.received']);
-        self::assertTrue($mailed['stock.low']);
+        self::assertSame([false, 'own_mail'], $mailed['invitation.received'], 'its own mail, which the screen says where the switch would be');
+        self::assertSame([true, null], $mailed['stock.low']);
     }
 
     public function testTheLinkTurnsOffThatKindsMailInThatCompanyAndNothingElseWithNoSession(): void

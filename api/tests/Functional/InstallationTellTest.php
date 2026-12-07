@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Inbox\Application\MailedApart;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKinds;
 use App\Tenancy\Domain\Model\Role;
@@ -197,6 +198,42 @@ final class InstallationTellTest extends ApiTestCase
             self::assertSame(NotificationAudience::Platform, $kind->audience, $name);
             self::assertFalse($kind->mailed, $name);
         }
+    }
+
+    /**
+     * Where the e-mail switch would be, « Mon compte › Notifications » says how each installation kind reaches its reader
+     * instead, and that follows the script: a kind it raises with `alert` is mailed to the installation's alert address,
+     * one it only `tell`s is not mailed at all. The owners never read that address, so theirs say no mail.
+     */
+    public function testEachInstallationKindSaysHowTheScriptMailsIt(): void
+    {
+        $script = file_get_contents(\dirname(__DIR__, 3).'/scripts/onprem/twes');
+        self::assertIsString($script);
+        // A call is the verb as a word of its own, so mail_alert, which mails no kind, is not one.
+        self::assertGreaterThanOrEqual(15, preg_match_all('/(?<![\w-])(alert|tell) (installation\.[a-z_]+)\b/', $script, $calls, \PREG_SET_ORDER), 'the script\'s calls are no longer found');
+        $verbs = [];
+        foreach ($calls as [, $verb, $type]) {
+            $verbs[$type][$verb] = true;
+        }
+
+        $kinds = static::getContainer()->get(NotificationKinds::class);
+        $read = 0;
+        foreach ($kinds->all() as $kind) {
+            if (!str_starts_with($kind->type, 'installation.')) {
+                continue;
+            }
+            ++$read;
+            $said = array_keys($verbs[$kind->type] ?? []);
+            self::assertCount(1, $said, $kind->type.' is raised by alert or by tell, once a way');
+            $verb = $said[0] ?? self::fail($kind->type.' is raised by neither');
+            if ($kind->mailed) {
+                self::assertNull($kind->apart, $kind->type);
+                continue;
+            }
+            $expected = NotificationAudience::Platform === $kind->audience && 'alert' === $verb ? MailedApart::AlertAddress : MailedApart::None;
+            self::assertSame($expected, $kind->apart, $kind->type);
+        }
+        self::assertGreaterThanOrEqual(11, $read);
     }
 
     private function tell(string ...$line): ApplicationTester

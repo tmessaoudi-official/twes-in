@@ -40,6 +40,7 @@ final readonly class NotificationPreferencesController
             'bell' => $choice->bell,
             'email' => $choice->email,
             'mailed' => $choice->mailed,
+            'mailedApart' => $choice->mailedApart?->value,
         ], $this->preferences->of($this->currentUserId()))]);
     }
 

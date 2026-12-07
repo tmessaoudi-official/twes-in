@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Inbox\Application;
 
 use App\Inbox\Application\DeclaresNotificationKinds;
+use App\Inbox\Application\MailedApart;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKind;
 use App\Inbox\Application\NotificationKinds;
@@ -54,6 +55,24 @@ final class NotificationKindsTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('stock.low');
         new NotificationKind('stock.low', NotificationAudience::Company, quantities: ['on_hand']);
+    }
+
+    public function testAKindNotMailedHereSaysHowItReachesItsReader(): void
+    {
+        // The preferences say it where the e-mail switch would be: never a mail that does not leave.
+        self::assertSame(MailedApart::OwnMail, new NotificationKind('invitation.received', NotificationAudience::Personal, mailed: false, apart: MailedApart::OwnMail)->apart);
+        self::assertNull(new NotificationKind('stock.low', NotificationAudience::Company)->apart, 'a kind mailed here names no other way');
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('installation.clock_off');
+        new NotificationKind('installation.clock_off', NotificationAudience::Platform, mailed: false);
+    }
+
+    public function testAKindMailedHereNamesNoOtherWay(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('stock.low');
+        new NotificationKind('stock.low', NotificationAudience::Company, apart: MailedApart::None);
     }
 
     public function testAKindDeclaredTwiceIsAProgrammingError(): void
