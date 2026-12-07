@@ -350,6 +350,20 @@ describe('PhonePairing', () => {
     expect(api.renew).not.toHaveBeenCalled();
   });
 
+  it('says the phone could not be let go when the API does not take the end, which lapses by itself', async () => {
+    api.end.mockRejectedValue(new Error('offline'));
+
+    pairing.end();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(pairing.state()).toBeNull();
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said.at(-1)).toEqual({
+      kind: 'failure',
+      key: 'scan.phone.not_released',
+      params: undefined,
+    });
+  });
+
   it('lets the phone go through a keepalive call when the tab is closed, which a normal request would not outlive', () => {
     window.dispatchEvent(new Event('pagehide'));
 

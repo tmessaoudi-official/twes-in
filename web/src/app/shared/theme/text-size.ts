@@ -63,6 +63,6 @@ export function keepTextSize(storage: SettingsStorage, size: TextSize): void {
   try {
     storage.setItem(TEXT_SIZE_KEY, size);
   } catch {
-    // Storage refused (site data blocked or full): the size holds for this page, and the next one opens at 100 %.
+    // failure-kept: storage refused (site data blocked or full): the size holds for this page, and the next one opens at 100 %.
   }
 }

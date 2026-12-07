@@ -2,6 +2,7 @@
 
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { saidAlready } from '../errors/said-already';
 import { Feedback } from '../feedback/feedback';
 import { FormatFacade } from '../i18n/format-facade';
 import { tabId } from '../realtime/tab-interceptor';
@@ -109,13 +110,18 @@ export class PhonePairing {
     });
   }
 
-  /** Lets the phone go at once; it hears so and stops. */
+  /**
+   * Lets the phone go at once; it hears so and stops. An end the API did not take is said: the phone is not told, and
+   * stops only once the pairing lapses without this tab's heartbeat.
+   */
   end(): void {
     const state = this.current();
     const companyId = this.companyId;
     this.stop();
     if (state !== null && companyId !== null) {
-      void this.api.end(companyId, state.id).catch(() => undefined);
+      void this.api.end(companyId, state.id).catch((error: unknown) => {
+        if (!saidAlready(error)) this.feedback.failure('scan.phone.not_released');
+      });
     }
   }
 

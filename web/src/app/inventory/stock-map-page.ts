@@ -1157,7 +1157,7 @@ export class StockMapPage implements OnInit {
       if (changeCount(draft) === 0) this.planStorage.removeItem(key);
       else this.planStorage.setItem(key, JSON.stringify(draft));
     } catch {
-      // Site data blocked or full: the draft still lives in the page, it is only not kept past it.
+      // failure-kept: site data blocked or full: the draft still lives in the page, it is only not kept past it.
     }
   }
 

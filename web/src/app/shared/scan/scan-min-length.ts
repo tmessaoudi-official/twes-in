@@ -42,7 +42,7 @@ export class ScanMinLength {
     try {
       this.storage.setItem(SCAN_MIN_LENGTH_KEY, String(length));
     } catch {
-      // A browser refusing storage keeps the choice for this page only.
+      // failure-kept: A browser refusing storage keeps the choice for this page only.
     }
   }
 
@@ -51,7 +51,7 @@ export class ScanMinLength {
     try {
       this.storage.removeItem(SCAN_MIN_LENGTH_KEY);
     } catch {
-      // Nothing was kept, or nothing can be: the default holds for this page either way.
+      // failure-kept: nothing was kept, or nothing can be: the default holds for this page either way.
     }
   }
 

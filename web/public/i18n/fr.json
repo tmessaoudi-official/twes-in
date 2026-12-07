@@ -2718,6 +2718,7 @@
     "submission_unanswered": "Cet envoi a déjà été enregistré, mais sa réponse s’est perdue : rechargez la page pour le voir.",
     "busy": "Un autre enregistrement passait au même moment : rien n’a été enregistré. Envoyez-le à nouveau.",
     "unknown_refusal": "Le serveur a refusé cette demande (code : {{code}}). Rechargez la page, puis réessayez.",
+    "choice_not_kept": "Ce choix n’a pas été enregistré : il vaut jusqu’au rechargement de la page.",
     "numbering": {
       "before_last_day": "Le dernier numéro a été donné le {{last}}, et l’horloge de l’ordinateur où l’application est installée indique le {{today}} : le document serait daté avant le précédent. Corrigez sa date et son heure, ou prévenez la personne qui s’occupe de cet ordinateur, puis recommencez.",
       "before_last_period": "Le dernier numéro a été donné le {{last}}, et l’horloge de l’ordinateur où l’application est installée indique le {{today}} : rien n’est numéroté avant le dernier mois numéroté. Corrigez sa date et son heure, ou prévenez la personne qui s’occupe de cet ordinateur, puis recommencez.",
@@ -2955,6 +2956,7 @@
       "disconnect": "Libérer le téléphone",
       "close": "Fermer",
       "ended": "Le téléphone n’est plus relié à cet onglet",
+      "not_released": "Le téléphone n’a pas pu être libéré : il s’arrêtera de lui-même, cet onglet ne le tenant plus.",
       "found": "{{name}}",
       "retired": "{{name}} n’est plus vendu",
       "unknown": "Aucun produit ne porte le code {{code}}",
@@ -2968,6 +2970,7 @@
   "customer_screen": {
     "open": "Ouvrir l’écran client",
     "hold_failed": "L’écran client n’a pas pu être ouvert. Réessayez.",
+    "release_failed": "L’écran client n’a pas pu être quitté. Réessayez.",
     "title": "Écran client",
     "leave": "Quitter l’écran client",
     "search": "Scannez un article, ou saisissez son nom ou sa référence",

@@ -141,7 +141,7 @@ export class ImportFacade {
     try {
       this.recentSignal.set(await this.api.recent(companyId));
     } catch {
-      // The list is a convenience beside the import: the next import or undo reads it again.
+      // failure-kept: the list is a convenience beside the import: the next import or undo reads it again.
     }
   }
 

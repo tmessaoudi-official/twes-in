@@ -8,8 +8,11 @@
 export abstract class CustomerScreenHold {
   /** Holds the sign-in on this company's customer screen; false when the API would not. */
   abstract hold(companyId: string): Promise<boolean>;
-  /** Lets go of it, which takes a fresh proof of who is at the screen; false when the API kept it. */
-  abstract release(): Promise<boolean>;
+  /**
+   * Lets go of it, which takes a fresh proof of who is at the screen; false when the API kept it, null when its failure
+   * was said already or its answer came for a session that moved (`saidAlready`), which nobody says again.
+   */
+  abstract release(): Promise<boolean | null>;
   /** Reads the sign-in again, after the API said it is held. */
   abstract reread(): Promise<void>;
 }

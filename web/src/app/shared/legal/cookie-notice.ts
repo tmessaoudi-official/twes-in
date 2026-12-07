@@ -97,7 +97,7 @@ export class CookieNotice {
     try {
       this.storage.setItem(COOKIE_NOTICE_KEY, 'closed');
     } catch {
-      // Storage refused: closed for this page, shown again on the next.
+      // failure-kept: storage refused: closed for this page, shown again on the next.
     }
   }
 

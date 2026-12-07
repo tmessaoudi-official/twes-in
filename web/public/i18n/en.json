@@ -2718,6 +2718,7 @@
     "submission_unanswered": "This was already saved, but its answer was lost: reload the page to see it.",
     "busy": "Another change was being saved at the same moment: nothing was saved. Send it again.",
     "unknown_refusal": "The server refused this request (code: {{code}}). Reload the page, then try again.",
+    "choice_not_kept": "This choice was not saved: it holds until the page is reloaded.",
     "numbering": {
       "before_last_day": "The last number was given on {{last}}, and the clock of the computer the application is installed on reads {{today}}: the document would be dated before the previous one. Correct its date and time, or tell the person who looks after that computer, then try again.",
       "before_last_period": "The last number was given on {{last}}, and the clock of the computer the application is installed on reads {{today}}: nothing is numbered before the last month numbered. Correct its date and time, or tell the person who looks after that computer, then try again.",
@@ -2955,6 +2956,7 @@
       "disconnect": "Let the phone go",
       "close": "Close",
       "ended": "The phone is no longer connected to this tab",
+      "not_released": "The phone could not be let go: it will stop by itself, as this tab no longer holds it.",
       "found": "{{name}}",
       "retired": "{{name}} is no longer sold",
       "unknown": "No product carries the code {{code}}",
@@ -2968,6 +2970,7 @@
   "customer_screen": {
     "open": "Open the customer screen",
     "hold_failed": "The customer screen could not be opened. Try again.",
+    "release_failed": "The customer screen could not be left. Try again.",
     "title": "Customer screen",
     "leave": "Leave the customer screen",
     "search": "Scan an item, or type its name or reference",

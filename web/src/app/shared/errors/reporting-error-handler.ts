@@ -66,7 +66,9 @@ export class ReportingErrorHandler extends ErrorHandler {
       stack: error instanceof Error ? (error.stack ?? '') : '',
       page: this.document.location.pathname,
       build: this.build.web()?.version ?? null,
-    }).catch(() => undefined);
+    }).catch(() => {
+      // failure-kept: the report is how a failure is told; one that fails has nobody left to tell, and saying it would report again.
+    });
   }
 }
 

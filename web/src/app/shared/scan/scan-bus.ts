@@ -92,7 +92,9 @@ export class ScanBus {
     const scan: Scan = { code, source, times: this.multiplier() ?? 1 };
     this.multiplier.set(null);
     const run = this.queue.then(() => this.work(scan));
-    this.queue = run.catch(() => undefined);
+    this.queue = run.catch(() => {
+      // failure-kept: the queue only orders the scans; each scan’s own promise, returned, carries its failure.
+    });
     return run;
   }
 

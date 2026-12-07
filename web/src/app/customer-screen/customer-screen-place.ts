@@ -39,7 +39,7 @@ export function rememberPlace(storage: SettingsStorage, companyId: string, place
       JSON.stringify({ ...readPlaces(storage), [companyId]: placeId }),
     );
   } catch {
-    // Storage refused (site data blocked or full): the choice holds for this page only, and is asked again next time.
+    // failure-kept: storage refused (site data blocked or full): the choice holds for this page only, and is asked again next time.
   }
 }
 
@@ -51,7 +51,7 @@ export function forgetPlace(storage: SettingsStorage, companyId: string): void {
   try {
     storage.setItem(CUSTOMER_SCREEN_PLACE_KEY, JSON.stringify(rest));
   } catch {
-    // Storage refused: nothing was kept there to forget.
+    // failure-kept: storage refused: nothing was kept there to forget.
   }
 }
 

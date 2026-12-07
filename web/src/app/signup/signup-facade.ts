@@ -50,7 +50,7 @@ export class SignupFacade {
     try {
       availability = await this.api.availability();
     } catch {
-      // Closed, as above.
+      // failure-kept: closed, as above.
     }
     this.availabilitySignal.set(availability);
     return availability;

@@ -62,7 +62,7 @@ export class BrowserStorageSettings extends SettingsFacade {
     try {
       this.storage.setItem(key, JSON.stringify(value));
     } catch {
-      // Blocked or full storage: the page keeps the choice until it is reloaded.
+      // failure-kept: blocked or full storage: the page keeps the choice until it is reloaded.
     }
   }
 
@@ -78,7 +78,7 @@ export class BrowserStorageSettings extends SettingsFacade {
     try {
       this.storage.removeItem(key);
     } catch {
-      // Same as set: the page already answers the default.
+      // failure-kept: same as set: the page already answers the default.
     }
   }
 

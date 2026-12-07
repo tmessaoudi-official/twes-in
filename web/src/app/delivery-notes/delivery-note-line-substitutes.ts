@@ -121,7 +121,7 @@ export class LineSubstitutes {
         rows: substitutes.map((row) => ({ ...row, onHand: totals.get(row.id) ?? null })),
       });
     } catch {
-      // Stock or the substitutes cannot be read here: nothing is offered rather than a guess.
+      // failure-kept: stock or the substitutes cannot be read here: nothing is offered rather than a guess.
     }
   }
 }

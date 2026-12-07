@@ -687,7 +687,9 @@ export class PlatformPage implements OnInit {
     // refusals every form shares; a failure to read them leaves each field saying « Valeur refusée. », as every form
     // does for a reason it has no words for.
     for (const part of [SETTING_REFUSAL_TEXTS, FORM_REFUSAL_TEXTS]) {
-      void this.texts.open(part).catch(() => undefined);
+      void this.texts.open(part).catch(() => {
+        // failure-kept: a read of words, as said above.
+      });
     }
     await Promise.all([this.platform.load(), this.workingCompanies.load()]);
     await this.payments.loadWaiting();

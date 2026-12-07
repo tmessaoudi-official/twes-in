@@ -85,7 +85,9 @@ export class CameraView implements OnInit {
       this.closed = true;
       this.stop();
       if (this.timer !== null) clearTimeout(this.timer);
-      void this.wakeLock?.release().catch(() => undefined);
+      void this.wakeLock?.release().catch(() => {
+        // failure-kept: the browser may decline; the lock goes with the page anyway.
+      });
       document.removeEventListener('visibilitychange', this.keepAwake);
     });
   }
@@ -101,7 +103,7 @@ export class CameraView implements OnInit {
     try {
       this.storage.setItem(CAMERA_CHOICE_KEY, deviceId);
     } catch {
-      // Storage full or refused: the choice holds until the panel closes.
+      // failure-kept: storage full or refused: the choice holds until the panel closes.
     }
     await this.start(deviceId);
   }
@@ -130,7 +132,9 @@ export class CameraView implements OnInit {
     this.chosen.set(deviceId);
     const video = this.video().nativeElement;
     video.srcObject = this.stream;
-    void video.play?.()?.catch(() => undefined);
+    void video.play?.()?.catch(() => {
+      // failure-kept: the browser may refuse to play before a gesture; the panel says a camera that does not open on its own.
+    });
     // Named only once the person has allowed a camera: asked again now that they have.
     this.devices.set(await this.camera.devices());
   }
@@ -179,7 +183,10 @@ export class CameraView implements OnInit {
     try {
       const held = (await wakeLock?.request('screen')) ?? null;
       // Granted once the panel had closed: the screen may sleep again.
-      if (this.closed) void held?.release().catch(() => undefined);
+      if (this.closed)
+        void held?.release().catch(() => {
+          // failure-kept: the browser may decline; the lock goes with the page anyway.
+        });
       else this.wakeLock = held;
     } catch {
       // Refused (battery saver, an unsupported browser): the camera scans all the same.

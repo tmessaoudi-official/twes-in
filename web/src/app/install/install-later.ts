@@ -33,6 +33,6 @@ export function putInstallAside(storage: SettingsStorage): void {
   try {
     storage.setItem(INSTALL_LATER_KEY, 'true');
   } catch {
-    // Storage refused (site data blocked or full): the card goes for this page, and comes back at the next start.
+    // failure-kept: storage refused (site data blocked or full): the card goes for this page, and comes back at the next start.
   }
 }

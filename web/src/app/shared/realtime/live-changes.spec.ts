@@ -3,7 +3,13 @@
 import { DestroyRef, Injector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { RequestActivity } from '../feedback/request-activity';
-import { LIVE_BATCH_MS, type LiveChange, LiveChanges, readLiveChange } from './live-changes';
+import {
+  LIVE_BATCH_MS,
+  type LiveChange,
+  LiveChanges,
+  readLiveChange,
+  SETTINGS_MOVED,
+} from './live-changes';
 import { tabId } from './tab-interceptor';
 
 const customer = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -191,6 +197,38 @@ describe('LiveChanges', () => {
 
     expect(quietly).toHaveBeenCalledOnce();
     expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it.each(SETTINGS_MOVED)(
+    'reloads a screen of any kinds when a shared default moves (%s), which most answers read',
+    async (kind) => {
+      const reload = vi.fn().mockResolvedValue(undefined);
+      const injector = TestBed.inject(Injector);
+      const destroyRef = { onDestroy: () => () => undefined } as unknown as DestroyRef;
+      runInInjectionContext(injector, () => live.reloadOn(['vendor'], reload, destroyRef));
+
+      live.receive(customer({ kind, id: null }));
+      await vi.advanceTimersByTimeAsync(LIVE_BATCH_MS);
+
+      expect(reload).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('reads once for a save heard both as the setting and as a moved default', async () => {
+    const reload = vi.fn().mockResolvedValue(undefined);
+    const injector = TestBed.inject(Injector);
+    const destroyRef = { onDestroy: () => () => undefined } as unknown as DestroyRef;
+    runInInjectionContext(injector, () => live.reloadOn(['setting'], reload, destroyRef));
+
+    live.receive(customer({ kind: 'setting', id: 's1' }));
+    live.receive(customer({ kind: 'company_setting', id: null }));
+    await vi.advanceTimersByTimeAsync(LIVE_BATCH_MS);
+
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('names the moves of a default every screen shares, never a person’s own choice', () => {
+    expect([...SETTINGS_MOVED]).toEqual(['company_setting', 'platform_setting']);
   });
 
   it('reads once at a time: what changes during a slow read is read once after it, never beside it', async () => {

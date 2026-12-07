@@ -261,9 +261,10 @@ final readonly class ChangeSettings implements DeclaresAuditActions
         if (SettingLevel::Platform === $address->level) {
             $this->liveChanges->stage(self::platformSettingMoved());
         }
-        // A company's own default reaches its members' sessions (how long a delete stays undoable, which every screen
-        // says), by kind alone; a person's own choice above stays that person's and moves no session.
-        if (SettingLevel::Company === $address->level && null !== $address->company) {
+        // A default the company's members share, its own or one kept below it (a role's, a customer's, a product's),
+        // reaches their sessions (how long a delete stays undoable, which every screen says) and every screen they have
+        // open, which reads again what it shows, by kind alone; a person's own choice above stays that person's.
+        if (null !== $address->company) {
             $this->liveChanges->stage(new LiveChange(self::COMPANY_KIND, null, $action, $actorUserId, $address->company->getId()));
         }
     }

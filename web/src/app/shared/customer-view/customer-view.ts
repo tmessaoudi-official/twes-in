@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { computed, inject, Injectable } from '@angular/core';
+import { Feedback } from '../feedback/feedback';
 import { Session } from '../session/session';
 import { StepUp } from '../step-up/step-up';
 import { CustomerScreenHold } from './customer-screen-hold';
@@ -17,6 +18,7 @@ export class CustomerView {
   private readonly session = inject(Session);
   private readonly hold = inject(CustomerScreenHold);
   private readonly stepUp = inject(StepUp);
+  private readonly feedback = inject(Feedback);
 
   readonly active = computed(() => (this.session.me()?.customerScreenCompanyId ?? null) !== null);
 
@@ -31,6 +33,9 @@ export class CustomerView {
   async leave(): Promise<boolean> {
     if (!this.active()) return true;
     if (!(await this.stepUp.request())) return false;
-    return this.hold.release();
+    const released = await this.hold.release();
+    // The person asked to leave and the screen stays: said, or the button reads as doing nothing.
+    if (released === false) this.feedback.failure('customer_screen.release_failed');
+    return released === true;
   }
 }

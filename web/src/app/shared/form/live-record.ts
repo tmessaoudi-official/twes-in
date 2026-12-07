@@ -44,6 +44,7 @@ export interface LiveRecordOptions<V = number | null> {
   /**
    * Kinds saved apart from the record that its answer is worked out from, such as a `setting` deciding whether a
    * document asks « Reçu par »: on their change the record is read again quietly, nothing typed lost and nobody told.
+   * A shared default moved (`SETTINGS_MOVED`) is heard so by every editor but one of settings, which names none here.
    */
   readonly readsAgainOn?: readonly string[];
 }
@@ -355,8 +356,11 @@ export function liveRecord<V = number | null>(options: LiveRecordOptions<V>): Li
   const live = inject(LiveChanges);
   const destroyRef = inject(DestroyRef);
   live.on(kinds, (changes) => void receive(changes), destroyRef);
-  if (options.readsAgainOn !== undefined) {
-    live.reloadOn(options.readsAgainOn, () => sync.savedBeside(), destroyRef, {
+  // What the record's answer reads beside it (`readsAgainOn`), and a shared default moved, which `reloadOn` adds and
+  // which most answers read: the record is read again and merged without a word, keeping what is typed. An editor of
+  // settings hears them as its own record instead, saying who moved them.
+  if (!kinds.includes('setting')) {
+    live.reloadOn(options.readsAgainOn ?? [], () => sync.savedBeside(), destroyRef, {
       readsAgainOnItsOwn: true,
     });
   }

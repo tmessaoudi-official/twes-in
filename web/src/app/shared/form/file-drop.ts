@@ -125,7 +125,7 @@ export class FileDrop {
     try {
       input.value = '';
     } catch {
-      /* a test double's files cannot be reset; a real input always can */
+      /* failure-kept: a test double's files cannot be reset; a real input always can */
     }
   }
 

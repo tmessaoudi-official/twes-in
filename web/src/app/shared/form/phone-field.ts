@@ -260,7 +260,9 @@ export class PhoneField implements ControlValueAccessor, Validator {
     // « Valeur refusée. », and the next refusal fetches them again, as formRefusalsIn does.
     void import('../i18n/texts-part')
       .then(({ TextsParts }) => this.injector.get(TextsParts).open(FORM_REFUSAL_TEXTS))
-      .catch(() => undefined);
+      .catch(() => {
+        // failure-kept: as said above.
+      });
     return { phone: refused };
   }
 

@@ -22,6 +22,7 @@ const saved = { name: 'Durand', phone: '0612' };
 describe('liveRecord', () => {
   let handlers: { kinds: readonly string[]; handler: (changes: readonly LiveChange[]) => void }[];
   let readAgain: (() => void)[];
+  let readsOn: { kinds: readonly string[]; reload: () => Promise<unknown> }[];
   let reloads: number;
   let version: ReturnType<typeof signal<number | null>>;
 
@@ -33,6 +34,7 @@ describe('liveRecord', () => {
   ) {
     handlers = [];
     readAgain = [];
+    readsOn = [];
     reloads = 0;
     version = signal<number | null>(1);
     TestBed.configureTestingModule({
@@ -44,6 +46,8 @@ describe('liveRecord', () => {
             on: (kinds: readonly string[], handler: (changes: readonly LiveChange[]) => void) =>
               handlers.push({ kinds, handler }),
             onReadAgain: (read: () => void) => readAgain.push(read),
+            reloadOn: (kinds: readonly string[], reload: () => Promise<unknown>) =>
+              readsOn.push({ kinds, reload }),
           },
         },
       ],
@@ -108,6 +112,28 @@ describe('liveRecord', () => {
       ['product', 'product_home_location'],
     ]);
     expect(page.form()?.controls['phone'].value).toBe('0698');
+  });
+
+  describe('when a default the company shares moves, which the record as the API answers it may read', () => {
+    it('reads the record again quietly and takes it, naming nobody, while what is typed stays', async () => {
+      const page = setUp();
+      page.form()?.controls['name'].setValue('Durant');
+      page.nowSaved({ ...saved, phone: '0698' });
+
+      expect(readsOn.map((reader) => reader.kinds)).toEqual([[]]);
+      await readsOn[0]!.reload();
+
+      expect(reloads).toBe(1);
+      expect(page.form()?.controls['phone'].value).toBe('0698');
+      expect(page.form()?.controls['name'].value).toBe('Durant');
+      expect(page.feedback.said).toEqual([]);
+    });
+
+    it('leaves an editor of settings to hear them as its own record, saying who moved them', () => {
+      setUp(saved, [], () => true, 'setting');
+
+      expect(readsOn).toEqual([]);
+    });
   });
 
   it('on a quiet form, reads the record again, takes it and says who changed it', async () => {

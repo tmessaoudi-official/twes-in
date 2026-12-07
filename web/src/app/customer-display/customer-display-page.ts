@@ -39,7 +39,7 @@ export class CustomerDisplayPage {
           rows.find((row) => row.key === 'article.show_price_excl_tax')?.value === true,
         ),
       )
-      // A display that cannot read it keeps to the price with tax alone, which is what the law asks for.
+      // failure-kept: A display that cannot read it keeps to the price with tax alone, which is what the law asks for.
       .catch(() => undefined);
   }
 

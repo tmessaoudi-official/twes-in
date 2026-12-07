@@ -4,6 +4,9 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { LiveChange } from '../realtime/live-changes';
 import { LiveChanges } from '../realtime/live-changes';
+import { Feedback } from '../feedback/feedback';
+import { SessionLeft } from '../session/session-left';
+import { provideQuietFeedback, type RecordedFeedback } from '../testing/feedback';
 import { Session } from '../session/session';
 import { ApiSettings } from './api-settings';
 import { BrowserStorageSettings } from './browser-storage-settings';
@@ -62,6 +65,7 @@ describe('ApiSettings', () => {
   function settings(): SettingsFacade {
     TestBed.configureTestingModule({
       providers: [
+        ...provideQuietFeedback(),
         { provide: SettingsFacade, useClass: ApiSettings },
         BrowserStorageSettings,
         { provide: SETTINGS_STORAGE, useValue: storage },
@@ -260,6 +264,33 @@ describe('ApiSettings', () => {
     await settle();
 
     expect(facade.value(PRESENTATION.scheme)()).toBe('dark');
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([
+      { kind: 'failure', key: 'feedback.choice_not_kept', params: undefined },
+    ]);
+  });
+
+  it('says a forgotten choice the API did not take, the level above shown for the page', async () => {
+    api.reset.mockRejectedValue(new Error('offline'));
+    const facade = settings();
+    await settle();
+
+    facade.reset(PRESENTATION.scheme);
+    await settle();
+
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([
+      { kind: 'failure', key: 'feedback.choice_not_kept', params: undefined },
+    ]);
+  });
+
+  it('says nothing of a choice whose answer came for a session that moved', async () => {
+    api.change.mockRejectedValue(new SessionLeft('/api/companies/c1/settings'));
+    const facade = settings();
+    await settle();
+
+    facade.set(PRESENTATION.scheme, 'dark');
+    await settle();
+
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([]);
   });
 
   it('refuses a key nobody registered', () => {

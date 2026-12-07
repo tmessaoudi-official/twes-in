@@ -10,6 +10,8 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { saidAlready } from '../errors/said-already';
+import { Feedback } from '../feedback/feedback';
 import { LiveChanges } from '../realtime/live-changes';
 import { Session } from '../session/session';
 import { BrowserStorageSettings } from './browser-storage-settings';
@@ -43,7 +45,7 @@ const sameScope = (a: Scope | null, b: Scope | null): boolean =>
  * Presentation settings through the API's presentation chain, platform → company → role → user (docs/SPEC.md
  * § 3 Settings). The chain is read once per person and working company; a choice is stored at the user level and
  * shown at once, and a reset falls back to what the levels above hold. A refused or unreachable write keeps the
- * choice for the page, as the browser adapter does. The pages shown before anyone signs in, and a session with no
+ * choice for the page, as the browser adapter does, and says it was not kept, since it is gone at the next load. The pages shown before anyone signs in, and a session with no
  * working company, keep the browser adapter.
  */
 @Injectable()
@@ -51,6 +53,7 @@ export class ApiSettings extends SettingsFacade {
   private readonly session = inject(Session);
   private readonly api = inject(SettingsApi);
   private readonly browser = inject(BrowserStorageSettings);
+  private readonly feedback = inject(Feedback);
   private readonly scope = computed<Scope | null>(
     () => {
       const me = this.session.me();
@@ -100,9 +103,7 @@ export class ApiSettings extends SettingsFacade {
     this.keep(scope, setting.key, value);
     this.api
       .change(scope.companyId, setting.key, 'user', value, undefined, undefined, true)
-      .catch(() => {
-        // Refused or unreachable: the page keeps the choice until it is reloaded.
-      });
+      .catch((error: unknown) => this.notKept(error));
   }
 
   reset<T>(setting: SettingDefinition<T>): void {
@@ -113,9 +114,17 @@ export class ApiSettings extends SettingsFacade {
       return;
     }
     this.keep(scope, setting.key, FORGOTTEN);
-    this.api.reset(scope.companyId, setting.key, 'user', undefined, undefined, true).catch(() => {
-      // Same as set: the page already answers the level above.
-    });
+    this.api
+      .reset(scope.companyId, setting.key, 'user', undefined, undefined, true)
+      .catch((error: unknown) => this.notKept(error));
+  }
+
+  /**
+   * Refused or unreachable: the page keeps the choice until it is reloaded, and says so, since the next load reads the
+   * chain without it. A failure already said, or an answer for a session that moved, is not said again.
+   */
+  private notKept(error: unknown): void {
+    if (!saidAlready(error)) this.feedback.failure('feedback.choice_not_kept');
   }
 
   /** Reads the chain again, keeping what is known on screen meanwhile: a re-read must not blank the page. */
@@ -134,7 +143,7 @@ export class ApiSettings extends SettingsFacade {
     try {
       rows = await this.api.chain(scope.companyId, 'presentation');
     } catch {
-      // An unreadable chain leaves the declared defaults in force; choices made meanwhile are still kept.
+      // failure-kept: an unreadable chain leaves the declared defaults in force; choices made meanwhile are still kept.
     }
     if (!sameScope(this.state().scope, scope)) return;
 

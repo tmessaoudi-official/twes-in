@@ -69,7 +69,9 @@ export class PairingApi {
       keepalive: true,
       credentials: 'same-origin',
       headers: { [CSRF_HEADER]: csrfToken() },
-    }).catch(() => undefined);
+    }).catch(() => {
+      // failure-kept: the tab is closing: nobody is left to tell, and the pairing lapses without its heartbeat.
+    });
   }
 
   echo(companyId: string, id: string, echo: ScanPairingEcho): Promise<void> {

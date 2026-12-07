@@ -37,7 +37,9 @@ export class EndOtherSessions {
 
   /** How many sessions ended, or null when the person kept them or ending them failed (said). */
   async run(): Promise<number | null> {
-    await this.texts.open('account').catch(() => undefined);
+    await this.texts.open('account').catch(() => {
+      // failure-kept: a read of words, not a write: the question is asked all the same.
+    });
     const confirmed = await firstValueFrom(
       this.dialog
         .open<ConfirmDialog, ActionConfirm, boolean>(ConfirmDialog, {

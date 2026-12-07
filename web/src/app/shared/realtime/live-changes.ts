@@ -8,6 +8,14 @@ import { tabId } from './tab-interceptor';
 export const LIVE_BATCH_MS = 150;
 
 /**
+ * A default every screen of a company shares moved: one the company keeps for its members, its own or one kept below it
+ * (a role's, a customer's, a product's), or the platform's. Most answers read one (whether a draft offers its cancel,
+ * a product's margin, a vendor's name, an identifier to check), so every screen reading records reads again on these,
+ * whatever kinds it names. A person's own choice is `setting` said to that person alone, and moves no other screen.
+ */
+export const SETTINGS_MOVED: readonly string[] = ['company_setting', 'platform_setting'];
+
+/**
  * That something changed, never what it now holds: a screen reads it again through the API, under this session's
  * permissions (docs/SPEC.md § 7, 2026-09-17). The kind is the API's audit entity type (`customer`, `invoice`,
  * `setting`…), plus `stock` for a stock movement. A change of many records at once, as a file's import makes, is
@@ -125,7 +133,8 @@ export class LiveChanges {
   }
 
   /**
-   * Reads a screen's data again when one of these kinds changes, quietly, since nobody on it asked for the reload.
+   * Reads a screen's data again when one of these kinds changes, or a shared default moves (`SETTINGS_MOVED`), quietly,
+   * since nobody on it asked for the reload.
    * One read at a time: reads side by side pile up on a slow answer, and an older one landing last shows what was
    * there before. What changes during a read is read once after it, so the screen ends on the latest state.
    */
@@ -156,7 +165,7 @@ export class LiveChanges {
       reading = false;
       if (failure) throw failure.error;
     };
-    this.on(kinds, () => void read(), destroyRef);
+    this.on([...new Set([...kinds, ...SETTINGS_MOVED])], () => void read(), destroyRef);
     if (!readsAgainOnItsOwn) this.onReadAgain(() => void read(), destroyRef);
   }
 

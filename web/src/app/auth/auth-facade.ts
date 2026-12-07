@@ -108,7 +108,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
     try {
       this.signedIn(await this.api.me());
     } catch {
-      // Kept as it was.
+      // failure-kept: kept as it was.
     }
   }
 
@@ -376,11 +376,11 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
     return true;
   }
 
-  async release(): Promise<boolean> {
+  async release(): Promise<boolean | null> {
     try {
       await this.api.leaveCustomerScreen();
-    } catch {
-      return false;
+    } catch (error) {
+      return saidAlready(error) ? null : false;
     }
     await this.refresh();
     return true;
@@ -544,7 +544,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
     try {
       await this.api.logout();
     } catch {
-      // Whatever the API answered, the client forgets the session; a stale cookie fails the next request anyway.
+      // failure-kept: whatever the API answered, the client forgets the session; a stale cookie fails the next request anyway.
     }
     this.signedOut();
     return true;

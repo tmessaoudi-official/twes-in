@@ -333,7 +333,7 @@ export class PhoneScannerPage implements OnInit {
     try {
       this.storage.removeItem(PAIRING_STORAGE_KEY);
     } catch {
-      // Storage refused: the key it held is dead on the API's side anyway.
+      // failure-kept: storage refused: the key it held is dead on the API's side anyway.
     }
     this.stage.set('ended');
   }
@@ -354,7 +354,7 @@ export class PhoneScannerPage implements OnInit {
     try {
       this.storage.setItem(PAIRING_STORAGE_KEY, JSON.stringify(held));
     } catch {
-      // Storage refused: a reload of this tab will need a new link.
+      // failure-kept: storage refused: a reload of this tab will need a new link.
     }
   }
 }

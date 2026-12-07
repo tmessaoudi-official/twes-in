@@ -131,7 +131,7 @@ export class CustomerScreenPage {
     try {
       if (companyId !== undefined) places = await this.api.places(companyId);
     } catch {
-      // The list could not be read: with nothing to choose from, the screen says the default establishment's stock,
+      // failure-kept: the list could not be read: with nothing to choose from, the screen says the default establishment's stock,
       // as it does at a company with one.
     }
     this.places.set(places);

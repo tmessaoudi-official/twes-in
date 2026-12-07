@@ -110,6 +110,25 @@ final class ChangeSettingsTest extends TestCase
     }
 
     /**
+     * A default kept below the company's (a role's, a customer's, a product's) moves what the company's screens show as
+     * surely as the company's own: it is said the same way, by kind alone, so every open screen reads again.
+     */
+    public function testADefaultBelowTheCompanysIsSaidAsTheCompanysIs(): void
+    {
+        $role = new SettingContext($this->company, Uuid::v7(), $this->userId);
+        $this->change->change($role, 'presentation.density', SettingLevel::Role, 'compact', $this->userId);
+        $this->change->reset($role, 'presentation.density', SettingLevel::Role, $this->userId);
+
+        self::assertEquals(
+            [
+                new LiveChange(ChangeSettings::COMPANY_KIND, null, ChangeSettings::CHANGED, $this->userId, $this->company->getId()),
+                new LiveChange(ChangeSettings::COMPANY_KIND, null, ChangeSettings::RESET, $this->userId, $this->company->getId()),
+            ],
+            array_values(array_filter($this->liveChanges->staged, static fn (LiveChange $change): bool => ChangeSettings::COMPANY_KIND === $change->kind)),
+        );
+    }
+
+    /**
      * A person's own choice is not audited, but told to that person's other tabs and devices, set or reset, so they
      * read the person's settings again: their scheme, language or formats follow them without a reload.
      */

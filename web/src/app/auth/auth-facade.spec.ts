@@ -519,6 +519,11 @@ describe('AuthFacade', () => {
     expect(await facade.release()).toBe(false);
     expect(facade.me()?.customerScreenCompanyId).toBe('c1');
 
+    // A refusal an interceptor said already is told apart, so the screen does not say it twice.
+    api.leaveCustomerScreen.mockRejectedValueOnce(refusedByTheDemo(new AuthRefused('network')));
+    expect(await facade.release()).toBeNull();
+    expect(facade.me()?.customerScreenCompanyId).toBe('c1');
+
     api.leaveCustomerScreen.mockResolvedValueOnce(undefined);
     api.me.mockResolvedValueOnce({ ...owner, customerScreenCompanyId: null });
     expect(await facade.release()).toBe(true);

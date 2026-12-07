@@ -45,7 +45,7 @@ export class ScanGap {
     try {
       this.storage.setItem(SCAN_GAP_KEY, String(ms));
     } catch {
-      // A browser refusing storage keeps the choice for this page only.
+      // failure-kept: A browser refusing storage keeps the choice for this page only.
     }
   }
 
@@ -54,7 +54,7 @@ export class ScanGap {
     try {
       this.storage.removeItem(SCAN_GAP_KEY);
     } catch {
-      // Nothing was kept, or nothing can be: the default holds for this page either way.
+      // failure-kept: nothing was kept, or nothing can be: the default holds for this page either way.
     }
   }
 

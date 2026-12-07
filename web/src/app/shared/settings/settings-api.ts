@@ -162,7 +162,9 @@ export class SettingsApi {
     const parts = this.injector.get(TextsParts);
     await Promise.all(
       [SETTING_REFUSAL_TEXTS, FORM_REFUSAL_TEXTS].map((part) =>
-        parts.open(part).catch(() => undefined),
+        parts.open(part).catch(() => {
+          // failure-kept: a read of words: unread, a refusal says « Valeur refusée. », as every form does for one it has no words for.
+        }),
       ),
     );
   }

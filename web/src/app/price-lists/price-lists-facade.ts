@@ -132,6 +132,7 @@ export class PriceListsFacade {
     const known = this.figuresSignal();
     const missing = [...new Set(productIds)].filter((id) => !known.has(id)).slice(0, FIGURES_CAP);
     const read = await Promise.all(
+      // failure-kept: a product that cannot be read shows no figures; the list itself is read.
       missing.map((id) => this.products.product(companyId, id).catch(() => null)),
     );
     this.remember(read.filter((row): row is NonNullable<typeof row> => row !== null));
@@ -174,7 +175,7 @@ export class PriceListsFacade {
         const row = await this.customers.customer(companyId, id);
         found.push({ id: row.id, code: row.number, name: row.name });
       } catch {
-        // A customer it can no longer name is shown by its absence, never by failing the list's own screen.
+        // failure-kept: A customer it can no longer name is shown by its absence, never by failing the list's own screen.
       }
     }
     return found;

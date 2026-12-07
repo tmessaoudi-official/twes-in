@@ -1123,7 +1123,7 @@ export class DataList<Row> implements OnInit {
         ),
       }));
     } catch {
-      // The id stays as the chip's text; the filter itself still applies.
+      // failure-kept: the id stays as the chip's text; the filter itself still applies.
     }
   }
 

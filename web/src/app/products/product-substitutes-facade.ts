@@ -39,7 +39,7 @@ export class ProductSubstitutes {
           substitutes.map((row) => ({ ...row, onHand: totals.get(row.id) ?? null })),
         );
       } catch {
-        // Kept without a quantity: the stock right is not this section's to demand.
+        // failure-kept: kept without a quantity: the stock right is not this section's to demand.
       }
     });
   }

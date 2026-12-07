@@ -80,7 +80,9 @@ export class ReportsFacade {
       await this.injector
         .get(TextsParts)
         .open(FORM_REFUSAL_TEXTS)
-        .catch(() => undefined);
+        .catch(() => {
+          // failure-kept: a read of words: unread, a refusal says « Valeur refusée. », as every form does for one it has no words for.
+        });
     return refusal;
   }
 

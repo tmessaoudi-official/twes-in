@@ -3,7 +3,9 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Feedback } from '../feedback/feedback';
 import { Session, type SessionState } from '../session/session';
+import { provideQuietFeedback, type RecordedFeedback } from '../testing/feedback';
 import { StepUp } from '../step-up/step-up';
 import { CustomerScreenHold } from './customer-screen-hold';
 import { CustomerView } from './customer-view';
@@ -23,6 +25,7 @@ describe('CustomerView', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
+        ...provideQuietFeedback(),
         { provide: Session, useValue: { me } },
         { provide: StepUp, useValue: stepUp },
         { provide: CustomerScreenHold, useValue: hold },
@@ -86,6 +89,24 @@ describe('CustomerView', () => {
     expect(await customer.leave()).toBe(true);
     expect(stepUp.request).toHaveBeenCalledTimes(3);
     expect(hold.release).toHaveBeenCalledTimes(2);
+  });
+
+  it('says the screen stayed when the API kept it, and nothing when the person gave up or it was said already', async () => {
+    me.set(signedIn('c1'));
+    const customer = view();
+    const said = () => (TestBed.inject(Feedback) as RecordedFeedback).said;
+
+    stepUp.request.mockResolvedValueOnce(false);
+    await customer.leave();
+    hold.release.mockResolvedValueOnce(null);
+    expect(await customer.leave()).toBe(false);
+    expect(said()).toEqual([]);
+
+    hold.release.mockResolvedValueOnce(false);
+    expect(await customer.leave()).toBe(false);
+    expect(said()).toEqual([
+      { kind: 'failure', key: 'customer_screen.release_failed', params: undefined },
+    ]);
   });
 
   it('asks nothing to leave what is not on', async () => {

@@ -63,7 +63,7 @@ export class NotificationsFacade {
     try {
       this.unreadByCompanySignal.set(await this.api.unreadByCompany());
     } catch {
-      /* the last counts stay */
+      /* failure-kept: the last counts stay */
     }
   }
 

@@ -20,6 +20,6 @@ export function signalRead(enabled: boolean): void {
     tone.stop(audio.currentTime + 0.08);
     tone.onended = () => void audio.close();
   } catch {
-    // No audio output: the buzz and the screen say it.
+    // failure-kept: no audio output: the buzz and the screen say it.
   }
 }

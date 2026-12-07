@@ -52,6 +52,7 @@ export class PriceReviewOffer {
         followed.set(effect.id, effect.params['previousPrice']);
       }
     }
+    // failure-kept: a product that cannot be read is left out of what is offered; nothing is written here.
     const read = (id: string) => this.api.product(companyId, id).catch(() => null);
     const [reviewed, prices] = await Promise.all([
       Promise.all([...moved].map(read)).then((rows) =>
