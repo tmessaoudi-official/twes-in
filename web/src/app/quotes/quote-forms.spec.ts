@@ -27,6 +27,7 @@ function quote(changes: Partial<QuoteRow> = {}): QuoteRow {
     number: 'DEV-2026-10-00001',
     status: 'sent',
     expired: false,
+    invoiced: false,
     customerId: 'k1',
     recordedCustomerName: 'Acme SARL',
     customerName: 'Acme',
@@ -64,6 +65,12 @@ describe('quote forms', () => {
     expect(shownStatus(quote())).toBe('sent');
     // The API only ever marks a sent quote expired; an accepted one stays accepted whatever its day.
     expect(shownStatus(quote({ status: 'accepted', expired: true }))).toBe('accepted');
+  });
+
+  it('shows an accepted quote whose invoice still stands as invoiced', () => {
+    expect(shownStatus(quote({ status: 'accepted', invoiced: true }))).toBe('invoiced');
+    // Its invoice cancelled, the API says so and the quote reads accepted again, to invoice.
+    expect(shownStatus(quote({ status: 'accepted', invoiced: false }))).toBe('accepted');
   });
 
   it('lists a sent quote under the customer it recorded and a draft under today’s name', () => {

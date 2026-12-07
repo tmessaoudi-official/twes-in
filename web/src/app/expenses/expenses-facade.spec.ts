@@ -33,6 +33,7 @@ const draft: ExpenseRow = {
   amountGross: '100.000',
   currency: 'TND',
   dueDate: null,
+  late: false,
   paymentMethod: null,
   paidOn: null,
   withholdingRate: null,

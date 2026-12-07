@@ -35,7 +35,7 @@ import { SettingsFacade } from '../shared/settings/settings-facade';
 import { PRESENTATION } from '../shared/settings/settings-registry';
 import { PageTabs } from '../shared/ui/page-tabs';
 import { StatusBadge } from '../shared/ui/status-badge';
-import { EXPENSES_LIST, expenseSearch, tejMonths } from './expense-forms';
+import { EXPENSES_LIST, expenseSearch, shownExpenseStatus, tejMonths } from './expense-forms';
 import { TejFileDialog, type TejFileDialogData } from './tej-file-dialog';
 import { ExpensesFacade } from './expenses-facade';
 import { expensesTabs, RECURRING_EXPENSES_MODULE } from './expenses-nav';
@@ -44,7 +44,7 @@ import {
   EXPENSE_STATUS_TONES,
   type ExpenseRow,
   type ExpenseSearch,
-  type ExpenseStatus,
+  type ExpenseShownStatus,
 } from './expenses-types';
 import { typedText } from '../shared/form/typed-text';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
@@ -82,7 +82,9 @@ export class ExpensesPage implements OnInit {
     expensesTabs(this.auth.hasModule(RECURRING_EXPENSES_MODULE)),
   );
   /** A list cell's row is untyped, so the tone is looked up through a typed function. */
-  protected readonly toneOf = (status: ExpenseStatus): StatusTone => EXPENSE_STATUS_TONES[status];
+  protected readonly toneOf = (status: ExpenseShownStatus): StatusTone =>
+    EXPENSE_STATUS_TONES[status];
+  protected readonly shownOf = shownExpenseStatus;
   protected readonly list = EXPENSES_LIST;
   protected readonly rows = this.facade.expenses;
   protected readonly total = this.facade.total;
@@ -175,7 +177,8 @@ export class ExpensesPage implements OnInit {
     if (companyId) {
       void this.facade.loadOptions(companyId);
       this.live.reloadOn(
-        ['expense', 'vendor', 'expense_category', 'custom_field'],
+        // The company's days of grace say which expenses read « En retard ».
+        ['expense', 'vendor', 'expense_category', 'custom_field', 'setting'],
         () => this.reload(companyId),
         this.destroyRef,
       );

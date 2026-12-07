@@ -529,6 +529,7 @@ function toQuote(raw: QuoteQuoteRead | QuoteJsonldQuoteRead): QuoteRow {
     // An answer that does not say it offers the cancel: none hides an action.
     offersCancel: raw.offersCancel !== false,
     expired: raw.expired ?? false,
+    invoiced: raw.invoiced ?? false,
     customerId: raw.customerId ?? '',
     recordedCustomerName: raw.customerSnapshot?.name ?? null,
     customerName: raw.customerName ?? '',

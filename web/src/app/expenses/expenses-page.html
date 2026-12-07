@@ -60,8 +60,8 @@
         {{ row.amountGross | amount: null }}
       </ng-template>
       <ng-template appDataListCell="status" let-row>
-        <app-status-badge [tone]="toneOf(row.status)">
-          {{ 'expenses.statuses.' + row.status | translate }}
+        <app-status-badge [tone]="toneOf(shownOf(row))">
+          {{ 'expenses.statuses.' + shownOf(row) | translate }}
         </app-status-badge>
       </ng-template>
     </app-data-list>

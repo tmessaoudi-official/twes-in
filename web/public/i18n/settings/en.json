@@ -30,9 +30,9 @@
       "printed_notes": "Notes printed on documents",
       "printed_notes_hint": "A text printed in the “Remarks” block of invoices, credit notes, quotes, delivery notes and purchase orders, below the document’s own remarks.",
       "how_to_pay": "Print how to pay on invoices (IBAN, BIC, number to quote)",
-      "how_to_pay_hint": "Under an invoice’s totals, the company’s IBAN and BIC, with the invoice number as the reference to quote. Nothing prints without a saved IBAN, nor on a credit note.",
+      "how_to_pay_hint": "Under the totals of an invoice or a quote, the company’s IBAN and BIC, with the document’s number as the reference to give. Nothing prints without a saved IBAN, nor on a credit note.",
       "amount_in_words": "Write the total out in words on documents",
-      "amount_in_words_hint": "Under the totals of an invoice or a credit note, the total including tax written out in words: “This invoice is closed at the sum, tax included, of: …”.",
+      "amount_in_words_hint": "Under the totals of an invoice, a credit note or a quote, the total including tax written out in words: “This invoice is closed at the sum, tax included, of: …”.",
       "savings_line": "Print under the totals what the discounts save (“You save …”)",
       "savings_line_hint": "Under the totals of a printed invoice or quote, a line says the amount before tax the discounts took off. The screen always shows it.",
       "paid_stamp": "Stamp what became of the invoice on its up-to-date copy (« Paid », « Settled », « Partly paid »)",
@@ -134,7 +134,9 @@
       "pace_days": "Watch: pace of goods out read over this many days",
       "pace_days_hint": "For “Running out soon”, the average daily quantity out is read over this many last days: short, it follows a change quickly; long, it smooths quiet weeks.",
       "instruments_days": "Watch: cheques and bills flagged this many days before they fall due",
-      "instruments_days_hint": "Today included: at 7, a cheque or bill shows in “To watch” the week of its day, to be deposited in time; once its day has passed, it stays there until it is cashed."
+      "instruments_days_hint": "Today included: at 7, a cheque or bill shows in “To watch” the week of its day, to be deposited in time; once its day has passed, it stays there until it is cashed.",
+      "quotes_ending_days": "Watch: quotes flagged this many days before their validity ends",
+      "quotes_ending_days_hint": "Today included: at 3, a sent quote with no answer shows in “To watch” three days before it ends; once its date has passed, it stays there until the customer answers."
     },
     "aged_balance": {
       "first_days": "Aged balance: end of the 1st bracket (days)",
@@ -734,7 +736,9 @@
     },
     "purchase_order": {
       "print_for_non_cost_readers": "Purchase orders for those who cannot see costs",
-      "print_for_non_cost_readers_hint": "Without prices, totals or vendor references, the order is marked “Without prices”."
+      "print_for_non_cost_readers_hint": "Without prices, totals or vendor references, the order is marked “Without prices”.",
+      "late_grace_days": "Orders: days of grace before “Late”",
+      "late_grace_days_hint": "A sent order whose goods are not all in turns “Late” the day after they were expected, plus this many days. At 0, the very next day."
     },
     "members": {
       "admin_grants_admin": "Admins give the admin role",
@@ -795,6 +799,10 @@
         "installation_security_updated": "Who hears a security update",
         "installation_security_updated_hint": "When a version mending a security flaw was applied outside the chosen window. The owners are always told; each person then chooses the bell or e-mail in “My account › Notifications”."
       }
+    },
+    "expense": {
+      "late_grace_days": "Expenses: days of grace before “Late”",
+      "late_grace_days_hint": "An expense recorded and not yet paid turns “Late” the day after it falls due, plus this many days. At 0, the very next day."
     }
   }
 }

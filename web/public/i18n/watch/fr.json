@@ -97,6 +97,12 @@
           "title": "Coordonnées à vérifier",
           "hint": "Le profil de la société ou des établissements gardent une adresse ou un téléphone que les règles d’aujourd’hui refusent, un téléphone que son pays n’attribue pas, ou un numéro d’identification avec une lettre hors des valeurs connues. Corrigez-les sur leur page."
         }
+      },
+      "quote": {
+        "to_follow_up": {
+          "title": "Devis à relancer",
+          "hint": "Des devis envoyés, sans réponse du client, dont la validité se termine bientôt ou est déjà passée. Appelez le client, puis marquez le devis accepté ou refusé sur sa page."
+        }
       }
     },
     "columns": {
@@ -142,7 +148,9 @@
       "lines": "Lignes",
       "hours": "En attente depuis (heures)",
       "expectedOn": "Attendue le",
-      "record": "Fiche"
+      "record": "Fiche",
+      "validUntil": "Valable jusqu’au",
+      "ends_days": "Fin dans (jours)"
     },
     "actions": {
       "see_invoices": "Voir les factures en retard de {{name}}",
@@ -156,13 +164,15 @@
       "open_document": "Ouvrir {{name}}",
       "open_note": "Ouvrir le bon de {{name}}",
       "open_order": "Ouvrir {{name}}",
-      "count": "Compter {{name}}"
+      "count": "Compter {{name}}",
+      "open_quote": "Ouvrir {{name}}"
     },
     "elsewhere": {
       "below_zero": "Tout le stock sous zéro",
       "sold_without_stock": "Les sorties sans stock",
       "drafts": "Tous les brouillons",
-      "open_orders": "Toutes les commandes en cours"
+      "open_orders": "Toutes les commandes en cours",
+      "sent_quotes": "Tous les devis envoyés"
     },
     "moves": {
       "delivery_note": "Validation du bon de livraison",

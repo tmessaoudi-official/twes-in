@@ -55,6 +55,12 @@ final readonly class QuotePage
         /** What fills the customer's exemption mention, `%reference%`; null leaves a mention that needs it unprinted. */
         public ?string $exemptionReference = null,
         public PrintedNames $names = new PrintedNames([], []),
+        /** The total written out in words, null where its customer's settings keep it off (`document.amount_in_words`). */
+        public ?string $amountInWords = null,
+        /** Whether the company's IBAN and BIC print under the totals (`document.how_to_pay`), as an invoice's do. */
+        public bool $howToPay = false,
+        /** Who answered for the customer, as recorded or put right since: a quote keeps no print, so each shows today's. */
+        public ?string $receiverName = null,
     ) {
     }
 }

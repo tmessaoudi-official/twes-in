@@ -21,10 +21,10 @@
           data-testid="purchase-order-status"
         >
           <app-status-badge
-            [tone]="tones[order.status]"
-            [struck]="stages[order.status] === 'withdrawn'"
+            [tone]="tones[shownOf(order)]"
+            [struck]="stages[shownOf(order)] === 'withdrawn'"
           >
-            {{ 'purchases.statuses.' + order.status | translate }}
+            {{ 'purchases.statuses.' + shownOf(order) | translate }}
           </app-status-badge>
           @if (order.issueDate) {
             <span>{{ 'purchases.fields.issueDate' | translate }} {{ order.issueDate | day }}</span>

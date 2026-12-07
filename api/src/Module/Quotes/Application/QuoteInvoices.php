@@ -64,4 +64,13 @@ interface QuoteInvoices
 
     /** Whether the invoice still stands: not cancelled, and still the company's. */
     public function stands(Company $company, Uuid $invoiceId): bool;
+
+    /**
+     * Which of these invoices of one company still stand, read at once for a page of quotes.
+     *
+     * @param list<Uuid> $invoiceIds
+     *
+     * @return array<string, true> by invoice id; one cancelled or gone is absent
+     */
+    public function standing(Company $company, array $invoiceIds): array;
 }

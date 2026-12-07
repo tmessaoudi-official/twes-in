@@ -96,6 +96,7 @@ function orderIn(status: PurchaseOrderStatus): PurchaseOrderRow {
     establishmentId: null,
     issueDate: status === 'draft' ? null : '2026-10-10',
     expectedOn: null,
+    late: false,
     remarksPrinted: null,
     notesInternal: null,
     lines: [

@@ -229,6 +229,15 @@ const OPEN_DELIVERY_NOTE: RowAction<WatchRowView> = {
 };
 
 /** The order, where its goods are received. */
+const OPEN_QUOTE: RowAction<WatchRowView> = {
+  id: 'open-quote',
+  label: 'watch.actions.open_quote',
+  labelParams: (view) => ({ name: String(view.cells['number'] ?? '') }),
+  icon: 'request_quote',
+  link: (view) => ['/quotes', view.row.subjectId],
+  shown: (view) => view.row.subjectId !== null,
+};
+
 const RECEIVE_ORDER: RowAction<WatchRowView> = {
   id: 'receive-order',
   label: 'watch.actions.open_order',
@@ -524,6 +533,31 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
     },
     elsewhere: [
       { link: '/delivery-notes', label: 'watch.elsewhere.drafts', query: { status: 'draft' } },
+    ],
+  },
+  // A sent quote still unanswered whose validity ends soon or has ended: the customer is called back, then the quote
+  // marked accepted or refused on its page.
+  'quote.to_follow_up': {
+    icon: 'request_quote',
+    list: {
+      id: 'watch-quotes-to-follow-up',
+      rowId: (view) => view.id,
+      pageSizes: PAGE_SIZES,
+      link: (view) => ['/quotes', view.row.subjectId],
+      linkColumn: 'number',
+      // A phone's card leads with the name, the code under it (design proposal § 4, « Phone card »).
+      cardTitle: 'customer',
+      cardSubtitle: ['number', 'validUntil'],
+      columns: [
+        cell('number', { hideable: false, width: 160 }),
+        cell('customer'),
+        cell('validUntil', { width: 140 }),
+        daysColumn('ends_days', 'ends_days', (days) => -days),
+      ],
+      actions: [OPEN_QUOTE],
+    },
+    elsewhere: [
+      { link: '/quotes', label: 'watch.elsewhere.sent_quotes', query: { status: 'sent' } },
     ],
   },
   // An order whose goods are due: received on its page, by whoever receives what the shop buys.

@@ -96,6 +96,7 @@ describe('ExpensesApi', () => {
       amountGross: '119.000',
       currency: 'TND',
       dueDate: null,
+      late: false,
       paymentMethod: null,
       paidOn: null,
       notes: null,

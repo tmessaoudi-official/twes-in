@@ -32,8 +32,11 @@ export const QUOTE_STATUSES: readonly QuoteStatus[] = [
   'cancelled',
 ];
 
-/** What a list or a header shows: a sent quote past its validity day reads « Expiré », which the API never stores. */
-export type QuoteShownStatus = QuoteStatus | 'expired';
+/**
+ * What a list or a header shows: a sent quote past its validity day reads « Expiré », and an accepted one on an
+ * invoice that stands « Facturé », neither of which the API stores.
+ */
+export type QuoteShownStatus = QuoteStatus | 'expired' | 'invoiced';
 
 /**
  * Where each status stands: a draft is not started, a sent quote waits on the customer, an expired one asks the
@@ -44,6 +47,7 @@ export const QUOTE_STATUS_STAGES: Readonly<Record<QuoteShownStatus, LifecycleSta
   sent: 'under-way',
   expired: 'needs-action',
   accepted: 'done',
+  invoiced: 'done',
   refused: 'withdrawn',
   cancelled: 'withdrawn',
 };
@@ -93,6 +97,8 @@ export interface QuoteRow {
   offersCancel: boolean;
   /** A sent quote past its validity day, worked out by the API on the company's day. */
   expired: boolean;
+  /** An accepted quote whose invoice still stands, said by the API; false again once that invoice is cancelled. */
+  invoiced: boolean;
   customerId: string;
   /** The customer's name as the quote recorded it when sent; null for a draft. */
   recordedCustomerName: string | null;

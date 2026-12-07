@@ -2483,6 +2483,7 @@
     "statuses": {
       "draft": "Draft",
       "recorded": "Recorded",
+      "late": "Late",
       "paid": "Paid"
     },
     "fixed_notes": {
@@ -3405,6 +3406,7 @@
       "sent": "Sent",
       "expired": "Expired",
       "accepted": "Accepted",
+      "invoiced": "Invoiced",
       "refused": "Refused",
       "cancelled": "Not pursued"
     },

@@ -12,9 +12,17 @@ import {
   type PurchaseOrderLine,
   type PurchaseOrderRow,
   type PurchaseOrderSearch,
+  type PurchaseOrderShownStatus,
   type PurchaseOrderSortKey,
 } from './purchases-types';
 import { typedText } from '../shared/form/typed-text';
+
+/** What a list or a header shows: « En retard » for an awaited order the API says is past its expected day and grace. */
+export function shownOrderStatus(order: PurchaseOrderRow): PurchaseOrderShownStatus {
+  return (order.status === 'sent' || order.status === 'partly_received') && order.late
+    ? 'late'
+    : order.status;
+}
 
 const FIELDS = 'purchases.fields';
 /** The API's longest text on an order and on a line. */
@@ -90,7 +98,7 @@ export const PURCHASES_LIST: ListDescriptor<PurchaseOrderRow> = {
       id: 'status',
       priority: 'high',
       label: `${FIELDS}.status`,
-      value: (row) => row.status,
+      value: (row) => shownOrderStatus(row),
       sortable: true,
       width: 160,
     },

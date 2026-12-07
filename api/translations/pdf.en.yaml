@@ -70,6 +70,7 @@ quote:
     issue_date: 'Date'
     valid_until: 'Valid until'
     customer_reference: 'Your reference'
+    received_by: 'Received by'
     remarks: 'Remarks'
     validity: 'The prices of this quote hold until %date% inclusive.'
     agreement:
@@ -93,6 +94,7 @@ totals:
     amount_due: 'Amount due'
     in_words: 'This invoice is closed at the sum, tax included, of:'
     in_words_credit_note: 'This credit note is closed at the sum, tax included, of:'
+    in_words_quote: 'This quote is closed at the sum, tax included, of:'
     subtotal: 'Total excl. tax'
     total_tax: 'Total tax'
     savings: 'You save %amount% excl. tax through the discounts.'

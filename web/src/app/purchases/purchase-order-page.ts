@@ -57,6 +57,7 @@ import {
   purchaseOrderInput,
   purchaseOrderValues,
   refusedPlace,
+  shownOrderStatus,
 } from './purchase-order-forms';
 import { PurchaseOrderLines } from './purchase-order-lines';
 import { PurchasesFacade } from './purchases-facade';
@@ -132,6 +133,7 @@ export class PurchaseOrderPage {
   protected readonly id = computed(() => this.purchaseOrderId() ?? null);
   protected readonly tones = PURCHASE_ORDER_STATUS_TONES;
   protected readonly stages = PURCHASE_ORDER_STATUS_STAGES;
+  protected readonly shownOf = shownOrderStatus;
   protected readonly plain = plainDecimal;
   protected readonly busy = this.facade.busy;
   private readonly translate = inject(TranslateService);

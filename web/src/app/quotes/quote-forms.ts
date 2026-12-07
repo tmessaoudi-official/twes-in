@@ -23,9 +23,13 @@ const AMOUNT_PATTERN = '(0|[1-9][0-9]{0,11})([.][0-9]{1,3})?';
 /** The longest refusal reason the API keeps. */
 export const REFUSAL_REASON_MAX = 500;
 
-/** What a list or a header shows: « Expiré » for a sent quote the API says is past its validity day. */
+/**
+ * What a list or a header shows: « Expiré » for a sent quote the API says is past its validity day, « Facturé » for an
+ * accepted one on an invoice that still stands.
+ */
 export function shownStatus(quote: QuoteRow): QuoteShownStatus {
-  return quote.status === 'sent' && quote.expired ? 'expired' : quote.status;
+  if (quote.status === 'sent' && quote.expired) return 'expired';
+  return quote.status === 'accepted' && quote.invoiced ? 'invoiced' : quote.status;
 }
 
 const SORT_KEYS: Readonly<Record<string, QuoteSortKey>> = {

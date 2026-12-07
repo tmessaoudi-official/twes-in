@@ -97,6 +97,12 @@
           "title": "Contact details to check",
           "hint": "The company profile or establishments keep an address or a phone today’s rules refuse, a phone its country does not hand out, or a registration number with a letter outside the known values. Correct them on their page."
         }
+      },
+      "quote": {
+        "to_follow_up": {
+          "title": "Quotes to follow up",
+          "hint": "Sent quotes the customer has not answered, whose validity ends soon or has already ended. Call the customer, then mark the quote accepted or refused on its page."
+        }
       }
     },
     "columns": {
@@ -142,7 +148,9 @@
       "lines": "Lines",
       "hours": "Waiting for (hours)",
       "expectedOn": "Expected on",
-      "record": "Record"
+      "record": "Record",
+      "validUntil": "Valid until",
+      "ends_days": "Ends in (days)"
     },
     "actions": {
       "see_invoices": "See {{name}}'s overdue invoices",
@@ -156,13 +164,15 @@
       "open_document": "Open {{name}}",
       "open_note": "Open {{name}}'s note",
       "open_order": "Open {{name}}",
-      "count": "Count {{name}}"
+      "count": "Count {{name}}",
+      "open_quote": "Open {{name}}"
     },
     "elsewhere": {
       "below_zero": "All stock below zero",
       "sold_without_stock": "The sales without stock",
       "drafts": "All drafts",
-      "open_orders": "All open orders"
+      "open_orders": "All open orders",
+      "sent_quotes": "All sent quotes"
     },
     "moves": {
       "delivery_note": "Delivery note validated",

@@ -456,6 +456,8 @@ export class QuotePage {
     const busy = this.busy();
     const status = this.current()?.status;
     const invoiceId = this.current()?.invoiceId ?? null;
+    // An invoice cancelled since leaves the quote to invoice again, as the API allows.
+    const invoiced = this.current()?.invoiced ?? false;
     // A quote its notes deliver is invoiced through them: as a whole it would bill its goods twice.
     const delivering = (this.current()?.deliveryNotes.length ?? 0) > 0;
     const deliverable = this.deliverable();
@@ -517,11 +519,7 @@ export class QuotePage {
         disabled: busy,
         run: () => void this.invoice(),
         shown:
-          status === 'accepted' &&
-          invoiceId === null &&
-          !delivering &&
-          this.mayWrite() &&
-          this.mayInvoice(),
+          status === 'accepted' && !invoiced && !delivering && this.mayWrite() && this.mayInvoice(),
       },
       {
         id: 'deposit',
@@ -531,11 +529,7 @@ export class QuotePage {
         disabled: busy || this.scale() === null,
         run: () => void this.deposit(),
         shown:
-          status === 'accepted' &&
-          invoiceId === null &&
-          !delivering &&
-          this.mayWrite() &&
-          this.mayInvoice(),
+          status === 'accepted' && !invoiced && !delivering && this.mayWrite() && this.mayInvoice(),
       },
       {
         id: 'deliver',
@@ -570,7 +564,7 @@ export class QuotePage {
         label: 'quotes.actions.open_invoice',
         icon: 'receipt_long',
         link: ['/invoices', invoiceId],
-        shown: invoiceId !== null && this.mayReadInvoices(),
+        shown: invoiced && invoiceId !== null && this.mayReadInvoices(),
       },
       {
         id: 'pdf',
@@ -649,10 +643,11 @@ export class QuotePage {
   constructor() {
     this.unsaved.declare(this.customerChanges);
     inject(ScreenActions).declare(this.actions);
-    // A note's change is announced under the note, never under the quote it delivers: a quote past its draft is read
-    // again for how far its notes deliver it. No note delivers a draft, which keeps what is typed.
+    // A note's change is announced under the note, never under the quote it delivers, and an invoice's under the
+    // invoice: a quote past its draft is read again for how far its notes deliver it and whether its invoice still
+    // stands. Neither touches a draft, which keeps what is typed.
     inject(LiveChanges).reloadOn(
-      ['delivery_note'],
+      ['delivery_note', 'invoice'],
       async () => {
         const companyId = this.company()?.id;
         const id = this.id();
@@ -1068,7 +1063,7 @@ export class QuotePage {
     return (
       !!quote &&
       quote.status === 'accepted' &&
-      quote.invoiceId === null &&
+      !quote.invoiced &&
       !hasWholeDiscount(quote.discountAmount) &&
       quote.deposits.every((deposit) => deposit.status === 'cancelled') &&
       quote.deliveries.some((line) => /[1-9]/.test(line.left) && !line.left.startsWith('-')) &&

@@ -51,7 +51,8 @@
             {{ 'quotes.refusal_shown' | translate: { reason } }}
           </p>
         }
-        @if (quote.invoiceId; as invoiceId) {
+        <!-- The invoice it stands on; a draft cancelled since is found among the invoices, no longer here. -->
+        @if (quote.invoiced ? quote.invoiceId : null; as invoiceId) {
           @if (mayReadInvoices()) {
             <a
               class="text-sm underline"

@@ -27,6 +27,7 @@ import {
   paymentForm,
   paymentInput,
   paymentValues,
+  shownExpenseStatus,
 } from './expense-forms';
 import type { ExpenseCategoryRow, ExpenseOptions, ExpenseRow } from './expenses-types';
 
@@ -87,6 +88,16 @@ const say = {
 };
 
 describe('expense forms', () => {
+  it('shows a recorded expense the API says is late as late, and nothing else', () => {
+    const row = (status: ExpenseRow['status'], late: boolean): ExpenseRow =>
+      ({ status, late }) as ExpenseRow;
+    expect(shownExpenseStatus(row('recorded', true))).toBe('late');
+    expect(shownExpenseStatus(row('recorded', false))).toBe('recorded');
+    // Paid or still a draft, it owes nothing, whatever its due day.
+    expect(shownExpenseStatus(row('paid', true))).toBe('paid');
+    expect(shownExpenseStatus(row('draft', true))).toBe('draft');
+  });
+
   describe('expenseSearch', () => {
     const query = {
       pageIndex: 0,

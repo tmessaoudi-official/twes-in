@@ -163,7 +163,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new Post(
             uriTemplate: '/companies/{companyId}/quotes/{quoteId}/receiver',
-            openapi: new OpenApiOperation(summary: 'Puts right who answered an accepted or refused quote, or names nobody.', description: 'Takes `receivedBy` as accept and refuse take it and records it on an accepted or refused quote; the quote\'s print is not changed. Asks quote.write. Audited by the field it changed, never the name; sent again unchanged, nothing is recorded. 409 on a draft, a sent or a cancelled quote; 422 naming `receivedBy` as an answer refuses it.'),
+            openapi: new OpenApiOperation(summary: 'Puts right who answered an accepted or refused quote, or names nobody.', description: 'Takes `receivedBy` as accept and refuse take it and records it on an accepted or refused quote, which every print then names, as no print of a quote is kept. Asks quote.write. Audited by the field it changed, never the name; sent again unchanged, nothing is recorded. 409 on a draft, a sent or a cancelled quote; 422 naming `receivedBy` as an answer refuses it.'),
             status: 200,
             processor: ReceiveQuoteProcessor::class,
             security: 'is_granted("ROLE_USER")',
@@ -362,6 +362,11 @@ final class QuoteResource
     #[Groups([self::READ])]
     public ?string $invoiceId = null;
 
+    /** Whether that invoice still stands, so the quote reads « Facturé »; a cancelled draft leaves it accepted, to invoice again. */
+    #[ApiProperty(writable: false)]
+    #[Groups([self::READ])]
+    public bool $invoiced = false;
+
     /**
      * The deposit invoices drawn from the quote (POST .../deposit-invoices), cancelled drafts included, the oldest first.
      *
@@ -541,7 +546,7 @@ final class QuoteResource
 
     /** @param \DateTimeImmutable $today the company's day, which says whether a sent quote has expired */
     /** @param list<QuoteDeposit> $deposits */
-    public static function of(Quote $quote, DocumentTotals $totals, \DateTimeImmutable $today, int $attachmentCount, array $deposits = [], ?QuoteDeliveries $deliveries = null, ?ReceiverRule $receiverRule = null): self
+    public static function of(Quote $quote, DocumentTotals $totals, \DateTimeImmutable $today, int $attachmentCount, array $deposits = [], ?QuoteDeliveries $deliveries = null, ?ReceiverRule $receiverRule = null, bool $invoiced = false): self
     {
         $header = $quote->getHeader();
         $resource = new self();
@@ -563,6 +568,7 @@ final class QuoteResource
         $resource->receivedBy = null === $receiver ? null : ['name' => $receiver->name, 'contactId' => $receiver->contactId?->toRfc4122()];
         $resource->receiverRule = $receiverRule?->value;
         $resource->invoiceId = $quote->getInvoiceId()?->toRfc4122();
+        $resource->invoiced = $invoiced;
         $resource->attachmentCount = $attachmentCount;
         $resource->deposits = array_map(static fn (QuoteDeposit $deposit): array => ['invoiceId' => $deposit->invoiceId, 'number' => $deposit->number, 'status' => $deposit->status, 'total' => $deposit->total], $deposits);
         $resource->customerReference = $header->customerReference;

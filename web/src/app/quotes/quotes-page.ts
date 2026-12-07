@@ -109,7 +109,12 @@ export class QuotesPage implements OnInit {
   async ngOnInit(): Promise<void> {
     const companyId = this.company()?.id;
     if (companyId) {
-      this.live.reloadOn(['quote', 'customer'], () => this.reload(companyId), this.destroyRef);
+      // An invoice cancelled turns its quote from « Facturé » back to « Accepté ».
+      this.live.reloadOn(
+        ['quote', 'customer', 'invoice'],
+        () => this.reload(companyId),
+        this.destroyRef,
+      );
       await this.facade.loadListContext(companyId);
     }
   }

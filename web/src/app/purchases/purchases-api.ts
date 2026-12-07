@@ -400,6 +400,7 @@ function toOrder(
     establishmentId: raw.establishmentId ?? null,
     issueDate: raw.issueDate ?? null,
     expectedOn: raw.expectedOn ?? null,
+    late: raw.late ?? false,
     remarksPrinted: raw.remarksPrinted ?? null,
     notesInternal: raw.notesInternal ?? null,
     lines: (raw.lines ?? []).map((line) => ({

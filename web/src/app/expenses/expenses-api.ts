@@ -471,6 +471,7 @@ function toExpense(raw: ExpenseExpenseRead | ExpenseJsonldExpenseRead): ExpenseR
     amountGross: raw.amountGross ?? '',
     currency: raw.currency ?? '',
     dueDate: raw.dueDate ?? null,
+    late: raw.late ?? false,
     paymentMethod: raw.paymentMethod ?? null,
     paidOn: raw.paidOn ?? null,
     withholdingRate: raw.withholdingRate ?? null,

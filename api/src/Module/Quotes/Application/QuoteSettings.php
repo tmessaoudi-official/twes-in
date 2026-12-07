@@ -29,6 +29,8 @@ final readonly class QuoteSettings implements DeclaresSettings
     public const string VALIDITY_DAYS = 'quote.validity_days';
     public const string SIGNATURE_BLOCK = 'quote.signature_block';
     public const string RECEIVER = 'quote.receiver';
+    /** How many days ahead of its end, today included, a sent quote still unanswered is put on « À surveiller ». */
+    public const string WATCH_ENDING_DAYS = 'watch.quotes_ending_days';
     public const int DEFAULT_VALIDITY_DAYS = 30;
     public const int MAX_VALIDITY_DAYS = 365;
     /** The module's key, as QuotesModule declares it. */
@@ -44,6 +46,8 @@ final readonly class QuoteSettings implements DeclaresSettings
         // require it at every answer or switch it off.
         // The key and the choices are written out, as the labels gate reads them: ReceiverRule's cases.
         yield new SettingDefinition('quote.receiver', SettingType::Enum, 'optional', SettingChain::Parties, $parties, 'settings.quote.receiver', self::MODULE, choices: ['off', 'optional', 'required']);
+        // Three days: time to call the customer back while the price still binds.
+        yield new SettingDefinition(self::WATCH_ENDING_DAYS, SettingType::Int, 3, SettingChain::Parties, [SettingLevel::Company], 'settings.watch.quotes_ending_days', self::MODULE, min: 1, max: 90);
     }
 
     /** Whether an answer from this customer names who gave it, as the customer, its group and its company say. */

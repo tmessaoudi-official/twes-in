@@ -110,6 +110,14 @@ final readonly class ManageExpenses implements DeclaresAuditActions
      * Whether the company's screens name a vendor merged away by its own name rather than the vendor kept for it
      * (`vendors.merged_names_on_screens`); the books keep the vendor recorded either way.
      */
+    /** The first due day not yet late on the company's own day, its days of grace counted (ExpenseSettings). */
+    public function lateBefore(Company $company): string
+    {
+        $today = new \DateTimeImmutable($this->clock->now()->setTimezone(new \DateTimeZone($company->getTimezone()))->format('Y-m-d'), new \DateTimeZone('UTC'));
+
+        return ExpenseSettings::lateBefore($this->settings, $company, $today);
+    }
+
     public function namesVendorAsRecorded(Company $company): bool
     {
         return VendorNameSettings::RECORDED === $this->settings->value(new SettingContext($company), VendorNameSettings::MERGED_NAMES);

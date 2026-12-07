@@ -20,14 +20,21 @@ export type ExpenseStatus = 'draft' | 'recorded' | 'paid';
 
 export const EXPENSE_STATUSES: readonly ExpenseStatus[] = ['draft', 'recorded', 'paid'];
 
-/** Where each status stands (design direction § 1.1); the badge's tone derives from it. */
-export const EXPENSE_STATUS_STAGES: Readonly<Record<ExpenseStatus, LifecycleStage>> = {
+/**
+ * What a list or a header shows: a recorded expense whose due day and the company's days of grace have passed reads
+ * « En retard », which the API works out and does not store.
+ */
+export type ExpenseShownStatus = ExpenseStatus | 'late';
+
+/** Where each status stands (design direction § 1.1); the badge's tone derives from it. A late one is an alarm. */
+export const EXPENSE_STATUS_STAGES: Readonly<Record<ExpenseShownStatus, LifecycleStage>> = {
   draft: 'not-started',
   recorded: 'under-way',
+  late: 'alarm',
   paid: 'done',
 };
 
-export const EXPENSE_STATUS_TONES: Readonly<Record<ExpenseStatus, StatusTone>> =
+export const EXPENSE_STATUS_TONES: Readonly<Record<ExpenseShownStatus, StatusTone>> =
   tonesOf(EXPENSE_STATUS_STAGES);
 
 export type PaymentMethod = 'transfer' | 'cash' | 'check' | 'card' | 'other';
@@ -110,6 +117,8 @@ export interface ExpenseRow {
   amountGross: string;
   currency: string;
   dueDate: string | null;
+  /** Recorded, unpaid, and past its due day and the company's days of grace, as the API says. */
+  late: boolean;
   paymentMethod: PaymentMethod | null;
   paidOn: string | null;
   /** What the payment withheld from the supplier: percent with three decimals, and the amount; null when nothing was. */

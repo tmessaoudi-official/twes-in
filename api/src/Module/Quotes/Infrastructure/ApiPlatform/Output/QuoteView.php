@@ -24,6 +24,7 @@ use App\Records\Application\DraftCancels;
 use App\Settings\Application\ReadSetting;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * How every quotes endpoint answers a quote: its figures worked out, whether it expired on the company's day, how many
@@ -71,6 +72,7 @@ final readonly class QuoteView
         $counts = $this->manage->attachmentCounts($company, $quotes);
         $deposits = $this->invoices->depositsOf($company, array_map(static fn (Quote $quote) => $quote->getId(), $quotes));
         $deliveries = $this->deliveriesOf($quotes);
+        $standing = $this->invoices->standing($company, array_values(array_filter(array_map(static fn (Quote $quote): ?Uuid => $quote->getInvoiceId(), $quotes))));
         $drafts = array_values(array_map(static fn (Quote $quote) => $quote->getId(), array_filter($quotes, static fn (Quote $quote): bool => QuoteStatus::Draft === $quote->getStatus())));
         $deleteAlone = $this->drafts->notOffered($company, 'quote', $drafts);
 
@@ -82,6 +84,7 @@ final readonly class QuoteView
             $deposits[$quote->getId()->toRfc4122()] ?? [],
             $deliveries[$quote->getId()->toRfc4122()] ?? null,
             $withReceiverRule ? QuoteSettings::receiverRule($this->settings, $quote->getCustomer()) : null,
+            isset($standing[$quote->getInvoiceId()?->toRfc4122() ?? '']),
         )), $quotes);
     }
 

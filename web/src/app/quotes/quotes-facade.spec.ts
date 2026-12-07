@@ -23,6 +23,7 @@ const sent: QuoteRow = {
   number: 'DEV-2026-10-00001',
   status: 'sent',
   expired: false,
+  invoiced: false,
   customerId: 'k1',
   recordedCustomerName: 'Acme',
   customerName: 'Acme',

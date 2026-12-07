@@ -346,6 +346,9 @@ final class QuotesTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         $invoiceId = $this->stringAt($this->json(), 'invoiceId');
+        self::assertTrue($this->json()['invoiced'], 'a quote on an invoice that stands says it is invoiced');
+        $this->getJson($this->path().'?q=RFQ-12');
+        self::assertSame([true], array_column($this->jsonList(), 'invoiced'), 'its list row says so too');
         $this->getJson($this->companyPath().'/invoices/'.$invoiceId);
         $invoice = $this->json();
         self::assertSame(['draft', $this->customer->getId()->toRfc4122(), 'RFQ-12', 'Livraison comprise.', '10.000'], [$invoice['status'], $invoice['customerId'], $invoice['customerReference'], $invoice['notesPrinted'], $invoice['discountAmount']]);
@@ -359,6 +362,10 @@ final class QuotesTest extends ApiTestCase
         self::assertSame(['quote_on_invoice', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');
         $this->postJson($this->companyPath().'/invoices/'.$invoiceId.'/cancel', null);
         self::assertResponseIsSuccessful();
+        $this->getJson($this->path($id));
+        self::assertFalse($this->json()['invoiced'], 'its invoice cancelled, the quote is accepted again, to invoice');
+        $this->getJson($this->path().'?q=RFQ-12');
+        self::assertSame([false], array_column($this->jsonList(), 'invoiced'));
         $this->postJson($this->path($id).'/invoice', null);
         self::assertResponseIsSuccessful();
         self::assertNotSame($invoiceId, $this->json()['invoiceId'], 'again once that draft is cancelled');
@@ -594,6 +601,9 @@ final class QuotesTest extends ApiTestCase
         $this->postJson($this->path($refused).'/receiver', $correct);
         self::assertResponseIsSuccessful();
         self::assertSame(['name' => 'Sami Trabelsy', 'contactId' => null], $this->json()['receivedBy']);
+        $this->client->request('GET', $this->path($refused).'/pdf');
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('<div data-testid="received-by"><dt>Reçu par</dt><dd><bdi>Sami Trabelsy</bdi></dd></div>', (string) end(static::getContainer()->get(FakePdfRenderer::class)->rendered), 'the print names who answered as put right, a quote keeping no print of its own');
         self::assertSame('["Sami Trabelsi"]', $this->em()->getConnection()->fetchOne("SELECT jsonb_path_query_array(receiver_corrections, '$[*].previous')::text FROM quote WHERE id = ?", [$refused]), 'beside the journal, every name a correction replaced is kept on the quote');
         $this->postJson($this->path($refused).'/receiver', $correct);
         self::assertResponseIsSuccessful();
@@ -721,6 +731,7 @@ final class QuotesTest extends ApiTestCase
         $html = (string) end(static::getContainer()->get(FakePdfRenderer::class)->rendered);
         self::assertStringContainsString('Bon pour accord', $html);
         self::assertStringContainsString('jusqu’au', $html);
+        self::assertStringContainsString('<p data-testid="amount-in-words">Arrêté le présent devis à la somme TTC', $html, 'a Tunisian company writes the total out in words, as on its invoices');
         self::assertStringContainsString('<bdi>'.$kept, $html);
         self::assertStringNotContainsString('Taxe du devis', $html);
 
@@ -803,6 +814,72 @@ final class QuotesTest extends ApiTestCase
         $today = $printed($id);
         self::assertStringContainsString(self::BLUE_LOGO, $today, 'in today\'s look, today\'s logo');
         self::assertStringContainsString('Devis-Beta', $today, 'and today\'s wording');
+    }
+
+    /**
+     * A sent quote whose validity ends within the company's days, today included, or has ended unanswered, waits on
+     * « À surveiller » for whoever may follow it up: the soonest end first, each leaving once answered, never a draft.
+     */
+    public function testASentQuoteNearingOrPastItsEndIsWatchedUntilAnswered(): void
+    {
+        $this->signedIn([...self::WRITER, 'company.read']);
+        $this->give(SettingLevel::Company, 'quote.validity_days', 1);
+        $tomorrow = $this->sent();
+        $past = $this->sent();
+        $this->em()->getConnection()->executeStatement('UPDATE quote SET valid_until = ? WHERE id = ?', [self::dayOf($this->company, '-2 days'), $past]);
+        $answered = $this->accepted();
+        $this->draft();
+        $this->give(SettingLevel::Company, 'quote.validity_days', 2);
+        $inTwoDays = $this->sent();
+        $this->give(SettingLevel::Company, 'quote.validity_days', 3);
+        $inThreeDays = $this->sent();
+
+        $this->getJson($this->companyPath().'/watch');
+        self::assertResponseIsSuccessful();
+        self::assertContains(['quote.to_follow_up', 3], $this->watchSubjects(), 'ended two days ago, ends tomorrow, ends in two days: three days, today included');
+        $rows = $this->watchRows('quote.to_follow_up');
+        self::assertSame([$past, $tomorrow, $inTwoDays], array_column($rows, 'subjectId'), 'the soonest end first; never an answered quote nor a draft');
+        $params = $rows[1]['params'] ?? null;
+        self::assertIsArray($params);
+        self::assertSame(['customer' => 'Carthage Conseil', 'validUntil' => self::dayOf($this->company, '+1 day'), 'days' => -1], array_diff_key($params, ['number' => true]));
+        self::assertIsString($params['number'] ?? null);
+        self::assertMatchesRegularExpression('/\S/', $params['number']);
+        $ended = $rows[0]['params'] ?? null;
+        self::assertIsArray($ended);
+        self::assertSame(2, $ended['days'] ?? null, 'ended two days ago');
+        self::assertNotContains($answered, array_column($rows, 'subjectId'));
+
+        $this->give(SettingLevel::Company, 'watch.quotes_ending_days', 4);
+        self::assertContains($inThreeDays, array_column($this->watchRows('quote.to_follow_up'), 'subjectId'), 'the company watches further ahead');
+        $this->postJson($this->path($past).'/refuse', ['refusalReason' => 'Trop cher.']);
+        self::assertResponseIsSuccessful();
+        self::assertNotContains($past, array_column($this->watchRows('quote.to_follow_up'), 'subjectId'), 'answered: it leaves');
+
+        // The test client's requests reboot the kernel: the company is the one its entity manager holds now.
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $this->createUser('reader@twes.local', 'password-1234', $company, ['company.read', 'quote.read'], 'reader');
+        $this->login('reader@twes.local', 'password-1234');
+        $this->getJson($this->companyPath().'/watch');
+        self::assertNotContains('quote.to_follow_up', array_column($this->watchSubjects(), 0), 'a reader does not follow quotes up');
+    }
+
+    /** @return list<array{mixed, mixed}> the summary's subjects as kind and count */
+    private function watchSubjects(): array
+    {
+        $subjects = $this->json()['subjects'] ?? null;
+        self::assertIsArray($subjects);
+
+        return array_values(array_map(static fn (mixed $subject): array => \is_array($subject) ? [$subject['kind'] ?? null, $subject['count'] ?? null] : [null, null], $subjects));
+    }
+
+    /** @return list<array<mixed>> */
+    private function watchRows(string $kind): array
+    {
+        $this->getJson($this->companyPath().'/watch/'.$kind);
+        self::assertResponseIsSuccessful();
+
+        return array_values(array_filter($this->jsonList(), \is_array(...)));
     }
 
     /** @param array<string, mixed> $changes */

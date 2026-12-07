@@ -2483,6 +2483,7 @@
     "statuses": {
       "draft": "Brouillon",
       "recorded": "Comptabilisée",
+      "late": "En retard",
       "paid": "Payée"
     },
     "fixed_notes": {
@@ -3405,6 +3406,7 @@
       "sent": "Envoyé",
       "expired": "Expiré",
       "accepted": "Accepté",
+      "invoiced": "Facturé",
       "refused": "Refusé",
       "cancelled": "Classé sans suite"
     },

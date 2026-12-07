@@ -21,6 +21,7 @@ use App\Module\Purchases\Infrastructure\ApiPlatform\Resource\PurchaseOrderResour
 use App\Records\Application\DraftCancels;
 use App\Settings\Application\ReadSetting;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
+use Psr\Clock\ClockInterface;
 
 /**
  * How every orders endpoint answers an order: its prices and costs only to whoever may read costs, its net amounts at
@@ -29,7 +30,7 @@ use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
  */
 final readonly class PurchaseOrderView
 {
-    public function __construct(private OrderProducts $products, private VendorNamesShown $vendorNames, private CompanyGuard $guard, private CurrencyScales $scales, private ReadSetting $settings, private DraftCancels $drafts)
+    public function __construct(private OrderProducts $products, private VendorNamesShown $vendorNames, private CompanyGuard $guard, private CurrencyScales $scales, private ReadSetting $settings, private DraftCancels $drafts, private ClockInterface $clock)
     {
     }
 
@@ -57,6 +58,8 @@ final readonly class PurchaseOrderView
         $printable = $seesCost || PurchaseOrderPrintSettings::printsWithoutPrices($this->settings, $company);
         $scale = $this->scales->of($company->getCurrency());
         $tolerance = PurchaseReceiptSettings::overReceiptTolerance($this->settings, $company);
+        $today = new \DateTimeImmutable($this->clock->now()->setTimezone(new \DateTimeZone($company->getTimezone()))->format('Y-m-d'), new \DateTimeZone('UTC'));
+        $lateBefore = PurchaseReceiptSettings::lateBefore($this->settings, $company, $today);
         $named = [];
         foreach ($orders as $order) {
             foreach ($order->getLines() as $line) {
@@ -80,10 +83,12 @@ final readonly class PurchaseOrderView
         $drafts = array_values(array_map(static fn (PurchaseOrder $order) => $order->getId(), array_filter($orders, static fn (PurchaseOrder $order): bool => PurchaseOrderStatus::Draft === $order->getStatus())));
         $deleteAlone = $this->drafts->notOffered($company, 'purchase_order', $drafts);
 
-        return array_map(static function (PurchaseOrder $order) use ($seesCost, $printable, $scale, $tracking, $tolerance, $shown, $deleteAlone): PurchaseOrderResource {
+        return array_map(static function (PurchaseOrder $order) use ($seesCost, $printable, $scale, $tracking, $tolerance, $shown, $deleteAlone, $lateBefore): PurchaseOrderResource {
             $resource = PurchaseOrderResource::of($order, $seesCost, $scale, $tracking, $tolerance);
             $resource->offersCancel = !isset($deleteAlone[$order->getId()->toRfc4122()]);
             $resource->printable = $printable;
+            $awaited = PurchaseOrderStatus::Sent === $order->getStatus() || PurchaseOrderStatus::PartlyReceived === $order->getStatus();
+            $resource->late = $awaited && null !== $resource->expectedOn && $resource->expectedOn < $lateBefore;
             $resource->vendorName = $shown[$order->getVendorId()->toRfc4122()] ?? $resource->vendorName;
 
             return $resource;

@@ -66,6 +66,8 @@
     {% if quote.issueDate %}<div><dt>{{ 'quote.issue_date'|trans({}, t, locale) }}</dt><dd>{{ quote.issueDate|date(dateFormat, 'UTC') }}</dd></div>{% endif %}
     {% if quote.validUntil %}<div><dt>{{ 'quote.valid_until'|trans({}, t, locale) }}</dt><dd>{{ quote.validUntil|date(dateFormat, 'UTC') }}</dd></div>{% endif %}
     {% if header.customerReference %}<div><dt>{{ 'quote.customer_reference'|trans({}, t, locale) }}</dt><dd><bdi>{{ header.customerReference }}</bdi></dd></div>{% endif %}
+    {#- Who answered for the customer, as an invoice names who received. #}
+    {% if page.receiverName %}<div data-testid="received-by"><dt>{{ 'quote.received_by'|trans({}, t, locale) }}</dt><dd><bdi>{{ page.receiverName }}</bdi></dd></div>{% endif %}
   </dl>
 
   <table>
@@ -113,6 +115,18 @@
   </table>
   {%- if page.savings %}
     <p data-testid="savings">{{ 'totals.savings'|trans({'%amount%': page.savings|decimal(scale, locale, page.numberFormat)}, t, locale) }}</p>
+  {%- endif %}
+  {%- if page.amountInWords %}
+    <p data-testid="amount-in-words">{{ 'totals.in_words_quote'|trans({}, t, locale) }} {{ page.amountInWords }}.</p>
+  {%- endif %}
+  {%- if page.howToPay and seller.iban %}
+    <div class="mention" data-testid="how-to-pay">
+      <strong>{{ 'payment.how_to_pay'|trans({}, t, locale) }}</strong>
+      <div>{{ 'payment.iban'|trans({}, t, locale) }} <bdi>{{ seller.iban }}</bdi>{% if seller.bic %} · {{ 'payment.bic'|trans({}, t, locale) }} <bdi>{{ seller.bic }}</bdi>{% endif %}</div>
+      {%- if quote.number %}
+        <div>{{ 'payment.reference'|trans({}, t, locale) }} <bdi>{{ quote.number }}</bdi></div>
+      {%- endif %}
+    </div>
   {%- endif %}
   <p class="muted">{{ 'totals.currency'|trans({'%currency%': seller.currency}, t, locale) }}</p>
   {%- if quote.validUntil %}

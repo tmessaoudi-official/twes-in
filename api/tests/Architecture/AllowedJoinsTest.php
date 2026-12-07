@@ -45,6 +45,7 @@ final class AllowedJoinsTest extends KernelTestCase
         'Module/Invoices/Infrastructure/Reports/WithholdingSufferedReport.php -> customer',
         'Module/Invoices/Infrastructure/Watch/InvoiceWatch.php -> customer',
         'Module/Invoices/Infrastructure/Watch/InvoiceWatch.php -> product',
+        'Module/Quotes/Infrastructure/Watch/QuoteWatch.php -> customer',
     ];
 
     public function testAContextReadsAnothersTablesOnlyWhereRuled(): void

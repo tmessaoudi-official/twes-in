@@ -30,9 +30,9 @@
       "printed_notes": "Notes imprimées sur les documents",
       "printed_notes_hint": "Un texte imprimé dans le bloc « Remarques » des factures, avoirs, devis, bons de livraison et bons de commande, sous les remarques propres au document.",
       "how_to_pay": "Imprimer sur les factures comment payer (IBAN, BIC, numéro à rappeler)",
-      "how_to_pay_hint": "Sous les totaux d’une facture, l’IBAN et le BIC de l’entreprise, avec le numéro de la facture comme référence à indiquer. Rien ne s’imprime sans IBAN enregistré, ni sur un avoir.",
+      "how_to_pay_hint": "Sous les totaux d’une facture ou d’un devis, l’IBAN et le BIC de l’entreprise, avec le numéro du document comme référence à indiquer. Rien ne s’imprime sans IBAN enregistré, ni sur un avoir.",
       "amount_in_words": "Écrire le total en lettres sur les documents",
-      "amount_in_words_hint": "Sous les totaux d’une facture ou d’un avoir, le total TTC écrit en lettres : « Arrêtée la présente facture à la somme TTC de : … ».",
+      "amount_in_words_hint": "Sous les totaux d’une facture, d’un avoir ou d’un devis, le total TTC écrit en lettres : « Arrêtée la présente facture à la somme TTC de : … ».",
       "savings_line": "Imprimer sous les totaux ce que les remises font économiser (« Vous économisez… »)",
       "savings_line_hint": "Sous les totaux d’une facture ou d’un devis imprimé, une ligne dit le montant HT que les remises ont retiré. L’écran le montre toujours.",
       "paid_stamp": "Tamponner sur la copie à jour ce que la facture est devenue (« Acquittée », « Soldée », « Réglée partiellement »)",
@@ -134,7 +134,9 @@
       "pace_days": "À surveiller : rythme des sorties lu sur ce nombre de jours",
       "pace_days_hint": "Pour « Bientôt en rupture », les sorties moyennes par jour sont lues sur ce nombre de derniers jours : court, il suit vite un changement ; long, il lisse les semaines creuses.",
       "instruments_days": "À surveiller : chèques et traites signalés ce nombre de jours avant leur échéance",
-      "instruments_days_hint": "Aujourd’hui compris : à 7, un chèque ou une traite apparaît dans « À surveiller » la semaine de son jour, pour être remis à temps ; une fois son jour passé, il y reste jusqu’à son encaissement."
+      "instruments_days_hint": "Aujourd’hui compris : à 7, un chèque ou une traite apparaît dans « À surveiller » la semaine de son jour, pour être remis à temps ; une fois son jour passé, il y reste jusqu’à son encaissement.",
+      "quotes_ending_days": "À surveiller : devis signalés ce nombre de jours avant la fin de leur validité",
+      "quotes_ending_days_hint": "Aujourd’hui compris : à 3, un devis envoyé sans réponse apparaît dans « À surveiller » trois jours avant sa fin ; une fois sa date passée, il y reste jusqu’à ce que le client réponde."
     },
     "aged_balance": {
       "first_days": "Balance âgée : fin de la 1ʳᵉ tranche (jours)",
@@ -734,7 +736,9 @@
     },
     "purchase_order": {
       "print_for_non_cost_readers": "Bon de commande pour qui ne voit pas les coûts",
-      "print_for_non_cost_readers_hint": "Sans prix, sans total ni référence fournisseur, le bon porte la mention « Sans prix »."
+      "print_for_non_cost_readers_hint": "Sans prix, sans total ni référence fournisseur, le bon porte la mention « Sans prix ».",
+      "late_grace_days": "Commandes : jours de grâce avant « En retard »",
+      "late_grace_days_hint": "Une commande envoyée dont la marchandise n’est pas toute reçue passe « En retard » le lendemain du jour attendu, plus ce nombre de jours. À 0, dès le lendemain."
     },
     "members": {
       "admin_grants_admin": "L’admin donne le rôle admin",
@@ -795,6 +799,10 @@
         "installation_security_updated": "Qui apprend une mise à jour de sécurité",
         "installation_security_updated_hint": "Quand une version corrigeant une faille a été appliquée hors de la fenêtre choisie. Les propriétaires sont toujours prévenus ; chacun choisit ensuite la cloche ou l’e-mail dans « Mon compte › Notifications »."
       }
+    },
+    "expense": {
+      "late_grace_days": "Dépenses : jours de grâce avant « En retard »",
+      "late_grace_days_hint": "Une dépense enregistrée et pas encore payée passe « En retard » le lendemain de son échéance, plus ce nombre de jours. À 0, dès le lendemain."
     }
   }
 }

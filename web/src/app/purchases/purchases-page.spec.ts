@@ -50,6 +50,7 @@ function order(id: string, patch: Partial<PurchaseOrderRow>): PurchaseOrderRow {
     establishmentId: null,
     issueDate: null,
     expectedOn: null,
+    late: false,
     remarksPrinted: null,
     notesInternal: null,
     lines: [],

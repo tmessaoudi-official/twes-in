@@ -208,6 +208,11 @@ final class PurchaseOrderResource
     #[Groups([self::READ, self::WRITE])]
     public ?string $expectedOn = null;
 
+    /** Sent, not wholly received, and its expected day and the company's days of grace passed on the company's day: « En retard ». */
+    #[ApiProperty(writable: false)]
+    #[Groups([self::READ])]
+    public bool $late = false;
+
     /** Printed on the order, for the vendor. */
     #[Assert\Length(max: PurchaseOrderHeader::TEXT_MAX, groups: [self::WRITE], payload: ['reason' => 'invalid_text', 'params' => ['max' => PurchaseOrderHeader::TEXT_MAX]])]
     #[Groups([self::READ, self::WRITE])]

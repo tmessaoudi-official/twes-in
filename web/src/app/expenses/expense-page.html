@@ -22,8 +22,8 @@
           class="flex flex-wrap items-center gap-x-1 text-sm text-on-surface-variant"
           data-testid="expense-status"
         >
-          <app-status-badge [tone]="tones[expense.status]">
-            {{ 'expenses.statuses.' + expense.status | translate }}
+          <app-status-badge [tone]="tones[shownOf(expense)]">
+            {{ 'expenses.statuses.' + shownOf(expense) | translate }}
           </app-status-badge>
           @if (expense.amountToCheck) {
             <app-status-badge tone="warning" data-testid="expense-amount-to-check">

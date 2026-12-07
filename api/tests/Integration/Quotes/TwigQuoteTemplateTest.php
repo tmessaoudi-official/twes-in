@@ -164,4 +164,84 @@ final class TwigQuoteTemplateTest extends KernelTestCase
         self::assertStringNotContainsString('Exonération de TVA', $without);
         self::assertStringNotContainsString('%reference%', $without);
     }
+
+    /** A quote writes its total out in words and says how to pay as an invoice does, each where the customer's settings ask. */
+    public function testTheTotalInWordsAndHowToPayPrintWhereTheSettingsAsk(): void
+    {
+        self::bootKernel();
+        $now = new \DateTimeImmutable('2026-10-07 09:00:00');
+        $units = new InMemoryUnits();
+        $taxes = new InMemoryTaxComponents();
+        $establishments = new InMemoryEstablishments();
+        $company = new Company('Atelier Durand', 'FR', 'EUR', 'fr', 'Europe/Paris', new \DateTimeImmutable());
+        new ProvisionCompany(ShippedFiscalPresets::presets(), $taxes, $units, $establishments, new InMemoryNumberingSeries(), ShippedFiscalPresets::scales(), new MockClock($now))->handle($company);
+        $customer = Customer::create($company, 'CLI-0009', new CustomerProfile(CustomerKind::Company, 'Garage Martin'), null, new CustomerTaxRegime('FR', 'standard', 'fiscal.regime.standard', [], null, 0, $now), [], $now);
+        $unit = $units->ofCodeInCompany('C62', $company->getId());
+        self::assertNotNull($unit);
+        $quote = Quote::create($company, $establishments->ofCompany($company->getId())[0], $customer, new QuoteHeader(), [
+            new QuoteLineDetails(null, 'Réglage', '1', $unit, '200', null, []),
+        ], $now);
+        $totals = new QuoteTotals(ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::scales());
+        $seller = SellerSnapshot::of($company, $quote->getEstablishment());
+        $withIban = new SellerSnapshot($seller->name, $seller->legalForm, $seller->identifiers, $seller->address, $seller->phone, $seller->email, 'FR7630006000011234567890189', 'AGRIFRPP', $seller->currency, $seller->vatRegime);
+        $page = static fn (?string $inWords, bool $howToPay): QuotePage => new QuotePage(
+            $quote,
+            $totals->of($quote),
+            CustomerSnapshot::of($customer),
+            $withIban,
+            QuotePage::DRAFT,
+            'fr',
+            '',
+            false,
+            names: KeptNames::of($quote),
+            amountInWords: $inWords,
+            howToPay: $howToPay,
+        );
+        $template = static::getContainer()->get(QuoteTemplate::class);
+
+        $asked = $template->html($page('deux cents euros', true));
+        self::assertMatchesRegularExpression('#<p data-testid="amount-in-words">Arrêté le présent devis à la somme TTC de\x{00A0}: deux cents euros\.</p>#u', $asked);
+        self::assertStringContainsString('data-testid="how-to-pay"', $asked);
+        self::assertStringContainsString('<bdi>FR7630006000011234567890189</bdi>', $asked);
+        self::assertStringNotContainsString('Référence à indiquer', $asked, 'a draft has no number to quote');
+
+        $not = $template->html($page(null, false));
+        self::assertStringNotContainsString('data-testid="amount-in-words"', $not);
+        self::assertStringNotContainsString('data-testid="how-to-pay"', $not);
+    }
+
+    /** Who answered a quote prints among its facts, as who received prints on an invoice; nobody named, no line. */
+    public function testWhoAnsweredPrintsAmongTheFacts(): void
+    {
+        self::bootKernel();
+        $now = new \DateTimeImmutable('2026-10-07 09:00:00');
+        $units = new InMemoryUnits();
+        $taxes = new InMemoryTaxComponents();
+        $establishments = new InMemoryEstablishments();
+        $company = new Company('Atelier Durand', 'FR', 'EUR', 'fr', 'Europe/Paris', new \DateTimeImmutable());
+        new ProvisionCompany(ShippedFiscalPresets::presets(), $taxes, $units, $establishments, new InMemoryNumberingSeries(), ShippedFiscalPresets::scales(), new MockClock($now))->handle($company);
+        $customer = Customer::create($company, 'CLI-0010', new CustomerProfile(CustomerKind::Company, 'Garage Martin'), null, new CustomerTaxRegime('FR', 'standard', 'fiscal.regime.standard', [], null, 0, $now), [], $now);
+        $unit = $units->ofCodeInCompany('C62', $company->getId());
+        self::assertNotNull($unit);
+        $quote = Quote::create($company, $establishments->ofCompany($company->getId())[0], $customer, new QuoteHeader(), [
+            new QuoteLineDetails(null, 'Réglage', '1', $unit, '200', null, []),
+        ], $now);
+        $totals = new QuoteTotals(ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::scales());
+        $page = static fn (?string $receiver): QuotePage => new QuotePage(
+            $quote,
+            $totals->of($quote),
+            CustomerSnapshot::of($customer),
+            SellerSnapshot::of($company, $quote->getEstablishment()),
+            null,
+            'fr',
+            '',
+            false,
+            names: KeptNames::of($quote),
+            receiverName: $receiver,
+        );
+        $template = static::getContainer()->get(QuoteTemplate::class);
+
+        self::assertStringContainsString('<div data-testid="received-by"><dt>Reçu par</dt><dd><bdi>Sami Trabelsi</bdi></dd></div>', $template->html($page('Sami Trabelsi')));
+        self::assertStringNotContainsString('data-testid="received-by"', $template->html($page(null)));
+    }
 }

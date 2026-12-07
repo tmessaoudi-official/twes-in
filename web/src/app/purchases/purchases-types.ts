@@ -33,19 +33,28 @@ export const PURCHASE_ORDER_STATUSES: readonly PurchaseOrderStatus[] = [
 ];
 
 /**
- * Where each status stands (design direction § 1.1): a draft is not started, a sent order is under way, one partly
- * received waits for the rest, a received or closed one is done and a cancelled one withdrawn.
+ * What a list or a header shows: a sent or partly received order whose expected day and the company's days of grace
+ * have passed reads « En retard », which the API works out and does not store.
  */
-export const PURCHASE_ORDER_STATUS_STAGES: Readonly<Record<PurchaseOrderStatus, LifecycleStage>> = {
+export type PurchaseOrderShownStatus = PurchaseOrderStatus | 'late';
+
+/**
+ * Where each status stands (design direction § 1.1): a draft is not started, a sent order is under way, one partly
+ * received waits for the rest, a late one is an alarm, a received or closed one is done and a cancelled one withdrawn.
+ */
+export const PURCHASE_ORDER_STATUS_STAGES: Readonly<
+  Record<PurchaseOrderShownStatus, LifecycleStage>
+> = {
   draft: 'not-started',
   sent: 'under-way',
   partly_received: 'needs-action',
+  late: 'alarm',
   received: 'done',
   closed: 'done',
   cancelled: 'withdrawn',
 };
 
-export const PURCHASE_ORDER_STATUS_TONES: Readonly<Record<PurchaseOrderStatus, StatusTone>> =
+export const PURCHASE_ORDER_STATUS_TONES: Readonly<Record<PurchaseOrderShownStatus, StatusTone>> =
   tonesOf(PURCHASE_ORDER_STATUS_STAGES);
 
 /** Whether goods may still be received against an order in this state. */
@@ -124,6 +133,8 @@ export interface PurchaseOrderRow {
   establishmentId: string | null;
   issueDate: string | null;
   expectedOn: string | null;
+  /** Still awaited past its expected day and the company's days of grace, as the API says. */
+  late: boolean;
   remarksPrinted: string | null;
   notesInternal: string | null;
   lines: PurchaseOrderLine[];

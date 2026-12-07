@@ -247,6 +247,11 @@ final class QuoteWorkflowTest extends TestCase
             {
                 throw new \LogicException('not on the receiver\'s path');
             }
+
+            public function standing(Company $company, array $invoiceIds): array
+            {
+                throw new \LogicException('not on the receiver\'s path');
+            }
         };
     }
 

@@ -2483,6 +2483,7 @@
     "statuses": {
       "draft": "مسودة",
       "recorded": "مسجّل محاسبيًا",
+      "late": "متأخر",
       "paid": "مدفوع"
     },
     "fixed_notes": {
@@ -3405,6 +3406,7 @@
       "sent": "مُرسَل",
       "expired": "منتهي الصلاحية",
       "accepted": "مقبول",
+      "invoiced": "مفوتر",
       "refused": "مرفوض",
       "cancelled": "دون متابعة"
     },

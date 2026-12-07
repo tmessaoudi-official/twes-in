@@ -22,7 +22,7 @@ final class PurchaseReceiptSettingsTest extends TestCase
     {
         $definitions = [...new PurchaseReceiptSettings()->settings()];
 
-        self::assertCount(2, $definitions);
+        self::assertCount(3, $definitions);
         self::assertSame(PurchaseReceiptSettings::RECEIVER, $definitions[0]->key);
         self::assertSame(array_map(static fn (ReceiverRule $rule): string => $rule->value, ReceiverRule::cases()), $definitions[0]->choices, 'the label gate reads them from the source, so they are written out and this keeps them equal');
         self::assertSame(ReceiverRule::Optional->value, $definitions[0]->default);
@@ -36,5 +36,14 @@ final class PurchaseReceiptSettingsTest extends TestCase
         self::assertSame(PurchaseReceiptSettings::OVER_RECEIPT_TOLERANCE, $tolerance->key, 'the label gate reads the key from the source, so it is written out and this keeps it equal');
         self::assertSame([SettingType::Int, 0, 0, 100], [$tolerance->type, $tolerance->default, $tolerance->min, $tolerance->max], 'a whole percent; 0 refuses any excess, as before the setting');
         self::assertSame([SettingChain::Parties, [SettingLevel::Company], 'purchases'], [$tolerance->chain, $tolerance->overridableAt, $tolerance->module]);
+    }
+
+    public function testTheCompanySaysHowManyDaysPastItsExpectedDayAnOrderReadsLateNoneByDefault(): void
+    {
+        $grace = [...new PurchaseReceiptSettings()->settings()][2];
+
+        self::assertSame(PurchaseReceiptSettings::LATE_GRACE_DAYS, $grace->key);
+        self::assertSame([SettingType::Int, 0, 0, 90], [$grace->type, $grace->default, $grace->min, $grace->max], 'whole days; 0 reads late the day after the expected one');
+        self::assertSame([SettingChain::Parties, [SettingLevel::Company], 'purchases'], [$grace->chain, $grace->overridableAt, $grace->module]);
     }
 }

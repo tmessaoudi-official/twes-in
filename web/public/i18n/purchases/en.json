@@ -22,6 +22,7 @@
       "draft": "Draft",
       "sent": "Sent",
       "partly_received": "Partly received",
+      "late": "Late",
       "received": "Received",
       "closed": "Closed",
       "cancelled": "Cancelled"

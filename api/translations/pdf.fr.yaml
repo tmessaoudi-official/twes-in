@@ -70,6 +70,7 @@ quote:
     issue_date: 'Date'
     valid_until: 'Valable jusqu’au'
     customer_reference: 'Votre référence'
+    received_by: 'Reçu par'
     remarks: 'Remarques'
     validity: 'Ce devis engage nos prix jusqu’au %date% inclus.'
     agreement:
@@ -93,6 +94,7 @@ totals:
     amount_due: 'Net à payer'
     in_words: 'Arrêtée la présente facture à la somme TTC de :'
     in_words_credit_note: 'Arrêté le présent avoir à la somme TTC de :'
+    in_words_quote: 'Arrêté le présent devis à la somme TTC de :'
     subtotal: 'Total HT'
     total_tax: 'Total des taxes'
     total: 'Total TTC'

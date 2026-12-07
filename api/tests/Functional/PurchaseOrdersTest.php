@@ -74,6 +74,49 @@ final class PurchaseOrdersTest extends ApiTestCase
         $this->site = $this->stringAt($this->jsonList()[0], 'id');
     }
 
+    /**
+     * A sent order whose goods are not all in is late once the day they were expected and the days of grace the
+     * company gives have passed on the company's own day; a draft, an order naming no day or a closed one never is.
+     */
+    public function testASentOrderIsLateOnceItsExpectedDayAndTheCompanysGraceHavePassed(): void
+    {
+        $this->signedIn('writer', self::WRITER);
+        $order = function (?string $expectedOn, bool $send = true): string {
+            $this->postJson($this->path(), ['vendorId' => $this->vendor, 'expectedOn' => $expectedOn, 'lines' => [['productId' => $this->screws, 'quantity' => '10']]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            $id = $this->stringAt($this->json(), 'id');
+            if ($send) {
+                $this->postJson($this->path($id).'/send', null);
+                self::assertResponseIsSuccessful();
+            }
+
+            return $id;
+        };
+        $yesterday = $order(self::dayOf($this->company, '-1 day'));
+        $today = $order($this->today());
+        $undated = $order(null);
+        $draft = $order(self::dayOf($this->company, '-5 days'), false);
+        $late = function (): array {
+            $this->getJson($this->path());
+            self::assertResponseIsSuccessful();
+
+            return array_column($this->jsonList(), 'late', 'id');
+        };
+
+        $shown = $late();
+        self::assertSame([true, false, false, false], [$shown[$yesterday] ?? null, $shown[$today] ?? null, $shown[$undated] ?? null, $shown[$draft] ?? null], 'expected yesterday is late; today is not yet; no day, no lateness; a draft is not sent');
+        $this->getJson($this->path($yesterday));
+        self::assertTrue($this->json()['late'], 'its page says the same');
+
+        $this->give('purchase_order.late_grace_days', 1);
+        self::assertFalse($late()[$yesterday], 'one day of grace: expected yesterday is not late yet');
+
+        $this->give('purchase_order.late_grace_days', 0);
+        $this->postJson($this->path($yesterday).'/cancel', null);
+        self::assertResponseIsSuccessful();
+        self::assertFalse($this->json()['late'], 'cancelled, nothing is awaited');
+    }
+
     public function testAWriterDraftsAnOrderWhoseLinesStartFromTheirProductsAndSeesNoPrice(): void
     {
         $this->signedIn('writer', self::WRITER);

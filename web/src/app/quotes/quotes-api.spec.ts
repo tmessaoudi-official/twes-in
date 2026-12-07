@@ -195,10 +195,14 @@ describe('QuotesApi', () => {
     expect(request.request.params.getAll('customerId[]')).toEqual(['k1']);
     expect(request.request.params.get('issueDate[from]')).toBe('2026-10-01');
     expect(request.request.params.get('order[validUntil]')).toBe('asc');
-    request.flush({ member: [raw({ status: 'sent', expired: true })], totalItems: 1 });
+    request.flush({
+      member: [raw({ status: 'sent', expired: true, invoiced: true })],
+      totalItems: 1,
+    });
     const page = await pending;
     expect(page.total).toBe(1);
     expect(page.rows[0]?.expired).toBe(true);
+    expect(page.rows[0]?.invoiced).toBe(true);
   });
 
   it('creates a draft with the lines as typed', async () => {

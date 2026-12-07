@@ -204,6 +204,50 @@ final class ExpensesTest extends ApiTestCase
         self::assertSame(['version'], array_column($this->arrayAt($this->json(), 'violations'), 'propertyPath'));
     }
 
+    /**
+     * An expense recorded and not yet paid is late once its due day, the vendor's terms counted from its day, and the
+     * days of grace the company gives have passed on the company's own day; a draft or a paid one never is.
+     */
+    public function testAnExpenseToPayIsLateOnceItsDueDayAndTheCompanysGraceHavePassed(): void
+    {
+        $this->signedIn(['expense.read', 'expense.write', 'company.read', 'company.settings']);
+        $fuel = $this->category('Carburant');
+        $recorded = function (string $date) use ($fuel): string {
+            $this->postJson($this->path(), $this->expense(['date' => $date, 'categoryId' => $fuel]));
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            $id = $this->stringAt($this->json(), 'id');
+            $this->postJson($this->path($id).'/record', null);
+            self::assertResponseIsSuccessful();
+
+            return $id;
+        };
+        $dueYesterday = $recorded(self::dayOf($this->company, '-31 days'));
+        $dueToday = $recorded(self::dayOf($this->company, '-30 days'));
+        $this->postJson($this->path(), $this->expense(['date' => self::dayOf($this->company, '-40 days')]));
+        $draft = $this->stringAt($this->json(), 'id');
+        $late = function (): array {
+            $this->getJson($this->path());
+            self::assertResponseIsSuccessful();
+
+            return array_column($this->jsonList(), 'late', 'id');
+        };
+
+        $shown = $late();
+        self::assertSame([true, false, false], [$shown[$dueYesterday] ?? null, $shown[$dueToday] ?? null, $shown[$draft] ?? null], 'due yesterday is late; due today is not yet; a draft owes nothing');
+        $this->getJson($this->path($dueYesterday));
+        self::assertTrue($this->json()['late'], 'its page says the same');
+
+        $this->sendJson('PUT', $this->companyPath().'/settings/expense.late_grace_days', ['level' => 'company', 'value' => 1]);
+        self::assertResponseIsSuccessful();
+        self::assertFalse($late()[$dueYesterday], 'one day of grace: due yesterday is not late yet');
+
+        $this->sendJson('PUT', $this->companyPath().'/settings/expense.late_grace_days', ['level' => 'company', 'value' => 0]);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->path($dueYesterday).'/pay', ['paymentMethod' => 'cash', 'paidOn' => self::dayOf($this->company)]);
+        self::assertResponseIsSuccessful();
+        self::assertFalse($this->json()['late'], 'paid, it owes nothing more');
+    }
+
     public function testAWriterDraftsAnExpenseWhoseFiguresComeFromTheNetAndTheRate(): void
     {
         $this->signedIn(['expense.read', 'expense.write']);
@@ -619,8 +663,8 @@ final class ExpensesTest extends ApiTestCase
         // Measured 11 on 2026-09-25 (16 for six rows before), the session and the company's checks included, plus one:
         // the read of whether the person ended this session (the connected devices screen), made on every signed-in request,
         // and two for the page's bills: their lines with the rates, then their taxes; and one for how the company's screens
-        // name a vendor merged away.
-        self::assertLessThanOrEqual(15, $statements[6]);
+        // name a vendor merged away, and one for the days of grace before an expense to pay reads « En retard ».
+        self::assertLessThanOrEqual(16, $statements[6]);
         $counts = array_column($this->jsonList(), 'attachmentCount', 'reference');
         ksort($counts);
         self::assertSame(['F-2026-101' => 0, 'F-2026-102' => 1, 'F-2026-103' => 0, 'F-2026-104' => 1, 'F-2026-105' => 0, 'F-2026-106' => 1], $counts, 'each row still counts its own');

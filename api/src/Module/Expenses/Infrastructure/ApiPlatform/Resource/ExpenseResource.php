@@ -26,6 +26,7 @@ use App\Module\Expenses\Domain\Model\ExpenseLineTax;
 use App\Module\Expenses\Domain\Model\ExpenseTax;
 use App\Module\Expenses\Domain\ValueObject\ExpenseAmounts;
 use App\Module\Expenses\Domain\ValueObject\ExpenseDetails;
+use App\Module\Expenses\Domain\ValueObject\ExpenseStatus;
 use App\Module\Expenses\Domain\ValueObject\TejOperationCode;
 use App\Module\Expenses\Infrastructure\ApiPlatform\State\Processor\ClassifyExpenseWithholdingProcessor;
 use App\Module\Expenses\Infrastructure\ApiPlatform\State\Processor\CreateExpenseProcessor;
@@ -322,6 +323,11 @@ final class ExpenseResource
     #[Groups([self::READ])]
     public ?string $dueDate = null;
 
+    /** Recorded, not paid, and its due day and the company's days of grace passed on the company's day: « En retard ». */
+    #[ApiProperty(writable: false)]
+    #[Groups([self::READ])]
+    public bool $late = false;
+
     #[ApiProperty(schema: ['type' => ['string', 'null'], 'enum' => ['transfer', 'cash', 'check', 'card', 'other', null]])]
     #[Assert\NotBlank(groups: [self::PAY])]
     #[Assert\Choice(callback: [self::class, 'methods'], groups: [self::PAY])]
@@ -382,7 +388,8 @@ final class ExpenseResource
     #[Groups([self::READ])]
     public bool $amountToCheck = false;
 
-    public static function of(Expense $expense, int $currencyScale, int $attachmentCount, ?string $suggestedWithholdingRate = null, bool $vendorAsRecorded = false): self
+    /** @param string $lateBefore the first due day not late, YYYY-MM-DD (ManageExpenses::lateBefore) */
+    public static function of(Expense $expense, int $currencyScale, int $attachmentCount, string $lateBefore, ?string $suggestedWithholdingRate = null, bool $vendorAsRecorded = false): self
     {
         $amount = static fn (string $stored): string => Decimal::format(Decimal::of($stored), $currencyScale);
         $resource = new self();
@@ -422,6 +429,7 @@ final class ExpenseResource
         $resource->amountGross = $amount($expense->getAmountGross());
         $resource->currency = $expense->getCurrency();
         $resource->dueDate = $expense->getDueDate()?->format('Y-m-d');
+        $resource->late = ExpenseStatus::Recorded === $expense->getStatus() && null !== $resource->dueDate && $resource->dueDate < $lateBefore;
         $resource->paymentMethod = $expense->getPaymentMethod()?->value;
         $resource->paidOn = $expense->getPaidOn()?->format('Y-m-d');
         $resource->withholdingRate = $expense->getWithholdingRate();

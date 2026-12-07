@@ -57,6 +57,7 @@ export const WATCHED_KINDS = [
   'stock_location',
   'delivery_note',
   'purchase_order',
+  'quote',
   'product',
   'product_reorder_point',
   'setting',

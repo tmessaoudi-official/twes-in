@@ -28,13 +28,13 @@ import { PRESENTATION } from '../shared/settings/settings-registry';
 import type { StatusTone } from '../shared/theme/accent-theme';
 import { withdrawn } from '../shared/theme/lifecycle-tones';
 import { StatusBadge } from '../shared/ui/status-badge';
-import { purchaseOrderSearch, purchasesList } from './purchase-order-forms';
+import { purchaseOrderSearch, purchasesList, shownOrderStatus } from './purchase-order-forms';
 import { PurchasesFacade } from './purchases-facade';
 import {
   PURCHASE_ORDER_STATUS_STAGES,
   PURCHASE_ORDER_STATUS_TONES,
   type PurchaseOrderSearch,
-  type PurchaseOrderStatus,
+  type PurchaseOrderShownStatus,
 } from './purchases-types';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 
@@ -66,10 +66,11 @@ export class PurchasesPage implements OnInit {
     purchasesList(this.auth.hasPermission('product.cost.read')),
   );
   /** A list cell's row is untyped, so the tone is looked up through a typed function. */
-  protected readonly struckOf = (status: PurchaseOrderStatus): boolean =>
+  protected readonly struckOf = (status: PurchaseOrderShownStatus): boolean =>
     withdrawn(PURCHASE_ORDER_STATUS_STAGES[status]);
-  protected readonly toneOf = (status: PurchaseOrderStatus): StatusTone =>
+  protected readonly toneOf = (status: PurchaseOrderShownStatus): StatusTone =>
     PURCHASE_ORDER_STATUS_TONES[status];
+  protected readonly shownOf = shownOrderStatus;
   protected readonly rows = this.facade.orders;
   protected readonly total = this.facade.total;
   protected readonly error = this.facade.error;
@@ -112,9 +113,10 @@ export class PurchasesPage implements OnInit {
   ngOnInit(): void {
     const companyId = this.company()?.id;
     if (companyId) {
-      // A receipt is recorded on its order, and a vendor renamed shows on its drafts.
+      // A receipt is recorded on its order, a vendor renamed shows on its drafts, and the company's days of grace say
+      // which orders read « En retard ».
       this.live.reloadOn(
-        ['purchase_order', 'vendor'],
+        ['purchase_order', 'vendor', 'setting'],
         () => this.reload(companyId),
         this.destroyRef,
       );

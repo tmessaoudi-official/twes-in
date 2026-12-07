@@ -10,6 +10,7 @@ import {
   purchaseOrderSearch,
   purchaseOrderValues,
   refusedPlace,
+  shownOrderStatus,
 } from './purchase-order-forms';
 import type { PurchaseOrderLine, PurchaseOrderRow } from './purchases-types';
 
@@ -45,6 +46,7 @@ const order: PurchaseOrderRow = {
   establishmentId: null,
   issueDate: null,
   expectedOn: '2026-10-25',
+  late: false,
   remarksPrinted: 'Livrer le matin',
   notesInternal: null,
   lines: [line],
@@ -57,6 +59,16 @@ const order: PurchaseOrderRow = {
 };
 
 describe('purchase order forms', () => {
+  it('shows an awaited order the API says is late as late, and nothing else', () => {
+    expect(shownOrderStatus({ ...order, status: 'sent', late: true })).toBe('late');
+    expect(shownOrderStatus({ ...order, status: 'partly_received', late: true })).toBe('late');
+    expect(shownOrderStatus({ ...order, status: 'sent', late: false })).toBe('sent');
+    // Received, closed, cancelled or a draft, nothing is awaited, whatever its expected day.
+    for (const status of ['draft', 'received', 'closed', 'cancelled'] as const) {
+      expect(shownOrderStatus({ ...order, status, late: true })).toBe(status);
+    }
+  });
+
   it('strips the zeros the API pads a decimal with, and nothing else', () => {
     expect(plainDecimal('2.000')).toBe('2');
     expect(plainDecimal('2.5000')).toBe('2.5');

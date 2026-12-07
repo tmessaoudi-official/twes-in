@@ -22,6 +22,7 @@ use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
 use App\Shared\Application\PdfRenderer;
 use App\Shared\Application\PdfRenderingFailed;
+use App\Shared\Domain\Service\AmountInWords;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\ValueObject\SellerSnapshot;
 use Symfony\Component\Uid\Uuid;
@@ -81,6 +82,9 @@ final readonly class PrintQuote
             QuantityTotals::ofUnits(array_map(static fn (QuoteLine $line): array => [$line->getUnit(), $line->getQuantity()], $quote->getLines()), $names),
             $printing->print->exemptionReference,
             $names,
+            $printing->print->amountInWords ? AmountInWords::of($totals->total, $quote->getCompany()->getCurrency(), $printing->language) : null,
+            $printing->print->howToPay,
+            $quote->getReceivedBy()?->name,
         ))));
     }
 

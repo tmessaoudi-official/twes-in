@@ -204,6 +204,18 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
         return null !== $invoice && InvoiceStatus::Cancelled !== $invoice->getStatus();
     }
 
+    public function standing(Company $company, array $invoiceIds): array
+    {
+        $standing = [];
+        foreach ([] === $invoiceIds ? [] : $this->invoices->ofIdsInCompany($invoiceIds, $company->getId()) as $invoice) {
+            if (InvoiceStatus::Cancelled !== $invoice->getStatus()) {
+                $standing[$invoice->getId()->toRfc4122()] = true;
+            }
+        }
+
+        return $standing;
+    }
+
     /** What the quote's operations are, where the company's law asks; null when a line names no product, for the person to say. */
     private function operationsOf(Quote $quote): ?OperationCategory
     {

@@ -40,6 +40,7 @@ import {
   paymentForm,
   paymentInput,
   paymentValues,
+  shownExpenseStatus,
 } from './expense-forms';
 import { ExpensesFacade } from './expenses-facade';
 import { RECURRING_EXPENSES_MODULE } from './expenses-nav';
@@ -135,6 +136,7 @@ export class ExpensePage {
   readonly expenseId = input<string | undefined>(undefined);
 
   protected readonly tones = EXPENSE_STATUS_TONES;
+  protected readonly shownOf = shownExpenseStatus;
   protected readonly id = computed(() => this.expenseId() ?? null);
   protected readonly busy = this.facade.busy;
   protected readonly error = this.facade.error;
@@ -215,6 +217,8 @@ export class ExpensePage {
   protected readonly sync = liveRecord({
     kind: 'expense',
     id: this.id,
+    // The company's days of grace say whether it reads « En retard ».
+    readsAgainOn: ['setting'],
     form: this.form,
     reload: async () => {
       const companyId = this.company()?.id;

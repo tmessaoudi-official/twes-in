@@ -22,6 +22,7 @@
       "draft": "Brouillon",
       "sent": "Envoyée",
       "partly_received": "Reçue en partie",
+      "late": "En retard",
       "received": "Reçue",
       "closed": "Clôturée",
       "cancelled": "Annulée"

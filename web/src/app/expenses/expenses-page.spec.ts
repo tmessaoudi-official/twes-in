@@ -69,6 +69,7 @@ const fuel: ExpenseRow = {
   amountGross: '119.000',
   currency: 'TND',
   dueDate: '2026-10-10',
+  late: false,
   paymentMethod: null,
   paidOn: null,
   notes: null,

@@ -50,10 +50,11 @@ final readonly class ExpenseCollectionProvider implements ProviderInterface
 
         $page = $this->manage->search($company, $search, $this->paging->request($operation, $context));
         $attached = $this->manage->attachmentCounts($company, $page->items);
+        $lateBefore = $this->manage->lateBefore($company);
 
         return $this->paging->paginator(
             $page,
-            static fn (Expense $expense) => ExpenseResource::of($expense, $scale, $attached[$expense->getId()->toRfc4122()] ?? 0, vendorAsRecorded: $recorded),
+            static fn (Expense $expense) => ExpenseResource::of($expense, $scale, $attached[$expense->getId()->toRfc4122()] ?? 0, $lateBefore, vendorAsRecorded: $recorded),
         );
     }
 }

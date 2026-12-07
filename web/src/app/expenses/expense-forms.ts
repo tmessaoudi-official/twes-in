@@ -23,6 +23,7 @@ import {
   type ExpensePayment,
   type ExpenseRow,
   type ExpenseSearch,
+  type ExpenseShownStatus,
   type ExpenseSortKey,
   type ExpenseTax,
   type PaymentMethod,
@@ -31,6 +32,11 @@ import {
 import { typedText } from '../shared/form/typed-text';
 
 const FIELDS = 'expenses.fields';
+
+/** What a list or a header shows: « En retard » for a recorded expense the API says is past its due day and grace. */
+export function shownExpenseStatus(expense: ExpenseRow): ExpenseShownStatus {
+  return expense.status === 'recorded' && expense.late ? 'late' : expense.status;
+}
 
 /** The list's intervals, as the API names them (docs/SPEC.md § 7, 2026-10-06 00:15, row 197). */
 const EXPENSE_INTERVALS: readonly { id: string; kind: 'day' | 'amount'; label: string }[] = [
@@ -111,7 +117,7 @@ export const EXPENSES_LIST: ListDescriptor<ExpenseRow> = {
       id: 'status',
       priority: 'high',
       label: `${FIELDS}.status`,
-      value: (row) => row.status,
+      value: (row) => shownExpenseStatus(row),
       sortable: true,
       width: 150,
     },

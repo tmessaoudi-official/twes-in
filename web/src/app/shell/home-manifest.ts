@@ -42,7 +42,7 @@ export const HOME_PANELS: readonly HomePanel[] = [
  */
 export const NO_HOME_PANEL: Readonly<Record<string, string>> = {
   quotes:
-    'the quotes awaiting an answer are a tile of the lively home (plan row L3, « Devis en attente »)',
+    'the quotes awaiting an answer are a tile of the lively home (plan row L3, « Devis en attente »), those whose validity ends are « À surveiller »’s (quote.to_follow_up)',
   delivery_notes:
     'the delivery notes to invoice are a tile of the lively home (plan row L3, « BL à facturer »)',
   purchases:

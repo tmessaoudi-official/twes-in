@@ -57,7 +57,13 @@ class StaticLoader implements TranslateLoader {
         },
       },
       quotes: {
-        statuses: { draft: 'Brouillon', sent: 'Envoyé', expired: 'Expiré', accepted: 'Accepté' },
+        statuses: {
+          draft: 'Brouillon',
+          sent: 'Envoyé',
+          expired: 'Expiré',
+          accepted: 'Accepté',
+          invoiced: 'Facturé',
+        },
         fixed: { sent: 'Il attend la réponse du client.' },
         actions: { send_message_numbered: 'N° {{number}} · {{total}} · {{customer}}' },
       },
@@ -116,6 +122,7 @@ const draft: QuoteRow = {
   number: null,
   status: 'draft',
   expired: false,
+  invoiced: false,
   customerId: 'k1',
   recordedCustomerName: null,
   customerName: 'Carthage',
@@ -1235,7 +1242,7 @@ describe('QuotePage', () => {
     expect(q('quote-deposit-1')).toBeNull();
     expect(q('document-action-deposit')).not.toBeNull();
 
-    quote.set({ ...accepted, invoiceId: 'i7' });
+    quote.set({ ...accepted, invoiceId: 'i7', invoiced: true });
     fixture.destroy();
     await open('q1');
     expect(q('document-action-deposit')).toBeNull();
@@ -1452,12 +1459,41 @@ describe('QuotePage', () => {
     });
   });
 
-  it('links an invoiced quote to its invoice and invoices it no more', async () => {
-    quote.set({ ...accepted, invoiceId: 'i7' });
+  it('links an invoiced quote to its invoice, says « Facturé » and invoices it no more', async () => {
+    quote.set({ ...accepted, invoiceId: 'i7', invoiced: true });
     await open('q1');
 
     expect(q('document-action-invoice')).toBeNull();
     expect(q('quote-invoice')?.getAttribute('href')).toBe('/invoices/i7');
+    expect(q('quote-status')?.textContent).toContain('Facturé');
+  });
+
+  // An invoice's change is announced under the invoice: a quote on it is read again for whether it still stands.
+  it('reads an invoiced quote again when an invoice is cancelled, and stops saying « Facturé »', async () => {
+    quote.set({ ...accepted, invoiceId: 'i7', invoiced: true });
+    await open('q1');
+    facade.loadQuote.mockImplementation(async () =>
+      quote.set({ ...accepted, invoiceId: 'i7', invoiced: false }),
+    );
+    facade.loadQuote.mockClear();
+
+    await announceSaved('invoice', 'i7', null, 'invoice.cancelled');
+    await settle();
+
+    expect(facade.loadQuote).toHaveBeenCalledWith('c1', 'q1');
+    expect(q('quote-status')?.textContent).not.toContain('Facturé');
+    expect(q('document-action-invoice')).not.toBeNull();
+  });
+
+  it('offers to invoice again, as accepted, once the invoice it was drafted into is cancelled', async () => {
+    quote.set({ ...accepted, invoiceId: 'i7', invoiced: false });
+    await open('q1');
+
+    expect(q('document-action-invoice')).not.toBeNull();
+    expect(q('document-action-deposit')).not.toBeNull();
+    expect(q('quote-status')?.textContent).toContain('Accepté');
+    expect(q('quote-status')?.textContent).not.toContain('Facturé');
+    expect(q('quote-invoice')).toBeNull();
   });
 
   // docs/SPEC.md § 7, the live line figures: a quote is worked out as it is typed, as an invoice is.
