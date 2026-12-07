@@ -27,6 +27,8 @@ final readonly class DemoSettings implements DeclaresSettings
     public const string ENABLED = 'demo.enabled';
     public const string MOST = 'demo.sandboxes_max';
     public const int DEFAULT_MOST = 10;
+    public const int MIN_MOST = 3;
+    public const int MAX_MOST = 100;
     public const string SERVER = 'server';
     public const string SHOP = 'onprem';
 
@@ -42,6 +44,6 @@ final readonly class DemoSettings implements DeclaresSettings
     {
         yield new SettingDefinition(self::ENABLED, SettingType::Bool, self::SHOP !== $this->installation, SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.demo_enabled', self::MODULE);
         // At least one place per country, so a claimed sandbox can always be replaced while the other waits.
-        yield new SettingDefinition(self::MOST, SettingType::Int, self::DEFAULT_MOST, SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.demo_sandboxes_max', self::MODULE, min: 3, max: 100);
+        yield new SettingDefinition(self::MOST, SettingType::Int, self::DEFAULT_MOST, SettingChain::Platform, [SettingLevel::Platform], 'settings.platform.demo_sandboxes_max', self::MODULE, min: self::MIN_MOST, max: self::MAX_MOST);
     }
 }

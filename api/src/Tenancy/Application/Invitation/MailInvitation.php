@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace App\Tenancy\Application\Invitation;
 
+use App\Settings\Application\DocumentFormats;
+use App\Settings\Application\ReadSetting;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Repository\InvitationRepository;
 use App\Tenancy\Domain\ValueObject\InvitationToken;
@@ -27,6 +29,7 @@ final readonly class MailInvitation
         private InvitationMailer $mailer,
         private ClockInterface $clock,
         private Transactions $transactions,
+        private ReadSetting $settings,
         #[Autowire(param: 'app.invitation.accept_url')]
         private string $acceptUrlTemplate,
     ) {
@@ -54,6 +57,7 @@ final readonly class MailInvitation
                 $company->getTimezone(),
                 $invitation->getExpiresAt(),
                 $company->getId(),
+                DocumentFormats::of($this->settings, $company)['dateFormat'],
             );
         });
 

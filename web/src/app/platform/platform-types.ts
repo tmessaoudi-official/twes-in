@@ -170,8 +170,17 @@ export interface PlatformSettings {
   /** Null where the API declares no such setting. */
   readonly phones: PlatformPhones | null;
   readonly versions: Readonly<Record<string, number>>;
+  /** Every setting the platform holds a value of its own for, which a reset gives back to its declared default. */
+  readonly overrides: readonly PlatformOverride[];
   /** Each key's value as the platform holds it, which a save sent again after its answer was lost is compared with. */
   readonly values: Readonly<Record<string, unknown>>;
+}
+
+/** A setting the operator changed: its label, and the value the platform holds, which the reset's « Annuler » puts back. */
+export interface PlatformOverride {
+  readonly key: string;
+  readonly labelKey: string;
+  readonly value: unknown;
 }
 
 /**

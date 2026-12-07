@@ -72,7 +72,6 @@ final readonly class SymfonyNotificationMailer implements NotificationMailer
                 'openUrl' => $this->openUrl,
                 'stopUrl' => $stopUrl,
                 'productName' => $this->productName,
-                'locale' => $mail->locale,
             ]);
         $email->getHeaders()->addTextHeader('List-Unsubscribe', '<'.$stopUrl.'>');
 

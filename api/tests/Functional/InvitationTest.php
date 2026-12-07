@@ -11,6 +11,9 @@ namespace App\Tests\Functional;
 
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\ValueObject\Email;
+use App\Settings\Application\ChangeSettings;
+use App\Settings\Application\SettingContext;
+use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Application\RealtimePublisher;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Invitation;
@@ -425,6 +428,27 @@ final class InvitationTest extends ApiTestCase
         $this->signOut();
         $this->getJson('/api/invitations/'.$token);
         self::assertResponseIsSuccessful();
+    }
+
+    /** The deadline is written as the company writes its days, as every other mail writes one through MailFigures. */
+    public function testTheMailWritesItsDeadlineInTheCompanysOrderOfADay(): void
+    {
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($this->company), 'presentation.date-format', SettingLevel::Company, 'ymd', null);
+        $this->createUser('owner@twes.local', 'password-1234', $this->company, ['*'], Role::OWNER);
+        $this->login('owner@twes.local', 'password-1234');
+        $this->stepUp('password-1234');
+        $this->postJson('/api/companies/'.$this->company->getId()->toRfc4122().'/members', ['email' => 'stranger@twes.local', 'role' => Role::MEMBER]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $invitation = $this->em()->getRepository(Invitation::class)->findOneBy(['email' => Email::fromString('stranger@twes.local')]);
+        self::assertInstanceOf(Invitation::class, $invitation);
+        $mark = self::mailMark();
+
+        $this->deliverQueued();
+
+        $mail = self::mailsSince($mark)[0] ?? null;
+        self::assertInstanceOf(MimeEmail::class, $mail);
+        $deadline = $invitation->getExpiresAt()->setTimezone(new \DateTimeZone($this->company->getTimezone()))->format('Y-m-d H:i');
+        self::assertStringContainsString($deadline, (string) $mail->getHtmlBody());
     }
 
     /** The mark is written by the worker, which no screen hears unless it is said: « À surveiller » kept its old count. */

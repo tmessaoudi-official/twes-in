@@ -21,6 +21,7 @@ import {
   type PlatformImports,
   type PlatformError,
   type PlatformNumber,
+  type PlatformOverride,
   type PlatformPhones,
   type PlatformSettings,
   type PlatformSignup,
@@ -112,6 +113,9 @@ export class PlatformFacade {
   /** Whether the installation shows what is coming until a company or a person chooses, null until read. */
   readonly showComing = this.showComingSignal.asReadonly();
   readonly passkeys = this.passkeysSignal.asReadonly();
+  private readonly overridesSignal = signal<readonly PlatformOverride[]>([]);
+  /** Every setting the platform holds a value of its own for, empty until read. */
+  readonly overrides = this.overridesSignal.asReadonly();
   private readonly subscriptionSignal = signal<PlatformSubscriptionRow | null>(null);
   private readonly openedSignal = signal<string | null>(null);
   /** The subscription of the company whose panel is open, null while it is being read or where there is none. */
@@ -444,6 +448,47 @@ export class PlatformFacade {
     return saved;
   }
 
+  /**
+   * Gives one setting back to its declared default, behind a recent proof, on the version read, and shows what the
+   * platform then holds; the signed-in state is read again, since this tab reads some of these settings from it (the
+   * phone policy, the channels). Refused as changed since, what the platform holds is read: a setting back at its
+   * default already is this reset, sent again after its answer was lost; one set since stays refused.
+   */
+  async resetSetting(key: string): Promise<boolean> {
+    this.refusedSignal.set({ at: 'reset', refusals: [] });
+    let reset = await this.state.write(
+      async () => {
+        const version = this.versions[key];
+        if (version === undefined) throw new Error(`No version was read for ${key}.`);
+        await this.proven(() => this.api.resetSetting(key, version));
+        this.holdSettings(await this.api.settings());
+        return true;
+      },
+      // Said under the setting's row of the list, which is where « Réinitialiser » was pressed.
+      { failed: this.refusedAt('reset') },
+    );
+    if (!reset && this.state.error() === 'record_changed') {
+      try {
+        this.holdSettings(await this.api.settings());
+        if (!this.overridesSignal().some((row) => row.key === key)) {
+          this.state.clearError();
+          reset = true;
+        }
+      } catch (error) {
+        this.state.fail(error);
+      }
+    }
+    if (reset) await this.auth.refresh();
+    return reset;
+  }
+
+  /** Puts back the value a reset gave up, on the version the reset left. */
+  async putBackSetting(key: string, value: FieldValue): Promise<boolean> {
+    const saved = await this.saveSettings([{ key, value }]);
+    if (saved) await this.auth.refresh();
+    return saved;
+  }
+
   clearError(): void {
     this.state.clearError();
   }
@@ -499,6 +544,7 @@ export class PlatformFacade {
     this.phonesSignal.set(settings.phones);
     this.showComingSignal.set(settings.showComing);
     this.passkeysSignal.set(settings.passkeys);
+    this.overridesSignal.set(settings.overrides);
     this.versions = settings.versions;
   }
 

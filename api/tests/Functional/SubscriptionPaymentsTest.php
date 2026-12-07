@@ -24,6 +24,8 @@ use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Role;
 use App\Tests\Support\MailServerDown;
 use App\Tests\Support\ShippedLanguages;
+use App\Texts\Application\OverrideText;
+use App\Texts\Domain\ValueObject\TextAddress;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\Email as MimeEmail;
 use Symfony\Component\Uid\Uuid;
@@ -532,6 +534,32 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         $through = new \DateTimeImmutable($paidUntil);
         $day = $through->setTimezone(new \DateTimeZone($company->getTimezone()))->format('d.m.Y');
         self::assertStringContainsString("Acme is paid through $day.", $this->mailTo('owner@twes.local'));
+    }
+
+    /**
+     * The decision tells the owner about their company, in its own wording; the declaration tells the platform's
+     * operators, whose mails keep the installation's.
+     */
+    public function testTheOwnersDecisionMailTakesTheCompanysWordingAndTheOperatorsMailDoesNot(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->createUser('owner@twes.local', 'password-1234', $company);
+        $this->createUser('op@twes.local', 'password-1234', operator: true);
+        $this->operatorCreated = true;
+        $texts = static::getContainer()->get(OverrideText::class);
+        $texts->override($company, new TextAddress('fr', 'emails', 'payment_decided.confirmed_heading'), 'Merci, %amount% %currency% bien reçus', 0, null);
+        $texts->override($company, new TextAddress('fr', 'emails', 'payment_declared.heading'), '%company% dit avoir payé', 0, null);
+        $this->subscribe($company, ['paidThrough' => $this->day(-30), 'graceDays' => 0]);
+        $this->login('owner@twes.local', 'password-1234');
+        $this->postJson($this->paymentsOf($company), $this->payment(['paidOn' => $this->day(-1)]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $declarationId = $this->stringAt($this->json(), 'id');
+        self::assertStringNotContainsString('Acme dit avoir payé', $this->mailTo('op@twes.local'));
+
+        $this->signInOperator();
+        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/confirm', []);
+        self::assertResponseIsSuccessful();
+        self::assertMatchesRegularExpression('/Merci, \S.* bien reçus/u', $this->mailTo('owner@twes.local'));
     }
 
     public function testEveryPaymentMethodIsNamedInEveryMailLanguage(): void

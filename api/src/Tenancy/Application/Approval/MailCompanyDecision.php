@@ -38,10 +38,10 @@ final readonly class MailCompanyDecision
         }
         $to = $owner->getEmail()->value;
         match ($decision) {
-            CompanyDecision::Approved => $this->mailer->approved(new CompanyApprovedMail($to, $company->getName(), $this->loginUrl, $owner->getLocale())),
-            CompanyDecision::Restored => $this->mailer->restored(new CompanyApprovedMail($to, $company->getName(), $this->loginUrl, $owner->getLocale())),
-            CompanyDecision::Suspended => $this->mailer->suspended(new CompanyDecisionMail($to, $company->getName(), $owner->getLocale(), $reason)),
-            CompanyDecision::Refused => $this->mailer->refused(new CompanyDecisionMail($to, $company->getName(), $owner->getLocale(), $reason)),
+            CompanyDecision::Approved => $this->mailer->approved(new CompanyApprovedMail($to, $company->getName(), $this->loginUrl, $owner->getLocale(), $company->getId())),
+            CompanyDecision::Restored => $this->mailer->restored(new CompanyApprovedMail($to, $company->getName(), $this->loginUrl, $owner->getLocale(), $company->getId())),
+            CompanyDecision::Suspended => $this->mailer->suspended(new CompanyDecisionMail($to, $company->getName(), $owner->getLocale(), $reason, $company->getId())),
+            CompanyDecision::Refused => $this->mailer->refused(new CompanyDecisionMail($to, $company->getName(), $owner->getLocale(), $reason, $company->getId())),
         };
     }
 }

@@ -11,6 +11,7 @@ namespace App\Tests\Unit\Tenancy\Application;
 
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\ValueObject\Email;
+use App\Settings\Application\PresentationSettings;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\ResolveSettings;
 use App\Settings\Application\SettingCatalog;
@@ -38,6 +39,7 @@ use App\Tests\Support\InMemoryNotifications;
 use App\Tests\Support\InMemoryRoles;
 use App\Tests\Support\InMemorySettings;
 use App\Tests\Support\InMemoryUsers;
+use App\Tests\Support\ShippedLanguages;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -76,7 +78,7 @@ final class InviteToCompanyTest extends TestCase
         $clock = new MockClock('2026-09-09 10:00:00');
         // The worker's part runs as soon as an invitation is queued: what these cases read is the mail it sends.
         $this->queue = new InMemoryInvitationMailQueue();
-        $this->queue->worker = new MailInvitation($this->invitations, $this->mailer, $clock, $transactions, 'https://twes.test/invitations/{token}');
+        $this->queue->worker = new MailInvitation($this->invitations, $this->mailer, $clock, $transactions, new ReadSetting(new ResolveSettings(new SettingCatalog([new PresentationSettings(ShippedLanguages::catalogue())]), new InMemorySettings())), 'https://twes.test/invitations/{token}');
 
         $this->invite = new InviteToCompany(
             $this->companies,

@@ -14,6 +14,8 @@ use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Application\Approval\CompanyDecision;
 use App\Tenancy\Application\Approval\CompanyDecisionMails;
 use App\Tenancy\Domain\Model\Company;
+use App\Texts\Application\OverrideText;
+use App\Texts\Domain\ValueObject\TextAddress;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\Email as MimeEmail;
 use Symfony\Component\Uid\Uuid;
@@ -72,6 +74,27 @@ final class CompanyApprovalTest extends ApiTestCase
         $this->login('nadia@example.test', 'password-1234');
         $this->getJson('/api/companies/'.$company->getId()->toRfc4122().'/members');
         self::assertResponseIsSuccessful();
+    }
+
+    /** A mail about a company is written in the wording the company gives its texts, as its invitation is. */
+    public function testTheDecisionMailsAreWrittenInTheCompanysOwnWording(): void
+    {
+        $company = $this->pendingCompany('Nouvelle Société', 'nadia@example.test');
+        $texts = static::getContainer()->get(OverrideText::class);
+        $texts->override($company, new TextAddress('fr', 'emails', 'company_approved.heading'), '%company% vous souhaite la bienvenue', 0, null);
+        $texts->override($company, new TextAddress('fr', 'emails', 'company_suspended.subject'), '%company% en pause sur %product%', 0, null);
+        $this->signedInAsOperator();
+
+        $this->postJson($this->pathOf($company, 'approve'), []);
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('Nouvelle Société vous souhaite la bienvenue', $this->lastMailTo('nadia@example.test'));
+
+        $this->postJson($this->pathOf($company, 'reject'), ['reason' => 'Contrôle']);
+        self::assertResponseIsSuccessful();
+        $this->lastMailTo('nadia@example.test');
+        $closing = self::newestMail();
+        self::assertInstanceOf(MimeEmail::class, $closing);
+        self::assertStringStartsWith('Nouvelle Société en pause sur ', (string) $closing->getSubject());
     }
 
     public function testApprovingAnOpenCompanyAgainChangesNothingAndMailsNobody(): void

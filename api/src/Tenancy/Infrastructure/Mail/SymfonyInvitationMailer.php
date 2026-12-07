@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tenancy\Infrastructure\Mail;
 
+use App\Shared\Infrastructure\Mail\MailFigures;
 use App\Tenancy\Application\Invitation\InvitationMail;
 use App\Tenancy\Application\Invitation\InvitationMailer;
 use App\Texts\Application\TextsInForce;
@@ -31,6 +32,7 @@ final readonly class SymfonyInvitationMailer implements InvitationMailer
         private MailerInterface $mailer,
         private TextsInForce $texts,
         private TranslatorInterface $translator,
+        private MailFigures $figures,
         #[Autowire(param: 'app.mail.sender')]
         private string $sender,
         #[Autowire(param: 'app.product_name')]
@@ -67,8 +69,8 @@ final readonly class SymfonyInvitationMailer implements InvitationMailer
                     'roleName' => $mail->roleName,
                     'invitedByName' => $mail->invitedByName,
                     'acceptUrl' => $mail->acceptUrl,
-                    'expiresAt' => $mail->expiresAt,
-                    'timezone' => $mail->timezone,
+                    // Written as every mail writes a moment: in the company's zone, then in its order of a day.
+                    'expires' => $this->figures->moment($mail->expiresAt->setTimezone(new \DateTimeZone($mail->timezone))->format('Y-m-d H:i'), $mail->locale, $mail->dateFormat),
                     'productName' => $this->productName,
                 ]),
         );

@@ -190,6 +190,16 @@ final class PasskeyHostTest extends ApiTestCase
             self::assertSame([PasskeyHostSettings::ON_TAILNET_NAME], array_keys($refused->refusals));
             self::assertSame(PasskeysFollowTheirName::PASSKEY_ONLY_FACTOR, $refused->refusals[PasskeyHostSettings::ON_TAILNET_NAME]->reason);
         }
+
+        // The platform page's « Réinitialiser » is refused the same way, on the setting's own field.
+        $this->signOut();
+        $this->login('op@twes.local', self::PASSWORD);
+        $this->stepUp(self::PASSWORD);
+        $version = $this->em()->getConnection()->fetchOne("SELECT version FROM setting WHERE level = 'platform' AND key = ?", [PasskeyHostSettings::ON_TAILNET_NAME]);
+        self::assertIsInt($version);
+        $this->sendJson('DELETE', self::SETTING.'?version='.$version);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => PasskeyHostSettings::ON_TAILNET_NAME, 'reason' => PasskeysFollowTheirName::PASSKEY_ONLY_FACTOR, 'params' => ['count' => 1]]], $this->refusals());
     }
 
     private function signOut(): void

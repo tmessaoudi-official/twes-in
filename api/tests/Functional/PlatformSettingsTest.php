@@ -157,6 +157,59 @@ final class PlatformSettingsTest extends ApiTestCase
         self::assertSame([null], $companies);
     }
 
+    /** A value the operator set is forgotten as a company's is: the default is in force again, and the act audited. */
+    public function testAnOperatorPutsAPlatformSettingBackToItsDefault(): void
+    {
+        $this->signedInAsOperator();
+        $this->sendJson('PUT', self::PATH.'/import.max_rows', ['value' => 1200]);
+        self::assertResponseIsSuccessful();
+        // What the platform page lists as changed here, and offers to put back.
+        $this->getJson(self::PATH);
+        self::assertSame([1200, 'platform'], (static fn (array $row): array => [$row['value'], $row['source']])(array_column($this->jsonList(), null, 'key')['import.max_rows']));
+
+        $this->sendJson('DELETE', self::PATH.'/import.max_rows?version=1');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->getJson(self::PATH);
+        $row = array_column($this->jsonList(), null, 'key')['import.max_rows'];
+        self::assertSame([$row['default'], null], [$row['value'], $row['source']]);
+        self::assertSame([null], $this->em()->getConnection()->fetchFirstColumn("SELECT company_id FROM audit_log WHERE action = 'setting.reset'"));
+
+        // Only a setting this screen may set can be put back from it.
+        $this->sendJson('DELETE', self::PATH.'/presentation.density?version=1');
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->sendJson('DELETE', self::PATH.'/signup.invented?version=1');
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
+    /**
+     * A reset names the version the page read: a value another operator set or forgot since is refused as changed, never
+     * dropped unseen, and a reset naming none is refused before anything is touched.
+     */
+    public function testAResetOnAValueChangedSinceItWasReadIsRefused(): void
+    {
+        $this->signedInAsOperator();
+        $this->sendJson('PUT', self::PATH.'/import.max_rows', ['value' => 1200]);
+        self::assertResponseIsSuccessful();
+        // Another operator's save since: the row now stands at version 2.
+        $this->sendJson('PUT', self::PATH, ['changes' => [['key' => 'import.max_rows', 'value' => 1500, 'version' => 1]]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        $this->sendJson('DELETE', self::PATH.'/import.max_rows?version=1');
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([1500, ['platform' => 2]], [$this->platformRows()['import.max_rows']['value'], $this->platformRows()['import.max_rows']['versions']]);
+
+        $this->sendJson('DELETE', self::PATH.'/import.max_rows');
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(1500, $this->platformRows()['import.max_rows']['value']);
+
+        $this->sendJson('DELETE', self::PATH.'/import.max_rows?version=2');
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        // Forgotten already: a second reset on the version read meets no row and is refused as changed too.
+        $this->sendJson('DELETE', self::PATH.'/import.max_rows?version=2');
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+    }
+
     /** A platform page saves every key it changed in one go, as a company's does (docs/SPEC.md § 7, 2026-10-17 03:44). */
     public function testAnOperatorSavesSeveralPlatformSettingsTogetherOrNone(): void
     {

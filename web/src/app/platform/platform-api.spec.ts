@@ -394,7 +394,14 @@ describe('PlatformApi', () => {
     const settings = api.settings();
 
     http.expectOne('/api/platform/settings').flush([
-      { key: 'signup.enabled', type: 'bool', value: true, versions: { platform: 2 } },
+      {
+        key: 'signup.enabled',
+        type: 'bool',
+        labelKey: 'settings.platform.signup_enabled',
+        value: true,
+        source: 'platform',
+        versions: { platform: 2 },
+      },
       { key: 'signup.approval_required', type: 'bool', value: false, versions: { platform: 1 } },
       {
         key: 'support.phone',
@@ -415,6 +422,7 @@ describe('PlatformApi', () => {
         default: 7,
         min: 1,
         max: 90,
+        source: 'platform',
         versions: { platform: 3 },
       },
       {
@@ -565,6 +573,16 @@ describe('PlatformApi', () => {
         'platform.country': 9,
         'platform.phones.outside_ranges': 10,
       },
+      // The settings the platform holds a value of its own for, which a reset gives back to their default; a row whose
+      // value is the default, or the company's, is not among them.
+      overrides: [
+        { key: 'signup.enabled', labelKey: 'settings.platform.signup_enabled', value: true },
+        {
+          key: 'account.deletion_days',
+          labelKey: 'settings.platform.account_deletion_days',
+          value: 10,
+        },
+      ],
       // Each key's value as held, which a save sent again after its answer was lost is compared with.
       values: {
         'signup.enabled': true,
@@ -632,6 +650,21 @@ describe('PlatformApi', () => {
     request.flush({ key: 'signup.approval_required', value: true });
 
     await done;
+  });
+
+  it('gives one setting back to its default by its key, which the address carries escaped, on the version read', async () => {
+    const done = api.resetSetting('presentation.show-coming', 4);
+
+    const request = http.expectOne('/api/platform/settings/presentation.show-coming?version=4');
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    await done;
+
+    const odd = api.resetSetting('a/b', 1);
+    http
+      .expectOne('/api/platform/settings/a%2Fb?version=1')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await odd;
   });
 
   it('saves every key a form changed in one request, each with the version read', async () => {

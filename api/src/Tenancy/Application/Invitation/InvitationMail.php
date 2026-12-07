@@ -26,6 +26,8 @@ final readonly class InvitationMail
         public \DateTimeImmutable $expiresAt,
         /** The company the person is invited to, whose wording the mail takes. */
         public ?Uuid $companyId = null,
+        /** The company's `presentation.date-format`, which the deadline is written in; `auto` for the language's. */
+        public string $dateFormat = 'auto',
     ) {
     }
 }

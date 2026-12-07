@@ -83,6 +83,7 @@ final readonly class MailPayments
             $this->loginUrl,
             $formats['dateFormat'],
             $formats['numberFormat'],
+            $company->getId(),
         ));
     }
 }

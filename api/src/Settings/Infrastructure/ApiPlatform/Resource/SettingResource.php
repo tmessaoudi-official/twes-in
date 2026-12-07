@@ -14,15 +14,18 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Put;
+use ApiPlatform\Metadata\QueryParameter;
 use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use ApiPlatform\OpenApi\Model\Parameter;
 use App\Settings\Application\ResolvedSetting;
 use App\Settings\Infrastructure\ApiPlatform\Output\SettingLevelValue;
 use App\Settings\Infrastructure\ApiPlatform\State\Processor\ChangePlatformSettingProcessor;
 use App\Settings\Infrastructure\ApiPlatform\State\Processor\ChangeSettingProcessor;
+use App\Settings\Infrastructure\ApiPlatform\State\Processor\ResetPlatformSettingProcessor;
 use App\Settings\Infrastructure\ApiPlatform\State\Processor\ResetSettingProcessor;
 use App\Settings\Infrastructure\ApiPlatform\State\Provider\PlatformSettingCollectionProvider;
 use App\Settings\Infrastructure\ApiPlatform\State\Provider\SettingCollectionProvider;
+use App\Shared\Infrastructure\ApiPlatform\Payload\DeleteVersion;
 use App\Shared\Infrastructure\Intl\GroupedPhones;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -94,6 +97,17 @@ use Symfony\Component\Validator\Constraints as Assert;
             normalizationContext: ['groups' => [self::READ]],
             denormalizationContext: ['groups' => [self::WRITE]],
             validationContext: ['groups' => [self::PLATFORM_WRITE]],
+        ),
+        new Delete(
+            uriTemplate: '/platform/settings/{key}',
+            name: 'platform_setting_reset',
+            requirements: ['key' => self::KEY],
+            processor: ResetPlatformSettingProcessor::class,
+            security: 'is_granted("platform.settings")',
+            read: false,
+            parameters: [
+                'version' => new QueryParameter(schema: DeleteVersion::SCHEMA, required: true, description: 'The version the value was read at; one set or forgotten since answers 409.', constraints: []),
+            ],
         ),
     ],
 )]

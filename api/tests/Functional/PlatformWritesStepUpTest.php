@@ -55,6 +55,7 @@ final class PlatformWritesStepUpTest extends ApiTestCase
         yield 'validate a legal text' => ['POST', '/api/platform/legal-texts/mentions/fr/validate'];
         yield 'change a platform setting' => ['PUT', '/api/platform/settings/support.email'];
         yield 'change several platform settings' => ['PUT', '/api/platform/settings'];
+        yield 'put a platform setting back to its default' => ['DELETE', '/api/platform/settings/support.email?version=1'];
     }
 
     #[DataProvider('platformWrites')]
@@ -67,7 +68,9 @@ final class PlatformWritesStepUpTest extends ApiTestCase
 
         $this->stepUp(self::PASSWORD);
         $this->sendJson($method, $path, []);
-        self::assertNotSame('step_up_required', $this->json()['error'] ?? null, 'the proof given, the write is answered on its merits');
+        // A write answered on its merits may answer nothing at all, as a reset's 204 does.
+        $answer = '' === (string) $this->client->getResponse()->getContent() ? [] : $this->json();
+        self::assertNotSame('step_up_required', $answer['error'] ?? null, 'the proof given, the write is answered on its merits');
     }
 
     public function testCreatingACompanyWaitsForTheProofAndCreatesNothingBefore(): void

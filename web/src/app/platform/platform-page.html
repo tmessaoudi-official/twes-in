@@ -516,6 +516,47 @@
               </div>
             </mat-card-content>
           </mat-card>
+          @if (overrides().length > 0) {
+            <mat-card appearance="outlined" data-testid="platform-overrides">
+              <mat-card-header>
+                <mat-card-title>{{ 'platform.overrides.title' | translate }}</mat-card-title>
+              </mat-card-header>
+              <mat-card-content>
+                <div class="mt-4 flex flex-col gap-3">
+                  <p class="max-w-prose text-sm">{{ 'platform.overrides.intro' | translate }}</p>
+                  <ul class="flex flex-col gap-2">
+                    @for (setting of overrides(); track setting.key) {
+                      <li
+                        class="flex flex-wrap items-center justify-between gap-2"
+                        [attr.data-testid]="'platform-override-' + setting.key"
+                      >
+                        <span>{{ setting.labelKey | translate }}</span>
+                        <button
+                          mat-button
+                          type="button"
+                          (click)="resetSetting(setting.key)"
+                          [disabled]="busy()"
+                          [attr.data-testid]="'platform-reset-' + setting.key"
+                        >
+                          {{ 'settings.overrides.reset' | translate }}
+                        </button>
+                        @if (refusalOf('reset', setting.key); as said) {
+                          <!-- read-retry: a refusal of the reset, put right by what it names, not by asking again -->
+                          <p
+                            role="alert"
+                            class="basis-full text-sm text-error"
+                            [attr.data-testid]="'platform-reset-refused-' + setting.key"
+                          >
+                            {{ said.key | translate: said.params }}
+                          </p>
+                        }
+                      </li>
+                    }
+                  </ul>
+                </div>
+              </mat-card-content>
+            </mat-card>
+          }
 
           <section class="flex flex-col gap-3">
             <div class="flex flex-wrap items-baseline justify-between gap-3">

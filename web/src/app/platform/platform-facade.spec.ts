@@ -79,6 +79,7 @@ const SETTINGS = {
     rows: { key: 'import.max_rows', labelKey: 'l.i', value: 5000, min: 1, max: 5000 },
   },
   phones: { key: 'platform.phones.outside_ranges', value: 'refuse' as 'refuse' | 'keep' },
+  overrides: [{ key: 'import.max_rows', labelKey: 'l.i', value: 5000 }],
   versions: {
     'support.phone': 4,
     'support.whatsapp': 0,
@@ -112,6 +113,7 @@ describe('PlatformFacade', () => {
     settings: vi.fn(),
     setSwitch: vi.fn(),
     saveSettings: vi.fn(),
+    resetSetting: vi.fn(),
     accounts: vi.fn(),
     actOnAccount: vi.fn(),
     companies: vi.fn(),
@@ -416,6 +418,76 @@ describe('PlatformFacade', () => {
       [[{ key: 'import.max_rows', value: 1200, version: 3 }]],
     ]);
     expect(facade.imports()?.rows?.value).toBe(1200);
+  });
+
+  it('gives a setting back to its default behind a proof, shows what the platform then holds, and puts it back on the version the reset left', async () => {
+    await facade.load();
+    expect(facade.overrides()).toEqual(SETTINGS.overrides);
+    api.resetSetting.mockResolvedValue(undefined);
+    api.saveSettings.mockResolvedValue(undefined);
+    api.settings.mockResolvedValueOnce({
+      ...SETTINGS,
+      overrides: [],
+      versions: { ...SETTINGS.versions, 'import.max_rows': 0 },
+    });
+    const refresh = vi.spyOn(TestBed.inject(AuthFacade), 'refresh').mockResolvedValue(undefined);
+
+    expect(await facade.resetSetting('import.max_rows')).toBe(true);
+
+    expect(api.resetSetting.mock.calls).toEqual([['import.max_rows', 3]]);
+    expect(facade.overrides()).toEqual([]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    expect(await facade.putBackSetting('import.max_rows', 5000)).toBe(true);
+
+    // The reset left no row: the value goes back on version 0, not on the 3 read before.
+    expect(api.saveSettings.mock.calls).toEqual([
+      [[{ key: 'import.max_rows', value: 5000, version: 0 }]],
+    ]);
+    expect(facade.overrides()).toEqual(SETTINGS.overrides);
+  });
+
+  it('keeps the settings as they were and names the refusal when a reset is refused', async () => {
+    await facade.load();
+    api.resetSetting.mockRejectedValue(new PlatformRefused('not_found'));
+
+    expect(await facade.resetSetting('import.max_rows')).toBe(false);
+
+    expect(facade.overrides()).toEqual(SETTINGS.overrides);
+    expect(facade.error()).toBe('not_found');
+  });
+
+  it('refused as changed since, reads the platform again and keeps the refusal while the setting is still set', async () => {
+    await facade.load();
+    api.resetSetting.mockRejectedValueOnce(new PlatformRefused('record_changed'));
+    const theirs = [{ key: 'import.max_rows', labelKey: 'l.i', value: 9000 }];
+    api.settings.mockResolvedValueOnce({
+      ...SETTINGS,
+      overrides: theirs,
+      versions: { ...SETTINGS.versions, 'import.max_rows': 4 },
+    });
+
+    expect(await facade.resetSetting('import.max_rows')).toBe(false);
+
+    expect(facade.overrides()).toEqual(theirs);
+    expect(facade.error()).toBe('record_changed');
+  });
+
+  it('refused as changed since, takes a setting already back at its default as this reset, its answer lost', async () => {
+    await facade.load();
+    api.resetSetting.mockRejectedValueOnce(new PlatformRefused('record_changed'));
+    api.settings.mockResolvedValueOnce({
+      ...SETTINGS,
+      overrides: [],
+      versions: { ...SETTINGS.versions, 'import.max_rows': 0 },
+    });
+    const refresh = vi.spyOn(TestBed.inject(AuthFacade), 'refresh').mockResolvedValue(undefined);
+
+    expect(await facade.resetSetting('import.max_rows')).toBe(true);
+
+    expect(facade.overrides()).toEqual([]);
+    expect(facade.error()).toBeNull();
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   // The developer's ruling of 2026-10-29: one platform setting says what becomes of a phone outside the ranges its

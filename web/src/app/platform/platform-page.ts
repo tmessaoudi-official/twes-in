@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { FieldValue } from '../shared/form/form-types';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   ChangeDetectionStrategy,
@@ -478,6 +479,8 @@ export class PlatformPage implements OnInit {
   private readonly supportTyped = unsavedChanges(this.supportGroup, this.supportSaved);
   protected readonly supportChanged = computed(() => this.supportTyped() > 0);
   protected readonly delays = this.platform.delays;
+  /** Every setting the operator changed, each of which « Réinitialiser » gives back to its declared default. */
+  protected readonly overrides = this.platform.overrides;
   /** The delays as typed, by key, until saved; a field never typed in shows what the platform holds. */
   protected readonly delayDraft = linkedSignal<
     readonly PlatformNumber[] | null,
@@ -1033,6 +1036,34 @@ export class PlatformPage implements OnInit {
     } else {
       this.savedSince();
     }
+  }
+
+  /**
+   * Gives one setting back to its default as the company settings do: never said as « enregistré », nothing asked first,
+   * the toast naming the setting and offering the value back, saved again on the version the reset left.
+   */
+  protected async resetSetting(key: string): Promise<void> {
+    const held = this.overrides().find((row) => row.key === key);
+    if (held === undefined || this.busy()) return;
+    const label: string = this.translate.instant(held.labelKey);
+    if (!(await this.platform.resetSetting(key))) {
+      // Another operator set or forgot it since it was read: the list now shows that, and nothing was reset.
+      this.savedSince();
+      return;
+    }
+    this.feedback.success(
+      'settings.overrides.reset_done',
+      { label },
+      {
+        key: 'settings.overrides.undo',
+        run: () =>
+          void this.platform.putBackSetting(key, held.value as FieldValue).then((back) => {
+            // Set by another operator since the reset, the value is theirs and is said so; any other refusal is the page's line.
+            if (back) this.feedback.success('settings.overrides.put_back', { label });
+            else this.savedSince();
+          }),
+      },
+    );
   }
 
   protected async saveDelays(): Promise<void> {

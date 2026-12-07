@@ -186,15 +186,23 @@ final readonly class ChangeSettings implements DeclaresAuditActions
     }
 
     /**
+     * Forgets the value held at one level. Given the version the screen read, the row is held and must still be at it,
+     * 0 meaning no row: a value changed or forgotten since is refused rather than dropped unseen. The company's levels
+     * send none yet (tests/Architecture/RecordVersionsTest lists them).
+     *
      * @throws UnknownSetting
      * @throws SettingLevelRefused
      * @throws InvalidSettingValue
+     * @throws RecordChanged
      */
-    public function reset(SettingContext $context, string $key, SettingLevel $level, ?Uuid $actorUserId): ResolvedSetting
+    public function reset(SettingContext $context, string $key, SettingLevel $level, ?Uuid $actorUserId, ?int $version = null): ResolvedSetting
     {
         [$definition, $address] = $this->locate($context, $key, $level);
-        $this->transactions->run(function () use ($context, $definition, $address, $key, $actorUserId): void {
+        $this->transactions->run(function () use ($context, $definition, $address, $key, $actorUserId, $version): void {
             $setting = $this->settings->lockedFind($address, $key);
+            if (null !== $version && (null === $setting ? 0 : $setting->getVersion()) !== $version) {
+                throw new RecordChanged();
+            }
             if (null === $setting) {
                 return;
             }

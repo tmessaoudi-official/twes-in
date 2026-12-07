@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace App\Tenancy\Application\Approval;
 
+use Symfony\Component\Uid\Uuid;
+
 /** Tells an owner that their company is open: sent in the owner's own language. */
 final readonly class CompanyApprovedMail
 {
@@ -17,6 +19,8 @@ final readonly class CompanyApprovedMail
         public string $companyName,
         public string $loginUrl,
         public string $locale,
+        /** The company the mail is about, whose wording it takes (« Textes »). */
+        public ?Uuid $companyId = null,
     ) {
     }
 }

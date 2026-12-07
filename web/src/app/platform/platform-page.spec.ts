@@ -30,6 +30,7 @@ import type {
   PlatformError,
   PlatformSignup,
   PlatformDemo,
+  PlatformOverride,
   PlatformPasskeys,
   PlatformImports,
   PlatformNumber,
@@ -69,6 +70,7 @@ class StaticLoader implements TranslateLoader {
       },
       import: {
         rejections: {
+          passkey_only_factor: 'Refusé : un compte n’a qu’une clé d’accès comme second facteur.',
           whole_number_between: 'Attendu : un nombre entier de {{min}} à {{max}}.',
           company_closed_down:
             'Son propriétaire a clôturé cette entreprise : lui seul peut la rouvrir, dans les jours prévus.',
@@ -375,6 +377,7 @@ describe('PlatformPage', () => {
   const phones = signal<PlatformPhones | null>(phonesState);
   const showComing = signal<boolean | null>(false);
   const passkeys = signal<PlatformPasskeys | null>({ signInAlone: true, onTailnetName: false });
+  const overrides = signal<readonly PlatformOverride[]>([]);
   const busy = signal(false);
   const error = signal<PlatformError | UnknownRefusal | null>(null);
   const accounts = signal<readonly PlatformAccountRow[]>([account]);
@@ -429,6 +432,9 @@ describe('PlatformPage', () => {
     savePhones: vi.fn(async () => true),
     showComing: showComing.asReadonly(),
     passkeys: passkeys.asReadonly(),
+    overrides: overrides.asReadonly(),
+    resetSetting: vi.fn(async () => true),
+    putBackSetting: vi.fn(async () => true),
     busy,
     error,
     readFailed: computed(() => error() !== null),
@@ -479,6 +485,7 @@ describe('PlatformPage', () => {
     demo.set(demoState);
     imports.set(importsState);
     country.set(countryState);
+    overrides.set([]);
     phones.set(phonesState);
     showComing.set(false);
     passkeys.set({ signInAlone: true, onTailnetName: false });
@@ -1590,6 +1597,115 @@ describe('PlatformPage', () => {
     await fixture.whenStable();
 
     expect(facade.saveDelays).toHaveBeenCalledWith({ 'company.reopen_days': 14 });
+  });
+
+  it('lists the settings the platform changed and gives one back to its default, its value offered back', async () => {
+    const { fixture, query } = await render();
+    // Nothing changed: no list at all.
+    expect(query('platform-overrides')).toBeNull();
+
+    overrides.set([
+      { key: 'import.max_rows', labelKey: 'settings.platform.import_max_rows', value: 1200 },
+    ]);
+    fixture.detectChanges();
+    expect(query('platform-override-import.max_rows')!.textContent).toContain(
+      'Lignes au plus par fichier importé',
+    );
+
+    query<HTMLButtonElement>('platform-reset-import.max_rows')!.click();
+    await fixture.whenStable();
+
+    expect(facade.resetSetting).toHaveBeenCalledWith('import.max_rows');
+    const feedback = TestBed.inject(Feedback) as RecordedFeedback;
+    // Never said as saved: the toast names the setting and offers its value back.
+    expect(feedback.said).toEqual([
+      expect.objectContaining({
+        kind: 'success',
+        key: 'settings.overrides.reset_done',
+        params: { label: 'Lignes au plus par fichier importé' },
+        action: expect.objectContaining({ key: 'settings.overrides.undo' }),
+      }),
+    ]);
+
+    feedback.said[0]!.action!.run();
+    await fixture.whenStable();
+    expect(facade.putBackSetting).toHaveBeenCalledWith('import.max_rows', 1200);
+    await vi.waitFor(() =>
+      expect(feedback.said.at(-1)).toEqual(
+        expect.objectContaining({ key: 'settings.overrides.put_back' }),
+      ),
+    );
+  });
+
+  it("says a reset or its undo met another operator's change as saved since, never as done", async () => {
+    overrides.set([
+      { key: 'import.max_rows', labelKey: 'settings.platform.import_max_rows', value: 1200 },
+    ]);
+    const { fixture, query } = await render();
+    const feedback = TestBed.inject(Feedback) as RecordedFeedback;
+    facade.resetSetting.mockImplementationOnce(async () => {
+      error.set('record_changed');
+      return false;
+    });
+
+    query<HTMLButtonElement>('platform-reset-import.max_rows')!.click();
+    await fixture.whenStable();
+
+    expect(feedback.said).toEqual([
+      { kind: 'failure', key: 'live.saved_since', params: undefined },
+    ]);
+    expect(facade.clearError).toHaveBeenCalled();
+
+    // Reset, then set by another operator before « Annuler »: the undo is refused as theirs, not said as put back.
+    error.set(null);
+    query<HTMLButtonElement>('platform-reset-import.max_rows')!.click();
+    await fixture.whenStable();
+    facade.putBackSetting.mockImplementationOnce(async () => {
+      error.set('record_changed');
+      return false;
+    });
+    feedback.said.at(-1)!.action!.run();
+    await vi.waitFor(() =>
+      expect(feedback.said.at(-1)).toEqual({
+        kind: 'failure',
+        key: 'live.saved_since',
+        params: undefined,
+      }),
+    );
+  });
+
+  it('says a refused reset under the setting it was pressed for, and no toast', async () => {
+    overrides.set([
+      {
+        key: 'identity.passkeys_on_tailnet_name',
+        labelKey: 'settings.platform.passkeys_on_tailnet_name',
+        value: true,
+      },
+    ]);
+    facade.resetSetting.mockImplementationOnce(async () => {
+      refused.set({
+        at: 'reset',
+        refusals: [
+          {
+            field: 'identity.passkeys_on_tailnet_name',
+            reason: 'passkey_only_factor',
+            params: { count: 1 },
+          },
+        ],
+      });
+      return false;
+    });
+    const { fixture, query } = await render();
+
+    query<HTMLButtonElement>('platform-reset-identity.passkeys_on_tailnet_name')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([]);
+    const line = query('platform-reset-refused-identity.passkeys_on_tailnet_name');
+    expect(line?.getAttribute('role')).toBe('alert');
+    // The settings' own words for the rule, never the generic « valeur refusée ».
+    expect(line?.textContent).toContain('n’a qu’une clé d’accès');
   });
 
   it('takes the status page as an address, saved as the other channels are', async () => {

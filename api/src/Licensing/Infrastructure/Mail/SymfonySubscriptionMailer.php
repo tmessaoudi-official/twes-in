@@ -13,6 +13,7 @@ use App\Licensing\Application\PaymentDecidedMail;
 use App\Licensing\Application\PaymentDeclaredMail;
 use App\Licensing\Application\SubscriptionMailer;
 use App\Shared\Infrastructure\Mail\MailFigures;
+use App\Texts\Application\TextsInForce;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Mailer\MailerInterface;
@@ -30,6 +31,7 @@ final readonly class SymfonySubscriptionMailer implements SubscriptionMailer
         private MailerInterface $mailer,
         private TranslatorInterface $translator,
         private MailFigures $figures,
+        private TextsInForce $texts,
         #[Autowire(param: 'app.mail.sender')]
         private string $sender,
         #[Autowire(param: 'app.product_name')]
@@ -61,6 +63,15 @@ final readonly class SymfonySubscriptionMailer implements SubscriptionMailer
     }
 
     public function paymentDecided(PaymentDecidedMail $mail): void
+    {
+        // About the owner's company, so in the wording it gives its texts; the declaration goes to the platform's operators,
+        // whose mails keep the installation's.
+        $this->texts->for($mail->companyId, function () use ($mail): void {
+            $this->decided($mail);
+        });
+    }
+
+    private function decided(PaymentDecidedMail $mail): void
     {
         $subject = $mail->confirmed ? 'payment_decided.confirmed_subject' : 'payment_decided.rejected_subject';
         $this->mailer->send(

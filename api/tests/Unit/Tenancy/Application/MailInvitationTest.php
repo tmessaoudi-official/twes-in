@@ -10,6 +10,10 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Tenancy\Application;
 
 use App\Identity\Domain\ValueObject\Email;
+use App\Settings\Application\PresentationSettings;
+use App\Settings\Application\ReadSetting;
+use App\Settings\Application\ResolveSettings;
+use App\Settings\Application\SettingCatalog;
 use App\Tenancy\Application\Invitation\MailInvitation;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Invitation;
@@ -18,6 +22,8 @@ use App\Tenancy\Domain\ValueObject\InvitationToken;
 use App\Tests\Support\FakeTransactions;
 use App\Tests\Support\InMemoryInvitationMailer;
 use App\Tests\Support\InMemoryInvitations;
+use App\Tests\Support\InMemorySettings;
+use App\Tests\Support\ShippedLanguages;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Uid\Uuid;
@@ -35,7 +41,7 @@ final class MailInvitationTest extends TestCase
         $this->invitations = new InMemoryInvitations();
         $this->mailer = new InMemoryInvitationMailer();
         $this->clock = new MockClock('2026-10-06 10:00:00');
-        $this->mail = new MailInvitation($this->invitations, $this->mailer, $this->clock, new FakeTransactions(), 'https://twes.test/invitations/{token}');
+        $this->mail = new MailInvitation($this->invitations, $this->mailer, $this->clock, new FakeTransactions(), new ReadSetting(new ResolveSettings(new SettingCatalog([new PresentationSettings(ShippedLanguages::catalogue())]), new InMemorySettings())), 'https://twes.test/invitations/{token}');
     }
 
     public function testAnOpenInvitationIsGivenANewLinkAndMailedIt(): void

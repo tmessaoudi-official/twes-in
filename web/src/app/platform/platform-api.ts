@@ -191,6 +191,11 @@ export class PlatformApi {
         country: platformCountry(rows),
         phones: platformPhones(rows),
         versions: platformVersions(rows),
+        overrides: rows.flatMap((row) =>
+          row.key === undefined || row.source !== 'platform'
+            ? []
+            : [{ key: row.key, labelKey: row.labelKey ?? row.key, value: row.value }],
+        ),
         values: Object.fromEntries(
           rows.flatMap((row) => (row.key === undefined ? [] : [[row.key, row.value]])),
         ),
@@ -219,6 +224,24 @@ export class PlatformApi {
       });
     } catch (error) {
       // A setting refused by its shape is said in the settings' refusal texts, which the platform's own do not carry.
+      if (error instanceof PlatformRefused && error.refusals.length > 0)
+        await this.openRefusalTexts();
+      throw error;
+    }
+  }
+
+  /** Gives one setting back to its declared default; the platform keeps no value of its own for it. */
+  async resetSetting(key: string, version: number): Promise<void> {
+    try {
+      await this.guard(async () => {
+        await firstValueFrom(
+          this.http.delete<null>(`/api/platform/settings/${encodeURIComponent(key)}`, {
+            params: { version },
+          }),
+        );
+      });
+    } catch (error) {
+      // Refused by the setting's own rule (a passkey someone's only factor), said in the settings' refusal texts.
       if (error instanceof PlatformRefused && error.refusals.length > 0)
         await this.openRefusalTexts();
       throw error;

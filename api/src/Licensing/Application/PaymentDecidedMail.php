@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace App\Licensing\Application;
 
+use Symfony\Component\Uid\Uuid;
+
 /** What a company's owners are told once the operator has decided on the payment they declared. */
 final readonly class PaymentDecidedMail
 {
@@ -28,6 +30,8 @@ final readonly class PaymentDecidedMail
         /** The reader's order of a day and way of writing a number (`presentation.*-format`), `auto` for their language's. */
         public string $dateFormat = 'auto',
         public string $numberFormat = 'auto',
+        /** The company the mail is about, whose wording it takes (« Textes »). */
+        public ?Uuid $companyId = null,
     ) {
     }
 }

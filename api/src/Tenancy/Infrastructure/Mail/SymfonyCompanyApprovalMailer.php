@@ -16,6 +16,7 @@ use App\Shared\Domain\Service\TypedText;
 use App\Tenancy\Application\Approval\CompanyApprovalMailer;
 use App\Tenancy\Application\Approval\CompanyApprovedMail;
 use App\Tenancy\Application\Approval\CompanyDecisionMail;
+use App\Texts\Application\TextsInForce;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Mailer\MailerInterface;
@@ -32,6 +33,7 @@ final readonly class SymfonyCompanyApprovalMailer implements CompanyApprovalMail
         private MailerInterface $mailer,
         private TranslatorInterface $translator,
         private ReadSetting $settings,
+        private TextsInForce $texts,
         #[Autowire(param: 'app.mail.sender')]
         private string $sender,
         #[Autowire(param: 'app.product_name')]
@@ -61,7 +63,8 @@ final readonly class SymfonyCompanyApprovalMailer implements CompanyApprovalMail
 
     private function opened(string $kind, CompanyApprovedMail $mail): void
     {
-        $this->mailer->send(
+        // About the owner's company, so in the wording it gives its texts, as its invitation is.
+        $this->texts->for($mail->companyId, fn () => $this->mailer->send(
             (new TemplatedEmail())
                 ->from($this->sender)
                 ->to($mail->to)
@@ -73,7 +76,7 @@ final readonly class SymfonyCompanyApprovalMailer implements CompanyApprovalMail
                     'loginUrl' => $mail->loginUrl,
                     'productName' => $this->productName,
                 ]),
-        );
+        ));
     }
 
     private function closed(string $kind, CompanyDecisionMail $mail): void
@@ -84,7 +87,7 @@ final readonly class SymfonyCompanyApprovalMailer implements CompanyApprovalMail
         if (isset($support['email'])) {
             $message->replyTo($support['email']);
         }
-        $this->mailer->send(
+        $this->texts->for($mail->companyId, fn () => $this->mailer->send(
             $message
                 ->to($mail->to)
                 ->subject($this->translator->trans($kind.'.subject', ['%company%' => $mail->companyName, '%product%' => $this->productName], 'emails', $mail->locale))
@@ -97,7 +100,7 @@ final readonly class SymfonyCompanyApprovalMailer implements CompanyApprovalMail
                     'productName' => $this->productName,
                     'support' => $support,
                 ]),
-        );
+        ));
     }
 
     /** @return array<string, string> each way to reach the operators the platform names, by channel */

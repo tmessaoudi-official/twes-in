@@ -17,6 +17,7 @@ use App\Tenancy\Application\Invitation\InviteToCompany;
 use App\Tenancy\Application\Invitation\TellRunOutInvitations;
 use App\Tenancy\Application\Member\ChangeMemberRole;
 use App\Tenancy\Application\Member\RemoveMember;
+use App\Tenancy\Infrastructure\ApiPlatform\Security\MemberPermission;
 
 /**
  * Someone joined: told to every member of the company. An invitation received is about the account, since the
@@ -34,7 +35,7 @@ final readonly class MembershipNotificationKinds implements DeclaresNotification
             new NotificationKind(InviteToCompany::RECEIVED, NotificationAudience::Personal, mailed: false),
             new NotificationKind(ChangeMemberRole::ROLE_CHANGED, NotificationAudience::Company),
             new NotificationKind(RemoveMember::REMOVED, NotificationAudience::Personal),
-            new NotificationKind(TellRunOutInvitations::EXPIRED, NotificationAudience::Company, permission: 'user.write'),
+            new NotificationKind(TellRunOutInvitations::EXPIRED, NotificationAudience::Company, permission: MemberPermission::WRITE),
         ];
     }
 }

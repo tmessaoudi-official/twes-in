@@ -24,8 +24,13 @@ final class CompanyWordingTest extends TestCase
         'Identity/Infrastructure/Mail/SymfonyPasswordResetMailer.php' => 'about a person\'s own account, in no company',
         'Identity/Infrastructure/Mail/SymfonySecurityNoticeMailer.php' => 'about a person\'s own account, in no company',
         'Tenancy/Infrastructure/Mail/SymfonySignupMailer.php' => 'before any company exists',
-        'Tenancy/Infrastructure/Mail/SymfonyCompanyApprovalMailer.php' => 'the platform telling an owner its company is open',
-        'Licensing/Infrastructure/Mail/SymfonySubscriptionMailer.php' => 'the platform and a company settling its subscription',
+    ];
+
+    /** One mail of a mailer otherwise in its company's wording, written in the installation's, by method, each with why. */
+    private const array INSTALLATION_VOICE_MAILS = [
+        'Licensing/Infrastructure/Mail/SymfonySubscriptionMailer.php' => [
+            'paymentDeclared' => 'a company\'s payment told to the platform\'s operators, who read the installation\'s wording',
+        ],
     ];
 
     public function testEveryPrintedDocumentIsRenderedInItsCompanysWording(): void
@@ -52,9 +57,31 @@ final class CompanyWordingTest extends TestCase
                 self::assertStringNotContainsString('TextsInForce', $source, "$file is written in its company's wording: strike it off the list");
                 continue;
             }
-            self::assertMatchesRegularExpression('/\$this->texts->for\(\$mail->companyId, function \(\) use \(\$mail\): void \{\s*\$this->write\(\$mail\);/', $source, "$file writes a mail outside its company's wording, or is not listed with why");
+            // Every mail built here is written in its company's wording, or is a method listed with why, built outside it.
+            $listed = self::INSTALLATION_VOICE_MAILS[$file] ?? [];
+            foreach (array_keys($listed) as $method) {
+                $body = self::methodBody($source, $method);
+                self::assertNotNull($body, "$file lists $method, which it no longer has");
+                self::assertStringContainsString('new TemplatedEmail()', $body, "$file lists $method, which writes no mail");
+                self::assertStringNotContainsString('$this->texts->for(', $body, "$file::$method is written in its company's wording: strike it off the list");
+            }
+            self::assertSame(
+                substr_count($source, 'new TemplatedEmail()'),
+                substr_count($source, '$this->texts->for($mail->companyId, ') + \count($listed),
+                "$file writes a mail outside its company's wording, or is not listed with why",
+            );
         }
-        self::assertSame([], array_values(array_diff(array_keys(self::INSTALLATION_VOICE), array_keys($mailers))), 'a mailer listed that is gone');
+        self::assertSame([], array_values(array_diff([...array_keys(self::INSTALLATION_VOICE), ...array_keys(self::INSTALLATION_VOICE_MAILS)], array_keys($mailers))), 'a mailer listed that is gone');
+    }
+
+    /** A method's text up to the next member, or null when the source declares none of that name. */
+    private static function methodBody(string $source, string $method): ?string
+    {
+        if (1 !== preg_match('/function '.preg_quote($method, '/').'\(.*?(?=\n    (?:public|private|protected) |\n}\s*$)/s', $source, $found)) {
+            return null;
+        }
+
+        return $found[0];
     }
 
     /** @return array<string, string> */
