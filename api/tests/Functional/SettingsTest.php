@@ -318,6 +318,21 @@ final class SettingsTest extends ApiTestCase
         self::assertSame([['propertyPath' => 'document.payment_terms_days', 'reason' => 'level_refused', 'params' => []]], $this->refusals());
     }
 
+    /**
+     * A setting declared down to the document is still refused there: no document is addressed yet, so a value written
+     * for one would be kept where nothing reads it.
+     */
+    public function testTheDocumentLevelIsRefusedUntilADocumentIsAddressed(): void
+    {
+        $this->signedIn(['company.read', 'company.settings']);
+
+        $this->sendJson('PUT', $this->path().'/document.payment_terms_days', ['level' => 'document', 'value' => 10]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'document.payment_terms_days', 'reason' => 'level_refused', 'params' => []]], $this->refusals());
+        self::assertSame(0, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM setting WHERE key = 'document.payment_terms_days'"), 'nothing kept');
+    }
+
     /** Putting a setting back at a level it is not kept at is refused on the setting too, as changing it there is. */
     public function testAResetAtALevelRefusedIsSaidOnItsSetting(): void
     {

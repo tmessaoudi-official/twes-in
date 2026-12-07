@@ -14,6 +14,7 @@ use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Fiscal\Domain\Repository\CustomerTaxRegimeRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Customers\Domain\Model\Customer;
+use App\Module\Customers\Domain\Model\CustomerGroup;
 use App\Module\Invoices\Application\Reminder\RemindLateInvoices;
 use App\Settings\Application\ChangeSettings;
 use App\Settings\Application\SettingContext;
@@ -203,6 +204,79 @@ final class InvoiceRemindersTest extends ApiTestCase
 
         $this->runAt('11:00');
         self::assertCount(1, $this->drafts(), 'never drafted twice for one stage');
+    }
+
+    /**
+     * A business exempts a good customer from fees as it does from reminders: the customer's own « non » keeps it
+     * reminded and charged nothing, while the company's other customers are charged as before.
+     */
+    public function testACustomerExemptFromLateFeesIsRemindedAndChargedNothing(): void
+    {
+        $this->set('late_fees.enabled', true, null);
+        $this->set('late_fees.tiers', '5 ; 10', null);
+        $charged = $this->issue('100');
+        $this->dueDaysAgo($charged, 16);
+        $exempt = $this->customer('CLI-0002', 'Sans frais');
+        $this->set('late_fees.enabled', false, $exempt->getId());
+        $spared = $this->issue('100', $exempt->getId()->toRfc4122());
+        $this->dueDaysAgo($spared, 16);
+
+        $this->runAt('09:00');
+
+        $stages = array_map(static fn (array $reminder): array => [$reminder[0], $reminder[1]], $this->reminders());
+        sort($stages);
+        $expected = [[$charged, 2], [$spared, 2]];
+        sort($expected);
+        self::assertSame($expected, $stages, 'both reminded at the stage reached');
+        $drafts = $this->drafts();
+        self::assertCount(1, $drafts, 'one fee, for the customer charged');
+        self::assertSame($this->customerId, $this->getInvoice($drafts[0])['customerId'] ?? null);
+    }
+
+    /** A customer group exempted from fees charges none of its customers, as it reminds none when switched off. */
+    public function testAGroupExemptFromLateFeesChargesNoneOfItsCustomers(): void
+    {
+        $this->set('late_fees.enabled', true, null);
+        $this->set('late_fees.tiers', '5 ; 10', null);
+        $company = $this->em()->find(Company::class, $this->company->getId()) ?? throw new \LogicException('no company');
+        $group = CustomerGroup::create($company, 'Fidèles', null, self::heldNow());
+        $this->em()->persist($group);
+        $this->em()->flush();
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($company, customerGroupId: $group->getId()), 'late_fees.enabled', SettingLevel::CustomerGroup, false, null);
+        $member = $this->customer('CLI-0002', 'Fidèle', group: $group);
+        $invoice = $this->issue('100', $member->getId()->toRfc4122());
+        $this->dueDaysAgo($invoice, 16);
+
+        $this->runAt('09:00');
+
+        self::assertSame([[$invoice, 2, 16]], $this->reminders(), 'reminded at the stage reached');
+        self::assertSame([], $this->drafts(), 'and charged nothing, as its group says');
+    }
+
+    /**
+     * The other way round: a company charging no one may charge one customer, at the company's tiers, as a customer's
+     * own « oui » to reminders is heard under a company's « non ».
+     */
+    public function testACustomerChargedWhereTheCompanyChargesNoOne(): void
+    {
+        $this->set('late_fees.tiers', '5 ; 10', null);
+        $other = $this->issue('100');
+        $this->dueDaysAgo($other, 16);
+        $charged = $this->customer('CLI-0002', 'Avec frais');
+        $this->set('late_fees.enabled', true, $charged->getId());
+        $invoice = $this->issue('100', $charged->getId()->toRfc4122());
+        $this->dueDaysAgo($invoice, 16);
+
+        $this->runAt('09:00');
+
+        $drafts = $this->drafts();
+        self::assertCount(1, $drafts, 'one fee, for the one customer charged');
+        $fee = $this->getInvoice($drafts[0]);
+        self::assertSame($charged->getId()->toRfc4122(), $fee['customerId'] ?? null);
+        $lines = $fee['lines'] ?? null;
+        self::assertIsArray($lines);
+        self::assertIsArray($lines[0] ?? null);
+        self::assertSame('10.0000', $lines[0]['unitPriceNet'] ?? null, 'at the company\'s second tier');
     }
 
     /**
@@ -495,12 +569,12 @@ final class InvoiceRemindersTest extends ApiTestCase
         return $unit->getId()->toRfc4122();
     }
 
-    private function customer(string $number, string $name, string $regime = 'standard'): Customer
+    private function customer(string $number, string $name, string $regime = 'standard', ?CustomerGroup $group = null): Customer
     {
         $regime = static::getContainer()->get(CustomerTaxRegimeRepository::class)->ofPresetAndCode('TN', $regime);
         self::assertNotNull($regime);
         $company = $this->em()->find(Company::class, $this->company->getId()) ?? throw new \LogicException('no company');
-        $customer = Customer::create($company, $number, self::aTunisianBusiness($name), null, $regime, [], self::heldNow());
+        $customer = Customer::create($company, $number, self::aTunisianBusiness($name), $group, $regime, [], self::heldNow());
         $this->em()->persist($customer);
         $this->em()->flush();
 

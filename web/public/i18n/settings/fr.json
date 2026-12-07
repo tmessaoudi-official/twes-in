@@ -603,7 +603,7 @@
     },
     "late_fees": {
       "enabled": "Frais de retard",
-      "enabled_hint": "Quand une facture atteint une étape de relance, des frais de retard sont préparés en brouillon de facture pour le client. Rien n’est émis sans vous.",
+      "enabled_hint": "Quand une facture atteint une étape de relance, des frais de retard sont préparés en brouillon de facture pour le client. Un groupe de clients ou un client peut en être dispensé, ou seul en payer ; les montants restent ceux de l’entreprise. Rien n’est émis sans vous.",
       "tiers": "Frais par étape de relance",
       "tiers_hint": "Un montant ou un pourcentage du reste dû par étape, séparés par des points-virgules, par exemple 5 ; 10 ; 2 %. Une étape laissée vide ne coûte rien. Aucun montant n’est proposé par défaut.",
       "line_taxes": "Taxes des frais de retard",

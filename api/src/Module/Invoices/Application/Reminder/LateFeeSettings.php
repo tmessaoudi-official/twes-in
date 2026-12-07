@@ -42,7 +42,9 @@ final readonly class LateFeeSettings implements DeclaresSettings
 
     public function settings(): iterable
     {
-        yield new SettingDefinition(self::ENABLED, SettingType::Bool, false, SettingChain::Parties, [SettingLevel::Company], 'settings.late_fees.enabled', self::MODULE);
+        // Whether to charge goes down to the customer, as whether to remind does: a business exempts a good customer from
+        // fees as it does from reminders, or charges one customer where it charges no one; the amounts stay the company's.
+        yield new SettingDefinition(self::ENABLED, SettingType::Bool, false, SettingChain::Parties, [SettingLevel::Company, SettingLevel::CustomerGroup, SettingLevel::Customer], 'settings.late_fees.enabled', self::MODULE);
         yield new SettingDefinition(self::TIERS, SettingType::Text, '', SettingChain::Parties, [SettingLevel::Company], 'settings.late_fees.tiers', self::MODULE, pattern: self::TIERS_PATTERN, patternReason: 'invalid_late_fee_tiers');
         yield new SettingDefinition(self::LINE_TAXES, SettingType::Json, [], SettingChain::Parties, [SettingLevel::Company], 'settings.late_fees.line_taxes', self::MODULE);
     }

@@ -60,23 +60,24 @@ final readonly class DraftLateFee
      */
     public function handle(Company $company, Uuid $lateInvoiceId, int $stage, int $daysLate, string $amountDue): ?array
     {
-        $context = new SettingContext($company);
-        if (true !== $this->settings->value($context, LateFeeSettings::ENABLED)) {
+        $late = $this->invoices->ofIdInCompany($lateInvoiceId, $company->getId());
+        if (null === $late) {
             return null;
         }
+        // The settings of a customer merged into another went to the customer kept, whom the fee is drafted for.
+        $customer = $late->getCustomer()->standingFor();
+        // Whether to charge is the customer's, its group's or the company's, as whether to remind is; the tiers and the
+        // line's taxes are the company's alone.
+        if (true !== $this->settings->value(new SettingContext($company, customerGroupId: $customer->standingFor()->getGroup()?->getId(), customerId: $customer->standingFor()->getId()), LateFeeSettings::ENABLED)) {
+            return null;
+        }
+        $context = new SettingContext($company);
         $tiers = $this->settings->value($context, LateFeeSettings::TIERS);
         $fee = LateFeeSettings::feeFor(\is_string($tiers) ? $tiers : '', $stage, $amountDue, $this->scales->of($company->getCurrency()));
         if (null === $fee) {
             return null;
         }
-
-        $late = $this->invoices->ofIdInCompany($lateInvoiceId, $company->getId());
-        if (null === $late) {
-            return null;
-        }
         $unit = $this->units->ofCodeInCompany(self::ONE, $company->getId()) ?? throw new LateFeeNotDrafted(LateFeeNotDrafted::UNIT_MISSING, self::ONE, $fee);
-        // The settings of a customer merged into another went to the customer kept, whom the fee is drafted for.
-        $customer = $late->getCustomer()->standingFor();
         $taxes = $this->lineTaxes($company, $customer, $this->settings->value($context, LateFeeSettings::LINE_TAXES), $fee);
         $language = $this->settings->text(new SettingContext($company, customerGroupId: $customer->standingFor()->getGroup()?->getId(), customerId: $customer->standingFor()->getId()), 'document.language');
         $description = $this->wording->lateFeeLine($language, $late->getNumber() ?? '', $stage, $daysLate);
