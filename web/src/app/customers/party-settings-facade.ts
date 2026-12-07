@@ -11,6 +11,7 @@ import type {
   PartySubject,
   VersionedSettingChange,
 } from '../shared/settings/settings-types';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The level a customer's or a customer group's own values are stored at. */
 export const levelOf = (subject: PartySubject): SettingLevel =>
@@ -78,5 +79,5 @@ export class PartySettings {
 }
 
 function codeOf(error: unknown): SettingsError {
-  return error instanceof SettingsRefused ? error.code : 'network';
+  return error instanceof SettingsRefused ? error.code : failureOf(error);
 }

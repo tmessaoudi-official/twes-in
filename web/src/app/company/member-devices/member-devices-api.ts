@@ -5,7 +5,7 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { refusedFor } from '../../shared/errors/said-already';
 import { codeText, type UnknownRefusal } from '../../shared/errors/unknown-refusal';
-import { isUnreachable, unknownRefusal } from '../../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unknownRefusal } from '../../shared/errors/unknown-refusal-api';
 
 /** One browser a member is signed in on that has entered this company, as the API lists it to the company's owner. */
 export interface MemberDevice {
@@ -81,7 +81,7 @@ async function refused<T>(call: () => Promise<T>): Promise<T> {
 }
 
 function codeOf(error: unknown): MemberDevicesError | UnknownRefusal {
-  if (isUnreachable(error) || !(error instanceof HttpErrorResponse)) return 'network';
+  if (isUnreachable(error) || !(error instanceof HttpErrorResponse)) return failureOf(error);
   const body: unknown = error.error;
   const code =
     typeof body === 'object' && body !== null ? (body as Record<string, unknown>)['error'] : null;

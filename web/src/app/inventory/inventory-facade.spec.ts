@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { InventoryApi, InventoryRefused } from './inventory-api';
 import { InventoryFacade } from './inventory-facade';
@@ -373,7 +374,7 @@ describe('InventoryFacade', () => {
   it('says why a write was refused, and leaves what was read', async () => {
     await facade.loadLocations('c1');
     api.createLocation.mockRejectedValue(new InventoryRefused('code_taken'));
-    api.deleteLocation.mockRejectedValue(new Error('offline'));
+    api.deleteLocation.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
 
     expect(await facade.createLocation('c1', zone)).toBe(false);
     expect(facade.error()).toBe('code_taken');

@@ -21,13 +21,17 @@ export async function formRefusalsIn(
       ? refusalsIn(error.error)
       : [];
   if (refusals.length > 0) {
-    const { TextsParts } = await import('../i18n/texts-part');
-    await injector
-      .get(TextsParts)
-      .open(FORM_REFUSAL_TEXTS)
-      .catch(() => {
-        // failure-kept: a read of words: unread, a refusal says « Valeur refusée. », as every form does for one it has no words for.
-      });
+    try {
+      const { TextsParts } = await import('../i18n/texts-part');
+      await injector
+        .get(TextsParts)
+        .open(FORM_REFUSAL_TEXTS)
+        .catch(() => {
+          // failure-kept: a read of words: unread, a refusal says « Valeur refusée. », as every form does for one it has no words for.
+        });
+    } catch {
+      // failure-kept: the code holding the words could not be fetched: the refusal is said all the same, a field with no words saying « Valeur refusée. ».
+    }
   }
   return refusals;
 }

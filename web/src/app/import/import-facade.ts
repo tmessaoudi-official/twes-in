@@ -22,6 +22,7 @@ import type {
 import { saidAlready, sessionLeft } from '../shared/errors/said-already';
 import { sessionSignal } from '../shared/session/session-data';
 import { refusalKey, type UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /**
  * What the import screen knows: the guide for the subject it is on, and the answer to the last run.
@@ -210,5 +211,5 @@ export class ImportFacade {
 }
 
 function codeOf(error: unknown): ImportError | UnknownRefusal {
-  return error instanceof ImportRefused ? error.code : 'network';
+  return error instanceof ImportRefused ? error.code : failureOf(error);
 }

@@ -48,6 +48,7 @@ import {
 import { requestState } from '../shared/feedback/request-state';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 const TEXTS = 'expenses.recurring';
 
@@ -95,7 +96,7 @@ export class RecurringExpensesPage implements OnInit {
   protected readonly loading = signal(true);
   /** What was refused; a reload after another person's change leaves a refused write on the screen. */
   private readonly requests = requestState<RecurringExpenseError | UnknownRefusal>((error) =>
-    error instanceof RecurringExpenseRefused ? error.code : 'network',
+    error instanceof RecurringExpenseRefused ? error.code : failureOf(error),
   );
   protected readonly error = this.requests.error;
   protected readonly readFailed = this.requests.readFailed;

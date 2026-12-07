@@ -14,6 +14,7 @@ import type {
 import { sessionSignal } from '../shared/session/session-data';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The fiscal setup of one company: its taxes, its units and the regimes its customers may be under. */
 @Injectable({ providedIn: 'root' })
@@ -113,5 +114,5 @@ export class FiscalFacade {
 }
 
 function codeOf(error: unknown): FiscalError | UnknownRefusal {
-  return error instanceof FiscalRefused ? error.code : 'network';
+  return error instanceof FiscalRefused ? error.code : failureOf(error);
 }

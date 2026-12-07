@@ -11,6 +11,7 @@ import type {
   VersionedSettingChange,
 } from '../shared/settings/settings-types';
 import { COMPANY_CHAINS } from './settings-forms';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** A company's defaults, as its settings page reads and changes them: always at the company level. */
 @Injectable({ providedIn: 'root' })
@@ -73,5 +74,5 @@ export class CompanySettings {
 }
 
 function codeOf(error: unknown): SettingsError {
-  return error instanceof SettingsRefused ? error.code : 'network';
+  return error instanceof SettingsRefused ? error.code : failureOf(error);
 }

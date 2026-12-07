@@ -14,6 +14,7 @@ import type {
 import { sessionSignal } from '../shared/session/session-data';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /**
  * The working company's subscription, and the payments it declares. A declaration changes what the company may do —
@@ -108,5 +109,5 @@ function refusalsOf(error: unknown): readonly FieldRefusal[] {
 }
 
 function codeOf(error: unknown): SubscriptionError | UnknownRefusal {
-  return error instanceof SubscriptionRefused ? error.code : 'network';
+  return error instanceof SubscriptionRefused ? error.code : failureOf(error);
 }

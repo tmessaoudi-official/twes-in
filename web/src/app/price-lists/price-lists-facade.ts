@@ -13,6 +13,7 @@ import { PriceListsApi, PriceListsRefused } from './price-lists-api';
 import type { ProductFigures } from './price-lists-figures';
 import type { PriceListInput, PriceListRow, PriceListsError } from './price-lists-types';
 import { sessionSignal } from '../shared/session/session-data';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** How many products or customers a picker offers for the words typed. */
 const PICK_SIZE = 10;
@@ -33,7 +34,7 @@ export class PriceListsFacade {
   private readonly unreadPartsSignal = sessionSignal<readonly UnreadPart[]>([]);
   private readonly state = requestState<PriceListsError | UnreadPart | UnknownRefusal>((error) => {
     if (error instanceof CustomersRefused) return unreadPart('customer_groups', error.code);
-    return error instanceof PriceListsRefused ? error.code : 'network';
+    return error instanceof PriceListsRefused ? error.code : failureOf(error);
   });
 
   readonly lists = this.listsSignal.asReadonly();

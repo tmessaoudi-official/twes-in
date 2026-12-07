@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { SettingsApi, SettingsRefused } from '../shared/settings/settings-api';
 import { SettingsFacade } from '../shared/settings/settings-facade';
@@ -125,7 +126,7 @@ describe('CompanySettings', () => {
     ).toBe(false);
     expect(facade.error()).toBe('record_changed');
 
-    api.chain.mockRejectedValue(new Error('offline'));
+    api.chain.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
     await facade.load('c1');
     expect(facade.error()).toBe('network');
   });

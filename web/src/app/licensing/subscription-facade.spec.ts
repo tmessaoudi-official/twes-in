@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { AuthFacade } from '../auth/auth-facade';
 import { Session } from '../shared/session/session';
@@ -8,6 +9,7 @@ import { SubscriptionApi, SubscriptionRefused } from './subscription-api';
 import { SubscriptionFacade } from './subscription-facade';
 import type { PaymentRow, SubscriptionView } from './subscription-types';
 import { refusedByTheDemo } from '../shared/testing/said-answers';
+import { PAGE_FAULT } from '../shared/errors/unknown-refusal';
 
 const declared: PaymentRow = {
   id: 'p1',
@@ -157,11 +159,19 @@ describe('SubscriptionFacade', () => {
     expect(facade.waiting()).toEqual([]);
   });
 
-  it('turns anything that is not a refusal into network', async () => {
-    api.waiting.mockRejectedValue(new Error('boom'));
+  it('says a fault of the page as one, reported, and a lost connection as the network', async () => {
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
+    const fault = new Error('boom');
+    api.waiting.mockRejectedValue(fault);
 
     await facade.loadWaiting();
 
+    expect(facade.error()).toEqual({ unknown: PAGE_FAULT });
+    expect(report).toHaveBeenCalledWith(fault);
+    report.mockRestore();
+
+    api.waiting.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
+    await facade.loadWaiting();
     expect(facade.error()).toBe('network');
   });
 

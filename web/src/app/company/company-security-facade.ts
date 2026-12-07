@@ -15,6 +15,7 @@ import { SettingsApi, SettingsRefused } from '../shared/settings/settings-api';
 import { sessionLeft } from '../shared/errors/said-already';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import type { SettingRow } from '../shared/settings/settings-types';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The setting saying whether a member may enter the company with a passkey instead of the password. */
 export const PASSKEY_ENTRY = 'identity.passkey_entry';
@@ -108,7 +109,7 @@ export class CompanySecurityFacade {
 /** A settings write's refusal is relayed as the settings said it, an answer they had no words for included. */
 function codeOf(error: unknown): CompanySecurityError | UnknownRefusal {
   if (error instanceof SettingsRefused) return error.code;
-  return error instanceof CompanySecurityRefused ? error.code : 'network';
+  return error instanceof CompanySecurityRefused ? error.code : failureOf(error);
 }
 
 function passkeyEntryOf(rows: readonly SettingRow[]): PasskeyEntry | null {

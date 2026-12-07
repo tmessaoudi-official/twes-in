@@ -8,6 +8,7 @@ import { TextsParts } from '../shared/i18n/texts-part';
 import { InvoicesApi } from '../invoices/invoices-api';
 import { DeliveryNotesApi, DeliveryNotesRefused } from './delivery-notes-api';
 import type { DeliveryNoteInput } from './delivery-notes-types';
+import { PAGE_FAULT } from '../shared/errors/unknown-refusal';
 
 const input: DeliveryNoteInput = {
   customerId: 'k1',
@@ -419,6 +420,8 @@ describe('DeliveryNotesApi', () => {
   });
 
   it('refuses a page that came without its total, rather than showing one page as the whole list', async () => {
+    // An answer the page cannot read is its own fault, reported to the error log.
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
     const pending = api.notes('c1', SEARCH);
     const request = http.expectOne(
       (candidate) =>
@@ -428,6 +431,8 @@ describe('DeliveryNotesApi', () => {
     expect(request.request.params.has('status')).toBe(false);
     request.flush({ member: [] });
     await expect(pending).rejects.toThrow();
+    expect(report).toHaveBeenCalledOnce();
+    report.mockRestore();
   });
 
   // « Bons de livraison »'s chips say how many each would list.
@@ -455,9 +460,13 @@ describe('DeliveryNotesApi', () => {
   });
 
   it('refuses counts that came without their figures, rather than showing none as nothing', async () => {
+    // An answer the page cannot read is its own fault, reported to the error log.
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
     const pending = api.statusCounts('c1', SEARCH);
     http.expectOne('/api/companies/c1/delivery-note-status-counts').flush({ all: 5 });
     await expect(pending).rejects.toThrow();
+    expect(report).toHaveBeenCalledOnce();
+    report.mockRestore();
   });
 
   it('reads what delivering a note would do to its customer’s credit limit', async () => {
@@ -482,9 +491,13 @@ describe('DeliveryNotesApi', () => {
   });
 
   it('refuses a credit position that came without its verdict, rather than showing none as under', async () => {
+    // An answer the page cannot read is its own fault, reported to the error log.
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
     const pending = api.credit('c1', 'n1');
     http.expectOne('/api/companies/c1/delivery-notes/n1/credit').flush({ limit: '0.000' });
     await expect(pending).rejects.toThrow();
+    expect(report).toHaveBeenCalledOnce();
+    report.mockRestore();
   });
 
   it('validates again with the sale beyond the stock confirmed, and only when asked', async () => {
@@ -706,9 +719,13 @@ describe('DeliveryNotesApi', () => {
   });
 
   it('refuses a check that came without its rows, and turns a refused one into a code', async () => {
+    // An answer the page cannot read is its own fault, reported, never a lost connection.
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
     const bare = api.invoicingCheck('c1', ['n1']);
     http.expectOne('/api/companies/c1/invoices/from-delivery-notes/check').flush({ included: 0 });
-    await expect(bare).rejects.toEqual(new DeliveryNotesRefused('network'));
+    await expect(bare).rejects.toEqual(new DeliveryNotesRefused({ unknown: PAGE_FAULT }));
+    expect(report).toHaveBeenCalledOnce();
+    report.mockRestore();
 
     const gone = api.invoicingCheck('c1', ['n1'], 'd1');
     http

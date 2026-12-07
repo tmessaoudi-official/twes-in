@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import {
   provideTranslateCompiler,
@@ -133,7 +134,7 @@ describe('RecordDeletes', () => {
   });
 
   it('deletes nothing when its words cannot be fetched, as the network refused it', async () => {
-    texts.open.mockRejectedValue(new Error('offline'));
+    texts.open.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
 
     expect(await deletes.remove('c1', 'vendor', [{ id: 'v1', label: 'F-001 Sotumag' }])).toBe(
       false,

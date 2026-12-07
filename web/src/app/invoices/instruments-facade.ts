@@ -8,6 +8,7 @@ import type { InstrumentInput, InstrumentRow, InstrumentStep } from './instrumen
 import { InvoicesRefused } from './invoices-api';
 import type { InvoicesError } from './invoices-types';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /**
  * The cheques and traites of the one invoice a panel shows, so each panel has its own (provided by the component, not
@@ -20,7 +21,7 @@ export class InstrumentsFacade {
   private readonly itemsSignal = signal<readonly InstrumentRow[]>([]);
   private readonly refusalsSignal = signal<readonly FieldRefusal[]>([]);
   private readonly state = requestState<InvoicesError | UnknownRefusal>((error) =>
-    error instanceof InvoicesRefused ? error.code : 'network',
+    error instanceof InvoicesRefused ? error.code : failureOf(error),
   );
 
   readonly items = this.itemsSignal.asReadonly();

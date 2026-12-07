@@ -9,6 +9,7 @@ import type {
   TaxComponentRow,
   UnitRow,
 } from './fiscal-types';
+import { PAGE_FAULT } from '../shared/errors/unknown-refusal';
 
 const vat: TaxComponentRow = {
   id: 't1',
@@ -160,12 +161,16 @@ describe('FiscalFacade', () => {
     expect(facade.refusals()).toEqual([]);
   });
 
-  it('keeps an unexpected failure as a network error, and is not busy once it settled', async () => {
-    api.units.mockRejectedValue(new Error('boom'));
+  it('says a fault of the page as one, reported, never as the network, and is not busy once it settled', async () => {
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
+    const fault = new Error('boom');
+    api.units.mockRejectedValue(fault);
 
     await facade.loadUnits('c1');
 
-    expect(facade.error()).toBe('network');
+    expect(facade.error()).toEqual({ unknown: PAGE_FAULT });
+    expect(report).toHaveBeenCalledWith(fault);
+    report.mockRestore();
     expect(facade.busy()).toBe(false);
   });
 

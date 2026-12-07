@@ -13,7 +13,7 @@ import { isRecordChanged } from '../shared/errors/record-changed';
 import type { PermissionGroupRow, RoleHolders, RoleRow } from './roles-types';
 import { refusalsIn } from '../shared/form/field-refusals';
 import { refusedFor } from '../shared/errors/said-already';
-import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 /**
@@ -125,7 +125,7 @@ export class RolesApi {
 
 function refusalOf(error: unknown): RolesRefused {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return refusedFor(error, new RolesRefused('network'));
+    return refusedFor(error, new RolesRefused(failureOf(error)));
   }
   const detail = typeof error.error?.detail === 'string' ? error.error.detail : '';
   switch (error.status) {

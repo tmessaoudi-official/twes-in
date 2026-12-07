@@ -38,6 +38,7 @@ import { PasskeyClient, type PasskeyRequest } from './passkey-client';
 import { refusedFor, saidAlready } from '../shared/errors/said-already';
 import { unchangedKept } from '../shared/session/unchanged-kept';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /**
  * The signed-in state, as signals. The session itself is a cookie the browser keeps; this facade only knows
@@ -649,7 +650,7 @@ function stepUpOutcome(error: unknown): StepUpOutcome {
 }
 
 function codeOf(error: unknown): LoginError | UnknownRefusal {
-  return error instanceof AuthRefused ? error.code : 'network';
+  return error instanceof AuthRefused ? error.code : failureOf(error);
 }
 
 /** What a refused step says on its screen: nothing when an interceptor said it already (`saidAlready`). */

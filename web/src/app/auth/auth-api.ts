@@ -38,7 +38,7 @@ import { LOGIN_ERRORS } from './auth-types';
 import { refusedFor } from '../shared/errors/said-already';
 import { SESSION_ITSELF } from '../shared/session/session-answers-interceptor';
 import { refusalsIn } from '../shared/form/field-refusals';
-import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 const ACCESSES: readonly CompanyAccess[] = ['full', 'read_only', 'locked'];
@@ -406,7 +406,7 @@ function toPasskey(passkey: Passkey): PasskeySummary {
  * value sent refused on its field (a code typed to confirm an authenticator, a new password).
  */
 function codeOf(error: unknown): LoginError | UnknownRefusal {
-  if (!(error instanceof HttpErrorResponse)) return 'network';
+  if (!(error instanceof HttpErrorResponse)) return failureOf(error);
   // The API's own 503 names its refusal (`demo_busy`); a gateway answering for a restarting API names nothing.
   const body = error.error as { error?: unknown } | null;
   const named = body?.error ?? refusalsIn(body)[0]?.reason ?? null;

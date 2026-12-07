@@ -57,7 +57,7 @@ import { trackingOf } from '../products/products-types';
 import { refusedFor } from '../shared/errors/said-already';
 import { SHORT_SALE_CONFIRMED } from '../inventory/short-sales';
 import { typedText } from '../shared/form/typed-text';
-import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 /** Thrown when the API refuses; carries the code the UI translates. */
@@ -468,7 +468,7 @@ export class DeliveryNotesApi {
 
 function codeOf(error: unknown): DeliveryNotesError | UnknownRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return 'network';
+    return failureOf(error);
   }
   switch (error.status) {
     case 404:

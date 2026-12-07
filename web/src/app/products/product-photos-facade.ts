@@ -5,6 +5,7 @@ import { requestState } from '../shared/feedback/request-state';
 import { moved } from './product-home-order';
 import { ProductPhotosApi, ProductPhotosRefused } from './product-photos-api';
 import type { PhotoSize, ProductPhotoRefusal, ProductPhotoRow } from './product-photos-types';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /**
  * One product's photos: its gallery in order, one main. Its own facade, as each tab of the product has one: a gallery
@@ -15,7 +16,7 @@ export class ProductPhotos {
   private readonly api = inject(ProductPhotosApi);
   private readonly photosSignal = signal<readonly ProductPhotoRow[]>([]);
   private readonly state = requestState<ProductPhotoRefusal>((error) =>
-    error instanceof ProductPhotosRefused ? error.refusal : { code: 'network', params: {} },
+    error instanceof ProductPhotosRefused ? error.refusal : { code: failureOf(error), params: {} },
   );
   private readonly loadedForSignal = signal<string | null>(null);
 

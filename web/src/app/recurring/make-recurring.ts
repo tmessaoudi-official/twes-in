@@ -12,6 +12,7 @@ import type { RecurringInvoiceDraft } from './recurring-types';
 import { RecurringRefused } from './recurring-api';
 import { refusalKey } from '../shared/errors/unknown-refusal';
 import type { FieldError } from '../shared/form/form-builder';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /**
  * When, from which day and up to which: what making an invoice recurring asks. When is the shared schedule (docs/SPEC.md
@@ -66,7 +67,7 @@ const REFUSED_FIELDS = new Set(['modelInvoiceId', 'startsOn', 'endsOn']);
  * general line; any other refusal in its code's words, an answer it has no words for by its code.
  */
 export function recurringFailure(error: unknown): FieldError {
-  const code = error instanceof RecurringRefused ? error.code : 'network';
+  const code = error instanceof RecurringRefused ? error.code : failureOf(error);
   if (code !== 'invalid') return refusalKey('recurring.errors', code);
   const field = error instanceof RecurringRefused ? error.field : null;
   const key =

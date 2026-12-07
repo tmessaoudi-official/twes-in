@@ -33,6 +33,7 @@ import {
 } from './invoices-types';
 import { typedText } from '../shared/form/typed-text';
 import { refusalKey } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 export interface BulkPayData {
   companyId: string;
@@ -263,7 +264,7 @@ export class InvoiceBulkPayDialog {
       });
       this.ref.close(paid);
     } catch (error) {
-      const code = error instanceof InvoicesRefused ? error.code : 'network';
+      const code = error instanceof InvoicesRefused ? error.code : failureOf(error);
       const refusals = error instanceof InvoicesRefused ? error.refusals : [];
       if (refusals.length > 0) {
         // Said under the field it names, a row's amount on the dialog's own line, as a single payment's is.

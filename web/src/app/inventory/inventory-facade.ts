@@ -39,6 +39,7 @@ import type { PlanStep } from './stock-plan-draft';
 import { sessionSignal } from '../shared/session/session-data';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** How many ids the stock product picker resolves in one question (its `ids` parameter's own bound). */
 const PICK_IDS_MOST = 20;
@@ -744,5 +745,5 @@ export class InventoryFacade {
 const CONTENTS_PAGE = 100;
 
 function codeOf(error: unknown): InventoryError | UnknownRefusal {
-  return error instanceof InventoryRefused ? error.code : 'network';
+  return error instanceof InventoryRefused ? error.code : failureOf(error);
 }

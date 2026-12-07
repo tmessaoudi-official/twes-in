@@ -17,7 +17,7 @@ import type {
 import { refusedFor } from '../shared/errors/said-already';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { formRefusalsIn } from '../shared/form/form-refusals-api';
-import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 /** Why a call was refused, and the fields a finish was refused on, for the form to say under each. */
@@ -84,7 +84,7 @@ export class SignupApi {
 
 function codeOf(error: unknown): SignupError | UnknownRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return 'network';
+    return failureOf(error);
   }
   switch (error.status) {
     case 404:

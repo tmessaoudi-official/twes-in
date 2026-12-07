@@ -37,6 +37,7 @@ import { CustomFieldsApi } from './shared/custom-fields/custom-fields-api';
 import { RecordRemovalsApi } from './shared/records/record-removals-api';
 import { SettingsApi } from './shared/settings/settings-api';
 import { TextsParts } from './shared/i18n/texts-part';
+import { PAGE_FAULT } from './shared/errors/unknown-refusal';
 import { SignupApi } from './signup/signup-api';
 import { SupportAccessApi } from './support-access/support-access-api';
 import { VendorsApi } from './vendors/vendors-api';
@@ -282,6 +283,15 @@ describe('a feature reader deciding the network', () => {
     const asked = reader.call().catch((error: unknown) => error);
     http.expectOne(() => true).flush(null, { status: 500, statusText: 'Server Error' });
     expect(await asked).not.toMatchObject(said(reader, 'network'));
+  });
+
+  it('from the price lists given an answer it cannot map is a fault of the page, reported, never the network', async () => {
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
+    const asked = TestBed.inject(PriceListsApi).list('c1');
+    http.expectOne(() => true).flush(null);
+    await expect(asked).rejects.toMatchObject({ code: { unknown: PAGE_FAULT } });
+    expect(report).toHaveBeenCalledWith(expect.any(TypeError));
+    report.mockRestore();
   });
 
   it('from the sign-in keeps a 503 that names its refusal, the demo being busy', async () => {

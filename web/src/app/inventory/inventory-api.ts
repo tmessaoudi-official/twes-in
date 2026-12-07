@@ -90,7 +90,7 @@ import type { FieldRefusal } from '../shared/form/field-refusals';
 import { formRefusalsIn } from '../shared/form/form-refusals-api';
 import { typedText } from '../shared/form/typed-text';
 import { refusalsIn } from '../shared/form/field-refusals';
-import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 /** How many products one question about stock on hand may name (`StockOnHandResource::MOST`). */
@@ -866,7 +866,7 @@ function codeOf(
   invalid: InventoryError = 'invalid',
 ): InventoryError | UnknownRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return 'network';
+    return failureOf(error);
   }
   switch (error.status) {
     case 404:

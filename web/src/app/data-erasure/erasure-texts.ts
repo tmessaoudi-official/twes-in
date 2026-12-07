@@ -3,6 +3,7 @@
 import type { TranslateService } from '@ngx-translate/core';
 import { refusalKey } from '../shared/errors/unknown-refusal';
 import { ErasureRefused } from './data-erasure-api';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The tables a conflict names that the page says in words; any other is said as « something made since ». */
 const NAMED_TABLES = [
@@ -19,7 +20,7 @@ export function refusalToast(
   error: unknown,
   translate: TranslateService,
 ): { key: string; params: Record<string, string> } {
-  const code = error instanceof ErasureRefused ? error.code : 'network';
+  const code = error instanceof ErasureRefused ? error.code : failureOf(error);
   const table = error instanceof ErasureRefused ? error.table : null;
   if (code === 'erasure_conflict') {
     const named = NAMED_TABLES.find((candidate) => candidate === table);

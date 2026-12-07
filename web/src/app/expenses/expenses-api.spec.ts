@@ -222,12 +222,18 @@ describe('ExpensesApi', () => {
   });
 
   it('refuses a summary that came without its figures', async () => {
+    // An answer the page cannot read is its own fault, reported to the error log.
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
     const pending = api.summary('c1');
     http.expectOne('/api/companies/c1/expense-summary').flush({ currency: 'TND' });
     await expect(pending).rejects.toThrow();
+    expect(report).toHaveBeenCalledOnce();
+    report.mockRestore();
   });
 
   it('refuses counts that came without their figures, rather than showing none as nothing', async () => {
+    // An answer the page cannot read is its own fault, reported to the error log.
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
     const pending = api.statusCounts('c1', {
       page: 1,
       itemsPerPage: 25,
@@ -242,9 +248,13 @@ describe('ExpensesApi', () => {
     });
     http.expectOne('/api/companies/c1/expense-status-counts').flush({ all: 5 });
     await expect(pending).rejects.toThrow();
+    expect(report).toHaveBeenCalledOnce();
+    report.mockRestore();
   });
 
   it('refuses a page that came without its total, rather than showing one page as the whole list', async () => {
+    // An answer the page cannot read is its own fault, reported to the error log.
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
     const pending = api.expenses('c1', {
       page: 1,
       itemsPerPage: 25,
@@ -264,6 +274,8 @@ describe('ExpensesApi', () => {
     expect(request.request.params.has('status')).toBe(false);
     request.flush({ member: [] });
     await expect(pending).rejects.toThrow();
+    expect(report).toHaveBeenCalledOnce();
+    report.mockRestore();
   });
 
   it('sends what was typed, records and pays on their own addresses', async () => {

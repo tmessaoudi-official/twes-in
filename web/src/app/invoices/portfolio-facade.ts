@@ -8,6 +8,7 @@ import { PortfolioApi } from './portfolio-api';
 import type { PortfolioRow, PortfolioSearch } from './portfolio-types';
 import { sessionSignal } from '../shared/session/session-data';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The page of the company's cheques and traites the portfolio screen shows. */
 @Injectable({ providedIn: 'root' })
@@ -17,7 +18,7 @@ export class PortfolioFacade {
   private readonly rowsSignal = sessionSignal<readonly PortfolioRow[]>([]);
   private readonly totalSignal = sessionSignal(0);
   private readonly state = requestState<InvoicesError | UnknownRefusal>((error) =>
-    error instanceof InvoicesRefused ? error.code : 'network',
+    error instanceof InvoicesRefused ? error.code : failureOf(error),
   );
   private readonly pages = new LatestRequest();
 

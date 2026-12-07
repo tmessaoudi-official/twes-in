@@ -7,6 +7,7 @@ import { ProductsFacade } from './products-facade';
 import type { ProductReorderPointRow, ProductsError } from './products-types';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { keptAs } from '../shared/form/form-merge';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** What became of a write: `changed` is a product saved since, which the product page reads again and says. */
 export type ReorderPointWrite = 'saved' | 'refused' | 'changed';
@@ -21,7 +22,7 @@ export class ProductReorderPoints {
   private readonly products = inject(ProductsFacade);
   private readonly rowsSignal = signal<readonly ProductReorderPointRow[]>([]);
   private readonly state = requestState<ProductsError | UnknownRefusal>((error) =>
-    error instanceof ProductsRefused ? error.code : 'network',
+    error instanceof ProductsRefused ? error.code : failureOf(error),
   );
 
   readonly rows = this.rowsSignal.asReadonly();

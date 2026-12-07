@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { AuthFacade } from '../auth/auth-facade';
 import { Session } from '../shared/session/session';
@@ -107,7 +108,7 @@ describe('ModulesFacade', () => {
   });
 
   it('says the server could not be reached when the modules cannot be read', async () => {
-    api.list.mockRejectedValue(new Error('offline'));
+    api.list.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
 
     await facade.load('c1');
 

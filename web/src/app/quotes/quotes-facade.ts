@@ -28,6 +28,7 @@ import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { ReceiverChoice, ReceiverContact } from '../shared/receivers/receiver';
 import type { ProductSelector } from '../shared/unoffered/unoffered-products-api';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /**
  * The quotes of the company being worked in, the quote open on screen, its files and what its form offers. It is
@@ -404,5 +405,5 @@ export class QuotesFacade implements LineCatalogue {
 }
 
 function codeOf(error: unknown): QuotesError | UnknownRefusal {
-  return error instanceof QuotesRefused ? error.code : 'network';
+  return error instanceof QuotesRefused ? error.code : failureOf(error);
 }

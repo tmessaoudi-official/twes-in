@@ -4,7 +4,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { refusedFor } from '../shared/errors/said-already';
-import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 /** A company the account is the only owner of, which keeps the account from going. */
@@ -50,7 +50,7 @@ export class AccountDeletionApi {
 
 function refusalOf(error: unknown): AccountDeletionRefused {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return refusedFor(error, new AccountDeletionRefused('network'));
+    return refusedFor(error, new AccountDeletionRefused(failureOf(error)));
   }
   const body: unknown = error.error;
   const code =

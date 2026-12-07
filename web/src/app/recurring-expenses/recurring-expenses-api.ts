@@ -24,7 +24,7 @@ import type {
   RecurringExpenseRow,
 } from './recurring-expenses-types';
 import { refusedFor } from '../shared/errors/said-already';
-import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 /** Thrown when the API refuses; carries the code the screen translates and, for a 422, the field it was about. */
@@ -153,7 +153,7 @@ function toRow(raw: RecurringExpenseRecurringExpenseRead): RecurringExpenseRow {
 /** A 422 names its field as the form does (`startsOn`, `monthDay`); a refusal naming none is the form's as a whole. */
 function refused(error: unknown): RecurringExpenseRefused {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return refusedFor(error, new RecurringExpenseRefused('network'));
+    return refusedFor(error, new RecurringExpenseRefused(failureOf(error)));
   }
   if (error.status === 404) {
     return refusedFor(error, new RecurringExpenseRefused('not_found'));

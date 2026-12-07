@@ -35,7 +35,7 @@ import { type FieldRefusal, refusalsIn } from '../shared/form/field-refusals';
 import { stepUpAsked } from '../shared/step-up/step-up-api';
 import { isRecordChanged } from '../shared/errors/record-changed';
 import { refusedFor } from '../shared/errors/said-already';
-import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 /** Thrown when the API refuses; carries the code the UI translates. */
@@ -423,7 +423,7 @@ function logoCodeOf(error: unknown): CompanyError | UnknownRefusal {
 /** A profile the API refuses is a value its preset does not accept; nothing to do with members. */
 function profileCodeOf(error: unknown): CompanyError | UnknownRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return 'network';
+    return failureOf(error);
   }
   if (stepUpAsked(error)) return 'step_up_required';
   if (error.status === 409 && isRecordChanged(error.error)) return 'record_changed';
@@ -436,7 +436,7 @@ const companyPath = (companyId: string, collection: string): string =>
 /** A row refused for what it says (422), for a code another row already has (409), or missing (404). */
 function rowCodeOf(error: unknown): CompanyError | UnknownRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return 'network';
+    return failureOf(error);
   }
   if (error.status === 404) {
     return 'not_found';
@@ -513,7 +513,7 @@ function toRow(row: MemberMemberRead): MemberRow {
 
 function codeOf(error: unknown): CompanyError | UnknownRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return 'network';
+    return failureOf(error);
   }
   switch (error.status) {
     case 403:

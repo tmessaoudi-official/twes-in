@@ -8,6 +8,7 @@ import { CompanyApi, CompanyRefused } from './company-api';
 import type { CompanyError, MemberRole, MemberRow } from './company-types';
 import { sessionSignal } from '../shared/session/session-data';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /**
  * The member list of one company, and what an administrator does to it: invite, withdraw an invitation, change a
@@ -84,5 +85,5 @@ export class MembersFacade {
 }
 
 function codeOf(error: unknown): CompanyError | UnknownRefusal {
-  return error instanceof CompanyRefused ? error.code : 'network';
+  return error instanceof CompanyRefused ? error.code : failureOf(error);
 }

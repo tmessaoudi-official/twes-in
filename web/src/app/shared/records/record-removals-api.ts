@@ -5,7 +5,7 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { refusedFor } from '../errors/said-already';
 import { codeText, type UnknownRefusal } from '../errors/unknown-refusal';
-import { isUnreachable, unknownRefusal } from '../errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unknownRefusal } from '../errors/unknown-refusal-api';
 
 /** One record a delete took, named as it read when it went: the only thing « Récemment supprimés » shows of it. */
 export interface RemovedItem {
@@ -201,7 +201,7 @@ const CODES: readonly RemovalError[] = [
 
 function refusal(error: unknown): RemovalRefused {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return refusedFor(error, new RemovalRefused('network'));
+    return refusedFor(error, new RemovalRefused(failureOf(error)));
   }
   if (error.status === 404) return refusedFor(error, new RemovalRefused('not_found'));
   const body: unknown = error.error;

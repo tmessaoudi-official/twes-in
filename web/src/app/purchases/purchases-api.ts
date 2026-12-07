@@ -42,7 +42,7 @@ import {
 } from './purchases-types';
 import { refusedFor } from '../shared/errors/said-already';
 import { typedText } from '../shared/form/typed-text';
-import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 /** Thrown when the API refuses; carries the code the UI translates and, for a 422, the field it named. */
@@ -314,7 +314,7 @@ export class PurchasesApi {
 
 function codeOf(error: unknown): PurchasesError | UnknownRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return 'network';
+    return failureOf(error);
   }
   switch (error.status) {
     case 404:

@@ -31,6 +31,7 @@ import { PageMemoryStorage, type SettingsStorage } from '../shared/settings/sett
 import { PhotoShrinker } from '../shared/scan/photo-shrinker';
 import { Feedback } from '../shared/feedback/feedback';
 import { typedText } from '../shared/form/typed-text';
+import { reportedFault } from '../shared/errors/unknown-refusal-api';
 
 /** Where this phone keeps its pairing for a reload of this tab: the tab's own session storage, never shared. */
 export const PAIRING_STORAGE = new InjectionToken<SettingsStorage>('PAIRING_STORAGE', {
@@ -155,6 +156,8 @@ export class PhoneScannerPage implements OnInit {
     try {
       this.held = link === null ? this.stored() : await this.api.claim(link);
     } catch (error) {
+      if (!(error instanceof PairingRefused)) reportedFault(error);
+      // network-kept: a claim that is no refusal is tried again, as for a lost network; a fault of the page is reported.
       this.stage.set({ refused: error instanceof PairingRefused ? error.reason : 'network' });
       return;
     }

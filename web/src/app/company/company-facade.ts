@@ -11,6 +11,7 @@ import { answersUnder, saidAlready, sessionLeft } from '../shared/errors/said-al
 import { nothingFoundSaid } from '../shared/submissions/found-nothing-api';
 import { sessionSignal } from '../shared/session/session-data';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** How long after a support grant's end the list is read again, so the API has surely let it go. */
 const AFTER_GRANT_ENDS_MS = 5_000;
@@ -61,7 +62,7 @@ export class CompanyFacade {
       // An answer for a session that moved is not this one's: what is shown stays, and nothing is said.
       if (sessionLeft(error)) return this.companiesSignal();
       this.companiesSignal.set([]);
-      this.errorSignal.set(error instanceof CompanyRefused ? error.code : 'network');
+      this.errorSignal.set(error instanceof CompanyRefused ? error.code : failureOf(error));
       return [];
     }
   }
@@ -105,7 +106,7 @@ export class CompanyFacade {
       await this.api.pinAtSignIn(companyId);
     } catch (error) {
       if (sessionLeft(error)) return false;
-      this.errorSignal.set(error instanceof CompanyRefused ? error.code : 'network');
+      this.errorSignal.set(error instanceof CompanyRefused ? error.code : failureOf(error));
       return false;
     }
     await this.load();
@@ -136,7 +137,7 @@ export class CompanyFacade {
       // what stays in error is the switch, not that read.
       this.feedback.failure('company.switch_failed');
       await this.load();
-      this.errorSignal.set(error instanceof CompanyRefused ? error.code : 'network');
+      this.errorSignal.set(error instanceof CompanyRefused ? error.code : failureOf(error));
       return false;
     } finally {
       this.switchingSignal.set(false);

@@ -13,6 +13,7 @@ import type {
 import { sessionSignal } from '../shared/session/session-data';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The establishments of the company being worked in, and how each of them numbers its documents. */
 @Injectable({ providedIn: 'root' })
@@ -96,5 +97,5 @@ export class EstablishmentsFacade {
 }
 
 function codeOf(error: unknown): CompanyError | UnknownRefusal {
-  return error instanceof CompanyRefused ? error.code : 'network';
+  return error instanceof CompanyRefused ? error.code : failureOf(error);
 }

@@ -26,6 +26,7 @@ import { typedText } from '../shared/form/typed-text';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** A product selected that gets no label, and why: no longer found, or holding no code of its own to print. */
 export interface LeftOutProduct {
@@ -137,7 +138,7 @@ export class ProductLabelsSheetPage {
     try {
       this.products.set(await this.api.labels(company.id, asked));
     } catch (error) {
-      this.error.set(error instanceof ProductsRefused ? error.code : 'network');
+      this.error.set(error instanceof ProductsRefused ? error.code : failureOf(error));
     }
   }
 }

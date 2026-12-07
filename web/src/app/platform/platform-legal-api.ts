@@ -168,14 +168,21 @@ export class PlatformLegalApi {
 
   /** Texts that could not be fetched leave the field saying its key, and the next refusal asks again. */
   private async openRefusalTexts(): Promise<void> {
-    const [{ SETTING_REFUSAL_TEXTS }, { FORM_REFUSAL_TEXTS }] = await Promise.all([
-      import('../shared/settings/setting-refusals'),
-      import('../shared/form/form-refusal-texts'),
-    ]);
+    let words: readonly string[];
+    try {
+      const [{ SETTING_REFUSAL_TEXTS }, { FORM_REFUSAL_TEXTS }] = await Promise.all([
+        import('../shared/settings/setting-refusals'),
+        import('../shared/form/form-refusal-texts'),
+      ]);
+      words = [SETTING_REFUSAL_TEXTS, FORM_REFUSAL_TEXTS];
+    } catch {
+      // failure-kept: the code holding the words could not be fetched: the refusal is said all the same, a field with no words saying « Valeur refusée. ».
+      return;
+    }
     // A phone's refusals are the phone field's own, whose words live with the form refusals.
     const parts = this.injector.get(TextsParts);
     await Promise.all(
-      [SETTING_REFUSAL_TEXTS, FORM_REFUSAL_TEXTS].map((part) =>
+      words.map((part) =>
         parts.open(part).catch(() => {
           // failure-kept: a read of words: unread, a refusal says « Valeur refusée. », as every form does for one it has no words for.
         }),

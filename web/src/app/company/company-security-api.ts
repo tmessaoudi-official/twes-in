@@ -9,7 +9,7 @@ import type {
 } from '../api/types.gen';
 import { stepUpAsked } from '../shared/step-up/step-up-api';
 import { refusedFor } from '../shared/errors/said-already';
-import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 /** Whether the company requires a second factor of its members, and whether the caller may change that. */
@@ -72,7 +72,7 @@ function toSecurity(raw: CompanySecurityCompanySecurityRead): CompanySecurity {
 
 function codeOf(error: unknown): CompanySecurityError | UnknownRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return 'network';
+    return failureOf(error);
   }
   if (stepUpAsked(error)) return 'step_up_required';
   return error.status === 404 ? 'not_found' : unnamedRefusal(error);

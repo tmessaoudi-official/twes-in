@@ -7,6 +7,7 @@ import { ModulesApi, ModulesRefused, type ModulesError } from './modules-api';
 import type { ModuleRow } from './modules-types';
 import { sessionSignal } from '../shared/session/session-data';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The modules of the company being worked in, and switching them. */
 @Injectable({ providedIn: 'root' })
@@ -57,5 +58,5 @@ export class ModulesFacade {
 }
 
 function codeOf(error: unknown): ModulesError | UnknownRefusal {
-  return error instanceof ModulesRefused ? error.code : 'network';
+  return error instanceof ModulesRefused ? error.code : failureOf(error);
 }

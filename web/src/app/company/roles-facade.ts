@@ -8,6 +8,7 @@ import { RolesApi, RolesRefused } from './roles-api';
 import type { PermissionGroupRow, RoleHolders, RoleRow } from './roles-types';
 import { refusedFor } from '../shared/errors/said-already';
 import { sessionSignal } from '../shared/session/session-data';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The roles of the company being worked in, the catalogue they are ticked from, and the writes. */
 @Injectable({ providedIn: 'root' })
@@ -103,5 +104,7 @@ export class RolesFacade {
 }
 
 function refusalOf(error: unknown): RolesRefused {
-  return error instanceof RolesRefused ? error : refusedFor(error, new RolesRefused('network'));
+  return error instanceof RolesRefused
+    ? error
+    : refusedFor(error, new RolesRefused(failureOf(error)));
 }

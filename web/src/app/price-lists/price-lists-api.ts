@@ -19,7 +19,7 @@ import type {
 } from './price-lists-types';
 import { refusedFor } from '../shared/errors/said-already';
 import type { FieldRefusal } from '../shared/form/field-refusals';
-import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 /** Thrown when the API refuses; carries the code the UI translates. */
@@ -163,7 +163,7 @@ function toRow(read: PriceListPriceListRead): PriceListRow {
 }
 
 function codeOf(error: unknown): PriceListsError | UnknownRefusal {
-  if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) return 'network';
+  if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) return failureOf(error);
   switch (error.status) {
     case 403:
       return 'refused';

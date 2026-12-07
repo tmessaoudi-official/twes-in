@@ -13,7 +13,7 @@ import {
 import { productPhotoUrl } from './product-photo-url';
 import { refusedFor } from '../shared/errors/said-already';
 import { refusalsIn } from '../shared/form/field-refusals';
-import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText } from '../shared/errors/unknown-refusal';
 
 /** Thrown when the API refuses a photo or a change to the gallery; carries what the screen says. */
@@ -106,7 +106,7 @@ const RECEIVED_FILE_REFUSALS: Readonly<Record<string, ProductPhotoRefusal['code'
 /** The reason the API refused with when it gave one; otherwise what its status says. */
 export function refusalOf(error: unknown): ProductPhotoRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return { code: 'network', params: {} };
+    return { code: failureOf(error), params: {} };
   }
   for (const { reason, params: given } of refusalsIn(error.error)) {
     const received = reason === null ? undefined : RECEIVED_FILE_REFUSALS[reason];

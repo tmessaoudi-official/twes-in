@@ -22,7 +22,8 @@ import { SILENT } from '../feedback/activity-interceptor';
 import { isRecordChanged } from '../errors/record-changed';
 import { refusedFor } from '../errors/said-already';
 import { codeText } from '../errors/unknown-refusal';
-import { isUnreachable, unknownRefusal } from '../errors/unknown-refusal-api';
+import { failureOf } from '../errors/unknown-refusal-api';
+import { loaded } from '../errors/load-failed';
 import type { FieldRefusal } from '../form/field-refusals';
 import { TextsParts } from '../i18n/texts-part';
 
@@ -154,14 +155,21 @@ export class SettingsApi {
    * the next refusal fetches them again (`TextsParts` keeps no failed fetch).
    */
   private async openRefusalTexts(): Promise<void> {
-    const [{ SETTING_REFUSAL_TEXTS }, { FORM_REFUSAL_TEXTS }] = await Promise.all([
-      import('./setting-refusals'),
-      import('../form/form-refusal-texts'),
-    ]);
+    let words: readonly string[];
+    try {
+      const [{ SETTING_REFUSAL_TEXTS }, { FORM_REFUSAL_TEXTS }] = await Promise.all([
+        import('./setting-refusals'),
+        import('../form/form-refusal-texts'),
+      ]);
+      words = [SETTING_REFUSAL_TEXTS, FORM_REFUSAL_TEXTS];
+    } catch {
+      // failure-kept: the code holding the words could not be fetched: the refusal is said all the same, a field with no words saying « Valeur refusée. ».
+      return;
+    }
     // A bound or a phone is refused in the words every form shares, which live with the form refusals.
     const parts = this.injector.get(TextsParts);
     await Promise.all(
-      [SETTING_REFUSAL_TEXTS, FORM_REFUSAL_TEXTS].map((part) =>
+      words.map((part) =>
         parts.open(part).catch(() => {
           // failure-kept: a read of words: unread, a refusal says « Valeur refusée. », as every form does for one it has no words for.
         }),
@@ -181,7 +189,7 @@ export class SettingsApi {
         throw refusedFor(error, new SettingsRefused('not_found'));
       }
       if (error instanceof HttpErrorResponse && (error.status === 400 || error.status === 422)) {
-        const { settingRefusalsIn } = await import('./setting-refusals');
+        const { settingRefusalsIn } = await loaded(() => import('./setting-refusals'));
         const refusals = settingRefusalsIn(error.error);
         if (refusals.length > 0) await this.openRefusalTexts();
         throw refusedFor(error, new SettingsRefused('invalid', refusals));
@@ -193,14 +201,7 @@ export class SettingsApi {
       ) {
         throw refusedFor(error, new SettingsRefused('record_changed'));
       }
-      throw refusedFor(
-        error,
-        new SettingsRefused(
-          error instanceof HttpErrorResponse && !isUnreachable(error)
-            ? unknownRefusal(error)
-            : 'network',
-        ),
-      );
+      throw refusedFor(error, new SettingsRefused(failureOf(error)));
     }
   }
 }

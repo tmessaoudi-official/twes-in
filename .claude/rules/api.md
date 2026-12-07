@@ -84,7 +84,9 @@ the end of § Lessons here; one about writing a test goes to
   `FollowMovedTexts`, `app:texts:follow-moved` at every start, moves it after a text moved into a page's part),
   `Legal` (the legal pages' versions, read by anyone at `GET /api/legal/{page}/{language}`; the shipped drafts are
   `api/resources/legal/<page>.<language>.md`, written at start where a page has none; the operator writes a new
-  version and validates the latest through `/api/platform/legal-texts`, from `/platform/legal`),
+  version and validates the latest through `/api/platform/legal-texts`, from `/platform/legal`; each version keeps the
+  hash of the shipped draft it was written beside, so the overview's `draftChanged` tells a release's changed draft,
+  read at `…/legal-texts/{page}/{language}/draft`),
   `Tenancy` also holds « Accès du support » (the owner's `SupportGrant`, with what is wrong if they say, which only the operator
   reading it is given, on /platform and in the banner, which also says it when the owner closes it mid-visit; `Application/Support/SupportAccess`, which `CompanyGuard`
   and `PermissionVoter` ask for an operator's read-only way in; `SupportReadOnlyListener`, which refuses anything but a GET

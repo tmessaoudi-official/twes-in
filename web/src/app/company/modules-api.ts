@@ -10,7 +10,7 @@ import type {
 } from '../api/types.gen';
 import type { ModuleRow } from './modules-types';
 import { refusedFor } from '../shared/errors/said-already';
-import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 /**
@@ -77,7 +77,7 @@ type Attempt = 'on' | 'off' | 'interest';
 
 function codeOf(error: unknown, attempt: Attempt): ModulesError | UnknownRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return 'network';
+    return failureOf(error);
   }
   switch (error.status) {
     case 404:

@@ -5,7 +5,7 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { refusedFor } from '../shared/errors/said-already';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
-import { isUnreachable, unknownRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unknownRefusal } from '../shared/errors/unknown-refusal-api';
 import { refusalsIn } from '../shared/form/field-refusals';
 
 /** The parts « Effacer des données » offers today, in the page's order. */
@@ -113,7 +113,7 @@ const CODES: readonly ErasureError[] = [
 
 function refusal(error: unknown): ErasureRefused {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return refusedFor(error, new ErasureRefused('network'));
+    return refusedFor(error, new ErasureRefused(failureOf(error)));
   }
   if (error.status === 404) return refusedFor(error, new ErasureRefused('not_found'));
   const body: unknown = error.error;

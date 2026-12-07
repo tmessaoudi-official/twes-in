@@ -74,7 +74,7 @@ import {
 } from './products-types';
 import { refusedFor } from '../shared/errors/said-already';
 import { typedText } from '../shared/form/typed-text';
-import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 /** Thrown when the API refuses; carries the code the UI translates. */
@@ -639,7 +639,7 @@ export class ProductsApi {
 
 function codeOf(error: unknown, conflict: ProductsError): ProductsError | UnknownRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return 'network';
+    return failureOf(error);
   }
   switch (error.status) {
     case 404:
@@ -783,7 +783,9 @@ export function barcodesRefusal(error: unknown): BarcodesRefusal {
     reason: null,
     params: {},
   };
-  if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) return none;
+  if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
+    return { ...none, code: failureOf(error) };
+  }
   const body: unknown = error.error;
   const text = JSON.stringify(body ?? '');
   const row = /barcodes(?:\.|\[)(\d+)\]?\.(code|role|quantity|supplierId)/.exec(text);

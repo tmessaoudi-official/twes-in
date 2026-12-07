@@ -31,6 +31,7 @@ import { ReadFailed } from '../shared/feedback/read-failed';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 export interface ProductScanCardData {
   /** What the scanner read, as it came. */
@@ -186,7 +187,7 @@ export class ProductScanCard implements OnInit {
     try {
       this.scan.set(await this.api.scan(companyId, this.code));
     } catch (error) {
-      this.failed.set(error instanceof ProductsRefused ? error.code : 'network');
+      this.failed.set(error instanceof ProductsRefused ? error.code : failureOf(error));
       return;
     }
     this.offerToAPhone();

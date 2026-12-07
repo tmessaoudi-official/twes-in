@@ -8,6 +8,7 @@ import { CompanyApi, CompanyRefused } from './company-api';
 import type { CompanyError, CompanyProfile, CompanyProfileChanges } from './company-types';
 import { sessionSignal } from '../shared/session/session-data';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The profile of the company being worked in, and its revision. */
 @Injectable({ providedIn: 'root' })
@@ -104,7 +105,7 @@ export class CompanyProfileFacade {
 }
 
 function codeOf(error: unknown): CompanyError | UnknownRefusal {
-  return error instanceof CompanyRefused ? error.code : 'network';
+  return error instanceof CompanyRefused ? error.code : failureOf(error);
 }
 
 function refusalsOf(error: unknown): readonly FieldRefusal[] {

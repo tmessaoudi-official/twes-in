@@ -6,6 +6,7 @@ import { CustomersApi, CustomersRefused } from './customers-api';
 import type { CustomerAccount, CustomersError } from './customers-types';
 import { sessionSignal } from '../shared/session/session-data';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The customer's running account as it stands today, or why it is not there. */
 @Injectable({ providedIn: 'root' })
@@ -29,7 +30,7 @@ export class CustomerAccountFacade {
       // An answer for a session that moved is not this one's, as an earlier customer's is not.
       if (request !== this.request || sessionLeft(error)) return;
       this.accountSignal.set(null);
-      this.errorSignal.set(error instanceof CustomersRefused ? error.code : 'network');
+      this.errorSignal.set(error instanceof CustomersRefused ? error.code : failureOf(error));
     }
   }
 }

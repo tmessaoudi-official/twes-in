@@ -33,6 +33,7 @@ import {
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import type { PhonesOutsideRanges } from '../shared/session/session';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** What an operator runs the platform with: who may sign up, the companies (those waiting for a decision first), and accounts. */
 @Injectable({ providedIn: 'root' })
@@ -607,7 +608,7 @@ export interface PlatformRefusals {
 }
 
 function codeOf(error: unknown): PlatformError | UnknownRefusal {
-  return error instanceof PlatformRefused ? error.code : 'network';
+  return error instanceof PlatformRefused ? error.code : failureOf(error);
 }
 
 /** Whether the terms held are those sent, each as the API keeps it (a price's scale, a text's ends). */

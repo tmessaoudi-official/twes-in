@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { HttpErrorResponse } from '@angular/common/http';
-import { refusalKey, UNKNOWN_REFUSAL } from './unknown-refusal';
-import { isUnreachable, unknownRefusal, unnamedRefusal } from './unknown-refusal-api';
+import { SessionLeft } from '../session/session-left';
+import { PAGE_FAULT, refusalKey, UNKNOWN_REFUSAL } from './unknown-refusal';
+import {
+  failureOf,
+  isUnreachable,
+  LoadFailed,
+  loaded,
+  unknownRefusal,
+  unnamedRefusal,
+} from './unknown-refusal-api';
 
 const answer = (status: number, body: unknown) =>
   new HttpErrorResponse({ status, statusText: String(status), error: body });
@@ -21,8 +29,13 @@ describe('an answer a reader does not know', () => {
     expect(unknownRefusal(answer(403, { error: '' }))).toEqual({ unknown: '403' });
   });
 
-  it('is a lost connection only when nothing answered or a gateway answered for a restarting API', () => {
-    expect(isUnreachable(new Error('offline'))).toBe(true);
+  it('is a lost connection only when nothing answered, a gateway answered for a restarting API or a part of the page could not be fetched', () => {
+    expect(
+      isUnreachable(new LoadFailed(new TypeError('Failed to fetch dynamically imported module'))),
+    ).toBe(true);
+    expect(isUnreachable(new TypeError("Cannot read properties of null (reading 'map')"))).toBe(
+      false,
+    );
     for (const status of [0, 502, 503, 504]) expect(isUnreachable(answer(status, null))).toBe(true);
     for (const status of [400, 403, 409, 422, 500]) {
       expect(isUnreachable(answer(status, null))).toBe(false);
@@ -54,5 +67,40 @@ describe('a status a reader does not name', () => {
     });
     expect(unnamedRefusal(answer(500, null))).toEqual({ unknown: '500' });
     expect(unnamedRefusal(answer(409, null))).toEqual({ unknown: '409' });
+  });
+});
+
+describe('a failure that is no answer at all', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is the network when a part of the page could not be fetched, as the loader says', async () => {
+    const failed = await loaded(() => Promise.reject(new TypeError('Failed to fetch'))).catch(
+      (error: unknown) => error,
+    );
+    expect(failed).toBeInstanceOf(LoadFailed);
+    expect(failureOf(failed)).toBe('network');
+    expect(await loaded(() => Promise.resolve(7))).toBe(7);
+  });
+
+  it("is the page's own fault otherwise: reported, and said in its own sentence, never as the network", () => {
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
+    const fault = new TypeError("Cannot read properties of null (reading 'map')");
+    expect(failureOf(fault)).toEqual({ unknown: PAGE_FAULT });
+    expect(report).toHaveBeenCalledWith(fault);
+    expect(refusalKey('price_lists.errors', failureOf(fault))).toEqual({
+      key: 'feedback.page_fault',
+      params: {},
+    });
+  });
+
+  it('is the network, unreported, for a lost connection or an answer for a session that moved', () => {
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
+    expect(failureOf(answer(0, null))).toBe('network');
+    expect(failureOf(new SessionLeft('/api/x'))).toBe('network');
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("is the API's own answer by its code otherwise", () => {
+    expect(failureOf(answer(500, { error: 'brand_new' }))).toEqual({ unknown: 'brand_new' });
   });
 });

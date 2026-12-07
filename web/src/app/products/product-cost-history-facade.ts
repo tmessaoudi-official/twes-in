@@ -5,6 +5,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { ProductsApi, ProductsRefused } from './products-api';
 import type { ProductCostChangeRow, ProductsError } from './products-types';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /**
  * What a product has cost the company over time. Its own facade, as the substitutes have theirs: a section that fails
@@ -15,7 +16,7 @@ export class ProductCostHistory {
   private readonly api = inject(ProductsApi);
   private readonly rowsSignal = signal<readonly ProductCostChangeRow[]>([]);
   private readonly state = requestState<ProductsError | UnknownRefusal>((error) =>
-    error instanceof ProductsRefused ? error.code : 'network',
+    error instanceof ProductsRefused ? error.code : failureOf(error),
   );
 
   readonly rows = this.rowsSignal.asReadonly();

@@ -92,9 +92,13 @@ describe('PortfolioApi', () => {
   });
 
   it('refuses a page that came without its total, and says a refusal with the code the screen translates', async () => {
+    // An answer the page cannot read is its own fault, reported to the error log.
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
     const unplaced = api.portfolio('c1', { ...EVERY, page: 1, itemsPerPage: 25 });
     http.expectOne((r) => r.url === '/api/companies/c1/instruments').flush({ member: [] });
     await expect(unplaced).rejects.toBeInstanceOf(InvoicesRefused);
+    expect(report).toHaveBeenCalledOnce();
+    report.mockRestore();
 
     const gone = api.portfolio('c1', { ...EVERY, page: 1, itemsPerPage: 25 });
     http

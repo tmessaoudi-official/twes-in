@@ -14,6 +14,7 @@ import type {
   ProductRow,
   ProductSearch,
 } from './products-types';
+import { PAGE_FAULT } from '../shared/errors/unknown-refusal';
 
 const everyProduct: ProductSearch = {
   page: 1,
@@ -270,11 +271,15 @@ describe('ProductsFacade', () => {
     );
   });
 
-  it('says the network failed when a read throws something else', async () => {
-    api.products.mockRejectedValueOnce(new Error('boom'));
+  it('says a read that throws something else as a fault of the page, reported, never as the network', async () => {
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
+    const fault = new TypeError('boom');
+    api.products.mockRejectedValueOnce(fault);
     await facade.loadPage('c1', everyProduct);
 
-    expect(facade.error()).toBe('network');
+    expect(facade.error()).toEqual({ unknown: PAGE_FAULT });
+    expect(report).toHaveBeenCalledWith(fault);
+    report.mockRestore();
     expect(facade.busy()).toBe(false);
   });
 

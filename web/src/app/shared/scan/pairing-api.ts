@@ -13,7 +13,7 @@ import type {
 import { CSRF_HEADER, csrfToken } from '../session/csrf-token';
 import { SILENT } from '../feedback/activity-interceptor';
 import { refusedFor } from '../errors/said-already';
-import { isUnreachable } from '../errors/unknown-refusal-api';
+import { isUnreachable, reportedFault } from '../errors/unknown-refusal-api';
 
 export type PairingEcho = ScanPairingEcho;
 
@@ -145,7 +145,11 @@ function phone(key: string) {
 function refusalOf(error: unknown): PairingRefusal {
   // A lost network (no answer, or a gateway answering for an API restarting), which the phone keeps its send through,
   // never a refusal, which would end the pairing.
-  if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) return 'network';
+  // network-kept: the phone keeps its send through anything but a refusal; a fault of the page is reported all the same.
+  if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
+    reportedFault(error);
+    return 'network';
+  }
   if (error.status === 429) return 'too_fast';
   const reason = (error.error as Partial<ScanPairingRefusal> | null)?.error;
   if (reason !== undefined) return reason;

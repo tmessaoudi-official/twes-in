@@ -19,7 +19,7 @@ import {
 } from './custom-fields-types';
 import { refusedFor } from '../errors/said-already';
 import type { FieldRefusal } from '../form/field-refusals';
-import { isUnreachable, unnamedRefusal } from '../errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../errors/unknown-refusal';
 
 /** Why the API refused, as the screens translate it. */
@@ -101,7 +101,7 @@ export class CustomFieldsApi {
 
 function codeOf(error: unknown): CustomFieldsError | UnknownRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return 'network';
+    return failureOf(error);
   }
   switch (error.status) {
     case 404:

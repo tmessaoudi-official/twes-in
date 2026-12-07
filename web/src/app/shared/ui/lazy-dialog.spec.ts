@@ -5,6 +5,8 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { describe, expect, it, vi } from 'vitest';
 import { LazyDialog } from './lazy-dialog';
+import { LoadFailed } from '../errors/load-failed';
+import { isUnreachable } from '../errors/unknown-refusal-api';
 
 @Component({ selector: 'app-asked', template: '' })
 class Asked {}
@@ -43,12 +45,17 @@ describe('LazyDialog', () => {
     expect(load).toHaveBeenCalledOnce();
   });
 
-  it('opens nothing and passes the failure on when the component cannot be fetched', async () => {
+  it('opens nothing and passes the failure on as the network when the component cannot be fetched', async () => {
     const open = vi.fn();
     const dialogs = lazyDialog(open);
     const offline = new TypeError('Failed to fetch dynamically imported module');
 
-    await expect(dialogs.open(() => Promise.reject(offline))).rejects.toBe(offline);
+    const failure: unknown = await dialogs
+      .open(() => Promise.reject(offline))
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(LoadFailed);
+    expect((failure as LoadFailed).failure).toBe(offline);
+    expect(isUnreachable(failure)).toBe(true);
     expect(open).not.toHaveBeenCalled();
   });
 });

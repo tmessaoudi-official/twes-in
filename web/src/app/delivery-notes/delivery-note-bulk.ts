@@ -20,6 +20,7 @@ import {
   NOTE_INVOICE_TARGET,
 } from '../shared/documents/invoice-target';
 import { refusalKey } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /**
  * What the delivery notes list offers on the rows a person selected: « Facturer »
@@ -96,7 +97,7 @@ export class DeliveryNoteBulk {
       );
       await this.router.navigate(['/invoices', invoiceId]);
     } catch (error) {
-      const code = error instanceof DeliveryNotesRefused ? error.code : 'network';
+      const code = error instanceof DeliveryNotesRefused ? error.code : failureOf(error);
       this.failed(error, refusalKey('delivery_notes.errors', code));
     }
   }
@@ -107,7 +108,7 @@ export class DeliveryNoteBulk {
     try {
       drafts = await this.facade.invoiceEach(companyId, taken);
     } catch (error) {
-      const code = error instanceof DeliveryNotesRefused ? error.code : 'network';
+      const code = error instanceof DeliveryNotesRefused ? error.code : failureOf(error);
       this.failed(error, refusalKey('delivery_notes.errors', code));
       return;
     }

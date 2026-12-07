@@ -6,6 +6,7 @@ import { CustomersApi, CustomersRefused } from './customers-api';
 import type { CustomersError, CustomerStatement } from './customers-types';
 import { sessionSignal } from '../shared/session/session-data';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The statement of account being read: the customer's account over the period asked for, or why it is not there. */
 @Injectable({ providedIn: 'root' })
@@ -13,7 +14,7 @@ export class CustomerStatementFacade {
   private readonly api = inject(CustomersApi);
   private readonly statementSignal = sessionSignal<CustomerStatement | null>(null);
   private readonly state = requestState<CustomersError | UnknownRefusal>((error) =>
-    error instanceof CustomersRefused ? error.code : 'network',
+    error instanceof CustomersRefused ? error.code : failureOf(error),
   );
   private readonly requests = new LatestRequest();
 

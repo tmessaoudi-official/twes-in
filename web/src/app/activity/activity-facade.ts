@@ -7,6 +7,7 @@ import { ActivityApi, ActivityRefused } from './activity-api';
 import type { ActivityError, ActivityRow, ActivitySearch } from './activity-types';
 import { sessionSignal } from '../shared/session/session-data';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The page of the company's journal being read. */
 @Injectable({ providedIn: 'root' })
@@ -15,7 +16,7 @@ export class ActivityFacade {
   private readonly rowsSignal = sessionSignal<readonly ActivityRow[]>([]);
   private readonly totalSignal = sessionSignal(0);
   private readonly state = requestState<ActivityError | UnknownRefusal>((error) =>
-    error instanceof ActivityRefused ? error.code : 'network',
+    error instanceof ActivityRefused ? error.code : failureOf(error),
   );
   private readonly pages = new LatestRequest();
 

@@ -29,6 +29,7 @@ import {
   type MemberDevicesError,
   MemberDevicesRefused,
 } from './member-devices-api';
+import { failureOf } from '../../shared/errors/unknown-refusal-api';
 
 export interface MemberDevicesOf {
   readonly companyId: string;
@@ -237,7 +238,7 @@ export class MemberDevicesDialog implements OnInit {
 
   private said(error: unknown, reading: boolean): void {
     if (saidAlready(error)) return;
-    this.error.set(error instanceof MemberDevicesRefused ? error.code : 'network');
+    this.error.set(error instanceof MemberDevicesRefused ? error.code : failureOf(error));
     this.readFailed.set(reading);
   }
 }

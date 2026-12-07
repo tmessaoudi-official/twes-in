@@ -26,7 +26,7 @@ import {
 } from './import-types';
 import { refusedFor } from '../shared/errors/said-already';
 import { refusalsIn } from '../shared/form/field-refusals';
-import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 /** Thrown when the API refuses the request itself; carries the code the screen translates. */
@@ -185,7 +185,7 @@ export class ImportApi {
 
 function refusalOf(error: unknown): Error {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return refusedFor(error, new ImportRefused('network'));
+    return refusedFor(error, new ImportRefused(failureOf(error)));
   }
   // A file setting or changing what asks who is at the screen (a vendor's bank details) waits for a recent proof, and
   // kept nothing (docs/SPEC.md § 7).

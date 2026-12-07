@@ -34,6 +34,7 @@ import {
   SupportAccessRefused,
   type SupportAccessState,
 } from './support-access-api';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /**
  * « Accès du support »: the owner lets the platform's support read the company for an hour, a day or three, read-only,
@@ -176,7 +177,7 @@ export class SupportAccessPage {
     if (error instanceof SupportAccessRefused && error.code === 'support_operator')
       void this.reload();
     if (saidAlready(error)) return;
-    const code = error instanceof SupportAccessRefused ? error.code : 'network';
+    const code = error instanceof SupportAccessRefused ? error.code : failureOf(error);
     const { key, params } = refusalKey('support_page.refused', code);
     this.feedback.failure(key, params);
   }

@@ -7,6 +7,7 @@ import { BarcodesRefused, ProductsApi } from './products-api';
 import { ProductsFacade } from './products-facade';
 import { keptAs } from '../shared/form/form-merge';
 import type { BarcodesRefusal, BarcodesShown, ProductBarcode } from './products-types';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** A supplier a supplier's code can name. */
 export interface SupplierChoice {
@@ -55,7 +56,8 @@ export class ProductBarcodes {
     } catch (error) {
       this.refusalSignal.set({
         // The vendors are their module's to read: a refusal of theirs names them, never the codes.
-        code: error instanceof VendorsRefused ? unreadPart('vendors', error.code) : 'network',
+        code:
+          error instanceof VendorsRefused ? unreadPart('vendors', error.code) : failureOf(error),
         index: null,
         field: null,
         heldBy: null,
@@ -85,7 +87,14 @@ export class ProductBarcodes {
       const refusal: BarcodesRefusal =
         error instanceof BarcodesRefused
           ? error.refusal
-          : { code: 'network', index: null, field: null, heldBy: null, reason: null, params: {} };
+          : {
+              code: failureOf(error),
+              index: null,
+              field: null,
+              heldBy: null,
+              reason: null,
+              params: {},
+            };
       if (refusal.code === 'record_changed')
         return await this.heldAsSent(companyId, productId, rows);
       this.refusalSignal.set(refusal);

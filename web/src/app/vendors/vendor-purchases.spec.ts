@@ -23,7 +23,7 @@ import { VendorsApi } from './vendors-api';
 import type { VendorPurchaseRow } from './vendors-types';
 import { announceSaved } from '../shared/testing/live';
 import { provideQuietFeedback } from '../shared/testing/feedback';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 class StaticLoader implements TranslateLoader {
@@ -165,7 +165,7 @@ describe('VendorPurchasesSection', () => {
 
   it('says the purchases could not be read, and reads them again on « Réessayer »', async () => {
     api.purchases
-      .mockRejectedValueOnce(new Error('down'))
+      .mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }))
       .mockResolvedValue({ rows: [], total: 0 });
     await open();
     expect(q('vendor-purchases-error')).not.toBeNull();

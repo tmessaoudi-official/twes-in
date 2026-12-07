@@ -28,6 +28,7 @@ import type {
   ProductVendor,
 } from './products-types';
 import { sessionSignal } from '../shared/session/session-data';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The products of the company being worked in, their categories, the form's options and the company's fields for products. */
 @Injectable({ providedIn: 'root' })
@@ -363,5 +364,5 @@ function trackingOfRows(rows: readonly SettingRow[]): ProductTracking {
 function codeOf(error: unknown): ProductsError | UnreadPart | UnknownRefusal {
   if (error instanceof CustomFieldsRefused) return unreadPart('custom_fields', error.code);
   if (error instanceof SettingsRefused) return unreadPart('article_defaults', error.code);
-  return error instanceof ProductsRefused ? error.code : 'network';
+  return error instanceof ProductsRefused ? error.code : failureOf(error);
 }

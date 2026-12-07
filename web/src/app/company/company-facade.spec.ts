@@ -218,6 +218,7 @@ describe('CompanyFacade', () => {
   });
 
   it('reports a refusal and leaves the signed-in state alone', async () => {
+    api.companies.mockResolvedValue([]);
     api.switchTo.mockRejectedValue(new CompanyRefused('not_found'));
 
     const moved = await facade.switchTo('c2');
@@ -248,6 +249,7 @@ describe('CompanyFacade', () => {
   });
 
   it('is no longer switching once a refusal is handled', async () => {
+    api.companies.mockResolvedValue([]);
     api.switchTo.mockRejectedValue(new CompanyRefused('network'));
 
     await facade.switchTo('c2');

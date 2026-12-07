@@ -15,6 +15,7 @@ import type {
 import { sessionSignal } from '../shared/session/session-data';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The custom fields the company being worked in adds to one kind of record, retired ones included. */
 @Injectable({ providedIn: 'root' })
@@ -78,5 +79,5 @@ export class CustomFieldsFacade {
 }
 
 function codeOf(error: unknown): CustomFieldsError | UnknownRefusal {
-  return error instanceof CustomFieldsRefused ? error.code : 'network';
+  return error instanceof CustomFieldsRefused ? error.code : failureOf(error);
 }

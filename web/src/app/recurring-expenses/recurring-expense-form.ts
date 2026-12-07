@@ -22,6 +22,7 @@ import type {
 import { RecurringExpenseRefused } from './recurring-expenses-api';
 import { refusalKey } from '../shared/errors/unknown-refusal';
 import type { FieldError } from '../shared/form/form-builder';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 const TEXTS = 'expenses.recurring';
 
@@ -128,7 +129,7 @@ const REFUSED_FIELDS = new Set(['modelExpenseId', 'startsOn', 'endsOn']);
  * general line; any other refusal in its code's words, an answer it has no words for by its code.
  */
 export function recurringExpenseFailure(error: unknown): FieldError {
-  const code = error instanceof RecurringExpenseRefused ? error.code : 'network';
+  const code = error instanceof RecurringExpenseRefused ? error.code : failureOf(error);
   if (code !== 'invalid') return refusalKey(`${TEXTS}.errors`, code);
   const field = error instanceof RecurringExpenseRefused ? error.field : null;
   const key =

@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import type { NotificationMailStop } from '../api/types.gen';
 import { refusedFor } from '../shared/errors/said-already';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
-import { isUnreachable, unknownRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unknownRefusal } from '../shared/errors/unknown-refusal-api';
 
 /** Why a stop link did not go through, as the page says it. */
 export type StopMailError = 'link_not_usable' | 'too_many_attempts' | 'network';
@@ -34,7 +34,7 @@ export class StopMailApi {
 }
 
 function refusalOf(error: unknown): StopMailError | UnknownRefusal {
-  if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) return 'network';
+  if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) return failureOf(error);
   if (error.status === 404) return 'link_not_usable';
   if (error.status === 429) return 'too_many_attempts';
   return unknownRefusal(error);

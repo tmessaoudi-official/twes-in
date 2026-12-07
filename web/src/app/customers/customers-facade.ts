@@ -21,6 +21,7 @@ import type {
   CustomersError,
 } from './customers-types';
 import { sessionSignal } from '../shared/session/session-data';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The customers of the company being worked in, their groups, the company's custom fields, and the open one's contacts. */
 @Injectable({ providedIn: 'root' })
@@ -265,5 +266,5 @@ export class CustomersFacade {
 
 function codeOf(error: unknown): CustomersError | UnreadPart | UnknownRefusal {
   if (error instanceof CustomFieldsRefused) return unreadPart('custom_fields', error.code);
-  return error instanceof CustomersRefused ? error.code : 'network';
+  return error instanceof CustomersRefused ? error.code : failureOf(error);
 }

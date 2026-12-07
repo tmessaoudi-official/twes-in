@@ -843,6 +843,8 @@ describe('InventoryApi', () => {
   });
 
   it('refuses a page that came without its total, rather than showing one page as the whole stock', async () => {
+    // An answer the page cannot read is its own fault, reported to the error log.
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
     const pending = api.levels('c1', SEARCH);
     const request = http.expectOne(
       (candidate) =>
@@ -852,6 +854,8 @@ describe('InventoryApi', () => {
     expect(request.request.params.keys()).toEqual(['page', 'itemsPerPage']);
     request.flush({ member: [] });
     await expect(pending).rejects.toThrow();
+    expect(report).toHaveBeenCalledOnce();
+    report.mockRestore();
   });
 
   it('reads the floors the stock is drawn on', async () => {

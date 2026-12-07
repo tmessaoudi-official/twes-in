@@ -5,7 +5,7 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { refusedFor } from '../shared/errors/said-already';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
-import { isUnreachable, unknownRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unknownRefusal } from '../shared/errors/unknown-refusal-api';
 import { refusalsIn } from '../shared/form/field-refusals';
 
 /** Whether the company is open to support, and the windows an owner may open it for. */
@@ -96,7 +96,7 @@ const path = (companyId: string): string =>
 
 function refusal(error: unknown): SupportAccessRefused {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
-    return refusedFor(error, new SupportAccessRefused('network'));
+    return refusedFor(error, new SupportAccessRefused(failureOf(error)));
   }
   if (error.status === 404) return refusedFor(error, new SupportAccessRefused('not_found'));
   const body: unknown = error.error;

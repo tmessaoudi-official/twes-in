@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { QuietReads } from '../shared/feedback/quiet-reads';
 import type { FieldRefusal } from '../shared/form/field-refusals';
@@ -325,7 +326,7 @@ describe('InvoicesFacade', () => {
   });
 
   it('names a network failure apart from a refusal', async () => {
-    api.invoices.mockRejectedValue(new Error('offline'));
+    api.invoices.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
     await facade.loadPage('c1', search);
     expect(facade.error()).toBe('network');
   });

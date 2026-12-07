@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { type PasswordResetError, resetErrorOf } from './password-reset-types';
 import { refusedFor } from '../shared/errors/said-already';
 import { refusalsIn } from '../shared/form/field-refusals';
-import { isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
 /** Thrown when the API refuses; carries the code the page translates. */
@@ -44,7 +44,7 @@ export class PasswordResetApi {
           new PasswordResetRefused(resetErrorOf(code) ?? unnamedRefusal(error, 'refused')),
         );
       }
-      throw refusedFor(error, new PasswordResetRefused('network'));
+      throw refusedFor(error, new PasswordResetRefused(failureOf(error)));
     }
   }
 }

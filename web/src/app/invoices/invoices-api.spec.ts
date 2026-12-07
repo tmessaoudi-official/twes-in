@@ -424,6 +424,8 @@ describe('InvoicesApi', () => {
   });
 
   it('refuses a page that came without its total, rather than showing one page as the whole list', async () => {
+    // An answer the page cannot read is its own fault, reported to the error log.
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
     const pending = api.invoices('c1', {
       page: 1,
       itemsPerPage: 25,
@@ -441,6 +443,8 @@ describe('InvoicesApi', () => {
     expect(request.request.params.has('status')).toBe(false);
     request.flush({ member: [issued] });
     await expect(pending).rejects.toThrow();
+    expect(report).toHaveBeenCalledOnce();
+    report.mockRestore();
   });
 
   // docs/SPEC.md § 7, 2026-09-26: « Factures »'s chips say how many each would list.
@@ -476,6 +480,8 @@ describe('InvoicesApi', () => {
   });
 
   it('refuses counts that came without their figures, rather than showing none as nothing', async () => {
+    // An answer the page cannot read is its own fault, reported to the error log.
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
     const pending = api.statusCounts('c1', {
       page: 1,
       itemsPerPage: 25,
@@ -488,6 +494,8 @@ describe('InvoicesApi', () => {
     });
     http.expectOne('/api/companies/c1/invoice-status-counts').flush({ all: 5 });
     await expect(pending).rejects.toThrow();
+    expect(report).toHaveBeenCalledOnce();
+    report.mockRestore();
   });
 
   it('drafts and revises with the input as the API takes it', async () => {
@@ -631,6 +639,8 @@ describe('InvoicesApi', () => {
   });
 
   it('drafts a delivery note of an issued invoice, whole or for the quantities given', async () => {
+    // An answer the page cannot read is its own fault, reported to the error log.
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
     const whole = api.deliver('c1', 'i1', null);
     const all = http.expectOne('/api/companies/c1/invoices/i1/deliveries');
     expect(all.request.method).toBe('POST');
@@ -679,6 +689,8 @@ describe('InvoicesApi', () => {
     const nameless = api.deliver('c1', 'i1', null);
     http.expectOne('/api/companies/c1/invoices/i1/deliveries').flush({});
     await expect(nameless).rejects.toBeInstanceOf(InvoicesRefused);
+    expect(report).toHaveBeenCalledOnce();
+    report.mockRestore();
   });
 
   it('turns a refusal into a code the screen translates', async () => {

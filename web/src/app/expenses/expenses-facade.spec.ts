@@ -247,7 +247,7 @@ describe('ExpensesFacade', () => {
     expect(await facade.restoreAttachment('c1', 'e1', 'a1')).toBe(state);
 
     // No answer at all reads as the network's.
-    api.restoreAttachment.mockRejectedValue(new Error('offline'));
+    api.restoreAttachment.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
     expect(await facade.restoreAttachment('c1', 'e1', 'a1')).toEqual(
       new ExpensesRefused('network'),
     );
@@ -275,7 +275,7 @@ describe('ExpensesFacade', () => {
     expect(facade.error()).toBe('invalid');
     expect(facade.expense()?.status).toBe('recorded');
 
-    api.createExpense.mockRejectedValue(new Error('offline'));
+    api.createExpense.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
     expect(await facade.createExpense('c1', input)).toBeNull();
     expect(facade.error()).toBe('network');
   });

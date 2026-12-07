@@ -2,7 +2,9 @@
 
 import { HttpErrorResponse } from '@angular/common/http';
 import { refusalsIn } from '../form/field-refusals';
-import type { UnknownRefusal } from './unknown-refusal';
+import { SessionLeft } from '../session/session-left';
+import { LoadFailed } from './load-failed';
+import { PAGE_FAULT, type UnknownRefusal } from './unknown-refusal';
 
 /**
  * No answer at all, or a gateway answering for an API that is restarting: a lost connection, never a refusal, which
@@ -10,8 +12,39 @@ import type { UnknownRefusal } from './unknown-refusal';
  */
 const UNREACHABLE: ReadonlySet<number> = new Set([0, 502, 503, 504]);
 
+export { LoadFailed, loaded } from './load-failed';
+
+/** Nothing answered, a gateway answered for a restarting API, or a part of the page could not be fetched. */
 export function isUnreachable(error: unknown): boolean {
-  return !(error instanceof HttpErrorResponse) || UNREACHABLE.has(error.status);
+  return (
+    error instanceof LoadFailed ||
+    (error instanceof HttpErrorResponse && UNREACHABLE.has(error.status))
+  );
+}
+
+/**
+ * A failure a reader or a screen has no case of its own for: the network stays the network (an answer for a session
+ * that moved is said nowhere, so it reads as one); an answer the API gave is named by its code; anything else is the
+ * page's own fault, such as an answer it could not map, reported to the API's error log through the browser's error
+ * path and said in its own sentence (`PAGE_FAULT`), never as a server out of reach.
+ */
+export function failureOf(error: unknown): 'network' | UnknownRefusal {
+  if (isUnreachable(error) || error instanceof SessionLeft) return 'network';
+  if (error instanceof HttpErrorResponse) return unknownRefusal(error);
+  reportedFault(error);
+  return { unknown: PAGE_FAULT };
+}
+
+/**
+ * Reports a failure that is neither an answer, the network nor a session that moved, a fault of the page, and says
+ * whether it was one: for a reader that keeps its own word for it, as the phone keeps its send through a lost network.
+ */
+export function reportedFault(error: unknown): boolean {
+  if (error instanceof HttpErrorResponse || isUnreachable(error) || error instanceof SessionLeft) {
+    return false;
+  }
+  globalThis.reportError(error);
+  return true;
 }
 
 /** What an answer named, for a reader that does not know it: its `{error}`, else its first refusal's reason, else its status. */

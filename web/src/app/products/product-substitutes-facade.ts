@@ -5,6 +5,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { ProductsApi, ProductsRefused } from './products-api';
 import type { ProductsError, ProductSubstituteRow } from './products-types';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /**
  * The products that can stand in for one, each with what is on hand of it. Its own facade, as the homes have theirs: a
@@ -15,7 +16,7 @@ export class ProductSubstitutes {
   private readonly api = inject(ProductsApi);
   private readonly rowsSignal = signal<readonly ProductSubstituteRow[]>([]);
   private readonly state = requestState<ProductsError | UnknownRefusal>((error) =>
-    error instanceof ProductsRefused ? error.code : 'network',
+    error instanceof ProductsRefused ? error.code : failureOf(error),
   );
 
   readonly rows = this.rowsSignal.asReadonly();

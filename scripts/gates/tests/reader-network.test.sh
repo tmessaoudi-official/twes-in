@@ -9,7 +9,8 @@ check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo 
 tree() {
   local d; d=$(mktemp -d); mkdir -p "$d/web/src/app/shared/errors" "$d/web/src/app/shared/submissions" "$d/web/src/app/things"
   printf "export function isUnreachable(error: unknown): boolean {\n  return UNREACHABLE.has(status);\n}\n" > "$d/web/src/app/shared/errors/unknown-refusal-api.ts"
-  printf "function codeOf(error: unknown) {\n  if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) return 'network';\n}\n" > "$d/web/src/app/things/things-api.ts"
+  printf "function codeOf(error: unknown) {\n  if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) return failureOf(error);\n}\n" > "$d/web/src/app/things/things-api.ts"
+  printf "const code = (error: unknown) => (error instanceof ThingsRefused ? error.code : failureOf(error));\n" > "$d/web/src/app/things/things-facade.ts"
   printf "function stillUnanswered(error: HttpErrorResponse) {\n  return error.status === 0 || error.status >= 500;\n}\n" > "$d/web/src/app/shared/submissions/submission-interceptor.ts"
   printf "it('reads', () => expect(error.status === 0).toBe(true));\n" > "$d/web/src/app/things/things-api.spec.ts"
   echo "$d"
@@ -17,7 +18,7 @@ tree() {
 run() { bash "$GATE" --root "$1" --floor "${2:-1}" 2>&1; }
 echo "reader-network gate"
 
-d=$(tree); out=$(run "$d"); check "readers on the rule, the interceptor and a spec pass" $? 0 "$out" "OK — 3 sources read, 1 decide the network through isUnreachable"
+d=$(tree); out=$(run "$d"); check "readers on the rule, the interceptor and a spec pass" $? 0 "$out" "OK — 4 sources read, 2 decide the network through isUnreachable or failureOf"
 
 d=$(tree); printf "function codeOf(error: HttpErrorResponse) {\n  if (error.status === 0) return 'network';\n}\n" > "$d/web/src/app/things/other-api.ts"
 out=$(run "$d"); check "a reader testing status === 0 is refused with its file and line" $? 1 "$out" "web/src/app/things/other-api.ts:2"
@@ -34,9 +35,27 @@ out=$(run "$d"); check "only the interceptor named is allowed, not its folder" $
 d=$(tree); printf "if (error.status === 404) return;\nif (raw.statusCode === 0) return;\n" > "$d/web/src/app/things/other-api.ts"
 out=$(run "$d"); check "another status is not counted" $? 0 "$out" "none by the status alone"
 
-d=$(tree); out=$(run "$d" 2); check "fewer readers on the rule than the floor is refused" $? 1 "$out" "below the floor of 2"
+d=$(tree); out=$(run "$d" 3); check "fewer readers on the rule than the floor is refused" $? 1 "$out" "below the floor of 3"
 
 d=$(mktemp -d); out=$(bash "$GATE" --root "$d" 2>&1); check "a tree without web/src/app is refused" $? 1 "$out" "found no web/src/app"
+
+d=$(tree); printf "const code = (error: unknown) => (error instanceof ThingsRefused ? error.code : 'network');\n" > "$d/web/src/app/things/things-facade.ts"
+out=$(run "$d"); check "a facade saying anything but its refusal as the network is refused" $? 1 "$out" "web/src/app/things/things-facade.ts:1"
+
+d=$(tree); printf "x;\nthrow refusedFor(error, new ThingsRefused('network'));\n" > "$d/web/src/app/things/other-facade.ts"
+out=$(run "$d"); check "a refusal made of the network for any failure is refused" $? 1 "$out" "other-facade.ts:2"
+
+d=$(tree); printf "function codeOf(error: unknown) {\n  if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {\n    return 'network';\n  }\n}\n" > "$d/web/src/app/things/things-api.ts"
+out=$(run "$d"); check "a reader's guard saying any failure as the network on the next line is refused" $? 1 "$out" "things-api.ts:3"
+
+d=$(tree); printf "if (!(error instanceof HttpErrorResponse)) return 'network';\n" > "$d/web/src/app/things/other-api.ts"
+out=$(run "$d"); check "a guard saying a fault as the network on its own line is refused" $? 1 "$out" "other-api.ts:1"
+
+d=$(tree); printf "  // network-kept: the phone keeps its send.\n  if (!(error instanceof HttpErrorResponse)) return 'network';\nconst c = error instanceof PairingRefused ? error.reason : 'network'; // network-kept: retried\n" > "$d/web/src/app/things/other-api.ts"
+out=$(run "$d"); check "a fallback saying network-kept on its line or the one above passes" $? 0 "$out" "none saying a fault as the network"
+
+d=$(tree); printf "if (isUnreachable(error)) return 'network';\nconst state = 'network';\n" > "$d/web/src/app/things/other-api.ts"
+out=$(run "$d"); check "the network said for an unreachable answer passes" $? 0 "$out" "none saying a fault as the network"
 
 echo "$pass passed, $fail failed"
 ((fail == 0))

@@ -3,6 +3,7 @@
 import { Injectable, Injector, inject } from '@angular/core';
 import type { ComponentType } from '@angular/cdk/portal';
 import type { MatDialogConfig, MatDialogRef } from '@angular/material/dialog';
+import { loaded } from '../errors/load-failed';
 
 /**
  * Opens a dialog from a service the first page reaches (step-up, company entry, unsaved changes, the install offer):
@@ -18,10 +19,10 @@ export class LazyDialog {
     load: () => Promise<ComponentType<C>>,
     config?: MatDialogConfig<D>,
   ): Promise<MatDialogRef<C, R>> {
-    const [{ MatDialog }, component] = await Promise.all([
-      import('@angular/material/dialog'),
-      load(),
-    ]);
+    // Fetched on a request's way (a step-up, a company's entry): offline it is the network, never the page's fault.
+    const [{ MatDialog }, component] = await loaded(() =>
+      Promise.all([import('@angular/material/dialog'), load()]),
+    );
     return this.injector.get(MatDialog).open<C, D, R>(component, config);
   }
 }

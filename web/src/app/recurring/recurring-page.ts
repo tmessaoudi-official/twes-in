@@ -28,6 +28,7 @@ import { recurringState, type RecurringError, type RecurringInvoiceRow } from '.
 import { requestState } from '../shared/feedback/request-state';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 const STATE_TONES: Record<ReturnType<typeof recurringState>, StatusTone> = {
   active: 'success',
@@ -61,7 +62,7 @@ export class RecurringPage implements OnInit {
   protected readonly loading = signal(true);
   /** What was refused; a reload after another person's change leaves a refused write on the screen. */
   private readonly requests = requestState<RecurringError | UnknownRefusal>((error) =>
-    error instanceof RecurringRefused ? error.code : 'network',
+    error instanceof RecurringRefused ? error.code : failureOf(error),
   );
   protected readonly error = this.requests.error;
   protected readonly readFailed = this.requests.readFailed;

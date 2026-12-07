@@ -5,6 +5,7 @@ import { requestState } from '../shared/feedback/request-state';
 import { VendorsApi, VendorsRefused } from './vendors-api';
 import type { VendorPurchaseRow, VendorsError } from './vendors-types';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** How many lines « Achats » reads at a time: one vendor sold this shop 1,024 lines. */
 export const VENDOR_PURCHASES_PAGE = 50;
@@ -19,7 +20,7 @@ export class VendorPurchases {
   private readonly rowsSignal = signal<readonly VendorPurchaseRow[]>([]);
   private readonly totalSignal = signal<number | null>(null);
   private readonly state = requestState<VendorsError | UnknownRefusal>((error) =>
-    error instanceof VendorsRefused ? error.code : 'network',
+    error instanceof VendorsRefused ? error.code : failureOf(error),
   );
   private nextPage = 1;
 

@@ -11,6 +11,7 @@ import type {
   SettingsError,
   VersionedSettingChange,
 } from '../shared/settings/settings-types';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The level a product's, a product category's, an establishment's or a role's own values are stored at. */
 export const articleLevelOf = (subject: ArticleSubject): SettingLevel =>
@@ -84,5 +85,5 @@ export class ArticleSettings {
 }
 
 function codeOf(error: unknown): SettingsError {
-  return error instanceof SettingsRefused ? error.code : 'network';
+  return error instanceof SettingsRefused ? error.code : failureOf(error);
 }

@@ -7,6 +7,7 @@ import { InvitationApi, InvitationRefused } from './invitation-api';
 import type { InvitationError, InvitationOffer } from './invitation-types';
 import { sessionSignal } from '../shared/session/session-data';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /** The state of one invitation link being looked at, and then used. */
 @Injectable({ providedIn: 'root' })
@@ -52,5 +53,5 @@ export class InvitationFacade {
 }
 
 function codeOf(error: unknown): InvitationError | UnknownRefusal {
-  return error instanceof InvitationRefused ? error.code : 'network';
+  return error instanceof InvitationRefused ? error.code : failureOf(error);
 }

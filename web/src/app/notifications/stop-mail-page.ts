@@ -9,6 +9,7 @@ import { type StopMailError, StopMailApi, StopMailRefused } from './stop-mail-ap
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { SpentBudget } from '../shared/errors/spent-budget';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 
 /**
  * The page a notification mail's stop link opens, signed out. Opening it changes nothing, since mail clients and link
@@ -41,7 +42,7 @@ export class StopMailPage {
       await this.api.stop(this.token());
       this.done.set(true);
     } catch (refused) {
-      this.error.set(refused instanceof StopMailRefused ? refused.code : 'network');
+      this.error.set(refused instanceof StopMailRefused ? refused.code : failureOf(refused));
     } finally {
       this.busy.set(false);
     }

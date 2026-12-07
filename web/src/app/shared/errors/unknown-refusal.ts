@@ -10,6 +10,11 @@ export interface UnknownRefusal {
 
 export const UNKNOWN_REFUSAL = 'feedback.unknown_refusal';
 
+/** A fault of the page itself rather than an answer (`failureOf`): said in a sentence of its own, naming no code. */
+export const PAGE_FAULT = 'page_fault';
+
+export const PAGE_FAULT_TEXT = 'feedback.page_fault';
+
 /** The parts a screen reads through another feature beside its own record, each said in a sentence of its own. */
 export type UnreadPartName =
   'custom_fields' | 'article_defaults' | 'customer_groups' | 'stock_locations' | 'vendors';
@@ -44,8 +49,9 @@ export function refusalKey(
   code: string | UnknownRefusal | UnreadPart,
 ): { key: string; params: Record<string, string> } {
   if (typeof code === 'string') return { key: `${prefix}.${code}`, params: {} };
-  return 'unread' in code
-    ? { key: `unread.${code.unread}`, params: { code: code.code } }
+  if ('unread' in code) return { key: `unread.${code.unread}`, params: { code: code.code } };
+  return code.unknown === PAGE_FAULT
+    ? { key: PAGE_FAULT_TEXT, params: {} }
     : { key: UNKNOWN_REFUSAL, params: { code: code.unknown } };
 }
 
