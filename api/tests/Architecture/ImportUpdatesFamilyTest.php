@@ -10,6 +10,9 @@ declare(strict_types=1);
 namespace App\Tests\Architecture;
 
 use App\ImportExport\Application\ImportCatalogue;
+use App\ImportExport\Application\Undo\ReadsImportedCells;
+use App\Module\Inventory\Infrastructure\Import\OpeningStockImport;
+use App\Module\Products\Infrastructure\Import\ProductVendorImport;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
@@ -37,5 +40,41 @@ final class ImportUpdatesFamilyTest extends KernelTestCase
 
         self::assertGreaterThanOrEqual(7, \count($read), 'every subject is read');
         self::assertContains(false, $read, 'a subject that only adds is among them');
+    }
+
+    /**
+     * « Annuler cet import » puts back what a file changed: every subject that updates reads its records back and keeps
+     * what each row changed, or is listed with how its update is taken back otherwise.
+     */
+    public function testEverySubjectThatUpdatesCanPutBackWhatItChanged(): void
+    {
+        $otherwise = [
+            ProductVendorImport::KEY => 'an update adds a vendor code to a link already there, kept as a created row the undo removes; a link the file drops comes back through PutsBackImportRemovals',
+            OpeningStockImport::KEY => 'an update moves stock at a place already holding some: a movement, which ImportedStock takes back',
+        ];
+        $catalogue = self::getContainer()->get(ImportCatalogue::class);
+        self::assertInstanceOf(ImportCatalogue::class, $catalogue);
+
+        $readsBack = [];
+        foreach ($catalogue->keys() as $key) {
+            $declaration = $catalogue->declaration($key);
+            $reads = $declaration instanceof ReadsImportedCells;
+            if (isset($otherwise[$key])) {
+                self::assertTrue($declaration->updates(), $key.': listed as updating otherwise, it updates');
+                self::assertFalse($reads, $key.': reads its records back, so it is no longer listed');
+                continue;
+            }
+            if (!$declaration->updates()) {
+                continue;
+            }
+            self::assertTrue($reads, $key.': updates records, so it reads them back for the undo (ReadsImportedCells) or is listed with why not');
+            $file = (new \ReflectionClass($declaration))->getFileName();
+            self::assertIsString($file);
+            self::assertStringContainsString('$context->changed(', (string) file_get_contents($file), $key.': keeps what each row changed');
+            $readsBack[] = $key;
+        }
+
+        self::assertSame([], array_diff(array_keys($otherwise), $catalogue->keys()), 'every subject listed exists');
+        self::assertGreaterThanOrEqual(4, \count($readsBack), 'customers, vendors, product categories and products read back');
     }
 }

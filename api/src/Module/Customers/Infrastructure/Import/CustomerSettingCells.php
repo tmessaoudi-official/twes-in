@@ -86,13 +86,16 @@ final readonly class CustomerSettingCells
      * The row's settings, read and held to their declarations before anything is written; a refused one is kept
      * among the row's faults and left out.
      *
-     * @return array<string, int|string> by setting key
+     * @return array<string, int|string|null> by setting key, null for one the row empties: the customer inherits it again
      */
     public function read(Company $company, ImportRecord $record, RowFaults $faults): array
     {
         $values = [];
         foreach (self::SETTING_OF as $column => $key) {
             $cell = $record->value($column);
+            if ($record->empties($column)) {
+                $values[$key] = null;
+            }
             if (null === $cell) {
                 continue;
             }
@@ -126,12 +129,16 @@ final readonly class CustomerSettingCells
     }
 
     /**
-     * @param array<string, int|string> $values as `read` answered them
+     * @param array<string, int|string|null> $values as `read` answered them
      */
     public function write(Company $company, Uuid $customerId, array $values, ?Uuid $actorUserId): void
     {
         $context = new SettingContext(company: $company, customerId: $customerId);
         foreach ($values as $key => $value) {
+            if (null === $value) {
+                $this->settings->reset($context, $key, SettingLevel::Customer, $actorUserId);
+                continue;
+            }
             $this->settings->change($context, $key, SettingLevel::Customer, $value, $actorUserId);
         }
     }

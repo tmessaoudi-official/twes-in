@@ -16,6 +16,7 @@ use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Application\StepUp\StepUpRequired;
+use App\ImportExport\Application\ImportCatalogue;
 use App\ImportExport\Application\ImportSettings;
 use App\ImportExport\Application\RunImport;
 use App\ImportExport\Domain\Model\ImportRun;
@@ -34,8 +35,9 @@ use Symfony\Component\Uid\Uuid;
 /**
  * « Annuler cet import », within the day a delete may be undone: what the file created and nothing used since goes to
  * « Récemment supprimés », as one delete the bin puts back whole; what something uses stays, and is said; the stock it
- * brought is taken back by movements of its own. What it only changed stays: the file held no earlier value to put
- * back. It takes the proof given again a few minutes ago, as the import of what is sensitive does, and runs once.
+ * brought is taken back by movements of its own. What it changed is written back as it was (PutBackImportChanges), but
+ * where someone changed it since; a run kept before its changes were (none of them noted) leaves what it changed as it
+ * stands. It takes the proof given again a few minutes ago, as the import of what is sensitive does, and runs once.
  *
  * The caller has checked the person may write the import's subject, in a company whose module is on.
  */
@@ -48,6 +50,8 @@ final readonly class UndoImport implements DeclaresAuditActions
     public function __construct(
         private ImportRunRepository $runs,
         private RecordCatalogue $records,
+        private ImportCatalogue $imports,
+        private PutBackImportChanges $changes,
         private RemoveRecords $remove,
         private ImportedStock $stock,
         private ConfirmStepUp $stepUp,
@@ -84,6 +88,8 @@ final readonly class UndoImport implements DeclaresAuditActions
             $run = $this->refuseWhatCannotGo($this->runs->lockedOfId($company->getId(), $runId));
             $now = $this->clock->now();
 
+            // Before anything goes: a record the file changed may have been pointed at one it created, which is then in use.
+            $changes = $this->changes->putBack($company, $this->imports->declaration($run->getSubject()), $this->runs->changedBy($company->getId(), $runId), $actorUserId);
             $created = $this->runs->createdBy($company->getId(), $runId);
             $subjects = $this->records->subjects();
             $rowsKept = [];
@@ -133,7 +139,7 @@ final readonly class UndoImport implements DeclaresAuditActions
             $this->runs->save($run);
             $this->audit->record(new AuditEntry(RunImport::RUN_KIND, $runId, 'import.undone', $actorUserId, [], $company->getId()));
 
-            return new ImportUndone($removal?->getId(), $removed, $kept, $rowsKept, $stock['takenBack'], $stock['kept'], $run->getUpdated());
+            return new ImportUndone($removal?->getId(), $removed, $kept, $rowsKept, $stock['takenBack'], $stock['kept'], $run->getUpdated(), $changes['putBack'], $changes['kept']);
         });
     }
 

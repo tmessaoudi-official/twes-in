@@ -129,7 +129,8 @@ final class ImportCells
     {
         $note = $record->value($column);
         if (null === $note) {
-            return null;
+            // A blank keeps the mark, but in a row that empties it: an import taken back puts back a record unmarked.
+            return $record->empties($column) ? new CheckMark(false) : null;
         }
         $refusal = CheckMark::noteRefusal($note);
         if (null !== $refusal) {

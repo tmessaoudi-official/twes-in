@@ -165,6 +165,12 @@ export class ImportApi {
           reason: stock.reason,
         })),
         updated: answer.updated,
+        changesPutBack: [...answer.changesPutBack],
+        changesKept: answer.changesKept.map((change) => ({
+          label: change.label,
+          column: change.column ?? null,
+          reason: change.reason,
+        })),
       };
     });
   }

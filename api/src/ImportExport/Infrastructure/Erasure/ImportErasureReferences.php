@@ -25,6 +25,7 @@ final readonly class ImportErasureReferences implements DeclaresErasure
         return [
             ErasureReference::ignore('import_run_record', 'record_id', null, 'Ids of rows an import created, which hold nothing of a person: the undo skips those erased since.'),
             ErasureReference::ignore('import_run_removal', 'record_id', null, 'Ids of rows an import removed (a product\'s link to a vendor), with the codes its undo puts back, which hold nothing of a person.'),
+            ErasureReference::ignore('import_run_change', 'record_id', null, 'The cells an import changed, a person\'s name or address among them, kept for its undo and its restore alone: forgotten once neither can come (ForgetImportChanges), and with the company.'),
         ];
     }
 

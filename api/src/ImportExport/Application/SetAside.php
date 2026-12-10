@@ -41,6 +41,14 @@ final class SetAside
     private array $doubts = [];
 
     /**
+     * @param bool $refuses whether a doubt refuses the row as any fault does: an import taken back puts a record back as
+     *                      it was, and marks nothing « À vérifier » it never was
+     */
+    public function __construct(private readonly bool $refuses = false)
+    {
+    }
+
+    /**
      * Writes a row, read again without each doubt its rules refuse, until it is written or refused for anything else.
      * Each try notes on its own, so what a refused try said is not said twice.
      *
@@ -73,6 +81,9 @@ final class SetAside
      */
     public function takeAll(RowRejected $refused, ImportRecord $record): bool
     {
+        if ($this->refuses) {
+            return false;
+        }
         $taken = [];
         foreach ($refused->all() as $fault) {
             $column = $fault->column;

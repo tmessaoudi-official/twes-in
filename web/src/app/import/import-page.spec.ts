@@ -77,6 +77,12 @@ class StaticLoader implements TranslateLoader {
           stock_title: 'Stock',
           stock_back: '{{reference}} à {{location}} : {{quantity}} repris.',
           stock_kept: { below_zero: '{{reference}} à {{location}} : sorti depuis.' },
+          put_back: '{{count}} remises comme avant',
+          changes_kept_title: 'Modifications gardées',
+          changes_kept: {
+            changed_since: '{{label}} — {{column}} : changé depuis.',
+            gone: '{{label}} : n’existe plus.',
+          },
         },
         recent: {
           title: 'Imports récents',
@@ -1558,11 +1564,16 @@ describe('ImportPage', () => {
         stockTakenBack: [{ reference: 'VIS-6X40', location: 'A1', quantity: '2.5' }],
         stockKept: [{ reference: 'P-OLD', location: 'A1', reason: 'below_zero' }],
         updated: 2,
+        changesPutBack: [],
+        changesKept: [],
       });
       await settle();
 
       expect(q('import-undone-removed')?.textContent).toContain('1 retirées');
+      // A file undone before its changes were kept says, as it did, that they stay.
       expect(q('import-undone-updated')?.textContent).toContain('2 restent modifiées');
+      expect(q('import-undone-put-back')).toBeNull();
+      expect(q('import-undone-changes-kept')).toBeNull();
       const kept = [
         ...fixture.nativeElement.querySelectorAll('[data-testid="import-undone-kept"] li'),
       ].map((item: Element) => item.textContent!.trim());
@@ -1574,6 +1585,31 @@ describe('ImportPage', () => {
         ...fixture.nativeElement.querySelectorAll('[data-testid="import-undone-stock"] li'),
       ].map((item: Element) => item.textContent!.trim());
       expect(stock).toEqual(['VIS-6X40 à A1 : 2,5 repris.', 'P-OLD à A1 : sorti depuis.']);
+    });
+
+    it('says what the undo put back as it was, and each change it kept with why', async () => {
+      undone.set({
+        removal: null,
+        removed: [],
+        kept: [],
+        rowsKept: [],
+        stockTakenBack: [],
+        stockKept: [],
+        updated: 3,
+        changesPutBack: ['CLI-0001 Carthage', 'CLI-0002 Atlas'],
+        changesKept: [
+          { label: 'CLI-0003 Byrsa', column: 'name', reason: 'changed_since' },
+          { label: 'CLI-0004', column: null, reason: 'gone' },
+        ],
+      });
+      await settle();
+
+      expect(q('import-undone-put-back')?.textContent).toContain('2 remises comme avant');
+      expect(q('import-undone-updated')).toBeNull();
+      const kept = [
+        ...fixture.nativeElement.querySelectorAll('[data-testid="import-undone-changes-kept"] li'),
+      ].map((item: Element) => item.textContent!.trim());
+      expect(kept).toEqual(['CLI-0003 Byrsa — name : changé depuis.', 'CLI-0004 : n’existe plus.']);
     });
   });
 

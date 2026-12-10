@@ -83,6 +83,7 @@ final class ScaleGenerator
         'import_run' => 'the files a company imported: a clone imported none',
         'import_run_record' => 'what each import created, for its undo: a clone imported none',
         'import_run_removal' => 'what each import removed, for its undo: a clone imported none',
+        'import_run_change' => 'what each import changed, for its undo: a clone imported none',
         'invoice_chain_head' => 'where each series\' chain ends: written again when the company is chained after renumbering',
         'invoice_reminder' => 'the reminder stages late invoices reached: a clone has reached none',
         'payment_declaration' => 'a customer\'s declared payments: a follow-up slice',

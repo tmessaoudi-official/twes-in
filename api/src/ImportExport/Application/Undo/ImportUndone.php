@@ -15,7 +15,9 @@ use Symfony\Component\Uid\Uuid;
  * What « Annuler cet import » did: the records the file created that nothing used went to the bin under `removal`,
  * those something used since stayed, each with what names it; the rows it created that are no record a person deletes
  * (a product's link to a vendor) went too, or stayed with why; the stock it brought was taken back where nothing came
- * to stand on it. What the file only changed stays as it was changed, `updated` of them.
+ * to stand on it. What the file changed in `updated` records was written back as it was, in `changesPutBack`, but in
+ * `changesKept`: a cell changed since (`changed_since`), a record gone since (`gone`, no column), a value refused today
+ * (`refused`). A run kept before its changes were has both empty, and its `updated` records stay as the file left them.
  */
 final readonly class ImportUndone
 {
@@ -25,6 +27,8 @@ final readonly class ImportUndone
      * @param list<array{label: string, reason: string}>                                                           $rowsKept
      * @param list<array{reference: string, location: string, quantity: string}>                                   $stockTakenBack
      * @param list<array{reference: string, location: string, reason: string}>                                     $stockKept
+     * @param list<string>                                                                                         $changesPutBack
+     * @param list<array{label: string, column: ?string, reason: string}>                                          $changesKept
      */
     public function __construct(
         public ?Uuid $removal,
@@ -34,6 +38,8 @@ final readonly class ImportUndone
         public array $stockTakenBack,
         public array $stockKept,
         public int $updated,
+        public array $changesPutBack = [],
+        public array $changesKept = [],
     ) {
     }
 }

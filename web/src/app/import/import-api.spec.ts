@@ -505,6 +505,11 @@ describe('ImportApi', () => {
       stockTakenBack: [{ reference: 'VIS-6X40', location: 'A1', quantity: '3' }],
       stockKept: [{ reference: 'P-OLD', location: 'A1', reason: 'below_zero' }],
       updated: 2,
+      changesPutBack: ['CLI-0002 Atlas'],
+      changesKept: [
+        { label: 'CLI-0003 Byrsa', column: 'name', reason: 'changed_since' },
+        { label: 'CLI-0004', column: null, reason: 'gone' },
+      ],
     };
     request.flush(answer);
 

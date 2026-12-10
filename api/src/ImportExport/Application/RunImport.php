@@ -96,6 +96,7 @@ final readonly class RunImport implements DeclaresAuditActions
                 $this->runs->save(new ImportRun($context->runId, $company, $declaration->key(), $contentHash, $mode->value, $actorUserId, \count($report->created), \count($report->updated), $this->clock->now(), $this->windows->undoableFor($company), $paired));
                 $this->runs->saveCreated($company->getId(), $context->runId, $context->createdRecords());
                 $this->runs->saveRemoved($company->getId(), $context->runId, $context->removedRecords());
+                $this->runs->saveChanged($company->getId(), $context->runId, $context->changedRecords());
                 // On record as its undo is, on its run, naming its subject as an export does; the entry is also the live
                 // change « Imports récents » hears on a teammate's screen.
                 $this->audit->record(new AuditEntry(self::RUN_KIND, $context->runId, self::COMMITTED, $actorUserId, ['subject' => $declaration->key(), 'mode' => $mode->value], $company->getId()));

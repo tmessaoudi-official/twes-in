@@ -302,13 +302,14 @@
     "undo": {
       "action": "Annuler cet import",
       "confirm_title": "Annuler cet import ?",
-      "confirm_message": "Les fiches que ce fichier a créées et que rien n’utilise encore vont dans « Récemment supprimés », d’où elles peuvent être remises pendant {{duration}}. Celles qui servent déjà restent. Le stock qu’il a apporté est repris, sauf là où il a été compté depuis ou ne suffirait plus. Ce qu’il a modifié reste modifié.",
+      "confirm_message": "Les fiches que ce fichier a créées et que rien n’utilise encore vont dans « Récemment supprimés », d’où elles peuvent être remises pendant {{duration}}. Celles qui servent déjà restent. Le stock qu’il a apporté est repris, sauf là où il a été compté depuis ou ne suffirait plus. Ce qu’il a modifié est remis comme avant, sauf ce qui a changé depuis.",
       "confirm": "Annuler l’import",
       "keep": "Garder l’import",
       "done": "L’import est annulé.",
       "title": "Ce que l’annulation a fait",
       "removed": "{{count}} {count, plural, one {fiche retirée} other {fiches retirées}}, à retrouver dans « Récemment supprimés »",
       "updated": "{{count}} {count, plural, one {fiche modifiée reste modifiée} other {fiches modifiées restent modifiées}}",
+      "put_back": "{{count}} {count, plural, one {fiche remise comme avant} other {fiches remises comme avant}}",
       "kept_title": "Gardé, car déjà utilisé",
       "kept": "« {{name}} » figure dans {{uses}}.",
       "rows_kept": {
@@ -318,6 +319,13 @@
         "product_gone": "{{label}} : le produit n’existe plus.",
         "vendor_gone": "{{label}} : le fournisseur n’existe plus.",
         "vendor_merged": "{{label}} : le fournisseur a été fusionné depuis."
+      },
+      "changes_kept_title": "Modifications gardées",
+      "changes_kept": {
+        "changed_since": "{{label}} — {{column}} : changé depuis, gardé tel quel.",
+        "gone": "{{label}} : la fiche n’existe plus.",
+        "refused": "{{label}} — {{column}} : l’ancienne valeur n’est plus acceptée, celle du fichier reste.",
+        "not_put_back": "{{label}} — {{column}} : non remis, à corriger sur la fiche si besoin."
       },
       "stock_title": "Stock",
       "stock_back": "{{reference}} à {{location}} : {{quantity}} repris.",

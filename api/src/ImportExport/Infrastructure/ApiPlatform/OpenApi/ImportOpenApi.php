@@ -20,6 +20,7 @@ use ApiPlatform\OpenApi\OpenApi;
 use App\ImportExport\Application\Notation\DayOrder;
 use App\ImportExport\Application\Notation\DecimalMark;
 use App\ImportExport\Application\Undo\ImportNotUndoable;
+use App\ImportExport\Application\Undo\PutBackImportChanges;
 use App\ImportExport\Application\UnreadableImport;
 use App\ImportExport\Infrastructure\Http\ImportController;
 use App\Shared\Application\Spreadsheet\SpreadsheetFormat;
@@ -179,7 +180,7 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
             responses: [
                 '200' => new Response('What the undo took back and what it kept', $json([
                     'type' => 'object',
-                    'required' => ['removal', 'removed', 'kept', 'rowsKept', 'stockTakenBack', 'stockKept', 'updated'],
+                    'required' => ['removal', 'removed', 'kept', 'rowsKept', 'stockTakenBack', 'stockKept', 'updated', 'changesPutBack', 'changesKept'],
                     'properties' => [
                         'removal' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'The delete « Récemment supprimés » restores whole; null when no record went.'],
                         'removed' => ['type' => 'array', 'items' => ['type' => 'object', 'required' => ['id', 'label'], 'properties' => ['id' => ['type' => 'string', 'format' => 'uuid'], 'label' => ['type' => 'string']]]],
@@ -198,7 +199,13 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                             'quantity' => ['type' => 'string', 'description' => 'What the file had brought, signed, in the unit\'s own decimals.'],
                         ]]],
                         'stockKept' => ['type' => 'array', 'items' => $kept],
-                        'updated' => ['type' => 'integer', 'description' => 'The records the file only changed, which stay as changed.'],
+                        'updated' => ['type' => 'integer', 'description' => 'The records the file changed; for a run kept before its changes were, they stay as changed.'],
+                        'changesPutBack' => ['type' => 'array', 'description' => 'The records the file changed that were written back as they were, by their label.', 'items' => ['type' => 'string']],
+                        'changesKept' => ['type' => 'array', 'description' => 'What the file changed that stays: a cell someone changed since, a record gone since (no column), a value refused today, a column the undo does not put back (a product\'s home or reorder point).', 'items' => ['type' => 'object', 'required' => ['label', 'column', 'reason'], 'properties' => [
+                            'label' => ['type' => 'string'],
+                            'column' => ['type' => ['string', 'null']],
+                            'reason' => ['type' => 'string', 'enum' => [PutBackImportChanges::CHANGED_SINCE, PutBackImportChanges::GONE, PutBackImportChanges::REFUSED, PutBackImportChanges::NOT_PUT_BACK]],
+                        ]]],
                     ],
                 ])),
                 '401' => new Response('Not signed in'),

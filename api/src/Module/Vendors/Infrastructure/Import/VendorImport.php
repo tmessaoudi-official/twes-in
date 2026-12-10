@@ -26,6 +26,7 @@ use App\ImportExport\Application\RowImported;
 use App\ImportExport\Application\RowNotes;
 use App\ImportExport\Application\RowRejected;
 use App\ImportExport\Application\SetAside;
+use App\ImportExport\Application\Undo\ReadsImportedCells;
 use App\ImportExport\Infrastructure\Import\SetAsideMarks;
 use App\ImportExport\Infrastructure\Validation\ResourceRules;
 use App\Module\Vendors\Application\ExpenseCategoryDirectory;
@@ -61,7 +62,7 @@ use Symfony\Component\Uid\Uuid;
  * the vendor form does (docs/SPEC.md § 7, the step-up list): the whole file waits for it, once, and a preview asks
  * nothing.
  */
-final readonly class VendorImport implements DeclaresImport
+final readonly class VendorImport implements DeclaresImport, ReadsImportedCells
 {
     public const string KEY = 'vendors';
 
@@ -151,6 +152,21 @@ final readonly class VendorImport implements DeclaresImport
         }
     }
 
+    public function cellsOf(Company $company, Uuid $id, array $columns): ?array
+    {
+        $vendor = $this->vendors->ofIdInCompany($id, $company->getId());
+        if (null === $vendor || $vendor->isMergedAway()) {
+            return null;
+        }
+
+        return $this->inFile($vendor, new ImportContext(Uuid::v7(), columns: $columns), $this->categoryNames($company));
+    }
+
+    public function notPutBack(): array
+    {
+        return [];
+    }
+
     public function subjectFor(Company $company): ImportSubject
     {
         return new ImportSubject(self::KEY, [...$this->fixed(), ...$this->identifiers($company)]);
@@ -162,7 +178,7 @@ final readonly class VendorImport implements DeclaresImport
      */
     public function import(Company $company, ImportRecord $record, ImportMode $mode, ?Uuid $actorUserId, RowNotes $notes, ImportContext $context): RowImported
     {
-        $aside = new SetAside();
+        $aside = new SetAside($context->puttingBack);
 
         return $aside->import($record, $notes, function (ImportRecord $row, RowNotes $tried) use ($company, $aside, $mode, $actorUserId, $context): RowImported {
             $imported = $this->importRow($company, $row, $aside, $mode, $actorUserId, $tried, $context);
@@ -213,7 +229,12 @@ final readonly class VendorImport implements DeclaresImport
             self::noteKeptPhone($phone, $record, $notes);
             self::noteDoubtedNumbers($numbers, $record, $notes);
 
-            return $notes->changedBetween($before, $this->inFile($written, $context, $categories)) ? RowImported::Updated : RowImported::Unchanged;
+            if (!$notes->changedBetween($before, $this->inFile($written, $context, $categories))) {
+                return RowImported::Unchanged;
+            }
+            $context->changed('vendor', $written->getId(), ['number' => $number], $notes->changes());
+
+            return RowImported::Updated;
         } catch (InvalidVendor $refused) {
             throw new RowRejected(self::columnOf($refused->field), $refused->getMessage(), $refused->reason, $refused->params);
         } catch (VendorNumberTaken) {
@@ -221,7 +242,8 @@ final readonly class VendorImport implements DeclaresImport
         } finally {
             // Doctrine's batch processing: every flush walks every managed entity, so a row's vendor stays out of the
             // unit of work once written, or a file costs the square of its length. Nothing reads it back here.
-            foreach ([$existing, $written] as $vendor) {
+            // A put-back writes one row inside an undo that goes on with the same records: it stays.
+            foreach ($context->puttingBack ? [] : [$existing, $written] as $vendor) {
                 if (null !== $vendor) {
                     $this->entityManager->detach($vendor);
                 }
@@ -268,23 +290,23 @@ final readonly class VendorImport implements DeclaresImport
         $doubt = $faults->read(static fn (): ?bool => self::yesNo($record, 'name_doubtful'));
         $identifiers = $held->identifiers ?? [];
         foreach ($this->presets->get($company->getFiscalPreset())->identifiers as $identifier) {
-            $identifiers[$identifier->key] = $record->value($identifier->key) ?? $identifiers[$identifier->key] ?? null;
+            $identifiers[$identifier->key] = $record->or($identifier->key, $identifiers[$identifier->key] ?? null);
         }
 
         return new VendorInput(
             $record->value('number') ?? '',
             new VendorProfile(
-                $record->value('name') ?? $held->name ?? '',
-                $record->value('legal_name') ?? $held?->legalName,
+                $record->or('name', $held->name ?? '') ?? '',
+                $record->or('legal_name', $held?->legalName),
                 $identifiers,
-                $record->value('email') ?? $held?->email,
-                $record->value('phone') ?? $held?->phone,
-                $record->value('website') ?? $held?->website,
+                $record->or('email', $held?->email),
+                $record->or('phone', $held?->phone),
+                $record->or('website', $held?->website),
                 $this->address($company, $record, $held?->address),
-                $record->value('iban') ?? $held?->iban,
-                $record->value('bic') ?? $held?->bic,
-                $faults->read(static fn (): ?int => self::wholeNumber($record, 'payment_terms_days')) ?? $held?->paymentTermsDays,
-                $record->value('notes') ?? $held?->notes,
+                $record->or('iban', $held?->iban),
+                $record->or('bic', $held?->bic),
+                $faults->read(static fn (): ?int => self::wholeNumber($record, 'payment_terms_days')) ?? ($record->empties('payment_terms_days') ? null : $held?->paymentTermsDays),
+                $record->or('notes', $held?->notes),
                 $faults->read(fn (): ?Uuid => $this->expenseCategoryId($company, $record, $held), $held?->defaultExpenseCategoryId),
             ),
             $faults->read(static fn (): ?bool => self::yesNo($record, 'active')) ?? $current?->isActive() ?? true,
@@ -298,11 +320,11 @@ final readonly class VendorImport implements DeclaresImport
     private function address(Company $company, ImportRecord $record, ?PostalAddress $held): PostalAddress
     {
         $address = new PostalAddress(
-            $record->value('line1') ?? $held?->line1,
-            $record->value('line2') ?? $held?->line2,
-            $record->value('postal_code') ?? $held?->postalCode,
-            $record->value('city') ?? $held?->city,
-            self::country($record->value('country_code')) ?? $held?->countryCode,
+            $record->or('line1', $held?->line1),
+            $record->or('line2', $held?->line2),
+            $record->or('postal_code', $held?->postalCode),
+            $record->or('city', $held?->city),
+            self::country($record->value('country_code')) ?? ($record->empties('country_code') ? null : $held?->countryCode),
         );
         if ($address->isEmpty()) {
             return new PostalAddress();
@@ -343,7 +365,7 @@ final readonly class VendorImport implements DeclaresImport
         $name = $record->value('expense_category');
         $heldId = $held?->defaultExpenseCategoryId;
         if (null === $name) {
-            return $heldId;
+            return $record->empties('expense_category') ? null : $heldId;
         }
         // The vendor's own category under its own name stays, though archived since: what an export wrote comes back.
         if (null !== $heldId && $name === ($this->expenseCategories->categoriesInCompany($company->getId())[$heldId->toRfc4122()]['name'] ?? null)) {

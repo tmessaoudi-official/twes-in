@@ -37,6 +37,7 @@ use App\ImportExport\Application\RowImported;
 use App\ImportExport\Application\RowNotes;
 use App\ImportExport\Application\RowRejected;
 use App\ImportExport\Application\SetAside;
+use App\ImportExport\Application\Undo\ReadsImportedCells;
 use App\ImportExport\Infrastructure\Import\SetAsideMarks;
 use App\Module\Products\Application\BarcodeInput;
 use App\Module\Products\Application\Check\ProductCheckInput;
@@ -89,7 +90,7 @@ use Symfony\Component\Uid\Uuid;
  * person is — including the one that refuses a unit change once stock has moved. A row whose reference is a product's
  * already updates it in upsert mode, from the cells the row fills in only: a blank cell keeps what is there.
  */
-final readonly class ProductImport implements DeclaresImport
+final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
 {
     public const string KEY = 'products';
 
@@ -193,6 +194,22 @@ final readonly class ProductImport implements DeclaresImport
         return ProductsModule::KEY;
     }
 
+    /** The stock a file moved is taken back by movements of its own (ImportedStock); its home and reorder point are not read back. */
+    public function cellsOf(Company $company, Uuid $id, array $columns): ?array
+    {
+        $product = $this->products->ofIdInCompany($id, $company->getId());
+        if (null === $product || $product->isMergedAway()) {
+            return null;
+        }
+
+        return $this->inFile($company, $product, new ImportContext(Uuid::v7(), columns: $columns), new ImportRecord(0, []));
+    }
+
+    public function notPutBack(): array
+    {
+        return ['stock_add', 'stock_count'];
+    }
+
     public function identityColumns(): array
     {
         return ['reference'];
@@ -271,7 +288,7 @@ final readonly class ProductImport implements DeclaresImport
      */
     public function import(Company $company, ImportRecord $record, ImportMode $mode, ?Uuid $actorUserId, RowNotes $notes, ImportContext $context): RowImported
     {
-        $aside = new SetAside();
+        $aside = new SetAside($context->puttingBack);
 
         return $aside->import($record, $notes, function (ImportRecord $row, RowNotes $tried) use ($company, $aside, $mode, $actorUserId, $context): RowImported {
             $imported = $this->importRow($company, $row, $aside, $mode, $actorUserId, $tried, $context);
@@ -365,7 +382,12 @@ final readonly class ProductImport implements DeclaresImport
                 $after[$column] = $now;
             }
 
-            return $notes->changedBetween($before, $after) ? RowImported::Updated : RowImported::Unchanged;
+            if (!$notes->changedBetween($before, $after)) {
+                return RowImported::Unchanged;
+            }
+            $context->changed('product', $written->getId(), ['reference' => $written->getReference()], $notes->changes());
+
+            return RowImported::Updated;
         } catch (InvalidProduct $refused) {
             if (1 === preg_match('/^barcodes\.(\d+)\.(\w+)$/', $refused->field, $at)) {
                 // A code's refusal is the cell it came from, the product's own codes the file did not name the unit code's.
@@ -400,7 +422,8 @@ final readonly class ProductImport implements DeclaresImport
         } finally {
             // Doctrine's batch processing: every flush walks every managed entity, so a row's product stays out of the
             // unit of work once written, or a file costs the square of its length. Nothing reads it back here.
-            foreach ([$existing, $written] as $product) {
+            // A put-back writes one row inside an undo that goes on with the same records: it stays.
+            foreach ($context->puttingBack ? [] : [$existing, $written] as $product) {
                 if (null !== $product) {
                     $this->entityManager->detach($product);
                 }
@@ -611,12 +634,13 @@ final readonly class ProductImport implements DeclaresImport
             // Left out, a new product is given the next of the company's format and a product found by its code keeps its own.
             $record->value('reference') ?? $current?->getReference() ?? '',
             new ProductDetails(
-                $record->value('name') ?? $held->name ?? '',
-                $record->value('description') ?? $held?->description,
+                $record->or('name', $held->name ?? '') ?? '',
+                $record->or('description', $held?->description),
                 $productKind,
                 $price,
-                ($seesCosts ? $faults->read(fn (): ?string => $this->costOf($company, $record, $taxIds, $context, $notes)) : null) ?? $held?->costPrice,
-                $record->value('substitution_group') ?? $held?->substitutionGroup,
+                // Who sees no cost never empties one either.
+                $seesCosts ? $faults->read(fn (): ?string => $this->costOf($company, $record, $taxIds, $context, $notes)) ?? ($record->empties('cost_price') ? null : $held?->costPrice) : $held?->costPrice,
+                $record->or('substitution_group', $held?->substitutionGroup),
             ),
             $faults->read(fn (): Uuid => $this->unitId($company, $record, $current, $context), Uuid::v7()),
             $faults->read(fn (): ?Uuid => $this->categoryId($company, $record, $current, $context), $current?->getCategory()?->getId()),
@@ -728,7 +752,12 @@ final readonly class ProductImport implements DeclaresImport
     private function codes(Company $company, ImportRecord $record, ?Product $current, bool $seesCosts, RowFaults $faults, RowNotes $notes): array
     {
         $codes = [];
+        // A code the row empties goes, a supplier's only for who may see it.
+        $emptied = array_filter([BarcodeRole::Unit->value => 'barcode', BarcodeRole::Pack->value => 'pack_barcode', BarcodeRole::Supplier->value => 'supplier_code'], static fn (string $column): bool => $record->empties($column));
         foreach ($current?->getBarcodes() ?? [] as $row) {
+            if (isset($emptied[$row->getRole()->value]) && ($seesCosts || BarcodeRole::Supplier !== $row->getRole())) {
+                continue;
+            }
             if ($seesCosts || BarcodeRole::Supplier !== $row->getRole()) {
                 $codes[] = [new BarcodeInput($row->getRole()->value, $row->getCode(), $row->getQuantity(), $row->getSupplier()?->getId()), []];
             }
@@ -736,7 +765,7 @@ final readonly class ProductImport implements DeclaresImport
         $unit = $record->value('barcode');
         if (null !== $unit) {
             $codes = [
-                [new BarcodeInput(BarcodeRole::Unit->value, $unit, 1), self::cellsOf('barcode')],
+                [new BarcodeInput(BarcodeRole::Unit->value, $unit, 1), self::codeColumns('barcode')],
                 ...array_values(array_filter($codes, static fn (array $code): bool => BarcodeRole::Unit->value !== $code[0]->role)),
             ];
         }
@@ -752,7 +781,7 @@ final readonly class ProductImport implements DeclaresImport
             if (null === $quantity) {
                 $faults->read(static fn () => throw new RowRejected('pack_quantity', 'A new pack says how many pieces it holds.', 'value_required'));
             } else {
-                $codes = self::placed($codes, $at, [new BarcodeInput(BarcodeRole::Pack->value, $pack, $quantity), self::cellsOf('pack_barcode', ['quantity' => 'pack_quantity'])]);
+                $codes = self::placed($codes, $at, [new BarcodeInput(BarcodeRole::Pack->value, $pack, $quantity), self::codeColumns('pack_barcode', ['quantity' => 'pack_quantity'])]);
             }
         }
 
@@ -762,7 +791,7 @@ final readonly class ProductImport implements DeclaresImport
         if (null !== $number || null !== $code) {
             $supplier = $faults->read(fn (): Uuid => $this->supplierId($company, $number, $code, $notes));
             if (null !== $supplier && null !== $code) {
-                $codes = self::placed($codes, self::heldAt($codes, BarcodeRole::Supplier, $code), [new BarcodeInput(BarcodeRole::Supplier->value, $code, 1, $supplier), self::cellsOf('supplier_code', ['supplierId' => 'supplier_number'])]);
+                $codes = self::placed($codes, self::heldAt($codes, BarcodeRole::Supplier, $code), [new BarcodeInput(BarcodeRole::Supplier->value, $code, 1, $supplier), self::codeColumns('supplier_code', ['supplierId' => 'supplier_number'])]);
             }
         }
 
@@ -793,7 +822,7 @@ final readonly class ProductImport implements DeclaresImport
      *
      * @return array<string, string>
      */
-    private static function cellsOf(string $column, array $others = []): array
+    private static function codeColumns(string $column, array $others = []): array
     {
         return ['code' => $column, ...$others];
     }
@@ -886,7 +915,7 @@ final readonly class ProductImport implements DeclaresImport
     {
         $name = $record->value('category');
         if (null === $name) {
-            return $current?->getCategory()?->getId();
+            return $record->empties('category') ? null : $current?->getCategory()?->getId();
         }
 
         return $context->once('category:'.$name, fn (): ?Uuid => $this->categories->ofNameInCompany($name, $company->getId())?->getId())
@@ -1002,7 +1031,7 @@ final readonly class ProductImport implements DeclaresImport
             return array_map(static fn (TaxComponent $tax): Uuid => $tax->getId(), $this->defaultTaxes($company, $context));
         }
         if (null === $codes) {
-            return array_map(Uuid::fromString(...), $current?->getDefaultTaxComponentIds() ?? []);
+            return $record->empties('default_tax_codes') ? [] : array_map(Uuid::fromString(...), $current?->getDefaultTaxComponentIds() ?? []);
         }
 
         $ids = [];
@@ -1025,6 +1054,9 @@ final readonly class ProductImport implements DeclaresImport
         foreach ($context->once('custom-fields', fn (): array => $this->customFields->ofCompanyAndEntity($company->getId(), CustomFieldEntity::Product)) as $field) {
             $column = self::CUSTOM_PREFIX.$field->getKey();
             $cell = $record->value($column);
+            if ($record->empties($column)) {
+                unset($values[$field->getKey()]);
+            }
             if (null === $cell || !$field->isActive()) {
                 continue;
             }

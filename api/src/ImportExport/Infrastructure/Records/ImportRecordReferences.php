@@ -25,6 +25,7 @@ final readonly class ImportRecordReferences implements DeclaresRecordReferences
         return [
             RecordReference::ignored('import_run_record', 'record_id', null, 'An import keeps what it created so its undo finds it; a record gone since is not looked for.'),
             RecordReference::ignored('import_run_removal', 'record_id', null, 'An import keeps the links it removed so its undo puts them back; it reads the product and vendor again, never this id.'),
+            RecordReference::ignored('import_run_change', 'record_id', null, 'An import keeps what it changed so its undo writes it back; a record gone since is said and never made again.'),
         ];
     }
 }

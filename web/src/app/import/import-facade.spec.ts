@@ -314,6 +314,8 @@ describe('ImportFacade', () => {
       stockTakenBack: [],
       stockKept: [],
       updated: 0,
+      changesPutBack: [],
+      changesKept: [],
     });
 
     it('reads « Imports récents » again after an import is stored', async () => {

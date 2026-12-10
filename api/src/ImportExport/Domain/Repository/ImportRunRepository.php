@@ -79,4 +79,26 @@ interface ImportRunRepository
      * @return array<string, list<array{id: Uuid, what: array<string, mixed>}>>
      */
     public function removedBy(Uuid $companyId, Uuid $runId): array;
+
+    /**
+     * Keeps what an import changed, by table, with each cell before and after.
+     *
+     * @param array<string, list<array{id: Uuid, identity: array<string, string>, changes: list<array{column: string, before: string, after: string}>}>> $changed
+     */
+    public function saveChanged(Uuid $companyId, Uuid $runId, array $changed): void;
+
+    /**
+     * What an import changed, by table, in the order it changed them.
+     *
+     * @return array<string, list<array{id: Uuid, identity: array<string, string>, changes: list<array{column: string, before: string, after: string}>}>>
+     */
+    public function changedBy(Uuid $companyId, Uuid $runId): array;
+
+    /**
+     * Forgets what the imports changed once neither their undo nor its restore can come: a run whose window ended
+     * before `$ended`, or, kept before runs had a window of their own, one made before `$madeBefore`. In every company.
+     *
+     * @return int the records whose changes were forgotten
+     */
+    public function forgetChanges(\DateTimeImmutable $ended, \DateTimeImmutable $madeBefore): int;
 }

@@ -122,6 +122,8 @@ final readonly class ImportRunController
             'stockTakenBack' => $undone->stockTakenBack,
             'stockKept' => $undone->stockKept,
             'updated' => $undone->updated,
+            'changesPutBack' => $undone->changesPutBack,
+            'changesKept' => $undone->changesKept,
         ];
     }
 }

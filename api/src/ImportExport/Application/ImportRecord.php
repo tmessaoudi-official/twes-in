@@ -28,7 +28,32 @@ final readonly class ImportRecord
         public bool $unreadable = false,
         /** How the file writes its numbers and days: a CSV's the company's, a workbook's the default */
         public ImportNotation $notation = new ImportNotation(),
+        /**
+         * @var list<string> the columns whose blank empties what the record holds, rather than keeping it: an import
+         *                   taken back puts an emptied cell back as it was, empty, which no file can say
+         */
+        public array $emptied = [],
     ) {
+    }
+
+    /**
+     * The cell, or what the record holds where the row leaves it blank, but for a column the row empties: null.
+     *
+     * @template T
+     *
+     * @param T $kept
+     *
+     * @return string|T|null
+     */
+    public function or(string $key, mixed $kept): mixed
+    {
+        return $this->value($key) ?? (\in_array($key, $this->emptied, true) ? null : $kept);
+    }
+
+    /** Whether the row empties the column, so a blank says to empty it rather than to keep what is there. */
+    public function empties(string $key): bool
+    {
+        return null === $this->value($key) && \in_array($key, $this->emptied, true);
     }
 
     /** The cell, or null when the file has no such column or leaves it blank. */

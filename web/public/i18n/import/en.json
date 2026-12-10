@@ -302,13 +302,14 @@
     "undo": {
       "action": "Undo this import",
       "confirm_title": "Undo this import?",
-      "confirm_message": "The records this file created that nothing uses yet go to “Recently deleted”, where they can be put back for {{duration}}. Those already in use stay. The stock it brought is taken back, except where it was counted since or would no longer be enough. What it changed stays changed.",
+      "confirm_message": "The records this file created that nothing uses yet go to “Recently deleted”, where they can be put back for {{duration}}. Those already in use stay. The stock it brought is taken back, except where it was counted since or would no longer be enough. What it changed is put back as it was, except what changed since.",
       "confirm": "Undo the import",
       "keep": "Keep the import",
       "done": "The import is undone.",
       "title": "What the undo did",
       "removed": "{{count}} {count, plural, one {record taken away} other {records taken away}}, to be found in “Recently deleted”",
       "updated": "{{count}} {count, plural, one {changed record stays changed} other {changed records stay changed}}",
+      "put_back": "{{count}} {count, plural, one {record put back as it was} other {records put back as they were}}",
       "kept_title": "Kept, as already in use",
       "kept": "“{{name}}” appears in {{uses}}.",
       "rows_kept": {
@@ -318,6 +319,13 @@
         "product_gone": "{{label}}: the product no longer exists.",
         "vendor_gone": "{{label}}: the vendor no longer exists.",
         "vendor_merged": "{{label}}: the vendor was merged since."
+      },
+      "changes_kept_title": "Changes kept",
+      "changes_kept": {
+        "changed_since": "{{label}} — {{column}}: changed since, kept as it is.",
+        "gone": "{{label}}: the record no longer exists.",
+        "refused": "{{label}} — {{column}}: the old value is no longer accepted, the file’s stays.",
+        "not_put_back": "{{label}} — {{column}}: not put back, correct it on the record if need be."
       },
       "stock_title": "Stock",
       "stock_back": "{{reference}} at {{location}}: {{quantity}} taken back.",

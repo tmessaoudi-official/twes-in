@@ -11,6 +11,7 @@ namespace App\ImportExport\Infrastructure\Doctrine;
 
 use App\ImportExport\Domain\Model\ImportRun;
 use App\ImportExport\Domain\Repository\ImportRunRepository;
+use App\Shared\Infrastructure\Doctrine\Rows;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
@@ -227,5 +228,72 @@ final readonly class DoctrineImportRunRepository implements ImportRunRepository
         }
 
         return $removed;
+    }
+
+    public function saveChanged(Uuid $companyId, Uuid $runId, array $changed): void
+    {
+        $connection = $this->entityManager->getConnection();
+        foreach ($changed as $table => $rows) {
+            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/', $table)) {
+                throw new \InvalidArgumentException(\sprintf('"%s" is not a table name.', $table));
+            }
+            foreach ($rows as $row) {
+                $connection->executeStatement(
+                    'INSERT INTO import_run_change (id, company_id, run_id, table_name, record_id, identity, changes) VALUES (:id, :company, :run, :table, :record, :identity, :changes)',
+                    [
+                        'id' => Uuid::v7()->toRfc4122(),
+                        'company' => $companyId->toRfc4122(),
+                        'run' => $runId->toRfc4122(),
+                        'table' => $table,
+                        'record' => $row['id']->toRfc4122(),
+                        'identity' => json_encode($row['identity'], \JSON_THROW_ON_ERROR),
+                        'changes' => json_encode($row['changes'], \JSON_THROW_ON_ERROR),
+                    ],
+                );
+            }
+        }
+    }
+
+    public function forgetChanges(\DateTimeImmutable $ended, \DateTimeImmutable $madeBefore): int
+    {
+        return (int) $this->entityManager->getConnection()->executeStatement(
+            'DELETE FROM import_run_change c USING import_run r WHERE r.id = c.run_id AND (r.undoable_until < :ended OR (r.undoable_until IS NULL AND r.at < :made))',
+            ['ended' => $ended->format('Y-m-d H:i:s'), 'made' => $madeBefore->format('Y-m-d H:i:s')],
+        );
+    }
+
+    public function changedBy(Uuid $companyId, Uuid $runId): array
+    {
+        $changed = [];
+        foreach ($this->entityManager->getConnection()->fetchAllAssociative(
+            'SELECT table_name, record_id, identity, changes FROM import_run_change WHERE company_id = :company AND run_id = :run ORDER BY id',
+            ['company' => $companyId->toRfc4122(), 'run' => $runId->toRfc4122()],
+        ) as $row) {
+            $read = json_decode(Rows::text($row['changes']), true, flags: \JSON_THROW_ON_ERROR);
+            if (!\is_array($read)) {
+                throw new \LogicException('A changed record keeps the list of its cells changed.');
+            }
+            $changes = [];
+            foreach ($read as $change) {
+                if (!\is_array($change) || !\is_string($change['column'] ?? null) || !\is_string($change['before'] ?? null) || !\is_string($change['after'] ?? null)) {
+                    throw new \LogicException('A changed cell names its column, and what it held before and after.');
+                }
+                $changes[] = ['column' => $change['column'], 'before' => $change['before'], 'after' => $change['after']];
+            }
+            $found = json_decode(Rows::text($row['identity']), true, flags: \JSON_THROW_ON_ERROR);
+            if (!\is_array($found)) {
+                throw new \LogicException('A changed record keeps the cells it was found again by.');
+            }
+            $identity = [];
+            foreach ($found as $column => $cell) {
+                if (!\is_string($column) || !\is_string($cell)) {
+                    throw new \LogicException('A changed record keeps the cells it was found again by, by column.');
+                }
+                $identity[$column] = $cell;
+            }
+            $changed[Rows::text($row['table_name'])][] = ['id' => Uuid::fromString(Rows::text($row['record_id'])), 'identity' => $identity, 'changes' => $changes];
+        }
+
+        return $changed;
     }
 }

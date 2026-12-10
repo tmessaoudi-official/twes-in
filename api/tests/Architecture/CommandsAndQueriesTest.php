@@ -22,6 +22,7 @@ use App\Identity\Application\Mfa\Passkey\PasskeyAssertions;
 use App\Identity\Application\Mfa\ResealSecondFactors;
 use App\Identity\Application\Mfa\Totp\BeginTotpEnrolment;
 use App\Identity\Application\Mfa\Totp\BeginTotpReplacement;
+use App\ImportExport\Application\Undo\PutBackImportChanges;
 use App\Inbox\Application\NotificationCentre;
 use App\Inbox\Application\NotificationPreferences;
 use App\Licensing\Application\TellLapsingSubscriptions;
@@ -106,6 +107,7 @@ final class CommandsAndQueriesTest extends TestCase
         PrintDeliveryNote::class => 'the PDF of a note already issued, stored once when issuing could not render it, which no person changes',
         PrintInvoice::class => 'the PDF of a document already issued, stored once when issuing could not render it, which no person changes',
         CashInvoicesInBulk::class => 'every payment goes through ManagePayments, which records it on its invoice',
+        PutBackImportChanges::class => "a part of undoing or restoring an import, whose use case records it; each value goes back through the subject's own import, which records the record's change",
         KeepSandboxPool::class => 'the platform keeping a demo of each country ready, which no person changes; each build records the company it opens',
         BuildSandbox::class => 'its company is opened by OpenSandboxCompany, which records it, and the demo data is written through the use cases, which record theirs',
         RemindLateInvoices::class => 'a scheduled run with no actor: the stage it records stops it telling twice and is staged as a live change, its notification is the signal, and a late fee it drafts goes through ManageInvoices, which audits it',

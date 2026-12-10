@@ -19,6 +19,7 @@ use App\ImportExport\Application\RowIdentity;
 use App\ImportExport\Application\RowImported;
 use App\ImportExport\Application\RowNotes;
 use App\ImportExport\Application\RowRejected;
+use App\ImportExport\Application\Undo\ReadsImportedCells;
 use App\Module\Products\Application\Category\ManageProductCategories;
 use App\Module\Products\Application\Category\ProductCategoryNameTaken;
 use App\Module\Products\Domain\Exception\InvalidProductCategory;
@@ -35,7 +36,7 @@ use Symfony\Component\Uid\Uuid;
  * since a file lists a category before what sits under it. Written through the use case the categories page uses, so
  * a file is held to its rules: a name used once, never under itself.
  */
-final readonly class ProductCategoryImport implements DeclaresImport
+final readonly class ProductCategoryImport implements DeclaresImport, ReadsImportedCells
 {
     public const string KEY = 'product-categories';
 
@@ -79,6 +80,18 @@ final readonly class ProductCategoryImport implements DeclaresImport
     {
     }
 
+    public function cellsOf(Company $company, Uuid $id, array $columns): ?array
+    {
+        $category = $this->categories->ofIdInCompany($id, $company->getId());
+
+        return null === $category ? null : self::inFile($category, new ImportContext(Uuid::v7(), columns: $columns));
+    }
+
+    public function notPutBack(): array
+    {
+        return [];
+    }
+
     public function subjectFor(Company $company): ImportSubject
     {
         return new ImportSubject(self::KEY, [
@@ -95,7 +108,7 @@ final readonly class ProductCategoryImport implements DeclaresImport
             throw new RowRejected('name', 'A category already has this name. Import in "create and update" mode to update it.', 'already_exists');
         }
         // A blank parent keeps the one a category holds; a new one then sits at the top.
-        $parentId = $this->parentId($company, $record) ?? $existing?->getParent()?->getId();
+        $parentId = $this->parentId($company, $record) ?? ($record->empties('parent') ? null : $existing?->getParent()?->getId());
 
         try {
             if (null === $existing) {
@@ -107,7 +120,12 @@ final readonly class ProductCategoryImport implements DeclaresImport
             $before = self::inFile($existing, $context);
             $revised = $this->manage->revise($company, $existing->getId(), $existing->getName(), $parentId, $actorUserId);
 
-            return $notes->changedBetween($before, self::inFile($revised, $context)) ? RowImported::Updated : RowImported::Unchanged;
+            if (!$notes->changedBetween($before, self::inFile($revised, $context))) {
+                return RowImported::Unchanged;
+            }
+            $context->changed(ManageProductCategories::ENTITY_TYPE, $revised->getId(), ['name' => $name], $notes->changes());
+
+            return RowImported::Updated;
         } catch (InvalidProductCategory $refused) {
             throw new RowRejected('parentId' === $refused->field ? 'parent' : 'name', $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params);
         } catch (ProductCategoryNameTaken) {

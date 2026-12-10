@@ -464,7 +464,17 @@
         <app-status-badge tone="neutral" data-testid="import-undone-removed">
           {{ 'import.undo.removed' | translate: { count: undone.removed.length } }}
         </app-status-badge>
-        @if (undone.updated > 0) {
+        @if (undone.changesPutBack.length > 0) {
+          <app-status-badge tone="info" data-testid="import-undone-put-back">
+            {{ 'import.undo.put_back' | translate: { count: undone.changesPutBack.length } }}
+          </app-status-badge>
+        }
+        <!-- A file imported before its changes were kept: what it changed stays, as it said then. -->
+        @if (
+          undone.updated > 0 &&
+          undone.changesPutBack.length === 0 &&
+          undone.changesKept.length === 0
+        ) {
           <app-status-badge tone="info" data-testid="import-undone-updated">
             {{ 'import.undo.updated' | translate: { count: undone.updated } }}
           </app-status-badge>
@@ -482,6 +492,20 @@
           @for (row of undone.rowsKept; track $index) {
             <!-- value-direction: a text in the screen's language -->
             <li>{{ 'import.undo.rows_kept.' + row.reason | translate: { label: row.label } }}</li>
+          }
+        </ul>
+      }
+      @if (undone.changesKept.length > 0) {
+        <h3 class="text-lg font-semibold">{{ 'import.undo.changes_kept_title' | translate }}</h3>
+        <ul class="m-0 flex list-none flex-col gap-1 p-0" data-testid="import-undone-changes-kept">
+          @for (change of undone.changesKept; track $index) {
+            <!-- value-direction: a text in the screen's language -->
+            <li>
+              {{
+                'import.undo.changes_kept.' + change.reason
+                  | translate: { label: change.label, column: change.column }
+              }}
+            </li>
           }
         </ul>
       }

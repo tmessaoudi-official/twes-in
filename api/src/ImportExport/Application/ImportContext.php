@@ -32,6 +32,9 @@ final class ImportContext
     /** @var array<string, list<array{id: Uuid, what: array<string, mixed>}>> what the rows removed, by table */
     private array $removed = [];
 
+    /** @var array<string, list<array{id: Uuid, identity: array<string, string>, changes: list<array{column: string, before: string, after: string}>}>> what the rows changed, by table */
+    private array $changed = [];
+
     private bool $proofAsked = false;
 
     /**
@@ -48,6 +51,8 @@ final class ImportContext
         public readonly array $columns = [],
         private readonly array $chosen = [],
         public readonly array $records = [],
+        /** Whether this is an import taken back, a record being put back as it was rather than a file read */
+        public readonly bool $puttingBack = false,
     ) {
     }
 
@@ -76,6 +81,27 @@ final class ImportContext
     public function removedRecords(): array
     {
         return $this->removed;
+    }
+
+    /**
+     * Notes a record a row found again and changed, with each cell before and after as the file writes it (RowNotes'
+     * changes): « Annuler cet import » writes the cells back as they were, through the subject's own import.
+     *
+     * @param array<string, string>                                      $identity the cells the row was found again by,
+     *                                                                             which name the record once it is gone
+     * @param list<array{column: string, before: string, after: string}> $changes
+     */
+    public function changed(string $table, Uuid $id, array $identity, array $changes): void
+    {
+        if ([] !== $changes) {
+            $this->changed[$table][] = ['id' => $id, 'identity' => $identity, 'changes' => $changes];
+        }
+    }
+
+    /** @return array<string, list<array{id: Uuid, identity: array<string, string>, changes: list<array{column: string, before: string, after: string}>}>> what the rows changed, by table */
+    public function changedRecords(): array
+    {
+        return $this->changed;
     }
 
     /** @return array<string, list<Uuid>> what the rows created, by table */

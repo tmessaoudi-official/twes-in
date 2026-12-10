@@ -13,6 +13,7 @@ use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
+use App\ImportExport\Infrastructure\Scheduler\ForgetImportChangesEveryHour;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Domain\ValueObject\StockLossReason;
 use App\Module\Products\Application\BarcodeInput;
@@ -460,6 +461,170 @@ final class ImportUndoTest extends ApiTestCase
         self::assertSame('import_undone', $this->json()['error']);
         self::assertSame(['F-001'], $this->vendorsOf('P-OLD'));
         self::assertSame(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM product_barcode WHERE code = 'SF-1'"));
+    }
+
+    public function testWhatAFileChangedIsPutBackAndACellItFilledIsEmptiedAgain(): void
+    {
+        $this->signedIn(['customer.read', 'customer.write']);
+        $this->imported('customers', "number,name,email\nCLI-0001,Carthage,contact@carthage.tn\n");
+        $run = $this->imported('customers', "number,name,website\nCLI-0001,Carthage Conseil,https://carthage.tn\n", 'upsert');
+
+        $this->undo($run);
+
+        self::assertResponseIsSuccessful();
+        $answer = $this->json();
+        self::assertSame(['CLI-0001 Carthage Conseil'], $this->arrayAt($answer, 'changesPutBack'));
+        self::assertSame([], $this->arrayAt($answer, 'changesKept'));
+        // The cell the file left blank was never its to change: the e-mail stays.
+        self::assertSame(['Carthage', null, 'contact@carthage.tn'], $this->customerCells('CLI-0001', 'name', 'website', 'email'));
+    }
+
+    public function testAFieldChangedSinceIsKeptAndSaidAndTheRestIsPutBack(): void
+    {
+        $this->signedIn(['customer.read', 'customer.write']);
+        $this->imported('customers', "number,name\nCLI-0001,Carthage\n");
+        $run = $this->imported('customers', "number,name,website\nCLI-0001,Carthage Conseil,https://carthage.tn\n", 'upsert');
+        $this->imported('customers', "number,name\nCLI-0001,Carthage SARL\n", 'upsert');
+
+        $this->undo($run);
+
+        self::assertResponseIsSuccessful();
+        $answer = $this->json();
+        self::assertSame(['CLI-0001 Carthage SARL'], $this->arrayAt($answer, 'changesPutBack'));
+        self::assertSame([['label' => 'CLI-0001 Carthage SARL', 'column' => 'name', 'reason' => 'changed_since']], $this->fields($this->arrayAt($answer, 'changesKept'), 'label', 'column', 'reason'));
+        self::assertSame(['Carthage SARL', null], $this->customerCells('CLI-0001', 'name', 'website'));
+    }
+
+    public function testARecordGoneSinceIsSaidAndNeverMadeAgain(): void
+    {
+        $this->signedIn(['customer.read', 'customer.write', 'customer.remove']);
+        $this->imported('customers', "number,name\nCLI-0001,Carthage\nCLI-0002,Atlas Bois\n");
+        $run = $this->imported('customers', "number,name\nCLI-0001,Carthage Conseil\n", 'upsert');
+        $this->postJson($this->path('record-removals'), ['subject' => 'customer', 'ids' => [$this->customerId('CLI-0001')]]);
+        self::assertResponseIsSuccessful();
+
+        $this->undo($run);
+
+        self::assertResponseIsSuccessful();
+        $answer = $this->json();
+        self::assertSame([], $this->arrayAt($answer, 'changesPutBack'));
+        self::assertSame([['label' => 'CLI-0001', 'column' => null, 'reason' => 'gone']], $this->fields($this->arrayAt($answer, 'changesKept'), 'label', 'column', 'reason'));
+        self::assertSame(['CLI-0002'], $this->customerNumbers());
+    }
+
+    public function testTheBinPutsBackWhatTheUndoPutBackAsTheFileHadIt(): void
+    {
+        $this->signedIn(['customer.read', 'customer.write']);
+        $this->imported('customers', "number,name\nCLI-0001,Carthage\n");
+        $run = $this->imported('customers', "number,name,website\nCLI-0001,Carthage Conseil,https://carthage.tn\nCLI-0002,Atlas Bois,\n", 'upsert');
+        $this->undo($run);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['Carthage', null], $this->customerCells('CLI-0001', 'name', 'website'));
+
+        $this->postJson($this->path('record-removals/'.$this->stringAt($this->json(), 'removal').'/restore'), null);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['CLI-0001', 'CLI-0002'], $this->customerNumbers());
+        self::assertSame(['Carthage Conseil', 'https://carthage.tn'], $this->customerCells('CLI-0001', 'name', 'website'));
+    }
+
+    public function testAVendorsBankDetailsAndNumbersAreWrittenBackAsTheyWere(): void
+    {
+        $this->signedIn(['vendor.read', 'vendor.write']);
+        $this->imported('vendors', "number,name,city,payment_terms_days\nFRN-0001,Aciers du Sud,Megrine,30\n");
+        $run = $this->imported('vendors', "number,name,iban,payment_terms_days,city\nFRN-0001,Aciers du Sud SARL,TN5910006035183598478831,60,Rades\n", 'upsert');
+
+        $this->undo($run);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['FRN-0001 Aciers du Sud SARL'], $this->arrayAt($this->json(), 'changesPutBack'));
+        self::assertSame([], $this->arrayAt($this->json(), 'changesKept'));
+        $row = $this->em()->getConnection()->fetchAssociative("SELECT name, iban, payment_terms_days, address_city AS city FROM vendor WHERE number = 'FRN-0001'");
+        self::assertSame(['name' => 'Aciers du Sud', 'iban' => null, 'payment_terms_days' => 30, 'city' => 'Megrine'], $row);
+    }
+
+    public function testACategoryIsPutBackUnderNoneAsItWas(): void
+    {
+        $this->signedIn(['product.read', 'product.write']);
+        $this->imported('product-categories', "name\nQuincaillerie\nVisserie\n");
+        $run = $this->imported('product-categories', "name,parent\nVisserie,Quincaillerie\n", 'upsert');
+
+        $this->undo($run);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['Visserie'], $this->arrayAt($this->json(), 'changesPutBack'));
+        self::assertNull($this->em()->getConnection()->fetchOne("SELECT parent_id FROM product_category WHERE name = 'Visserie'"));
+    }
+
+    public function testAProductsNamePriceCostAndCodeAreWrittenBackAsTheyWere(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $run = $this->imported('products', "reference,name,unit_price_net,cost_price,barcode,description\nP-OLD,Marteau XL,15,5,6191234567897,Lourd\n", 'upsert');
+
+        $this->undo($run);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['P-OLD Marteau XL'], $this->arrayAt($this->json(), 'changesPutBack'));
+        self::assertSame([], $this->arrayAt($this->json(), 'changesKept'));
+        $row = $this->em()->getConnection()->fetchAssociative('SELECT name, unit_price_net, cost_price, description FROM product WHERE id = ?', [$this->productId]);
+        self::assertSame(['name' => 'Marteau', 'unit_price_net' => '12.0000', 'cost_price' => null, 'description' => null], $row);
+        self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM product_barcode WHERE product_id = ?', [$this->productId]));
+    }
+
+    /** The stock a file brought is taken back by movements; the home it gave is not read back, and is said. */
+    public function testAHomeTheFileGaveIsSaidAsNotPutBack(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read', 'stock.read', 'stock.write']);
+        $this->imported('opening-stock', "reference,stock_add\nP-OLD,1\n");
+        $code = $this->em()->getConnection()->fetchOne('SELECT l.code FROM stock_location l JOIN stock_movement m ON m.location_id = l.id LIMIT 1');
+        self::assertIsString($code);
+        $run = $this->imported('products', "reference,name,unit_code,unit_price_net,home_location,stock_add\nP-OLD,Marteau XL,H87,12,{$code},2\n", 'upsert');
+
+        $this->undo($run);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['P-OLD Marteau XL'], $this->arrayAt($this->json(), 'changesPutBack'));
+        self::assertSame([['label' => 'P-OLD Marteau XL', 'column' => 'home_location', 'reason' => 'not_put_back']], $this->fields($this->arrayAt($this->json(), 'changesKept'), 'label', 'column', 'reason'));
+        self::assertSame('1.000', $this->onHand('P-OLD'));
+    }
+
+    public function testWhatAFileChangedIsForgottenOnceNeitherItsUndoNorItsRestoreCanCome(): void
+    {
+        $this->signedIn(['customer.read', 'customer.write']);
+        $this->imported('customers', "number,name\nCLI-0001,Carthage\n");
+        $run = $this->imported('customers', "number,name\nCLI-0001,Carthage Conseil\n", 'upsert');
+        $until = $this->em()->getConnection()->fetchOne('SELECT undoable_until FROM import_run WHERE id = ?', [$run]);
+        self::assertIsString($until);
+        // The restore of an undo made at the window's last moment can come one operator window later.
+        $window = self::getContainer()->getParameter('app.records.undoable_for');
+        $last = (new \DateTimeImmutable($until, new \DateTimeZone('UTC')))->add(new \DateInterval($window));
+        $forget = static fn () => self::getContainer()->get(ForgetImportChangesEveryHour::class)();
+
+        $left = $last->getTimestamp() - self::heldNow()->getTimestamp();
+        $this->moveClock('+'.($left - 1).' seconds');
+        $forget();
+        self::assertSame(1, $this->changesKept($run));
+
+        $this->moveClock('+'.($left + 1).' seconds');
+        $forget();
+        self::assertSame(0, $this->changesKept($run));
+    }
+
+    private function changesKept(string $run): int
+    {
+        $count = $this->em()->getConnection()->fetchOne('SELECT count(*) FROM import_run_change WHERE run_id = ?', [$run]);
+        self::assertIsInt($count);
+
+        return $count;
+    }
+
+    /** @return list<mixed> the customer's columns, in the order named */
+    private function customerCells(string $number, string ...$columns): array
+    {
+        $row = $this->em()->getConnection()->fetchAssociative('SELECT '.implode(', ', $columns).' FROM customer WHERE number = ?', [$number]);
+        self::assertIsArray($row);
+
+        return array_values($row);
     }
 
     /** @param list<string> $permissions */

@@ -215,7 +215,8 @@ export interface ImportKeptRecord {
 
 /**
  * What « Annuler cet import » did. The records nothing used went to « Récemment supprimés » under `removal`; the stock
- * the file brought was taken back where nothing moved since; what the file only changed stays as changed.
+ * the file brought was taken back where nothing moved since; what the file changed was put back as it was, but where
+ * it changed since.
  */
 export interface ImportUndone {
   /** The bin's entry, which puts it all back; null when the file created no record that could go. */
@@ -228,4 +229,12 @@ export interface ImportUndone {
   /** Why stock stayed: `counted_since` or `below_zero`. */
   stockKept: readonly { reference: string; location: string; reason: string }[];
   updated: number;
+  /** The records whose values the file changed, put back as they were. */
+  changesPutBack: readonly string[];
+  /**
+   * A change left as the file made it, and why: `changed_since`, `gone` (no column), `refused` (the old value is no
+   * longer accepted) or `not_put_back` (a column the undo does not write back). Both lists are empty for a file
+   * imported before its changes were kept, whose `updated` records stay as changed.
+   */
+  changesKept: readonly { label: string; column: string | null; reason: string }[];
 }

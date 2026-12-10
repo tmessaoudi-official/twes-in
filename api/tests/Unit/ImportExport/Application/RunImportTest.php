@@ -369,6 +369,9 @@ final class InMemoryImportRuns implements ImportRunRepository
     /** @var array<string, array<string, list<array{id: Uuid, what: array<string, mixed>}>>> by run */
     public array $removed = [];
 
+    /** @var array<string, array<string, list<array{id: Uuid, identity: array<string, string>, changes: list<array{column: string, before: string, after: string}>}>>> by run */
+    public array $changed = [];
+
     public function ofId(Uuid $companyId, Uuid $id): ?ImportRun
     {
         foreach ($this->saved as $run) {
@@ -419,6 +422,21 @@ final class InMemoryImportRuns implements ImportRunRepository
     public function removedBy(Uuid $companyId, Uuid $runId): array
     {
         return $this->removed[$runId->toRfc4122()] ?? [];
+    }
+
+    public function saveChanged(Uuid $companyId, Uuid $runId, array $changed): void
+    {
+        $this->changed[$runId->toRfc4122()] = $changed;
+    }
+
+    public function forgetChanges(\DateTimeImmutable $ended, \DateTimeImmutable $madeBefore): int
+    {
+        return 0;
+    }
+
+    public function changedBy(Uuid $companyId, Uuid $runId): array
+    {
+        return $this->changed[$runId->toRfc4122()] ?? [];
     }
 }
 

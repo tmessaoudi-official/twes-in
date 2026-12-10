@@ -29,6 +29,7 @@ use App\ImportExport\Application\RowImported;
 use App\ImportExport\Application\RowNotes;
 use App\ImportExport\Application\RowRejected;
 use App\ImportExport\Application\SetAside;
+use App\ImportExport\Application\Undo\ReadsImportedCells;
 use App\ImportExport\Infrastructure\Import\SetAsideMarks;
 use App\ImportExport\Infrastructure\Validation\ResourceRules;
 use App\Module\Customers\Application\CustomerCheckScopes;
@@ -67,7 +68,7 @@ use Symfony\Component\Uid\Uuid;
  * The declaration lives in Infrastructure, beside this module's settings and manifest declarations, because it reads
  * the fiscal preset and the custom fields of other contexts.
  */
-final readonly class CustomerImport implements DeclaresImport
+final readonly class CustomerImport implements DeclaresImport, ReadsImportedCells
 {
     public const string KEY = 'customers';
 
@@ -164,6 +165,21 @@ final readonly class CustomerImport implements DeclaresImport
     {
     }
 
+    public function cellsOf(Company $company, Uuid $id, array $columns): ?array
+    {
+        $customer = $this->customers->ofIdInCompany($id, $company->getId());
+        if (null === $customer || $customer->isMergedAway()) {
+            return null;
+        }
+
+        return $this->inFile($company, $customer, new ImportContext(Uuid::v7(), columns: $columns), $this->taxCodes($company));
+    }
+
+    public function notPutBack(): array
+    {
+        return [];
+    }
+
     public function subjectFor(Company $company): ImportSubject
     {
         return new ImportSubject(self::KEY, [...$this->fixed(), ...$this->identifiers($company), ...$this->custom($company)]);
@@ -175,7 +191,7 @@ final readonly class CustomerImport implements DeclaresImport
      */
     public function import(Company $company, ImportRecord $record, ImportMode $mode, ?Uuid $actorUserId, RowNotes $notes, ImportContext $context): RowImported
     {
-        $aside = new SetAside();
+        $aside = new SetAside($context->puttingBack);
 
         return $aside->import($record, $notes, fn (ImportRecord $row, RowNotes $tried): RowImported => $this->importRow($company, $row, $aside, $mode, $actorUserId, $tried, $context));
     }
@@ -220,7 +236,12 @@ final readonly class CustomerImport implements DeclaresImport
                 return RowImported::Created;
             }
 
-            return $notes->changedBetween($before, $this->inFile($company, $written, $context, $codes)) ? RowImported::Updated : RowImported::Unchanged;
+            if (!$notes->changedBetween($before, $this->inFile($company, $written, $context, $codes))) {
+                return RowImported::Unchanged;
+            }
+            $context->changed('customer', $written->getId(), ['number' => $number], $notes->changes());
+
+            return RowImported::Updated;
         } catch (InvalidCustomer $refused) {
             throw new RowRejected(self::columnOf($refused->field), $refused->getMessage(), $refused->reason, $refused->params);
         } catch (CustomerNumberTaken) {
@@ -228,7 +249,8 @@ final readonly class CustomerImport implements DeclaresImport
         } finally {
             // Doctrine's batch processing: every flush walks every managed entity, so a row's customer stays out of
             // the unit of work once written, or a file costs the square of its length. Nothing reads it back here.
-            foreach ([$existing, $written] as $customer) {
+            // A put-back writes one row inside an undo that goes on with the same records: it stays.
+            foreach ($context->puttingBack ? [] : [$existing, $written] as $customer) {
                 if (null !== $customer) {
                     $this->entityManager->detach($customer);
                 }
@@ -282,7 +304,7 @@ final readonly class CustomerImport implements DeclaresImport
         $carriesOne = false;
         foreach ($this->presets->get($company->getFiscalPreset())->identifiers as $identifier) {
             $carriesOne = $carriesOne || null !== $record->value($identifier->key) || $aside->has($identifier->key);
-            $identifiers[$identifier->key] = $record->value($identifier->key) ?? $identifiers[$identifier->key] ?? null;
+            $identifiers[$identifier->key] = $record->or($identifier->key, $identifiers[$identifier->key] ?? null);
         }
         // A row silent on its kind is a business when it names one by its registration number, and a person otherwise.
         $blankKind = $profile->kind ?? ($carriesOne ? CustomerKind::Company : CustomerKind::Individual);
@@ -291,19 +313,19 @@ final readonly class CustomerImport implements DeclaresImport
             $record->value('number') ?? '',
             new CustomerProfile(
                 null === $kind ? $blankKind : $faults->read(static fn (): CustomerKind => CustomerKind::tryFrom(self::KINDS[mb_strtolower(TypedText::trimmed($kind))] ?? '') ?? throw new RowRejected('kind', 'A customer is a "company" or an "individual".', 'not_one_of', ['choices' => implode(', ', array_column(CustomerKind::cases(), 'value'))]), $blankKind),
-                $record->value('name') ?? $profile->name ?? '',
-                $record->value('legal_name') ?? $profile?->legalName,
+                $record->or('name', $profile->name ?? '') ?? '',
+                $record->or('legal_name', $profile?->legalName),
                 $identifiers,
-                $record->value('email') ?? $profile?->email,
-                $record->value('phone') ?? $profile?->phone,
-                $record->value('website') ?? $profile?->website,
+                $record->or('email', $profile?->email),
+                $record->or('phone', $profile?->phone),
+                $record->or('website', $profile?->website),
                 $this->address($company, $record, 'billing', $profile?->billingAddress) ?? new PostalAddress(countryCode: $company->getCountryCode()),
                 $this->address($company, $record, 'shipping', $profile?->shippingAddress),
-                $faults->read(static fn (): ?string => ImportCells::decimal($record, 'default_discount_rate', 3)) ?? $profile?->defaultDiscountRate,
-                $record->value('notes') ?? $profile?->notes,
+                $faults->read(static fn (): ?string => ImportCells::decimal($record, 'default_discount_rate', 3)) ?? ($record->empties('default_discount_rate') ? null : $profile?->defaultDiscountRate),
+                $record->or('notes', $profile?->notes),
             ),
             $faults->read(fn (): ?Uuid => $this->groupId($company, $record, $current), $current?->getGroup()?->getId()),
-            $record->value('tax_regime_code') ?? $current?->getTaxRegime()->getCode() ?? 'standard',
+            $record->or('tax_regime_code', $current?->getTaxRegime()->getCode()) ?? 'standard',
             $faults->read(fn (): array => $this->taxIds($company, $record, $current), []),
             $faults->read(static fn (): ?bool => self::yesNo($record, 'active')) ?? $current?->isActive() ?? true,
             $this->customValues($company, $record, $current, $faults),
@@ -363,11 +385,11 @@ final readonly class CustomerImport implements DeclaresImport
     private function address(Company $company, ImportRecord $record, string $prefix, ?PostalAddress $held): ?PostalAddress
     {
         $address = new PostalAddress(
-            $record->value($prefix.'_line1') ?? $held?->line1,
-            $record->value($prefix.'_line2') ?? $held?->line2,
-            $record->value($prefix.'_postal_code') ?? $held?->postalCode,
-            $record->value($prefix.'_city') ?? $held?->city,
-            self::country($record->value($prefix.'_country_code')) ?? $held?->countryCode,
+            $record->or($prefix.'_line1', $held?->line1),
+            $record->or($prefix.'_line2', $held?->line2),
+            $record->or($prefix.'_postal_code', $held?->postalCode),
+            $record->or($prefix.'_city', $held?->city),
+            self::country($record->value($prefix.'_country_code')) ?? ($record->empties($prefix.'_country_code') ? null : $held?->countryCode),
         );
         if ($address->isEmpty()) {
             return null;
@@ -380,7 +402,7 @@ final readonly class CustomerImport implements DeclaresImport
     {
         $name = $record->value('customer_group');
         if (null === $name) {
-            return $current?->getGroup()?->getId();
+            return $record->empties('customer_group') ? null : $current?->getGroup()?->getId();
         }
 
         return $this->groups->ofNameInCompany($name, $company->getId())?->getId()
@@ -392,7 +414,7 @@ final readonly class CustomerImport implements DeclaresImport
     {
         $codes = $record->value('default_tax_codes');
         if (null === $codes) {
-            return array_map(Uuid::fromString(...), $current?->getDefaultTaxComponentIds() ?? []);
+            return $record->empties('default_tax_codes') ? [] : array_map(Uuid::fromString(...), $current?->getDefaultTaxComponentIds() ?? []);
         }
 
         $ids = [];
@@ -415,6 +437,9 @@ final readonly class CustomerImport implements DeclaresImport
         foreach ($this->customFields->ofCompanyAndEntity($company->getId(), CustomFieldEntity::Customer) as $field) {
             $column = self::CUSTOM_PREFIX.$field->getKey();
             $cell = $record->value($column);
+            if ($record->empties($column)) {
+                unset($values[$field->getKey()]);
+            }
             if (null === $cell || !$field->isActive()) {
                 continue;
             }
