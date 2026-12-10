@@ -10,14 +10,10 @@ declare(strict_types=1);
 namespace App\Tenancy\Infrastructure\ApiPlatform\Security;
 
 use App\Identity\Infrastructure\Security\SecurityUser;
-use App\Licensing\Application\CompanyAccess;
-use App\Licensing\Domain\ValueObject\Access;
 use App\Shared\Infrastructure\Doctrine\CompanyFilter;
 use App\Tenancy\Application\Session\CompanyEntry;
-use App\Tenancy\Application\Support\SupportAccess;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\CompanyRepository;
-use App\Tenancy\Domain\Repository\MembershipRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -55,10 +51,8 @@ final readonly class CompanyGuard
     public function __construct(
         private Security $security,
         private CompanyRepository $companies,
-        private MembershipRepository $memberships,
         private EntityManagerInterface $entityManager,
-        private CompanyAccess $access,
-        private SupportAccess $support,
+        private CompanyActing $acting,
         private CompanyEntry $entry,
     ) {
     }
@@ -74,17 +68,10 @@ final readonly class CompanyGuard
             throw new NotFoundHttpException('No such company.');
         }
         $this->mustBeProved($company);
-        // Only a member reaches this point, so saying why does not tell a stranger the company exists. A closed company
-        // pays for nothing any more, so its subscription is no longer judged: what it keeps open is.
-        if ($company->isClosedDown()) {
-            if (!$company->permitsWhileClosedDown($permission)) {
-                throw new AccessDeniedHttpException(self::COMPANY_CLOSED);
-            }
-        } else {
-            $access = $this->access->accessOf($company->getId());
-            if (!$access->permits($permission)) {
-                throw new AccessDeniedHttpException(Access::Locked === $access ? self::SUBSCRIPTION_LOCKED : self::SUBSCRIPTION_READ_ONLY);
-            }
+        // Only a member reaches this point, so saying why does not tell a stranger the company exists.
+        $refusal = $this->acting->refusal($company, $permission);
+        if (null !== $refusal) {
+            throw new AccessDeniedHttpException($refusal);
         }
         $this->entityManager->getFilters()->enable(CompanyFilter::NAME)->setParameter(CompanyFilter::COMPANY, $company->getId()->toRfc4122());
 
@@ -119,9 +106,7 @@ final readonly class CompanyGuard
      */
     public function may(Company $company, string $permission): bool
     {
-        return $this->roleGrants($company, $permission) && ($company->isClosedDown()
-            ? $company->permitsWhileClosedDown($permission)
-            : $this->access->accessOf($company->getId())->permits($permission));
+        return $this->roleGrants($company, $permission) && null === $this->acting->refusal($company, $permission);
     }
 
     /**
@@ -188,17 +173,7 @@ final readonly class CompanyGuard
 
     private function roleGrants(Company $company, string $permission): bool
     {
-        $account = $this->account();
-        // A closed company is still its members', to read: what it keeps open is companyForActing's to judge.
-        if (!$company->isActive() && !$company->isClosedDown()) {
-            return false;
-        }
-        $role = $this->memberships->ofUserInCompany($account->getId(), $company->getId())?->getRole();
-        if (null !== $role) {
-            return $role->grants($permission);
-        }
-
-        return $company->isActive() && SupportAccess::permits($permission) && null !== $this->support->grantOf($account->getId(), $company->getId());
+        return $this->acting->roleGrants($company, $this->account()->getId(), $permission);
     }
 
     public function account(): SecurityUser

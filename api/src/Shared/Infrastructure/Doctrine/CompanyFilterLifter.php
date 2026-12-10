@@ -14,8 +14,10 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * The company filter lasts as long as the request that turned it on. The API runs PHP in classic mode, where each
- * request has its own entity manager anyway; the test client does not, and worker mode would not either.
+ * The company filter lasts as long as the request that turned it on. FrankenPHP's worker mode keeps one entity manager
+ * for every request a worker thread serves, as the test client does, so the next request, another person's, would
+ * otherwise read through this one's company. Work the Messenger worker does for a company turns it off itself
+ * (ActingForCompany).
  */
 #[AsEventListener(event: KernelEvents::TERMINATE, priority: -1024)]
 final readonly class CompanyFilterLifter
