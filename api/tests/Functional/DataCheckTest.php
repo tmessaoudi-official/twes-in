@@ -11,6 +11,7 @@ namespace App\Tests\Functional;
 
 use App\DataHealth\Application\DataFinding;
 use App\DataHealth\Application\RunDataChecks;
+use App\Files\Infrastructure\DataHealth\StoredFileChecks;
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Fiscal\Domain\Repository\CustomerTaxRegimeRepository;
@@ -18,6 +19,8 @@ use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Infrastructure\Scheduler\MarkKeptCustomerContactsEveryNight;
 use App\Module\Vendors\Infrastructure\Scheduler\MarkKeptVendorContactsEveryNight;
+use App\Shared\Infrastructure\DataHealth\EventListenerChecks;
+use App\Shared\Infrastructure\DataHealth\SubmissionChecks;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\ShippedLanguages;
 use Doctrine\DBAL\Connection;
@@ -283,6 +286,26 @@ final class DataCheckTest extends ApiTestCase
         $this->em()->clear();
 
         return static::getContainer()->get(RunDataChecks::class)->findings();
+    }
+
+    public function testOnARestoredCopyOnlyTheChecksThatHoldThereRunAndNobodyIsTold(): void
+    {
+        $this->em()->clear();
+        $application = new Application(self::$kernel ?? self::fail('No kernel.'));
+        $application->setAutoExit(false);
+        $tester = new ApplicationTester($application);
+        $tester->run(['command' => 'app:data:check', '--restored-copy' => true]);
+        $output = $tester->getDisplay();
+
+        self::assertSame(0, $tester->getStatusCode(), $output);
+        // A copy's rows are older than the volume the api reads its bytes from, and a request it froze half done reads,
+        // against today's clock, as one stopped: both would be found on every shop every month.
+        self::assertDoesNotMatchRegularExpression('/^\s+'.preg_quote(StoredFileChecks::STORED, '/').'\s+\d/m', $output);
+        self::assertDoesNotMatchRegularExpression('/^\s+'.preg_quote(SubmissionChecks::STUCK, '/').'\s+\d/m', $output);
+        self::assertMatchesRegularExpression('/^\s+invoices\.chain\s+0\s/m', $output);
+        self::assertStringContainsString('Left out on a restored copy: '.StoredFileChecks::STORED.', '.SubmissionChecks::STUCK, $output);
+        self::assertStringContainsString(EventListenerChecks::NOT_RUN, $output);
+        self::assertSame([], $this->told());
     }
 
     /** @return list<string> */

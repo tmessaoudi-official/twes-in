@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace App\ImportExport\Infrastructure\Http;
 
 use App\Identity\Application\StepUp\ConfirmStepUp;
-use App\ImportExport\Application\Export\ExportCatalogue;
 use App\ImportExport\Application\ImportCatalogue;
 use App\ImportExport\Domain\Model\ImportJob;
 use App\ImportExport\Domain\Repository\ImportJobRepository;
@@ -44,7 +43,7 @@ final readonly class ImportJobController
     public function __construct(
         private ImportRequests $requests,
         private ImportCatalogue $catalogue,
-        private ExportCatalogue $exports,
+        private ExportJobReader $exportReader,
         private ImportJobRepository $jobs,
         private CompanyGuard $guard,
         private ConfirmStepUp $stepUp,
@@ -82,9 +81,11 @@ final readonly class ImportJobController
             ?? throw new NotFoundHttpException('No such import job of yours.');
         // Read as its subject is imported, or listed for a list's file: who may no longer do so there no longer reads
         // what came of it.
-        $this->guard->companyForActing($company, ImportJobKind::Export === $job->getKind()
-            ? $this->exports->declaration($job->getSubject())->permission()
-            : $this->catalogue->declaration($job->getSubject())->permission());
+        if (ImportJobKind::Export === $job->getKind()) {
+            $this->exportReader->read($job, $company);
+        } else {
+            $this->guard->companyForActing($company, $this->catalogue->declaration($job->getSubject())->permission());
+        }
 
         return new JsonResponse([
             'id' => $job->getId()->toRfc4122(),

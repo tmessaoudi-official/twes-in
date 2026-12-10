@@ -1131,7 +1131,7 @@ progress (`deploy.sh --release` pulls without `-q`, on stderr).
 last success is older than its period (a full backup weekly, a differential daily, the dump and the files daily, a
 read-back weekly, the off-site copy hourly, and monthly a restore check: the latest backup restored into a folder of
 its own beside the server, never over it, started with archiving off, every table and index checked by `pg_amcheck`
-and every row read, then removed; it needs a quarter more free room than the database's size and says so when it
+and every row read; once those pass, the copy is served on the compose network (port 5499, never published) for at most `RESTORE_CHECK_SERVE_FOR` seconds (2,400 by default, two of `twes tick`'s quarter hours and its own run), the steps' lock released meanwhile, and `twes tick` runs the application's data checks that hold on a copy against it (`app:data:check --restored-copy`: all but `files.stored`, which reads the live volume's bytes, and `submissions.stuck`, which reads a request the copy froze half done against today's clock) and tells the restore check what they found (`twes-backup served`), kept as the outcome `restore-check-data` and mailed when something is found, never when no tick came in time; then the copy is removed; it needs a quarter more free room than the database's size and says so when it
 lacks it, and one that failed runs again the next day), the outcomes kept in a volume of their own. Every step ends within its
 time, the wait for another step included (`BACKUP_STEP_LIMIT`, 14,400 s by default; `BACKUP_OFFSITE_LIMIT`, 43,200 s,
 as the first off-site copy sends the whole folder): a step past it is stopped and fails, which `twes tick` mails, and

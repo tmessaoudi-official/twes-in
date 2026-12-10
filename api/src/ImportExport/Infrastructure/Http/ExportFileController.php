@@ -15,13 +15,9 @@ use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Identity\Application\StepUp\ConfirmStepUp;
-use App\ImportExport\Application\Export\AlsoAsks;
 use App\ImportExport\Application\Export\DeclaresMadeFile;
-use App\ImportExport\Application\Export\ExportCatalogue;
 use App\ImportExport\Application\Export\ExportQuery;
 use App\ImportExport\Application\Export\ExportRefused;
-use App\ImportExport\Application\Export\MadeFiles;
-use App\ImportExport\Application\Export\UnknownExportSubject;
 use App\ImportExport\Domain\Exception\ImportJobFileGone;
 use App\ImportExport\Domain\Repository\ImportJobRepository;
 use App\ImportExport\Domain\ValueObject\ImportJobKind;
@@ -57,8 +53,7 @@ final readonly class ExportFileController implements BulkFile, DeclaresAuditActi
 {
     public function __construct(
         private ImportJobRepository $jobs,
-        private ExportCatalogue $catalogue,
-        private MadeFiles $made,
+        private ExportJobReader $reader,
         private CompanyGuard $guard,
         private AuditTrail $audit,
         private ConfirmStepUp $stepUp,
@@ -76,28 +71,10 @@ final readonly class ExportFileController implements BulkFile, DeclaresAuditActi
         }
         $options = $job->getOptions();
         $format = \is_string($options['format'] ?? null) ? $options['format'] : '';
-        $made = $job->isMadeFile();
-        try {
-            if ($made) {
-                $company = $this->guard->companyForActing($companyPath, $this->made->declaration($job->getSubject())->permission());
-                $declaration = $this->made->declarationFor($job->getSubject(), $company);
-            } else {
-                $company = $this->guard->companyForActing($companyPath, $this->catalogue->declaration($job->getSubject())->permission());
-                $declaration = $this->catalogue->declarationFor($job->getSubject(), $company);
-            }
-        } catch (UnknownExportSubject $unknown) {
-            throw new NotFoundHttpException($unknown->getMessage(), $unknown);
-        }
-        foreach ($declaration instanceof AlsoAsks ? $declaration->alsoAsks() : [] as $also) {
-            if (!$this->guard->may($company, $also)) {
-                throw new NotFoundHttpException('Not found.');
-            }
-        }
-        $query = \is_array($options['query'] ?? null) ? $options['query'] : [];
         // A report the person may no longer read is no more theirs than when they asked: the same 404.
-        if ($declaration instanceof DeclaresMadeFile && !$declaration->readable($company, new ExportQuery($query))) {
-            throw new NotFoundHttpException('Not found.');
-        }
+        [$company, $declaration] = $this->reader->read($job, $companyPath);
+        $made = $job->isMadeFile();
+        $query = \is_array($options['query'] ?? null) ? $options['query'] : [];
 
         // Asked after the job and the permissions, so a file of someone else's still meets the same 404.
         if (!$this->stepUp->isRecent($account)) {

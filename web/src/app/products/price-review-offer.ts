@@ -12,6 +12,7 @@ import type { SaidEffect } from '../shared/effects/effects';
 import { MARGIN_MOVED, PRICE_FOLLOWED } from './price-effects';
 import { refusalKey } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
+import { orNone, sessionLeft } from '../shared/errors/said-already';
 
 /**
  * What a receipt did to the margins and prices of the products it moved, said to whoever made it (docs/SPEC.md § 7,
@@ -54,18 +55,26 @@ export class PriceReviewOffer {
       }
     }
     // failure-kept: a product that cannot be read is left out of what is offered; nothing is written here.
-    const read = (id: string) => this.api.product(companyId, id).catch(() => null);
-    const [reviewed, prices] = await Promise.all([
-      Promise.all([...moved].map(read)).then((rows) =>
-        rows.filter((row): row is ProductRow => row?.priceReview != null),
-      ),
-      Promise.all(
-        [...followed].map(async ([id, previousPrice]) => {
-          const product = await read(id);
-          return product === null ? null : { product, previousPrice };
-        }),
-      ).then((rows) => rows.filter((row) => row !== null)),
-    ]);
+    const read = (id: string) => orNone(this.api.product(companyId, id));
+    let reviewed: ProductRow[];
+    let prices: { product: ProductRow; previousPrice: string }[];
+    try {
+      [reviewed, prices] = await Promise.all([
+        Promise.all([...moved].map(read)).then((rows) =>
+          rows.filter((row): row is ProductRow => row?.priceReview != null),
+        ),
+        Promise.all(
+          [...followed].map(async ([id, previousPrice]) => {
+            const product = await read(id);
+            return product === null ? null : { product, previousPrice };
+          }),
+        ).then((rows) => rows.filter((row) => row !== null)),
+      ]);
+    } catch (error) {
+      // The session moved while they were read: what they say is the company left's, said to nobody.
+      if (sessionLeft(error)) return;
+      throw error;
+    }
     const counts = {
       followed: prices.length + folded.followed,
       moved: reviewed.length + folded.moved,

@@ -108,6 +108,10 @@ case "$mode" in
       "run --rm --no-deps restore gosu postgres pgbackrest"* | "run --rm --no-deps restore restic restore"*) echo "$*" >> "$TMPDIR/restored"; exit "${RESTORE_EXIT:-0}" ;;
       "exec -T api bin/console app:invoices:verify-chain"*) exit "${CHAIN_EXIT:-0}" ;;
       "exec -T api bin/console app:data:check"*) exit "${DATA_EXIT:-0}" ;;
+      # The data check on the copy the month's restore check serves: what it said (COPY_SAID) and its exit (COPY_EXIT);
+      # what tick then tells the backup service.
+      "exec -T -e DATABASE_URL_TEMPLATE="*" api bin/console app:data:check"*) echo "$*" >> "$TMPDIR/copy-checked"; printf '%b' "${COPY_SAID:-}"; exit "${COPY_EXIT:-0}" ;;
+      "exec -T backup twes-backup served"*) echo "$*" >> "$TMPDIR/served"; exit "${SERVED_EXIT:-0}" ;;
       "exec -T backup sh -c"*)
         [[ -z "${OUTCOMES_DOWN:-}" ]] || exit 1
         # OUTCOME_DIR: twes's own script run against that folder, on the clock of whatever runs it, as the container does.
@@ -796,6 +800,23 @@ check "  and a host clock a day behind reads a fresh schedule as fresh" $? 0 "$(
 # The month's restore check is read from the service's folder as every other step: one that failed is told.
 d=$(installed); rm -f "$TMPDIR/outcome/due"; echo "2026-10-21T01:00:00Z failed restore-check exited 2" > "$TMPDIR/outcome/restore-check"
 out=$(OUTCOME_DIR=$TMPDIR/outcome twes "$d" tick); check "a monthly restore check that failed is told to the operators" $? 0 "$(told)" "installation.backup_failed step=restore-check"
+# On a shop the month's restore check serves its copy a while (S1.13b): the next tick runs the application's data checks
+# that hold on a copy against it, from the api, as the application's own role, and tells the backup service what they
+# found, which writes it down as restore-check-data, read and told as every outcome.
+rm -f "$TMPDIR/outcome/restore-check"; echo "1796850000 5499" > "$TMPDIR/outcome/restore-check.serving"; rm -f "$TMPDIR/copy-checked" "$TMPDIR/served"
+d=$(installed); out=$(COPY_SAID=' [OK] Nothing found.\n' OUTCOME_DIR=$TMPDIR/outcome twes "$d" tick)
+check "a copy served: the data checks that hold on a copy run on it" $? 0 "$(cat "$TMPDIR/copy-checked" 2>&1)" "postgresql://twes_app:{postgres_app_password}@backup:5499/twes?serverVersion=18&charset=utf8 api bin/console app:data:check --restored-copy"
+check "  and what they found told the backup service" 0 0 "$(cat "$TMPDIR/served" 2>&1)" "exec -T backup twes-backup served clean"
+rm -f "$TMPDIR/served"; d=$(installed); out=$(COPY_EXIT=1 COPY_SAID=' [ERROR] Found: 3.\n' OUTCOME_DIR=$TMPDIR/outcome twes "$d" tick)
+check "  what they found counted" $? 0 "$(cat "$TMPDIR/served" 2>&1)" "twes-backup served found 3"
+rm -f "$TMPDIR/served"; d=$(installed); out=$(COPY_EXIT=1 COPY_SAID='The "--restored-copy" option does not exist.\n' OUTCOME_DIR=$TMPDIR/outcome twes "$d" tick)
+check "  a check that could not run said so, never read as a finding" $? 0 "$(cat "$TMPDIR/served" 2>&1)" "twes-backup served not-run"
+check "  and why in tick's own words" 0 0 "$out" "the data check on the restored copy did not run (exit 1)"
+rm -f "$TMPDIR/served" "$TMPDIR/copy-checked" "$TMPDIR/outcome/restore-check.serving"; d=$(installed); out=$(OUTCOME_DIR=$TMPDIR/outcome twes "$d" tick)
+[[ ! -e "$TMPDIR/copy-checked" && ! -e "$TMPDIR/served" ]]; check "  no copy served: no data check" $? 0 "$(cat "$TMPDIR/copy-checked" 2>&1)" ""
+echo "2026-11-21T01:40:00Z failed the application's data check found 3 on the restored copy" > "$TMPDIR/outcome/restore-check-data"
+d=$(installed); out=$(OUTCOME_DIR=$TMPDIR/outcome twes "$d" tick)
+check "what the data check found on the copy is told to the operators" $? 0 "$(told)" "installation.backup_failed step=restore-check-data"
 rm -rf "$TMPDIR/outcome"
 # A clock set back after it ran ahead leaves the schedule's last word dated after now, its age below zero: the schedule
 # is silent from the moment a tick first reads it so, not never.

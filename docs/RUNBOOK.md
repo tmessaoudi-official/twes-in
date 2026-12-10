@@ -281,6 +281,14 @@ naming a table or index: the backups themselves are in doubt; take a full backup
 run the check again, and if it still fails, keep the folder as it is and call the developer before anything is
 removed. It tries again by itself the next day. Untried on a real shop.
 
+**« Sauvegarde en échec : restore-check-data ».** The application's data checks found something on the month's restored
+copy (`twes status` names the count): the backup holds what the live installation would hold, so read the same checks
+on the live database (`… exec api bin/console app:data:check --quietly`) and follow what each names; a check found on
+the copy and not live is something since put right, or the backup's, which the developer reads. « not run by twes
+tick » or « no twes tick checked the copy's data within N s » is never mailed: the computer slept through the wait,
+and next month's check tries again. Untried on a real shop; the restore drill (`make backup-drill DRILL=local`) plays
+tick's part.
+
 ## Restore a shop
 
 Tried on the check stack (`make onprem-check`: a release with one migration more rolled back, then these commands run as

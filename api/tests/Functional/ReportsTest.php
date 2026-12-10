@@ -389,6 +389,28 @@ final class ReportsTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'judged again by the worker, which made nothing');
     }
 
+    /**
+     * The screen follows a report's file through its job, read as the file is fetched: its report's own permission, and
+     * nothing for a person who lost it since.
+     */
+    public function testAReportFilesJobIsReadAsItsFileIs(): void
+    {
+        $this->stepUp('password-1234');
+        $this->postJson($this->file('expenses-by-category', 'from=2026-09-01&to=2026-09-30'), null);
+        self::assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+        $job = $this->json()['job'] ?? null;
+        self::assertIsString($job);
+        $this->deliverQueued();
+
+        $this->client->request('GET', $job);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['export', 'reports', 'done'], [$this->json()['kind'] ?? null, $this->json()['subject'] ?? null, $this->json()['status'] ?? null]);
+
+        $this->booksMayReadExpenses(false);
+        $this->client->request('GET', $job);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'a job of a report the person may no longer read is no longer theirs');
+    }
+
     private function booksMayReadExpenses(bool $may): void
     {
         static::getContainer()->get(Connection::class)->executeStatement(

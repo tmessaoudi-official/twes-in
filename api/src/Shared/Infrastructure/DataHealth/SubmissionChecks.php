@@ -11,6 +11,7 @@ namespace App\Shared\Infrastructure\DataHealth;
 
 use App\DataHealth\Application\DataFinding;
 use App\DataHealth\Application\DeclaresDataChecks;
+use App\DataHealth\Application\HoldsOnTheLiveInstallationOnly;
 use App\Shared\Infrastructure\Doctrine\Rows;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
@@ -22,7 +23,7 @@ use Symfony\Component\Uid\Uuid;
  * one still unanswered after it belongs to a request that stopped (made, its answer lost, or never made), and every
  * claim is forgotten once its hours are over, so one kept an hour beyond them says the hourly purge has stopped.
  */
-final readonly class SubmissionChecks implements DeclaresDataChecks
+final readonly class SubmissionChecks implements DeclaresDataChecks, HoldsOnTheLiveInstallationOnly
 {
     public const string STUCK = 'submissions.stuck';
 
@@ -35,6 +36,12 @@ final readonly class SubmissionChecks implements DeclaresDataChecks
     }
 
     public function dataChecks(): array
+    {
+        return [self::STUCK];
+    }
+
+    /** A request a restored copy froze half done keeps its claim, which today's clock reads as a request stopped. */
+    public function liveOnlyChecks(): array
     {
         return [self::STUCK];
     }

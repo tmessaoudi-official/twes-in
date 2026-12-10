@@ -13,6 +13,7 @@ import {
 import { Feedback } from '../shared/feedback/feedback';
 import type { RecordedFeedback } from '../shared/testing/feedback';
 import { PriceReviewOffer } from './price-review-offer';
+import { SessionLeft } from '../shared/session/session-left';
 import { ProductsApi, ProductsRefused } from './products-api';
 import type { ProductRow } from './products-types';
 import type { SaidEffect } from '../shared/effects/effects';
@@ -182,6 +183,20 @@ describe('PriceReviewOffer', () => {
     api.product.mockRejectedValue(new Error('offline'));
     await offer().said([marginMoved('p1')]);
 
+    expect(said()).toEqual([]);
+  });
+
+  it('says nothing of what was read before the session moved, the rest of its answers dropped', async () => {
+    api.product.mockImplementation(async (_company: string, id: string) => {
+      if (id === 'p2') throw new SessionLeft('/api/companies/c1/products/p2');
+      return { ...unmoved, unitPriceNet: '1375.0000' };
+    });
+    await offer().said([
+      { kind: 'product.price_followed', id: 'p1', params: { previousPrice: '1250.0000' } },
+      { kind: 'product.price_followed', id: 'p2', params: { previousPrice: '1250.0000' } },
+    ]);
+
+    expect(successToasts()).toEqual([]);
     expect(said()).toEqual([]);
   });
 

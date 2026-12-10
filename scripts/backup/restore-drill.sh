@@ -119,14 +119,29 @@ if [[ "$mode" == local ]]; then
   # read-back and the month's restore check by itself, each under the lock and written down in the outcome volume, and
   # the next run finds nothing due. The check's promoted copy must leave no timeline in the folder: the restores below
   # follow the newest one they find there.
-  dc exec -T backup twes-backup due
+  # Its restore check serves the copy it restored, and the drill does what a shop's twes tick does: the application's
+  # data check run on it from the api, as the application's own role over the compose network, its word told back.
+  dc exec -T backup twes-backup due < /dev/null &
+  due_run=$!
+  for _ in $(seq 1800); do
+    dc exec -T backup test -e /var/lib/twes-backup/outcome/restore-check.serving < /dev/null && break
+    kill -0 "$due_run" 2> /dev/null || fail "due ended before its restore check served the copy"
+    sleep 1
+  done
+  copy_said=$(dc exec -T -e "DATABASE_URL_TEMPLATE=postgresql://twes_app:{postgres_app_password}@backup:5499/twes?serverVersion=18&charset=utf8" \
+    api bin/console app:data:check --restored-copy --no-interaction < /dev/null 2>&1) || fail "the data check on the restored copy failed: $copy_said"
+  [[ "$copy_said" == *"Nothing found."* ]] || fail "the data check on the restored copy said: $copy_said"
+  dc exec -T backup twes-backup served clean < /dev/null
+  wait "$due_run" || fail "due failed"
+  dc exec -T backup grep -q ' ok clean' /var/lib/twes-backup/outcome/restore-check-data < /dev/null \
+    || fail "the restore check wrote down no clean data check of its copy"
   for done_step in full copy verify restore-check; do
     dc exec -T backup test -s "/var/lib/twes-backup/outcome/$done_step.ok" || fail "due wrote down no success for $done_step"
   done
   again=$(dc exec -T backup twes-backup due 2>&1)
   [[ -z "$again" ]] || fail "due ran again what it had just done: $again"
   dc exec -T backup test ! -e /var/lib/twes-backup/restore-check || fail "the restore check left its folder behind"
-  step "due on a new shop: full backup, copy, read-back, restore check, each written down"
+  step "due on a new shop: full backup, copy, read-back, restore check with the data check on its copy, each written down"
 else
   dc exec -T backup twes-backup full
   step "full base backup"

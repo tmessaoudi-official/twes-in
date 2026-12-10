@@ -99,13 +99,46 @@ final readonly class RunDataChecks
         return 'data_checks.'.str_replace('.', '_', $check);
     }
 
-    /** @return list<CheckRun> */
-    private function run(): array
+    /**
+     * Runs, on a backup restored beside the installation, the checks that hold there, telling nobody: what is found is
+     * the restore's to report, by whoever runs it.
+     *
+     * @return list<CheckRun>
+     */
+    public function runOnACopy(): array
+    {
+        return $this->run($this->liveOnly());
+    }
+
+    /**
+     * The checks a restored copy leaves out, in the order of their codes.
+     *
+     * @return list<string>
+     */
+    public function liveOnly(): array
+    {
+        $checks = [];
+        foreach ($this->declarations as $declaration) {
+            if ($declaration instanceof HoldsOnTheLiveInstallationOnly) {
+                $checks = [...$checks, ...array_values(array_intersect($declaration->liveOnlyChecks(), $declaration->dataChecks()))];
+            }
+        }
+        sort($checks);
+
+        return $checks;
+    }
+
+    /**
+     * @param list<string> $leftOut
+     *
+     * @return list<CheckRun>
+     */
+    private function run(array $leftOut = []): array
     {
         $demos = array_flip(array_map(static fn (Uuid $id): string => $id->toRfc4122(), $this->demos->all()));
         $runs = [];
         foreach ($this->declarations as $declaration) {
-            foreach ($declaration->dataChecks() as $check) {
+            foreach (array_diff($declaration->dataChecks(), $leftOut) as $check) {
                 $started = hrtime(true);
                 $findings = [];
                 foreach ($declaration->findings($check) as $finding) {

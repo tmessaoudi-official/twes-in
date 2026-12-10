@@ -861,7 +861,29 @@ offsite() {
 # schedule's own line is `due-age <seconds since it last ran> <what it does>`, the age counted on the service's clock,
 # where it was written: Docker Desktop's virtual machine may keep another time than this computer after a sleep.
 backup_outcomes() {
-  compose exec -T backup sh -c 'cd /var/lib/twes-backup/outcome || exit 0; for f in full diff copy verify restore-check offsite; do [ -f "$f" ] && echo "$f $(cat "$f")"; done; if [ -f due ]; then read -r t rest < due; case "$t" in *[!0-9]*|"") ;; *) echo "due-age $(($(date +%s) - t)) $rest" ;; esac; fi; true'
+  compose exec -T backup sh -c 'cd /var/lib/twes-backup/outcome || exit 0; for f in full diff copy verify restore-check restore-check-data offsite; do [ -f "$f" ] && echo "$f $(cat "$f")"; done; if [ -f due ]; then read -r t rest < due; case "$t" in *[!0-9]*|"") ;; *) echo "due-age $(($(date +%s) - t)) $rest" ;; esac; fi; true'
+}
+# The copy the month's restore check serves a while (RESTORE_CHECK_SERVES, compose.backup-local.yaml): the application's
+# data checks that hold on a copy run on it from the api, as the application's own role over the compose network, and
+# the backup service is told what they found, which it writes down as restore-check-data, read and told below with the
+# other outcomes. Only « Nothing found. » and « Found: N. » are read as the check's word: anything else (an older image,
+# the copy out of reach) is a check that did not run, said here and there, never a finding.
+check_served_copy() {
+  local serving said code=0 word
+  serving=$(compose exec -T backup sh -c 'cat /var/lib/twes-backup/outcome/restore-check.serving 2>/dev/null; true') || return 0
+  [[ "$serving" =~ ^[0-9]+\ ([0-9]+)$ ]] || return 0
+  said=$(compose exec -T -e "DATABASE_URL_TEMPLATE=postgresql://twes_app:{postgres_app_password}@backup:${BASH_REMATCH[1]}/twes?serverVersion=18&charset=utf8" \
+    api bin/console app:data:check --restored-copy --no-interaction 2>&1) || code=$?
+  if ((code == 0)) && [[ "$said" == *"Nothing found."* ]]; then
+    word=clean
+  elif ((code == 1)) && [[ "$said" =~ Found:\ ([0-9]+)\. ]]; then
+    word="found ${BASH_REMATCH[1]}"
+  else
+    word=not-run
+    say "the data check on the restored copy did not run (exit $code): $(tail -n 3 <<<"$said" | tr '\n' ' ')"
+  fi
+  compose exec -T backup twes-backup served "$word" || say "the backup service did not take what the data check on its copy said"
+  say "the data check on the restored copy: $word"
 }
 # Since when this computer has been awake: its last start, or its last waking, which a tick finds when the tick before
 # it is long past (the ticks come every quarter hour while it is on).
@@ -1056,6 +1078,10 @@ tick() {
         "check=$failing"
     fi
   fi
+
+  # Before the backups' outcomes are read, and before any update, whose own backup waits for the steps' lock a served
+  # copy has let go.
+  check_served_copy
 
   # The schedule runs every half hour, and says so every five minutes while a step runs (each step is bounded): silent
   # for an hour and a half of the time this computer has been awake, it stopped. The time asleep is never counted.

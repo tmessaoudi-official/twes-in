@@ -11,6 +11,7 @@ namespace App\Files\Infrastructure\DataHealth;
 
 use App\DataHealth\Application\DataFinding;
 use App\DataHealth\Application\DeclaresDataChecks;
+use App\DataHealth\Application\HoldsOnTheLiveInstallationOnly;
 use App\Files\Infrastructure\Doctrine\StoredBytes;
 use App\Files\Infrastructure\Scheduler\RemoveUnnamedBytesEveryHour;
 use App\Files\Infrastructure\Scheduler\UnnamedBytesBounds;
@@ -23,7 +24,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * (RemoveUnnamedBytesEveryHour), so they are reported only once it should have taken them: a task that stopped, not a
  * write on its way. Only the folders of companies that exist are read: what a removed company left is its erasure's to take.
  */
-final readonly class StoredFileChecks implements DeclaresDataChecks
+final readonly class StoredFileChecks implements DeclaresDataChecks, HoldsOnTheLiveInstallationOnly
 {
     public const string STORED = 'files.stored';
 
@@ -35,6 +36,12 @@ final readonly class StoredFileChecks implements DeclaresDataChecks
     }
 
     public function dataChecks(): array
+    {
+        return [self::STORED];
+    }
+
+    /** Its bytes are the live volume's, newer than a restored copy's rows: every file added since reads as unnamed. */
+    public function liveOnlyChecks(): array
     {
         return [self::STORED];
     }

@@ -33,12 +33,18 @@ final class CheckDataCommand extends Command
     protected function configure(): void
     {
         $this->addOption('quietly', null, InputOption::VALUE_NONE, 'Print what is found without telling the operators');
+        $this->addOption('restored-copy', null, InputOption::VALUE_NONE, 'Run on a backup restored beside the installation: only the checks that hold there, telling nobody');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
-        $runs = true === $input->getOption('quietly') ? $this->checks->runQuietly() : $this->checks->handle();
+        if (true === $input->getOption('restored-copy')) {
+            $runs = $this->checks->runOnACopy();
+            $io->writeln(\sprintf('Left out on a restored copy: %s', implode(', ', $this->checks->liveOnly())));
+        } else {
+            $runs = true === $input->getOption('quietly') ? $this->checks->runQuietly() : $this->checks->handle();
+        }
         $io->table(['Check', 'Found', 'Seconds'], array_map(
             static fn (CheckRun $run): array => [$run->check, \count($run->findings), \sprintf('%.2f', $run->seconds)],
             $runs,

@@ -5,6 +5,7 @@ import { CustomersApi, CustomersRefused } from '../customers/customers-api';
 import { ProductsApi } from '../products/products-api';
 import { PriceListsApi, PriceListsRefused } from './price-lists-api';
 import { PriceListsFacade } from './price-lists-facade';
+import { SessionLeft } from '../shared/session/session-left';
 import type { PriceListInput, PriceListRow } from './price-lists-types';
 
 const row: PriceListRow = {
@@ -213,5 +214,16 @@ describe('PriceListsFacade', () => {
 
     expect(products.product).toHaveBeenCalledTimes(2);
     expect([...facade.figures().keys()]).toEqual(['p1']);
+  });
+
+  it('keeps none of the figures read before the session moved, a cost among them', async () => {
+    products.product.mockImplementation(async (_company: string, id: string) => {
+      if (id === 'p2') throw new SessionLeft('/api/companies/c1/products/p2');
+      return { id, unitPriceNet: '10.0000', costPrice: '6.0000' };
+    });
+
+    await facade.loadFigures('c1', ['p1', 'p2']);
+
+    expect(facade.figures().size).toBe(0);
   });
 });

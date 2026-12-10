@@ -3,6 +3,7 @@
 import { inject, Injectable } from '@angular/core';
 import { CustomersApi, CustomersRefused } from '../customers/customers-api';
 import { readPart, unreadOf } from '../shared/errors/read-part';
+import { orNone, sessionLeft } from '../shared/errors/said-already';
 import { unreadPart, type UnreadPart, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 import type { CustomerGroupRow } from '../customers/customers-types';
 import { ProductsApi } from '../products/products-api';
@@ -132,11 +133,18 @@ export class PriceListsFacade {
   async loadFigures(companyId: string, productIds: readonly string[]): Promise<void> {
     const known = this.figuresSignal();
     const missing = [...new Set(productIds)].filter((id) => !known.has(id)).slice(0, FIGURES_CAP);
-    const read = await Promise.all(
-      // failure-kept: a product that cannot be read shows no figures; the list itself is read.
-      missing.map((id) => this.products.product(companyId, id).catch(() => null)),
-    );
-    this.remember(read.filter((row): row is NonNullable<typeof row> => row !== null));
+    try {
+      const read = await Promise.all(
+        // failure-kept: a product that cannot be read shows no figures; the list itself is read.
+        missing.map((id) => orNone(this.products.product(companyId, id))),
+      );
+      this.remember(read.filter((row): row is NonNullable<typeof row> => row !== null));
+    } catch (error) {
+      // The session moved while they were read: the figures answered before it belong to the company left, and a cost
+      // kept here would show to the next person on this browser, whatever they may read.
+      if (sessionLeft(error)) return;
+      throw error;
+    }
   }
 
   private remember(

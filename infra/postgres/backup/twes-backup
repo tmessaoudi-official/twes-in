@@ -8,7 +8,10 @@
 #   twes-backup copy          the nightly pg_dump and the files volume into restic, then what is past 14 days pruned
 #   twes-backup verify        both repositories read back whole
 #   twes-backup restore-check the latest restored into a folder of its own, every table and index checked and every row
-#                             read, then removed: a shop's monthly proof that its backups restore
+#                             read, then removed: a shop's monthly proof that its backups restore. On a shop
+#                             (RESTORE_CHECK_SERVES, compose.backup-local.yaml) the copy is first served to its twes tick,
+#                             which runs the application's data check on it and says what it found
+#   twes-backup served WORD   what that data check found, said by twes tick: clean, found <count> or not-run
 #   twes-backup offsite       a shop's whole local folder copied off site, when compose.backup-offsite.yaml is on
 #   twes-backup prune-offsite what is past 14 days pruned off site, run by the developer with a key the shop never holds
 #   twes-backup before-update an incremental base backup, the dump and the files, and the base backup's label, which
@@ -206,7 +209,8 @@ verify() {
 # into a folder of its own, never the server's, and started with archiving off: promoted, it begins a timeline of its
 # own, which must never reach the repository the next restore reads. Once it has left recovery, pg_amcheck checks every
 # table and index and pg_dump reads every row; the server is then stopped and the folder removed, whatever happened
-# (main's exit trap). The application's data check, which needs the api, is not run on it here.
+# (main's exit trap). The application's data check needs the api: on a shop the copy is served to its twes tick for it
+# (serve_copy) once its own checks pass.
 restore_check() {
   put restore-check-tried.ok "$(date +%s)"
   check_down
@@ -222,8 +226,13 @@ restore_check() {
   install -d -o postgres -g postgres -m 0700 "$CHECK_DIR" "$CHECK_DIR.socket"
   pgbr --pg1-path="$CHECK_DIR" --archive-mode=off --spool-path=/tmp restore
   # Its log is said when it does not start, as the folder holding it goes with the check.
+  # Served, it listens on the compose network, where the api reaches it as backup:5499, as twes_app with the password
+  # the copy holds; otherwise on its own socket alone. The quotes keep the shell pg_ctl starts it through from reading
+  # the star. It is handed no descriptor 9: it would hold the steps' lock that serving lets go.
+  local listen=''
+  [[ -z "${RESTORE_CHECK_SERVES:-}" ]] || listen="'*'"
   gosu postgres pg_ctl -D "$CHECK_DIR" -l "$CHECK_DIR.log" -w -t 3600 \
-    -o "-c archive_mode=off -c listen_addresses= -c port=$CHECK_PORT -c unix_socket_directories=$CHECK_DIR.socket" start \
+    -o "-c archive_mode=off -c listen_addresses=$listen -c port=$CHECK_PORT -c unix_socket_directories=$CHECK_DIR.socket" start 9>&- \
     || { tail -n 20 "$CHECK_DIR.log"; say "the restored database did not start"; return 1; }
   # A server answers while it still replays towards the latest: what it holds is read once it has promoted. The step's
   # own time limit ends a replay that never does.
@@ -231,6 +240,43 @@ restore_check() {
   gosu postgres pg_amcheck -h "$CHECK_DIR.socket" -p "$CHECK_PORT" -U twes --all --heapallindexed --install-missing
   gosu postgres pg_dump -h "$CHECK_DIR.socket" -p "$CHECK_PORT" -U twes -d twes --format=custom --no-sync --file=/dev/null
   say "the latest backup restored, every table and index checked, every row read"
+  [[ -z "${RESTORE_CHECK_SERVES:-}" ]] || serve_copy
+}
+
+# The copy served to a shop's twes tick, which runs the application's data check on it (the checks that hold on a copy,
+# app:data:check --restored-copy) at its next quarter hour and says what it found (served). The steps' lock is let go
+# meanwhile, as tick takes an update only once it has served, and an update's own backup waits for that lock; it is
+# taken again before the server is stopped. What the check found is written down as restore-check-data, which tick
+# reads with the other outcomes and tells when it failed; a check tick could not run, or no tick within the wait, is
+# said there and never a failure: the restore itself is proven.
+serve_copy() {
+  local wait=${RESTORE_CHECK_SERVE_FOR:-2400} word=''
+  [[ "$wait" =~ ^[0-9]+$ ]] || { say "RESTORE_CHECK_SERVE_FOR=$wait: a number of seconds"; return 1; }
+  put restore-check.serving "$(date +%s) $CHECK_PORT"
+  say "the copy served on port $CHECK_PORT for twes tick's data check, at most $wait s"
+  exec 9>&-
+  local until=$((SECONDS + wait))
+  while ((SECONDS < until)); do
+    [[ ! -f "$OUTCOME_DIRECTORY/restore-check.served" ]] || { read -r word < "$OUTCOME_DIRECTORY/restore-check.served" || true; break; }
+    sleep 1
+  done
+  rm -f "$OUTCOME_DIRECTORY/restore-check.serving"
+  hold
+  case "$word" in
+    clean) put restore-check-data "$(date -u +%Y-%m-%dT%H:%M:%SZ) ok clean" ;;
+    found\ *) put restore-check-data "$(date -u +%Y-%m-%dT%H:%M:%SZ) failed the application's data check found ${word#found } on the restored copy" ;;
+    not-run) put restore-check-data "$(date -u +%Y-%m-%dT%H:%M:%SZ) not run by twes tick" ;;
+    *) word="not run: no twes tick checked the copy's data within $wait s"
+       put restore-check-data "$(date -u +%Y-%m-%dT%H:%M:%SZ) $word" ;;
+  esac
+  say "the application's data check on the copy: $word"
+}
+
+# What the data check found on the served copy, said by twes tick. No lock: the check that waits for it let it go.
+served() {
+  [[ "$*" =~ ^(clean|found\ [0-9]+|not-run)$ ]] || { say "served takes clean, found <count> or not-run, not: $*"; return 1; }
+  [[ -f "$OUTCOME_DIRECTORY/restore-check.serving" ]] || { say "no copy is served: nothing to say of it"; return 1; }
+  put restore-check.served "$*"
 }
 
 # The check's server stopped and its folder removed: after a check, and before one, as a check stopped at its time
@@ -240,6 +286,7 @@ check_down() {
     gosu postgres pg_ctl -D "$CHECK_DIR" -m fast -w stop || say "the restore check's server was not running: its folder removed"
   fi
   rm -rf "$CHECK_DIR" "$CHECK_DIR.log" "$CHECK_DIR.socket"
+  rm -f "$OUTCOME_DIRECTORY/restore-check.serving" "$OUTCOME_DIRECTORY/restore-check.served"
 }
 
 # The step's heartbeat, whichever way it ended: sent from the exit trap, so the step runs under `set -e` unchanged and
@@ -454,6 +501,7 @@ main() {
     before-update) hold; before_update ;;
     prune-offsite) hold; prune_offsite ;;
     due) due ;;
+    served) shift; served "$@" ;;
     # The steps due now, how long since each fell due and its time limit, for a shop's twes tick. It reads only: no lock,
     # as the tick waits for it and a step may hold the lock for hours.
     late)
@@ -472,7 +520,7 @@ main() {
         variable=$(basename "$path" | tr 'a-z' 'A-Z')
         if [[ -n "${!variable:-}" ]]; then echo "secrets read: $variable"; else echo "secret not read: $variable"; fi
       done ;;
-    *) echo "usage: twes-backup run|init|full|diff|copy|verify|restore-check|offsite|prune-offsite|before-update|due|late|secrets" >&2; exit 64 ;;
+    *) echo "usage: twes-backup run|init|full|diff|copy|verify|restore-check|served|offsite|prune-offsite|before-update|due|late|secrets" >&2; exit 64 ;;
   esac
 }
 

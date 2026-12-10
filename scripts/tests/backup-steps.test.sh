@@ -70,8 +70,12 @@ chmod +x "$TMPDIR/bin/"*
 cat > "$TMPDIR/bin/pg_ctl" <<'EOF'
 #!/usr/bin/env bash
 echo "pg_ctl $*" >> "$TMPDIR/calls"
-[[ " $* " != *" start "* ]] || { mkdir -p "$2"; echo 4242 > "$2/postmaster.pid"; }
-[[ " $* " != *" stop "* ]] || rm -f "$2/postmaster.pid"
+# The server it starts outlives it, holding whatever it was handed, as a real one does: the steps' lock among them.
+if [[ " $* " == *" start "* ]]; then
+  mkdir -p "$2"; echo 4242 > "$2/postmaster.pid"
+  sleep 30 > /dev/null 2>&1 < /dev/null & echo $! > "$2/server.pid"
+fi
+[[ " $* " != *" stop "* ]] || { [[ ! -f "$2/server.pid" ]] || kill "$(cat "$2/server.pid")"; rm -f "$2/postmaster.pid"; }
 EOF
 cat > "$TMPDIR/bin/psql" <<'EOF'
 #!/usr/bin/env bash
@@ -299,6 +303,43 @@ check "a check that finds damage fails, saying so" $? 2 "$(cat "$O/restore-check
 check "  its server stopped all the same" 0 0 "$(calls)" "pg_ctl -D $C -m fast -w stop"
 [[ ! -e "$C" ]]; check "  and its folder removed" $? 0 "" ""
 [[ ! -e "$O/restore-check.ok" && -s "$O/restore-check-tried.ok" ]]; check "  tried, never claimed" $? 0 "$(ls "$O")" ""
+# A shop's copy served to its twes tick, which runs the application's data check on it (RESTORE_CHECK_SERVES,
+# compose.backup-local.yaml): reachable on the compose network once its own checks pass, the steps' lock let go meanwhile
+# (tick's update waits for that lock), until tick says what the check found or the wait ends. What it found is an
+# outcome of its own, restore-check-data, which tick reads with the others and tells when it failed.
+served() { env PATH="$TMPDIR/bin:$PATH" OUTCOME_DIRECTORY="$O" bash "$SCRIPT" served "$@" 2>&1; }
+serve() { # the wait, then what tick says
+  rm -rf "$O"; STEP=restore-check run RESTORE_CHECK_SERVES=1 RESTORE_CHECK_SERVE_FOR="$1" > "$TMPDIR/served.out" & serving=$!
+  for _ in $(seq 100); do [[ -f "$O/restore-check.serving" ]] && break; sleep 0.1; done
+}
+serve 20
+check "a shop's copy is served once its checks pass, saying where" 0 0 "$(cat "$O/restore-check.serving" 2>&1)" " 5499"
+check "  on the compose network" 0 0 "$(calls)" "-c listen_addresses='*' -c port=5499"
+flock -n "$TMPDIR/lock" true; check "  the steps' lock let go while it waits, its server holding none of it" $? 0 "" ""
+out=$(served clean); check "tick's word taken" $? 0 "$out" ""
+wait "$serving"; check "  the check ends once tick has said, saying what" $? 0 "$(cat "$TMPDIR/served.out")" "the application's data check on the copy: clean"
+check "  written down as an outcome of its own" 0 0 "$(cat "$O/restore-check-data" 2>&1)" " ok clean"
+[[ ! -e "$O/restore-check.serving" && ! -e "$O/restore-check.served" ]]; check "  its marks gone with it" $? 0 "$(ls "$O")" ""
+check "  its server stopped and removed as ever" 0 0 "$(calls)" "pg_ctl -D $C -m fast -w stop"
+check "  the restore check itself done" 0 0 "$(cat "$O/restore-check" 2>&1)" " ok"
+serve 20; out=$(served found 3); wait "$serving"
+check "what the data check found on the copy: a failed outcome, which tick tells" 0 0 "$(cat "$O/restore-check-data" 2>&1)" " failed the application's data check found 3 on the restored copy"
+check "  the restore check itself still done" 0 0 "$(cat "$O/restore-check" 2>&1)" " ok"
+serve 20; out=$(served not-run); wait "$serving"
+check "a data check tick could not run: said, never a failure" 0 0 "$(cat "$O/restore-check-data" 2>&1)" " not run by twes tick"
+rm -rf "$O"; out=$(STEP=restore-check run RESTORE_CHECK_SERVES=1 RESTORE_CHECK_SERVE_FOR=20 AMCHECK_STATUS=2)
+[[ ! -e "$O/restore-check-data" ]]; check "a copy its own checks find damaged is never served" $? 0 "$(cat "$O/restore-check" 2>&1)" "failed"
+rm -rf "$O"; out=$(STEP=restore-check run RESTORE_CHECK_SERVES=1 RESTORE_CHECK_SERVE_FOR=1)
+check "no tick within the wait: the restore check still done, the data check said not run" $? 0 "$out" "no twes tick checked the copy's data within 1 s"
+check "  written down so" 0 0 "$(cat "$O/restore-check-data" 2>&1)" " not run: no twes tick checked the copy's data within 1 s"
+[[ ! -e "$O/restore-check.serving" ]]; check "  its mark gone" $? 0 "$(ls "$O")" ""
+check "  the restore check written down as done" 0 0 "$(cat "$O/restore-check" 2>&1)" " ok"
+rm -rf "$O"; out=$(served found 3)
+check "a word while no copy is served is refused" $? 1 "$out" "no copy is served"
+serve 20; out=$(served 'found three'); code=$?; served clean > /dev/null; wait "$serving"
+check "a word tick does not say is refused" $code 1 "$out" "clean, found <count> or not-run"
+rm -rf "$O"; out=$(STEP=restore-check run); [[ ! -e "$O/restore-check-data" ]]
+check "a server's restore check serves nothing and says no data check" $? 0 "$(ls "$O")" ""
 out=$(STEP=restore-check run DB_SIZE=1000000 AVAIL=1000)
 check "too little room for the check: refused, saying how much it needs" $? 1 "$out" "needs 1250000 bytes"
 [[ "$(calls)" != *" restore"* ]]; check "  before restoring anything" $? 0 "$(calls)" ""

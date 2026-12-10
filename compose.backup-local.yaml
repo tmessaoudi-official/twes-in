@@ -21,6 +21,9 @@ services:
     environment:
       <<: *copy-environment
       BACKUP_SCHEDULE: due
+      # The month's restore check serves its copy on this network a while, for twes tick to run the application's data
+      # check on it (infra/postgres/backup/twes-backup, serve_copy).
+      RESTORE_CHECK_SERVES: "1"
       # The folder's identity (twes-in-backups.id in it, written by twes): a folder without it is refused.
       BACKUP_FOLDER_ID: "${BACKUP_FOLDER_ID:-}"
     volumes:

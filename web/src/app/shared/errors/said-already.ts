@@ -47,6 +47,18 @@ export function saidAlready(error: unknown): boolean {
   );
 }
 
+/**
+ * One read of several whose failure only leaves its item out (null), except an answer dropped because the session
+ * moved, which goes on: the items already answered belong to the session left, so whatever gathers them reads
+ * `sessionLeft` and writes or says none of them, rather than writing the old company's rows into the next one's.
+ */
+export function orNone<T>(answer: Promise<T>): Promise<T | null> {
+  return answer.catch((error: unknown) => {
+    if (sessionLeft(error)) throw error;
+    return null;
+  });
+}
+
 /** Whether this failure is an answer dropped because the session moved while it was on its way (`SessionLeft`). */
 export function sessionLeft(error: unknown): boolean {
   return answersUnder(error).some((seen) => seen instanceof SessionLeft);
