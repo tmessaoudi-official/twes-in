@@ -191,7 +191,9 @@ final class DataCheckTest extends ApiTestCase
     public function testAnAddressOrAPhoneTodaysRulesRefuseIsFoundByItsRecordAndFieldNeverItsValue(): void
     {
         $db = $this->connection();
-        $db->executeStatement("UPDATE customer SET email = 'compta@carthage', phone = '+216 11 111 111' WHERE id = ?", [$this->customerId]);
+        // The number is chosen to hold the phone's digits: a finding names its record's number, so the needles below are
+        // ones no six-character number can hold, and the check cannot pass or fail by the number a run happened to draw.
+        $db->executeStatement("UPDATE customer SET number = 'CLI-111111', email = 'compta@carthage', phone = '+216 11 111 111' WHERE id = ?", [$this->customerId]);
         $db->executeStatement("INSERT INTO contact (id, company_id, customer_id, email, phone, is_primary, created_at, updated_at) VALUES (gen_random_uuid(), ?, ?, NULL, '12', false, ?, ?)", [$this->company->getId()->toRfc4122(), $this->customerId, self::apiNow(), self::apiNow()]);
         $db->executeStatement("INSERT INTO vendor (id, company_id, number, name, email, phone, is_active, created_at, updated_at) VALUES (gen_random_uuid(), ?, 'FRN-1', 'Atlas', 'achats@', NULL, true, ?, ?)", [$this->company->getId()->toRfc4122(), self::apiNow(), self::apiNow()]);
         $db->executeStatement("UPDATE company SET email = 'contact@acme', phone = '+216 71 900 868' WHERE id = ?", [$this->company->getId()->toRfc4122()]);
@@ -203,7 +205,7 @@ final class DataCheckTest extends ApiTestCase
             self::assertSame($this->company->getId()->toRfc4122(), $finding->companyId?->toRfc4122());
             // « <record> [<number>]: <field> », read as its record and field.
             $by[$finding->check][] = rtrim(explode(' ', $finding->detail)[0], ':').' '.substr($finding->detail, (int) strrpos($finding->detail, ': ') + 2);
-            foreach (['carthage', '111', 'achats', 'acme', 'joindre'] as $value) {
+            foreach (['carthage', '11 111', '1111111', 'achats', 'acme', 'joindre'] as $value) {
                 self::assertStringNotContainsString($value, $finding->detail, 'a finding never says the value');
             }
         }

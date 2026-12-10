@@ -66,3 +66,6 @@ suite, its cache or its harness goes to `api.md`, which loads beside the command
   its tables and its `doctrine_migration_versions` row there, then run `make check`, which migrates and grants the
   application role; a bare `vendor/bin/phpunit` does neither, and every request then answers 500 on « permission
   denied ». `SchemaInSyncTest` names the index and key names Doctrine expects (2026-12-09, S1.10a).
+- A « never says the value » assertion reads text that also names its record, whose number is drawn at random: the
+  needle `111` was found in `CLI-8c7111` and the API job went red on CI once in many runs. Give the record a number holding
+  the value, and use needles no number can hold (a space, or longer than the number) (2026-12-10, `DataCheckTest`).
