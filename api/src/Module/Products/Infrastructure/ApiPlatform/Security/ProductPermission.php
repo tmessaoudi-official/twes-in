@@ -18,5 +18,6 @@ final class ProductPermission
 {
     public const string READ = 'product.read';
     public const string WRITE = 'product.write';
+    public const string REMOVE = 'product.remove';
     public const string COST_READ = 'product.cost.read';
 }

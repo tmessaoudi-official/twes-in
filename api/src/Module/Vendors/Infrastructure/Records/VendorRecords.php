@@ -27,7 +27,7 @@ final readonly class VendorRecords implements DeclaresRecordReferences
 {
     public function subjects(): array
     {
-        return [new RecordSubject('vendor', VendorPermission::WRITE, VendorsModule::KEY, ['number', 'name'], MergedAway::Aliased, ['identifiers'])];
+        return [new RecordSubject('vendor', VendorPermission::WRITE, VendorsModule::KEY, ['number', 'name'], MergedAway::Aliased, ['identifiers'], removePermission: VendorPermission::REMOVE)];
     }
 
     public function references(): array

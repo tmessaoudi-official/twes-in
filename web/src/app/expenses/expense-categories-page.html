@@ -21,9 +21,11 @@
       <p data-testid="expense-categories-no-company">{{ 'expenses.no_company' | translate }}</p>
     }
     @if (error(); as code) {
-      <p role="alert" data-testid="expense-categories-error" class="text-error">
-        {{ code | refusal: 'expenses.errors' }}
-      </p>
+      @if (refusalLine.for(code); as said) {
+        <p role="alert" data-testid="expense-categories-error" class="text-error">
+          {{ said.key | translate: said.params }}
+        </p>
+      }
     }
 
     @if (form(); as form) {

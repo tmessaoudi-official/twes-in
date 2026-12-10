@@ -42,6 +42,8 @@ export const DELETABLE_SUBJECTS = [
   'recurring_invoice',
   'recurring_expense',
   'price_list',
+  'customer_group',
+  'stock_location',
 ] as const;
 
 /** The refusals of an undo sent again, each the outcome it already had. */

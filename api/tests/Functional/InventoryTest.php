@@ -111,7 +111,7 @@ final class InventoryTest extends ApiTestCase
 
     public function testEachEstablishmentHasADefaultLocationAndAWriterArrangesItsTree(): void
     {
-        $this->signedIn(['stock.read', 'stock.write']);
+        $this->signedIn(['stock.read', 'stock.write', 'stock.remove']);
 
         $this->getJson($this->path('stock-locations'));
         self::assertResponseIsSuccessful();
@@ -145,15 +145,14 @@ final class InventoryTest extends ApiTestCase
         $this->postJson($this->path('stock-locations'), $this->location(['kind' => 'cellar', 'code' => 'C1', 'name' => 'Cave']));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
 
-        $this->sendJson('DELETE', $this->path('stock-locations', $zoneId));
+        $this->postJson($this->path('record-removals'), ['subject' => 'stock_location', 'ids' => [$zoneId]]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a location holding another is kept');
-        self::assertSame([['propertyPath' => '', 'reason' => 'location_holds', 'params' => ['locations' => 1]]], $this->refusals(), 'said as what it holds, not guessed among three');
-        $this->sendJson('DELETE', $this->path('stock-locations', $defaultId));
-        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'the default location is kept');
-        self::assertSame([['propertyPath' => '', 'reason' => 'location_default', 'params' => []]], $this->refusals());
-        $this->sendJson('DELETE', $this->path('stock-locations', $rackId));
-        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
-        $this->sendJson('DELETE', $this->path('stock-locations', $rackId));
+        self::assertSame([['table' => 'stock_location', 'column' => 'parent_id', 'count' => 1]], $this->usesOf($this->json()), 'said as what it holds');
+        $this->postJson($this->path('record-removals'), ['subject' => 'stock_location', 'ids' => [$defaultId]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'the default location is no record a person deletes');
+        $this->postJson($this->path('record-removals'), ['subject' => 'stock_location', 'ids' => [$rackId]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->path('record-removals'), ['subject' => 'stock_location', 'ids' => [$rackId]]);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
 
         $actions = $this->em()->getConnection()->fetchFirstColumn("SELECT action FROM audit_log WHERE entity_type = 'stock_location'");
@@ -164,9 +163,9 @@ final class InventoryTest extends ApiTestCase
         $quayId = $this->stringAt($this->json(), 'id');
         $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->laptopId, 'locationId' => $quayId, 'quantity' => '1']);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        $this->sendJson('DELETE', $this->path('stock-locations', $quayId));
+        $this->postJson($this->path('record-removals'), ['subject' => 'stock_location', 'ids' => [$quayId]]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a location goods moved through is kept');
-        self::assertSame([['propertyPath' => '', 'reason' => 'location_moved', 'params' => ['movements' => 1]]], $this->refusals());
+        self::assertSame([['table' => 'stock_movement', 'column' => 'location_id', 'count' => 1]], $this->usesOf($this->json()));
     }
 
     public function testADeliveryIsSharedOutOverSeveralPlacesInOneRequestAndRefusedWholeWhenAnyPartIs(): void
@@ -1620,7 +1619,7 @@ final class InventoryTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
         $this->postJson($this->path('stock-locations'), $this->location(['kind' => 'zone', 'code' => 'Z1', 'name' => 'Zone']));
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
-        $this->sendJson('DELETE', $this->path('stock-locations', $siteId));
+        $this->postJson($this->path('record-removals'), ['subject' => 'stock_location', 'ids' => [$siteId]]);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
 
         $globex = $this->createCompany('Globex');
@@ -2084,6 +2083,23 @@ final class InventoryTest extends ApiTestCase
     private function location(array $changes): array
     {
         return [...['establishmentId' => $this->establishmentId, 'parentId' => null, 'kind' => 'zone', 'code' => 'Z1', 'name' => 'Zone'], ...$changes];
+    }
+
+    /**
+     * What still names the first record a removal refused.
+     *
+     * @param array<string, mixed> $refusal
+     *
+     * @return array<mixed>
+     */
+    private function usesOf(array $refusal): array
+    {
+        $records = $this->arrayAt($refusal, 'records');
+        self::assertIsArray($records[0] ?? null);
+        /** @var array<string, mixed> $record */
+        $record = $records[0];
+
+        return $this->arrayAt($record, 'uses');
     }
 
     private function path(string $resource, ?string $id = null): string

@@ -106,7 +106,7 @@ final readonly class RecordRemovalController
         return $this->answer(fn (): Response => new JsonResponse($this->described($this->merge->handle($company, $subject, $body['keptId'] ?? null, $body['ids'] ?? null, new MergeActor($this->guard->account()->getId(), fn (string $permission): bool => $this->guard->may($company, $permission)))), Response::HTTP_CREATED));
     }
 
-    /** What merging the records would move and leave, asked of the subject's writer as merging is. */
+    /** What merging the records would move and leave, asked of the subject's remover as merging is. */
     #[Route('/api/companies/{companyId}/record-merges/preview', name: 'api_record_removal_merge_preview', methods: ['GET'])]
     public function previewMerge(Request $request, string $companyId): Response
     {

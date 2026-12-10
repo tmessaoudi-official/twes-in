@@ -774,7 +774,7 @@ final class ExpensesTest extends ApiTestCase
 
     public function testADraftGoesToRecentlyDeletedWithItsLinesTaxesAndReceiptsAndComesBackAsItWas(): void
     {
-        $this->signedIn(['company.read', 'expense.read', 'expense.write']);
+        $this->signedIn(['company.read', 'expense.read', 'expense.write', 'expense.remove']);
         $this->postJson($this->path(), $this->expense(['categoryId' => $this->category('Carburant')]));
         $id = $this->stringAt($this->json(), 'id');
         $this->uploadFile($this->path($id).'/attachments', 'recu.pdf', AttachmentsTest::PDF);

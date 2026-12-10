@@ -140,11 +140,13 @@
     "delivery_note": {
       "read": "Voir les bons de livraison",
       "write": "Créer et modifier les bons de livraison",
+      "remove": "Supprimer les brouillons de bons de livraison",
       "validate": "Valider un bon de livraison"
     },
     "expense": {
       "read": "Voir les dépenses",
-      "write": "Créer et modifier les dépenses"
+      "write": "Créer et modifier les dépenses",
+      "remove": "Supprimer les brouillons de dépenses, les catégories et les dépenses récurrentes"
     },
     "fiscal": {
       "read": "Voir les paramètres fiscaux",
@@ -156,15 +158,18 @@
         "read": "Voir les chiffres de l’accueil : facturé, encaissé, à encaisser, TVA collectée"
       },
       "write": "Créer et modifier les brouillons",
+      "remove": "Supprimer les brouillons de facture et les factures récurrentes",
       "issue": "Émettre une facture",
       "credit": "Créer et émettre un avoir"
     },
     "payment": {
-      "write": "Enregistrer et supprimer les règlements"
+      "write": "Enregistrer et supprimer les règlements",
+      "remove": "Supprimer les chèques et traites en portefeuille"
     },
     "product": {
       "read": "Voir les produits",
       "write": "Créer et modifier les produits",
+      "remove": "Supprimer et fusionner les produits, leurs catégories et les tarifs",
       "cost": {
         "read": "Voir le coût des produits et les codes des fournisseurs"
       }
@@ -172,6 +177,7 @@
     "stock": {
       "read": "Voir le stock",
       "write": "Enregistrer les mouvements de stock",
+      "remove": "Supprimer les emplacements de stock",
       "sell_short": "Confirmer une vente au-delà du stock"
     },
     "user": {
@@ -180,7 +186,8 @@
     },
     "vendor": {
       "read": "Voir les fournisseurs",
-      "write": "Créer et modifier les fournisseurs"
+      "write": "Créer et modifier les fournisseurs",
+      "remove": "Supprimer et fusionner les fournisseurs"
     },
     "groups": {
       "company": "Société",
@@ -189,7 +196,8 @@
     },
     "quote": {
       "read": "Voir les devis",
-      "write": "Créer, modifier et répondre aux devis"
+      "write": "Créer, modifier et répondre aux devis",
+      "remove": "Supprimer les brouillons de devis"
     },
     "audit": {
       "read": "Voir le journal d’activité",
@@ -203,6 +211,7 @@
     "purchase": {
       "read": "Voir les commandes fournisseurs",
       "write": "Préparer, envoyer et clore les commandes fournisseurs",
+      "remove": "Supprimer les brouillons de commandes fournisseurs",
       "receive": "Réceptionner la marchandise commandée"
     }
   },
@@ -1030,7 +1039,6 @@
       "not_found": "Client introuvable.",
       "number_taken": "Un autre client porte déjà ce numéro.",
       "name_taken": "Un autre groupe porte déjà ce nom.",
-      "in_use": "Des clients sont encore dans ce groupe.",
       "invalid": "La modification a été refusée. Vérifiez les numéros d’immatriculation, le régime et les taxes."
     },
     "groups": {
@@ -1050,14 +1058,9 @@
         "network": "Le serveur est injoignable.",
         "not_found": "Groupe introuvable.",
         "name_taken": "Un autre groupe porte déjà ce nom.",
-        "in_use": "Des clients sont encore dans ce groupe. Déplacez-les d’abord dans un autre groupe.",
         "invalid": "Le groupe a été refusé. Vérifiez son nom.",
         "number_taken": "Le groupe a été refusé."
-      },
-      "delete_title": "Supprimer ce groupe ?",
-      "delete_message": "{{name}} sera supprimé. Les clients du groupe sont conservés.",
-      "delete_confirm": "Supprimer",
-      "keep": "Garder"
+      }
     },
     "contacts": {
       "title": "Contacts",
@@ -2121,9 +2124,6 @@
       "not_found": "Introuvable.",
       "code_taken": "Un autre emplacement de cet établissement porte déjà ce code.",
       "in_use": "Cet emplacement ne peut pas être supprimé : c’est l’emplacement par défaut, ou il contient encore des emplacements ou des mouvements.",
-      "location_default": "C’est l’emplacement par défaut de son établissement : il est gardé.",
-      "location_moved": "Des marchandises sont passées par cet emplacement : il est gardé, pour que l’historique du stock reste lisible.",
-      "location_holds": "Cet emplacement en contient d’autres : déplacez-les ou supprimez-les d’abord.",
       "invalid": "La saisie a été refusée. Vérifiez le produit, l’emplacement et la quantité.",
       "level_taken": "Un autre étage de cet établissement occupe déjà ce niveau.",
       "cost_known": "Le coût de cette réception est déjà connu.",
@@ -2304,10 +2304,6 @@
         "movementCount": "Mouvements"
       }
     },
-    "delete_title": "Supprimer cet emplacement ?",
-    "delete_message": "{{name}} sera supprimé. Un emplacement ayant reçu un mouvement est conservé.",
-    "delete_confirm": "Supprimer",
-    "keep": "Garder",
     "scan": {
       "filled": "{{name}} : article, lot et quantité remplis.",
       "location_set": "{{name}} : emplacement rempli.",

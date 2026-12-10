@@ -141,6 +141,7 @@ describe('InvoiceActions', () => {
     granted.clear();
     for (const permission of [
       'invoice.write',
+      'invoice.remove',
       'invoice.issue',
       'invoice.credit',
       'payment.write',

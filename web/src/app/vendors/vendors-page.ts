@@ -10,6 +10,9 @@ import {
   signal,
 } from '@angular/core';
 import { LiveChanges } from '../shared/realtime/live-changes';
+import { keyName } from '../shared/actions/shortcuts-sheet';
+import { SettingsFacade } from '../shared/settings/settings-facade';
+import { PRESENTATION } from '../shared/settings/settings-registry';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
@@ -49,12 +52,16 @@ export class VendorsPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly facade = inject(VendorsFacade);
   private readonly auth = inject(AuthFacade);
+  /** The person's key for a new vendor, named on the button: N opens it from this list. */
+  protected readonly newKey = computed(() => this.keys().new);
+  protected readonly keyName = keyName;
+  private readonly keys = inject(SettingsFacade).value(PRESENTATION.shortcuts);
 
   private readonly deletes = inject(RecordDeletes);
 
-  // Vendors are selected to be merged, which only a person who may change them can do.
+  // Vendors are selected to be merged, which only a person who may remove them can do.
   protected readonly list = computed<ListDescriptor<VendorRow>>(() =>
-    this.mayWrite()
+    this.mayRemove()
       ? { ...VENDORS_LIST, selection: { countKey: 'vendors.selected' } }
       : VENDORS_LIST,
   );
@@ -79,6 +86,7 @@ export class VendorsPage implements OnInit {
     },
   }));
   protected readonly mayWrite = computed(() => this.auth.hasPermission('vendor.write'));
+  protected readonly mayRemove = computed(() => this.auth.hasPermission('vendor.remove'));
   protected readonly rowTestId = (row: VendorRow): string => `vendor-${row.number}`;
 
   /** The page the list shows last asked for; a change elsewhere reads it again. */

@@ -18,4 +18,5 @@ final class QuotePermission
 {
     public const string READ = 'quote.read';
     public const string WRITE = 'quote.write';
+    public const string REMOVE = 'quote.remove';
 }

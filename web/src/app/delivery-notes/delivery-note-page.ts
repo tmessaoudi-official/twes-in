@@ -208,6 +208,7 @@ export class DeliveryNotePage {
   );
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
   protected readonly mayWrite = computed(() => this.auth.hasPermission('delivery_note.write'));
+  protected readonly mayRemove = computed(() => this.auth.hasPermission('delivery_note.remove'));
   /** The credit notice shows the customer's account, which takes the right to read the customer and its invoices. */
   protected readonly mayReadAccount = computed(
     () => this.auth.hasPermission('customer.read') && this.auth.hasPermission('invoice.read'),
@@ -689,7 +690,7 @@ export class DeliveryNotePage {
         undoable: true,
         disabled: busy,
         run: () => void this.remove(),
-        shown: this.current()?.status === 'draft' && this.mayWrite(),
+        shown: this.current()?.status === 'draft' && this.mayWrite() && this.mayRemove(),
       },
     ];
   });

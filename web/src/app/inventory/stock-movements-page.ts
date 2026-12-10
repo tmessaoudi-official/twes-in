@@ -347,7 +347,7 @@ export class StockMovementsPage {
     const companyId = this.company()?.id;
     if (!companyId) return;
     this.live.reloadOn(
-      ['stock', 'delivery_note', 'invoice'],
+      ['stock', 'delivery_note', 'invoice', 'product'],
       () => this.facade.reloadMovements(companyId),
       this.destroyRef,
     );

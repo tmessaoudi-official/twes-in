@@ -80,10 +80,4 @@ final readonly class DoctrineStockLocationRepository implements StockLocationRep
         $this->entityManager->persist($location);
         $this->entityManager->flush();
     }
-
-    public function remove(StockLocation $location): void
-    {
-        $this->entityManager->remove($location);
-        $this->entityManager->flush();
-    }
 }

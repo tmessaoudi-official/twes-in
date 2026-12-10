@@ -113,6 +113,7 @@ export interface MakeRecurringData {
     </mat-dialog-actions>
   `,
 })
+// refusals-placed: the dialog closes before its request is sent, so a refusal comes back as a toast naming the field
 export class MakeRecurringDialog {
   protected readonly ref =
     inject<MatDialogRef<MakeRecurringDialog, FormValues | null>>(MatDialogRef);

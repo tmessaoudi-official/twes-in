@@ -27,7 +27,7 @@ final readonly class PurchasesModule implements DeclaresModule
             self::KEY,
             'modules.purchases',
             [InventoryModule::KEY, ProductsModule::KEY, VendorsModule::KEY],
-            [PurchaseOrderPermission::READ, PurchaseOrderPermission::WRITE, PurchaseOrderPermission::RECEIVE],
+            [PurchaseOrderPermission::READ, PurchaseOrderPermission::WRITE, PurchaseOrderPermission::REMOVE, PurchaseOrderPermission::RECEIVE],
         );
     }
 }

@@ -14,7 +14,7 @@ import {
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { editorActions } from '../shared/form/editor-actions';
@@ -44,7 +44,8 @@ import { Feedback } from '../shared/feedback/feedback';
 import { listRecord } from '../shared/form/list-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import { RecordDeletes } from '../shared/records/record-deletes';
-import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { RefusalLine } from '../shared/documents/refusal-line';
+import { RefusalFigures } from '../shared/form/refusal-figures';
 
 /**
  * The tree expenses are filed in: a category sits under another or at the top. One still in use is deactivated; one
@@ -53,7 +54,6 @@ import { RefusalPipe } from '../shared/errors/refusal-pipe';
 @Component({
   selector: 'app-expense-categories-page',
   imports: [
-    RefusalPipe,
     PageTabs,
     RecordChanged,
     MatButtonModule,
@@ -106,13 +106,20 @@ export class ExpenseCategoriesPage implements OnInit {
         undoable: true,
         run: (row) => void this.remove(row),
         disabled: () => this.busy(),
-        shown: () => this.mayWrite(),
+        shown: () => this.mayRemove(),
       },
     ],
   }));
   protected readonly rows = computed(() => categoryListRows(this.facade.categories()));
   protected readonly busy = this.facade.busy;
   protected readonly error = this.facade.error;
+  /** The line above the form: what no field took, or the error's own words. */
+  protected readonly refusalLine = new RefusalLine(
+    this.facade.refusals,
+    'expenses.errors.',
+    inject(TranslateService),
+    inject(RefusalFigures),
+  );
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
 
   /** « Réessayer » on the list that could not be read: read as on opening, the activity bar showing it. */
@@ -133,6 +140,7 @@ export class ExpenseCategoriesPage implements OnInit {
     },
   }));
   protected readonly mayWrite = computed(() => this.auth.hasPermission('expense.write'));
+  protected readonly mayRemove = computed(() => this.auth.hasPermission('expense.remove'));
   protected readonly rowTestId = (row: ExpenseCategoryListRow): string =>
     `expense-category-${row.name}`;
 
@@ -226,6 +234,10 @@ export class ExpenseCategoriesPage implements OnInit {
         this.editing.set(null);
         this.feedback.success('expenses.categories.saved');
       }
+    } else {
+      // Each field the API refused said on that field; the line above the form says what none of them took.
+      const refused = this.facade.refusals();
+      this.refusalLine.placed(refused, this.editor()?.showRefused(refused) ?? refused);
     }
   }
 

@@ -22,7 +22,7 @@ final class ProductSettingsTest extends ApiTestCase
 {
     private const string UNIT = 'article.default_unit';
     private const string ABSENT = '0192c3a4-0000-7000-8000-000000000000';
-    private const array WRITER = ['company.read', 'product.read', 'product.write'];
+    private const array WRITER = ['company.read', 'product.read', 'product.write', 'product.remove'];
 
     private Company $company;
 

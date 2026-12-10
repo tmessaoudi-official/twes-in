@@ -44,7 +44,7 @@ final class DraftRemovalTest extends ApiTestCase
     /** Each document's address under its company. */
     private const array PATHS = ['invoice' => 'invoices', 'quote' => 'quotes', 'delivery_note' => 'delivery-notes', 'purchase_order' => 'purchase-orders'];
 
-    private const array EVERY_DOCUMENT = ['invoice.read', 'invoice.write', 'quote.read', 'quote.write', 'delivery_note.read', 'delivery_note.write', 'purchase.read', 'purchase.write'];
+    private const array EVERY_DOCUMENT = ['invoice.read', 'invoice.write', 'invoice.remove', 'quote.read', 'quote.write', 'quote.remove', 'delivery_note.read', 'delivery_note.write', 'delivery_note.remove', 'purchase.read', 'purchase.write', 'purchase.remove'];
 
     private Company $company;
 
@@ -79,7 +79,7 @@ final class DraftRemovalTest extends ApiTestCase
 
     public function testADraftInvoiceGoesWithItsLinesAndTheirTaxesAndComesBackAsItWas(): void
     {
-        $this->signedIn(['invoice.read', 'invoice.write']);
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.remove']);
         $draft = $this->anInvoice();
         $before = $this->rowsOf('invoice', $draft);
         self::assertCount(2, $before['invoice_line']);
@@ -108,7 +108,7 @@ final class DraftRemovalTest extends ApiTestCase
 
     public function testADraftQuoteAndADraftNoteGoAndComeBackAsTheyWere(): void
     {
-        $this->signedIn(['quote.read', 'quote.write', 'delivery_note.read', 'delivery_note.write']);
+        $this->signedIn(['quote.read', 'quote.write', 'quote.remove', 'delivery_note.read', 'delivery_note.write', 'delivery_note.remove']);
         foreach (['quote' => $this->aQuote(), 'delivery_note' => $this->aDeliveryNote()] as $subject => $draft) {
             $before = $this->rowsOf($subject, $draft);
             self::assertNotSame([], $before[self::TABLES[$subject][1]], "$subject: its lines carry their taxes");
@@ -147,7 +147,7 @@ final class DraftRemovalTest extends ApiTestCase
     /** A draft a quote went into is what that quote is invoiced by: it stays, and the refusal names the quote. */
     public function testADraftAQuoteNamesIsRefusedAndKept(): void
     {
-        $this->signedIn(['invoice.read', 'invoice.write', 'quote.read', 'quote.write']);
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.remove', 'quote.read', 'quote.write', 'quote.remove']);
         $quote = $this->aQuote();
         foreach (['send' => null, 'accept' => ['answeredOn' => null], 'invoice' => null] as $step => $body) {
             $this->postJson($this->path("quotes/$quote/$step"), $body);
@@ -198,7 +198,7 @@ final class DraftRemovalTest extends ApiTestCase
     /** A draft whose delete would be refused, the one a quote went into, offers its cancel whatever the company chose. */
     public function testADraftAnotherRecordNamesOffersItsCancelSo(): void
     {
-        $this->signedIn(['invoice.read', 'invoice.write', 'quote.read', 'quote.write']);
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.remove', 'quote.read', 'quote.write', 'quote.remove']);
         $this->aCompanySetting('document.drafts_offer_cancel', 'when_delete_refused');
         $quote = $this->aQuote();
         foreach (['send' => null, 'accept' => ['answeredOn' => null], 'invoice' => null] as $step => $body) {

@@ -222,6 +222,8 @@ describe('RecentlyDeletedPage', () => {
       'recurring_invoice',
       'recurring_expense',
       'price_list',
+      'customer_group',
+      'stock_location',
     ]);
 
     api.pending.mockResolvedValue([]);

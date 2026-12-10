@@ -29,7 +29,7 @@ final class ProductCategoriesTest extends ApiTestCase
 
     public function testAWriterCreatesNestsRevisesAndDeletesCategories(): void
     {
-        $this->signedIn(['product.read', 'product.write']);
+        $this->signedIn(['product.read', 'product.write', 'product.remove']);
 
         $this->postJson($this->path(), ['name' => 'Matériel']);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
@@ -126,7 +126,7 @@ final class ProductCategoriesTest extends ApiTestCase
         $this->em()->persist($unit);
         $this->em()->persist(Product::create($this->company, 'ART-001', new ProductDetails('Portable', null, ProductKind::Goods, '10'), $unit, $laptops, [], $now));
         $this->em()->flush();
-        $this->signedIn(['product.read', 'product.write']);
+        $this->signedIn(['product.read', 'product.write', 'product.remove']);
 
         foreach ([$hardware, $laptops] as $kept) {
             $this->postJson($this->removalsPath(), ['subject' => 'product_category', 'ids' => [$kept->getId()->toRfc4122()]]);

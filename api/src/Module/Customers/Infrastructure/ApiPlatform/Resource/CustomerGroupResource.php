@@ -11,13 +11,11 @@ namespace App\Module\Customers\Infrastructure\ApiPlatform\Resource;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
-use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\Put;
 use App\Module\Customers\Domain\Model\CustomerGroup;
 use App\Module\Customers\Infrastructure\ApiPlatform\State\Processor\CreateCustomerGroupProcessor;
-use App\Module\Customers\Infrastructure\ApiPlatform\State\Processor\DeleteCustomerGroupProcessor;
 use App\Module\Customers\Infrastructure\ApiPlatform\State\Processor\ReviseCustomerGroupProcessor;
 use App\Module\Customers\Infrastructure\ApiPlatform\State\Provider\CustomerGroupCollectionProvider;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
@@ -25,8 +23,8 @@ use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * A company's customer groups. Read with customer.read, added and changed with customer.write, deleted with
- * customer.remove; a group still holding customers answers 409 to a DELETE, and each row says how many it holds.
+ * A company's customer groups. Read with customer.read, added and changed with customer.write; each row says how many
+ * customers it holds. Deleting one is the records engine's (`record-removals`), with customer.remove.
  */
 #[ApiResource(
     shortName: 'CustomerGroup',
@@ -53,12 +51,6 @@ use Symfony\Component\Validator\Constraints as Assert;
             normalizationContext: ['groups' => [self::READ]],
             denormalizationContext: ['groups' => [self::WRITE, RecordVersion::REVISE]],
             validationContext: ['groups' => [self::WRITE, RecordVersion::REVISE]],
-        ),
-        new Delete(
-            uriTemplate: '/companies/{companyId}/customer-groups/{groupId}',
-            processor: DeleteCustomerGroupProcessor::class,
-            security: 'is_granted("ROLE_USER")',
-            read: false,
         ),
     ],
 )]

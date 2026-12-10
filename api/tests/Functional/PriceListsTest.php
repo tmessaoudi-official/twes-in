@@ -75,7 +75,7 @@ final class PriceListsTest extends ApiTestCase
     public function testAWriterCreatesReadsRevisesAndDeletesAListWithItsPrices(): void
     {
         // Putting it back goes through the company's bin, which every role reads.
-        $this->signedIn(['company.read', 'product.read', 'product.write']);
+        $this->signedIn(['company.read', 'product.read', 'product.write', 'product.remove']);
 
         $this->postJson($this->lists(), ['name' => 'Revendeurs', 'customerGroupId' => $this->group, 'validFrom' => '2026-10-01', 'items' => [
             ['productId' => $this->screw, 'minQuantity' => '10', 'unitPriceNet' => '11.5'],

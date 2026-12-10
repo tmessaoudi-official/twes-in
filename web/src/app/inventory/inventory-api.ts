@@ -89,7 +89,6 @@ import { refusedFor } from '../shared/errors/said-already';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { formRefusalsIn } from '../shared/form/form-refusals-api';
 import { typedText } from '../shared/form/typed-text';
-import { refusalsIn } from '../shared/form/field-refusals';
 import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
@@ -491,18 +490,20 @@ export class InventoryApi {
     );
   }
 
-  /** 409 naming why the location is kept: the default, goods moved through it, or locations it holds. */
+  /**
+   * Deletes a place through the records' one delete, the bin keeping it for the company's undo window; only the plan's
+   * « Annuler » calls it, for the places its step had just created. The list's own delete goes through `RecordDeletes`.
+   */
   async deleteLocation(companyId: string, id: string): Promise<void> {
     try {
-      await firstValueFrom(this.http.delete(path(companyId, 'stock-locations', id)));
+      await firstValueFrom(
+        this.http.post(path(companyId, 'record-removals'), {
+          subject: 'stock_location',
+          ids: [id],
+        }),
+      );
     } catch (error) {
-      const kept =
-        error instanceof HttpErrorResponse && error.status === 409
-          ? refusalsIn(error.error)
-              .map((refusal) => refusal.reason)
-              .find(isKeptLocation)
-          : undefined;
-      throw refusedFor(error, new InventoryRefused(kept ?? codeOf(error, 'in_use')));
+      throw refusedFor(error, new InventoryRefused(codeOf(error, 'in_use')));
     }
   }
 
@@ -849,16 +850,6 @@ function toMoveFailure(failure: StockMoveFailureStockMoveFailureRead): StockMove
     failedAt: failure.failedAt ?? '',
   };
 }
-
-/** Why the API keeps a stock location, each said by its own sentence. */
-type KeptLocation = 'location_default' | 'location_moved' | 'location_holds';
-const KEPT_LOCATION: ReadonlySet<string> = new Set<KeptLocation>([
-  'location_default',
-  'location_moved',
-  'location_holds',
-]);
-const isKeptLocation = (reason: string | null): reason is KeptLocation =>
-  reason !== null && KEPT_LOCATION.has(reason);
 
 function codeOf(
   error: unknown,

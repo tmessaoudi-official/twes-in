@@ -209,6 +209,7 @@ export class PriceListsPage implements OnInit {
     },
   }));
   protected readonly mayWrite = computed(() => this.auth.hasPermission('product.write'));
+  protected readonly mayRemove = computed(() => this.auth.hasPermission('product.remove'));
   protected readonly rowTestId = (row: PriceListRow): string => `price-list-${row.name}`;
   protected readonly scopeOf = scopeOf;
 
@@ -342,7 +343,7 @@ export class PriceListsPage implements OnInit {
         undoable: true,
         run: (row) => void this.remove(row),
         disabled: () => this.busy(),
-        shown: () => this.mayWrite(),
+        shown: () => this.mayRemove(),
       },
     ],
   }));
@@ -374,7 +375,12 @@ export class PriceListsPage implements OnInit {
   async ngOnInit(): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId) return;
-    this.live.reloadOn(['price_list'], () => this.facade.load(companyId), this.destroyRef);
+    // A group renamed elsewhere changes the scope a list shows.
+    this.live.reloadOn(
+      ['price_list', 'customer_group'],
+      () => this.facade.load(companyId),
+      this.destroyRef,
+    );
     await this.facade.load(companyId);
   }
 

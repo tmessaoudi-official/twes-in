@@ -61,6 +61,7 @@
       "quote": "{{count}} {count, plural, one {quote} other {quotes}}",
       "delivery_note": "{{count}} {count, plural, one {delivery note} other {delivery notes}}",
       "price_list": "{{count}} {count, plural, one {price list} other {price lists}}",
+      "stock_location": "{{count}} {count, plural, one {inner location} other {inner locations}}",
       "customer_credit_entry": "{{count}} {count, plural, one {credit entry} other {credit entries}}",
       "customer": "{{count}} {count, plural, one {customer} other {customers}}",
       "contact": "{{count}} {count, plural, one {contact} other {contacts}}",
@@ -123,7 +124,9 @@
         "delivery_note": "{{count}} {count, plural, one {delivery note draft} other {delivery note drafts}}",
         "recurring_invoice": "{{count}} {count, plural, one {recurring invoice} other {recurring invoices}}",
         "recurring_expense": "{{count}} {count, plural, one {recurring expense} other {recurring expenses}}",
-        "price_list": "{{count}} {count, plural, one {price list} other {price lists}}"
+        "price_list": "{{count}} {count, plural, one {price list} other {price lists}}",
+        "customer_group": "{{count}} {count, plural, one {customer group} other {customer groups}}",
+        "stock_location": "{{count}} {count, plural, one {location} other {locations}}"
       }
     },
     "mismatch": {

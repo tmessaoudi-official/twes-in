@@ -102,7 +102,6 @@ describe('CustomersFacade', () => {
     groups: vi.fn(),
     createGroup: vi.fn(),
     reviseGroup: vi.fn(),
-    deleteGroup: vi.fn(),
     contacts: vi.fn(),
     addContact: vi.fn(),
     reviseContact: vi.fn(),
@@ -339,17 +338,6 @@ describe('CustomersFacade', () => {
     api.reviseGroup.mockResolvedValueOnce(undefined);
     await facade.reviseGroup('c1', 'g1', { name: 'Export', description: null }, 1);
     expect(facade.refusals()).toEqual([]);
-  });
-
-  it('reads the groups again after deleting one, and keeps a group still in use', async () => {
-    api.deleteGroup.mockResolvedValueOnce(undefined);
-    api.groups.mockResolvedValue([]);
-    expect(await facade.deleteGroup('c1', 'g1')).toBe(true);
-    expect(api.groups).toHaveBeenCalledWith('c1');
-
-    api.deleteGroup.mockRejectedValueOnce(new CustomersRefused('in_use'));
-    expect(await facade.deleteGroup('c1', 'g1')).toBe(false);
-    expect(facade.error()).toBe('in_use');
   });
 
   it('reads the contacts again after a change, since a new primary contact touches two of them', async () => {

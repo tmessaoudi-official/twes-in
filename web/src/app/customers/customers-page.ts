@@ -13,6 +13,9 @@ import {
 import type { ExportFormat } from '../shared/list/export-address';
 import { ListExport } from '../shared/list/list-export';
 import { LiveChanges } from '../shared/realtime/live-changes';
+import { keyName } from '../shared/actions/shortcuts-sheet';
+import { SettingsFacade } from '../shared/settings/settings-facade';
+import { PRESENTATION } from '../shared/settings/settings-registry';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
@@ -60,6 +63,10 @@ export class CustomersPage implements OnInit {
   protected readonly tabs = CUSTOMERS_TABS;
   private readonly facade = inject(CustomersFacade);
   private readonly auth = inject(AuthFacade);
+  /** The person's key for a new customer, named on the button: N opens it from this list. */
+  protected readonly newKey = computed(() => this.keys().new);
+  protected readonly keyName = keyName;
+  private readonly keys = inject(SettingsFacade).value(PRESENTATION.shortcuts);
   private readonly deletes = inject(RecordDeletes);
 
   // Customers are selected to be merged, which only a person who may remove them can do: a clerk adds customers, and a

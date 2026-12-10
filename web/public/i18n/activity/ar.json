@@ -42,7 +42,8 @@
       "customer_group": {
         "created": "أنشأ مجموعة الحرفاء",
         "revised": "عدّل مجموعة الحرفاء",
-        "deleted": "حذف مجموعة الحرفاء"
+        "deleted": "حذف مجموعة الحرفاء",
+        "restored": "أعاد مجموعة الحرفاء"
       },
       "product": {
         "created": "أنشأ المنتج",
@@ -144,7 +145,8 @@
       "stock_location": {
         "created": "أنشأ الموقع",
         "revised": "عدّل الموقع",
-        "deleted": "حذف الموقع"
+        "deleted": "حذف الموقع",
+        "restored": "أعاد الموقع"
       },
       "role": {
         "created": "أنشأ الدور",

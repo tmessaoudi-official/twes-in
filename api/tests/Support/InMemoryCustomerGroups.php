@@ -54,9 +54,4 @@ final class InMemoryCustomerGroups implements CustomerGroupRepository
             $this->groups[] = $group;
         }
     }
-
-    public function remove(CustomerGroup $group): void
-    {
-        $this->groups = array_values(array_filter($this->groups, static fn (CustomerGroup $g) => $g !== $group));
-    }
 }

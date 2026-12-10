@@ -160,9 +160,9 @@ describe('RecurringPage', () => {
     expect(q('recurring-r2')?.textContent).toContain('Chaque année, le 31, en octobre');
     expect(row).toContain('Active');
     expect(q('recurring-r2')?.textContent).toContain('Terminée');
-    // It reads again when another tab or member changes one.
+    // It reads again when another tab or member changes one, or the model or customer a row shows (S5.27d lf-stale).
     expect(live.reloadOn).toHaveBeenCalledWith(
-      ['recurring_invoice'],
+      ['recurring_invoice', 'invoice', 'customer'],
       expect.any(Function),
       expect.anything(),
     );

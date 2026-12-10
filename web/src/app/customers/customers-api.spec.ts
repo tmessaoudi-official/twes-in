@@ -267,18 +267,12 @@ describe('CustomersApi', () => {
     expect(options.taxes.map((tax) => tax.code)).toEqual(['TVA19']);
   });
 
-  it('names a group name already taken, and a group still in use', async () => {
+  it('names a group name already taken', async () => {
     const taken = api.createGroup('c1', { name: 'Grossistes', description: null });
     http
       .expectOne('/api/companies/c1/customer-groups')
       .flush({}, { status: 409, statusText: 'Conflict' });
     await expect(taken).rejects.toMatchObject({ code: 'name_taken' });
-
-    const inUse = api.deleteGroup('c1', 'g1');
-    const request = http.expectOne('/api/companies/c1/customer-groups/g1');
-    expect(request.request.method).toBe('DELETE');
-    request.flush({}, { status: 409, statusText: 'Conflict' });
-    await expect(inUse).rejects.toMatchObject({ code: 'in_use' });
   });
 
   it('revises a group with the version it was opened at, and tells one saved since from a name taken', async () => {

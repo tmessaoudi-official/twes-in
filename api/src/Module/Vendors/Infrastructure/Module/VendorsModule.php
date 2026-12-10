@@ -20,6 +20,6 @@ final readonly class VendorsModule implements DeclaresModule
 
     public function manifest(): ModuleManifest
     {
-        return new ModuleManifest(self::KEY, 'modules.vendors', [], [VendorPermission::READ, VendorPermission::WRITE]);
+        return new ModuleManifest(self::KEY, 'modules.vendors', [], [VendorPermission::READ, VendorPermission::WRITE, VendorPermission::REMOVE]);
     }
 }

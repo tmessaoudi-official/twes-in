@@ -59,7 +59,7 @@ final class RecurringInvoicesTest extends ApiTestCase
         $this->em()->persist($customer);
         $this->em()->flush();
         $this->customerId = $customer->getId()->toRfc4122();
-        $this->userId = $this->createUser('sales@twes.local', 'password-1234', $this->company, ['company.read', 'customer.read', 'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit'], 'member')->getId()->toRfc4122();
+        $this->userId = $this->createUser('sales@twes.local', 'password-1234', $this->company, ['company.read', 'customer.read', 'invoice.read', 'invoice.write', 'invoice.remove', 'invoice.issue', 'invoice.credit'], 'member')->getId()->toRfc4122();
         $this->createUser('reader@twes.local', 'password-1234', $this->company, ['company.read', 'invoice.read'], 'reader');
         $this->createUser('owner@twes.local', 'password-1234', $this->company);
         $this->login('sales@twes.local', 'password-1234');

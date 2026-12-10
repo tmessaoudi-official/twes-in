@@ -227,6 +227,11 @@ describe('ProductsPage', () => {
     expect(facade.loadPage).toHaveBeenCalledWith('c1', expect.objectContaining({ page: 1 }));
   });
 
+  it('names the key that opens a new product from here, as N does on this list', () => {
+    expect(q('product-add')?.getAttribute('aria-keyshortcuts')).toBe('n');
+    expect(q('product-add')?.querySelector('kbd')?.textContent).toBe('N');
+  });
+
   it('offers a new product and the categories to a writer only', async () => {
     expect(q('product-add')).not.toBeNull();
     expect(q('product-categories-link')).not.toBeNull();

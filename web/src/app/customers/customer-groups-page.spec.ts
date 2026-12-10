@@ -13,6 +13,7 @@ import {
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
+import { RecordDeletes } from '../shared/records/record-deletes';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { Session } from '../shared/session/session';
 import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';
@@ -36,8 +37,7 @@ class StaticLoader implements TranslateLoader {
     return of({
       customers: {
         groups: {
-          errors: { in_use: 'Des clients sont encore dans ce groupe.' },
-          delete_message: '{{name}} sera supprimé.',
+          errors: { name_taken: 'Un autre groupe porte déjà ce nom.' },
         },
       },
       import: { rejections: { invalid_text: 'Texte refusé : {{max}} caractères au plus.' } },
@@ -58,6 +58,7 @@ describe('CustomerGroupsPage', () => {
   const readFailed = signal(false);
   const groups = signal<readonly CustomerGroupRow[]>([wholesalers]);
   const refusals = signal<readonly FieldRefusal[]>([]);
+  const deletes = { remove: vi.fn() };
   const facade = {
     groups: groups.asReadonly(),
     busy: signal(false).asReadonly(),
@@ -67,7 +68,6 @@ describe('CustomerGroupsPage', () => {
     loadGroups: vi.fn(),
     createGroup: vi.fn(),
     reviseGroup: vi.fn(),
-    deleteGroup: vi.fn(),
     clearError: vi.fn(),
   };
   const auth = {
@@ -119,7 +119,7 @@ describe('CustomerGroupsPage', () => {
     facade.clearError.mockReset().mockImplementation(() => error.set(null));
     facade.createGroup.mockReset().mockResolvedValue(true);
     facade.reviseGroup.mockReset().mockResolvedValue(true);
-    facade.deleteGroup.mockReset().mockResolvedValue(true);
+    deletes.remove.mockReset().mockResolvedValue(true);
     auth.hasPermission.mockReset().mockReturnValue(true);
     partySettings.load.mockReset().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
@@ -138,6 +138,7 @@ describe('CustomerGroupsPage', () => {
         { provide: CustomersFacade, useValue: facade },
         { provide: PartySettings, useValue: partySettings },
         { provide: AuthFacade, useValue: auth },
+        { provide: RecordDeletes, useValue: deletes },
         { provide: Session, useExisting: AuthFacade },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
         { provide: SETTINGS_STORAGE, useValue: new PageMemoryStorage() },
@@ -238,13 +239,11 @@ describe('CustomerGroupsPage', () => {
     await settle();
     inMenu('row-menu-delete-g1')!.click();
     await settle();
-    // Destructive, so it asks first, and the question names the row rather than asking about "it".
-    expect(document.querySelector('[data-testid="confirm-message"]')?.textContent).toContain(
-      'Grossistes',
-    );
-    (document.querySelector('[data-testid="confirm-run"]') as HTMLElement).click();
-    await settle();
-    expect(facade.deleteGroup).toHaveBeenCalledWith('c1', 'g1');
+    // Annulable: it asks nothing, the shared delete says it with « Annuler », naming the row.
+    expect(document.querySelector('[data-testid="confirm-message"]')).toBeNull();
+    expect(deletes.remove).toHaveBeenCalledWith('c1', 'customer_group', [
+      { id: 'g1', label: 'Grossistes' },
+    ]);
   });
 
   it('after a save refused as made over a version saved since, merges what was saved, says nothing was, and saves on it next', async () => {
@@ -299,19 +298,19 @@ describe('CustomerGroupsPage', () => {
     expect((q('field-name') as HTMLInputElement).value).toBe('Revendeurs');
   });
 
-  it('says a group still holding customers cannot go', async () => {
-    error.set('in_use');
+  it('says a name already taken', async () => {
+    error.set('name_taken');
     await settle();
 
-    expect(q('customer-groups-error')?.textContent).toContain('encore dans ce groupe');
+    expect(q('customer-groups-error')?.textContent).toContain('porte déjà ce nom');
   });
 
   it('says a refused save on an empty list as a refusal, never as a list it could not read', async () => {
     groups.set([]);
-    error.set('in_use');
+    error.set('name_taken');
     await settle();
 
-    expect(q('customer-groups-error')?.textContent).toContain('encore dans ce groupe');
+    expect(q('customer-groups-error')?.textContent).toContain('porte déjà ce nom');
     expect(q('list-failed')).toBeNull();
     expect(q('list-retry')).toBeNull();
   });

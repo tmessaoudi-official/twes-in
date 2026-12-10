@@ -161,13 +161,6 @@ export class CustomersFacade {
     );
   }
 
-  async deleteGroup(companyId: string, id: string): Promise<boolean> {
-    return this.write(
-      () => this.api.deleteGroup(companyId, id),
-      () => this.reloadGroups(companyId),
-    );
-  }
-
   /** The contacts are read again after each change: making one primary steps the previous one down. */
   async addContact(companyId: string, customerId: string, input: ContactInput): Promise<boolean> {
     return this.write(

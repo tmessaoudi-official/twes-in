@@ -478,6 +478,23 @@ describe('ExpensesApi', () => {
       .flush(null, { status: 409, statusText: 'Conflict' });
     await expect(taken).rejects.toEqual(new ExpensesRefused('name_taken'));
 
+    const cycle = api.createCategory('c1', { name: 'Carburant', parentId: 'k2', isActive: true });
+    http.expectOne('/api/companies/c1/expense-categories').flush(
+      {
+        violations: [
+          {
+            propertyPath: 'parentId',
+            message: 'A category never sits under itself or under one of its own subcategories.',
+            payload: { reason: 'under_itself' },
+          },
+        ],
+      },
+      { status: 422, statusText: 'Unprocessable Content' },
+    );
+    await expect(cycle).rejects.toEqual(
+      new ExpensesRefused('invalid', [{ field: 'parentId', reason: 'under_itself', params: {} }]),
+    );
+
     const fuelCategory = { name: 'Carburant', parentId: null, isActive: true };
     const revised = api.reviseCategory('c1', 'k1', fuelCategory, 2);
     const put = http.expectOne('/api/companies/c1/expense-categories/k1');
@@ -654,12 +671,15 @@ describe('ExpensesApi', () => {
       refusals: [{ field: 'paidOn', reason: 'paid_before_expense', params: {} }],
     });
 
-    // A category's and a file's refusals are about the row as a whole.
+    // A category's refusals name its fields too, which its page says under each.
     const category = api.createCategory('c1', { name: 'x', parentId: null, isActive: true });
     http
       .expectOne('/api/companies/c1/expense-categories')
       .flush(violations('name', 'invalid_text'), unprocessable);
-    await expect(category).rejects.toMatchObject({ code: 'invalid', refusals: [] });
+    await expect(category).rejects.toMatchObject({
+      code: 'invalid',
+      refusals: [{ field: 'name', reason: 'invalid_text', params: {} }],
+    });
   });
 
   it('uploads a file as one multipart part named file, and opens it at a same-origin address', async () => {

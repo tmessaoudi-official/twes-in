@@ -42,8 +42,14 @@
               }
             }
           </mat-menu>
-          <a mat-flat-button routerLink="/products/new" data-testid="product-add">
+          <a
+            mat-flat-button
+            routerLink="/products/new"
+            data-testid="product-add"
+            [attr.aria-keyshortcuts]="newKey()"
+          >
             {{ 'products.add' | translate }}
+            <kbd class="twes-button-key" aria-hidden="true">{{ keyName(newKey()) }}</kbd>
           </a>
         }
       </div>
@@ -76,7 +82,7 @@
     >
       <ng-template appDataListSelection>
         <app-product-bulk [ids]="selected()" />
-        @if (mayWrite() && selected().length > 1) {
+        @if (mayRemove() && selected().length > 1) {
           <button
             mat-stroked-button
             type="button"

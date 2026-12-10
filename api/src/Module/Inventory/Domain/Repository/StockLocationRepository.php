@@ -52,6 +52,4 @@ interface StockLocationRepository
     public function countChildren(Uuid $locationId): int;
 
     public function save(StockLocation $location): void;
-
-    public function remove(StockLocation $location): void;
 }

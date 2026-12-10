@@ -23,6 +23,6 @@ final readonly class ExpensesModule implements DeclaresModule
 
     public function manifest(): ModuleManifest
     {
-        return new ModuleManifest(self::KEY, 'modules.expenses', [], [ExpensePermission::READ, ExpensePermission::WRITE]);
+        return new ModuleManifest(self::KEY, 'modules.expenses', [], [ExpensePermission::READ, ExpensePermission::WRITE, ExpensePermission::REMOVE]);
     }
 }

@@ -451,9 +451,15 @@ describe('InvoicePage', () => {
     saver.save.mockReset();
     facade.productPrice.mockReset().mockResolvedValue(null);
     facade.receivers.mockReset().mockResolvedValue([]);
-    ['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit', 'payment.write'].forEach(
-      (each) => granted.add(each),
-    );
+    [
+      'invoice.read',
+      'invoice.write',
+      'invoice.remove',
+      'invoice.issue',
+      'invoice.credit',
+      'payment.write',
+      'payment.remove',
+    ].forEach((each) => granted.add(each));
     facade.loadInvoice.mockReset().mockResolvedValue(undefined);
     facade.nextNumber.mockReset().mockResolvedValue(null);
     optionsShown.set(options);

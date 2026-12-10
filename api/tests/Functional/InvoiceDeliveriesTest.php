@@ -36,8 +36,8 @@ final class InvoiceDeliveriesTest extends ApiTestCase
 {
     private const string ABSENT = '0192c3a4-0000-7000-8000-000000000000';
     private const array SELLER = [
-        'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit', 'delivery_note.read', 'delivery_note.write',
-        'delivery_note.validate', 'stock.read', 'stock.write',
+        'invoice.read', 'invoice.write', 'invoice.remove', 'invoice.issue', 'invoice.credit', 'delivery_note.read', 'delivery_note.write', 'delivery_note.remove',
+        'delivery_note.validate', 'stock.read', 'stock.write', 'stock.remove',
     ];
 
     private Company $company;

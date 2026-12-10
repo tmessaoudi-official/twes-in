@@ -77,6 +77,7 @@ export class RecurringPage implements OnInit {
   /** What the list says before it holds anything. */
   protected readonly emptyState: EmptyState = { icon: 'event_repeat', title: 'recurring.none' };
   protected readonly mayWrite = computed(() => this.auth.hasPermission('invoice.write'));
+  protected readonly mayRemove = computed(() => this.auth.hasPermission('invoice.remove'));
   protected readonly state = recurringState;
   protected readonly tone = (row: RecurringInvoiceRow): StatusTone =>
     STATE_TONES[recurringState(row)];
@@ -206,7 +207,7 @@ export class RecurringPage implements OnInit {
         undoable: true,
         run: (row) => void this.remove(row),
         disabled: () => this.busy(),
-        shown: () => this.mayWrite(),
+        shown: () => this.mayRemove(),
       },
     ],
   }));
@@ -217,7 +218,12 @@ export class RecurringPage implements OnInit {
       this.loading.set(false);
       return;
     }
-    this.live.reloadOn(['recurring_invoice'], () => this.refresh(companyId), this.destroyRef);
+    // A draft it made, its model revised or the customer renamed elsewhere, changes what a row says as well.
+    this.live.reloadOn(
+      ['recurring_invoice', 'invoice', 'customer'],
+      () => this.refresh(companyId),
+      this.destroyRef,
+    );
     await this.refresh(companyId);
   }
 

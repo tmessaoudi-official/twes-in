@@ -1049,7 +1049,7 @@ final class ProductMergeTest extends ApiTestCase
 
     private function signedIn(bool $prove = true, string $email = 'shop@twes.local', bool $costs = true, bool $stock = true): void
     {
-        $permissions = ['company.read', 'customer.read', 'invoice.read', 'invoice.write', 'quote.read', 'quote.write', 'delivery_note.read', 'delivery_note.write', 'delivery_note.validate', 'vendor.read', 'purchase.read', 'purchase.write', 'purchase.receive', ...($stock ? ['stock.read'] : []), 'stock.write', 'product.read', 'product.write', ...($costs ? ['product.cost.read'] : [])];
+        $permissions = ['company.read', 'customer.read', 'invoice.read', 'invoice.write', 'invoice.remove', 'quote.read', 'quote.write', 'quote.remove', 'delivery_note.read', 'delivery_note.write', 'delivery_note.remove', 'delivery_note.validate', 'vendor.read', 'purchase.read', 'purchase.write', 'purchase.remove', 'purchase.receive', ...($stock ? ['stock.read'] : []), 'stock.write', 'stock.remove', 'product.read', 'product.write', 'product.remove', ...($costs ? ['product.cost.read'] : [])];
         $this->createUser($email, self::PASSWORD, $this->em()->find(Company::class, $this->company->getId()) ?? $this->company, $permissions, match (true) {
             !$costs => 'stock keeper', !$stock => 'catalogue keeper', default => 'member',
         });

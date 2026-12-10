@@ -218,6 +218,11 @@ describe('CustomersPage', () => {
     expect(exportEntry(fixture, 'customers-export', 'csv')).not.toBeNull();
   });
 
+  it('names the key that opens a new customer from here, as N does on this list', () => {
+    expect(q('customer-add')?.getAttribute('aria-keyshortcuts')).toBe('n');
+    expect(q('customer-add')?.querySelector('kbd')?.textContent).toBe('N');
+  });
+
   it('offers a new customer to a writer only', async () => {
     expect(q('customer-add')?.getAttribute('href')).toBe('/customers/new');
 

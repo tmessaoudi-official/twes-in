@@ -50,20 +50,20 @@ final class ModulesTest extends ApiTestCase
         self::assertSame([
             ['key' => 'accounting_export', 'labelKey' => 'modules.accounting_export', 'dependencies' => ['invoices'], 'permissions' => ['accounting.export'], 'enabled' => true],
             ['key' => 'customers', 'labelKey' => 'modules.customers', 'dependencies' => [], 'permissions' => ['customer.read', 'customer.write', 'customer.remove'], 'enabled' => true],
-            ['key' => 'delivery_notes', 'labelKey' => 'modules.delivery_notes', 'dependencies' => ['customers', 'products'], 'permissions' => ['delivery_note.read', 'delivery_note.write', 'delivery_note.validate'], 'enabled' => true],
-            ['key' => 'expenses', 'labelKey' => 'modules.expenses', 'dependencies' => [], 'permissions' => ['expense.read', 'expense.write'], 'enabled' => true],
+            ['key' => 'delivery_notes', 'labelKey' => 'modules.delivery_notes', 'dependencies' => ['customers', 'products'], 'permissions' => ['delivery_note.read', 'delivery_note.write', 'delivery_note.remove', 'delivery_note.validate'], 'enabled' => true],
+            ['key' => 'expenses', 'labelKey' => 'modules.expenses', 'dependencies' => [], 'permissions' => ['expense.read', 'expense.write', 'expense.remove'], 'enabled' => true],
             ['key' => 'fixture_ledger', 'labelKey' => 'modules.fixture_ledger', 'dependencies' => ['customers'], 'permissions' => [], 'enabled' => true],
-            ['key' => 'inventory', 'labelKey' => 'modules.inventory', 'dependencies' => ['products'], 'permissions' => ['stock.read', 'stock.write', 'stock.sell_short'], 'enabled' => true],
-            ['key' => 'invoices', 'labelKey' => 'modules.invoices', 'dependencies' => ['customers', 'products'], 'permissions' => ['invoice.read', 'invoice.summary.read', 'invoice.write', 'invoice.issue', 'payment.write', 'invoice.credit'], 'enabled' => true],
+            ['key' => 'inventory', 'labelKey' => 'modules.inventory', 'dependencies' => ['products'], 'permissions' => ['stock.read', 'stock.write', 'stock.remove', 'stock.sell_short'], 'enabled' => true],
+            ['key' => 'invoices', 'labelKey' => 'modules.invoices', 'dependencies' => ['customers', 'products'], 'permissions' => ['invoice.read', 'invoice.summary.read', 'invoice.write', 'invoice.remove', 'invoice.issue', 'payment.write', 'payment.remove', 'invoice.credit'], 'enabled' => true],
             ['key' => 'price_lists', 'labelKey' => 'modules.price_lists', 'dependencies' => ['customers', 'products'], 'permissions' => [], 'enabled' => true],
-            ['key' => 'products', 'labelKey' => 'modules.products', 'dependencies' => [], 'permissions' => ['product.read', 'product.write', 'product.cost.read'], 'enabled' => true],
-            ['key' => 'purchases', 'labelKey' => 'modules.purchases', 'dependencies' => ['inventory', 'products', 'vendors'], 'permissions' => ['purchase.read', 'purchase.write', 'purchase.receive'], 'enabled' => true],
-            ['key' => 'quotes', 'labelKey' => 'modules.quotes', 'dependencies' => ['customers'], 'permissions' => ['quote.read', 'quote.write'], 'enabled' => true],
+            ['key' => 'products', 'labelKey' => 'modules.products', 'dependencies' => [], 'permissions' => ['product.read', 'product.write', 'product.remove', 'product.cost.read'], 'enabled' => true],
+            ['key' => 'purchases', 'labelKey' => 'modules.purchases', 'dependencies' => ['inventory', 'products', 'vendors'], 'permissions' => ['purchase.read', 'purchase.write', 'purchase.remove', 'purchase.receive'], 'enabled' => true],
+            ['key' => 'quotes', 'labelKey' => 'modules.quotes', 'dependencies' => ['customers'], 'permissions' => ['quote.read', 'quote.write', 'quote.remove'], 'enabled' => true],
             ['key' => 'recurring', 'labelKey' => 'modules.recurring', 'dependencies' => ['invoices'], 'permissions' => [], 'enabled' => true],
             ['key' => 'recurring_expenses', 'labelKey' => 'modules.recurring_expenses', 'dependencies' => ['expenses'], 'permissions' => [], 'enabled' => true],
             ['key' => 'reports', 'labelKey' => 'modules.reports', 'dependencies' => [], 'permissions' => [], 'enabled' => true],
             ['key' => 'scanning', 'labelKey' => 'modules.scanning', 'dependencies' => ['products'], 'permissions' => [], 'enabled' => true],
-            ['key' => 'vendors', 'labelKey' => 'modules.vendors', 'dependencies' => [], 'permissions' => ['vendor.read', 'vendor.write'], 'enabled' => true],
+            ['key' => 'vendors', 'labelKey' => 'modules.vendors', 'dependencies' => [], 'permissions' => ['vendor.read', 'vendor.write', 'vendor.remove'], 'enabled' => true],
         ], array_values(array_filter($this->jsonList(), static fn (array $row) => !isset($row['planned']))));
         $this->getJson('/api/auth/me');
         self::assertSame(['accounting_export', 'customers', 'delivery_notes', 'expenses', 'fixture_ledger', 'inventory', 'invoices', 'price_lists', 'products', 'purchases', 'quotes', 'recurring', 'recurring_expenses', 'reports', 'scanning', 'vendors'], $this->arrayAt($this->json(), 'modules'));

@@ -42,7 +42,8 @@
       "customer_group": {
         "created": "a créé le groupe de clients",
         "revised": "a modifié le groupe de clients",
-        "deleted": "a supprimé le groupe de clients"
+        "deleted": "a supprimé le groupe de clients",
+        "restored": "a remis le groupe de clients"
       },
       "product": {
         "created": "a créé l’article",
@@ -144,7 +145,8 @@
       "stock_location": {
         "created": "a créé l’emplacement",
         "revised": "a modifié l’emplacement",
-        "deleted": "a supprimé l’emplacement"
+        "deleted": "a supprimé l’emplacement",
+        "restored": "a remis l’emplacement"
       },
       "role": {
         "created": "a créé le rôle",

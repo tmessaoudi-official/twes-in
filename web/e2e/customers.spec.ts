@@ -41,9 +41,10 @@ async function retire(page: Page, number: string, groupName: string): Promise<vo
       }[];
       const found = groups.find((row) => row.name === group);
       if (found) {
-        const deleted = await fetch(`${base}/customer-groups/${found.id}`, {
-          method: 'DELETE',
-          headers: { 'csrf-token': csrf },
+        const deleted = await fetch(`${base}/record-removals`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'csrf-token': csrf },
+          body: JSON.stringify({ subject: 'customer_group', ids: [found.id] }),
         });
         if (!deleted.ok) throw new Error(`deleting ${group} answered ${deleted.status}`);
       }

@@ -34,7 +34,7 @@ use Symfony\Component\Uid\Uuid;
  * A company's stock locations (docs/SPEC.md § 4 stock_location): one tree per establishment, whose default location is
  * made the first time the establishment's stock is needed, so an establishment added at any time has one and nothing
  * outside this module has to know. A location given no parent sits under that default; its code is used once in the
- * establishment; it is deleted only once it holds no location and has seen no movement, and the default never is.
+ * establishment. Deleting one is the records engine's, which keeps it a day to put back and never deletes the default.
  * Audited with the names of the fields a revision changed, never their values; a default location is nobody's action.
  */
 final readonly class ManageStockLocations implements DeclaresAuditActions
@@ -42,7 +42,6 @@ final readonly class ManageStockLocations implements DeclaresAuditActions
     public const string ENTITY_TYPE = 'stock_location';
     public const string CREATED = 'stock_location.created';
     public const string REVISED = 'stock_location.revised';
-    public const string DELETED = 'stock_location.deleted';
 
     public function __construct(
         private StockLocationRepository $locations,
@@ -180,27 +179,6 @@ final readonly class ManageStockLocations implements DeclaresAuditActions
         return $this->locations->drawnInCompany($company->getId());
     }
 
-    /**
-     * @throws StockLocationNotFound
-     * @throws StockLocationInUse
-     */
-    public function delete(Company $company, Uuid $id, ?Uuid $actorUserId): void
-    {
-        $this->transactions->run(function () use ($company, $id, $actorUserId): void {
-            $location = $this->get($company, $id);
-            if ($location->isDefault()) {
-                throw StockLocationInUse::asDefault();
-            }
-            $children = $this->childCount($location);
-            $movements = $this->movementCount($location);
-            if ($children > 0 || $movements > 0) {
-                throw StockLocationInUse::holding($children, $movements);
-            }
-            $this->locations->remove($location);
-            $this->record($company, $id, self::DELETED, [], $actorUserId);
-        });
-    }
-
     private function parent(Company $company, Uuid $parentId): StockLocation
     {
         return $this->locations->ofIdInCompany($parentId, $company->getId())
@@ -217,7 +195,6 @@ final readonly class ManageStockLocations implements DeclaresAuditActions
     {
         return [
             self::CREATED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
-            self::DELETED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
             self::REVISED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
         ];
     }

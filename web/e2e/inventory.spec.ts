@@ -257,7 +257,11 @@ async function retire(
       const location = locations.find((row) => row.code === code);
       if (location) {
         check(
-          await fetch(`${base}/stock-locations/${location.id}`, { method: 'DELETE', headers }),
+          await fetch(`${base}/record-removals`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ subject: 'stock_location', ids: [location.id] }),
+          }),
           `deleting ${code}`,
         );
       }

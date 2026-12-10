@@ -43,7 +43,7 @@ final class RecurringExpensesTest extends ApiTestCase
         $this->vendor = Vendor::create($this->company, 'FRN-0001', new VendorProfile('Steg'), self::heldNow());
         $this->em()->persist($this->vendor);
         $this->em()->flush();
-        $this->userId = $this->createUser('buyer@twes.local', 'password-1234', $this->company, ['company.read', 'expense.read', 'expense.write'], 'member')->getId()->toRfc4122();
+        $this->userId = $this->createUser('buyer@twes.local', 'password-1234', $this->company, ['company.read', 'expense.read', 'expense.write', 'expense.remove'], 'member')->getId()->toRfc4122();
         $this->createUser('reader@twes.local', 'password-1234', $this->company, ['expense.read'], 'reader');
         $this->createUser('owner@twes.local', 'password-1234', $this->company);
         $this->login('buyer@twes.local', 'password-1234');

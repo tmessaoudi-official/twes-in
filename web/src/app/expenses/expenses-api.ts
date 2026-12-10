@@ -413,9 +413,11 @@ export class ExpensesApi {
     try {
       return await call();
     } catch (error) {
-      // A category's refusals are about the row as a whole, which its page says in the code's words.
-      const said = refusals === CATEGORY ? [] : await formRefusalsIn(this.injector, error);
-      throw refusedFor(error, new ExpensesRefused(codeOf(error, refusals), said));
+      // Each field a refusal names, which the page says under that field; a code alone is said above the form.
+      throw refusedFor(
+        error,
+        new ExpensesRefused(codeOf(error, refusals), await formRefusalsIn(this.injector, error)),
+      );
     }
   }
 

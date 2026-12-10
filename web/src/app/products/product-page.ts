@@ -134,6 +134,7 @@ export class ProductPage {
   protected readonly readFailed = this.facade.readFailed;
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
   protected readonly mayWrite = computed(() => this.auth.hasPermission('product.write'));
+  protected readonly mayRemove = computed(() => this.auth.hasPermission('product.remove'));
   /** What the form offers as a field is typed: the substitution groups the company's products already carry. */
   protected readonly suggestions = computed(() => ({
     substitutionGroup: this.facade.substitutionGroups(),
@@ -514,7 +515,7 @@ export class ProductPage {
         undoable: true,
         disabled: busy,
         run: () => void this.remove(),
-        shown: may && this.current() != null,
+        shown: may && this.current() != null && this.mayRemove(),
       },
     ];
   });

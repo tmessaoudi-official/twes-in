@@ -299,9 +299,14 @@ describe('QuotePage', () => {
     quote.set(null);
     attachments.set([]);
     granted.clear();
-    ['quote.read', 'quote.write', 'invoice.read', 'invoice.write', 'product.read'].forEach((each) =>
-      granted.add(each),
-    );
+    [
+      'quote.read',
+      'quote.write',
+      'quote.remove',
+      'invoice.read',
+      'invoice.write',
+      'product.read',
+    ].forEach((each) => granted.add(each));
     modules.clear();
     ['quotes', 'invoices', 'products'].forEach((each) => modules.add(each));
     scans.piecesPerScan.mockReset().mockResolvedValue(null);

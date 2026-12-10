@@ -27,7 +27,7 @@ final readonly class PurchaseRecordReferences implements DeclaresRecordReference
     {
         // Only a draft is deleted: a sent order is what the vendor holds. A draft has no number yet, so it reads as the
         // vendor it is placed with.
-        return [new RecordSubject('purchase_order', PurchaseOrderPermission::WRITE, PurchasesModule::KEY, ['number'], whereColumn: 'status', whereValues: [PurchaseOrderStatus::Draft->value], labelTable: 'vendor', labelKey: 'vendor_id', labelTableColumns: ['number', 'name'])];
+        return [new RecordSubject('purchase_order', PurchaseOrderPermission::WRITE, PurchasesModule::KEY, ['number'], whereColumn: 'status', whereValues: [PurchaseOrderStatus::Draft->value], labelTable: 'vendor', labelKey: 'vendor_id', labelTableColumns: ['number', 'name'], removePermission: PurchaseOrderPermission::REMOVE)];
     }
 
     public function references(): array

@@ -26,7 +26,7 @@ final readonly class ExpenseCategoryRecordReferences implements DeclaresRecordRe
 {
     public function subjects(): array
     {
-        return [new RecordSubject('expense_category', ExpensePermission::WRITE, ExpensesModule::KEY, ['name'], MergedAway::Removed)];
+        return [new RecordSubject('expense_category', ExpensePermission::WRITE, ExpensesModule::KEY, ['name'], MergedAway::Removed, removePermission: ExpensePermission::REMOVE)];
     }
 
     public function references(): array

@@ -18,5 +18,6 @@ final class PurchaseOrderPermission
 {
     public const string READ = 'purchase.read';
     public const string WRITE = 'purchase.write';
+    public const string REMOVE = 'purchase.remove';
     public const string RECEIVE = 'purchase.receive';
 }

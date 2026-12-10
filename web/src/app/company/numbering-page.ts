@@ -148,9 +148,16 @@ export class NumberingPage implements OnInit {
   async ngOnInit(): Promise<void> {
     const companyId = this.company()?.id;
     if (companyId) {
-      // Every document that takes a number from a series moves it.
+      // Every document that takes a number from a series moves it; an establishment renamed changes the code shown.
       this.live.reloadOn(
-        ['numbering_series', 'invoice', 'delivery_note', 'quote', 'purchase_order'],
+        [
+          'numbering_series',
+          'invoice',
+          'delivery_note',
+          'quote',
+          'purchase_order',
+          'establishment',
+        ],
         () => this.facade.loadSeries(companyId),
         this.destroyRef,
       );

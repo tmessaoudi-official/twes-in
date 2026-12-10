@@ -42,10 +42,4 @@ final readonly class DoctrineCustomerGroupRepository implements CustomerGroupRep
         $this->entityManager->persist($group);
         $this->entityManager->flush();
     }
-
-    public function remove(CustomerGroup $group): void
-    {
-        $this->entityManager->remove($group);
-        $this->entityManager->flush();
-    }
 }

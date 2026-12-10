@@ -121,7 +121,7 @@ final class RecordReferenceCoverageTest extends KernelTestCase
         $aliased = new readonly class implements DeclaresRecordReferences {
             public function subjects(): array
             {
-                return [new RecordSubject('customer_group', 'customer.write', null, ['name'], MergedAway::Aliased)];
+                return [new RecordSubject('role', 'company.roles', null, ['name'], MergedAway::Aliased)];
             }
 
             public function references(): array
@@ -132,8 +132,8 @@ final class RecordReferenceCoverageTest extends KernelTestCase
 
         $unaccounted = RecordReferenceCoverage::unaccounted($this->connection(), new RecordCatalogue([...$this->declarations(), $aliased]));
 
-        self::assertContains('the subject customer_group is merged as an alias and customer_group has no merged_into_id', $unaccounted);
-        self::assertContains('the subject customer_group is merged as an alias and customer_group has no is_active', $unaccounted);
+        self::assertContains('the subject role is merged as an alias and role has no merged_into_id', $unaccounted);
+        self::assertContains('the subject role is merged as an alias and role has no is_active', $unaccounted);
     }
 
     public function testARowNamingWhatGoesWithASubjectIsNamed(): void
@@ -143,16 +143,16 @@ final class RecordReferenceCoverageTest extends KernelTestCase
         $owning = new readonly class implements DeclaresRecordReferences {
             public function subjects(): array
             {
-                return [new RecordSubject('customer_group', 'customer.write', null, ['name'])];
+                return [new RecordSubject('role', 'company.roles', null, ['name'])];
             }
 
             public function references(): array
             {
-                return [RecordReference::owned('invoice', 'customer_id', 'customer_group', RecordMerge::Moves, 'Not so; a case.')];
+                return [RecordReference::owned('invoice', 'customer_id', 'role', RecordMerge::Moves, 'Not so; a case.')];
             }
         };
 
-        self::assertContains('invoice_line.invoice_id names invoice rows, which go with a customer_group, and nothing can declare it', RecordReferenceCoverage::unaccounted($this->connection(), new RecordCatalogue([...$this->declarations(), $owning])));
+        self::assertContains('invoice_line.invoice_id names invoice rows, which go with a role, and nothing can declare it', RecordReferenceCoverage::unaccounted($this->connection(), new RecordCatalogue([...$this->declarations(), $owning])));
     }
 
     public function testARecordNamedThroughRowsThatDoNotGoWithItIsNamed(): void

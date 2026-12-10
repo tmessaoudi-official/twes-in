@@ -54,6 +54,8 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/day-p
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/test-issue-shortcut.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/coming-gated.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/live-reload.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/new-key-told.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/refusals-placed.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/role-names.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/interceptor-failures.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/list-retry.test.sh
@@ -183,6 +185,8 @@ gate parallel bash scripts/gates/day-parsing.sh
 gate parallel bash scripts/gates/test-issue-shortcut.sh
 gate parallel bash scripts/gates/coming-gated.sh
 gate parallel bash scripts/gates/live-reload.sh
+gate parallel bash scripts/gates/new-key-told.sh
+gate parallel bash scripts/gates/refusals-placed.sh
 gate parallel bash scripts/gates/role-names.sh
 gate parallel bash scripts/gates/interceptor-failures.sh
 gate parallel bash scripts/gates/list-retry.sh

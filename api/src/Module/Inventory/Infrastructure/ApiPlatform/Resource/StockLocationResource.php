@@ -11,14 +11,12 @@ namespace App\Module\Inventory\Infrastructure\ApiPlatform\Resource;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
-use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\Put;
 use App\Module\Inventory\Domain\Model\StockLocation;
 use App\Module\Inventory\Domain\ValueObject\StockLocationKind;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\CreateStockLocationProcessor;
-use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\DeleteStockLocationProcessor;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\ReviseStockLocationProcessor;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Provider\StockLocationCollectionProvider;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
@@ -28,8 +26,9 @@ use Symfony\Component\Validator\Constraints as Assert;
 /**
  * A company's stock locations, every establishment's tree listed flat by code, each establishment's default location
  * among them from the first read. A location given no parent sits under its establishment's default and never moves to
- * another establishment. Read with stock.read, changed with stock.write; a taken code and a location still in use answer
- * 409, a parent that would leave the tree or make a cycle 422.
+ * another establishment. Read with stock.read, changed with stock.write; a taken code answers 409, a parent that would
+ * leave the tree or make a cycle 422. A location is deleted, and put back, through the records' one delete
+ * (`StockLocationRecords`), which refuses the default and one still named by a place, a movement or a receipt.
  */
 #[ApiResource(
     shortName: 'StockLocation',
@@ -56,12 +55,6 @@ use Symfony\Component\Validator\Constraints as Assert;
             normalizationContext: ['groups' => [self::READ]],
             denormalizationContext: ['groups' => [self::WRITE, RecordVersion::REVISE]],
             validationContext: ['groups' => [self::WRITE, RecordVersion::REVISE]],
-        ),
-        new Delete(
-            uriTemplate: '/companies/{companyId}/stock-locations/{locationId}',
-            processor: DeleteStockLocationProcessor::class,
-            security: 'is_granted("ROLE_USER")',
-            read: false,
         ),
     ],
 )]

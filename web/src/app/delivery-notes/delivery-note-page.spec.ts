@@ -352,6 +352,7 @@ describe('DeliveryNotePage', () => {
     [
       'delivery_note.read',
       'delivery_note.write',
+      'delivery_note.remove',
       'delivery_note.validate',
       'invoice.write',
       'customer.read',

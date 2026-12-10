@@ -43,6 +43,7 @@ import { FormatFacade } from '../shared/i18n/format-facade';
 import { typedText } from '../shared/form/typed-text';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { UnreadParts } from '../shared/feedback/unread-parts';
+import { keyName } from '../shared/actions/shortcuts-sheet';
 import { SettingsFacade } from '../shared/settings/settings-facade';
 import { PRESENTATION } from '../shared/settings/settings-registry';
 
@@ -76,6 +77,10 @@ export class ProductsPage implements OnInit {
   protected readonly tabs = PRODUCTS_TABS;
   private readonly facade = inject(ProductsFacade);
   private readonly auth = inject(AuthFacade);
+  /** The person's key for a new product, named on the button: N opens it from this list. */
+  protected readonly newKey = computed(() => this.keys().new);
+  protected readonly keyName = keyName;
+  private readonly keys = inject(SettingsFacade).value(PRESENTATION.shortcuts);
   private readonly format = inject(FormatFacade);
   private readonly deletes = inject(RecordDeletes);
   /** Whether the person reads a margin as a share of the price or of the cost. */
@@ -118,6 +123,7 @@ export class ProductsPage implements OnInit {
     },
   }));
   protected readonly mayWrite = computed(() => this.auth.hasPermission('product.write'));
+  protected readonly mayRemove = computed(() => this.auth.hasPermission('product.remove'));
   /** Who a product is bought from is written with the product, while the company keeps vendors. */
   protected readonly mayImportVendors = computed(() => this.auth.hasModule('vendors'));
   /** What a product was bought for is a cost, read only by whoever may read costs, as the API offers the file. */

@@ -152,6 +152,7 @@ export class ExpensePage {
   protected readonly options = this.facade.options;
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
   protected readonly mayWrite = computed(() => this.auth.hasPermission('expense.write'));
+  protected readonly mayRemove = computed(() => this.auth.hasPermission('expense.remove'));
 
   /** Null while a new expense is filled in; undefined until the expense asked for has been read. */
   protected readonly current = computed(() => {
@@ -501,7 +502,7 @@ export class ExpensePage {
         undoable: true,
         disabled: busy,
         run: () => void this.remove(),
-        shown: may && this.current() != null,
+        shown: may && this.current() != null && this.mayRemove(),
       },
     ];
   });

@@ -324,7 +324,7 @@ final class CategoryMergeTest extends ApiTestCase
 
     private function signedIn(bool $prove = true): void
     {
-        $this->createUser('shop@twes.local', self::PASSWORD, $this->company, ['company.read', 'product.read', 'product.write'], 'member');
+        $this->createUser('shop@twes.local', self::PASSWORD, $this->company, ['company.read', 'product.read', 'product.write', 'product.remove'], 'member');
         $this->login('shop@twes.local', self::PASSWORD);
         self::assertResponseIsSuccessful();
         if ($prove) {

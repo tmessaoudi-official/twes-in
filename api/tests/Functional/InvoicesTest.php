@@ -1268,7 +1268,7 @@ final class InvoicesTest extends ApiTestCase
     public function testAnUnpaidInstrumentLeavesNoPaymentAndAHeldOneIsTakenOut(): void
     {
         // company.read, as every role holds it: putting back reads the company's removals.
-        $this->signedIn(['company.read', 'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit', 'payment.write']);
+        $this->signedIn(['company.read', 'invoice.read', 'invoice.write', 'invoice.remove', 'invoice.issue', 'invoice.credit', 'payment.write', 'payment.remove']);
         $today = self::dayOf($this->company);
         $id = $this->issuedInvoice();
         $due = $this->stringAt($this->json(), 'amountDue');
@@ -1307,7 +1307,7 @@ final class InvoicesTest extends ApiTestCase
     {
         // The cap is checked when an instrument is received; the bin put one back without it, so the portfolio could
         // hold two cheques for one debt.
-        $this->signedIn(['company.read', 'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit', 'payment.write']);
+        $this->signedIn(['company.read', 'invoice.read', 'invoice.write', 'invoice.remove', 'invoice.issue', 'invoice.credit', 'payment.write', 'payment.remove']);
         $today = self::dayOf($this->company);
         $id = $this->issuedInvoice();
         $due = $this->stringAt($this->json(), 'amountDue');

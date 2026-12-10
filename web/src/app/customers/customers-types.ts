@@ -11,7 +11,7 @@ export const CUSTOMER_CHECK_REASONS: readonly CustomerCheckReason[] = ['identifi
 
 /** Why the API refused, as the customers screens translate it. */
 export type CustomersError =
-  'network' | 'not_found' | 'number_taken' | 'name_taken' | 'in_use' | 'invalid' | 'record_changed';
+  'network' | 'not_found' | 'number_taken' | 'name_taken' | 'invalid' | 'record_changed';
 
 export type CustomerKind = 'company' | 'individual';
 export const CUSTOMER_KINDS: readonly CustomerKind[] = ['company', 'individual'];

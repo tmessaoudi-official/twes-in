@@ -108,11 +108,11 @@ export class ProductCategoriesPage implements OnInit {
         run: (row) => void this.remove(row),
         disabled: () => this.busy(),
         // Offered as the API says: never over a product, over a subcategory only where the company takes the links off.
-        shown: (row) => this.mayWrite() && row.offersDelete,
+        shown: (row) => this.mayRemove() && row.offersDelete,
       },
     ],
-    // Categories are selected to be merged, which only a person who may change them can do.
-    ...(this.mayWrite() ? { selection: { countKey: 'products.categories.selected' } } : {}),
+    // Categories are selected to be merged, which only a person who may remove them can do.
+    ...(this.mayRemove() ? { selection: { countKey: 'products.categories.selected' } } : {}),
   }));
   /** The categories ticked on the page shown, by id, in the order they were ticked. */
   protected readonly selected = signal<readonly string[]>([]);
@@ -146,6 +146,7 @@ export class ProductCategoriesPage implements OnInit {
     },
   }));
   protected readonly mayWrite = computed(() => this.auth.hasPermission('product.write'));
+  protected readonly mayRemove = computed(() => this.auth.hasPermission('product.remove'));
   protected readonly rowTestId = (row: ProductCategoryListRow): string =>
     `product-category-${row.name}`;
 

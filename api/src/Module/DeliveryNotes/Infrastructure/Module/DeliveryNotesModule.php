@@ -26,7 +26,7 @@ final readonly class DeliveryNotesModule implements DeclaresModule
             self::KEY,
             'modules.delivery_notes',
             [CustomersModule::KEY, ProductsModule::KEY],
-            [DeliveryNotePermission::READ, DeliveryNotePermission::WRITE, DeliveryNotePermission::VALIDATE],
+            [DeliveryNotePermission::READ, DeliveryNotePermission::WRITE, DeliveryNotePermission::REMOVE, DeliveryNotePermission::VALIDATE],
         );
     }
 }

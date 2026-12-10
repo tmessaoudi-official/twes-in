@@ -49,6 +49,14 @@ d=$(repo); printf '@Component({}) export class APage { init() { this.live.reload
 out=$(bash "$GATE" --root "$d" 2>&1); check "a list filtered by the reader's role that does not hear the session is named" $? 1 "$out" "x/a-page.ts reads again on WATCHED_KINDS"
 printf '@Component({}) export class APage { init() { this.live.reloadOn(\n      withSessionKinds(WATCHED_KINDS), () => this.facade.load(id), this.destroyRef); } }\n' > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" 2>&1); check "a list filtered by the reader's role that hears the session passes" $? 0 "$out" "OK"
+d=$(repo); printf "@Component({}) export class APage { init() { this.live.reloadOn(['recurring_invoice'], () => this.facade.load(id), this.destroyRef); } cols = [{ value: (row) => row.customerName }]; }\n" > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "a list showing a customer's name and never hearing customer is named" $? 1 "$out" "x/a-page.ts shows row.customerName"
+printf "@Component({}) export class APage { init() { this.live.reloadOn(\n      ['recurring_invoice', 'customer'], () => this.facade.load(id), this.destroyRef); } cols = [{ value: (row) => row.customerName }]; }\n" > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "a list hearing the kind its column shows passes" $? 0 "$out" "1 columns showing another record"
+printf "@Component({}) export class APage { init() { this.live.reloadOn(['price_list'], () => this.facade.load(id), this.destroyRef); } protected groupName(row: R) { return ''; } }\n" > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "a group's name drawn by a method is a column too" $? 1 "$out" "never names customer_group"
+printf "@Component({}) export class APage { init() { this.live.reloadOn(['stock'], () => this.facade.load(id), this.destroyRef); } cols = [{ value: (row) => row.productLabel }, { value: (row) => row.payee }]; }\n" > "$d/web/src/app/x/a-page.ts"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "every field of the table is read, each named" $? 1 "$out" "row.payee"
 d=$(repo); printf '@Component({}) export class APage { init() { void this.facade.load(id); } }\n' > "$d/web/src/app/x/a-page.spec.ts"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" 2>&1); check "a spec is not a page" $? 1 "$out" "pass over nothing"
 d=$(repo); git -C "$d" add -A

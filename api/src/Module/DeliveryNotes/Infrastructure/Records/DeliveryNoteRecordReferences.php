@@ -24,7 +24,7 @@ final readonly class DeliveryNoteRecordReferences implements DeclaresRecordRefer
     {
         // Only a draft is deleted: a validated note moved the stock and was handed over. A draft has no number yet, so it
         // reads as the customer it delivers.
-        return [new RecordSubject('delivery_note', DeliveryNotePermission::WRITE, DeliveryNotesModule::KEY, ['number'], whereColumn: 'status', whereValues: [DeliveryNoteStatus::Draft->value], labelTable: 'customer', labelKey: 'customer_id', labelTableColumns: ['number', 'name'])];
+        return [new RecordSubject('delivery_note', DeliveryNotePermission::WRITE, DeliveryNotesModule::KEY, ['number'], whereColumn: 'status', whereValues: [DeliveryNoteStatus::Draft->value], labelTable: 'customer', labelKey: 'customer_id', labelTableColumns: ['number', 'name'], removePermission: DeliveryNotePermission::REMOVE)];
     }
 
     public function references(): array

@@ -18,5 +18,6 @@ final class StockPermission
 {
     public const string READ = 'stock.read';
     public const string WRITE = 'stock.write';
+    public const string REMOVE = 'stock.remove';
     public const string SELL_SHORT = 'stock.sell_short';
 }

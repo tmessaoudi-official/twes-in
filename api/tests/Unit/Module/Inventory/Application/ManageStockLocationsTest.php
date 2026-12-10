@@ -10,18 +10,12 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Module\Inventory\Application;
 
 use App\Audit\Application\AuditEntry;
-use App\Fiscal\Domain\Model\Unit;
 use App\Module\Inventory\Application\Location\ManageStockLocations;
 use App\Module\Inventory\Application\Location\StockLocationCodeTaken;
-use App\Module\Inventory\Application\Location\StockLocationInUse;
 use App\Module\Inventory\Application\Location\StockLocationNotFound;
 use App\Module\Inventory\Domain\Exception\InvalidStockLocation;
 use App\Module\Inventory\Domain\Model\StockLocation;
-use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\ValueObject\StockLocationKind;
-use App\Module\Products\Domain\Model\Product;
-use App\Module\Products\Domain\ValueObject\ProductDetails;
-use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
 use App\Tests\Support\FakeTransactions;
@@ -144,35 +138,6 @@ final class ManageStockLocationsTest extends TestCase
 
         $this->expectException(StockLocationNotFound::class);
         $this->manage->revise($this->company, Uuid::v7(), null, StockLocationKind::Rack, 'R1', 'Rayonnage 1', $actor);
-    }
-
-    public function testALocationIsDeletedOnlyOnceEmptyAndTheDefaultIsKept(): void
-    {
-        $default = $this->manage->defaultOf($this->main);
-        $zone = $this->manage->create($this->company, $this->main->getId(), null, StockLocationKind::Zone, 'Z1', 'Zone 1', null);
-        $rack = $this->manage->create($this->company, $this->main->getId(), $zone->getId(), StockLocationKind::Rack, 'R1', 'Rayonnage 1', null);
-        $bin = $this->manage->create($this->company, $this->main->getId(), $zone->getId(), StockLocationKind::Bin, 'B1', 'Casier 1', null);
-        $piece = Unit::create($this->company, 'C62', 'Pièce', 0, 1, $this->clock->now());
-        $laptop = Product::create($this->company, 'ART-001', new ProductDetails('Portable', null, ProductKind::Goods, '1250'), $piece, null, [], $this->clock->now());
-        $this->movements->save(StockMovement::receipt($laptop, $rack, '1', null, $this->clock->now()));
-
-        foreach ([$default, $zone, $rack] as $kept) {
-            try {
-                $this->manage->delete($this->company, $kept->getId(), null);
-                self::fail(\sprintf('The location %s was deleted.', $kept->getCode()));
-            } catch (StockLocationInUse) {
-            }
-        }
-        self::assertSame(1, $this->manage->movementCount($rack));
-
-        $actor = Uuid::v7();
-        $this->manage->delete($this->company, $bin->getId(), $actor);
-
-        self::assertNull($this->locations->ofIdInCompany($bin->getId(), $this->company->getId()));
-        $last = $this->lastEntry();
-        self::assertSame([ManageStockLocations::DELETED, $actor], [$last->action, $last->actorUserId]);
-        $this->expectException(StockLocationNotFound::class);
-        $this->manage->delete($this->company, $bin->getId(), $actor);
     }
 
     /**

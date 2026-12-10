@@ -197,9 +197,9 @@ describe('RecurringExpensesPage', () => {
     expect(other).toContain('Tous les 2 mois, le 10');
     expect(other).toContain('Montant variable');
     expect(other).toContain('Terminée');
-    // It reads again when another tab or member changes one, or a draft it made.
+    // It reads again when another tab or member changes one, or a draft it made, or the vendor a row names (S5.27d lf-stale).
     expect(live.reloadOn).toHaveBeenCalledWith(
-      ['recurring_expense', 'expense'],
+      ['recurring_expense', 'expense', 'vendor'],
       expect.any(Function),
       expect.anything(),
     );

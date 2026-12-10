@@ -28,7 +28,7 @@ final readonly class ExpenseRecordReferences implements DeclaresRecordReferences
     public function subjects(): array
     {
         // A draft has no number: it reads as what it bought.
-        return [new RecordSubject('expense', ExpensePermission::WRITE, ExpensesModule::KEY, ['description'], whereColumn: 'status', whereValues: [ExpenseStatus::Draft->value])];
+        return [new RecordSubject('expense', ExpensePermission::WRITE, ExpensesModule::KEY, ['description'], whereColumn: 'status', whereValues: [ExpenseStatus::Draft->value], removePermission: ExpensePermission::REMOVE)];
     }
 
     public function references(): array

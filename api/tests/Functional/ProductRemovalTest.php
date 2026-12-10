@@ -56,7 +56,7 @@ final class ProductRemovalTest extends ApiTestCase
 
     public function testAProductNothingNamesGoesWithWhatBelongsToItAndComesBackAsItWas(): void
     {
-        $this->signedIn(['product.read', 'product.write', 'stock.read']);
+        $this->signedIn(['product.read', 'product.write', 'product.remove', 'stock.read']);
         $product = $this->aProduct('VIS-6', 'Vis 6 mm');
         $photo = $this->photoOf($product);
         $this->belonging($product);
@@ -87,7 +87,7 @@ final class ProductRemovalTest extends ApiTestCase
      */
     public function testAPendingDeletesPhotosOutliveTheTaskRemovingBytesNoRowNames(): void
     {
-        $this->signedIn(['product.read', 'product.write', 'stock.read']);
+        $this->signedIn(['product.read', 'product.write', 'product.remove', 'stock.read']);
         $product = $this->aProduct('VIS-8', 'Vis 8 mm');
         $photo = $this->photoOf($product);
         $this->postJson($this->path('record-removals'), ['subject' => 'product', 'ids' => [$product]]);
@@ -111,7 +111,7 @@ final class ProductRemovalTest extends ApiTestCase
 
     public function testAProductAMovementOrAPriceListNamesIsRefusedAndKept(): void
     {
-        $this->signedIn(['product.read', 'product.write', 'stock.read', 'stock.write']);
+        $this->signedIn(['product.read', 'product.write', 'product.remove', 'stock.read', 'stock.write', 'stock.remove']);
         $product = $this->aProduct('VIS-8', 'Vis 8 mm');
         $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $product, 'locationId' => $this->siteId(), 'quantity' => '3']);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
@@ -154,7 +154,7 @@ final class ProductRemovalTest extends ApiTestCase
      */
     public function testAProductWhoseVendorWentSinceComesBackOnlyAfterTheVendor(): void
     {
-        $this->signedIn(['product.read', 'product.write', 'vendor.read', 'vendor.write']);
+        $this->signedIn(['product.read', 'product.write', 'product.remove', 'vendor.read', 'vendor.write', 'vendor.remove']);
         $product = $this->aProduct('VIS-12', 'Vis 12 mm');
         $this->em()->getConnection()->insert('product_vendor', ['id' => Uuid::v7()->toRfc4122(), 'company_id' => $this->companyId(), 'product_id' => $product, 'vendor_id' => $this->vendorId, 'created_at' => '2026-10-20 08:00:00']);
         $productRemoval = $this->removed('product', $product);
@@ -176,7 +176,7 @@ final class ProductRemovalTest extends ApiTestCase
     /** Once final, the photo's files and their bytes go, but a file something else still names stays. */
     public function testAFinalDeleteLetsThePhotosFilesGoThatNothingElseNames(): void
     {
-        $this->signedIn(['product.read', 'product.write']);
+        $this->signedIn(['product.read', 'product.write', 'product.remove']);
         $product = $this->aProduct('VIS-14', 'Vis 14 mm');
         $this->photoOf($product);
         $files = $this->em()->getConnection()->fetchAssociative('SELECT original_file_id, large_file_id, small_file_id FROM product_photo WHERE product_id = ?', [$product]);
@@ -210,7 +210,7 @@ final class ProductRemovalTest extends ApiTestCase
     /** A file the copy of a delete still pending names may come back with it: another delete ending leaves it. */
     public function testAFileAnotherPendingDeleteStillNamesStays(): void
     {
-        $this->signedIn(['product.read', 'product.write']);
+        $this->signedIn(['product.read', 'product.write', 'product.remove']);
         $first = $this->aProduct('VIS-16', 'Vis 16 mm');
         $second = $this->aProduct('VIS-18', 'Vis 18 mm');
         $this->photoOf($first);
@@ -231,7 +231,7 @@ final class ProductRemovalTest extends ApiTestCase
     /** A setting kept at another level is no product's, whatever its level id says. */
     public function testOnlyTheSettingsKeptAtTheProductsLevelGoWithIt(): void
     {
-        $this->signedIn(['product.read', 'product.write']);
+        $this->signedIn(['product.read', 'product.write', 'product.remove']);
         $product = $this->aProduct('VIS-20', 'Vis 20 mm');
         $this->em()->getConnection()->insert('setting', ['id' => Uuid::v7()->toRfc4122(), 'company_id' => $this->companyId(), 'level' => 'customer', 'level_id' => SettingAddress::customer($this->company, Uuid::fromString($product))->levelId, 'key' => 'article.stock_tracking', 'value' => 'false', 'updated_at' => '2026-10-20 08:00:00']);
 

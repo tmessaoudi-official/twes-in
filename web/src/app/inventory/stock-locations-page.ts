@@ -31,6 +31,7 @@ import {
 } from '../shared/form/form-builder';
 import { listRecord } from '../shared/form/list-record';
 import { RecordChanged } from '../shared/form/record-changed';
+import { RecordDeletes } from '../shared/records/record-deletes';
 import type { FormDescriptor, FormValues } from '../shared/form/form-types';
 import type { EmptyState, ListDescriptor } from '../shared/list/list-types';
 import { DataList, DataListCell } from '../shared/list/data-list';
@@ -80,6 +81,7 @@ export class StockLocationsPage implements OnInit {
   private readonly auth = inject(AuthFacade);
   private readonly dialog = inject(MatDialog);
   private readonly texts = inject(TextsParts);
+  private readonly deletes = inject(RecordDeletes);
 
   /**
    * Reading what a place holds is open to anyone who reads stock, the map or not; editing is what a writer came for;
@@ -120,17 +122,11 @@ export class StockLocationsPage implements OnInit {
         labelParams: (row) => ({ name: row.path }),
         icon: 'delete',
         destructive: true,
+        // Asks nothing: the toast offers « Annuler », and « Récemment supprimés » keeps it a day; a place still used is refused by name.
+        undoable: true,
         run: (row) => void this.remove(row),
         disabled: () => this.busy(),
-        shown: (row) => this.mayWrite() && !row.isDefault,
-        confirm: (row) => ({
-          kind: 'definitif',
-          title: 'inventory.delete_title',
-          message: 'inventory.delete_message',
-          messageParams: { name: row.path },
-          confirmLabel: 'inventory.delete_confirm',
-          keepLabel: 'inventory.keep',
-        }),
+        shown: (row) => this.mayRemove() && !row.isDefault,
       },
     ],
   }));
@@ -164,6 +160,7 @@ export class StockLocationsPage implements OnInit {
     },
   }));
   protected readonly mayWrite = computed(() => this.auth.hasPermission('stock.write'));
+  protected readonly mayRemove = computed(() => this.auth.hasPermission('stock.remove'));
   protected readonly rowTestId = (row: StockLocationListRow): string =>
     `stock-location-${row.code}`;
 
@@ -306,6 +303,8 @@ export class StockLocationsPage implements OnInit {
   protected async remove(row: StockLocationRow): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId || this.busy()) return;
-    await this.facade.deleteLocation(companyId, row.id);
+    await this.deletes.remove(companyId, 'stock_location', [
+      { id: row.id, label: `${row.code} ${row.name}` },
+    ]);
   }
 }

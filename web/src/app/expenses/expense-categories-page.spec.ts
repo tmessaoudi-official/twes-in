@@ -23,6 +23,7 @@ import {
 import { ExpenseCategoriesPage } from './expense-categories-page';
 import { ExpensesFacade } from './expenses-facade';
 import type { ExpenseCategoryRow, ExpensesError } from './expenses-types';
+import type { FieldRefusal } from '../shared/form/field-refusals';
 import { Feedback } from '../shared/feedback/feedback';
 import {
   provideQuietFeedback,
@@ -37,6 +38,9 @@ class StaticLoader implements TranslateLoader {
     return of({
       expenses: {
         errors: { name_taken: 'Une autre catégorie sous le même parent porte déjà ce nom.' },
+      },
+      import: {
+        rejections: { under_itself: 'Rien ne se range sous lui-même.' },
       },
     });
   }
@@ -59,11 +63,13 @@ const fuel: ExpenseCategoryRow = {
 
 describe('ExpenseCategoriesPage', () => {
   const error = signal<ExpensesError | null>(null);
+  const refusals = signal<readonly FieldRefusal[]>([]);
   const categories = signal<readonly ExpenseCategoryRow[]>([vehicles, fuel]);
   const facade = {
     categories: categories.asReadonly(),
     busy: signal(false).asReadonly(),
     error: error.asReadonly(),
+    refusals: refusals.asReadonly(),
     readFailed: computed(() => error() !== null),
     loadCategories: vi.fn(),
     createCategory: vi.fn(),
@@ -100,6 +106,7 @@ describe('ExpenseCategoriesPage', () => {
 
   beforeEach(() => {
     error.set(null);
+    refusals.set([]);
     categories.set([vehicles, fuel]);
     error.set(null);
     facade.loadCategories.mockReset().mockResolvedValue(undefined);
@@ -254,6 +261,25 @@ describe('ExpenseCategoriesPage', () => {
 
     expect(q('expense-category-form')).not.toBeNull();
     expect(q('expense-categories-error')?.textContent).toContain('porte déjà ce nom');
+  });
+
+  it('says under its field what a save was refused for, and nothing more above the form', async () => {
+    await create();
+    q('row-action-edit-k2')!.click();
+    await settle();
+    facade.reviseCategory.mockImplementationOnce(async () => {
+      error.set('invalid');
+      refusals.set([{ field: 'parentId', reason: 'under_itself', params: {} }]);
+      return false;
+    });
+    type('field-name', 'Carburant et péages');
+    fixture.detectChanges();
+    q('expense-category-save')!.click();
+    await settle();
+
+    expect(facade.reviseCategory).toHaveBeenCalled();
+    expect(q('field-error-parentId')?.textContent).toContain('Rien ne se range sous lui-même.');
+    expect(q('expense-categories-error')).toBeNull();
   });
 
   it('offers no change to a reader', async () => {

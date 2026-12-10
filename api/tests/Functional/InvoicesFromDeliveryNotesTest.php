@@ -861,8 +861,8 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
     private function createSales(): void
     {
         $this->createUser('sales@twes.local', 'password-1234', $this->company, [
-            'delivery_note.read', 'delivery_note.write', 'delivery_note.validate',
-            'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit',
+            'delivery_note.read', 'delivery_note.write', 'delivery_note.remove', 'delivery_note.validate',
+            'invoice.read', 'invoice.write', 'invoice.remove', 'invoice.issue', 'invoice.credit',
             'company.read', 'company.settings',
         ], 'member');
     }

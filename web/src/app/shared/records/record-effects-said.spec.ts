@@ -92,7 +92,8 @@ describe('RecordEffectsSaid', () => {
 
   it('counts a table the screens do not name, or a folded answer, as other records', async () => {
     await say([
-      effect(LINKS_CLEARED, 'stock_location', 3),
+      // A table no screen words, whatever tables they come to name.
+      effect(LINKS_CLEARED, 'table_no_screen_names', 3),
       { kind: LINKS_NOT_RESTORED, id: null, params: {}, count: 4 },
     ]);
 

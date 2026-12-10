@@ -14,4 +14,5 @@ final class VendorPermission
 {
     public const string READ = 'vendor.read';
     public const string WRITE = 'vendor.write';
+    public const string REMOVE = 'vendor.remove';
 }

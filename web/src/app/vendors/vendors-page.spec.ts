@@ -163,6 +163,11 @@ describe('VendorsPage', () => {
     expect(facade.loadPage).toHaveBeenCalledWith('c1', expect.objectContaining({ page: 1 }));
   });
 
+  it('names the key that opens a new vendor from here, as N does on this list', () => {
+    expect(q('vendor-add')?.getAttribute('aria-keyshortcuts')).toBe('n');
+    expect(q('vendor-add')?.querySelector('kbd')?.textContent).toBe('N');
+  });
+
   it('offers a new vendor to a writer only', async () => {
     expect(q('vendor-add')?.getAttribute('href')).toBe('/vendors/new');
 

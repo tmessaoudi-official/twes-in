@@ -179,9 +179,9 @@ final class CustomerSettingsTest extends ApiTestCase
         $this->sendJson('PUT', $this->path(self::TERMS), ['level' => 'customer_group', 'customerGroupId' => $emptyId, 'value' => 45]);
         self::assertResponseIsSuccessful();
 
-        $this->sendJson('DELETE', '/api/companies/'.$this->company->getId()->toRfc4122().'/customer-groups/'.$emptyId);
+        $this->postJson('/api/companies/'.$this->company->getId()->toRfc4122().'/record-removals', ['subject' => 'customer_group', 'ids' => [$emptyId]]);
 
-        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         self::assertEquals(0, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM setting WHERE level = 'customer_group'"));
     }
 

@@ -25,7 +25,7 @@ final readonly class PriceListRecordReferences implements DeclaresRecordReferenc
 {
     public function subjects(): array
     {
-        return [new RecordSubject('price_list', ProductPermission::WRITE, PriceListsModule::KEY, ['name'])];
+        return [new RecordSubject('price_list', ProductPermission::WRITE, PriceListsModule::KEY, ['name'], removePermission: ProductPermission::REMOVE)];
     }
 
     public function references(): array

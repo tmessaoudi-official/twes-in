@@ -24,7 +24,7 @@ final readonly class RecurringExpenseRecords implements DeclaresRecordReferences
 {
     public function subjects(): array
     {
-        return [new RecordSubject('recurring_expense', ExpensePermission::WRITE, RecurringExpensesModule::KEY, [], labelTable: 'expense', labelKey: 'model_expense_id', labelTableColumns: ['description'])];
+        return [new RecordSubject('recurring_expense', ExpensePermission::WRITE, RecurringExpensesModule::KEY, [], labelTable: 'expense', labelKey: 'model_expense_id', labelTableColumns: ['description'], removePermission: ExpensePermission::REMOVE)];
     }
 
     public function references(): array

@@ -70,8 +70,10 @@ export class InvoiceInstruments {
   readonly scale = input.required<number>();
   /** The company's today (ISO), the day a new instrument starts due on. */
   readonly today = input.required<string>();
-  /** Whether the member may receive, move and delete them (`payment.write`). */
+  /** Whether the member may receive and move them (`payment.write`). */
   readonly mayPay = input(false);
+  /** Whether the member may delete one still held (`payment.remove`), beside receiving them. */
+  readonly mayRemove = input(false);
   /** Said after cashing: the invoice's payments and what is due have changed. */
   readonly changed = output<void>();
 

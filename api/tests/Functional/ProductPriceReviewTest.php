@@ -56,7 +56,7 @@ final class ProductPriceReviewTest extends ApiTestCase
     /** A product merged away keeps no review of its own: « À surveiller » no longer lists it. */
     public function testAProductMergedAwayLeavesTheWatch(): void
     {
-        $this->signedIn(['company.read', 'product.read', 'product.write', 'product.cost.read', 'stock.read', 'stock.write']);
+        $this->signedIn(['company.read', 'product.read', 'product.write', 'product.remove', 'product.cost.read', 'stock.read', 'stock.write', 'stock.remove']);
         $this->stepUp('password-1234');
         $this->receive('1000');
         $this->receive('1100');

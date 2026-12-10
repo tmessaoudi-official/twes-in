@@ -69,9 +69,4 @@ final class InMemoryStockLocations implements StockLocationRepository
             $this->locations[] = $location;
         }
     }
-
-    public function remove(StockLocation $location): void
-    {
-        $this->locations = array_values(array_filter($this->locations, static fn (StockLocation $l) => $l !== $location));
-    }
 }

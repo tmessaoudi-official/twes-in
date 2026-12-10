@@ -78,10 +78,11 @@ describe('InvoiceInstruments', () => {
 
   async function show(
     shown: InstrumentRow[],
-    options: { mayPay?: boolean; amountDue?: string } = {},
+    options: { mayPay?: boolean; mayRemove?: boolean; amountDue?: string } = {},
   ): Promise<void> {
     rows = shown;
     fixture.componentRef.setInput('mayPay', options.mayPay ?? true);
+    fixture.componentRef.setInput('mayRemove', options.mayRemove ?? true);
     fixture.componentRef.setInput('amountDue', options.amountDue ?? '1178.100');
     await settle();
   }
@@ -153,6 +154,13 @@ describe('InvoiceInstruments', () => {
 
     expect(q('instrument-i1-cash')).toBeNull();
     expect(q('instrument-receive')).toBeNull();
+  });
+
+  it('offers no delete to a member who may record payments but not remove them', async () => {
+    await show([held], { mayRemove: false });
+
+    expect(q('instrument-i1-cash')).not.toBeNull();
+    expect(q('instrument-i1-delete')).toBeNull();
   });
 
   // Audit 2026-10-06, C-8: every step on a cheque or traite asks through the shared confirmation, which says it cannot

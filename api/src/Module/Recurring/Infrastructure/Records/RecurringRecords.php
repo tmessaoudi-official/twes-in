@@ -23,7 +23,7 @@ final readonly class RecurringRecords implements DeclaresRecordReferences
 {
     public function subjects(): array
     {
-        return [new RecordSubject('recurring_invoice', InvoicePermission::WRITE, RecurringModule::KEY, [], labelTable: 'invoice', labelKey: 'model_invoice_id', labelTableColumns: ['number'], labelNextTable: 'customer', labelNextKey: 'customer_id', labelNextColumns: ['name'])];
+        return [new RecordSubject('recurring_invoice', InvoicePermission::WRITE, RecurringModule::KEY, [], labelTable: 'invoice', labelKey: 'model_invoice_id', labelTableColumns: ['number'], labelNextTable: 'customer', labelNextKey: 'customer_id', labelNextColumns: ['name'], removePermission: InvoicePermission::REMOVE)];
     }
 
     public function references(): array

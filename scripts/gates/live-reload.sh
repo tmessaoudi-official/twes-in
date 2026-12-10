@@ -80,5 +80,35 @@ for file in "${files[@]}"; do
     status=1
   fi
 done
+# A column showing another record's name or code is that record read too: recurring invoices showed a model's number and
+# a customer's name, price lists a group's, stock movements a product's, and none heard it renamed (S5.27d lf-stale). A
+# field of this table on a screen that reads again on changes makes it name that kind; a new such field joins the table.
+declare -A shown=(
+  ['row\.customerName\b']=customer
+  ['row\.vendorName\b']=vendor
+  ['row\.payee\b']=vendor
+  ['row\.productName\b']=product
+  ['row\.productLabel\b']=product
+  ['row\.modelNumber\b']=invoice
+  ['row\.establishmentCode\b']=establishment
+  ['row\.establishmentName\b']=establishment
+  ['row\.locationCode\b']=stock_location
+  ['row\.locationName\b']=stock_location
+  ['\bgroupName\(row']=customer_group
+)
+columns=0
+for file in "${files[@]}"; do
+  grep -q '@Component(' "$root/$file" 2>/dev/null || continue
+  grep -q 'reloadOn(' "$root/$file" || continue
+  for field in "${!shown[@]}"; do
+    grep -qP "$field" "$root/$file" || continue
+    columns=$((columns + 1))
+    kind=${shown[$field]}
+    if ! KIND="$kind" perl -0ne 'exit(/reloadOn\(\s*(withSessionKinds\(\s*)?\[[^\]]*\x27\Q$ENV{KIND}\E\x27/ ? 0 : 1)' "$root/$file"; then
+      printf 'live-reload: FAIL — %s shows %s and never names %s in a reloadOn: what it shows of a %s changed elsewhere stays as first read\n' "$file" "$(sed 's/\\[bs]//g; s/\\//g' <<<"$field")" "$kind" "$kind"
+      status=1
+    fi
+  done
+done
 ((status)) && exit 1
-printf 'live-reload: OK — %d screens read again on a live change (%d exempt with a reason); %d lists kept by listRecord read again on their kind; %d stock readers hear stock\n' "$checked" "${#exempt[@]}" "$lists" "$stocked"
+printf 'live-reload: OK — %d screens read again on a live change (%d exempt with a reason); %d lists kept by listRecord read again on their kind; %d stock readers hear stock; %d columns showing another record hear it\n' "$checked" "${#exempt[@]}" "$lists" "$stocked" "$columns"

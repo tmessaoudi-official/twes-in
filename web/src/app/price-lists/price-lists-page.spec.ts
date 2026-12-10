@@ -218,6 +218,16 @@ describe('PriceListsPage', () => {
     expect(facade.load).toHaveBeenCalledWith('c1');
   });
 
+  // A group renamed elsewhere changes the scope a list shows: its name is read again (S5.27d lf-stale).
+  it('reads the groups again when a teammate renames one', async () => {
+    await render();
+    facade.load.mockClear();
+
+    await announceSaved('customer_group', 'g1');
+
+    expect(facade.load).toHaveBeenCalledWith('c1');
+  });
+
   /** Opens a row's action, from the row or from its « ⋮ », whichever the width left it in. */
   async function rowAction(id: string, rowId: string, settle: () => Promise<void>): Promise<void> {
     const anywhere = (testId: string) =>

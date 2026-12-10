@@ -18,8 +18,6 @@ use App\Module\Customers\Domain\Exception\InvalidCustomerGroup;
 use App\Module\Customers\Domain\Model\CustomerGroup;
 use App\Module\Customers\Domain\Repository\CustomerGroupRepository;
 use App\Module\Customers\Domain\Repository\CustomerRepository;
-use App\Settings\Application\ForgetSettings;
-use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Shared\Application\RecordChanged;
 use App\Shared\Application\RecordVersions;
 use App\Shared\Application\Transactions;
@@ -29,21 +27,18 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * A company's customer groups: listed by name, each name used once, and deleted only once no customer belongs to it,
- * taking the defaults set for it along.
- * Audited with the names of the fields a revision changed, never their values.
+ * A company's customer groups: listed by name, each name used once. Deleting one is the records engine's, which keeps
+ * it a day to put back. Audited with the names of the fields a revision changed, never their values.
  */
 final readonly class ManageCustomerGroups implements DeclaresAuditActions
 {
     public const string ENTITY_TYPE = 'customer_group';
     public const string CREATED = 'customer_group.created';
     public const string REVISED = 'customer_group.revised';
-    public const string DELETED = 'customer_group.deleted';
 
     public function __construct(
         private CustomerGroupRepository $groups,
         private CustomerRepository $customers,
-        private ForgetSettings $settings,
         private AuditTrail $audit,
         private ClockInterface $clock,
         private Transactions $transactions,
@@ -110,23 +105,6 @@ final readonly class ManageCustomerGroups implements DeclaresAuditActions
         });
     }
 
-    /**
-     * @throws CustomerGroupNotFound
-     * @throws CustomerGroupInUse
-     */
-    public function delete(Company $company, Uuid $id, ?Uuid $actorUserId): void
-    {
-        $this->transactions->run(function () use ($company, $id, $actorUserId): void {
-            $group = $this->find($company, $id);
-            if ($this->customers->countInGroup($group->getId()) > 0) {
-                throw new CustomerGroupInUse();
-            }
-            $this->settings->at(SettingAddress::customerGroup($company, $id));
-            $this->groups->remove($group);
-            $this->record($company, $id, self::DELETED, [], $actorUserId);
-        });
-    }
-
     private function find(Company $company, Uuid $id): CustomerGroup
     {
         return $this->groups->ofIdInCompany($id, $company->getId()) ?? throw new CustomerGroupNotFound();
@@ -142,7 +120,6 @@ final readonly class ManageCustomerGroups implements DeclaresAuditActions
     {
         return [
             self::CREATED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
-            self::DELETED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
             self::REVISED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
         ];
     }

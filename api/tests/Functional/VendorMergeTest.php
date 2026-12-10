@@ -752,7 +752,7 @@ final class VendorMergeTest extends ApiTestCase
 
     private function signedIn(bool $prove = true): void
     {
-        $permissions = ['company.read', 'vendor.read', 'vendor.write', 'expense.read', 'expense.write', 'purchase.read', 'purchase.write', 'purchase.receive', 'stock.read', 'stock.write', 'product.read', 'product.write', 'product.cost.read', 'accounting.export'];
+        $permissions = ['company.read', 'vendor.read', 'vendor.write', 'vendor.remove', 'expense.read', 'expense.write', 'expense.remove', 'purchase.read', 'purchase.write', 'purchase.remove', 'purchase.receive', 'stock.read', 'stock.write', 'stock.remove', 'product.read', 'product.write', 'product.remove', 'product.cost.read', 'accounting.export'];
         $this->createUser('shop@twes.local', self::PASSWORD, $this->company, $permissions, 'member');
         $this->login('shop@twes.local', self::PASSWORD);
         self::assertResponseIsSuccessful();

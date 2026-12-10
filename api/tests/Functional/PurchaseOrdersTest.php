@@ -34,9 +34,9 @@ final class PurchaseOrdersTest extends ApiTestCase
 {
     private const string ABSENT = '0192c3a4-0000-7000-8000-000000000000';
     private const string PASSWORD = 'password-1234';
-    private const array WRITER = ['company.read', 'purchase.read', 'purchase.write'];
+    private const array WRITER = ['company.read', 'purchase.read', 'purchase.write', 'purchase.remove'];
     private const array RECEIVER = ['company.read', 'purchase.read', 'purchase.receive'];
-    private const array BUYER = ['company.read', 'purchase.read', 'purchase.write', 'purchase.receive', 'product.cost.read'];
+    private const array BUYER = ['company.read', 'purchase.read', 'purchase.write', 'purchase.remove', 'purchase.receive', 'product.cost.read'];
 
     private Company $company;
     private string $vendor;

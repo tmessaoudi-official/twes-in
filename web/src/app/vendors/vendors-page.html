@@ -9,8 +9,14 @@
         <a mat-stroked-button routerLink="/imports/vendors" data-testid="vendors-import">
           {{ 'import.action' | translate }}
         </a>
-        <a mat-flat-button routerLink="/vendors/new" data-testid="vendor-add">
+        <a
+          mat-flat-button
+          routerLink="/vendors/new"
+          data-testid="vendor-add"
+          [attr.aria-keyshortcuts]="newKey()"
+        >
           {{ 'vendors.add' | translate }}
+          <kbd class="twes-button-key" aria-hidden="true">{{ keyName(newKey()) }}</kbd>
         </a>
       }
     </div>

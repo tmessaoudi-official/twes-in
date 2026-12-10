@@ -25,7 +25,7 @@ final readonly class QuoteRecordReferences implements DeclaresRecordReferences
     {
         // Only a draft is deleted: a sent quote is what the customer holds. A draft has no number yet, so it reads as
         // the customer it is made to.
-        return [new RecordSubject('quote', QuotePermission::WRITE, QuotesModule::KEY, ['number'], whereColumn: 'status', whereValues: [QuoteStatus::Draft->value], labelTable: 'customer', labelKey: 'customer_id', labelTableColumns: ['number', 'name'])];
+        return [new RecordSubject('quote', QuotePermission::WRITE, QuotesModule::KEY, ['number'], whereColumn: 'status', whereValues: [QuoteStatus::Draft->value], labelTable: 'customer', labelKey: 'customer_id', labelTableColumns: ['number', 'name'], removePermission: QuotePermission::REMOVE)];
     }
 
     public function references(): array

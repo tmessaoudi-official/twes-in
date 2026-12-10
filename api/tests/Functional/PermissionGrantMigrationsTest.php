@@ -16,6 +16,7 @@ use DoctrineMigrations\Version20261006100000;
 use DoctrineMigrations\Version20261021131500;
 use DoctrineMigrations\Version20261116150000;
 use DoctrineMigrations\Version20261118120000;
+use DoctrineMigrations\Version20261209000100;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\NullLogger;
 
@@ -23,7 +24,8 @@ use Psr\Log\NullLogger;
  * A permission split out of another keeps what roles already did: a role a company made for itself before the split, and
  * holding the permission that used to cover the action, is granted the new one. A built-in role is the seed's to define,
  * and a role that never held the old permission gains nothing. Credit notes left `invoice.write` for `invoice.credit`
- * (docs/SPEC.md § 7, audit 2026-10-06 B-12); deleting and merging customers left `customer.write` for `customer.remove`.
+ * (docs/SPEC.md § 7, audit 2026-10-06 B-12); deleting and merging customers left `customer.write` for `customer.remove`, and every other family's
+ * records left its write for its own remove.
  */
 final class PermissionGrantMigrationsTest extends ApiTestCase
 {
@@ -34,6 +36,10 @@ final class PermissionGrantMigrationsTest extends ApiTestCase
         yield 'removing customers' => [Version20261021131500::class, 'customer.read', 'customer.write', 'customer.remove'];
         yield 'the home\'s money cards' => [Version20261116150000::class, 'company.read', 'invoice.read', 'invoice.summary.read'];
         yield 'sign-in addresses' => [Version20261118120000::class, 'audit.read', 'user.write', 'audit.address.read'];
+        // Written out rather than read off the migration: a data provider runs before the kernel loads the migrations.
+        foreach (['vendor', 'product', 'expense', 'invoice', 'payment', 'quote', 'delivery_note', 'purchase', 'stock'] as $family) {
+            yield 'removing '.$family => [Version20261209000100::class, 'company.read', $family.'.write', $family.'.remove'];
+        }
     }
 
     /** @param class-string<AbstractMigration> $migration */

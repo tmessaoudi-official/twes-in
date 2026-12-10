@@ -115,8 +115,10 @@ final class SeedPlatformTest extends TestCase
      */
     public function testTheClerkHoldsExactlyWhatSellingTakesAndTheMemberWhatItHeldBefore(): void
     {
-        self::assertSame(['company.read', 'invoice.read', 'invoice.summary.read', 'invoice.write', 'invoice.issue', 'payment.write', 'customer.read', 'customer.write', 'product.read', 'delivery_note.read', 'delivery_note.write', 'quote.read', 'quote.write', 'stock.read', 'purchase.read', 'purchase.receive'], SeedPlatform::BUILT_IN_ROLES[Role::CLERK]);
-        self::assertSame(['company.read', 'invoice.read', 'invoice.summary.read', 'invoice.write', 'customer.read', 'customer.write', 'customer.remove', 'product.read', 'delivery_note.read', 'delivery_note.write', 'quote.read', 'quote.write', 'stock.read', 'vendor.read', 'expense.read', 'purchase.read', 'purchase.write', 'fiscal.read'], SeedPlatform::BUILT_IN_ROLES[Role::MEMBER]);
+        // Each family's remove beside the write held, so removing stays where it was before it had a right of its own; the
+        // clerk still adds customers without removing them.
+        self::assertSame(['company.read', 'invoice.read', 'invoice.summary.read', 'invoice.write', 'invoice.remove', 'invoice.issue', 'payment.write', 'payment.remove', 'customer.read', 'customer.write', 'product.read', 'delivery_note.read', 'delivery_note.write', 'delivery_note.remove', 'quote.read', 'quote.write', 'quote.remove', 'stock.read', 'purchase.read', 'purchase.receive'], SeedPlatform::BUILT_IN_ROLES[Role::CLERK]);
+        self::assertSame(['company.read', 'invoice.read', 'invoice.summary.read', 'invoice.write', 'invoice.remove', 'customer.read', 'customer.write', 'customer.remove', 'product.read', 'delivery_note.read', 'delivery_note.write', 'delivery_note.remove', 'quote.read', 'quote.write', 'quote.remove', 'stock.read', 'vendor.read', 'expense.read', 'purchase.read', 'purchase.write', 'purchase.remove', 'fiscal.read'], SeedPlatform::BUILT_IN_ROLES[Role::MEMBER]);
     }
 
     /**

@@ -140,11 +140,13 @@
     "delivery_note": {
       "read": "See delivery notes",
       "write": "Create and edit delivery notes",
+      "remove": "Delete delivery note drafts",
       "validate": "Validate a delivery note"
     },
     "expense": {
       "read": "See expenses",
-      "write": "Create and edit expenses"
+      "write": "Create and edit expenses",
+      "remove": "Delete expense drafts, categories and recurring expenses"
     },
     "fiscal": {
       "read": "See the fiscal settings",
@@ -156,15 +158,18 @@
         "read": "See the home's figures: invoiced, collected, outstanding, VAT collected"
       },
       "write": "Create and edit drafts",
+      "remove": "Delete invoice drafts and recurring invoices",
       "issue": "Issue an invoice",
       "credit": "Create and issue a credit note"
     },
     "payment": {
-      "write": "Record and delete payments"
+      "write": "Record and delete payments",
+      "remove": "Delete cheques and traites held"
     },
     "product": {
       "read": "See products",
       "write": "Create and edit products",
+      "remove": "Delete and merge products, their categories and price lists",
       "cost": {
         "read": "See product costs and suppliers' codes"
       }
@@ -172,6 +177,7 @@
     "stock": {
       "read": "See stock",
       "write": "Record stock movements",
+      "remove": "Delete stock locations",
       "sell_short": "Confirm a sale beyond the stock"
     },
     "user": {
@@ -180,7 +186,8 @@
     },
     "vendor": {
       "read": "See vendors",
-      "write": "Create and edit vendors"
+      "write": "Create and edit vendors",
+      "remove": "Delete and merge vendors"
     },
     "groups": {
       "company": "Company",
@@ -189,7 +196,8 @@
     },
     "quote": {
       "read": "See quotes",
-      "write": "Create, edit and answer quotes"
+      "write": "Create, edit and answer quotes",
+      "remove": "Delete quote drafts"
     },
     "audit": {
       "read": "See the activity journal",
@@ -203,6 +211,7 @@
     "purchase": {
       "read": "View purchase orders",
       "write": "Draft, send and close purchase orders",
+      "remove": "Delete purchase order drafts",
       "receive": "Receive ordered goods"
     }
   },
@@ -1030,7 +1039,6 @@
       "not_found": "Customer not found.",
       "number_taken": "Another customer already has this number.",
       "name_taken": "Another group already has this name.",
-      "in_use": "Customers are still in this group.",
       "invalid": "The change was refused. Check the registration numbers, the regime and the taxes."
     },
     "groups": {
@@ -1050,14 +1058,9 @@
         "network": "The server could not be reached.",
         "not_found": "Group not found.",
         "name_taken": "Another group already has this name.",
-        "in_use": "Customers are still in this group. Move them to another group first.",
         "invalid": "The group was refused. Check its name.",
         "number_taken": "The group was refused."
-      },
-      "delete_title": "Delete this group?",
-      "delete_message": "{{name}} will be deleted. Its customers are kept.",
-      "delete_confirm": "Delete",
-      "keep": "Keep"
+      }
     },
     "contacts": {
       "title": "Contacts",
@@ -2121,9 +2124,6 @@
       "not_found": "Not found.",
       "code_taken": "Another location of this establishment already has this code.",
       "in_use": "This location cannot be deleted: it is the default location, or it still holds locations or movements.",
-      "location_default": "This is its establishment’s default location: it is kept.",
-      "location_moved": "Goods have moved through this location: it is kept, so the stock’s history stays readable.",
-      "location_holds": "This location holds other locations: move or delete them first.",
       "invalid": "This was refused. Check the product, the location and the quantity.",
       "level_taken": "Another floor of this establishment is already at that level.",
       "cost_known": "The cost of this receipt is already known.",
@@ -2304,10 +2304,6 @@
         "movementCount": "Movements"
       }
     },
-    "delete_title": "Delete this location?",
-    "delete_message": "{{name}} will be deleted. A location that has seen a movement is kept.",
-    "delete_confirm": "Delete",
-    "keep": "Keep",
     "scan": {
       "filled": "{{name}}: article, lot and quantity filled in.",
       "location_set": "{{name}}: location filled in.",

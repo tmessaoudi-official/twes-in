@@ -32,6 +32,7 @@ import { CUSTOMERS_TABS } from './customers-nav';
 import { Feedback } from '../shared/feedback/feedback';
 import { listRecord } from '../shared/form/list-record';
 import { RecordChanged } from '../shared/form/record-changed';
+import { RecordDeletes } from '../shared/records/record-deletes';
 
 /** The groups customers are sorted into; a group's settings apply to every customer in it. */
 @Component({
@@ -58,6 +59,7 @@ export class CustomerGroupsPage implements OnInit {
   private readonly facade = inject(CustomersFacade);
   private readonly feedback = inject(Feedback);
   private readonly auth = inject(AuthFacade);
+  private readonly deletes = inject(RecordDeletes);
 
   /** Editing is what a person came for; deleting a group is destructive and sits behind "⋮". */
   protected readonly list = computed<ListDescriptor<CustomerGroupRow>>(() => ({
@@ -77,17 +79,11 @@ export class CustomerGroupsPage implements OnInit {
         labelParams: (row) => ({ name: row.name }),
         icon: 'delete',
         destructive: true,
+        // Asks nothing: the toast offers « Annuler », and « Récemment supprimés » keeps it a day; a group still used is refused by name.
+        undoable: true,
         run: (row) => void this.remove(row),
         disabled: () => this.busy(),
         shown: () => this.mayRemove(),
-        confirm: (row) => ({
-          kind: 'definitif',
-          title: 'customers.groups.delete_title',
-          message: 'customers.groups.delete_message',
-          messageParams: { name: row.name },
-          confirmLabel: 'customers.groups.delete_confirm',
-          keepLabel: 'customers.groups.keep',
-        }),
       },
     ],
   }));
@@ -205,6 +201,6 @@ export class CustomerGroupsPage implements OnInit {
   protected async remove(row: CustomerGroupRow): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId || this.busy()) return;
-    await this.facade.deleteGroup(companyId, row.id);
+    await this.deletes.remove(companyId, 'customer_group', [{ id: row.id, label: row.name }]);
   }
 }

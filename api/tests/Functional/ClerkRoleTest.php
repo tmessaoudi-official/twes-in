@@ -122,7 +122,7 @@ final class ClerkRoleTest extends ApiTestCase
 
         $this->postJson($company.'/customer-groups', ['name' => 'Grossistes', 'description' => null]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        $this->sendJson('DELETE', $company.'/customer-groups/'.$this->stringAt($this->json(), 'id'));
+        $this->postJson($company.'/record-removals', ['subject' => 'customer_group', 'ids' => [$this->stringAt($this->json(), 'id')]]);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'deleting a group is a manager\'s');
 
         $this->client->request('GET', $company.'/members');

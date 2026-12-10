@@ -48,8 +48,8 @@ final class CustomerGroupsTest extends ApiTestCase
         $this->getJson($this->path());
         self::assertSame(['Grossistes B2B'], array_column($this->jsonList(), 'name'));
 
-        $this->sendJson('DELETE', $this->path($id));
-        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->postJson('/api/companies/'.$this->company->getId()->toRfc4122().'/record-removals', ['subject' => 'customer_group', 'ids' => [$id]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $this->getJson($this->path());
         self::assertSame([], $this->jsonList());
 
@@ -118,7 +118,7 @@ final class CustomerGroupsTest extends ApiTestCase
         $this->getJson($this->path());
         self::assertSame(1, $this->jsonList()[0]['customerCount']);
 
-        $this->sendJson('DELETE', $this->path($group->getId()->toRfc4122()));
+        $this->postJson('/api/companies/'.$this->company->getId()->toRfc4122().'/record-removals', ['subject' => 'customer_group', 'ids' => [$group->getId()->toRfc4122()]]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
     }
 
@@ -136,12 +136,12 @@ final class CustomerGroupsTest extends ApiTestCase
         $this->postJson($this->path(), ['name' => 'Grossistes']);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
 
-        $this->sendJson('DELETE', $this->path($mine->getId()->toRfc4122()));
+        $this->postJson('/api/companies/'.$this->company->getId()->toRfc4122().'/record-removals', ['subject' => 'customer_group', 'ids' => [$mine->getId()->toRfc4122()]]);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
         $this->getJson($this->path());
         self::assertSame(['Détaillants'], array_column($this->jsonList(), 'name'));
 
-        $this->sendJson('DELETE', $this->path($theirs->getId()->toRfc4122()));
+        $this->postJson('/api/companies/'.$this->company->getId()->toRfc4122().'/record-removals', ['subject' => 'customer_group', 'ids' => [$theirs->getId()->toRfc4122()]]);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
         $this->sendJson('PUT', $this->path('not-a-uuid'), ['name' => 'x', 'version' => 1]);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);

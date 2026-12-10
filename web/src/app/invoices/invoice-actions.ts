@@ -53,6 +53,8 @@ import { typedText } from '../shared/form/typed-text';
 /** What the person working may do to invoices, and what the company has switched on: all the guards read besides the document. */
 export interface InvoiceRights {
   write: boolean;
+  /** Deleting a draft, its own permission: a role may write drafts without deleting them. */
+  remove: boolean;
   issue: boolean;
   pay: boolean;
   credit: boolean;
@@ -113,6 +115,9 @@ export const invoiceMay = {
    */
   abandonDraft: (invoice: InvoiceRow, rights: InvoiceRights) =>
     invoiceMay.abandon(invoice, rights) && invoice.offersCancel,
+  /** Deleting a draft takes the right to delete drafts beside the one to change it. */
+  remove: (invoice: InvoiceRow, rights: InvoiceRights) =>
+    invoiceMay.abandon(invoice, rights) && rights.remove,
   pay: (invoice: InvoiceRow, rights: InvoiceRights) => stillOwed(invoice) && rights.pay,
   /** Money paid beyond an invoice is kept to the customer's credit once the invoice is paid in full, never before. */
   overpay: (invoice: InvoiceRow, rights: InvoiceRights) => paidInFull(invoice) && rights.pay,
@@ -194,6 +199,7 @@ export class InvoiceActions {
     const formats = this.auth.me()?.company?.eInvoicingFormats ?? [];
     return {
       write: this.auth.hasPermission('invoice.write'),
+      remove: this.auth.hasPermission('invoice.remove'),
       issue: this.auth.hasPermission('invoice.issue'),
       pay: this.auth.hasPermission('payment.write'),
       credit: this.auth.hasPermission('invoice.credit'),
@@ -386,7 +392,7 @@ export class InvoiceActions {
         // Asks nothing: the toast offers « Annuler », and « Récemment supprimés » keeps the draft a day. A draft
         // another record names (the quote it came from, a recurring invoice's model) is refused, the toast saying by what.
         effect: { kind: 'annulable' },
-        shown: (invoice) => invoiceMay.abandon(invoice, rights),
+        shown: (invoice) => invoiceMay.remove(invoice, rights),
         run: (invoice) =>
           void this.remove(invoice, options.gone ?? (() => changed(invoice)), changed),
       },

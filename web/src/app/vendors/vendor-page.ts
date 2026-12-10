@@ -76,6 +76,7 @@ export class VendorPage {
   protected readonly readFailed = this.facade.readFailed;
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
   protected readonly mayWrite = computed(() => this.auth.hasPermission('vendor.write'));
+  protected readonly mayRemove = computed(() => this.auth.hasPermission('vendor.remove'));
   /** « Achats » shows what each line cost: it takes the right to read costs, as the API does. */
   protected readonly mayReadCost = computed(() => this.auth.hasPermission('product.cost.read'));
 
@@ -216,7 +217,7 @@ export class VendorPage {
         undoable: true,
         disabled: busy,
         run: () => void this.remove(),
-        shown: may && this.current() != null,
+        shown: may && this.current() != null && this.mayRemove(),
       },
     ];
   });

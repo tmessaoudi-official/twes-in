@@ -258,7 +258,12 @@ describe('PurchaseOrderPage', () => {
     refused.set(null);
     refusals.set([]);
     granted.clear();
-    for (const each of ['purchase.write', 'purchase.receive', 'product.cost.read']) {
+    for (const each of [
+      'purchase.write',
+      'purchase.remove',
+      'purchase.receive',
+      'product.cost.read',
+    ]) {
       granted.add(each);
     }
     facade.loadOrder.mockReset().mockResolvedValue(undefined);

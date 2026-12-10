@@ -36,7 +36,7 @@ final class CategoryRemovalTest extends ApiTestCase
 
     public function testAnEmptyProductCategoryGoesWithItsDefaultsAndComesBackAsItWas(): void
     {
-        $this->signedIn(['product.read', 'product.write']);
+        $this->signedIn(['product.read', 'product.write', 'product.remove']);
         $category = $this->aProductCategory('Visserie');
         $this->em()->getConnection()->insert('setting', ['id' => Uuid::v7()->toRfc4122(), 'company_id' => $this->companyId(), 'level' => 'product_category', 'level_id' => SettingAddress::productCategory($this->company, Uuid::fromString($category))->levelId, 'key' => 'article.stock_tracking', 'value' => 'false', 'updated_at' => '2026-10-20 08:00:00']);
         $before = $this->productCategoryRows($category);
@@ -51,7 +51,7 @@ final class CategoryRemovalTest extends ApiTestCase
 
     public function testAProductCategoryAProductOrASubcategoryFilesIsRefusedAndKept(): void
     {
-        $this->signedIn(['product.read', 'product.write']);
+        $this->signedIn(['product.read', 'product.write', 'product.remove']);
         $category = $this->aProductCategory('Outillage');
         $this->aProductCategory('Clés', $category);
         $product = $this->aProduct('CLE-10');
@@ -74,7 +74,7 @@ final class CategoryRemovalTest extends ApiTestCase
      */
     public function testACategoryGoesWithTheSubcategoryChosenBesideItAndBothComeBack(): void
     {
-        $this->signedIn(['product.read', 'product.write', 'expense.read', 'expense.write']);
+        $this->signedIn(['product.read', 'product.write', 'product.remove', 'expense.read', 'expense.write', 'expense.remove']);
         $tools = $this->aProductCategory('Outillage');
         $keys = $this->aProductCategory('Clés', $tools);
         $this->aProductCategory('Clés plates', $keys);
@@ -110,7 +110,7 @@ final class CategoryRemovalTest extends ApiTestCase
 
     public function testAnExpenseCategoryNothingFilesIsDeletedAndComesBackAsItWas(): void
     {
-        $this->signedIn(['expense.read', 'expense.write']);
+        $this->signedIn(['expense.read', 'expense.write', 'expense.remove']);
         $category = $this->anExpenseCategory('Loyer');
         $before = $this->em()->getConnection()->fetchAllAssociative('SELECT * FROM expense_category WHERE id = ?', [$category]);
 
@@ -124,7 +124,7 @@ final class CategoryRemovalTest extends ApiTestCase
 
     public function testAnExpenseCategoryAnExpenseASubcategoryOrAVendorsDefaultNamesIsRefused(): void
     {
-        $this->signedIn(['expense.read', 'expense.write']);
+        $this->signedIn(['expense.read', 'expense.write', 'expense.remove']);
         $category = $this->anExpenseCategory('Transport');
         $this->anExpenseCategory('Carburant', $category);
         $connection = $this->em()->getConnection();

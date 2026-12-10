@@ -114,6 +114,7 @@ export class RecurringExpensesPage implements OnInit {
     title: 'expenses.recurring.none',
   };
   protected readonly mayWrite = computed(() => this.auth.hasPermission('expense.write'));
+  protected readonly mayRemove = computed(() => this.auth.hasPermission('expense.remove'));
   protected readonly state = recurringExpenseState;
   protected readonly tone = (row: RecurringExpenseRow): StatusTone =>
     STATE_TONES[recurringExpenseState(row)];
@@ -257,7 +258,7 @@ export class RecurringExpensesPage implements OnInit {
         undoable: true,
         run: (row) => void this.remove(row),
         disabled: () => this.busy(),
-        shown: () => this.mayWrite(),
+        shown: () => this.mayRemove(),
       },
     ],
   }));
@@ -268,9 +269,9 @@ export class RecurringExpensesPage implements OnInit {
       this.loading.set(false);
       return;
     }
-    // A draft it made, or its model revised elsewhere, changes what a row says as well.
+    // A draft it made, its model revised elsewhere, or the vendor it pays renamed, changes what a row says as well.
     this.live.reloadOn(
-      ['recurring_expense', 'expense'],
+      ['recurring_expense', 'expense', 'vendor'],
       () => this.refresh(companyId),
       this.destroyRef,
     );

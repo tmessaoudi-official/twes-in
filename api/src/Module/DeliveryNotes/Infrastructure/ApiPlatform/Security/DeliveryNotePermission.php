@@ -17,5 +17,6 @@ final class DeliveryNotePermission
 {
     public const string READ = 'delivery_note.read';
     public const string WRITE = 'delivery_note.write';
+    public const string REMOVE = 'delivery_note.remove';
     public const string VALIDATE = 'delivery_note.validate';
 }

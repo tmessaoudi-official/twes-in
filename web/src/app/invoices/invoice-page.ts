@@ -227,6 +227,9 @@ export class InvoicePage {
   protected readonly mayWrite = computed(() => this.auth.hasPermission('invoice.write'));
   protected readonly mayIssue = computed(() => this.auth.hasPermission('invoice.issue'));
   protected readonly mayPay = computed(() => this.auth.hasPermission('payment.write'));
+  protected readonly mayRemoveInstruments = computed(() =>
+    this.auth.hasPermission('payment.remove'),
+  );
   /** A credit note reverses revenue, so drafting and issuing one is a manager's, where issuing an invoice is a clerk's. */
   protected readonly mayCredit = computed(() => this.auth.hasPermission('invoice.credit'));
   /** The invoice's « Historique », for a reader of the activity journal. */

@@ -26,7 +26,7 @@ final readonly class ProductRecordReferences implements DeclaresRecordReferences
 {
     public function subjects(): array
     {
-        return [new RecordSubject('product', ProductPermission::WRITE, ProductsModule::KEY, ['reference', 'name'], MergedAway::Aliased, ['unit_id', 'kind', 'tracking'])];
+        return [new RecordSubject('product', ProductPermission::WRITE, ProductsModule::KEY, ['reference', 'name'], MergedAway::Aliased, ['unit_id', 'kind', 'tracking'], removePermission: ProductPermission::REMOVE)];
     }
 
     public function references(): array

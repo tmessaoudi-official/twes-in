@@ -42,7 +42,8 @@
       "customer_group": {
         "created": "created the customer group",
         "revised": "changed the customer group",
-        "deleted": "deleted the customer group"
+        "deleted": "deleted the customer group",
+        "restored": "restored the customer group"
       },
       "product": {
         "created": "created the product",
@@ -144,7 +145,8 @@
       "stock_location": {
         "created": "created the location",
         "revised": "changed the location",
-        "deleted": "deleted the location"
+        "deleted": "deleted the location",
+        "restored": "restored the location"
       },
       "role": {
         "created": "created the role",

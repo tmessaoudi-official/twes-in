@@ -23,6 +23,4 @@ interface CustomerGroupRepository
     public function ofNameInCompany(string $name, Uuid $companyId): ?CustomerGroup;
 
     public function save(CustomerGroup $group): void;
-
-    public function remove(CustomerGroup $group): void;
 }

@@ -174,7 +174,7 @@ final class PurchaseHistoryImportTest extends ApiTestCase
     /** A vendor merged into another takes its past purchases with it: each line names the vendor kept, and back on an undo. */
     public function testAMergedVendorsPurchasesNameTheVendorKept(): void
     {
-        $this->signedIn(['company.read', 'vendor.read', 'vendor.write', 'product.read', 'product.write', 'product.cost.read']);
+        $this->signedIn(['company.read', 'vendor.read', 'vendor.write', 'vendor.remove', 'product.read', 'product.write', 'product.remove', 'product.cost.read']);
         $this->import(self::HEADER."P-1,F-002,2025-06-10,*,6,1.7\n");
         self::assertSame([2], $this->json()['created']);
         $kept = $this->vendorId('F-001');

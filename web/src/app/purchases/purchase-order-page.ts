@@ -148,6 +148,7 @@ export class PurchaseOrderPage {
   );
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
   protected readonly mayWrite = computed(() => this.auth.hasPermission('purchase.write'));
+  protected readonly mayRemove = computed(() => this.auth.hasPermission('purchase.remove'));
   protected readonly mayReceive = computed(() => this.auth.hasPermission('purchase.receive'));
   /** A price on an order is a cost: shown, typed and sent only by whoever may read costs. */
   protected readonly seesCost = computed(() => this.auth.hasPermission('product.cost.read'));
@@ -445,7 +446,7 @@ export class PurchaseOrderPage {
         undoable: true,
         disabled: busy,
         run: () => void this.remove(),
-        shown: this.current()?.status === 'draft' && this.mayWrite(),
+        shown: this.current()?.status === 'draft' && this.mayWrite() && this.mayRemove(),
       },
     ];
   });

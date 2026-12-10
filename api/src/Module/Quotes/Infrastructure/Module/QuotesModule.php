@@ -25,7 +25,7 @@ final readonly class QuotesModule implements DeclaresModule
             self::KEY,
             'modules.quotes',
             [CustomersModule::KEY],
-            [QuotePermission::READ, QuotePermission::WRITE],
+            [QuotePermission::READ, QuotePermission::WRITE, QuotePermission::REMOVE],
         );
     }
 }

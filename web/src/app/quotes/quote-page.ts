@@ -209,6 +209,7 @@ export class QuotePage {
   protected readonly scale = computed(() => this.options()?.currencyScale ?? null);
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
   protected readonly mayWrite = computed(() => this.auth.hasPermission('quote.write'));
+  protected readonly mayRemove = computed(() => this.auth.hasPermission('quote.remove'));
   /** « Facturer » drafts an invoice, which takes writing invoices and the invoices module on, as the API asks. */
   protected readonly mayInvoice = computed(
     () => this.auth.hasPermission('invoice.write') && this.auth.hasModule('invoices'),
@@ -639,7 +640,7 @@ export class QuotePage {
         undoable: true,
         disabled: busy,
         run: () => void this.remove(),
-        shown: status === 'draft' && this.mayWrite(),
+        shown: status === 'draft' && this.mayWrite() && this.mayRemove(),
       },
     ];
   });

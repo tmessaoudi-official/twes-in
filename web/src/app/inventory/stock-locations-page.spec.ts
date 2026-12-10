@@ -13,6 +13,7 @@ import {
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
+import { RecordDeletes } from '../shared/records/record-deletes';
 import { Session } from '../shared/session/session';
 import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';
 import {
@@ -87,6 +88,7 @@ describe('StockLocationsPage', () => {
   const error = signal<InventoryError | null>(null);
   const refusals = signal<readonly FieldRefusal[]>([]);
   const locations = signal<readonly StockLocationRow[]>([site, zone]);
+  const deletes = { remove: vi.fn() };
   const facade = {
     options: signal<StockOptions | null>(options).asReadonly(),
     locations: locations.asReadonly(),
@@ -97,7 +99,6 @@ describe('StockLocationsPage', () => {
     loadLocations: vi.fn(),
     createLocation: vi.fn(),
     reviseLocation: vi.fn(),
-    deleteLocation: vi.fn(),
     clearError: vi.fn(),
     contents: signal(null).asReadonly(),
     loadContents: vi.fn(),
@@ -138,7 +139,7 @@ describe('StockLocationsPage', () => {
     facade.clearError.mockReset().mockImplementation(() => error.set(null));
     facade.createLocation.mockReset().mockResolvedValue(true);
     facade.reviseLocation.mockReset().mockResolvedValue(true);
-    facade.deleteLocation.mockReset().mockResolvedValue(true);
+    deletes.remove.mockReset().mockResolvedValue(true);
     facade.loadContents.mockReset().mockResolvedValue(undefined);
     auth.hasPermission.mockReset().mockReturnValue(true);
     TestBed.configureTestingModule({
@@ -157,6 +158,7 @@ describe('StockLocationsPage', () => {
         { provide: InventoryFacade, useValue: facade },
         { provide: TextsParts, useValue: texts },
         { provide: AuthFacade, useValue: auth },
+        { provide: RecordDeletes, useValue: deletes },
         { provide: Session, useExisting: AuthFacade },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
         { provide: SETTINGS_STORAGE, useValue: new PageMemoryStorage() },
@@ -267,13 +269,11 @@ describe('StockLocationsPage', () => {
     await settle();
     inMenu('row-menu-delete-l2')!.click();
     await settle();
-    // Destructive, so it asks first, and the question names the row rather than asking about "it".
-    expect(document.querySelector('[data-testid="confirm-message"]')?.textContent).toContain(
-      '000 › Z1 — Zone froide',
-    );
-    (document.querySelector('[data-testid="confirm-run"]') as HTMLElement).click();
-    await settle();
-    expect(facade.deleteLocation).toHaveBeenCalledWith('c1', 'l2');
+    // Annulable: it asks nothing, the shared delete says it with « Annuler », naming the row.
+    expect(document.querySelector('[data-testid="confirm-message"]')).toBeNull();
+    expect(deletes.remove).toHaveBeenCalledWith('c1', 'stock_location', [
+      { id: 'l2', label: 'Z1 Zone froide' },
+    ]);
   });
 
   it('after a save refused as made over a version saved since, merges what was saved, says nothing was, and saves on it next', async () => {

@@ -235,14 +235,6 @@ export class CustomersApi {
     );
   }
 
-  /** 409 while a customer is still in the group. */
-  async deleteGroup(companyId: string, id: string): Promise<void> {
-    await this.guard(
-      async () => firstValueFrom(this.http.delete(path(companyId, 'customer-groups', id))),
-      'in_use',
-    );
-  }
-
   /** A customer's contacts, the primary one first. */
   async contacts(companyId: string, customerId: string): Promise<ContactRow[]> {
     return this.guard(async () =>

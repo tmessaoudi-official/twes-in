@@ -13,4 +13,5 @@ final class ExpensePermission
 {
     public const string READ = 'expense.read';
     public const string WRITE = 'expense.write';
+    public const string REMOVE = 'expense.remove';
 }

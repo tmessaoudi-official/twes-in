@@ -61,6 +61,7 @@
       "quote": "{count, plural, zero {لا عروض أسعار} one {عرض سعر واحد} two {عرضي سعر} few {{{count}} عروض أسعار} many {{{count}} عرض سعر} other {{{count}} عرض سعر}}",
       "delivery_note": "{count, plural, zero {لا وصول تسليم} one {وصل تسليم واحد} two {وصلي تسليم} few {{{count}} وصول تسليم} many {{{count}} وصل تسليم} other {{{count}} وصل تسليم}}",
       "price_list": "{count, plural, zero {لا قوائم أسعار} one {قائمة أسعار واحدة} two {قائمتي أسعار} few {{{count}} قوائم أسعار} many {{{count}} قائمة أسعار} other {{{count}} قائمة أسعار}}",
+      "stock_location": "{count, plural, zero {لا مواقع فرعية} one {موقع فرعي واحد} two {موقعين فرعيين} few {{{count}} مواقع فرعية} many {{{count}} موقعًا فرعيًا} other {{{count}} موقع فرعي}}",
       "customer_credit_entry": "{count, plural, zero {لا قيود رصيد} one {قيد رصيد واحد} two {قيدي رصيد} few {{{count}} قيود رصيد} many {{{count}} قيد رصيد} other {{{count}} قيد رصيد}}",
       "customer": "{count, plural, zero {لا حرفاء} one {حريف واحد} two {حريفين} few {{{count}} حرفاء} many {{{count}} حريفًا} other {{{count}} حريف}}",
       "contact": "{count, plural, zero {لا جهات اتصال} one {جهة اتصال واحدة} two {جهتي اتصال} few {{{count}} جهات اتصال} many {{{count}} جهةَ اتصال} other {{{count}} جهة اتصال}}",
@@ -123,7 +124,9 @@
         "delivery_note": "{count, plural, zero {لا مسودات وصول تسليم} one {مسودة وصل تسليم واحدة} two {مسودتا وصل تسليم} few {{{count}} مسودات وصول تسليم} many {{{count}} مسودة وصل تسليم} other {{{count}} مسودة وصل تسليم}}",
         "recurring_invoice": "{count, plural, zero {لا فواتير دورية} one {فاتورة دورية واحدة} two {فاتورتين دوريتين} few {{{count}} فواتير دورية} many {{{count}} فاتورةً دوريةً} other {{{count}} فاتورة دورية}}",
         "recurring_expense": "{count, plural, zero {لا مصاريف دورية} one {مصروف دوري واحد} two {مصروفان دوريان} few {{{count}} مصاريف دورية} many {{{count}} مصروفًا دوريًا} other {{{count}} مصروف دوري}}",
-        "price_list": "{count, plural, zero {لا قوائم أسعار} one {قائمة أسعار واحدة} two {قائمتي أسعار} few {{{count}} قوائم أسعار} many {{{count}} قائمة أسعار} other {{{count}} قائمة أسعار}}"
+        "price_list": "{count, plural, zero {لا قوائم أسعار} one {قائمة أسعار واحدة} two {قائمتي أسعار} few {{{count}} قوائم أسعار} many {{{count}} قائمة أسعار} other {{{count}} قائمة أسعار}}",
+        "customer_group": "{count, plural, zero {لا مجموعات حرفاء} one {مجموعة حرفاء واحدة} two {مجموعتي حرفاء} few {{{count}} مجموعات حرفاء} many {{{count}} مجموعة حرفاء} other {{{count}} مجموعة حرفاء}}",
+        "stock_location": "{count, plural, zero {لا مواقع} one {موقع واحد} two {موقعين} few {{{count}} مواقع} many {{{count}} موقعًا} other {{{count}} موقع}}"
       }
     },
     "mismatch": {

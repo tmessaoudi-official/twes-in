@@ -78,7 +78,7 @@
                   >
                     {{ 'invoices.instruments.unpaid' | translate }}
                   </button>
-                  @if (row.status === 'held') {
+                  @if (row.status === 'held' && mayRemove()) {
                     <button
                       mat-button
                       type="button"

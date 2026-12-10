@@ -224,8 +224,8 @@ final class StockMapStepTest extends ApiTestCase
             'structureErasures' => [['structureId' => $door, 'version' => $pieceVersions[$door]]],
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
-        $this->sendJson('DELETE', $this->path('stock-locations', $newLocation));
-        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->postJson($this->path('record-removals'), ['subject' => 'stock_location', 'ids' => [$newLocation]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
 
         self::assertSame($before, $this->floorAsItStands());
     }
@@ -623,7 +623,7 @@ final class StockMapStepTest extends ApiTestCase
      *
      * @param list<string> $permissions
      */
-    private function signedIn(array $permissions = ['stock.read', 'stock.write']): void
+    private function signedIn(array $permissions = ['stock.read', 'stock.write', 'stock.remove']): void
     {
         $this->createUser('map@twes.local', 'password-1234', $this->company, $permissions, 'member');
         $this->login('map@twes.local', 'password-1234');
