@@ -1,13 +1,14 @@
 # The weekly read of the maintainers' own advisories (scripts/security/advisory-feeds.sh) and of the runtimes' own
 # (scripts/security/runtime-advisories.sh), both run by .github/workflows/advisory-feeds.yml.
 # An advisory published on a package's repository reaches GitHub's reviewed database, which composer audit reads, only
-# once GitHub reviews it, and a runtime built from its own sources (PHP, Node, nginx, PostgreSQL, Caddy, FrankenPHP) is
-# read by no package audit; this file triages those that reach a locked package or a runtime the images carry, as
+# once GitHub reviews it, and a runtime built from its own sources (PHP, Node, nginx, PostgreSQL, Caddy, FrankenPHP) or a
+# binary shipped beside them (Centrifugo, Gotenberg, mailpit, Gatus, supercronic) is read by no package audit; this file triages those that reach a locked package or a runtime the images carry, as
 # .trivyignore does for the images: the id (a GHSA, a CVE, or php-<release> and node-<release> for a security release)
 # with the date it is read again (exp:), then one comment line per package or runtime holding the verdict and the reason.
 # Review every entry by its date: the run fails again on it once the date has passed. A REACHABLE entry, or one whose
 # reach is not shown, is here only while no fixed release exists, or while docs/UPDATE.md's rule 5 holds an x.y.0 until
-# its .1: take the release when it can be taken.
+# its .1: take the release when it can be taken. An advisory whose range is written in words (« v2.4.0 and later »,
+# « all ») is read by a person, and its verdict here is kept by the run: « read by hand » with the release that fixed it.
 
 GHSA-7mxx-3cgm-xxv3 exp:2026-12-16
 #   MEDIUM api-platform/core (>v3.3.8, no fixed release): GraphQL's securityAfterResolver replaced by security — NOT REACHABLE: no GraphQL is installed (no api-platform/graphql, no webonyx/graphql-php in api/composer.lock) and no resource declares a GraphQL operation
@@ -23,3 +24,27 @@ CVE-2009-4487 exp:2027-03-10
 
 node-26.15.0 exp:2026-12-24
 #   Node 26.13.1 (the web build's, infra/web/Dockerfile, and the toolchain's, infra/web/tools.Dockerfile): 26.15.0 fixes 16 CVEs, among them TLS client checks (CVE-2026-143942 renegotiation, CVE-2026-143943 IPv6 identities, CVE-2026-144277 session resumption), HTTP/2 and crypto (CVE-2026-143941, CVE-2026-143948) — HELD by docs/UPDATE.md rule 5 until 26.15.1: no Node runs on a shop or a server (the web image is nginx serving built files); Node runs the build and the toolchain, a TLS client to the npm registry whose downloads package-lock.json's integrity hashes check, and the dev server of make up on the developer's computer. Take 26.15.1 when it is out, or a ruling setting rule 5 aside for it
+
+GHSA-w8qr-v226-r27w exp:2027-03-10
+#   MEDIUM php-src (« 7.3.27 - 7.3.33, 7.4.15 - 7.4.33, 8.0.2 - 8.0.30, 8.1.0 - 8.1.28, 8.2.0 - 8.2.19, 8.3.0 - 8.3.7 », a range in words; patched 8.1.29, 8.2.20, 8.3.8): filter_var FILTER_VALIDATE_URL takes an IPv6 host with bad userinfo — NOT AFFECTED, read by hand: its last range ends at 8.3.7, ours is 8.6.0
+
+GHSA-3g8v-8r37-cgjm exp:2027-03-10
+#   HIGH FrankenPHP (« v1.11.2=< <=v1.12.2 », a range in words; patched 1.12.3): a non-ASCII byte in a path runs a non-.php file as PHP — NOT AFFECTED, read by hand: fixed in 1.12.3, ours is 1.14
+
+GHSA-x5w9-xh9r-mvfc exp:2027-03-10
+#   MEDIUM Caddy (« v2.4.0 and later », a range in words; patched 2.11.3): the remote admin's path permissions read /config/…/01 as index 1 — NOT AFFECTED, read by hand: fixed in 2.11.3, ours is 2.11.9 (and no Caddy of ours enables admin.remote)
+
+GHSA-879p-475x-rqh2 exp:2027-03-10
+#   MEDIUM Caddy (« (confirmed on main @ e0f8d9b) », no range; patched 2.11.0): the admin API without enforce_origin takes a cross-origin POST /load — NOT AFFECTED, read by hand: fixed in 2.11.0, ours is 2.11.9
+
+GHSA-chwh-f6gm-r836 exp:2027-03-10
+#   HIGH Gotenberg (« all », a range in words, its package named without a major; patched 8.32.0): /forms/chromium/convert/url reaches loopback, private addresses and metadata, following redirects — NOT AFFECTED, read by hand: fixed in 8.32.0, ours is 9.9.3; ours also runs --chromium-allow-list=^file:///tmp/ with private and public addresses denied, on a network only the api and the workers join
+
+GHSA-f6qc-32f9-m9cq exp:2026-12-24
+#   MEDIUM Gotenberg (< 9.13.0): a DOCX's embedded HTML part makes LibreOffice fetch an outside resource — NOT REACHABLE: every Gotenberg of ours runs --libreoffice-disable-routes (compose.yaml), and 9.13.0 is an x.y.0 that docs/UPDATE.md rule 5 holds until its .1: take 9.13.1 when it is out
+
+GHSA-j3fj-qppj-fmmc exp:2027-03-10
+#   MEDIUM mailpit (>= 1.28.3 as written, patched 1.30.0 by its own record): an HTML check reaches private and loopback addresses through a message's stylesheet — NOT AFFECTED: fixed in 1.30.0, the range was left open-ended; mailpit runs in development only, its ports bound to 127.0.0.1 (compose.yaml)
+
+GHSA-r553-m4fv-5v97 exp:2027-01-10
+#   MEDIUM mailpit (>= 1.30.0; the advisory says both « patched 1.30.5 » and « no fixed version identified »): one SMTP DATA line past the size limit is buffered whole, memory growing — NOT REACHABLE beyond the developer's own computer: mailpit runs in development only (make up), its SMTP port bound to 127.0.0.1 (compose.yaml); read again by its date for a fixed release

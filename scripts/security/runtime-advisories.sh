@@ -130,10 +130,17 @@ reach() {
   found+=("$1 ${versions[$2]} (${wheres[$2]}): $3 ($4) — $5")
 }
 
+# An advisory $1 whose range a person must read ($2 says why): said once a run, or kept when .advisoryignore holds a
+# person's verdict on it, a range written in words never changing once published.
+unreadable() {
+  [[ -n "${seen[unread|$1]:-}" ]] && return; seen[unread|$1]=1
+  if [[ -n "${triaged[$1]:-}" ]]; then kept=$((kept + 1)); else problems+=("$2"); fi
+}
 # The published GitHub advisories of repository $3, read once a run, for runtime $1 at index $2: each by its range, as
 # advisory-feeds.sh reads a package's. An advisory naming no range, or none that can be read, is said, never skipped.
+# An entry for a Go module of another major (a name ending /vN, N not ours) is another product line and left alone.
 github() {
-  local name=$1 i=$2 repo=$3 v=${versions[$2]} page id range severity summary status
+  local name=$1 i=$2 repo=$3 v=${versions[$2]} page id range severity summary status package
   if [[ -z "${pages[gh:$repo]+x}" ]]; then
     if ! page=$(gh api --paginate "repos/$repo/security-advisories?state=published&per_page=100" 2>&1); then
       problems+=("$repo: could not be read ($(sed -n 1p <<<"$page"))"); pages[gh:$repo]=; return
@@ -143,16 +150,15 @@ github() {
   page=${pages[gh:$repo]}
   [[ -n "$page" ]] || return
   read=$((read + 1))
-  while IFS=$'\t' read -r id range severity summary; do
-    if [[ -z "$range" || "$range" == null ]]; then
-      [[ -n "${seen[norange|$id]:-}" ]] || problems+=("$id names no version range ($repo)"); seen[norange|$id]=1; continue
-    fi
+  while IFS=$'\t' read -r id range severity summary package; do
+    [[ "$package" =~ /v([0-9]+)$ && "${BASH_REMATCH[1]}" != "${v%%.*}" ]] && continue
+    if [[ -z "$range" || "$range" == null ]]; then unreadable "$id" "$id names no version range ($repo)"; continue; fi
     within "$v" "$range"; status=$?
-    if ((status == 2)); then problems+=("$id: the range « $range » could not be read ($repo)"); continue; fi
+    if ((status == 2)); then unreadable "$id" "$id: the range « $range » could not be read ($repo)"; continue; fi
     ((status == 0)) && reach "$name" "$i" "$id" "$range, $severity: $summary" "https://github.com/$repo/security/advisories/$id"
   done < <(jq -rs 'add // [] | .[] | select(.withdrawn_at == null) | .ghsa_id as $id | .severity as $s | .summary as $t
       | (if ((.vulnerabilities // []) | length) == 0 then [{}] else .vulnerabilities end)[]
-      | [$id, (.vulnerable_version_range // "null"), $s, ($t | gsub("[\t\n]"; " "))] | @tsv' <<<"$page")
+      | [$id, (.vulnerable_version_range // "null"), $s, ($t | gsub("[\t\n]"; " ")), (.package.name // "")] | @tsv' <<<"$page")
 }
 
 for i in "${!names[@]}"; do

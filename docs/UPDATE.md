@@ -121,7 +121,9 @@ means the page changed, and the run fails rather than reading a quiet week.
 The binaries shipped beside the runtimes are read the same way, their own GitHub advisories by range against the version
 their file pins (Trivy reads only their Go dependencies): Centrifugo and Gotenberg from `compose.yaml`, mailpit (development
 only) from `compose.yaml`, Gatus from `infra/monitor/compose.yaml`, supercronic from `infra/postgres/Dockerfile`; a pin the
-files no longer name fails the run. GlitchTip, on the monitor machine, publishes on GitLab and is not read: Trivy reads
+files no longer name fails the run. A Go advisory's entry for another major (a package named `…/v7` while ours is 9) is
+another product line and left alone; a range written in words (« v2.4.0 and later », « all ») fails the run until a
+person reads it and writes the verdict, « read by hand », in `.advisoryignore`. GlitchTip, on the monitor machine, publishes on GitLab and is not read: Trivy reads
 its packages, and its own releases are read by hand when its pin moves.
 
 ### Frameworks and packages

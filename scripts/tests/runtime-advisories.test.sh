@@ -102,12 +102,12 @@ nginx() {  # entries of filler (old ranges), then cve|not vulnerable|vulnerable 
     done
     printf '</ul></body></html>\n'; } > "$TMPDIR/feeds/nginx.html"
 }
-gh_feed() {  # repository, then ghsa|range …
-  local repo=$1; shift; local items=() item id range
+gh_feed() {  # repository, then ghsa|range[|package name, github.com/<repository> when absent] …
+  local repo=$1; shift; local items=() item id range package
   for item in "$@"; do
-    IFS='|' read -r id range <<<"$item"
+    IFS='|' read -r id range package <<<"$item"
     [[ "$range" == null ]] && range=null || range="\"$range\""
-    items+=("{\"ghsa_id\":\"$id\",\"severity\":\"high\",\"summary\":\"a flaw\",\"withdrawn_at\":null,\"vulnerabilities\":[{\"package\":{\"ecosystem\":\"go\",\"name\":\"github.com/$repo\"},\"vulnerable_version_range\":$range}]}")
+    items+=("{\"ghsa_id\":\"$id\",\"severity\":\"high\",\"summary\":\"a flaw\",\"withdrawn_at\":null,\"vulnerabilities\":[{\"package\":{\"ecosystem\":\"go\",\"name\":\"${package:-github.com/$repo}\"},\"vulnerable_version_range\":$range}]}")
   done
   local joined; joined=$(IFS=,; echo "${items[*]}"); printf '[%s]\n' "$joined" > "$TMPDIR/feeds/${repo/\//__}.json"
 }
@@ -208,6 +208,32 @@ for item in "centrifugo 6.10.3 centrifugal/centrifugo compose.yaml" "gotenberg 9
   quiet; gh_feed "$repo" "GHSA-jjjj-jjjj-jjjj|<= $v"
   out=$(run); check "a $name advisory reaching the version pinned fails" $? 3 "$out" "$name $v ($where): GHSA-jjjj-jjjj-jjjj"
 done
+quiet
+
+# A Go module of another major is another product line: gotenberg/v7's « >= 7.0.0 » says nothing of our 9.9.3 (first live
+# read, GHSA-2m5g). Only an explicit /vN unlike ours sets an entry aside; a name without one is read.
+gh_feed gotenberg/gotenberg "GHSA-kkkk-kkkk-kkkk|>= 7.0.0|github.com/gotenberg/gotenberg/v7"
+out=$(run); check "an advisory's entry for another Go major leaves our version alone" $? 0 "$out" "runtime-advisories: OK"
+gh_feed gotenberg/gotenberg "GHSA-kkkk-kkkk-kkkk|>= 9.0.0, < 9.11.1|github.com/gotenberg/gotenberg/v9"
+out=$(run); check "  the entry for our major is read" $? 3 "$out" "gotenberg 9.9.3 (compose.yaml): GHSA-kkkk-kkkk-kkkk"
+gh_feed gotenberg/gotenberg "GHSA-kkkk-kkkk-kkkk|>= 7.0.0|github.com/gotenberg/gotenberg"
+out=$(run); check "  and so is one whose name names no major" $? 3 "$out" "gotenberg 9.9.3 (compose.yaml): GHSA-kkkk-kkkk-kkkk"
+quiet
+
+# A range written in words (« v2.4.0 and later », « all ») is read by a person: its verdict in .advisoryignore is kept,
+# never asked again while its date runs; and it is said once, however many versions read that repository.
+gh_feed caddyserver/caddy "GHSA-llll-llll-llll|v2.4.0 and later"
+out=$(run); check "a range in words is said, never skipped" $? 1 "$out" "GHSA-llll-llll-llll: the range « v2.4.0 and later » could not be read (caddyserver/caddy)"
+said=$(grep -c 'GHSA-llll-llll-llll' <<<"$out")
+check "  once, though two Caddies read it" 0 0 "said $said times" "said 1 times"
+printf 'GHSA-llll-llll-llll exp:2099-01-01\n#   read by hand: fixed in 2.11.3, ours 2.11.9\n' > "$TMPDIR/ignore"
+out=$(run); check "  a person's verdict on it in .advisoryignore is kept" $? 0 "$out" "1 triaged"
+printf 'GHSA-llll-llll-llll exp:2020-01-01\n' > "$TMPDIR/ignore"
+out=$(run); check "  until its date passes" $? 1 "$out" "GHSA-llll-llll-llll: the range"
+quiet
+gh_feed php/frankenphp "GHSA-mmmm-mmmm-mmmm|null"
+printf 'GHSA-mmmm-mmmm-mmmm exp:2099-01-01\n' > "$TMPDIR/ignore"
+out=$(run); check "  as is a verdict on one naming no range" $? 0 "$out" "1 triaged"
 quiet
 
 rm -f "$TMPDIR/feeds/nginx.html"
