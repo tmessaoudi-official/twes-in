@@ -139,6 +139,28 @@ export async function retireVendor(page: Page, id: string): Promise<void> {
   );
 }
 
+/**
+ * Retires the run's customer, which a document of the run still names, so it cannot be deleted; one nothing names is
+ * `removed`. Left active, the run's customers lengthen every customer picker of the shared company for later runs.
+ */
+export async function retireCustomer(page: Page, id: string): Promise<void> {
+  await page.evaluate(
+    async ([csrf, customerId]) => {
+      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
+      const address = `/api/companies/${me.company.id}/customers/${customerId}`;
+      // The write shape has no id: a body naming one is refused.
+      const { id: _, ...fields } = (await (await fetch(address)).json()) as Record<string, unknown>;
+      const revised = await fetch(address, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', 'csrf-token': csrf },
+        body: JSON.stringify({ ...fields, isActive: false }),
+      });
+      if (!revised.ok) throw new Error(`retiring ${customerId} answered ${revised.status}`);
+    },
+    [CSRF, id] as const,
+  );
+}
+
 /** Frees the run's codes and retires its products, so the next run can scan the same shelf. */
 export async function forget(page: Page, ids: string[]): Promise<void> {
   await page.evaluate(

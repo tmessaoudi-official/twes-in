@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-import { aCustomer, aProduct, aVendor, forget, retireVendor } from './catalogue';
+import { aCustomer, aProduct, aVendor, forget, retireCustomer, retireVendor } from './catalogue';
 import { forgetPresentationChoices } from './presentation';
 import { sidewaysOverflow } from './overflow';
 import { inACompany, signIn } from './session';
@@ -201,6 +201,8 @@ test.describe('no list cuts a value', () => {
     await inACompany(page, CSRF);
     await forget(page, [product]);
     await retireVendor(page, vendor);
+    // The run's drafts, cancelled, still name the customer, so it is retired rather than deleted.
+    await retireCustomer(page, customer);
     await page.close();
   });
 
@@ -309,6 +311,8 @@ test.describe('no list cuts a value', () => {
       expect((await cutValues(page)).cut).toEqual([]);
     } finally {
       for (const invoice of invoices) await cancelDraft(page, invoice);
+      await retireCustomer(page, longNamed);
+      await retireCustomer(page, shortNamed);
     }
   });
 

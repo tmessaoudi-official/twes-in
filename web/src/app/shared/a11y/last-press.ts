@@ -4,6 +4,13 @@ import { DOCUMENT, inject, Injectable } from '@angular/core';
 /** What a person presses to open an editor: a button, a link, or a menu's item. */
 const PRESSED_OPEN = 'button, a[href], [role="button"], [role="menuitem"]';
 
+/**
+ * A save, which the bars mark: it opens nothing, though a new record saved moves to its own address and draws its form
+ * again, and taking that for an opening put the cursor in the first field, a customer's picker, whose list then lay
+ * over the bar the person was about to press.
+ */
+const SAVES = '[data-saves]';
+
 /** A tab of a strip, Material's tab links and tab group's alike. */
 const TAB = '[role="tab"]';
 
@@ -40,7 +47,7 @@ export class LastPress {
         const pressed = event.target instanceof Element ? event.target.closest(PRESSED_OPEN) : null;
         // A tab is a link or a button too, but choosing one shows a part of the page to be read, not an editor: its form
         // leaves the cursor on the strip, which a field below would scroll off a phone's screen.
-        this.pressed = pressed?.closest(TAB) ? null : pressed;
+        this.pressed = pressed?.closest(TAB) || pressed?.closest(SAVES) ? null : pressed;
       },
       true,
     );

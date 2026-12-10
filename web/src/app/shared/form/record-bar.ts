@@ -67,6 +67,7 @@ import { WINDOW_CLASS } from '../ui/window-class';
           type="button"
           [disabled]="action.disabled === true"
           (click)="run(action)"
+          [attr.data-saves]="action.id === 'save' ? '' : null"
           [attr.data-testid]="testId() + '-' + action.id"
         >
           @if (action.icon) {
@@ -111,6 +112,7 @@ import { WINDOW_CLASS } from '../ui/window-class';
               [disabled]="action.disabled === true"
               [class.text-error]="action.destructive"
               (click)="run(action)"
+              [attr.data-saves]="action.id === 'save' ? '' : null"
               [attr.data-testid]="testId() + '-menu-' + action.id"
               [attr.data-kind]="kind(action)"
             >
@@ -155,6 +157,7 @@ import { WINDOW_CLASS } from '../ui/window-class';
           type="button"
           [disabled]="action.disabled === true"
           (click)="run(action)"
+          [attr.data-saves]="action.id === 'save' ? '' : null"
           [attr.data-testid]="testId() + '-' + action.id"
         >
           @if (action.icon) {

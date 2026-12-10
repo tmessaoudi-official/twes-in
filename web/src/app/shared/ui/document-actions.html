@@ -80,6 +80,7 @@
             [disabled]="action.disabled ?? false"
             [class.text-error]="action.destructive"
             (click)="run(action)"
+            [attr.data-saves]="action.id === 'save' ? '' : null"
             [attr.data-testid]="'document-menu-' + action.id"
             [attr.data-kind]="kind(action)"
           >
@@ -151,6 +152,7 @@
       type="button"
       [disabled]="action.disabled ?? false"
       (click)="run(action)"
+      [attr.data-saves]="action.id === 'save' ? '' : null"
       [appLabel]="action.label | translate: action.labelParams"
       [attr.data-testid]="'document-action-' + action.id"
     >
@@ -162,6 +164,7 @@
       type="button"
       [disabled]="action.disabled ?? false"
       (click)="run(action)"
+      [attr.data-saves]="action.id === 'save' ? '' : null"
       [attr.data-testid]="'document-action-' + action.id"
     >
       @if (action.icon) {
@@ -175,6 +178,7 @@
       type="button"
       [disabled]="action.disabled ?? false"
       (click)="run(action)"
+      [attr.data-saves]="action.id === 'save' ? '' : null"
       [attr.data-testid]="'document-action-' + action.id"
     >
       @if (action.icon) {

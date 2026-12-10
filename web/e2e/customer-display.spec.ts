@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
 import { wcagViolations } from './axe';
-import { aCustomer, aProduct, forget, gtin, withCodes } from './catalogue';
+import { aCustomer, aProduct, forget, gtin, removed, withCodes } from './catalogue';
 import { inACompany, signIn } from './session';
 import { runToken } from './run';
 
@@ -19,6 +19,7 @@ test(
     await signIn(page);
     await inACompany(page, CSRF);
     const ids: string[] = [];
+    let customer: string | null = null;
     try {
       ids.push(await aProduct(page, `CD-${run}`));
       await withCodes(page, ids[0], [code]);
@@ -39,7 +40,7 @@ test(
       expect(await wcagViolations(display)).toEqual([]);
 
       // Once the sale is for someone, its figures are worked out and the display shows the price the line charges.
-      await aCustomer(page, `CD-${run}`);
+      customer = await aCustomer(page, `CD-${run}`);
       await page.getByTestId('invoice-customer').fill(`CD-${run}`);
       await page.getByRole('option', { name: new RegExp(`^CD-${run} · `) }).click();
       await expect(display.getByTestId('customer-display-price-kind')).toContainText(
@@ -61,6 +62,8 @@ test(
       await display.close();
     } finally {
       await forget(page, ids);
+      // The sale was left unsaved, so nothing names the customer.
+      if (customer !== null) await removed(page, 'customer', customer);
     }
   },
 );

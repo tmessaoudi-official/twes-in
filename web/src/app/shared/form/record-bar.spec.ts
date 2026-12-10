@@ -190,6 +190,15 @@ describe('RecordBar', () => {
     expect(q('record-changes')?.getAttribute('role')).toBe('status');
   });
 
+  it('marks its save as one that opens no editor, and nothing else', async () => {
+    // A new record saved moves to its own address and draws its form again: the press saved, it opened nothing.
+    fixture.componentInstance.changes.set(1);
+    await settle();
+
+    expect(q('record-save')!.hasAttribute('data-saves')).toBe(true);
+    expect(q('record-revert')!.hasAttribute('data-saves')).toBe(false);
+  });
+
   it('saves and discards through what the page declared, which owns the form', async () => {
     fixture.componentInstance.changes.set(1);
     await settle();

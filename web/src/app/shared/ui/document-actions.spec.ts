@@ -337,6 +337,27 @@ describe('DocumentActions', () => {
     );
   });
 
+  it.each(['expanded', 'compact'] as const)(
+    'marks its save as one that opens no editor, and nothing else, on a %s window',
+    async (window) => {
+      // A new document saved moves to its own address and draws its form again: the press saved, it opened nothing,
+      // so the cursor stays put rather than landing in the customer's picker with its list over this bar.
+      const save: ScreenAction = {
+        id: 'save',
+        label: 'd.save',
+        icon: 'save',
+        keep: true,
+        run: () => ran.push('save'),
+      };
+      fixture.componentInstance.actions.set([save, issue, pdf, duplicate, cancel]);
+      width.set(window);
+      await settle();
+
+      expect(q('document-action-save')!.hasAttribute('data-saves')).toBe(true);
+      expect(q('document-action-issue')!.hasAttribute('data-saves')).toBe(false);
+    },
+  );
+
   it('names the "⋮" it draws', () => {
     expect(q('document-more')!.getAttribute('aria-label')).toBe('More actions');
   });

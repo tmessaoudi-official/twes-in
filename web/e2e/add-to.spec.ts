@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type Page } from '@playwright/test';
-import { aCustomer, aProduct, aVendor, forget, retireVendor } from './catalogue';
+import { aCustomer, aProduct, aVendor, forget, retireCustomer, retireVendor } from './catalogue';
 import { inACompany, signIn } from './session';
 import { runToken } from './run';
 
@@ -53,10 +53,12 @@ test('products chosen on the list go onto an open draft invoice, unsaved until i
   await inACompany(page, CSRF);
   const products: string[] = [];
   let draft: string | null = null;
+  let customerId: string | null = null;
   try {
     products.push(await aProduct(page, `${reference}-A`));
     products.push(await aProduct(page, `${reference}-B`));
-    draft = await aDraftInvoice(page, await aCustomer(page, customer));
+    customerId = await aCustomer(page, customer);
+    draft = await aDraftInvoice(page, customerId);
 
     await page.goto('/products');
     await page.getByTestId('list-filter').fill(reference);
@@ -87,6 +89,7 @@ test('products chosen on the list go onto an open draft invoice, unsaved until i
     expect(saved).toBe(0);
   } finally {
     if (draft !== null) await cancelled(page, draft);
+    if (customerId !== null) await retireCustomer(page, customerId);
     await forget(page, products);
   }
 });

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type Page } from '@playwright/test';
+import { retireCustomer } from './catalogue';
 import { inACompany, signIn } from './session';
 import { runToken } from './run';
 
@@ -138,26 +139,6 @@ async function anIssuedInvoice(
     },
     [CSRF, number] as const,
   );
-}
-
-/** Retires the run's customer; its issued invoice stays in the shared company, as every issued one in these runs. */
-async function retireCustomer(page: Page, id: string): Promise<void> {
-  const status = await page.evaluate(
-    async ([csrf, customerId]) => {
-      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
-      const url = `/api/companies/${me.company.id}/customers/${customerId}`;
-      // The write shape has no id: a body naming one is refused.
-      const { id: _, ...fields } = (await (await fetch(url)).json()) as Record<string, unknown>;
-      const retired = await fetch(url, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json', 'csrf-token': csrf },
-        body: JSON.stringify({ ...fields, isActive: false }),
-      });
-      return retired.status;
-    },
-    [CSRF, id] as const,
-  );
-  expect(status).toBe(200);
 }
 
 test('a page bar shows what is coming dashed only where the header keeps its rows', async ({

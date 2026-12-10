@@ -48,6 +48,7 @@ const unit: FormDescriptor = {
     >
     <button type="button" data-testid="add" (click)="open.set(true)">Add</button>
     <button type="button" data-testid="other">Other</button>
+    <button type="button" data-testid="save" data-saves (click)="open.set(true)">Save</button>
     @if (!open()) {
       <button type="button" data-testid="add-hidden" (click)="open.set(true)">Add</button>
     }
@@ -143,6 +144,16 @@ describe('DescriptorForm, the cursor when a person opens it', () => {
     await fixture.whenStable();
 
     expect(focused()).toBe('field-name');
+  });
+
+  it('leaves it on a save whose press drew the form again, as a new record saved at its own address', async () => {
+    // A save opens nothing: landing in the first field, a customer's picker, opened its list over the save's own bar.
+    const { fixture, at } = await page();
+    at('save')?.focus();
+    at('save')?.click();
+    await fixture.whenStable();
+
+    expect(focused()).toBe('save');
   });
 
   it('leaves it where it is when a key was pressed between the press and the opening', async () => {
