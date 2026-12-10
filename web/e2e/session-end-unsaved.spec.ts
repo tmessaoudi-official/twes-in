@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
+import { removed } from './catalogue';
 import { runDigits } from './run';
 import {
   CODES_OPERATOR_EMAIL,
@@ -19,9 +20,13 @@ test('a session that lapses over unsaved work signs in again over the page, noth
   test.setTimeout(120_000);
   // A session of its own: ending it here ends no other scenario's.
   await signInWithCode(page, CODES_OPERATOR_EMAIL);
-  const name = `Reprise de session ${runDigits()}`;
+  const run = runDigits();
+  const name = `Reprise de session ${run}`;
   await page.goto('/customers/new');
+  await page.getByTestId('field-number').fill(`E2E-AGAIN-${run}`);
   await page.getByTestId('field-name').fill(name);
+  // A business customer in Tunisia carries its matricule fiscal.
+  await page.getByTestId('field-identifier__matricule_fiscal').fill('1234567A/B/M/000');
 
   // The server forgets nothing; the browser loses the session's cookie, as an expired session reads to the API.
   await page.context().clearCookies();
@@ -47,4 +52,7 @@ test('a session that lapses over unsaved work signs in again over the page, noth
   await expect(page.getByTestId('field-name')).toHaveValue(name);
   await page.getByTestId('record-save').click();
   await expect(page).toHaveURL(/\/customers\/[0-9a-f-]{36}$/);
+
+  // Nothing names the run's customer: it leaves the shared company.
+  await removed(page, 'customer', new URL(page.url()).pathname.split('/').at(-1) ?? '');
 });
