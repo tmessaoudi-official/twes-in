@@ -100,6 +100,21 @@ interface StockMovementRepository
     public function ofImportRun(Uuid $runId, Uuid $companyId): array;
 
     /**
+     * What one import's file moved of each product it took some of, every movement of such a product in the order it
+     * was written: all a fall can be found in, as stock falls only where something was taken.
+     *
+     * @return list<StockMovement>
+     */
+    public function ofImportRunWhereAProductFell(Uuid $runId, Uuid $companyId): array;
+
+    /**
+     * How many counts one import's file wrote, and how many of them found another quantity than was there.
+     *
+     * @return array{counted: int, differences: int}
+     */
+    public function countsOfImportRun(Uuid $runId, Uuid $companyId): array;
+
+    /**
      * Whether goods came in or went out of that place by anything but a count — a receipt, a sale, a delivery, a move —
      * at or after the latest count there, or at all when it was never counted. A count taken before them, imported
      * now, would erase them.

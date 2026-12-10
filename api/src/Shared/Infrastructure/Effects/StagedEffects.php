@@ -44,14 +44,20 @@ final class StagedEffects implements Effects, StagedUntilCommit, ResetInterface
 
     public function commit(): void
     {
+        // Appended in place: a file's import commits a unit per row inside its own, and copying what the outer unit
+        // already said at each of them cost the square of the rows.
         $level = array_pop($this->levels) ?? [];
         if ([] === $this->levels) {
-            $this->kept = [...$this->kept, ...$level];
+            foreach ($level as $effect) {
+                $this->kept[] = $effect;
+            }
 
             return;
         }
         $outer = \count($this->levels) - 1;
-        $this->levels[$outer] = [...$this->levels[$outer], ...$level];
+        foreach ($level as $effect) {
+            $this->levels[$outer][] = $effect;
+        }
     }
 
     public function rollBack(): void

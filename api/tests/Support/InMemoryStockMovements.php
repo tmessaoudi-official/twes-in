@@ -165,6 +165,26 @@ final class InMemoryStockMovements implements StockMovementRepository
         ));
     }
 
+    public function ofImportRunWhereAProductFell(Uuid $runId, Uuid $companyId): array
+    {
+        $moved = $this->ofImportRun($runId, $companyId);
+        $taken = [];
+        foreach ($moved as $movement) {
+            if (-1 === new Number($movement->getQuantity())->compare(0)) {
+                $taken[$movement->getProduct()->getId()->toRfc4122()] = true;
+            }
+        }
+
+        return array_values(array_filter($moved, static fn (StockMovement $m): bool => isset($taken[$m->getProduct()->getId()->toRfc4122()])));
+    }
+
+    public function countsOfImportRun(Uuid $runId, Uuid $companyId): array
+    {
+        $counted = array_filter($this->ofImportRun($runId, $companyId), static fn (StockMovement $m): bool => StockMovement::SOURCE_COUNT === $m->getSourceType());
+
+        return ['counted' => \count($counted), 'differences' => \count(array_filter($counted, static fn (StockMovement $m): bool => 0 !== new Number($m->getQuantity())->compare(0)))];
+    }
+
     public function countedSince(Uuid $productId, Uuid $locationId, \DateTimeImmutable $since, ?Uuid $exceptRunId, Uuid $companyId): bool
     {
         foreach ($this->movements as $m) {

@@ -292,6 +292,133 @@ final class StagedLiveChangesTest extends TestCase
         self::assertSame([], $this->changes->saidHere(), 'only a tab of the app reads its own changes from the answer');
     }
 
+    /**
+     * A file of thousands of rows is one unit of work on the import worker: what it stages until its commit stays a
+     * few changes per kind and action, not one per record, which held 1.6 KB a record until the file ended.
+     */
+    public function testAUnitOfManyRecordsHoldsAFewChangesNotOnePerRecord(): void
+    {
+        $records = array_map(static fn (): Uuid => Uuid::v7(), range(1, 10_000));
+        $this->changes->begin();
+        gc_collect_cycles();
+        $before = memory_get_usage();
+        foreach ($records as $record) {
+            $this->changes->stage(new LiveChange('product', $record, 'product.created', $this->nadia->getId(), $this->company));
+        }
+        $held = memory_get_usage() - $before;
+        $this->changes->commit();
+
+        self::assertLessThan(2 * 1024 * 1024, $held, 'held while the unit runs');
+        self::assertSame([['bulk' => true, 'count' => 10_000]], array_map(static fn (array $push): array => ['bulk' => $push['data']['bulk'] ?? null, 'count' => $push['data']['count'] ?? null], $this->publisher->pushed));
+    }
+
+    public function testAUnitAfterOneThatFoldedStartsFromNothing(): void
+    {
+        $this->changes->begin();
+        for ($i = 0; $i < 15; ++$i) {
+            $this->changes->stage(new LiveChange('customer', Uuid::v7(), 'customer.created', null, $this->company));
+        }
+        $this->changes->commit();
+        $this->changes->begin();
+        for ($i = 0; $i < 3; ++$i) {
+            $this->changes->stage(new LiveChange('customer', Uuid::v7(), 'customer.created', null, $this->company));
+        }
+        $this->changes->rollBack();
+        $this->changes->begin();
+        for ($i = 0; $i < 3; ++$i) {
+            $this->changes->stage(new LiveChange('customer', Uuid::v7(), 'customer.created', null, $this->company));
+        }
+        $this->changes->commit();
+
+        self::assertSame([15, null, null, null], array_map(static fn (array $push): ?int => self::told($push)[4], $this->publisher->pushed));
+    }
+
+    /**
+     * Folding while staging says exactly what folding at the commit said: the same pushes, in the same order, with the
+     * same counts, and the same answer to the tab, whatever the kinds, actions, repeats and deletions staged.
+     */
+    public function testFoldingWhileStagingSaysWhatFoldingAtTheCommitSaid(): void
+    {
+        $this->requests->push(new Request(server: ['HTTP_X_TAB' => 'tab-1']));
+        $companies = [$this->company, Uuid::v7()];
+        $records = array_map(static fn (): Uuid => Uuid::v7(), range(1, 14));
+        $actions = ['product.created', 'product.updated', 'product.deleted', 'vendor.created'];
+        mt_srand(20261209);
+        for ($round = 0; $round < 300; ++$round) {
+            // Some rounds keep to one group, so groups pass ten and a record comes again after its group folded.
+            $length = [0, 10, 11, 12, 25][$round % 5] + mt_rand(0, 40);
+            $groups = 0 === $round % 3 ? 1 : 2;
+            $sequence = [];
+            for ($i = 0; $i < $length; ++$i) {
+                $action = $actions[mt_rand(0, 1 === $groups ? 0 : 3)];
+                $sequence[] = new LiveChange(strstr($action, '.', true) ?: $action, 0 === mt_rand(0, 9) ? null : $records[mt_rand(0, 13)], $action, 1 === $groups || 0 === mt_rand(0, 2) ? $this->nadia->getId() : null, $companies[1 === $groups ? 0 : mt_rand(0, 1)]);
+            }
+            $from = \count($this->publisher->pushed);
+            $this->changes->reset();
+            $this->changes->begin();
+            $this->changes->begin();
+            foreach ($sequence as $change) {
+                $this->changes->stage($change);
+            }
+            $this->changes->commit();
+            $this->changes->commit();
+
+            [$pushes, $said] = self::foldedAtTheCommit($sequence);
+            self::assertSame($pushes, array_map(self::told(...), \array_slice($this->publisher->pushed, $from)), "round $round");
+            self::assertSame($said, $this->changes->saidHere(), "round $round");
+        }
+    }
+
+    /**
+     * @param array{channel: string, data: array<string, mixed>} $push
+     *
+     * @return array{string, string, ?string, string, ?int} the channel, kind, record, action and count a push says
+     */
+    private static function told(array $push): array
+    {
+        $data = $push['data'];
+        $text = static fn (mixed $value): string => \is_string($value) ? $value : throw new \UnexpectedValueException('A push said no text.');
+        $count = $data['count'] ?? null;
+
+        return [$push['channel'], $text($data['kind'] ?? null), null === ($data['id'] ?? null) ? null : $text($data['id']), $text($data['action'] ?? null), \is_int($count) ? $count : null];
+    }
+
+    /**
+     * How the commit folded what was staged before folding moved into staging: every distinct change kept, then each
+     * kind and action of more than ten said once with its count, at its first change's place, a deletion never folded.
+     *
+     * @param list<LiveChange> $sequence
+     *
+     * @return array{list<array{string, string, ?string, string, ?int}>, list<array<string, mixed>>}
+     */
+    private static function foldedAtTheCommit(array $sequence): array
+    {
+        $group = static fn (LiveChange $c): string => implode('|', [$c->companyId?->toRfc4122(), $c->actorUserId?->toRfc4122(), $c->kind, $c->action]);
+        $staged = [];
+        foreach ($sequence as $change) {
+            $staged[$group($change).'|'.$change->id?->toRfc4122()] ??= $change;
+        }
+        $counts = [];
+        foreach ($staged as $change) {
+            $counts[$group($change)] = ($counts[$group($change)] ?? 0) + 1;
+        }
+        $pushes = [];
+        $said = [];
+        $done = [];
+        foreach ($staged as $change) {
+            $count = $counts[$group($change)] <= 10 || str_ends_with($change->action, '.deleted') ? null : $counts[$group($change)];
+            if (null !== $count && isset($done[$group($change)])) {
+                continue;
+            }
+            $done[$group($change)] = true;
+            $id = null === $count ? $change->id?->toRfc4122() : null;
+            $pushes[] = ['company:'.$change->companyId?->toRfc4122(), $change->kind, $id, $change->action, $count];
+            $said[] = ['kind' => $change->kind, 'id' => $id, 'action' => $change->action, ...(null === $count ? [] : ['bulk' => true, 'count' => $count])];
+        }
+
+        return [$pushes, $said];
+    }
+
     public function testResetBetweenRequestsForgetsWhatAnAbandonedUnitStaged(): void
     {
         $this->changes->begin();

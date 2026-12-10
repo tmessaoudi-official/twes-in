@@ -15,7 +15,9 @@ use App\Module\Inventory\Application\KeepProductHomes;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Application\Location\ManageStockLocations;
 use App\Module\Inventory\Domain\Model\StockLocation;
+use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\Repository\StockLocationRepository;
+use App\Module\Inventory\Domain\Repository\StockMovementRepository;
 use App\Module\Inventory\Domain\ValueObject\StockLocationKind;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\Barcode;
@@ -26,6 +28,7 @@ use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Module\Products\Domain\ValueObject\ProductTracking;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
+use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Shared\Infrastructure\Submissions\Submissions;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
@@ -427,6 +430,58 @@ final class OpeningStockImportTest extends ApiTestCase
         $said = json_decode($payload, true, 512, \JSON_THROW_ON_ERROR);
         self::assertIsArray($said);
         self::assertSame(['counted' => 2, 'differences' => 2], array_intersect_key($said, ['counted' => 0, 'differences' => 0]));
+    }
+
+    /**
+     * A count taking a product below its reorder point tells its keepers, as a sale would. What a file moved is read back
+     * for that only where it took some of a product: a file of thousands of rows that only adds read every one of its
+     * movements back at its end, the largest part of its memory.
+     */
+    public function testACountBelowTheReorderPointIsToldAndOnlyWhatFellIsReadBack(): void
+    {
+        $this->createUser('keeper@twes.local', 'password-1234', $this->company, ['stock.read', 'stock.write'], 'keeper');
+        $this->signedIn(['stock.read', 'stock.write']);
+        $now = self::heldNow();
+        $this->em()->persist(new Setting(SettingAddress::company($this->company), 'stock.default_reorder_point_applies', true, $now));
+        $this->em()->persist(new Setting(SettingAddress::company($this->company), 'stock.default_reorder_point', '50', $now));
+        $this->em()->flush();
+        $movements = static::getContainer()->get(StockMovementRepository::class);
+        $company = $this->company->getId();
+
+        $this->import($this->twoCounts());
+        $this->assertImportStands();
+        [$added] = $this->runIds();
+
+        self::assertSame([], $movements->ofImportRunWhereAProductFell($added, $company), 'a file that only puts stock in reads nothing back');
+        self::assertSame(0, $this->number("SELECT COUNT(*) FROM inbox_item WHERE type = 'stock.low'"));
+
+        $this->import(self::HEADER."\nVIS-6X40,,000,,30\nFIL-2,,Z1,,9\n", mode: 'upsert');
+        $this->assertImportStands();
+        [, $counted] = $this->runIds();
+
+        $fell = array_values(array_filter($movements->ofImportRun($counted, $company), static fn (StockMovement $movement): bool => 'VIS-6X40' === $movement->getProduct()->getReference()));
+        self::assertNotSame([], $fell);
+        self::assertSame(self::movementIds($fell), self::movementIds($movements->ofImportRunWhereAProductFell($counted, $company)), 'every movement of what fell, in order, and nothing of what was counted up');
+        self::assertSame(['counted' => 2, 'differences' => 2], $movements->countsOfImportRun($counted, $company));
+        $told = array_map(Rows::text(...), $this->em()->getConnection()->fetchFirstColumn("SELECT payload->>'reference' FROM inbox_item WHERE type = 'stock.low'"));
+        self::assertNotSame([], $told);
+        self::assertSame(['VIS-6X40'], array_values(array_unique($told)), '120 counted down to 30 crosses the point of 50; 7.5 counted up to 9 does not');
+    }
+
+    /**
+     * @param list<StockMovement> $moved
+     *
+     * @return list<string>
+     */
+    private static function movementIds(array $moved): array
+    {
+        return array_map(static fn (StockMovement $movement): string => $movement->getId()->toRfc4122(), $moved);
+    }
+
+    /** @return list<Uuid> the company's import runs, the first first */
+    private function runIds(): array
+    {
+        return array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $this->em()->getConnection()->fetchFirstColumn('SELECT id FROM import_run WHERE company_id = ? ORDER BY id', [$this->company->getId()->toRfc4122()]));
     }
 
     public function testSomebodyWhoCannotWriteStockIsAnsweredAsAStranger(): void

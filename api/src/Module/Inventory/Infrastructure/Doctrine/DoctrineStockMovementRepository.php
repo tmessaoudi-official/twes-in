@@ -249,6 +249,41 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
         return $this->entityManager->getRepository(StockMovement::class)->findBy(['importRunId' => $runId, 'company' => $companyId], ['at' => 'ASC', 'id' => 'ASC']);
     }
 
+    public function ofImportRunWhereAProductFell(Uuid $runId, Uuid $companyId): array
+    {
+        $found = $this->entityManager->createQueryBuilder()
+            ->select('m')
+            ->from(StockMovement::class, 'm')
+            ->where('m.importRunId = :run')
+            ->andWhere('m.company = :company')
+            ->andWhere('m.product IN (SELECT IDENTITY(taken.product) FROM '.StockMovement::class.' taken WHERE taken.importRunId = :run AND taken.company = :company AND taken.quantity < 0)')
+            ->orderBy('m.at', \SortDirection::Ascending)
+            ->addOrderBy('m.id', \SortDirection::Ascending)
+            ->setParameter('run', $runId, 'uuid')
+            ->setParameter('company', $companyId, 'uuid')
+            ->getQuery()
+            ->getResult();
+
+        return Rows::entities($found, StockMovement::class);
+    }
+
+    public function countsOfImportRun(Uuid $runId, Uuid $companyId): array
+    {
+        $row = Rows::row($this->entityManager->createQueryBuilder()
+            ->select('COUNT(m.id) AS counted', 'COALESCE(SUM(CASE WHEN m.quantity <> 0 THEN 1 ELSE 0 END), 0) AS differences')
+            ->from(StockMovement::class, 'm')
+            ->where('m.importRunId = :run')
+            ->andWhere('m.company = :company')
+            ->andWhere('m.sourceType = :count')
+            ->setParameter('run', $runId, 'uuid')
+            ->setParameter('company', $companyId, 'uuid')
+            ->setParameter('count', StockMovement::SOURCE_COUNT)
+            ->getQuery()
+            ->getSingleResult());
+
+        return ['counted' => Rows::int($row['counted'] ?? null), 'differences' => Rows::int($row['differences'] ?? null)];
+    }
+
     public function movedSinceLastCount(Uuid $productId, Uuid $locationId, Uuid $companyId): bool
     {
         // Plain SQL, which the company filter does not reach: nothing ties a movement's product to its company, so only

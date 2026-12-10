@@ -161,15 +161,12 @@ final readonly class ImportStock
      */
     public function finished(Company $company, Uuid $runId, ?Uuid $actorUserId): void
     {
-        $moved = $this->movements->ofImportRun($runId, $company->getId());
-        if ([] === $moved) {
-            return;
-        }
-        $this->alerts->raiseFalls($moved);
-        $counted = array_filter($moved, static fn (StockMovement $movement): bool => StockMovement::SOURCE_COUNT === $movement->getSourceType());
-        $differences = \count(array_filter($counted, static fn (StockMovement $movement): bool => 0 !== new Number($movement->getQuantity())->compare(0)));
-        if ($differences > 0) {
-            $this->tell->imported($company->getId(), $actorUserId, ['counted' => \count($counted), 'differences' => $differences]);
+        // Only what a product was taken by can make it fall, and a file of thousands of additions read back whole held
+        // more memory at its end than all its rows had: the falls read that alone, the counts are counted where they lie.
+        $this->alerts->raiseFalls($this->movements->ofImportRunWhereAProductFell($runId, $company->getId()));
+        $counts = $this->movements->countsOfImportRun($runId, $company->getId());
+        if ($counts['differences'] > 0) {
+            $this->tell->imported($company->getId(), $actorUserId, $counts);
         }
     }
 

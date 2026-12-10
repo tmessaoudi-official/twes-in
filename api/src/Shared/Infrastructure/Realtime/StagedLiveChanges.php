@@ -27,7 +27,8 @@ use Symfony\Contracts\Service\ResetInterface;
  * than read from the connection, whose transaction the test bundle keeps open around every test. The tab that made
  * the request names itself in an `X-Tab` header, echoed as `origin`, so it can tell its own change from another's.
  * Past ten changes of one kind and action by one person, as a file's import makes, they are said once as a bulk change
- * naming how many, so a screen reads its list again once; a deletion is always said record by record, since an open
+ * naming how many, so a screen reads its list again once, and only the first of them is kept beside the records' ids
+ * from the eleventh on, as a file of thousands of rows is one unit; a deletion is always said record by record, since an open
  * editor must hear that its own record is gone. The tab itself never hears its echo through the connection, so what a
  * request from a tab said is kept for its answer (`LiveChangesAnswer`), and its own screens hear it there. The kinds
  * /platform shows (`app.realtime.platform_kinds`) are said on the platform's channel too, to operators who work in no
@@ -47,6 +48,12 @@ final class StagedLiveChanges implements LiveChanges, StagedUntilCommit, ResetIn
     /** @var array<string, LiveChange> */
     private array $staged = [];
 
+    /** @var array<string, list<string>> the keys staged of each group not folded yet, deletions aside */
+    private array $members = [];
+
+    /** @var array<string, array{count: int, seen: array<string, true>}> each folded group's count and the ids it holds */
+    private array $folded = [];
+
     /** @var list<array{kind: string, id: ?string, action: string, bulk?: true, count?: int}> */
     private array $said = [];
 
@@ -65,8 +72,28 @@ final class StagedLiveChanges implements LiveChanges, StagedUntilCommit, ResetIn
         if (0 === $this->depth) {
             return;
         }
-        $key = implode('|', [$change->toEveryone ? 'everyone' : '', $change->companyId?->toRfc4122(), $change->forUserId?->toRfc4122(), $change->actorUserId?->toRfc4122(), $change->kind, $change->id?->toRfc4122(), $change->action]);
-        $this->staged[$key] ??= $change;
+        $group = $this->groupOf($change);
+        if (isset($this->folded[$group])) {
+            $id = $change->id?->toBinary() ?? '';
+            if (!isset($this->folded[$group]['seen'][$id])) {
+                $this->folded[$group]['seen'][$id] = true;
+                ++$this->folded[$group]['count'];
+            }
+
+            return;
+        }
+        $key = $group.'|'.$change->id?->toRfc4122();
+        if (isset($this->staged[$key])) {
+            return;
+        }
+        $this->staged[$key] = $change;
+        if (str_ends_with($change->action, '.deleted')) {
+            return;
+        }
+        $this->members[$group][] = $key;
+        if (\count($this->members[$group]) > self::ONE_BY_ONE) {
+            $this->fold($group);
+        }
     }
 
     public function begin(): void
@@ -81,21 +108,12 @@ final class StagedLiveChanges implements LiveChanges, StagedUntilCommit, ResetIn
         }
         $this->depth = 0;
         $staged = $this->staged;
-        $this->staged = [];
-        $counts = [];
-        foreach ($staged as $change) {
-            $counts[$this->groupOf($change)] = ($counts[$this->groupOf($change)] ?? 0) + 1;
-        }
-        $said = [];
+        $folded = $this->folded;
+        $this->forget();
         $names = [];
         foreach ($staged as $change) {
-            $group = $this->groupOf($change);
-            if ($counts[$group] <= self::ONE_BY_ONE || str_ends_with($change->action, '.deleted')) {
-                $this->publish($change, $names);
-            } elseif (!isset($said[$group])) {
-                $said[$group] = true;
-                $this->publish($change, $names, $counts[$group]);
-            }
+            // A folded group keeps only its first change, said where it was first staged with how many it stands for.
+            $this->publish($change, $names, $folded[$this->groupOf($change)]['count'] ?? null);
         }
     }
 
@@ -104,14 +122,14 @@ final class StagedLiveChanges implements LiveChanges, StagedUntilCommit, ResetIn
         // What an earlier unit of the same request committed and said stays said.
         if (--$this->depth <= 0) {
             $this->depth = 0;
-            $this->staged = [];
+            $this->forget();
         }
     }
 
     public function reset(): void
     {
         $this->depth = 0;
-        $this->staged = [];
+        $this->forget();
         $this->said = [];
     }
 
@@ -123,6 +141,28 @@ final class StagedLiveChanges implements LiveChanges, StagedUntilCommit, ResetIn
     public function saidHere(): array
     {
         return $this->said;
+    }
+
+    /** Keeps a group's first change and the ids of all of them: its other changes would be said as its count only. */
+    private function fold(string $group): void
+    {
+        $keys = $this->members[$group];
+        unset($this->members[$group]);
+        $seen = [];
+        foreach ($keys as $at => $key) {
+            $seen[$this->staged[$key]->id?->toBinary() ?? ''] = true;
+            if (0 !== $at) {
+                unset($this->staged[$key]);
+            }
+        }
+        $this->folded[$group] = ['count' => \count($keys), 'seen' => $seen];
+    }
+
+    private function forget(): void
+    {
+        $this->staged = [];
+        $this->members = [];
+        $this->folded = [];
     }
 
     private function groupOf(LiveChange $change): string
