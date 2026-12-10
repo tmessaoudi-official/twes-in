@@ -223,7 +223,15 @@ base=https://localhost/api/companies/$company
 for module in customers products invoices; do
   write "module-$module" -X PUT -H 'Content-Type: application/json' --data '{"enabled":true}' "$base/modules/$module"
 done
-step "the operator enrolled, signed in to a first company, invoices on"
+# An invoice names its seller as the law asks before it takes a number: the profile a first company is seeded with
+# holds none of that, so the four fields the issue would refuse without are filled, on the version the profile holds.
+write profile "$base/profile"
+# No identifier yet is PHP's empty array, which JSON writes as [], so the number is merged onto an object either way.
+jq '.legalName = "Déménagement SARL" | .addressLine1 = "Rue de Marseille" | .city = "Tunis"
+  | .identifiers = ((.identifiers | if type == "object" then . else {} end) + {matricule_fiscal: "1234567A/B/M/000"})' \
+  "$WORK/profile.json" > "$WORK/profile-body.json"
+write profile-saved -X PUT -H 'Content-Type: application/json' --data @"$WORK/profile-body.json" "$base/profile"
+step "the operator enrolled, signed in to a first company with its seller named, invoices on"
 
 jq -n '{number: "MOVE-1", kind: "individual", customerGroupId: null, taxRegime: "standard", name: "Client du déménagement",
   legalName: null, identifiers: {}, email: null, phone: null, website: null, billingAddressLine1: "Rue de Rome",
