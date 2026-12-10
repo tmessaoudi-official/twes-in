@@ -281,6 +281,7 @@ describe('PurchasesApi', () => {
     ['send', 'send'],
     ['close', 'close'],
     ['cancel', 'cancel'],
+    ['duplicate', 'duplicate'],
   ] as const)('posts the %s step with no body', async (method, path) => {
     const pending = api[method]('c1', 'o 1');
     const request = http.expectOne(`/api/companies/c1/purchase-orders/o%201/${path}`);

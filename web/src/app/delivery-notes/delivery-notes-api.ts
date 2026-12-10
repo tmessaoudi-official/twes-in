@@ -349,6 +349,11 @@ export class DeliveryNotesApi {
     return this.step(companyId, id, 'cancel', null);
   }
 
+  /** A copy as a new draft, whatever the note's state; the answer is the copy. */
+  async duplicate(companyId: string, id: string): Promise<DeliveryNoteRow> {
+    return this.step(companyId, id, 'duplicate', null);
+  }
+
   /** What invoicing the selected notes would do with each, checked by the API before it runs; nothing changes. */
   async invoicingCheck(
     companyId: string,
@@ -454,7 +459,7 @@ export class DeliveryNotesApi {
   private async step(
     companyId: string,
     id: string,
-    action: 'validate' | 'validate-and-deliver' | 'deliver' | 'receiver' | 'cancel',
+    action: 'validate' | 'validate-and-deliver' | 'deliver' | 'receiver' | 'cancel' | 'duplicate',
     body: DeliveryNoteDeliveryNoteDeliver | DeliveryNoteDeliveryNoteReceive | null,
     confirmedShort = false,
   ): Promise<DeliveryNoteRow> {

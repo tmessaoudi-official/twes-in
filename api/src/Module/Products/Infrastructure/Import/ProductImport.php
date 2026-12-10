@@ -198,6 +198,11 @@ final readonly class ProductImport implements DeclaresImport
         return ['reference'];
     }
 
+    public function updates(): bool
+    {
+        return true;
+    }
+
     /**
      * Its reference, else its unit code as the scanner reads it: a row that leaves the reference out is found again by
      * the code, so two such rows naming one code are one product twice.

@@ -65,6 +65,11 @@ final readonly class ProductCategoryImport implements DeclaresImport
         return ['name'];
     }
 
+    public function updates(): bool
+    {
+        return true;
+    }
+
     public function identityOf(Company $company, ImportRecord $record): ?RowIdentity
     {
         return RowIdentity::ofColumns($record, $this->identityColumns());

@@ -267,6 +267,11 @@ export class DeliveryNotesFacade {
     return this.step(() => this.api.cancel(companyId, id));
   }
 
+  /** The copy, as a new draft, which is where the person then continues. */
+  async duplicate(companyId: string, id: string): Promise<DeliveryNoteRow | null> {
+    return this.step(() => this.api.duplicate(companyId, id));
+  }
+
   /** What of the note is still to invoice, or null with the reason in `error`. */
   async left(companyId: string, id: string): Promise<DeliveryNoteLeft | null> {
     this.state.clearError();

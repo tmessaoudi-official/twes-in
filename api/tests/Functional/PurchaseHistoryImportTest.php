@@ -280,6 +280,23 @@ final class PurchaseHistoryImportTest extends ApiTestCase
         self::assertSame([['skip_zero_lines', 'import.purchase_history.skip_zero_lines', 'import.purchase_history.skip_zero_lines_note']], $switches);
     }
 
+    /** A purchase is a line added to a product's history, never one found again: the file offers no update. */
+    public function testTheFileOnlyAddsSoUpdatingIsNeitherOfferedNorTaken(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+
+        $this->client->request('GET', $this->companyPath().'/imports/purchase-history', server: ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseIsSuccessful();
+        self::assertFalse($this->json()['updates'] ?? null);
+
+        $this->uploadFile($this->companyPath().'/imports/purchase-history', 'achats.csv', "product_reference;vendor_number;unit_cost\nART-1;FRN-0001;10\n", 'file', ['mode' => 'upsert', 'dryRun' => '1']);
+        self::assertResponseStatusCodeSame(422);
+        $violation = $this->arrayAt($this->json(), 'violations')[0] ?? null;
+        self::assertIsArray($violation);
+        self::assertSame('mode', $violation['propertyPath'] ?? null);
+        self::assertSame(['reason' => 'unknown_choice'], $violation['payload'] ?? null);
+    }
+
     /** @return list<array{string, string|null, string|null, string|null, string|null, string|null, string|null}> */
     private function historyOf(string $reference): array
     {

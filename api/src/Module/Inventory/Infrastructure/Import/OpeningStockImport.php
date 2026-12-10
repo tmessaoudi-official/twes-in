@@ -84,6 +84,11 @@ final readonly class OpeningStockImport implements DeclaresImport
         return ['reference', 'location_code'];
     }
 
+    public function updates(): bool
+    {
+        return true;
+    }
+
     /** The product and the place the row resolves to; null when it names none, which import() then refuses. */
     public function identityOf(Company $company, ImportRecord $record): ?RowIdentity
     {

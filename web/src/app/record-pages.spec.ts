@@ -3,6 +3,9 @@
 // The record pages as a class (design proposal § 5, § 7.3 step 8), read from the sources so a page added later is held
 // to it too: every stuck header says its height, which the scroller's scroll-padding and the sticky summary read, and
 // every document with figures lays them out in the summary track.
+// A module, so its names stay its own beside every other spec reading the sources.
+export {};
+
 declare const process: {
   getBuiltinModule(name: 'fs'): {
     readFileSync(path: string, encoding: 'utf8'): string;

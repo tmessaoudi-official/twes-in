@@ -46,6 +46,13 @@ interface DeclaresImport
     public function identityColumns(): array;
 
     /**
+     * Whether a row naming something already there updates it, when the person asks for « Créer ou mettre à jour »:
+     * false for a file whose rows are only ever added, such as purchases joining a product's history, where the
+     * screen then hides a choice that would change nothing and the API refuses it.
+     */
+    public function updates(): bool;
+
+    /**
      * What this row names, for finding the same thing twice in one file: usually its identity columns as written
      * (`RowIdentity::ofColumns`), but a subject that finds a row by one column OR another (a reference, else a unit
      * code) says so here, so a row naming its product by code alone is still caught the second time. Null when the row

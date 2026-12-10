@@ -235,7 +235,7 @@ export class InvoiceActions {
       },
       {
         id: 'duplicate',
-        label: 'invoices.actions.duplicate',
+        label: 'document.duplicate',
         icon: 'content_copy',
         group: 'create',
         frequency: (invoice) => (draft(invoice) ? 'rare' : 'frequent'),
@@ -499,7 +499,7 @@ export class InvoiceActions {
     if (!companyId || this.facade.busy()) return;
     const copy = await this.facade.duplicate(companyId, invoice.id);
     if (copy !== null) {
-      this.feedback.success('invoices.duplicated');
+      this.feedback.success('document.duplicated');
       await this.router.navigate(['/invoices', copy.id]);
     }
   }

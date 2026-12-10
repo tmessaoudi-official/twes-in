@@ -97,6 +97,29 @@ describe('DeliveryNotesApi', () => {
     });
   });
 
+  it('names the field a copy was refused on, as a save names it', async () => {
+    const refused = api.duplicate('c1', 'n1');
+    const request = http.expectOne('/api/companies/c1/delivery-notes/n1/duplicate');
+    expect([request.request.method, request.request.body]).toEqual(['POST', null]);
+    request.flush(
+      {
+        violations: [
+          {
+            propertyPath: 'customerId',
+            message: 'x',
+            payload: { reason: 'customer_deactivated', params: { number: 'CLI-0001' } },
+          },
+        ],
+      },
+      { status: 422, statusText: 'Unprocessable Content' },
+    );
+    await expect(refused).rejects.toMatchObject({
+      refusals: [
+        { field: 'customerId', reason: 'customer_deactivated', params: { number: 'CLI-0001' } },
+      ],
+    });
+  });
+
   it('hands over the reason a 409 names for a move the note’s state refuses', async () => {
     const refused = api.cancel('c1', 'n1');
     http.expectOne('/api/companies/c1/delivery-notes/n1/cancel').flush(

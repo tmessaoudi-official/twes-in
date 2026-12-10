@@ -190,24 +190,30 @@ describe('ProductScanCard', () => {
     expect(q('product-scan-failed')).toBeNull();
   });
 
-  it('starts an invoice or a delivery note with the product scanned, for somebody who may write them', async () => {
-    ['invoices', 'delivery_notes'].forEach((module) => modules.add(module));
-    ['invoice.write', 'delivery_note.write'].forEach((permission) => permissions.add(permission));
+  it('starts an invoice, a delivery note or a quote with the product scanned, for somebody who may write them', async () => {
+    ['invoices', 'delivery_notes', 'quotes'].forEach((module) => modules.add(module));
+    ['invoice.write', 'delivery_note.write', 'quote.write'].forEach((permission) =>
+      permissions.add(permission),
+    );
     await open();
 
     press('i');
     expect(navigate).toHaveBeenLastCalledWith('/invoices/new?scan=%5DC10113017620422000');
     press('l');
     expect(navigate).toHaveBeenLastCalledWith('/delivery-notes/new?scan=%5DC10113017620422000');
+    press('d');
+    expect(navigate).toHaveBeenLastCalledWith('/quotes/new?scan=%5DC10113017620422000');
   });
 
   it('offers no new document without its module or the right to write it', async () => {
     modules.add('invoices');
     permissions.add('delivery_note.write');
+    permissions.add('quote.write');
     await open();
 
     expect(q('product-scan-action-invoice')).toBeNull();
     expect(q('product-scan-action-delivery_note')).toBeNull();
+    expect(q('product-scan-action-quote')).toBeNull();
   });
 
   it('offers no new document for a product no longer sold', async () => {

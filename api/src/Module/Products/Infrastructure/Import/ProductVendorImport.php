@@ -92,6 +92,11 @@ final readonly class ProductVendorImport implements DeclaresImport
         return ['product_reference', 'vendor_number'];
     }
 
+    public function updates(): bool
+    {
+        return true;
+    }
+
     public function identityOf(Company $company, ImportRecord $record): ?RowIdentity
     {
         return RowIdentity::ofColumns($record, $this->identityColumns());

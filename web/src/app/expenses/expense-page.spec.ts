@@ -178,6 +178,7 @@ describe('ExpensePage', () => {
     createExpense: vi.fn(),
     reviseExpense: vi.fn(),
     recordExpense: vi.fn(),
+    duplicateExpense: vi.fn(),
     clearError: vi.fn(),
     payExpense: vi.fn(),
     classifyWithholding: vi.fn(),
@@ -279,6 +280,7 @@ describe('ExpensePage', () => {
     optionsState.set(options);
     facade.loadExpense.mockReset().mockResolvedValue(undefined);
     facade.createExpense.mockReset().mockResolvedValue({ ...draft, id: 'e9' });
+    facade.duplicateExpense.mockReset().mockResolvedValue({ ...draft, id: 'e8' });
     facade.reviseExpense.mockReset().mockResolvedValue(draft);
     facade.recordExpense.mockReset().mockResolvedValue({ ...draft, status: 'recorded' });
     facade.payExpense.mockReset().mockResolvedValue({ ...draft, status: 'paid' });
@@ -710,6 +712,19 @@ describe('ExpensePage', () => {
     await open('e1');
     expect(q('expense-tej')).not.toBeNull();
     expect(q('expense-classify')).toBeNull();
+  });
+
+  it('duplicates an expense of any state and opens the copy, saying so', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    expense.set({ ...draft, status: 'paid' });
+    await open('e1');
+    const action = q('record-duplicate') ?? (await menuEntry('duplicate'));
+    action!.click();
+    await settle();
+
+    expect(facade.duplicateExpense).toHaveBeenCalledWith('c1', 'e1');
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/expenses', 'e8']));
+    expect(successToasts()).toContain('document.duplicated');
   });
 
   it('deletes a draft without asking, said annulable, and goes back to the list once it is gone', async () => {

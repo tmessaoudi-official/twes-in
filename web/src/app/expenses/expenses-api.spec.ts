@@ -293,6 +293,13 @@ describe('ExpensesApi', () => {
     record.flush({ id: 'e1', status: 'recorded' });
     expect((await recorded).status).toBe('recorded');
 
+    // A copy is a new draft: its answer names the copy, which the page opens.
+    const duplicated = api.duplicateExpense('c1', 'e1');
+    const duplicate = http.expectOne('/api/companies/c1/expenses/e1/duplicate');
+    expect([duplicate.request.method, duplicate.request.body]).toEqual(['POST', null]);
+    duplicate.flush({ id: 'e2', status: 'draft' });
+    expect((await duplicated).id).toBe('e2');
+
     const paid = api.payExpense('c1', 'e1', {
       paymentMethod: 'cash',
       paidOn: '2026-09-12',

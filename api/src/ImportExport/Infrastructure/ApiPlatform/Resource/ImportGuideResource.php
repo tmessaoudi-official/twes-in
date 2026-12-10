@@ -57,6 +57,14 @@ final class ImportGuideResource
     #[Groups([self::READ])]
     public array $identity = [];
 
+    /**
+     * Whether a row naming something already there may update it (« Créer ou mettre à jour »); false for a file whose
+     * rows are only ever added, where the import takes `create` alone.
+     */
+    #[ApiProperty(required: true)]
+    #[Groups([self::READ])]
+    public bool $updates = true;
+
     /** The most rows one file may hold, its header excluded; a longer file is refused whole. */
     #[ApiProperty(required: true)]
     #[Groups([self::READ])]

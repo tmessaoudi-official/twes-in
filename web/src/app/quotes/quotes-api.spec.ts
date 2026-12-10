@@ -235,11 +235,12 @@ describe('QuotesApi', () => {
     });
   });
 
-  it('sends, cancels and invoices with no body', async () => {
+  it('sends, cancels, invoices and duplicates with no body', async () => {
     for (const [call, path] of [
       [() => api.send('c1', 'q1'), 'send'],
       [() => api.cancel('c1', 'q1'), 'cancel'],
       [() => api.invoice('c1', 'q1'), 'invoice'],
+      [() => api.duplicate('c1', 'q1'), 'duplicate'],
     ] as const) {
       const pending = call();
       const request = http.expectOne(`/api/companies/c1/quotes/q1/${path}`);

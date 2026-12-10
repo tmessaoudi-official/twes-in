@@ -97,6 +97,12 @@ final readonly class PurchaseHistoryImport implements DeclaresImport
         return ['product_reference', 'vendor_number'];
     }
 
+    /** A purchase is added to its product's history: no row is ever found again and updated. */
+    public function updates(): bool
+    {
+        return false;
+    }
+
     public function identityOf(Company $company, ImportRecord $record): ?RowIdentity
     {
         return null;

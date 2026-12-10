@@ -235,6 +235,7 @@ describe('DeliveryNotePage', () => {
     reviseValidateAndDeliver: vi.fn(),
     deliver: vi.fn(),
     cancel: vi.fn(),
+    duplicate: vi.fn(),
     invoice: vi.fn(),
     invoicePart: vi.fn(),
     draftsOf: vi.fn(),
@@ -375,6 +376,7 @@ describe('DeliveryNotePage', () => {
       .mockResolvedValue({ ...validated, status: 'delivered' });
     facade.deliver.mockReset().mockResolvedValue({ kept: { ...validated, status: 'delivered' } });
     facade.cancel.mockReset().mockResolvedValue({ ...validated, status: 'cancelled' });
+    facade.duplicate.mockReset().mockResolvedValue({ ...draft, id: 'n8' });
     shortSales.confirmed.mockReset().mockResolvedValue(false);
     TestBed.configureTestingModule({
       imports: [DeliveryNotePage],
@@ -2227,6 +2229,17 @@ describe('DeliveryNotePage', () => {
       expect(display.clear).toHaveBeenCalledTimes(2);
     });
 
+    // One counter flow for every customer document: the total follows the note as an invoice's follows it.
+    it('shows the customer display the note’s total, never an older one', async () => {
+      note.set(draft);
+      await open('n1');
+      expect(display.total).toHaveBeenLastCalledWith('2975.000');
+
+      note.set({ ...draft, total: '4165.000' });
+      await settle();
+      expect(display.total).toHaveBeenLastCalledWith('4165.000');
+    });
+
     it('keeps the customer display through the first save, which opens the note at its own address', async () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       await open(undefined);
@@ -2527,6 +2540,25 @@ describe('DeliveryNotePage', () => {
 
     await vi.waitFor(() => expect(failureToasts()).toEqual(['receivers.undo_refused']));
     expect(effectToasts()).toEqual(['delivery_notes.receiver_corrected:corrigeable']);
+  });
+
+  it('duplicates a note of any state and opens the copy, saying so', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    note.set(validated);
+    await open('n1');
+    const action =
+      q('document-action-duplicate') ??
+      (q('document-more')!.click(),
+      await settle(),
+      document.body.querySelector<HTMLElement>(
+        '.cdk-overlay-container [data-testid="document-menu-duplicate"]',
+      ));
+    action!.click();
+    await settle();
+
+    expect(facade.duplicate).toHaveBeenCalledWith('c1', 'n1');
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/delivery-notes', 'n8']));
+    expect(successToasts()).toContain('document.duplicated');
   });
 
   describe('deleting a draft', () => {

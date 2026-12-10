@@ -141,6 +141,11 @@ export class ExpensesFacade {
     return this.save(() => this.api.recordExpense(companyId, id));
   }
 
+  /** The copy, as a new draft dated today, which is where the person then continues. */
+  async duplicateExpense(companyId: string, id: string): Promise<ExpenseRow | null> {
+    return this.save(() => this.api.duplicateExpense(companyId, id));
+  }
+
   async payExpense(
     companyId: string,
     id: string,

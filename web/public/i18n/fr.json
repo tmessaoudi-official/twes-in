@@ -726,7 +726,9 @@
   },
   "document": {
     "actions": "Actions du document",
-    "more_actions": "Autres actions"
+    "more_actions": "Autres actions",
+    "duplicate": "Dupliquer",
+    "duplicated": "Le document a été dupliqué."
   },
   "list": {
     "select_row": "Sélectionner {{name}}",
@@ -1158,7 +1160,6 @@
     "draft": "Brouillon",
     "back": "Retour aux factures",
     "saved": "Le brouillon a été enregistré.",
-    "duplicated": "Le document a été dupliqué.",
     "receiver_corrected": "Qui a reçu la marchandise est corrigé.",
     "read_only": "Vous pouvez consulter les factures, pas les modifier.",
     "corrects": "Voir la facture corrigée",
@@ -1434,7 +1435,6 @@
       "credit_note": "Créer un avoir",
       "correct_receiver": "Corriger qui a reçu…",
       "cancel": "Abandonner le brouillon…",
-      "duplicate": "Dupliquer",
       "cancel_title": "Abandonner ce brouillon ?",
       "cancel_message": "Un brouillon abandonné ne peut plus être émis ni modifié ; il reste dans la liste.",
       "confirm_cancel": "Abandonner le brouillon",
@@ -1991,6 +1991,7 @@
         "search": "Chercher dans le catalogue",
         "invoice": "Nouvelle facture",
         "delivery_note": "Nouveau bon de livraison",
+        "quote": "Nouveau devis",
         "create": "Créer l’article",
         "attach": "Ajouter à un article"
       },

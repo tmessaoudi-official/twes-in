@@ -276,6 +276,7 @@ function toGuide(answer: ImportGuideImportGuideRead): ImportGuide {
   return {
     subject: answer.subject,
     identity: answer.identity,
+    updates: answer.updates,
     maxRows: answer.maxRows,
     columns: answer.columns.map((column) => ({
       key: column.key,

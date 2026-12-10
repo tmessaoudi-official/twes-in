@@ -411,6 +411,15 @@ export class PurchaseOrderPage {
         },
       },
       {
+        id: 'duplicate',
+        label: 'document.duplicate',
+        icon: 'content_copy',
+        disabled: busy,
+        run: () => void this.duplicate(),
+        // Whatever its state: the copy is a new draft carrying what was typed, none of what the order earned since.
+        shown: this.mayWrite() && this.current() != null,
+      },
+      {
         id: 'cancel',
         label: 'purchases.actions.cancel',
         icon: 'block',
@@ -440,6 +449,17 @@ export class PurchaseOrderPage {
       },
     ];
   });
+
+  /** A copy of the order as a new draft, which is where the person then continues. */
+  private async duplicate(): Promise<void> {
+    const companyId = this.company()?.id;
+    const current = this.current();
+    if (!companyId || !current || this.busy()) return;
+    const copy = await this.facade.duplicate(companyId, current.id);
+    if (copy === null) return;
+    this.feedback.success('document.duplicated');
+    await this.router.navigate(['/purchases', copy.id]);
+  }
 
   /** Deletes the draft, then leaves its page for the list once it is gone; what was typed in it goes with it. */
   private async remove(): Promise<void> {

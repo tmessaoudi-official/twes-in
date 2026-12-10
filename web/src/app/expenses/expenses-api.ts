@@ -210,6 +210,17 @@ export class ExpensesApi {
     );
   }
 
+  /** A copy as a new draft dated today, whatever the expense's state; the answer is the copy. */
+  async duplicateExpense(companyId: string, id: string): Promise<ExpenseRow> {
+    return this.saving(async () =>
+      toExpense(
+        await firstValueFrom(
+          this.http.post<ExpenseExpenseRead>(`${path(companyId, 'expenses', id)}/duplicate`, null),
+        ),
+      ),
+    );
+  }
+
   /** 422 while the expense has no category. */
   async recordExpense(companyId: string, id: string): Promise<ExpenseRow> {
     return this.saving(async () =>

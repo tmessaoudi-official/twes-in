@@ -124,6 +124,8 @@ export interface ImportGuide {
   subject: string;
   /** The columns a row is found again by — a number, a reference, or a pair such as a product and its location. */
   identity: readonly string[];
+  /** Whether a row already known is changed; false for a file that only adds, where updating is not offered. */
+  updates: boolean;
   maxRows: number;
   columns: readonly ImportColumn[];
   switches: readonly ImportSwitch[];

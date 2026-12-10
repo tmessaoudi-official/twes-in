@@ -178,6 +178,7 @@ describe('PurchaseOrderPage', () => {
     receivers: vi.fn(),
     close: vi.fn(),
     cancel: vi.fn(),
+    duplicate: vi.fn(),
     clearError: vi.fn(),
     pdfUrl: (companyId: string, id: string) =>
       `/api/companies/${companyId}/purchase-orders/${id}/pdf`,
@@ -384,7 +385,7 @@ describe('PurchaseOrderPage', () => {
   it('offers a draft its delete alone where the company offers its cancel once a delete is refused, and a sent order its cancel', async () => {
     order.set({ ...orderIn('draft'), offersCancel: false });
     await open('o1');
-    expect(await offered()).toEqual(['delete', 'pdf', 'save', 'send']);
+    expect(await offered()).toEqual(['delete', 'duplicate', 'pdf', 'save', 'send']);
 
     fixture.destroy();
     order.set({ ...orderIn('sent'), offersCancel: false });
@@ -414,10 +415,31 @@ describe('PurchaseOrderPage', () => {
     },
   );
 
+  it('duplicates an order of any state and opens the copy, saying so', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    facade.duplicate.mockResolvedValue({ ...orderIn('draft'), id: 'o9' });
+    order.set(orderIn('sent'));
+    await open('o1');
+    const action =
+      q('document-action-duplicate') ??
+      (q('document-more')!.click(),
+      await settle(),
+      document.body.querySelector<HTMLElement>(
+        '.cdk-overlay-container [data-testid="document-menu-duplicate"]',
+      ));
+
+    action!.click();
+    await settle();
+
+    expect(facade.duplicate).toHaveBeenCalledWith('c1', 'o1');
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/purchases', 'o9']));
+    expect(successToasts()).toContain('document.duplicated');
+  });
+
   it('sends a draft once confirmed, saving what is shown at the version it was opened at', async () => {
     order.set(orderIn('draft'));
     await open('o1');
-    expect(await offered()).toEqual(['cancel', 'delete', 'pdf', 'save', 'send']);
+    expect(await offered()).toEqual(['cancel', 'delete', 'duplicate', 'pdf', 'save', 'send']);
 
     q('document-action-send')!.click();
     await settle();
@@ -482,7 +504,7 @@ describe('PurchaseOrderPage', () => {
     expect(q('purchase-order-form')).toBeNull();
     expect(q('purchase-order-lines-read')).not.toBeNull();
     expect(q('purchase-order-line-0-outstanding')?.textContent?.trim()).toBe('100');
-    expect(await offered()).toEqual(['cancel', 'pdf', 'receive']);
+    expect(await offered()).toEqual(['cancel', 'duplicate', 'pdf', 'receive']);
   });
 
   it('writes a price at the currency’s scale, as the printed order does, finer only when the price is', async () => {
@@ -502,7 +524,7 @@ describe('PurchaseOrderPage', () => {
     order.set(orderIn('partly_received'));
     await open('o1');
 
-    expect(await offered()).toEqual(['close', 'pdf', 'receive']);
+    expect(await offered()).toEqual(['close', 'duplicate', 'pdf', 'receive']);
     expect(q('purchase-order-line-0-received')?.textContent?.trim()).toBe('40');
     expect(q('purchase-order-receipt-r1')?.textContent).toContain('BL 77');
   });
@@ -525,7 +547,7 @@ describe('PurchaseOrderPage', () => {
     granted.delete('product.cost.read');
     order.set({ ...orderIn('sent'), printable: false });
     await open('o1');
-    expect(await offered()).toEqual(['cancel', 'receive']);
+    expect(await offered()).toEqual(['cancel', 'duplicate', 'receive']);
   });
 
   it('offers whoever may not read costs the order without its prices once the company lets them print it', async () => {

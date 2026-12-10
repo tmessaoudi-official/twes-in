@@ -726,7 +726,9 @@
   },
   "document": {
     "actions": "Document actions",
-    "more_actions": "More actions"
+    "more_actions": "More actions",
+    "duplicate": "Duplicate",
+    "duplicated": "The document was duplicated."
   },
   "list": {
     "select_row": "Select {{name}}",
@@ -1158,7 +1160,6 @@
     "draft": "Draft",
     "back": "Back to invoices",
     "saved": "The draft has been saved.",
-    "duplicated": "The document was duplicated.",
     "receiver_corrected": "Who received the goods is corrected.",
     "read_only": "You can view invoices, not change them.",
     "corrects": "See the corrected invoice",
@@ -1434,7 +1435,6 @@
       "credit_note": "Create a credit note",
       "correct_receiver": "Correct who received…",
       "cancel": "Abandon the draft…",
-      "duplicate": "Duplicate",
       "cancel_title": "Abandon this draft?",
       "cancel_message": "An abandoned draft can no longer be issued or changed; it stays in the list.",
       "confirm_cancel": "Abandon the draft",
@@ -1991,6 +1991,7 @@
         "search": "Search the catalogue",
         "invoice": "New invoice",
         "delivery_note": "New delivery note",
+        "quote": "New quote",
         "create": "Create the product",
         "attach": "Add to a product"
       },

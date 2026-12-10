@@ -148,6 +148,11 @@ export class PurchasesFacade {
     return this.step(() => this.api.cancel(companyId, id));
   }
 
+  /** The copy, as a new draft, which is where the person then continues. */
+  async duplicate(companyId: string, id: string): Promise<PurchaseOrderRow | null> {
+    return this.step(() => this.api.duplicate(companyId, id));
+  }
+
   /**
    * Where the order's goods are offered to go, or null with the reason in `error`: the receipt cannot be offered
    * without the places it puts goods in.

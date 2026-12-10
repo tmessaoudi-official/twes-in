@@ -118,6 +118,7 @@ class StaticLoader implements TranslateLoader {
 const GUIDE: ImportGuide = {
   subject: 'opening-stock',
   identity: ['reference', 'location_code'],
+  updates: true,
   maxRows: 2000,
   columns: [
     {
@@ -1106,6 +1107,39 @@ describe('ImportPage', () => {
     expect((TestBed.inject(Feedback) as RecordedFeedback).said).toContainEqual(
       expect.objectContaining({ key: 'import.stored' }),
     );
+  });
+
+  // A file that only adds (a purchase history) never finds a row again: the choice to update would change nothing,
+  // so it is not offered, the screen says why, and the run asks to create.
+  it('offers no update for a file that only adds, says why, and sends a create', async () => {
+    guide.set({ ...GUIDE, updates: false });
+    chooseFile();
+    await settle();
+
+    expect(q('import-mode')).toBeNull();
+    expect(q('import-mode-adds-only')!.textContent).toContain('import.mode_adds_only');
+
+    facade.run.mockImplementation(async () => report.set(CLEAN));
+    await click('import-preview');
+    expect(facade.run).toHaveBeenLastCalledWith(
+      'c1',
+      'opening-stock',
+      expect.anything(),
+      'create',
+      true,
+      [],
+      null,
+      [],
+      { unreachable_gross: 'below' },
+      NOTATION,
+    );
+  });
+
+  it('offers both ways to read a file that can update', async () => {
+    chooseFile();
+    await settle();
+    expect(q('import-mode')).not.toBeNull();
+    expect(q('import-mode-adds-only')).toBeNull();
   });
 
   /** Upsert, then a preview that answers `answer`: a change of mode forgets any preview before it. */

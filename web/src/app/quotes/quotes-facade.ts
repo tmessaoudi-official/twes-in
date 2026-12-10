@@ -241,6 +241,11 @@ export class QuotesFacade implements LineCatalogue {
     return this.step(() => this.api.cancel(companyId, id));
   }
 
+  /** The copy, as a new draft, which is where the person then continues. */
+  async duplicate(companyId: string, id: string): Promise<QuoteRow | null> {
+    return this.step(() => this.api.duplicate(companyId, id));
+  }
+
   /** The accepted quote drafted into a new invoice; the answer names it. */
   async invoice(companyId: string, id: string): Promise<QuoteRow | null> {
     return this.step(() => this.api.invoice(companyId, id));

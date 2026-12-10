@@ -48,6 +48,7 @@ interface ScanAction {
     | 'movements'
     | 'invoice'
     | 'delivery_note'
+    | 'quote'
     | 'create'
     | 'attach'
     | 'search';
@@ -165,6 +166,14 @@ export class ProductScanCard implements OnInit {
         key: 'l',
         icon: 'local_shipping',
         url: `/delivery-notes/new?scan=${code}`,
+      });
+    }
+    if (scan.isActive && this.auth.hasModule('quotes') && this.auth.hasPermission('quote.write')) {
+      actions.push({
+        id: 'quote',
+        key: 'd',
+        icon: 'request_quote',
+        url: `/quotes/new?scan=${code}`,
       });
     }
     return actions;

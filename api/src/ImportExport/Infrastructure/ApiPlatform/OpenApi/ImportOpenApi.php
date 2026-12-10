@@ -117,7 +117,7 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                 'required' => ['file'],
                 'properties' => [
                     'file' => ['type' => 'string', 'format' => 'binary', 'description' => 'A .csv or .xlsx file, its first non-empty row the column keys.'],
-                    'mode' => ['type' => 'string', 'enum' => ['create', 'upsert'], 'default' => 'create'],
+                    'mode' => ['type' => 'string', 'enum' => ['create', 'upsert'], 'default' => 'create', 'description' => 'upsert only where the guide says updates; a file that only adds refuses it.'],
                     'dryRun' => ['type' => 'boolean', 'default' => false, 'description' => 'A preview: the same run, rolled back.'],
                     'switches' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The keys of the subject’s switches ticked, as its guide lists them; any other is ignored.'],
                     'choices' => ['type' => 'object', 'additionalProperties' => ['type' => 'string'], 'description' => 'The answer of each switch that is a choice, by its key, as its guide lists them; its first answer when none is sent, 422 for an answer it does not offer.'],

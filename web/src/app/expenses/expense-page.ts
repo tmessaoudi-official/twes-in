@@ -470,6 +470,15 @@ export class ExpensePage {
           this.paymentFormGroup() !== null,
       },
       {
+        id: 'duplicate',
+        label: 'document.duplicate',
+        icon: 'content_copy',
+        disabled: busy,
+        run: () => void this.duplicate(),
+        // Whatever its state: the copy is a new draft carrying what was typed, none of what the expense earned since.
+        shown: this.mayWrite() && this.current() != null,
+      },
+      {
         id: 'make-recurring',
         label: 'expenses.recurring.make.action',
         icon: 'event_repeat',
@@ -693,6 +702,17 @@ export class ExpensePage {
     if ((await this.facade.classifyWithholding(companyId, id, code)) !== null) {
       this.feedback.success('expenses.tej.classified');
     }
+  }
+
+  /** A copy of the expense as a new draft, which is where the person then continues. */
+  private async duplicate(): Promise<void> {
+    const companyId = this.company()?.id;
+    const current = this.current();
+    if (!companyId || !current || this.busy()) return;
+    const copy = await this.facade.duplicateExpense(companyId, current.id);
+    if (copy === null) return;
+    this.feedback.success('document.duplicated');
+    await this.router.navigate(['/expenses', copy.id]);
   }
 
   /** Deletes the draft, then leaves its page for the list once it is gone; what was typed in it goes with it. */

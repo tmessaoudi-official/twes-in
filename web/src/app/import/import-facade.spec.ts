@@ -74,6 +74,7 @@ describe('ImportFacade', () => {
     const guide = (subject: string, maxRows: number) => ({
       subject,
       identity: ['reference'],
+      updates: true,
       maxRows,
       columns: [],
       switches: [],

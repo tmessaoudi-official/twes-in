@@ -64,6 +64,7 @@ final readonly class ImportGuideProvider implements ProviderInterface
         $guide = new ImportGuideResource();
         $guide->subject = $subject->key;
         $guide->identity = $declaration->identityColumns();
+        $guide->updates = $declaration->updates();
         $guide->maxRows = $this->settings->integer(new SettingContext(), ImportSettings::MAX_ROWS);
         $guide->columns = array_map(fn (ImportColumn $column): ImportGuideColumn => new ImportGuideColumn(
             $column->key,

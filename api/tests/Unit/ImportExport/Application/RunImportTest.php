@@ -452,6 +452,11 @@ final class RecordingSubject implements DeclaresImport
         return ['number'];
     }
 
+    public function updates(): bool
+    {
+        return true;
+    }
+
     /** By its number, else by its email whatever its case, as a subject finding a row by one column or another. */
     public function identityOf(Company $company, ImportRecord $record): ?RowIdentity
     {

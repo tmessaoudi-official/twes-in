@@ -174,6 +174,10 @@ export class ImportPage {
   /** The chosen file, if any: its name is shown back so a person knows which one is about to run. */
   protected readonly file = signal<File | null>(null);
   protected readonly mode = signal<ImportMode>('create');
+  /** Whether this file can change a row already there; a file that only adds offers no choice, and says so. */
+  protected readonly updates = computed(() => this.guide()?.updates !== false);
+  /** The mode a run asks for: an update is never sent for a file that only adds, whatever was chosen before. */
+  private readonly sentMode = computed<ImportMode>(() => (this.updates() ? this.mode() : 'create'));
   /** What a CSV is read as, when the person chose it; null lets the API find it on the file. */
   protected readonly encoding = signal<TextEncoding | null>(null);
   protected readonly encodings = TEXT_ENCODINGS;
@@ -660,7 +664,7 @@ export class ImportPage {
       companyId,
       this.subject(),
       file,
-      this.mode(),
+      this.sentMode(),
       dryRun,
       this.ticked(),
       this.encoding(),

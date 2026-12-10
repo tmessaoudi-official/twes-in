@@ -186,6 +186,7 @@
     "mode": "How to read the file",
     "mode_create": "Create only: a row already known is refused.",
     "mode_upsert": "Create and update: a row already known is changed, and a blank cell keeps what is there.",
+    "mode_adds_only": "This file only adds: each row is a new record, and none changes one already there.",
     "encoding": {
       "label": "File encoding",
       "auto": "Automatic",

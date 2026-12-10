@@ -655,6 +655,15 @@ export class DeliveryNotePage {
         shown: this.editable(),
       },
       {
+        id: 'duplicate',
+        label: 'document.duplicate',
+        icon: 'content_copy',
+        disabled: busy,
+        run: () => void this.duplicate(),
+        // Whatever its state: the copy is a new draft carrying what was typed, none of what the note earned since.
+        shown: this.mayWrite() && this.current() != null,
+      },
+      {
         id: 'cancel',
         label: 'delivery_notes.actions.cancel',
         icon: 'block',
@@ -736,6 +745,17 @@ export class DeliveryNotePage {
     );
     return [...new Set(ids)];
   });
+  /** A copy of the note as a new draft, which is where the person then continues. */
+  private async duplicate(): Promise<void> {
+    const companyId = this.company()?.id;
+    const current = this.current();
+    if (!companyId || !current || this.busy()) return;
+    const copy = await this.facade.duplicate(companyId, current.id);
+    if (copy === null) return;
+    this.feedback.success('document.duplicated');
+    await this.router.navigate(['/delivery-notes', copy.id]);
+  }
+
   /** Deletes the draft, then leaves its page for the list once it is gone; what was typed in it goes with it. */
   private async remove(): Promise<void> {
     const companyId = this.company()?.id;
@@ -923,6 +943,12 @@ export class DeliveryNotePage {
     });
     const scans = inject(ScanBus);
     scans.handle((scan) => this.scanned(scan));
+    // What the note comes to as typed while the draft is edited, so the counter never shows the customer an older
+    // total; the display shows it only after a scan of this tab's.
+    effect(() => {
+      const total = this.shownTotals()?.total;
+      if (total !== undefined) untracked(() => this.display.total(total));
+    });
     effect(() => {
       const figures = this.figures();
       untracked(() => {

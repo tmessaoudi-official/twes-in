@@ -39,16 +39,22 @@
         (picked)="chooseFile($event)"
       />
 
-      <mat-radio-group
-        class="flex flex-col gap-1"
-        [value]="mode()"
-        (change)="chooseMode($event.value)"
-        [attr.aria-label]="'import.mode' | translate"
-        data-testid="import-mode"
-      >
-        <mat-radio-button value="create">{{ 'import.mode_create' | translate }}</mat-radio-button>
-        <mat-radio-button value="upsert">{{ 'import.mode_upsert' | translate }}</mat-radio-button>
-      </mat-radio-group>
+      @if (updates()) {
+        <mat-radio-group
+          class="flex flex-col gap-1"
+          [value]="mode()"
+          (change)="chooseMode($event.value)"
+          [attr.aria-label]="'import.mode' | translate"
+          data-testid="import-mode"
+        >
+          <mat-radio-button value="create">{{ 'import.mode_create' | translate }}</mat-radio-button>
+          <mat-radio-button value="upsert">{{ 'import.mode_upsert' | translate }}</mat-radio-button>
+        </mat-radio-group>
+      } @else {
+        <p class="text-sm" data-testid="import-mode-adds-only">
+          {{ 'import.mode_adds_only' | translate }}
+        </p>
+      }
 
       @if (isCsv()) {
         <div class="flex flex-col gap-1">

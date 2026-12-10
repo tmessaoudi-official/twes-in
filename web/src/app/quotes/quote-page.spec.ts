@@ -39,6 +39,8 @@ import {
 import { announceSaved } from '../shared/testing/live';
 import { Feedback } from '../shared/feedback/feedback';
 import { QuotePage } from './quote-page';
+import { ScanBus } from '../shared/scan/scan-bus';
+import { CustomerDisplay } from '../shared/customer-display/customer-display';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { QuotesFacade } from './quotes-facade';
 import { PREVIEW_DELAY } from '../shared/documents/document-figures';
@@ -221,6 +223,7 @@ describe('QuotePage', () => {
     correctReceiver: vi.fn(),
     receivers: vi.fn(),
     cancel: vi.fn(),
+    duplicate: vi.fn(),
     invoice: vi.fn(),
     addToInvoice: vi.fn(),
     draftsOf: vi.fn(),
@@ -237,6 +240,13 @@ describe('QuotePage', () => {
     pdfUrl: (c: string, id: string) => `/api/companies/${c}/quotes/${id}/pdf`,
   };
   const scans = { piecesPerScan: vi.fn(), named: vi.fn() };
+  const display = {
+    show: vi.fn(),
+    total: vi.fn(),
+    reprice: vi.fn(),
+    clear: vi.fn(),
+    openWindow: vi.fn(),
+  };
   const inventory = { onHand: vi.fn() };
   const granted = new Set<string>();
   const modules = new Set<string>();
@@ -295,6 +305,8 @@ describe('QuotePage', () => {
     modules.clear();
     ['quotes', 'invoices', 'products'].forEach((each) => modules.add(each));
     scans.piecesPerScan.mockReset().mockResolvedValue(null);
+    scans.named.mockReset().mockResolvedValue(null);
+    Object.values(display).forEach((each) => each.mockReset());
     inventory.onHand.mockReset().mockResolvedValue([]);
     facade.loadQuote.mockReset().mockResolvedValue(undefined);
     facade.create.mockReset().mockResolvedValue({ ...draft, id: 'q9' });
@@ -307,6 +319,7 @@ describe('QuotePage', () => {
     facade.correctReceiver.mockReset().mockResolvedValue({ kept: accepted });
     facade.receivers.mockReset().mockResolvedValue([{ contactId: 'kc1', name: 'Ahmed Ben Salah' }]);
     facade.cancel.mockReset().mockResolvedValue({ ...draft, status: 'cancelled' });
+    facade.duplicate.mockReset().mockResolvedValue({ ...draft, id: 'q8' });
     facade.invoice.mockReset().mockResolvedValue({ ...accepted, invoiceId: 'i7' });
     facade.addToInvoice.mockReset().mockResolvedValue({ ...accepted, invoiceId: 'd1' });
     facade.draftsOf.mockReset().mockResolvedValue([]);
@@ -339,6 +352,7 @@ describe('QuotePage', () => {
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: QuotesFacade, useValue: facade },
         { provide: ProductScans, useValue: scans },
+        { provide: CustomerDisplay, useValue: display },
         { provide: InventoryFacade, useValue: inventory },
         { provide: AuthFacade, useValue: auth },
         { provide: RecordDeletes, useValue: deletes },
@@ -1630,6 +1644,125 @@ describe('QuotePage', () => {
         expect(noticeToasts()).toEqual([{ key: 'documents.add_to.not_draft' }]),
       );
       expect(readById()).toEqual([]);
+    });
+  });
+
+  // One counter flow for every customer document: a quote takes a scan and shows the customer display as an
+  // invoice does.
+  describe('a scan on the screen', () => {
+    const drill = {
+      productId: 'p1',
+      reference: 'ART-1',
+      name: 'Perceuse',
+      isActive: true,
+      code: '3017620422003',
+      role: 'unit' as const,
+      quantity: 1,
+      lot: 'L-7',
+      useBy: null,
+      serial: null,
+      unitPriceNet: '250.0000',
+      unitPriceGross: '297.500',
+      priceGross: '297.500',
+      mainPhotoId: null,
+    };
+    const scanned = (code: string) => TestBed.inject(ScanBus).receive(code, 'wedge');
+    const quantityOf = (line: number) =>
+      (q(`line-${line}-quantity`) as HTMLInputElement | null)?.value ?? null;
+
+    it('starts a new quote with the product a scan card sent here, once', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      scans.named.mockResolvedValue(drill);
+      fixture = TestBed.createComponent(QuotePage);
+      fixture.componentRef.setInput('scan', '3017620422003');
+      await settle();
+      await vi.waitFor(() => expect(scans.named).toHaveBeenCalledWith('3017620422003'));
+      await settle();
+
+      expect((q('line-0-description') as HTMLInputElement).value).toBe('Perceuse');
+      expect(q('line-1')).toBeNull();
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { scan: null } }),
+      );
+    });
+
+    it('counts a product already on a draft line like a till, names no lot, and takes the count back on undo', async () => {
+      quote.set(draft);
+      await open('q1');
+      scans.named.mockResolvedValue(drill);
+
+      const outcome = await scanned('3017620422003');
+      await settle();
+
+      // A quote hands over no goods: the lot the label names joins no line, so the scan adds to the line there.
+      expect(outcome).toMatchObject({ kind: 'done', key: 'scan.incremented' });
+      expect(quantityOf(0)).toBe('3');
+      expect(q('line-1')).toBeNull();
+
+      TestBed.inject(ScanBus).undoLast();
+      await settle();
+      expect(quantityOf(0)).toBe('2');
+    });
+
+    it('shows the customer display the line a scan went onto, then the quote’s total', async () => {
+      quote.set(draft);
+      await open('q1');
+      scans.named.mockResolvedValue(drill);
+
+      await scanned('3017620422003');
+      await settle();
+
+      expect(display.show).toHaveBeenLastCalledWith({
+        name: 'Perceuse',
+        quantity: '3',
+        unitPrice: '297.500',
+        unitPriceNet: '250.0000',
+      });
+
+      quote.set({ ...draft, total: '892.500' });
+      await settle();
+      expect(display.total).toHaveBeenLastCalledWith('892.500');
+    });
+
+    it('leaves a scan to the card on a sent quote', async () => {
+      quote.set(sent);
+      await open(sent.id);
+      scans.named.mockResolvedValue(drill);
+
+      expect(await scanned('3017620422003')).toEqual({ kind: 'unclaimed' });
+    });
+
+    it('duplicates a quote of any state and opens the copy, saying so', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      quote.set(accepted);
+      await open(accepted.id);
+      const action =
+        q('document-action-duplicate') ??
+        (q('document-more')!.click(),
+        await settle(),
+        document.body.querySelector<HTMLElement>(
+          '.cdk-overlay-container [data-testid="document-menu-duplicate"]',
+        ));
+      action!.click();
+      await settle();
+
+      expect(facade.duplicate).toHaveBeenCalledWith('c1', accepted.id);
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/quotes', 'q8']));
+      expect(successToasts()).toContain('document.duplicated');
+    });
+
+    it('opens the customer display from the draft’s menu', async () => {
+      quote.set(draft);
+      await open('q1');
+      q('document-more')?.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      document.body
+        .querySelector<HTMLElement>('[data-testid="document-menu-customer-display"]')
+        ?.click();
+
+      expect(display.openWindow).toHaveBeenCalled();
     });
   });
 

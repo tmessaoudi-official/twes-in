@@ -24,6 +24,7 @@ describe('ImportApi', () => {
     http.expectOne('/api/companies/c1/imports/opening-stock').flush({
       subject: 'opening-stock',
       identity: ['reference', 'location_code'],
+      updates: false,
       maxRows: 2000,
       columns: [
         {
@@ -60,6 +61,7 @@ describe('ImportApi', () => {
     });
 
     const guide = await pending;
+    expect(guide.updates).toBe(false);
     expect(guide.switches).toEqual([
       {
         key: 'recount',

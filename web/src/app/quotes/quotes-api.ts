@@ -277,6 +277,11 @@ export class QuotesApi {
     });
   }
 
+  /** A copy as a new draft, whatever the quote's state; the answer is the copy. */
+  async duplicate(companyId: string, id: string): Promise<QuoteRow> {
+    return this.step(companyId, id, 'duplicate', null);
+  }
+
   /** Only a draft is cancelled. */
   async cancel(companyId: string, id: string): Promise<QuoteRow> {
     return this.step(companyId, id, 'cancel', null);
@@ -430,7 +435,7 @@ export class QuotesApi {
   private async step(
     companyId: string,
     id: string,
-    action: 'send' | 'accept' | 'refuse' | 'receiver' | 'cancel' | 'invoice',
+    action: 'send' | 'accept' | 'refuse' | 'receiver' | 'cancel' | 'invoice' | 'duplicate',
     body: object | null,
   ): Promise<QuoteRow> {
     return this.guard(async () =>

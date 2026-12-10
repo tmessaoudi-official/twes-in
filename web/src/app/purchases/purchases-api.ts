@@ -229,6 +229,11 @@ export class PurchasesApi {
     return this.step(companyId, id, 'cancel');
   }
 
+  /** A copy as a new draft, whatever the order's state; the answer is the copy. */
+  async duplicate(companyId: string, id: string): Promise<PurchaseOrderRow> {
+    return this.step(companyId, id, 'duplicate');
+  }
+
   /** Where the order's goods are offered to go, read with the right to receive alone. */
   async receiving(companyId: string, id: string): Promise<Receiving> {
     return this.guard(async () => {
@@ -303,7 +308,7 @@ export class PurchasesApi {
   private async step(
     companyId: string,
     id: string,
-    action: 'send' | 'close' | 'cancel',
+    action: 'send' | 'close' | 'cancel' | 'duplicate',
   ): Promise<PurchaseOrderRow> {
     return this.guard(async () =>
       toOrder(

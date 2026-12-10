@@ -63,6 +63,8 @@ final class ImportFileFuzzTest extends ApiTestCase
             self::assertIsArray($columns, $key);
             $header = array_map(static fn (mixed $column): string => \is_array($column) && \is_string($column['key'] ?? null) ? $column['key'] : '', array_values($columns));
             self::assertNotContains('', $header, $key);
+            // The way a file of this subject is read, as its guide offers it: a file that only adds is refused an update.
+            $mode = false === ($this->json()['updates'] ?? null) ? 'create' : 'upsert';
             $files = ImportFuzzCorpus::rowFiles($header);
             if (self::FILE_LEVEL_SUBJECT === $key) {
                 $files = [...$files, ...ImportFuzzCorpus::fileFiles()];
@@ -71,17 +73,17 @@ final class ImportFileFuzzTest extends ApiTestCase
                 }
             }
             foreach ($files as $file) {
-                $this->sendTwice($key, $file);
+                $this->sendTwice($key, $mode, $file);
             }
         }
     }
 
-    private function sendTwice(string $subject, FuzzFile $file): void
+    private function sendTwice(string $subject, string $mode, FuzzFile $file): void
     {
         $named = $subject.' / '.$file->name;
         $before = $this->counts();
 
-        $this->send($subject, $file, true);
+        $this->send($subject, $mode, $file, true);
         $preview = $this->answer($named);
         self::assertSame($before, $this->counts(), $named.': a preview writes nothing');
         if ($file->declaresDoctype) {
@@ -99,7 +101,7 @@ final class ImportFileFuzzTest extends ApiTestCase
             self::assertSame(['file', 'file_format'], [$violation['propertyPath'] ?? null, $payload['reason'] ?? null], $named.': a format the import does not read is refused by its name, on the file');
         }
 
-        $this->send($subject, $file, false);
+        $this->send($subject, $mode, $file, false);
         $import = $this->answer($named);
         $refused = isset($preview['body']['error']) || [] !== ($preview['body']['rejected'] ?? []);
         if ($refused || Response::HTTP_OK !== $import['status']) {
@@ -109,9 +111,9 @@ final class ImportFileFuzzTest extends ApiTestCase
         }
     }
 
-    private function send(string $subject, FuzzFile $file, bool $dryRun): void
+    private function send(string $subject, string $mode, FuzzFile $file, bool $dryRun): void
     {
-        $this->uploadFile('/api/companies/'.$this->company->getId()->toRfc4122().'/imports/'.$subject, $file->filename, $file->bytes, 'file', ['mode' => 'upsert', 'dryRun' => $dryRun ? '1' : '0']);
+        $this->uploadFile('/api/companies/'.$this->company->getId()->toRfc4122().'/imports/'.$subject, $file->filename, $file->bytes, 'file', ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0']);
     }
 
     /** @return array{status: int, body: array<array-key, mixed>} */

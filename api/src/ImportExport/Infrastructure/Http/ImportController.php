@@ -94,6 +94,10 @@ final readonly class ImportController
         $format = SpreadsheetFormat::ofFilename($file->getClientOriginalName())
             ?? throw DomainRule::refused(ReceivedFile::PART, 'An import reads a .csv or a .xlsx file.', self::FILE_FORMAT);
         $mode = ImportMode::tryFrom($request->request->getString('mode', ImportMode::Create->value)) ?? throw self::notOffered('mode');
+        // A file whose rows are only ever added offers no update: asked for one, it is refused rather than run as a create.
+        if (ImportMode::Upsert === $mode && !$declaration->updates()) {
+            throw self::notOffered('mode');
+        }
 
         // A CSV's encoding, as the person chose it; none chosen is found on the file. A workbook has none to choose.
         $chosen = $request->request->getString('encoding');

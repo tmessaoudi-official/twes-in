@@ -186,6 +186,7 @@
     "mode": "Comment lire le fichier",
     "mode_create": "Créer seulement : une ligne déjà connue est refusée.",
     "mode_upsert": "Créer et mettre à jour : une ligne déjà connue est modifiée, les cellules vides gardent ce qui est là.",
+    "mode_adds_only": "Ce fichier ajoute seulement : chaque ligne est un nouvel enregistrement, aucune n’en modifie un déjà là.",
     "encoding": {
       "label": "Encodage du fichier",
       "auto": "Automatique",

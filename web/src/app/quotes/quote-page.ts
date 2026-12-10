@@ -38,6 +38,11 @@ import {
 } from '../shared/documents/document-figures';
 import type { CustomerOption, ProductOption } from '../invoices/invoices-types';
 import { productsIntoLines, takeInAdded, type TakenIn } from '../shared/documents/add-to';
+import { ProductScans } from '../products/product-scans';
+import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
+import { placedOutcome, scanIntoLines } from '../shared/scan/scan-lines';
+import { CustomerDisplay } from '../shared/customer-display/customer-display';
+import { linePriced } from '../shared/customer-display/line-price';
 import { LineCatalogue } from '../invoices/line-catalogue';
 import { taxNames } from '../invoices/tax-names';
 import type { PlannedAction } from '../shared/actions/planned-actions';
@@ -150,6 +155,15 @@ export class QuotePage {
   protected readonly auth = inject(AuthFacade);
   private readonly router = inject(Router);
   private readonly deletes = inject(RecordDeletes);
+  private readonly productScans = inject(ProductScans);
+  private readonly display = inject(CustomerDisplay);
+  /** Set once the quote was created and is opened at its own address, which the customer display keeps showing. */
+  private handedOver = false;
+  /**
+   * The line the customer display shows, which a scan of this tab's put there. A plain field, not a signal: the line's
+   * own price is taken only from figures that arrive after the scan, never from an answer worked out before it.
+   */
+  private onDisplay: { readonly line: LineGroup; readonly name: string } | null = null;
 
   /** Bound from the route parameter by withComponentInputBinding(); absent on `quotes/new`. */
   readonly quoteId = input<string | undefined>(undefined);
@@ -160,6 +174,11 @@ export class QuotePage {
    * the person saves, then forgotten by the address.
    */
   readonly add = input<string | readonly string[] | undefined>(undefined);
+  /**
+   * `?scan=` on a new quote: a code a scan card sent here, played once as a scan of this page, so the product lands on
+   * the first line by the same rule as any scan, as on an invoice or a delivery note.
+   */
+  readonly scan = input<string | undefined>(undefined);
   private readonly linesEditor = viewChild(InvoiceLines);
   private readonly headerEditor = viewChild(DescriptorForm);
   private readonly translate = inject(TranslateService);
@@ -574,6 +593,23 @@ export class QuotePage {
         shown: this.pdfUrl() !== null,
       },
       {
+        id: 'customer-display',
+        label: 'customer_display.open',
+        icon: 'connected_tv',
+        rare: true,
+        run: () => this.display.openWindow(),
+        shown: this.editable(),
+      },
+      {
+        id: 'duplicate',
+        label: 'document.duplicate',
+        icon: 'content_copy',
+        disabled: busy,
+        run: () => void this.duplicate(),
+        // Whatever its state: the copy is a new draft carrying what was typed, none of what the quote earned since.
+        shown: this.mayWrite() && this.current() != null,
+      },
+      {
         id: 'cancel',
         label: 'quotes.actions.cancel',
         icon: 'block',
@@ -607,6 +643,17 @@ export class QuotePage {
       },
     ];
   });
+
+  /** A copy of the quote as a new draft, which is where the person then continues. */
+  private async duplicate(): Promise<void> {
+    const companyId = this.company()?.id;
+    const current = this.current();
+    if (!companyId || !current || this.busy()) return;
+    const copy = await this.facade.duplicate(companyId, current.id);
+    if (copy === null) return;
+    this.feedback.success('document.duplicated');
+    await this.router.navigate(['/quotes', copy.id]);
+  }
 
   /** Deletes the draft, then leaves its page for the list once it is gone; what was typed in it goes with it. */
   private async remove(): Promise<void> {
@@ -667,6 +714,55 @@ export class QuotePage {
         return { id: current?.id ?? null, editable: this.editable() };
       },
       take: (asked) => this.takeIn(asked),
+    });
+    const scans = inject(ScanBus);
+    scans.handle((scan) => this.scanned(scan));
+    // What the quote comes to as typed while the draft is edited, so the counter never shows the customer an older
+    // total; the display shows it only after a scan of this tab's.
+    effect(() => {
+      const total = this.shownTotals()?.total;
+      if (total !== undefined) untracked(() => this.display.total(total));
+    });
+    effect(() => {
+      const figures = this.figures();
+      untracked(() => {
+        const shown = this.onDisplay;
+        const lines = this.lines();
+        const options = this.options();
+        if (figures === null || shown === null || lines === null || options === null) return;
+        const item = linePriced(
+          shown.name,
+          shown.line.controls.quantity.value,
+          figures.lines[lines.controls.indexOf(shown.line)],
+          options.currencyScale,
+        );
+        if (item !== null) this.display.reprice(item);
+      });
+    });
+    inject(DestroyRef).onDestroy(() => {
+      if (!this.handedOver) this.display.clear();
+    });
+    // Another document on the same screen is another sale: what the display showed was the last one's.
+    let shownId: string | null | undefined;
+    effect(() => {
+      const id = this.id();
+      untracked(() => {
+        if (shownId !== undefined && shownId !== id) this.display.clear();
+        shownId = id;
+      });
+    });
+    effect(() => {
+      // Played once per code: the address then forgets it, so a reload does not add the product a second time.
+      const code = this.scan();
+      if (code === undefined || this.id() !== null || this.lines() === null) return;
+      untracked(() => {
+        void scans.receive(code, 'wedge');
+        void this.router.navigate([], {
+          queryParams: { scan: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+      });
     });
     effect(() => {
       const companyId = this.company()?.id;
@@ -792,6 +888,7 @@ export class QuotePage {
         this.feedback.success('quotes.saved');
         // It exists now: going to it is not leaving unsaved work.
         this.unsaved.savedAndLeaving();
+        this.handedOver = true;
         await this.router.navigate(['/quotes', created.id], { replaceUrl: true });
       } else {
         await this.refused();
@@ -1181,6 +1278,72 @@ export class QuotePage {
     const missing = customerId === '' ? '#quote-customer-input' : null;
     if (revealInvalid([form, lines], this.host.nativeElement, missing)) return null;
     return quoteInput(form.getRawValue(), lines, customerId);
+  }
+
+  /**
+   * A scan on a draft puts its product on the lines as a till does, the rule the invoice and the delivery note follow.
+   * A quote hands over no goods, so the lot or serial a label names joins no line. Anywhere else the card of what it
+   * names takes the scan.
+   */
+  private async scanned(scan: Scan): Promise<ScanOutcome> {
+    const lines = this.lines();
+    const options = this.options();
+    const companyId = this.company()?.id;
+    if (
+      !this.editable() ||
+      !this.auth.hasPermission('product.read') ||
+      lines === null ||
+      options === null ||
+      !companyId
+    ) {
+      return { kind: 'unclaimed' };
+    }
+    const named = await this.productScans.named(scan.code);
+    if (named === null) return { kind: 'unclaimed' };
+    if (!named.isActive)
+      return { kind: 'refused', key: 'scan.retired', params: { name: named.name } };
+    const [product] = await this.facade.pickProducts(companyId, { ids: [named.productId] });
+    if (product === undefined) return { kind: 'unclaimed' };
+
+    const customer = this.customer();
+    const placed = scanIntoLines<LineGroup>(
+      lines,
+      (line) => line.controls,
+      {
+        productId: product.id,
+        unitId: product.unitId,
+        count: Math.max(named.quantity, 1) * scan.times,
+      },
+      () => {
+        const line = lineGroup(null, options, customer);
+        applyProduct(line, product, options, customer?.excludedFamilies ?? []);
+        return line;
+      },
+    );
+    const line = lines.at(placed.index);
+    this.linesEditor()?.scanned(line, product);
+    // The customer sees the line the scan went onto at the product's shelf price with taxes, which the display labels
+    // as such: the line's own price, after a list or a discount, takes its place once the line's figures arrive.
+    this.display.show({
+      name: product.name,
+      quantity: placed.quantity,
+      unitPrice: named.unitPriceGross,
+      unitPriceNet: named.unitPriceNet,
+    });
+    this.onDisplay = { line, name: product.name };
+    return placedOutcome(
+      {
+        ...placed,
+        undo: () => {
+          placed.undo();
+          // A count taken back may fall below the list's quantity break the scan reached.
+          if (!placed.added) this.linesEditor()?.scanned(line, product);
+          this.onDisplay = null;
+          this.display.clear();
+        },
+      },
+      { name: product.name, unitPrice: product.unitPriceNet },
+    );
   }
 
   /** The products « Ajouter à… » sent here, put on the lines as scans would be: priced and taxed as a quote's line is. */
