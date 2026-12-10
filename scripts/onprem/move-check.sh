@@ -55,6 +55,15 @@ passphrase=$(head -c 18 /dev/urandom | od -An -tx1 | tr -d ' \n')
 started=$(date +%s); step_started=$started
 step() { local now; now=$(date +%s); printf 'move-check: %-66s %4ss\n' "$1" "$((now - step_started))"; step_started=$now; }
 fail() { echo "move-check: FAIL — $*" >&2; exit 1; }
+# When a start fails, what holds the edge's ports is said with it: a bind refused on 80 or 443 names its holder
+# rather than leaving « address already in use » to be guessed at from the next run.
+# It runs on a failure's way out, where errexit still holds, so nothing in it may fail: a missing `ss` or a daemon
+# that does not answer is said, and awk, not grep, filters, since a filter matching nothing is not an error here.
+ports_held() {
+  echo "listening on 80 and 443 (ss), then the containers publishing them:" >&2
+  if command -v ss >/dev/null; then ss -ltn | awk 'NR == 1 || $4 ~ /:(80|443)$/' >&2; else echo "  (no ss here)" >&2; fi
+  docker ps --format '{{.Names}} {{.Ports}}' | awk '/:(80|443)->/' >&2 || echo "  (docker ps did not answer)" >&2
+}
 # Which computer a command acts on is named on each call: its checkout, its values (and the state beside them), its
 # project.
 on() { # from|to, then the command
@@ -142,7 +151,7 @@ fact() { sed -i "s|^$1=.*|$1=$2|" "$from_values"; grep -q "^$1=$2\$" "$from_valu
 fact MAILER_DSN null://null
 fact MAILER_SENDER no-reply@move-check.twes.test
 out=$(twes_on from pin-key "$WORK/release-key.asc" 2>&1) || fail "the shop could not pin the release key: $out"
-out=$(twes_on from update 2>&1) || { echo "$out" >&2; fail "the shop's install did not come up"; }
+out=$(twes_on from update 2>&1) || { echo "$out" >&2; ports_held; fail "the shop's install did not come up"; }
 [[ "$out" == *"updated to $A"* ]] || fail "the shop's install did not deploy $A: $out"
 step "the shop: $A installed by twes update, healthy through its edge"
 

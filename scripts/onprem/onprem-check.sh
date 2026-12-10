@@ -52,6 +52,15 @@ revisions=()
 started=$(date +%s); step_started=$started
 step() { local now; now=$(date +%s); printf 'onprem-check: %-62s %4ss\n' "$1" "$((now - step_started))"; step_started=$now; }
 fail() { echo "onprem-check: FAIL — $*" >&2; exit 1; }
+# When a start fails, what holds the edge's ports is said with it: a bind refused on 80 or 443 names its holder
+# rather than leaving « address already in use » to be guessed at from the next run.
+# It runs on a failure's way out, where errexit still holds, so nothing in it may fail: a missing `ss` or a daemon
+# that does not answer is said, and awk, not grep, filters, since a filter matching nothing is not an error here.
+ports_held() {
+  echo "listening on 80 and 443 (ss), then the containers publishing them:" >&2
+  if command -v ss >/dev/null; then ss -ltn | awk 'NR == 1 || $4 ~ /:(80|443)$/' >&2; else echo "  (no ss here)" >&2; fi
+  docker ps --format '{{.Names}} {{.Ports}}' | awk '/:(80|443)->/' >&2 || echo "  (docker ps did not answer)" >&2
+}
 twes() { bash "$shop/scripts/onprem/twes" "$@"; }
 dc() { (cd "$shop" && LAN_HOST=$(cat "$state/lan-host") bash scripts/deploy/deploy.sh --compose "$values" "$@"); }
 sql() { dc exec -T postgres psql -U twes -d twes -tAc "$1"; }
@@ -122,7 +131,7 @@ fact MAILER_SENDER no-reply@onprem-check.twes.test
 out=$(twes pin-key "$WORK/release-key.asc" 2>&1) || fail "the shop could not pin the release key: $out"
 [[ "$out" == *"$TWES_RELEASE_KEY"* ]] || fail "pinning did not show the key's fingerprint: $out"
 
-out=$(twes update 2>&1) || { echo "$out" >&2; fail "the first install did not come up"; }
+out=$(twes update 2>&1) || { echo "$out" >&2; ports_held; fail "the first install did not come up"; }
 [[ "$out" == *"updated to $A"* ]] || fail "the first install did not deploy $A: $out"
 step "installed: $A deployed by twes update, healthy through its edge"
 # shellcheck source=scripts/deploy/secrets-stay-files.sh
