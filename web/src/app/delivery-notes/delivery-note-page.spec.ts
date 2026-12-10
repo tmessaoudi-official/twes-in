@@ -1596,7 +1596,7 @@ describe('DeliveryNotePage', () => {
     expect(q('document-action-pdf')?.textContent).not.toContain('pdf_draft');
   });
 
-  it('shows an invoiced note with its delivery moment and PDF, neither delivered nor cancelled again', async () => {
+  it('shows an invoiced note with its delivery moment and PDF, neither delivered nor cancelled again once delivered', async () => {
     note.set({
       ...validated,
       status: 'invoiced',
@@ -1652,6 +1652,8 @@ describe('DeliveryNotePage', () => {
     });
     await open('n1');
     expect(q('delivery-note-not-delivered')?.textContent).toContain('delivery_notes.not_delivered');
+    // Its goods leaving after the invoice are recorded on it, as on a validated note.
+    expect(q('document-action-deliver')).not.toBeNull();
     fixture.destroy();
 
     note.set({ ...validated, status: 'invoiced', deliveredAt: '2026-09-20T13:05:00+00:00' });

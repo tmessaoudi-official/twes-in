@@ -1634,7 +1634,7 @@
       "delivered": "Ce bon est livré et ne change plus ; il attend sa facture et peut encore être imprimé.",
       "cancelled": "Ce bon est annulé et ne change plus ; il peut encore être imprimé."
     },
-    "invoiced_note": "Ce bon figure sur une facture émise : il n’est plus ni livré ni annulé, et peut encore être imprimé.",
+    "invoiced_note": "Ce bon figure sur une facture émise : il ne s’annule plus, et peut encore être imprimé.",
     "not_delivered": "Livraison non enregistrée",
     "awaits_validation": "Un responsable valide ce bon : il le retrouve dans « À surveiller ».",
     "on_invoices": "Facturé sur",
@@ -2687,6 +2687,12 @@
     "title": "Plateforme"
   },
   "appearance": {
+    "text_size_menu": "Taille du texte : {{current}}",
+    "text_sizes": {
+      "100": "100 %",
+      "112": "112 %",
+      "125": "125 %"
+    },
     "scheme_menu": "Thème : {{current}}",
     "language_menu": "Langue : {{current}}, {{code}}",
     "schemes": {

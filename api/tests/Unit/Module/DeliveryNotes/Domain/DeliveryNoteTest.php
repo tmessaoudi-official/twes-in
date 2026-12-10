@@ -524,7 +524,7 @@ final class DeliveryNoteTest extends TestCase
         self::assertNull($cancelled->getInvoicedByInvoiceId());
         foreach ([
             'invoiced again' => static fn () => $validated->markInvoiced(Uuid::v7(), $later),
-            'delivered once invoiced' => static fn () => $validated->deliver($later, $later, ReceiverRule::Optional),
+            'delivered again once invoiced' => static fn () => $delivered->deliver($later, $later, ReceiverRule::Optional),
             'cancelled once invoiced' => static fn () => $delivered->cancel($later),
             'a draft invoiced' => fn () => DeliveryNote::create($this->company, $this->establishment(), $this->customer, new DeliveryNoteHeader(), [], $this->now)->markInvoiced($invoiceId, $later),
             'a cancelled note invoiced' => static fn () => $cancelled->markInvoiced($invoiceId, $later),
@@ -537,6 +537,31 @@ final class DeliveryNoteTest extends TestCase
         }
         self::assertTrue($invoiceId->equals($validated->getInvoicedByInvoiceId()), 'a refused move changes nothing');
         self::assertSame(DeliveryNoteStatus::Cancelled, $cancelled->getStatus());
+    }
+
+    /**
+     * A note invoiced before its goods left records their delivery afterwards: it stays invoiced, and now says when the
+     * goods arrived and who received them. Once recorded, a second delivery is refused as it is on any delivered note.
+     */
+    public function testANoteInvoicedBeforeItsGoodsLeftRecordsTheirDeliveryAndStaysInvoiced(): void
+    {
+        $invoiceId = Uuid::v7();
+        $later = $this->now->modify('+1 hour');
+        $note = $this->validated($this->customer, new DeliveryNoteHeader(new \DateTimeImmutable('2026-09-20')));
+        $note->markInvoiced($invoiceId, $later);
+
+        $note->deliver($later, $later, ReceiverRule::Optional, Receiver::named('Samir Ben Ali'));
+
+        self::assertSame(DeliveryNoteStatus::Invoiced, $note->getStatus());
+        self::assertTrue($invoiceId->equals($note->getInvoicedByInvoiceId()));
+        self::assertEquals($later, $note->getDeliveredAt());
+        self::assertSame('Samir Ben Ali', $note->getHeader()->receivedBy?->name);
+        try {
+            $note->deliver($later, $later, ReceiverRule::Optional);
+            self::fail('delivered twice');
+        } catch (DeliveryNoteTransitionRefused $refused) {
+            self::assertSame('note_not_validated', $refused->reason);
+        }
     }
 
     /** A day a draft expects reads back as that day wherever the company is, west of Greenwich, where UTC's midnight is still the day before, too. */

@@ -226,7 +226,6 @@ export class DeliveryNotesFacade {
     });
   }
 
-  /** Delivered at the moment given on the company's clock, or now when none is. */
   /** The note marked delivered, at the moment given or now; asked in a dialog, which says a refusal under its field. */
   async deliver(
     companyId: string,

@@ -119,8 +119,19 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
             self::assertIsString($entry);
             self::assertEquals(['invoiceId' => $id, 'number' => $number], json_decode($entry, true));
         }
+        // Invoiced before its goods left, a note records their delivery afterwards, stays invoiced and prints its copy.
+        $this->postJson($this->notePath($second).'/deliver', ['receivedBy' => ['name' => 'Sami']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK, 'an invoiced note not yet delivered is delivered');
+        $this->getJson($this->notePath($second));
+        self::assertSame(['invoiced', $id], [$this->json()['status'], $this->json()['invoicedByInvoiceId']]);
+        $receivedBy = $this->json()['receivedBy'];
+        self::assertIsArray($receivedBy);
+        self::assertSame('Sami', $receivedBy['name'] ?? null);
+        self::assertNotNull($this->json()['deliveredAt']);
+        $this->client->request('GET', $this->notePath($second).'/pdf/delivered');
+        self::assertResponseIsSuccessful('its delivered copy prints');
         $this->postJson($this->notePath($second).'/deliver', []);
-        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'an invoiced note is not delivered');
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'nor is it delivered twice');
         self::assertSame(['note_not_validated', ['reference']], $this->refusedWholeAs());
         $this->postJson($this->notePath($first).'/cancel', null);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'an invoiced note is not cancelled');

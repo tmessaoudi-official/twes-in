@@ -170,7 +170,7 @@
       "place_drawn_elsewhere": "Cet emplacement est déjà dessiné sur un autre rectangle : effacez d’abord celui-là, dans les mêmes changements.",
       "code_taken": "Le code {{code}} est déjà celui d’un autre emplacement de cet établissement : choisissez-en un autre.",
       "code_given_twice": "Ce code est donné à deux nouveaux emplacements : donnez-en un autre à l’un des deux.",
-      "note_not_validated": "Seul un bon validé se livre ; le bon « {{reference}} » ne l’est pas, ou ne l’est plus.",
+      "note_not_validated": "Le bon « {{reference}} » n’attend pas sa livraison : seul un bon validé, ou facturé avant le départ de ses marchandises, se livre, et une seule fois.",
       "note_not_invoiceable": "Seul un bon validé ou livré se facture ; le bon « {{reference}} » ne l’est pas, ou ne l’est plus.",
       "note_not_cancellable": "Le bon « {{reference}} » ne s’annule plus : seul un brouillon ou un bon validé s’annule.",
       "note_no_longer_draft": "Le bon « {{reference}} » n’est plus un brouillon : seul un brouillon se modifie.",

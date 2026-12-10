@@ -38,6 +38,7 @@ import { PasskeyClient } from '../auth/passkey-client';
 class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
+      appearance: { text_sizes: { '100': '100 %', '112': '112 %', '125': '125 %' } },
       shell: {
         soon: 'Bientôt',
         shortcuts: {
@@ -86,7 +87,6 @@ class StaticLoader implements TranslateLoader {
         },
         text_size: 'Taille du texte',
         text_size_hint: 'Sur cet appareil seulement : chaque appareil garde la sienne.',
-        text_sizes: { '100': '100 %', '112': '112 %', '125': '125 %' },
         two_factor: 'Vérification en deux étapes',
         two_factor_on: 'Activée',
         two_factor_off: 'Désactivée',

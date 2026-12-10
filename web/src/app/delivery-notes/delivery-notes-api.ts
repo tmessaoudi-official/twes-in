@@ -310,7 +310,7 @@ export class DeliveryNotesApi {
   }
 
   /**
-   * Marks a validated note delivered at a moment written on the company's clock (`YYYY-MM-DDTHH:MM`), or now when
+   * Marks a validated note delivered, or records the goods of one invoiced before they left, at a moment written on the company's clock (`YYYY-MM-DDTHH:MM`), or now when
    * it is left out; received by whoever is given, else whoever the draft named.
    */
   async deliver(

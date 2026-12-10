@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\DeliveryNotes\Domain\Exception;
 
-/** A move a delivery note's status does not allow: only a validated note is delivered, a delivered one never cancelled. */
+/** A move a delivery note's status does not allow: only a validated note, or one invoiced before its goods left, is delivered; a delivered one is never cancelled. */
 final class DeliveryNoteTransitionRefused extends \DomainException
 {
     /**

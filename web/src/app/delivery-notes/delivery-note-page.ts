@@ -723,9 +723,16 @@ export class DeliveryNotePage {
   protected readonly canValidate = computed(
     () => this.current()?.status === 'draft' && this.mayWrite() && this.mayValidate(),
   );
-  protected readonly canDeliver = computed(
-    () => this.current()?.status === 'validated' && this.mayWrite(),
-  );
+  /** A validated note is delivered, and so is one invoiced before its goods left, which stays invoiced. */
+  protected readonly canDeliver = computed(() => {
+    const current = this.current();
+    return (
+      current !== null &&
+      current !== undefined &&
+      (current.status === 'validated' || invoicedUndelivered(current)) &&
+      this.mayWrite()
+    );
+  });
   /** A validated or delivered note becomes an invoice, while the invoices module is on for a writer of invoices. */
   protected readonly canInvoice = computed(() => this.invoiceable(this.current()));
   /** Whether the note hands over an issued invoice's goods, which it says: it moves no stock and is never invoiced. */

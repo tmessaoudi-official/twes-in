@@ -332,7 +332,8 @@ class DeliveryNote implements CompanyOwned
     }
 
     /**
-     * A validated note's goods reached the customer at a moment from its issue day, the company's, to now. Stamped now
+     * A validated note's goods reached the customer at a moment from its issue day, the company's, to now; a note invoiced
+     * before they left records that moment afterwards and stays invoiced, its delivered copy then printable. Stamped now
      * unless told otherwise, and correctable: the deliveries of a round are often recorded together at its end. Who
      * received them is the one given, null for nobody, which the rule may require or refuse; whoever the draft named is
      * the caller's to pass on when the person said nothing of it.
@@ -342,8 +343,10 @@ class DeliveryNote implements CompanyOwned
      */
     public function deliver(\DateTimeImmutable $deliveredAt, \DateTimeImmutable $now, ReceiverRule $rule, ?Receiver $receiver = null): void
     {
-        if (DeliveryNoteStatus::Validated !== $this->status) {
-            $refused = \sprintf('The delivery note %s is %s: only a validated note is delivered.', $this->reference(), $this->status->value);
+        // A note invoiced before its goods left records their delivery afterwards, and stays invoiced.
+        $invoicedFirst = DeliveryNoteStatus::Invoiced === $this->status && !$this->delivered;
+        if (DeliveryNoteStatus::Validated !== $this->status && !$invoicedFirst) {
+            $refused = \sprintf('The delivery note %s is %s: only a validated note, or one invoiced before its delivery, is delivered.', $this->reference(), $this->status->value);
             throw null === $this->number ? new DeliveryNoteTransitionRefused($refused, DeliveryNoteStatus::Cancelled === $this->status ? 'note_draft_cancelled' : 'note_draft_not_validated') : new DeliveryNoteTransitionRefused($refused, 'note_not_validated', ['reference' => $this->number]);
         }
         $issued = $this->issueDate ?? throw new \LogicException('A validated delivery note has an issue day.');
@@ -361,7 +364,9 @@ class DeliveryNote implements CompanyOwned
 
         $this->deliveryDate = $deliveredAt->setTimezone(new \DateTimeZone('UTC'));
         $this->delivered = true;
-        $this->status = DeliveryNoteStatus::Delivered;
+        if (!$invoicedFirst) {
+            $this->status = DeliveryNoteStatus::Delivered;
+        }
         $this->updatedAt = $now;
     }
 
@@ -396,8 +401,8 @@ class DeliveryNote implements CompanyOwned
     }
 
     /**
-     * A validated or delivered note an invoice was issued for. It is then neither delivered
-     * nor cancelled, and never invoiced again.
+     * A validated or delivered note an invoice was issued for. It is then never cancelled nor invoiced again; one
+     * invoiced before its goods left still records their delivery, and stays invoiced.
      *
      * @throws DeliveryNoteTransitionRefused
      */

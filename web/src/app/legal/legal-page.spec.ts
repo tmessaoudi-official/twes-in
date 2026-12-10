@@ -53,7 +53,15 @@ describe('LegalPage', () => {
         provideTranslateService({ lang: 'fr', fallbackLang: 'fr' }),
         provideTranslateLoader(StaticLoader),
         { provide: Brand, useValue: { name: signal('twes-in'), tagline: signal('') } },
-        { provide: ThemeFacade, useValue: { preference: signal('auto'), setScheme: vi.fn() } },
+        {
+          provide: ThemeFacade,
+          useValue: {
+            preference: signal('auto'),
+            setScheme: vi.fn(),
+            textSize: signal('100'),
+            setTextSize: vi.fn(),
+          },
+        },
         { provide: LanguageFacade, useValue: { current: signal('fr'), use: vi.fn() } },
         { provide: LegalApi, useValue: { read: () => of(draft) } },
       ],
@@ -139,7 +147,15 @@ describe('LegalPage', () => {
           provideTranslateService({ lang: 'fr', fallbackLang: 'fr' }),
           provideTranslateLoader(StaticLoader),
           { provide: Brand, useValue: { name: signal('twes-in'), tagline: signal('') } },
-          { provide: ThemeFacade, useValue: { preference: signal('auto'), setScheme: vi.fn() } },
+          {
+            provide: ThemeFacade,
+            useValue: {
+              preference: signal('auto'),
+              setScheme: vi.fn(),
+              textSize: signal('100'),
+              setTextSize: vi.fn(),
+            },
+          },
           { provide: LanguageFacade, useValue: { current: signal('fr'), use: vi.fn() } },
         ],
       }).compileComponents();

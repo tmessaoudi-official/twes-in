@@ -20,6 +20,6 @@ enum DeliveryNoteStatus: string
     case Delivered = 'delivered';
     /** Withdrawn; a validated note keeps its number. */
     case Cancelled = 'cancelled';
-    /** On an issued invoice: neither delivered nor cancelled from then on. */
+    /** On an issued invoice: never cancelled from then on; one invoiced before its goods left still records their delivery. */
     case Invoiced = 'invoiced';
 }

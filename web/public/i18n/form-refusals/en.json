@@ -170,7 +170,7 @@
       "place_drawn_elsewhere": "This location is already drawn on another rectangle: erase that one first, in the same changes.",
       "code_taken": "The code {{code}} is already another location’s in this establishment: choose another one.",
       "code_given_twice": "This code is given to two new locations: give one of them another.",
-      "note_not_validated": "Only a validated note is delivered, and delivery note “{{reference}}” is not, or no longer.",
+      "note_not_validated": "Delivery note “{{reference}}” is not waiting for its delivery: only a validated note, or one invoiced before its goods left, is delivered, and only once.",
       "note_not_invoiceable": "Only a validated or delivered note is invoiced, and delivery note “{{reference}}” is not, or no longer.",
       "note_not_cancellable": "Delivery note “{{reference}}” can no longer be cancelled: only a draft or a validated note is.",
       "note_no_longer_draft": "Delivery note “{{reference}}” is no longer a draft: only a draft is changed.",

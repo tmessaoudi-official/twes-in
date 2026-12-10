@@ -68,6 +68,7 @@ export const ICONS = [
   'filter_list',
   'fingerprint',
   'format_list_numbered',
+  'format_size',
   'forward_to_inbox',
   'fullscreen',
   'fullscreen_exit',

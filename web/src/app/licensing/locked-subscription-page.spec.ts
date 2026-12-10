@@ -54,7 +54,15 @@ describe('LockedSubscriptionPage', () => {
           useValue: { name: signal('twes-in'), tagline: signal('Rien ne se perd.') },
         },
         provideQuietFeedback(),
-        { provide: ThemeFacade, useValue: { preference: signal('auto'), setScheme: vi.fn() } },
+        {
+          provide: ThemeFacade,
+          useValue: {
+            preference: signal('auto'),
+            setScheme: vi.fn(),
+            textSize: signal('100'),
+            setTextSize: vi.fn(),
+          },
+        },
         { provide: LanguageFacade, useValue: { current: signal('fr'), use: vi.fn() } },
         provideTranslateService({
           lang: 'fr',

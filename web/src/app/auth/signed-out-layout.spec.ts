@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Component, signal } from '@angular/core';
+import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import {
@@ -17,7 +17,13 @@ import { SignedOutLayout } from './signed-out-layout';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
-    return of({ auth: { scene: { paid: 'Soldée', payment: 'Paiement reçu' } } });
+    return of({
+      auth: { scene: { paid: 'Soldée', payment: 'Paiement reçu' } },
+      appearance: {
+        text_size_menu: 'Taille du texte : {{current}}',
+        text_sizes: { '100': '100 %', '112': '112 %', '125': '125 %' },
+      },
+    });
   }
 }
 
@@ -41,6 +47,8 @@ class PlainHost {}
 describe('SignedOutLayout', () => {
   const name = signal('nova-pay');
   const tagline = signal('Rien ne se perd.');
+  const textSize = signal('100');
+  const setTextSize = vi.fn();
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -49,7 +57,10 @@ describe('SignedOutLayout', () => {
         provideRouter([]),
         { provide: Brand, useValue: { name, tagline } },
         provideQuietFeedback(),
-        { provide: ThemeFacade, useValue: { preference: signal('auto'), setScheme: vi.fn() } },
+        {
+          provide: ThemeFacade,
+          useValue: { preference: signal('auto'), setScheme: vi.fn(), textSize, setTextSize },
+        },
         { provide: LanguageFacade, useValue: { current: signal('fr'), use: vi.fn() } },
         provideTranslateService({
           lang: 'fr',
@@ -109,15 +120,34 @@ describe('SignedOutLayout', () => {
     expect(scene?.closest('main')).toBeNull();
   });
 
-  it('offers the language and the colour scheme before anyone signs in, outside the page card', async () => {
+  it('offers the language, the colour scheme and the text size before anyone signs in, outside the page card', async () => {
     const el = await render();
 
     const language = el.querySelector('[data-testid="language-menu"]');
     const scheme = el.querySelector('[data-testid="scheme-menu"]');
+    const size = el.querySelector('[data-testid="text-size-menu"]');
     expect(language).not.toBeNull();
     expect(scheme).not.toBeNull();
+    expect(size).not.toBeNull();
     expect(scheme?.closest('.twes-auth-card')).toBeNull();
     expect(scheme?.closest('[aria-hidden="true"]')).toBeNull();
+    expect(size?.closest('.twes-auth-card')).toBeNull();
+  });
+
+  it('lets whoever cannot read the sign-in page enlarge its text on this device, before signing in', async () => {
+    // The text size lived only on « Mon compte »: someone who needed it larger had to sign in at the small size first.
+    setTextSize.mockClear();
+    const el = await render();
+    const size = el.querySelector<HTMLButtonElement>('[data-testid="text-size-menu"]');
+    expect(size?.getAttribute('aria-label')).toContain('100');
+    size?.click();
+    await TestBed.inject(ApplicationRef).whenStable();
+    const larger = document.querySelector<HTMLButtonElement>('[data-testid="text-size-125"]');
+    expect(
+      document.querySelector('[data-testid="text-size-100"]')?.getAttribute('aria-checked'),
+    ).toBe('true');
+    larger?.click();
+    expect(setTextSize).toHaveBeenCalledWith('125');
   });
 
   it('gives a page that brings its own cards the width, with no sign-in card around it', async () => {

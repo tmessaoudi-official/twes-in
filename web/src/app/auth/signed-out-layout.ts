@@ -17,6 +17,7 @@ import { LanguageMenu } from '../shared/i18n/language-menu';
 import { CookieNotice } from '../shared/legal/cookie-notice';
 import { LegalFooter } from '../shared/legal/legal-footer';
 import { SchemeMenu } from '../shared/theme/scheme-menu';
+import { TextSizeMenu } from '../shared/theme/text-size-menu';
 
 /**
  * Every page shown before the shell: the installation's wordmark and tagline over the page's own card, a quiet
@@ -33,6 +34,7 @@ import { SchemeMenu } from '../shared/theme/scheme-menu';
     LegalFooter,
     MatIconModule,
     SchemeMenu,
+    TextSizeMenu,
     TranslatePipe,
   ],
   templateUrl: './signed-out-layout.html',
