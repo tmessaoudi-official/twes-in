@@ -19,8 +19,8 @@ use App\Settings\Domain\ValueObject\SettingType;
  * How many rows one imported file may hold, header excluded, which the platform's operators set: they know what their
  * machine bears, a shop does not. A file is one unit of work, run by the import worker; the ceiling is still what one
  * request was measured to bear, 5,000 product rows: on the worker (`make measure-imports`) a file naming every column
- * takes minutes at that size and about 13 KB of memory a row, growing faster than its rows, so it is not raised until
- * what grows per row is found.
+ * takes about 40 ms a row, close to linear, and about 13 KB of memory a row beside the 89 MB a booted worker holds, so
+ * twice as many would come near PHP's 256M; it is not raised before that memory is.
  *
  * A company's own two, each read by the import guide and changeable for one file on the screen: the encoding a CSV is
  * read in first (« auto » finds it on the file, as before), for a shop whose Excel always writes the same one; and
