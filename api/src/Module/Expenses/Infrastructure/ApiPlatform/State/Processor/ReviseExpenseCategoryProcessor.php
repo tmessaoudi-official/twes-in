@@ -20,7 +20,6 @@ use App\Module\Expenses\Infrastructure\ApiPlatform\Security\ExpensePermission;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Uid\Uuid;
 
@@ -40,7 +39,7 @@ final readonly class ReviseExpenseCategoryProcessor implements ProcessorInterfac
         } catch (ExpenseCategoryNotFound $absent) {
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         } catch (ExpenseCategoryNameTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('name', $taken->getMessage(), 'name_taken', [], $taken);
         } catch (InvalidExpense $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }

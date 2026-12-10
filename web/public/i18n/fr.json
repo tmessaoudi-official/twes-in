@@ -1898,7 +1898,7 @@
         "network": "Le serveur est injoignable.",
         "not_found": "Catégorie introuvable.",
         "name_taken": "Une autre catégorie porte déjà ce nom.",
-        "invalid": "La catégorie a été refusée. Une catégorie ne peut pas se ranger sous elle-même ni sous l’une de ses sous-catégories."
+        "invalid": "La catégorie a été refusée. Vérifiez son nom et sa catégorie parente."
       }
     },
     "defaults": {

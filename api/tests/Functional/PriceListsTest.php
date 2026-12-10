@@ -210,6 +210,11 @@ final class PriceListsTest extends ApiTestCase
 
         $this->postJson($this->lists(), ['name' => 'Public']);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'name', 'reason' => 'name_taken', 'params' => []]], $this->refusals(), 'said under the name, as every refused field is');
+        $this->postJson($this->lists(), ['name' => 'Revendeurs']);
+        $this->sendJson('PUT', $this->lists($this->stringAt($this->json(), 'id')), ['name' => 'Public', 'version' => 1]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'name', 'reason' => 'name_taken', 'params' => []]], $this->refusals(), 'said under the name, as every refused field is');
 
         foreach ([
             'customerId' => [['name' => 'A', 'customerGroupId' => $this->group, 'customerId' => $this->customer], 'customer_or_group', []],
@@ -239,7 +244,7 @@ final class PriceListsTest extends ApiTestCase
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         }
         $this->getJson($this->lists());
-        self::assertSame(['Public'], array_column($this->jsonList(), 'name'), 'a refused list leaves nothing behind');
+        self::assertSame(['Public', 'Revendeurs'], array_column($this->jsonList(), 'name'), 'a refused list leaves nothing behind');
     }
 
     public function testAReaderReadsOnlyAndAnotherCompanysListIsNotFound(): void

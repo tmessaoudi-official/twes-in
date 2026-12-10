@@ -20,7 +20,6 @@ use App\Module\Products\Infrastructure\ApiPlatform\Security\ProductPermission;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** @implements ProcessorInterface<PriceListResource, PriceListResource> */
@@ -39,7 +38,7 @@ final readonly class RevisePriceListProcessor implements ProcessorInterface
         } catch (PriceListNotFound $absent) {
             throw new NotFoundHttpException('No such price list.', $absent);
         } catch (PriceListNameTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('name', $taken->getMessage(), 'name_taken', [], $taken);
         } catch (InvalidPriceList $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }

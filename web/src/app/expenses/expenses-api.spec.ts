@@ -475,8 +475,13 @@ describe('ExpensesApi', () => {
     const taken = api.createCategory('c1', { name: 'Carburant', parentId: null, isActive: true });
     http
       .expectOne('/api/companies/c1/expense-categories')
-      .flush(null, { status: 409, statusText: 'Conflict' });
-    await expect(taken).rejects.toEqual(new ExpensesRefused('name_taken'));
+      .flush(
+        { violations: [{ propertyPath: 'name', message: 'x', payload: { reason: 'name_taken' } }] },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await expect(taken).rejects.toEqual(
+      new ExpensesRefused('invalid', [{ field: 'name', reason: 'name_taken', params: {} }]),
+    );
 
     const cycle = api.createCategory('c1', { name: 'Carburant', parentId: 'k2', isActive: true });
     http.expectOne('/api/companies/c1/expense-categories').flush(

@@ -148,6 +148,13 @@ final class StockMapTest extends ApiTestCase
         $upstairs = $this->stringAt($this->json(), 'id');
         $this->postJson($this->path('stock-floors', $upstairs).'/structures', $this->piece([]));
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->path('stock-locations'), ['establishmentId' => $this->establishmentId, 'parentId' => $this->siteId, 'kind' => 'rack', 'code' => 'R2', 'name' => 'Rayonnage 2']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $upstairsRack = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path('stock-floors', $upstairs).'/drawings', $this->drawing(['locationId' => $upstairsRack]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $upstairsSpot = $this->spotOf($upstairsRack);
+        self::assertNotNull($upstairsSpot);
 
         $this->sendJson('DELETE', $this->path('stock-floors', $ground));
         self::assertResponseStatusCodeSame(Response::HTTP_METHOD_NOT_ALLOWED, 'its own delete is retired');
@@ -162,6 +169,7 @@ final class StockMapTest extends ApiTestCase
         $this->getJson($this->path('stock-locations'));
         self::assertContains('R1', array_column($this->jsonList(), 'code'), 'a location that is no longer drawn is still a location');
         self::assertNull($this->spotOf($this->rackId), 'undrawn while its floor is in the bin');
+        self::assertSame($upstairsSpot, $this->spotOf($upstairsRack), 'a location drawn on another floor stays drawn there');
 
         $this->postJson($this->path("record-removals/$removal/restore"), null);
         self::assertResponseIsSuccessful();
@@ -172,6 +180,7 @@ final class StockMapTest extends ApiTestCase
         self::assertNotNull($this->spotOf($this->rackId), 'and the location is drawn on it again');
         $this->getJson($this->path('stock-floors', $ground).'/structures');
         self::assertSame(['wall'], array_column($this->jsonList(), 'kind'), 'the wall came back');
+        self::assertSame($upstairsSpot, $this->spotOf($upstairsRack), 'and the other floor\'s location was never moved');
 
         $actions = $this->em()->getConnection()->fetchFirstColumn("SELECT action FROM audit_log WHERE entity_type = 'venue_area' ORDER BY action");
         self::assertContains('venue_area.deleted', $actions);

@@ -19,7 +19,6 @@ use App\Module\Expenses\Infrastructure\ApiPlatform\Security\ExpensePermission;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\Uid\Uuid;
 
 /** @implements ProcessorInterface<ExpenseCategoryResource, ExpenseCategoryResource> */
@@ -36,7 +35,7 @@ final readonly class CreateExpenseCategoryProcessor implements ProcessorInterfac
         try {
             $category = $this->manage->create($company, $data->name, null === $data->parentId ? null : Uuid::fromString($data->parentId), $data->isActive, $this->guard->account()->getId());
         } catch (ExpenseCategoryNameTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('name', $taken->getMessage(), 'name_taken', [], $taken);
         } catch (InvalidExpense $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }

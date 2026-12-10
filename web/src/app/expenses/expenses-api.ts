@@ -70,7 +70,8 @@ interface Refusals {
 }
 
 const EXPENSE: Refusals = { conflict: 'conflict', invalid: 'invalid' };
-const CATEGORY: Refusals = { conflict: 'name_taken', invalid: 'invalid' };
+// A name already taken is refused on its field, said there as any refused value is.
+const CATEGORY: Refusals = { conflict: 'invalid', invalid: 'invalid' };
 const FILE: Refusals = { conflict: 'conflict', invalid: 'file_refused' };
 const RESTORE: Refusals = { conflict: 'conflict', invalid: 'files_full' };
 

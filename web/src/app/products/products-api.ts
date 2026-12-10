@@ -416,7 +416,7 @@ export class ProductsApi {
             ),
           ),
         ),
-      'name_taken',
+      'invalid',
     );
   }
 
@@ -441,7 +441,7 @@ export class ProductsApi {
             ),
           ),
         ),
-      'name_taken',
+      'invalid',
     );
   }
 
@@ -634,7 +634,7 @@ export class ProductsApi {
       return await call();
     } catch (error) {
       const refusals =
-        error instanceof HttpErrorResponse && error.status === 422
+        error instanceof HttpErrorResponse && (error.status === 422 || error.status === 409)
           ? await formRefusalsIn(this.injector, error)
           : [];
       throw refusedFor(error, new ProductsRefused(codeOf(error, conflict), refusals));

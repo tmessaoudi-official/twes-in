@@ -19,7 +19,6 @@ use App\Module\Customers\Infrastructure\ApiPlatform\Security\CustomerPermission;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /** @implements ProcessorInterface<CustomerGroupResource, CustomerGroupResource> */
 final readonly class CreateCustomerGroupProcessor implements ProcessorInterface
@@ -35,7 +34,7 @@ final readonly class CreateCustomerGroupProcessor implements ProcessorInterface
         try {
             $group = $this->manage->create($company, $data->name, $data->description, $this->guard->account()->getId());
         } catch (CustomerGroupNameTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('name', $taken->getMessage(), 'name_taken', [], $taken);
         } catch (InvalidCustomerGroup $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }

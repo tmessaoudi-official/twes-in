@@ -267,12 +267,18 @@ describe('CustomersApi', () => {
     expect(options.taxes.map((tax) => tax.code)).toEqual(['TVA19']);
   });
 
-  it('names a group name already taken', async () => {
+  it('names a group name already taken on its field', async () => {
     const taken = api.createGroup('c1', { name: 'Grossistes', description: null });
     http
       .expectOne('/api/companies/c1/customer-groups')
-      .flush({}, { status: 409, statusText: 'Conflict' });
-    await expect(taken).rejects.toMatchObject({ code: 'name_taken' });
+      .flush(
+        { violations: [{ propertyPath: 'name', message: 'x', payload: { reason: 'name_taken' } }] },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await expect(taken).rejects.toMatchObject({
+      code: 'invalid',
+      refusals: [{ field: 'name', reason: 'name_taken', params: {} }],
+    });
   });
 
   it('revises a group with the version it was opened at, and tells one saved since from a name taken', async () => {
@@ -297,8 +303,14 @@ describe('CustomersApi', () => {
     const taken = api.reviseGroup('c1', 'g1', { name: 'Revendeurs', description: null }, 4);
     http
       .expectOne('/api/companies/c1/customer-groups/g1')
-      .flush({}, { status: 409, statusText: 'Conflict' });
-    await expect(taken).rejects.toMatchObject({ code: 'name_taken' });
+      .flush(
+        { violations: [{ propertyPath: 'name', message: 'x', payload: { reason: 'name_taken' } }] },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await expect(taken).rejects.toMatchObject({
+      code: 'invalid',
+      refusals: [{ field: 'name', reason: 'name_taken', params: {} }],
+    });
   });
 
   it('adds a contact under its customer and removes one', async () => {

@@ -170,7 +170,8 @@ function codeOf(error: unknown): PriceListsError | UnknownRefusal {
     case 404:
       return 'not_found';
     case 409:
-      return isRecordChanged(error.error) ? 'record_changed' : 'name_taken';
+      // A name already taken is refused on its field, said there as any refused value is.
+      return isRecordChanged(error.error) ? 'record_changed' : 'invalid';
     default:
       return unnamedRefusal(error);
   }

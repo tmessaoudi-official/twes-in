@@ -20,7 +20,6 @@ use App\Module\Customers\Infrastructure\ApiPlatform\Security\CustomerPermission;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** @implements ProcessorInterface<CustomerGroupResource, CustomerGroupResource> */
@@ -39,7 +38,7 @@ final readonly class ReviseCustomerGroupProcessor implements ProcessorInterface
         } catch (CustomerGroupNotFound $absent) {
             throw new NotFoundHttpException('No such customer group.', $absent);
         } catch (CustomerGroupNameTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('name', $taken->getMessage(), 'name_taken', [], $taken);
         } catch (InvalidCustomerGroup $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }

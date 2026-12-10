@@ -104,6 +104,10 @@ final class ExpensesTest extends ApiTestCase
         $fuel = $this->category('Carburant', $vehicles);
         $this->postJson($this->companyPath().'/expense-categories', ['name' => 'Carburant', 'parentId' => null, 'isActive' => true]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'name', 'reason' => 'name_taken', 'params' => []]], $this->refusals(), 'said under the name, as every refused field is');
+        $this->sendJson('PUT', $this->companyPath().'/expense-categories/'.$fuel, ['name' => 'Véhicules', 'parentId' => $vehicles, 'isActive' => true, 'version' => 1]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'name', 'reason' => 'name_taken', 'params' => []]], $this->refusals(), 'said under the name, as every refused field is');
 
         $this->sendJson('PUT', $this->companyPath().'/expense-categories/'.$vehicles, ['name' => 'Véhicules', 'parentId' => $fuel, 'isActive' => true, 'version' => 1]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);

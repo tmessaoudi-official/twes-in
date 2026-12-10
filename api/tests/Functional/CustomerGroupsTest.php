@@ -95,6 +95,11 @@ final class CustomerGroupsTest extends ApiTestCase
 
         $this->postJson($this->path(), ['name' => 'Grossistes']);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'name', 'reason' => 'name_taken', 'params' => []]], $this->refusals(), 'said under the name, as every refused field is');
+        $this->postJson($this->path(), ['name' => 'Revendeurs']);
+        $this->sendJson('PUT', $this->path($this->stringAt($this->json(), 'id')), ['name' => 'Grossistes', 'description' => null, 'version' => 1]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'name', 'reason' => 'name_taken', 'params' => []]], $this->refusals(), 'said under the name, as every refused field is');
 
         $this->postJson($this->path(), ['name' => '  ']);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);

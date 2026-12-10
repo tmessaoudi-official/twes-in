@@ -84,8 +84,8 @@ test('a name longer than the API keeps is refused under the name, and the editor
   await expect(page.getByTestId('price-list-name')).toHaveValue(name);
 });
 
-// A refusal the API alone can make, a name another list carries, is said in words, and the editor keeps what was typed.
-test('a name another list carries is refused in words, and the editor keeps what was typed', async ({
+// A refusal the API alone can make, a name another list carries, is said under the name, and the editor keeps what was typed.
+test('a name another list carries is refused under the name, and the editor keeps what was typed', async ({
   page,
 }) => {
   await signIn(page);
@@ -109,8 +109,8 @@ test('a name another list carries is refused in words, and the editor keeps what
     await page.getByTestId('price-list-name').fill(name);
     await page.getByTestId('price-list-save').click();
 
-    await expect(page.getByTestId('price-lists-error')).toContainText(
-      'Un autre tarif porte déjà ce nom.',
+    await expect(page.getByTestId('price-list-name-error')).toContainText(
+      'Ce nom est déjà pris ici',
     );
     await expect(page.getByTestId('price-list-name')).toHaveValue(name);
   } finally {

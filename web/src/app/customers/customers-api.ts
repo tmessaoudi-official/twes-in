@@ -209,7 +209,8 @@ export class CustomersApi {
             ),
           ),
         ),
-      'name_taken',
+      // A name already taken is refused on its field, said there as any refused value is.
+      'invalid',
     );
   }
 
@@ -231,7 +232,8 @@ export class CustomersApi {
             ),
           ),
         ),
-      'name_taken',
+      // A name already taken is refused on its field, said there as any refused value is.
+      'invalid',
     );
   }
 

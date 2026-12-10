@@ -1898,7 +1898,7 @@
         "network": "The server could not be reached.",
         "not_found": "Category not found.",
         "name_taken": "Another category already has this name.",
-        "invalid": "The category was refused. A category cannot sit under itself or one of its subcategories."
+        "invalid": "The category was refused. Check its name and its parent category."
       }
     },
     "defaults": {

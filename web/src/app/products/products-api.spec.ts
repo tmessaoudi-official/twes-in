@@ -839,8 +839,13 @@ describe('ProductsApi', () => {
     const created = api.createCategory('c1', { name: 'Portables', parentId: 'k1' });
     const post = http.expectOne('/api/companies/c1/product-categories');
     expect(post.request.body).toEqual({ name: 'Portables', parentId: 'k1' });
-    post.flush(null, { status: 409, statusText: 'Conflict' });
-    await expect(created).rejects.toEqual(new ProductsRefused('name_taken'));
+    post.flush(
+      { violations: [{ propertyPath: 'name', message: 'x', payload: { reason: 'name_taken' } }] },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await expect(created).rejects.toEqual(
+      new ProductsRefused('invalid', [{ field: 'name', reason: 'name_taken', params: {} }]),
+    );
 
     const revised = api.reviseCategory('c1', 'k 2', { name: 'Portables', parentId: null }, 5);
     const put = http.expectOne('/api/companies/c1/product-categories/k%202');

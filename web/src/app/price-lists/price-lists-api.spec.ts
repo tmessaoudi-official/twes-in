@@ -128,8 +128,13 @@ describe('PriceListsApi', () => {
     const taken = api.revise('c1', 'l1', input, 3);
     http
       .expectOne('/api/companies/c1/price-lists/l1')
-      .flush({ title: 'Taken' }, { status: 409, statusText: 'Conflict' });
-    await expect(taken).rejects.toEqual(new PriceListsRefused('name_taken'));
+      .flush(
+        { violations: [{ propertyPath: 'name', message: 'x', payload: { reason: 'name_taken' } }] },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await expect(taken).rejects.toEqual(
+      new PriceListsRefused('invalid', [{ field: 'name', reason: 'name_taken', params: {} }]),
+    );
   });
 
   it('names each field a save was refused on, a price by its row', async () => {
@@ -154,7 +159,7 @@ describe('PriceListsApi', () => {
 
   it('names a refusal: a taken name, a missing list, a refused row, a denied right, no network', async () => {
     const answers: [number, string][] = [
-      [409, 'name_taken'],
+      [409, 'invalid'],
       [404, 'not_found'],
       [422, 'invalid'],
       [403, 'refused'],
