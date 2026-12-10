@@ -114,6 +114,8 @@ final class SubmissionStancesTest extends KernelTestCase
         '/companies/{companyId}/expenses/{expenseId}/pay' => self::TRANSITION,
         '/companies/{companyId}/expenses/{expenseId}/record' => self::TRANSITION,
         '/companies/{companyId}/import-runs/{runId}/undo' => self::TRANSITION,
+        // A second sending answers the job queued or running; once it ran, the undo or the restore is refused as done.
+        '/companies/{companyId}/import-runs/{runId}/undo-job' => self::TRANSITION,
         '/companies/{companyId}/invoices/bulk-payments' => self::TRANSITION,
         '/companies/{companyId}/invoices/{invoiceId}/cancel' => self::TRANSITION,
         '/companies/{companyId}/invoices/{invoiceId}/instruments/{instrumentId}/cash' => self::TRANSITION,
@@ -133,6 +135,7 @@ final class SubmissionStancesTest extends KernelTestCase
         '/companies/{companyId}/record-merges' => self::TRANSITION,
         '/companies/{companyId}/record-removals' => self::TRANSITION,
         '/companies/{companyId}/record-removals/{removalId}/restore' => self::TRANSITION,
+        '/companies/{companyId}/record-removals/{removalId}/restore-job' => self::TRANSITION,
         '/companies/{companyId}/reopen' => self::TRANSITION,
         '/companies/{companyId}/scan-pairings/{id}/photos/{photoId}/take' => self::TRANSITION,
         '/companies/{companyId}/stock-move-failures/{failureId}/replay' => self::TRANSITION,

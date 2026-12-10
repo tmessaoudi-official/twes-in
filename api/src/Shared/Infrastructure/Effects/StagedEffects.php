@@ -74,4 +74,15 @@ final class StagedEffects implements Effects, StagedUntilCommit, ResetInterface
     {
         return $this->kept;
     }
+
+    /**
+     * What was said and not taken back so far, the units still open included: a worker running a job inside its unit
+     * keeps on the job what that unit said, as the job's end commits with it.
+     *
+     * @return list<Effect>
+     */
+    public function standing(): array
+    {
+        return [...$this->kept, ...array_merge(...$this->levels)];
+    }
 }

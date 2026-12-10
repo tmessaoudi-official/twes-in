@@ -76,12 +76,7 @@ final readonly class UndoImport implements DeclaresAuditActions
      */
     public function handle(Company $company, Uuid $runId, ?Uuid $actorUserId): ImportUndone
     {
-        // Refused before a proof is asked: one given for an import that cannot be taken back would be asked for nothing.
-        // Stock others stand on is known only by taking it back, so that refusal comes after the proof.
-        $this->refuseWhatCannotGo($this->runs->ofId($company->getId(), $runId));
-        if (null === $actorUserId || !$this->stepUp->isRecent($actorUserId)) {
-            throw new StepUpRequired('Undoing an import takes a proof given again in the last few minutes.');
-        }
+        $this->refusing($company, $runId, $actorUserId);
 
         return $this->transactions->run(function () use ($company, $runId, $actorUserId): ImportUndone {
             // Again under the lock: another tab may have taken it back while the proof was given.
@@ -141,6 +136,26 @@ final readonly class UndoImport implements DeclaresAuditActions
 
             return new ImportUndone($removal?->getId(), $removed, $kept, $rowsKept, $stock['takenBack'], $stock['kept'], $run->getUpdated(), $changes['putBack'], $changes['kept']);
         });
+    }
+
+    /**
+     * What refuses this undo before anything is taken back, read only: said at once to the person asking, before the
+     * undo is queued for the worker, which asks again when it runs.
+     *
+     * @throws StepUpRequired    without a proof given again in the last few minutes
+     * @throws UnknownImportRun  when the company has no such import
+     * @throws ImportNotUndoable when it was taken back already, or its day is over
+     */
+    public function refusing(Company $company, Uuid $runId, ?Uuid $actorUserId): ImportRun
+    {
+        // Refused before a proof is asked: one given for an import that cannot be taken back would be asked for nothing.
+        // Stock others stand on is known only by taking it back, so that refusal comes after the proof.
+        $run = $this->refuseWhatCannotGo($this->runs->ofId($company->getId(), $runId));
+        if (null === $actorUserId || !$this->stepUp->isRecent($actorUserId)) {
+            throw new StepUpRequired('Undoing an import takes a proof given again in the last few minutes.');
+        }
+
+        return $run;
     }
 
     private function refuseWhatCannotGo(?ImportRun $run): ImportRun

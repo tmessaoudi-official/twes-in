@@ -13,17 +13,29 @@ use App\Identity\Application\StepUp\StepUpRequired;
 use App\Identity\Infrastructure\StepUp\ProofsCarried;
 use App\ImportExport\Application\ImportCatalogue;
 use App\ImportExport\Application\RunImport;
+use App\ImportExport\Application\Undo\ImportNotUndoable;
+use App\ImportExport\Application\Undo\UndoImport;
+use App\ImportExport\Application\Undo\UnknownImportRun;
+use App\ImportExport\Application\UnknownImportSubject;
 use App\ImportExport\Application\UnreadableImport;
 use App\ImportExport\Domain\Model\ImportJob;
 use App\ImportExport\Domain\Repository\ImportJobRepository;
+use App\ImportExport\Domain\ValueObject\ImportJobKind;
 use App\ImportExport\Domain\ValueObject\ImportJobStatus;
 use App\ImportExport\Infrastructure\Http\ImportAnswers;
 use App\ImportExport\Infrastructure\Http\ImportOrder;
+use App\Records\Application\RemovalConflict;
+use App\Records\Application\RestoreRecords;
+use App\Records\Application\UnknownRecords;
+use App\Records\Domain\Exception\RemovalNoLongerPending;
+use App\Records\Infrastructure\Http\RemovalAnswers;
 use App\Shared\Application\LiveChange;
 use App\Shared\Application\LiveChanges;
 use App\Shared\Application\Spreadsheet\SpreadsheetReader;
 use App\Shared\Application\Spreadsheet\UnreadableSpreadsheet;
 use App\Shared\Application\Transactions;
+use App\Shared\Infrastructure\Effects\EffectsAnswer;
+use App\Shared\Infrastructure\Effects\StagedEffects;
 use App\Shared\Infrastructure\Storage\ScratchFiles;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\Worker\ActingForCompany;
@@ -37,8 +49,12 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Runs a file sent to be imported or previewed, for its company and as the person who sent it, judged again now (they
- * may have left, or their role changed). The import is the one a request runs, unchanged: one unit of work per file,
+ * Runs a job for its company and as the person who sent it, judged again now (they may have left, or their role
+ * changed, or the company switched the subject's module off): a file sent to be imported or previewed, an import's
+ * undo, or the restore of what an undo took, each as its request would run it. What the work said beyond its subject
+ * (`Effects`), which no answer carries from a worker, is kept on the job for the screen waiting on it.
+ *
+ * A file's run: The import is the one a request runs, unchanged: one unit of work per file,
  * a preview and a file with any rejected row rolled back whole. The job's end is stored inside that unit, so an import
  * kept is never kept twice: a message handed out again finds its job ended.
  *
@@ -55,6 +71,10 @@ final readonly class RunImportJob
     /** A job whose run broke on something it did not expect; the log says what. */
     public const string FAILED = 'failed';
     public const string STEP_UP_REQUIRED = 'step_up_required';
+    /** The subject's module switched off, or the import or delete gone, since the job was sent. */
+    public const string NOT_FOUND = 'not_found';
+    /** Records written since in the way of a restore; the report names their table. */
+    public const string RESTORE_CONFLICT = 'restore_conflict';
     /** The live change a job's end is said as, to whoever sent it: the screen waiting on it reads it again. */
     public const string KIND = 'import_job';
     public const string ENDED = 'import_job.ended';
@@ -72,6 +92,9 @@ final readonly class RunImportJob
         private ClockInterface $clock,
         private LoggerInterface $logger,
         private LiveChanges $liveChanges,
+        private UndoImport $undo,
+        private RestoreRecords $restore,
+        private StagedEffects $effects,
         #[Autowire(service: 'doctrine')] private ManagerRegistry $registry,
     ) {
     }
@@ -84,7 +107,7 @@ final readonly class RunImportJob
             return;
         }
         if (!$this->jobs->claim($job->getId())) {
-            $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Failed, self::WORKER_STOPPED, null);
+            $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Failed, self::WORKER_STOPPED, null, null);
 
             return;
         }
@@ -92,7 +115,7 @@ final readonly class RunImportJob
         try {
             $this->run($job);
         } catch (NoLongerActing $refused) {
-            $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Refused, $refused->reason, null);
+            $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Refused, $refused->reason, null, null);
         } catch (\Throwable $failure) {
             $this->logger->error('The import job {job} failed: {message}', ['job' => $job->getId()->toRfc4122(), 'message' => $failure->getMessage(), 'exception' => $failure]);
             // A flush that failed closed the entity manager, through which the end is written: it is opened again,
@@ -100,7 +123,7 @@ final readonly class RunImportJob
             if (!$this->entityManager->isOpen()) {
                 $this->registry->resetManager();
             }
-            $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Failed, self::FAILED, null);
+            $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Failed, self::FAILED, null, null);
         }
     }
 
@@ -110,29 +133,35 @@ final readonly class RunImportJob
         $id = $job->getId();
         $subject = $job->getSubject();
         $declaration = $this->catalogue->declaration($subject);
-        $options = $job->getOptions();
-        $contentHash = $job->getContentHash();
         $proved = $job->isStepUpProved();
         $accountId = $job->getAccountId();
+        $kind = $job->getKind();
+        $target = $job->getTargetId();
+        $options = $job->getOptions();
+        $contentHash = $job->getContentHash();
 
-        $this->acting->run($job->getCompany()->getId(), $accountId, $declaration->permission(), function (Company $company) use ($id, $subject, $declaration, $options, $contentHash, $proved, $accountId): void {
-            $order = ImportOrder::ofOptions($declaration, $this->catalogue->subject($subject, $company), $company, $options, $contentHash);
+        $this->acting->run($job->getCompany()->getId(), $accountId, $declaration->permission(), function (Company $company) use ($id, $subject, $declaration, $proved, $accountId, $kind, $target, $options, $contentHash): void {
+            try {
+                $imported = $this->catalogue->subject($subject, $company);
+            } catch (UnknownImportSubject) {
+                $this->ended($id, $accountId, ImportJobStatus::Refused, self::NOT_FOUND, null, null);
+
+                return;
+            }
+            if (ImportJobKind::Run !== $kind) {
+                $target ??= throw new \LogicException('An undo or a restore names what it is for.');
+                $this->proofs->carrying($proved, fn () => $this->unit($id, $accountId, fn (): array => ImportJobKind::Undo === $kind ? $this->undone($company, $target, $accountId) : $this->restored($company, $target, $accountId)));
+
+                return;
+            }
+            $order = ImportOrder::ofOptions($declaration, $imported, $company, $options, $contentHash ?? throw new \LogicException('A file\'s job keeps its hash.'));
             $bytes = $this->jobs->bytesOf($id);
             $path = $this->scratch->path('import');
             try {
                 if (false === @file_put_contents($path, $bytes)) {
                     throw $this->scratch->unprepared(null);
                 }
-                $this->proofs->carrying($proved, function () use ($id, $order, $path, $accountId): void {
-                    $this->transactions->run(function () use ($id, $order, $path, $accountId): void {
-                        [$status, $reason, $report] = $this->outcome($order, $path, $accountId);
-                        // A preview's or a refused file's unit is rolled back in the database only: the entity manager
-                        // still holds what it read and wrote as if kept. It is let go here, so that nothing a use case
-                        // left unflushed can reach the end's flush.
-                        $this->entityManager->clear();
-                        $this->ended($id, $accountId, $status, $reason, $report);
-                    });
-                });
+                $this->proofs->carrying($proved, fn () => $this->unit($id, $accountId, fn (): array => $this->outcome($order, $path, $accountId)));
             } finally {
                 @unlink($path);
             }
@@ -140,14 +169,65 @@ final readonly class RunImportJob
     }
 
     /**
+     * Runs the work and ends the job in one unit, keeping on the job what the work said and was not taken back: an
+     * import kept, an undo or a restore done is never done twice, as a message handed out again finds its job ended.
+     *
+     * @param callable(): array{ImportJobStatus, ?string, array<string, mixed>|null} $work
+     */
+    private function unit(Uuid $id, Uuid $accountId, callable $work): void
+    {
+        $this->transactions->run(function () use ($id, $accountId, $work): void {
+            $before = \count($this->effects->standing());
+            [$status, $reason, $report] = $work();
+            $said = EffectsAnswer::bounded(\array_slice($this->effects->standing(), $before));
+            // A preview's or a refused unit is rolled back in the database only: the entity manager still holds what it
+            // read and wrote as if kept. It is let go here, so that nothing a use case left unflushed can reach the
+            // end's flush.
+            $this->entityManager->clear();
+            $this->ended($id, $accountId, $status, $reason, $report, $said);
+        });
+    }
+
+    /** @return array{ImportJobStatus, ?string, array<string, mixed>|null} */
+    private function undone(Company $company, Uuid $runId, Uuid $accountId): array
+    {
+        try {
+            return [ImportJobStatus::Done, null, ImportAnswers::undone($this->undo->handle($company, $runId, $accountId))];
+        } catch (ImportNotUndoable $refused) {
+            return [ImportJobStatus::Refused, $refused->reason, ['stands' => $refused->stands]];
+        } catch (UnknownImportRun) {
+            return [ImportJobStatus::Refused, self::NOT_FOUND, null];
+        } catch (StepUpRequired) {
+            return [ImportJobStatus::StepUpRequired, self::STEP_UP_REQUIRED, null];
+        }
+    }
+
+    /** @return array{ImportJobStatus, ?string, array<string, mixed>|null} */
+    private function restored(Company $company, Uuid $removalId, Uuid $accountId): array
+    {
+        try {
+            return [ImportJobStatus::Done, null, RemovalAnswers::described($this->restore->handle($company, $removalId, $accountId))];
+        } catch (RemovalNoLongerPending $over) {
+            return [ImportJobStatus::Refused, $over->reason, null];
+        } catch (RemovalConflict $conflict) {
+            return [ImportJobStatus::Refused, self::RESTORE_CONFLICT, ['table' => $conflict->table]];
+        } catch (UnknownRecords) {
+            return [ImportJobStatus::Refused, self::NOT_FOUND, null];
+        } catch (StepUpRequired) {
+            return [ImportJobStatus::StepUpRequired, self::STEP_UP_REQUIRED, null];
+        }
+    }
+
+    /**
      * Ends the job and says so to whoever sent it, in one unit, whichever way it ended: their screen waits on it.
      *
-     * @param array<string, mixed>|null $report
+     * @param array<string, mixed>|null       $report
+     * @param list<array<string, mixed>>|null $effects
      */
-    private function ended(Uuid $id, Uuid $accountId, ImportJobStatus $status, ?string $reason, ?array $report): void
+    private function ended(Uuid $id, Uuid $accountId, ImportJobStatus $status, ?string $reason, ?array $report, ?array $effects): void
     {
-        $this->transactions->run(function () use ($id, $accountId, $status, $reason, $report): void {
-            $this->jobs->end($id, $status, $reason, $report, $this->clock->now());
+        $this->transactions->run(function () use ($id, $accountId, $status, $reason, $report, $effects): void {
+            $this->jobs->end($id, $status, $reason, $report, $effects, $this->clock->now());
             $this->liveChanges->stage(new LiveChange(self::KIND, $id, self::ENDED, null, null, forUserId: $accountId));
         });
     }

@@ -47,11 +47,26 @@ final readonly class EffectsAnswer
      */
     public static function header(array $said): ?string
     {
+        $bounded = self::bounded($said);
+
+        return [] === $bounded ? null : self::encode($bounded);
+    }
+
+    /**
+     * What is said of these effects, folded and cut as the header is, for whatever else carries them to a screen (an
+     * import job's end).
+     *
+     * @param list<Effect> $said
+     *
+     * @return list<array{kind: string, id: ?string, params: object, count?: int}>
+     */
+    public static function bounded(array $said): array
+    {
         if ([] === $said) {
-            return null;
+            return [];
         }
-        $whole = self::encode(array_map(static fn (Effect $effect): array => ['kind' => $effect->kind, 'id' => $effect->id?->toRfc4122(), 'params' => (object) $effect->params], $said));
-        if (\strlen($whole) <= self::MOST_BYTES) {
+        $whole = array_map(static fn (Effect $effect): array => ['kind' => $effect->kind, 'id' => $effect->id?->toRfc4122(), 'params' => (object) $effect->params], $said);
+        if (\strlen(self::encode($whole)) <= self::MOST_BYTES) {
             return $whole;
         }
         $counts = [];
@@ -67,7 +82,7 @@ final readonly class EffectsAnswer
             $kept[] = $folded;
         }
 
-        return [] === $kept ? null : self::encode($kept);
+        return $kept;
     }
 
     /** @param list<array<string, mixed>> $effects */

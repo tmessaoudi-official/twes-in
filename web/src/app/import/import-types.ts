@@ -26,6 +26,13 @@ export const IMPORT_JOB_ENDS = [
   'subscription_locked',
   'worker_stopped',
   'failed',
+  'not_found',
+  'import_undone',
+  'import_final',
+  'import_stock_stands',
+  'removal_restored',
+  'removal_final',
+  'restore_conflict',
 ] as const;
 export type ImportJobEnd = (typeof IMPORT_JOB_ENDS)[number];
 

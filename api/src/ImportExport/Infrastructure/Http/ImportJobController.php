@@ -82,11 +82,14 @@ final readonly class ImportJobController
 
         return new JsonResponse([
             'id' => $job->getId()->toRfc4122(),
+            'kind' => $job->getKind()->value,
             'subject' => $job->getSubject(),
             'fileName' => $job->getFileName(),
             'status' => $job->getStatus()->value,
             'reason' => $job->getReason(),
             'report' => $job->getReport(),
+            // As an answer's `X-Effects` says them, their figures an object even when there are none.
+            'effects' => array_map(static fn (array $effect): array => ['kind' => $effect['kind'] ?? null, 'id' => $effect['id'] ?? null, 'params' => (object) (\is_array($effect['params'] ?? null) ? $effect['params'] : [])] + $effect, $job->getEffects() ?? []),
             'createdAt' => $job->getCreatedAt()->format(\DATE_ATOM),
             'endedAt' => $job->getEndedAt()?->format(\DATE_ATOM),
         ]);

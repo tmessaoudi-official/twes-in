@@ -87,28 +87,10 @@ final readonly class RestoreRecords implements DeclaresAuditActions
         return $this->transactions->run(function () use ($company, $removalId, $actorUserId): RecordRemoval {
             $removal = $this->removals->lockedOfId($company->getId(), $removalId) ?? throw new UnknownRecords('The company has no such delete.');
             $now = $this->clock->now();
-            if (!$removal->isRestorableAt($now)) {
-                throw $removal->noLongerPending();
-            }
             $merge = RemovalKind::Merge === $removal->getKind();
             $naming = $this->catalogue->naming($removal->getSubject());
             $kept = $removal->kept();
-            if ($merge && null !== $kept) {
-                // Merged into another since, the record kept holds what this merge gave it under that one: that merge is
-                // undone first, or this one would hand back what is no longer the record kept's.
-                $subject = $this->catalogue->subject($removal->getSubject());
-                if (MergedAway::Aliased === $subject->mergedAway && [] !== $this->store->mergedAwayAmong($company->getId(), $subject, [Uuid::fromString($kept['id'])])) {
-                    throw new MergeAlias(\sprintf('The %s this merge kept was merged into another since: that merge is undone first.', $removal->getSubject()));
-                }
-                $traded = $this->store->tradedSince($company->getId(), Uuid::fromString($kept['id']), $naming, $removal->getRemovedAt());
-                if ([] !== $traded) {
-                    throw new MergeTransacted($traded);
-                }
-            }
-            // Asked once every refusal above is said: nobody proves who they are only to be told no.
-            if (($merge || $this->onRestore) && (null === $actorUserId || !$this->stepUp->isRecent($actorUserId))) {
-                throw new StepUpRequired($merge ? 'Undoing a merge takes a proof given again in the last few minutes.' : 'This installation asks a proof given again in the last few minutes to restore.');
-            }
+            $this->refuse($company, $removal, $actorUserId);
             // The rows first: a refused restore leaves the removal as it was, in memory too. What a merge moved goes back
             // once the records it names stand again.
             $left = $this->store->restore($company->getId(), $removal->getId());
@@ -153,6 +135,55 @@ final readonly class RestoreRecords implements DeclaresAuditActions
 
             return $removal;
         });
+    }
+
+    /**
+     * What refuses this restore before anything is put back, read only: said at once to the person asking, before the
+     * restore is queued for a worker, which asks again under the removal's lock when it runs.
+     *
+     * @throws UnknownRecords
+     * @throws RemovalNoLongerPending
+     * @throws StepUpRequired
+     * @throws MergeAlias
+     * @throws MergeTransacted
+     */
+    public function refusing(Company $company, Uuid $removalId, ?Uuid $actorUserId): RecordRemoval
+    {
+        $removal = $this->removals->ofId($company->getId(), $removalId) ?? throw new UnknownRecords('The company has no such delete.');
+        $this->refuse($company, $removal, $actorUserId);
+
+        return $removal;
+    }
+
+    /**
+     * @throws RemovalNoLongerPending
+     * @throws StepUpRequired
+     * @throws MergeAlias
+     * @throws MergeTransacted
+     */
+    private function refuse(Company $company, RecordRemoval $removal, ?Uuid $actorUserId): void
+    {
+        if (!$removal->isRestorableAt($this->clock->now())) {
+            throw $removal->noLongerPending();
+        }
+        $merge = RemovalKind::Merge === $removal->getKind();
+        $kept = $removal->kept();
+        if ($merge && null !== $kept) {
+            // Merged into another since, the record kept holds what this merge gave it under that one: that merge is
+            // undone first, or this one would hand back what is no longer the record kept's.
+            $subject = $this->catalogue->subject($removal->getSubject());
+            if (MergedAway::Aliased === $subject->mergedAway && [] !== $this->store->mergedAwayAmong($company->getId(), $subject, [Uuid::fromString($kept['id'])])) {
+                throw new MergeAlias(\sprintf('The %s this merge kept was merged into another since: that merge is undone first.', $removal->getSubject()));
+            }
+            $traded = $this->store->tradedSince($company->getId(), Uuid::fromString($kept['id']), $this->catalogue->naming($removal->getSubject()), $removal->getRemovedAt());
+            if ([] !== $traded) {
+                throw new MergeTransacted($traded);
+            }
+        }
+        // Asked once every refusal above is said: nobody proves who they are only to be told no.
+        if (($merge || $this->onRestore) && (null === $actorUserId || !$this->stepUp->isRecent($actorUserId))) {
+            throw new StepUpRequired($merge ? 'Undoing a merge takes a proof given again in the last few minutes.' : 'This installation asks a proof given again in the last few minutes to restore.');
+        }
     }
 
     /** Each record put back, and each merge undone for a subject that merges. */

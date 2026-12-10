@@ -248,7 +248,10 @@
       "worker_stopped": "Nothing was imported: the service that handles files stopped during this one. Send it again.",
       "failed": "Nothing was imported: handling the file failed. Send it again; if it happens again, tell the installation’s administrator.",
       "step_up_resend": "Nothing changed: this file asks you to confirm it is you. Choose it again and import it; you will be asked to confirm.",
-      "job_forgotten": "This import’s result is no longer kept. « Recent imports » shows what was imported."
+      "job_forgotten": "This import’s result is no longer kept. « Recent imports » shows what was imported.",
+      "restore_conflict": "Nothing is put back: records made since take this import’s place (the same number, for instance), or stock counted or gone out since the undo stands in the way.",
+      "removal_restored": "This import is put back already.",
+      "removal_final": "This import can no longer be put back: the time to do so ({{duration}}) is over."
     },
     "refusals": {
       "not_received": "The file did not arrive: choose it again.",

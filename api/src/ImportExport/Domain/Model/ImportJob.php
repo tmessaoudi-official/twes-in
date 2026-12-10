@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\ImportExport\Domain\Model;
 
+use App\ImportExport\Domain\ValueObject\ImportJobKind;
 use App\ImportExport\Domain\ValueObject\ImportJobStatus;
 use App\Shared\Domain\Service\CompanyOwned;
 use App\Tenancy\Domain\Model\Company;
@@ -16,14 +17,16 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * A file a person sent to be imported or previewed, which the worker runs for the company and that person. The request
- * checked the file and its options and kept them here; the file's bytes are kept beside it (`import_job_file`), read
- * only by the worker and dropped once the job ends, so reading where a job stands never reads them. The worker writes
- * its status, reason and report as it ends; the person reads them until the job is forgotten.
+ * What a person asked of the import worker, which runs it for the company and that person: a file sent to be imported
+ * or previewed, an import taken back, or what that undo took put back (`ImportJobKind`). The request checked what it
+ * could and kept the rest here; a file's bytes are kept beside it (`import_job_file`), read only by the worker and
+ * dropped once the job ends, so reading where a job stands never reads them. The worker writes its status, reason,
+ * report and what the work said beyond its subject as it ends; the person reads them until the job is forgotten.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'import_job')]
 #[ORM\Index(name: 'idx_import_job_created', columns: ['created_at'])]
+#[ORM\Index(name: 'idx_import_job_target', columns: ['target_id'])]
 class ImportJob implements CompanyOwned
 {
     #[ORM\Id]
@@ -34,6 +37,15 @@ class ImportJob implements CompanyOwned
     #[ORM\JoinColumn(name: 'company_id', nullable: false, onDelete: 'CASCADE')]
     private Company $company;
 
+    // A file's by default, so a release that knows only files still writes its jobs on this schema after a rollback.
+    #[ORM\Column(length: 16, options: ['default' => 'run'])]
+    private string $kind;
+
+    /** The import an undo takes back, or the delete a restore puts back; none for a file. */
+    #[ORM\Column(type: 'uuid', nullable: true)]
+    private ?Uuid $targetId = null;
+
+    /** The subject imported: a file's, or the import an undo or a restore is for. */
     #[ORM\Column(length: 32)]
     private string $subject;
 
@@ -50,13 +62,13 @@ class ImportJob implements CompanyOwned
     #[ORM\Column(type: 'json')]
     private array $options;
 
-    /** The name the file came with, for the screen to say which file a job is. */
-    #[ORM\Column(length: 255)]
-    private string $fileName;
+    /** The name the file came with, for the screen to say which file a job is; none but for a file. */
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $fileName;
 
-    /** The SHA-256 of the file's bytes, in lowercase hexadecimal. */
-    #[ORM\Column(length: 64)]
-    private string $contentHash;
+    /** The SHA-256 of the file's bytes, in lowercase hexadecimal; none but for a file. */
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $contentHash;
 
     /**
      * Whether the person had proved who is at the screen when they sent it, judged as a request judges it: a file that
@@ -80,16 +92,30 @@ class ImportJob implements CompanyOwned
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $report = null;
 
+    /**
+     * What the work said beyond its subject (a margin a cost moved, the cells a restore left as they were), as an answer
+     * says it in `X-Effects`, for the screen waiting on the job to say once it ends.
+     *
+     * @var list<array<string, mixed>>|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $effects = null;
+
     #[ORM\Column(type: 'datetime_immutable')]
     private \DateTimeImmutable $createdAt;
 
     #[ORM\Column(type: 'datetime_immutable', nullable: true)]
     private ?\DateTimeImmutable $endedAt = null;
 
-    /** @param array<string, mixed> $options */
-    public function __construct(Uuid $id, Company $company, string $subject, Uuid $accountId, array $options, string $fileName, string $contentHash, bool $stepUpProved, \DateTimeImmutable $createdAt)
+    /**
+     * A file sent to be imported or previewed.
+     *
+     * @param array<string, mixed> $options
+     */
+    public function __construct(Uuid $id, Company $company, string $subject, Uuid $accountId, array $options, ?string $fileName, ?string $contentHash, bool $stepUpProved, \DateTimeImmutable $createdAt)
     {
         $this->id = $id;
+        $this->kind = ImportJobKind::Run->value;
         $this->company = $company;
         $this->subject = $subject;
         $this->accountId = $accountId;
@@ -99,6 +125,27 @@ class ImportJob implements CompanyOwned
         $this->stepUpProved = $stepUpProved;
         $this->status = ImportJobStatus::Queued->value;
         $this->createdAt = $createdAt;
+    }
+
+    /** The import of this subject taken back, on the proof judged when it was asked. */
+    public static function undo(Uuid $id, Company $company, string $subject, Uuid $accountId, Uuid $runId, bool $stepUpProved, \DateTimeImmutable $createdAt): self
+    {
+        return self::for(ImportJobKind::Undo, $id, $company, $subject, $accountId, $runId, $stepUpProved, $createdAt);
+    }
+
+    /** What the undo of an import of this subject took, put back, on the proof judged when it was asked. */
+    public static function restore(Uuid $id, Company $company, string $subject, Uuid $accountId, Uuid $removalId, bool $stepUpProved, \DateTimeImmutable $createdAt): self
+    {
+        return self::for(ImportJobKind::Restore, $id, $company, $subject, $accountId, $removalId, $stepUpProved, $createdAt);
+    }
+
+    private static function for(ImportJobKind $kind, Uuid $id, Company $company, string $subject, Uuid $accountId, Uuid $targetId, bool $stepUpProved, \DateTimeImmutable $createdAt): self
+    {
+        $job = new self($id, $company, $subject, $accountId, [], null, null, $stepUpProved, $createdAt);
+        $job->kind = $kind->value;
+        $job->targetId = $targetId;
+
+        return $job;
     }
 
     public function getId(): Uuid
@@ -127,12 +174,22 @@ class ImportJob implements CompanyOwned
         return $this->options;
     }
 
-    public function getFileName(): string
+    public function getKind(): ImportJobKind
+    {
+        return ImportJobKind::from($this->kind);
+    }
+
+    public function getTargetId(): ?Uuid
+    {
+        return $this->targetId;
+    }
+
+    public function getFileName(): ?string
     {
         return $this->fileName;
     }
 
-    public function getContentHash(): string
+    public function getContentHash(): ?string
     {
         return $this->contentHash;
     }
@@ -156,6 +213,12 @@ class ImportJob implements CompanyOwned
     public function getReport(): ?array
     {
         return $this->report;
+    }
+
+    /** @return list<array<string, mixed>>|null */
+    public function getEffects(): ?array
+    {
+        return $this->effects;
     }
 
     public function getCreatedAt(): \DateTimeImmutable

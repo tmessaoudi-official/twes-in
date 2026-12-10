@@ -9,24 +9,39 @@ declare(strict_types=1);
 
 namespace App\ImportExport\Infrastructure\Http;
 
+use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Application\StepUp\StepUpRequired;
 use App\ImportExport\Application\ImportCatalogue;
 use App\ImportExport\Application\Undo\ImportNotUndoable;
-use App\ImportExport\Application\Undo\ImportUndone;
 use App\ImportExport\Application\Undo\ReadImportRuns;
 use App\ImportExport\Application\Undo\UndoImport;
 use App\ImportExport\Application\Undo\UnknownImportRun;
 use App\ImportExport\Application\UnknownImportSubject;
+use App\ImportExport\Domain\Model\ImportJob;
+use App\ImportExport\Domain\Repository\ImportJobRepository;
+use App\ImportExport\Domain\Repository\ImportRunRepository;
+use App\ImportExport\Domain\ValueObject\ImportJobKind;
+use App\ImportExport\Infrastructure\Messenger\ImportToRun;
 use App\ModuleRegistry\Application\ModuleStates;
+use App\Records\Application\ReadRemovals;
+use App\Records\Application\RecordCatalogue;
+use App\Records\Application\RestoreRecords;
+use App\Records\Application\UnknownRecords;
+use App\Records\Domain\ValueObject\RemovalKind;
+use App\Records\Infrastructure\Http\RemovalAnswers;
+use App\Shared\Application\Transactions;
 use App\Shared\Infrastructure\Http\LongRequest;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * « Imports récents » and « Annuler cet import ». An import into a subject the person may not write, or whose module
@@ -34,6 +49,10 @@ use Symfony\Component\Routing\Attribute\Route;
  *
  * The undo answers 200 with what it did; 409 `import_undone` once taken back, `import_final` once its day is over;
  * 403 `step_up_required` without a proof given again a few minutes ago.
+ *
+ * The undo, and the bin's restore of what an undo took, are also sent to the import worker as a job (`ImportJob`): the
+ * request refuses at once what it can know (the same answers), then answers 202 with the job's id, the same job while
+ * it is queued or running; the job keeps what the undo or the restore answers, or its refusal, once it ends.
  */
 #[AsController]
 final readonly class ImportRunController
@@ -48,6 +67,15 @@ final readonly class ImportRunController
         private UndoImport $undo,
         private ModuleStates $modules,
         private LongRequest $time,
+        private RestoreRecords $restore,
+        private ReadRemovals $removals,
+        private RecordCatalogue $records,
+        private ImportRunRepository $runs,
+        private ImportJobRepository $jobs,
+        private ConfirmStepUp $stepUp,
+        private Transactions $transactions,
+        private MessageBusInterface $bus,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -76,12 +104,93 @@ final readonly class ImportRunController
         $id = CompanyPath::identifier(['runId' => $runId], 'runId');
         // The undo takes back every row the file wrote, in this request.
         $this->time->lift();
-        try {
-            if (!$this->mayWrite($company, $this->read->subjectOf($company, $id))) {
-                throw new UnknownImportRun('The person may not write what this import wrote.');
-            }
 
-            return new JsonResponse(self::described($this->undo->handle($company, $id, $this->guard->account()->getId())));
+        return $this->undoAnswer(function () use ($company, $id): Response {
+            $this->mayUndo($company, $id);
+
+            return new JsonResponse(ImportAnswers::undone($this->undo->handle($company, $id, $this->guard->account()->getId())));
+        });
+    }
+
+    #[Route('/api/companies/{companyId}/import-runs/{runId}/undo-job', name: 'api_import_run_undo_job', methods: ['POST'])]
+    public function undoJob(string $companyId, string $runId): Response
+    {
+        $company = $this->company($companyId);
+        $id = CompanyPath::identifier(['runId' => $runId], 'runId');
+
+        return $this->undoAnswer(function () use ($company, $id): Response {
+            $this->mayUndo($company, $id);
+            $account = $this->guard->account()->getId();
+            $run = $this->undo->refusing($company, $id, $account);
+
+            return $this->queued($company, $account, ImportJobKind::Undo, $id, static fn (Uuid $job, \DateTimeImmutable $now): ImportJob => ImportJob::undo($job, $company, $run->getSubject(), $account, $id, true, $now));
+        });
+    }
+
+    /** The bin's restore of what an import's undo took, on the worker; a delete of any other kind is none of these. */
+    #[Route('/api/companies/{companyId}/record-removals/{removalId}/restore-job', name: 'api_import_restore_job', methods: ['POST'])]
+    public function restoreJob(string $companyId, string $removalId): Response
+    {
+        // Reached as the bin's restore is, under any permission an import could need, the import's own asked once read.
+        $writes = array_values(array_unique(array_map(fn (string $key): string => $this->catalogue->declaration($key)->permission(), $this->catalogue->keys())));
+        $company = $this->guard->companyForActingUnderAny(CompanyPath::identifier(['companyId' => $companyId], 'companyId'), $writes);
+        $id = CompanyPath::identifier(['removalId' => $removalId], 'removalId');
+
+        return RemovalAnswers::answer(function () use ($company, $id): Response {
+            // Read as the bin's restore reads it, so a delete put back already says so rather than 404.
+            $removal = $this->removals->one($company, $id);
+            $recordSubject = $this->records->subject($removal->getSubject());
+            if (RemovalKind::Import !== $removal->getKind() || !$this->guard->may($company, $recordSubject->writePermission) || (null !== $recordSubject->module && !$this->modules->isEnabled($company->getId(), $recordSubject->module))) {
+                throw new UnknownRecords('No import\'s undo of this company that the person may put back made this delete.');
+            }
+            $account = $this->guard->account()->getId();
+            $this->restore->refusing($company, $id, $account);
+            $run = $this->runs->ofUndoRemoval($company->getId(), $id);
+            if (null === $run || !$this->mayWrite($company, $run->getSubject())) {
+                throw new UnknownRecords('No import\'s undo of this company that the person may put back made this delete.');
+            }
+            $proved = $this->stepUp->isRecent($account);
+
+            return $this->queued($company, $account, ImportJobKind::Restore, $id, static fn (Uuid $job, \DateTimeImmutable $now): ImportJob => ImportJob::restore($job, $company, $run->getSubject(), $account, $id, $proved, $now));
+        });
+    }
+
+    /**
+     * The person's job for this target while it is queued or running, or a new one sent to the worker with its message.
+     *
+     * @param callable(Uuid, \DateTimeImmutable): ImportJob $made
+     */
+    private function queued(Company $company, Uuid $account, ImportJobKind $kind, Uuid $target, callable $made): Response
+    {
+        $job = $this->transactions->run(function () use ($company, $account, $kind, $target, $made): ImportJob {
+            $live = $this->jobs->liveFor($company->getId(), $account, $kind, $target);
+            if (null !== $live) {
+                return $live;
+            }
+            $job = $made(Uuid::v7(), $this->clock->now());
+            // The job and its message are kept together: a job is never left waiting for a message that was not sent.
+            $this->jobs->add($job, null);
+            $this->bus->dispatch(new ImportToRun($job->getId()));
+
+            return $job;
+        });
+
+        return new JsonResponse(['id' => $job->getId()->toRfc4122()], Response::HTTP_ACCEPTED);
+    }
+
+    /** @throws UnknownImportRun when the company has no such import, or the person may not write what it wrote */
+    private function mayUndo(Company $company, Uuid $runId): void
+    {
+        if (!$this->mayWrite($company, $this->read->subjectOf($company, $runId))) {
+            throw new UnknownImportRun('The person may not write what this import wrote.');
+        }
+    }
+
+    /** @param callable(): Response $work */
+    private function undoAnswer(callable $work): Response
+    {
+        try {
+            return $work();
         } catch (UnknownImportRun $absent) {
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         } catch (ImportNotUndoable $refused) {
@@ -107,23 +216,5 @@ final readonly class ImportRunController
         }
 
         return $this->modules->isEnabled($company->getId(), $declaration->module()) && $this->guard->may($company, $declaration->permission());
-    }
-
-    /**
-     * @return array{removal: string|null, removed: list<array{id: string, label: string}>, kept: list<array{id: string, label: string, uses: list<array{table: string, column: string, count: int}>}>, rowsKept: list<array{label: string, reason: string}>, stockTakenBack: list<array{reference: string, location: string, quantity: string}>, stockKept: list<array{reference: string, location: string, reason: string}>, updated: int}
-     */
-    private static function described(ImportUndone $undone): array
-    {
-        return [
-            'removal' => $undone->removal?->toRfc4122(),
-            'removed' => $undone->removed,
-            'kept' => $undone->kept,
-            'rowsKept' => $undone->rowsKept,
-            'stockTakenBack' => $undone->stockTakenBack,
-            'stockKept' => $undone->stockKept,
-            'updated' => $undone->updated,
-            'changesPutBack' => $undone->changesPutBack,
-            'changesKept' => $undone->changesKept,
-        ];
     }
 }

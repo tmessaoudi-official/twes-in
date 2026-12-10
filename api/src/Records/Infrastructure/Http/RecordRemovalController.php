@@ -9,29 +9,16 @@ declare(strict_types=1);
 
 namespace App\Records\Infrastructure\Http;
 
-use App\Identity\Application\StepUp\StepUpRequired;
 use App\ModuleRegistry\Application\ModuleStates;
 use App\Records\Application\Merge\MergeActor;
-use App\Records\Application\Merge\MergeAlias;
-use App\Records\Application\Merge\MergeConflict;
-use App\Records\Application\Merge\MergeCycle;
-use App\Records\Application\Merge\MergeIntoItself;
-use App\Records\Application\Merge\MergeMismatch;
 use App\Records\Application\Merge\MergeRecords;
-use App\Records\Application\Merge\MergeRefused;
-use App\Records\Application\Merge\MergeTransacted;
 use App\Records\Application\Merge\PreviewMerge;
-use App\Records\Application\NoRecordChosen;
 use App\Records\Application\ReadRemovals;
 use App\Records\Application\RecordCatalogue;
-use App\Records\Application\RecordsInUse;
 use App\Records\Application\RecordSubject;
-use App\Records\Application\RemovalConflict;
 use App\Records\Application\RemoveRecords;
 use App\Records\Application\RestoreRecords;
 use App\Records\Application\UnknownRecords;
-use App\Records\Domain\Exception\RemovalNoLongerPending;
-use App\Records\Domain\Model\RecordRemoval;
 use App\Shared\Infrastructure\Http\LongRequest;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
@@ -84,7 +71,7 @@ final readonly class RecordRemovalController
         $company = $this->guard->companyForActing(CompanyPath::identifier(['companyId' => $companyId], 'companyId'), $subject->removePermission);
         $this->moduleOn($company, $subject);
 
-        return $this->answer(fn (): Response => new JsonResponse($this->described($this->remove->handle($company, $subject, $body['ids'] ?? null, $this->guard->account()->getId())), Response::HTTP_CREATED));
+        return RemovalAnswers::answer(fn (): Response => new JsonResponse(RemovalAnswers::described($this->remove->handle($company, $subject, $body['ids'] ?? null, $this->guard->account()->getId())), Response::HTTP_CREATED));
     }
 
     #[Route('/api/companies/{companyId}/record-merges', name: 'api_record_removal_merge', methods: ['POST'])]
@@ -103,7 +90,7 @@ final readonly class RecordRemovalController
         $company = $this->guard->companyForActing(CompanyPath::identifier(['companyId' => $companyId], 'companyId'), $subject->removePermission);
         $this->moduleOn($company, $subject);
 
-        return $this->answer(fn (): Response => new JsonResponse($this->described($this->merge->handle($company, $subject, $body['keptId'] ?? null, $body['ids'] ?? null, new MergeActor($this->guard->account()->getId(), fn (string $permission): bool => $this->guard->may($company, $permission)))), Response::HTTP_CREATED));
+        return RemovalAnswers::answer(fn (): Response => new JsonResponse(RemovalAnswers::described($this->merge->handle($company, $subject, $body['keptId'] ?? null, $body['ids'] ?? null, new MergeActor($this->guard->account()->getId(), fn (string $permission): bool => $this->guard->may($company, $permission)))), Response::HTTP_CREATED));
     }
 
     /** What merging the records would move and leave, asked of the subject's remover as merging is. */
@@ -119,7 +106,7 @@ final readonly class RecordRemovalController
         $this->moduleOn($company, $subject);
         $ids = $request->query->all()['ids'] ?? null;
 
-        return $this->answer(fn (): Response => new JsonResponse($this->preview->handle($company, $subject, $ids, new MergeActor($this->guard->account()->getId(), fn (string $permission): bool => $this->guard->may($company, $permission)))));
+        return RemovalAnswers::answer(fn (): Response => new JsonResponse($this->preview->handle($company, $subject, $ids, new MergeActor($this->guard->account()->getId(), fn (string $permission): bool => $this->guard->may($company, $permission)))));
     }
 
     #[Route('/api/companies/{companyId}/record-removals', name: 'api_record_removal_list', methods: ['GET'])]
@@ -128,7 +115,7 @@ final readonly class RecordRemovalController
         $company = $this->company($companyId);
         $subjects = array_keys(array_filter($this->catalogue->subjects(), fn (RecordSubject $subject): bool => $this->mayWrite($company, $subject)));
 
-        return new JsonResponse(array_map($this->described(...), $this->read->pending($company, $subjects)));
+        return new JsonResponse(array_map(RemovalAnswers::described(...), $this->read->pending($company, $subjects)));
     }
 
     #[Route('/api/companies/{companyId}/record-removals/{removalId}/restore', name: 'api_record_removal_restore', methods: ['POST'])]
@@ -142,13 +129,13 @@ final readonly class RecordRemovalController
         // What an import's undo took is put back whole, in this request.
         $this->time->lift();
 
-        return $this->answer(function () use ($company, $id): Response {
+        return RemovalAnswers::answer(function () use ($company, $id): Response {
             $subject = $this->catalogue->subject($this->read->one($company, $id)->getSubject());
             if (!$this->mayWrite($company, $subject)) {
                 throw new UnknownRecords('The person may not write what this delete took.');
             }
 
-            return new JsonResponse($this->described($this->restore->handle($company, $id, $this->guard->account()->getId())));
+            return new JsonResponse(RemovalAnswers::described($this->restore->handle($company, $id, $this->guard->account()->getId())));
         });
     }
 
@@ -167,55 +154,5 @@ final readonly class RecordRemovalController
         if (null !== $subject->module && !$this->modules->isEnabled($company->getId(), $subject->module)) {
             throw new NotFoundHttpException('The company keeps no such records.');
         }
-    }
-
-    /** @param callable(): Response $work */
-    private function answer(callable $work): Response
-    {
-        try {
-            return $work();
-        } catch (NoRecordChosen) {
-            return new JsonResponse(['error' => 'no_record'], Response::HTTP_UNPROCESSABLE_ENTITY);
-        } catch (RecordsInUse $used) {
-            return new JsonResponse(['error' => 'record_used', 'records' => $used->records], Response::HTTP_CONFLICT);
-        } catch (RemovalNoLongerPending $over) {
-            // error-codes: RemovalNoLongerPending
-            return new JsonResponse(['error' => $over->reason], Response::HTTP_CONFLICT);
-        } catch (RemovalConflict $conflict) {
-            return new JsonResponse(['error' => 'restore_conflict', 'table' => $conflict->table], Response::HTTP_CONFLICT);
-        } catch (MergeIntoItself) {
-            return new JsonResponse(['error' => 'merge_into_itself'], Response::HTTP_UNPROCESSABLE_ENTITY);
-        } catch (MergeCycle) {
-            return new JsonResponse(['error' => 'merge_cycle'], Response::HTTP_CONFLICT);
-        } catch (MergeConflict $conflict) {
-            return new JsonResponse(['error' => 'merge_conflict', 'table' => $conflict->table], Response::HTTP_CONFLICT);
-        } catch (MergeAlias) {
-            return new JsonResponse(['error' => 'merge_alias'], Response::HTTP_CONFLICT);
-        } catch (MergeMismatch $mismatch) {
-            return new JsonResponse(['error' => 'merge_mismatch', 'column' => $mismatch->column], Response::HTTP_CONFLICT);
-        } catch (MergeRefused $refused) {
-            return new JsonResponse(['error' => 'merge_refused', 'reason' => $refused->reason, ...$refused->params], Response::HTTP_CONFLICT);
-        } catch (MergeTransacted $traded) {
-            return new JsonResponse(['error' => 'merge_transacted', 'uses' => $traded->uses], Response::HTTP_CONFLICT);
-        } catch (StepUpRequired) {
-            return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
-        } catch (UnknownRecords $absent) {
-            throw new NotFoundHttpException($absent->getMessage(), $absent);
-        }
-    }
-
-    /** @return array{id: string, kind: string, subject: string, kept: array{id: string, label: string}|null, items: list<array{id: string, label: string}>, removedAt: string, effectiveAt: string, state: string} */
-    private function described(RecordRemoval $removal): array
-    {
-        return [
-            'id' => $removal->getId()->toRfc4122(),
-            'kind' => $removal->getKind()->value,
-            'subject' => $removal->getSubject(),
-            'kept' => $removal->kept(),
-            'items' => $removal->getItems(),
-            'removedAt' => $removal->getRemovedAt()->format(\DateTimeInterface::ATOM),
-            'effectiveAt' => $removal->getEffectiveAt()->format(\DateTimeInterface::ATOM),
-            'state' => $removal->getState()->value,
-        ];
     }
 }

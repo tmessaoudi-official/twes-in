@@ -9,7 +9,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Architecture;
 
+use App\ImportExport\Application\Undo\ImportNotUndoable;
 use App\ImportExport\Infrastructure\Messenger\RunImportJob;
+use App\Records\Domain\Exception\RemovalNoLongerPending;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use App\Tenancy\Infrastructure\Worker\NoLongerActing;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -29,6 +31,13 @@ final class ImportJobEndsWordedTest extends TestCase
         CompanyGuard::SUBSCRIPTION_LOCKED,
         RunImportJob::WORKER_STOPPED,
         RunImportJob::FAILED,
+        RunImportJob::NOT_FOUND,
+        ImportNotUndoable::UNDONE,
+        ImportNotUndoable::FINAL,
+        ImportNotUndoable::STOCK_STANDS,
+        RemovalNoLongerPending::RESTORED,
+        RemovalNoLongerPending::FINAL,
+        RunImportJob::RESTORE_CONFLICT,
     ];
 
     /** @return iterable<string, array{string}> */

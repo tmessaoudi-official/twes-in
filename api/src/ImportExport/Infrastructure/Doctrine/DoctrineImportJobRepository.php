@@ -12,6 +12,7 @@ namespace App\ImportExport\Infrastructure\Doctrine;
 use App\ImportExport\Domain\Exception\ImportJobFileGone;
 use App\ImportExport\Domain\Model\ImportJob;
 use App\ImportExport\Domain\Repository\ImportJobRepository;
+use App\ImportExport\Domain\ValueObject\ImportJobKind;
 use App\ImportExport\Domain\ValueObject\ImportJobStatus;
 use App\Shared\Infrastructure\Doctrine\Rows;
 use Doctrine\DBAL\ParameterType;
@@ -28,11 +29,14 @@ final readonly class DoctrineImportJobRepository implements ImportJobRepository
     {
     }
 
-    public function add(ImportJob $job, string $bytes): void
+    public function add(ImportJob $job, ?string $bytes): void
     {
         $this->entityManager->persist($job);
         // The job's row first, which its file's names.
         $this->entityManager->flush();
+        if (null === $bytes) {
+            return;
+        }
         $this->entityManager->getConnection()->insert(
             'import_job_file',
             ['job_id' => $job->getId()->toRfc4122(), 'company_id' => $job->getCompany()->getId()->toRfc4122(), 'bytes' => $bytes],
@@ -52,6 +56,29 @@ final readonly class DoctrineImportJobRepository implements ImportJobRepository
             ->setParameter('id', $id, 'uuid')
             ->setParameter('company', $companyId, 'uuid')
             ->setParameter('account', $accountId, 'uuid')
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return $job;
+    }
+
+    public function liveFor(Uuid $companyId, Uuid $accountId, ImportJobKind $kind, Uuid $targetId): ?ImportJob
+    {
+        /** @var ImportJob|null $job */
+        $job = $this->entityManager->createQueryBuilder()
+            ->select('j')
+            ->from(ImportJob::class, 'j')
+            ->where('j.company = :company')
+            ->andWhere('j.accountId = :account')
+            ->andWhere('j.kind = :kind')
+            ->andWhere('j.targetId = :target')
+            ->andWhere('j.status IN (:live)')
+            ->setParameter('company', $companyId, 'uuid')
+            ->setParameter('account', $accountId, 'uuid')
+            ->setParameter('kind', $kind->value)
+            ->setParameter('target', $targetId, 'uuid')
+            ->setParameter('live', [ImportJobStatus::Queued->value, ImportJobStatus::Running->value])
+            ->setMaxResults(1)
             ->getQuery()
             ->getOneOrNullResult();
 
@@ -85,18 +112,19 @@ final readonly class DoctrineImportJobRepository implements ImportJobRepository
         return Rows::text($bytes);
     }
 
-    public function end(Uuid $id, ImportJobStatus $status, ?string $reason, ?array $report, \DateTimeImmutable $at): void
+    public function end(Uuid $id, ImportJobStatus $status, ?string $reason, ?array $report, ?array $effects, \DateTimeImmutable $at): void
     {
         if (!$status->ended()) {
             throw new \LogicException('A job ends as done, refused, waiting for a proof or failed.');
         }
         $connection = $this->entityManager->getConnection();
         $connection->executeStatement(
-            'UPDATE import_job SET status = :status, reason = :reason, report = :report, ended_at = :at WHERE id = :id AND status IN (:queued, :running)',
+            'UPDATE import_job SET status = :status, reason = :reason, report = :report, effects = :effects, ended_at = :at WHERE id = :id AND status IN (:queued, :running)',
             [
                 'status' => $status->value,
                 'reason' => $reason,
                 'report' => null === $report ? null : json_encode($report, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_PRESERVE_ZERO_FRACTION),
+                'effects' => null === $effects || [] === $effects ? null : json_encode($effects, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE),
                 'at' => $at,
                 'id' => $id->toRfc4122(),
                 'queued' => ImportJobStatus::Queued->value,

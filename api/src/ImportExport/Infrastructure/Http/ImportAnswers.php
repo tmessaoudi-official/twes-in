@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\ImportExport\Infrastructure\Http;
 
 use App\ImportExport\Application\ImportReport;
+use App\ImportExport\Application\Undo\ImportUndone;
 use App\ImportExport\Application\UnreadableImport;
 use App\Shared\Application\Spreadsheet\TextEncoding;
 use App\Shared\Application\Spreadsheet\UnreadableSpreadsheet;
@@ -33,5 +34,25 @@ final class ImportAnswers
         return $refused instanceof UnreadableImport
             ? ['error' => $refused->reason, 'columns' => $refused->columns, 'limit' => $refused->limit, 'encoding' => $encoding?->value]
             : ['error' => $refused->reason, 'columns' => [], 'limit' => null, 'encoding' => $encoding?->value];
+    }
+
+    /**
+     * What an import's undo did, as the undo answers it and its job keeps it.
+     *
+     * @return array{removal: string|null, removed: list<array{id: string, label: string}>, kept: list<array{id: string, label: string, uses: list<array{table: string, column: string, count: int}>}>, rowsKept: list<array{label: string, reason: string}>, stockTakenBack: list<array{reference: string, location: string, quantity: string}>, stockKept: list<array{reference: string, location: string, reason: string}>, updated: int, changesPutBack: list<string>, changesKept: list<array{label: string, column: ?string, reason: string}>}
+     */
+    public static function undone(ImportUndone $undone): array
+    {
+        return [
+            'removal' => $undone->removal?->toRfc4122(),
+            'removed' => $undone->removed,
+            'kept' => $undone->kept,
+            'rowsKept' => $undone->rowsKept,
+            'stockTakenBack' => $undone->stockTakenBack,
+            'stockKept' => $undone->stockKept,
+            'updated' => $undone->updated,
+            'changesPutBack' => $undone->changesPutBack,
+            'changesKept' => $undone->changesKept,
+        ];
     }
 }

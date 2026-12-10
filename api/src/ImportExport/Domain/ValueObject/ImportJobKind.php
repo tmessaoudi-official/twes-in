@@ -1,0 +1,22 @@
+<?php
+
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * SPDX-FileCopyrightText: Takieddine MESSAOUDI
+ */
+
+declare(strict_types=1);
+
+namespace App\ImportExport\Domain\ValueObject;
+
+/**
+ * What a job of the import worker does: a file sent run (imported or previewed), an import taken back (« Annuler cet
+ * import »), or what that undo took put back from « Récemment supprimés ». Each writes as many rows as the file did,
+ * which no request bears once a file may hold more than one request has time for.
+ */
+enum ImportJobKind: string
+{
+    case Run = 'run';
+    case Undo = 'undo';
+    case Restore = 'restore';
+}
