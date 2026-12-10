@@ -115,7 +115,7 @@ final class ImportTemplatesTest extends ApiTestCase
             $template = (string) $this->client->getResponse()->getContent();
             $kept = $this->textColumns($template, $this->rows($template, SpreadsheetFormat::Xlsx)[0]);
 
-            $this->client->request('GET', '/api/companies/'.$this->company->getId()->toRfc4122().'/exports/'.$subject.'.xlsx');
+            $this->exportFile('/api/companies/'.$this->company->getId()->toRfc4122().'/exports/'.$subject.'.xlsx');
             self::assertResponseIsSuccessful();
             // The file is sent from disk: the client's internal answer holds what was streamed.
             $export = (string) $this->client->getInternalResponse()->getContent();

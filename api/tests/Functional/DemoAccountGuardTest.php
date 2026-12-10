@@ -155,7 +155,7 @@ final class DemoAccountGuardTest extends ApiTestCase
         $answered = [];
         foreach (self::BOOKS as $subject) {
             foreach (['csv', 'xlsx'] as $format) {
-                $this->client->request('GET', \sprintf('/api/companies/%s/exports/%s.%s?from=2026-01-01&to=2026-12-31', $companyId, $subject, $format));
+                $this->exportFile(\sprintf('/api/companies/%s/exports/%s.%s?from=2026-01-01&to=2026-12-31', $companyId, $subject, $format));
                 $answered["$subject.$format"] = [$this->client->getResponse()->getStatusCode(), $this->errorAnswered()];
             }
         }
@@ -164,10 +164,10 @@ final class DemoAccountGuardTest extends ApiTestCase
         $answered['tej'] = [$this->client->getResponse()->getStatusCode(), $this->errorAnswered()];
         self::assertSame(array_fill_keys(array_keys($answered), [Response::HTTP_FORBIDDEN, DemoAccountGuard::REFUSED]), $answered);
 
-        $this->client->request('GET', \sprintf('/api/companies/%s/exports/ledgers.csv', $companyId));
+        $this->exportFile(\sprintf('/api/companies/%s/exports/ledgers.csv', $companyId));
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'nothing by that name is the export\'s own 404');
 
-        $this->client->request('GET', \sprintf('/api/companies/%s/exports/customers.csv', $companyId));
+        $this->exportFile(\sprintf('/api/companies/%s/exports/customers.csv', $companyId));
         self::assertResponseIsSuccessful('a list is not the guard\'s to refuse');
         self::assertStringStartsWith('text/csv', (string) $this->client->getResponse()->headers->get('Content-Type'));
     }

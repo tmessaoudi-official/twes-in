@@ -307,6 +307,21 @@ final class SubscriptionsTest extends ApiTestCase
         self::assertSame('unpaid', $this->section($me, 'subscription')['stage']);
     }
 
+    public function testAnUnpaidReadOnlyCompanyStillTakesItsListsOutAsFiles(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->createUser('owner@twes.local', 'password-1234', $company);
+        $this->subscribe($company, ['paidThrough' => $this->daysFromToday(-30), 'graceDays' => 7, 'unpaidMode' => 'read_only']);
+        $this->login('owner@twes.local', 'password-1234');
+        $this->stepUp('password-1234');
+
+        // Asked for by a POST and made by the worker, a list's file is still a read: the request, the job and the fetch let it through.
+        $this->exportFile('/api/companies/'.$company->getId()->toRfc4122().'/exports/customers.csv');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(1, $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM audit_log WHERE action = 'export.downloaded'"));
+    }
+
     public function testAnUnpaidLockedCompanyAnswersItsMembersWhyAndStrangersNothing(): void
     {
         $company = $this->createCompany('Acme');

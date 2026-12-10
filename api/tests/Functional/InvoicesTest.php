@@ -164,7 +164,7 @@ final class InvoicesTest extends ApiTestCase
         [$total, $due, $number] = [$this->stringAt($this->json(), 'total'), $this->stringAt($this->json(), 'amountDue'), $this->stringAt($this->json(), 'number')];
         $this->postJson($this->path(), $this->invoice(['lines' => [['productId' => $this->productId, 'quantity' => '2']]]));
 
-        $this->client->request('GET', $this->companyPath().'/exports/invoices.csv');
+        $this->exportFile($this->companyPath().'/exports/invoices.csv');
 
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('invoices.csv', (string) $this->client->getResponse()->headers->get('Content-Disposition'));
@@ -186,7 +186,7 @@ final class InvoicesTest extends ApiTestCase
         // The combined filters of the list narrow the file the same way, and a filter it has not is refused.
         self::assertCount(3, $this->exportedFrom('?status[]=draft&status[]=issued'), 'both, OR\'d');
         self::assertCount(2, $this->exportedFrom('?status[]=draft&status[]=issued&documentType[]=invoice&customerId[]='.$this->customerId.'&totalGross[min]=0&issueDate[from]=2001-01-01'), 'the issued one alone: a draft has no day or total to be inside an interval');
-        $this->client->request('GET', $this->companyPath().'/exports/invoices.csv?status[]=paid-ish');
+        $this->exportFile($this->companyPath().'/exports/invoices.csv?status[]=paid-ish');
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertCount(2, $this->exportedFrom('?status=issued'));
         self::assertCount(1, $this->exportedFrom('?documentType=credit_note'), 'no credit note: the header alone');
@@ -198,7 +198,7 @@ final class InvoicesTest extends ApiTestCase
     {
         $this->signedIn(['customer.read']);
 
-        $this->client->request('GET', $this->companyPath().'/exports/invoices.csv');
+        $this->exportFile($this->companyPath().'/exports/invoices.csv');
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
@@ -1877,7 +1877,7 @@ final class InvoicesTest extends ApiTestCase
         self::assertCount(2, $this->exportedFrom('?id[]='.$issued), 'the header and the one chosen');
         self::assertCount(3, $this->exportedFrom('?id[]='.$issued.'&id[]='.$draft));
         self::assertCount(4, $this->exportedFrom(''), 'chosen nothing, the whole list');
-        $this->client->request('GET', $this->companyPath().'/exports/invoices.csv?id[]=not-an-id');
+        $this->exportFile($this->companyPath().'/exports/invoices.csv?id[]=not-an-id');
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 
@@ -1983,7 +1983,7 @@ final class InvoicesTest extends ApiTestCase
         $this->postJson($this->path(), $this->invoice(['lines' => [['productId' => $this->productId, 'quantity' => '2']]]));
         $draft = $this->stringAt($this->json(), 'id');
 
-        $this->client->request('GET', $this->companyPath().'/exports/invoices.zip?id[]='.$second.'&id[]='.$first.'&id[]='.$draft.'&drafts=1');
+        $this->exportFile($this->companyPath().'/exports/invoices.zip?id[]='.$second.'&id[]='.$first.'&id[]='.$draft.'&drafts=1');
 
         self::assertResponseIsSuccessful();
         self::assertResponseHeaderSame('content-type', 'application/zip');
@@ -2028,7 +2028,7 @@ final class InvoicesTest extends ApiTestCase
         try {
             foreach (['pdf', 'zip'] as $format) {
                 set_time_limit(30);
-                $this->client->request('GET', $this->companyPath().'/exports/invoices.'.$format.'?id[]='.$draft.'&drafts=1');
+                $this->exportFile($this->companyPath().'/exports/invoices.'.$format.'?id[]='.$draft.'&drafts=1');
                 self::assertResponseIsSuccessful();
                 $given[] = \ini_get('max_execution_time');
             }
@@ -2716,7 +2716,7 @@ final class InvoicesTest extends ApiTestCase
     /** @return list<string> */
     private function exportedFrom(string $query): array
     {
-        $this->client->request('GET', $this->companyPath().'/exports/invoices.csv'.$query);
+        $this->exportFile($this->companyPath().'/exports/invoices.csv'.$query);
 
         return $this->exported();
     }

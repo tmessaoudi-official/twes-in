@@ -21,7 +21,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class ScratchFiles
 {
-    private const string UNPREPARED = 'The file could not be prepared; try again shortly.';
+    public const string UNPREPARED = 'The file could not be prepared; try again shortly.';
 
     /** @param int $roomMinimum the bytes under which a disk a write failed on is read as out of room */
     public function __construct(

@@ -91,7 +91,7 @@ final class ExpenseExportTest extends ApiTestCase
 
     public function testAnXlsxIsOfferedToo(): void
     {
-        $this->client->request('GET', $this->path().'/exports/expenses.xlsx');
+        $this->exportFile($this->path().'/exports/expenses.xlsx');
 
         self::assertResponseIsSuccessful();
         self::assertStringStartsWith('PK', $this->content(), 'a zip archive');
@@ -102,7 +102,7 @@ final class ExpenseExportTest extends ApiTestCase
         $this->createUser('sales@twes.local', 'password-1234', $this->em()->find(Company::class, $this->company->getId()), ['customer.read'], 'sales');
         $this->login('sales@twes.local', 'password-1234');
 
-        $this->client->request('GET', $this->path().'/exports/expenses.csv');
+        $this->exportFile($this->path().'/exports/expenses.csv');
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
@@ -128,7 +128,7 @@ final class ExpenseExportTest extends ApiTestCase
     /** @return list<string> */
     private function csv(string $suffix): array
     {
-        $this->client->request('GET', $this->path().$suffix);
+        $this->exportFile($this->path().$suffix);
 
         return array_values(array_filter(explode("\n", $this->content()), static fn (string $line): bool => '' !== trim($line)));
     }

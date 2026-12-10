@@ -112,13 +112,13 @@ final readonly class DoctrineImportJobRepository implements ImportJobRepository
         return Rows::text($bytes);
     }
 
-    public function end(Uuid $id, ImportJobStatus $status, ?string $reason, ?array $report, ?array $effects, \DateTimeImmutable $at): void
+    public function end(Uuid $id, ImportJobStatus $status, ?string $reason, ?array $report, ?array $effects, \DateTimeImmutable $at, ?string $made = null): void
     {
         if (!$status->ended()) {
             throw new \LogicException('A job ends as done, refused, waiting for a proof or failed.');
         }
         $connection = $this->entityManager->getConnection();
-        $connection->executeStatement(
+        $ended = $connection->executeStatement(
             'UPDATE import_job SET status = :status, reason = :reason, report = :report, effects = :effects, ended_at = :at WHERE id = :id AND status IN (:queued, :running)',
             [
                 'status' => $status->value,
@@ -133,6 +133,14 @@ final readonly class DoctrineImportJobRepository implements ImportJobRepository
             ['at' => 'datetime_immutable'],
         );
         $connection->executeStatement('DELETE FROM import_job_file WHERE job_id = :id', ['id' => $id->toRfc4122()]);
+        // A list's file is kept where a file sent was, for its person to fetch: only by the end that ended the job.
+        if (null !== $made && 1 === (int) $ended) {
+            $connection->executeStatement(
+                'INSERT INTO import_job_file (job_id, company_id, bytes) SELECT id, company_id, :bytes FROM import_job WHERE id = :id',
+                ['id' => $id->toRfc4122(), 'bytes' => $made],
+                ['id' => ParameterType::STRING, 'bytes' => ParameterType::LARGE_OBJECT],
+            );
+        }
     }
 
     public function forgetSentBefore(\DateTimeImmutable $before): int

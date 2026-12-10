@@ -194,7 +194,11 @@ final class SupportAccessTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertSame('support_read_only', $this->json()['error']);
 
-        $this->getJson($this->path('/exports/customers.csv'));
+        $this->postJson($this->path('/exports/customers.csv'), null);
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        self::assertSame('support_read_only', $this->json()['error']);
+        // A list's file made earlier by a member is no more the operator's to fetch than one asked for now.
+        $this->getJson($this->path('/export-jobs/'.Uuid::v7()->toRfc4122().'/file'));
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertSame('support_read_only', $this->json()['error']);
         $this->getJson($this->path('/exports/invoices.pdf'));
@@ -229,10 +233,10 @@ final class SupportAccessTest extends ApiTestCase
         $id = $this->companyId();
         $escapedId = '%'.bin2hex($id[0]).substr($id, 1);
 
-        $this->getJson($this->path('/%65xports/customers.csv'));
+        $this->postJson($this->path('/%65xports/customers.csv'), null);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertSame('support_read_only', $this->json()['error']);
-        $this->getJson('/api/companies/'.$escapedId.'/exports/customers.csv');
+        $this->postJson('/api/companies/'.$escapedId.'/exports/customers.csv', null);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         $this->postJson('/api/companies/'.$escapedId.'/customers', []);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);

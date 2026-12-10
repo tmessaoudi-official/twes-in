@@ -104,7 +104,7 @@ final class CustomerExportTest extends ApiTestCase
     {
         $this->importFile($this->path().'/import-jobs/customers', 'settings.csv', "number,name,payment_terms_days,credit_limit,document_language,exemption_reference\nCLI-0001,Carthage Conseil,45,\"12 500,5\",anglais,Article 13\n", ['mode' => 'upsert', 'dryRun' => '0']);
         $this->assertImportStands();
-        $this->client->request('GET', $this->path().'/exports/customers.csv');
+        $this->exportFile($this->path().'/exports/customers.csv');
         $exported = $this->content();
 
         $this->importFile($this->path().'/import-jobs/customers', 'customers.csv', $exported, ['mode' => 'upsert', 'dryRun' => '1']);
@@ -140,7 +140,7 @@ final class CustomerExportTest extends ApiTestCase
             }
         });
 
-        $this->client->request('GET', $this->path().'/exports/customers.csv');
+        $this->exportFile($this->path().'/exports/customers.csv');
 
         self::assertResponseStatusCodeSame($status);
         self::assertSame(507 === $status ? '/problems/storage-full' : null, 507 === $status ? ($this->json()['type'] ?? null) : null);
@@ -177,7 +177,7 @@ final class CustomerExportTest extends ApiTestCase
 
     public function testAnXlsxIsOfferedToo(): void
     {
-        $this->client->request('GET', $this->path().'/exports/customers.xlsx');
+        $this->exportFile($this->path().'/exports/customers.xlsx');
 
         self::assertResponseIsSuccessful();
         self::assertSame('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', $this->client->getResponse()->headers->get('Content-Type'));
@@ -189,14 +189,14 @@ final class CustomerExportTest extends ApiTestCase
         $this->createUser('stock@twes.local', 'password-1234', $this->em()->find(Company::class, $this->company->getId()), ['product.read'], 'stock');
         $this->login('stock@twes.local', 'password-1234');
 
-        $this->client->request('GET', $this->path().'/exports/customers.csv');
+        $this->exportFile($this->path().'/exports/customers.csv');
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
     public function testNothingElseIsExportable(): void
     {
-        $this->client->request('GET', $this->path().'/exports/secrets.csv');
+        $this->exportFile($this->path().'/exports/secrets.csv');
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
@@ -204,7 +204,7 @@ final class CustomerExportTest extends ApiTestCase
     /** @return list<string> */
     private function csv(string $suffix): array
     {
-        $this->client->request('GET', $this->path().$suffix);
+        $this->exportFile($this->path().$suffix);
 
         return array_values(array_filter(explode("\n", $this->content()), static fn (string $line): bool => '' !== trim($line)));
     }

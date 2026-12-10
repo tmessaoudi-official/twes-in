@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { inACompany, OPERATOR_PASSWORD, signIn } from './session';
 import { proveByApi } from './step-up';
 
 // Through the real stack: every list that offers its rows as a file does so from the screen, and what its « Exporter ▾ »
 // menu's two entries fetch is a real file, read with the session the browser holds (the API sets the cookie
-// SameSite=Strict, so the file is fetched from inside the page, as a click on the link would). The first column of each
+// SameSite=Strict, so the file is asked for and fetched from inside the page, as the menu does). The first column of each
 // file is the one its list names first, so a list that exports another list's rows reads as a failure. A file waits
 // for the password given again: the read gives it only when the API asks, since the operator's session is every
 // spec's and each proof spends one of the account's five attempts in five minutes.
@@ -44,27 +44,12 @@ test.describe('lists as files', () => {
       const csvAddress = (await csv.getAttribute('data-address')) ?? '';
       const xlsxAddress = (await xlsx.getAttribute('data-address')) ?? '';
       // An export waits for a proof of who is at the screen, which holds a few minutes once given.
-      const heldBack = await page.evaluate(
-        async (address) => (await fetch(address)).status === 403,
-        csvAddress,
-      );
-      if (heldBack) await proveByApi(page, OPERATOR_PASSWORD);
-      const files = await page.evaluate(
-        async ([csvFile, xlsxFile]) => {
-          const read = async (address: string) => {
-            const response = await fetch(address);
-            const bytes = new Uint8Array(await response.arrayBuffer());
-            return {
-              status: response.status,
-              type: response.headers.get('content-type') ?? '',
-              start: new TextDecoder().decode(bytes.slice(0, 120)),
-              zipped: bytes[0] === 0x50 && bytes[1] === 0x4b,
-            };
-          };
-          return { csv: await read(csvFile), xlsx: await read(xlsxFile) };
-        },
-        [csvAddress, xlsxAddress] as const,
-      );
+      let files = await madeFiles(page, csvAddress, xlsxAddress);
+      if (files === null) {
+        await proveByApi(page, OPERATOR_PASSWORD);
+        files = await madeFiles(page, csvAddress, xlsxAddress);
+      }
+      if (files === null) throw new Error('the export was held back again after a proof');
 
       expect(files.csv.status).toBe(200);
       expect(files.csv.type).toContain('text/csv');
@@ -75,3 +60,60 @@ test.describe('lists as files', () => {
     });
   }
 });
+
+/** What a file the worker made reads as, fetched with the session the page holds. */
+interface MadeFile {
+  readonly status: number;
+  readonly type: string;
+  readonly start: string;
+  readonly zipped: boolean;
+}
+
+/**
+ * Asks for both files as the page does: each address is sent, the worker's job is waited on, then the file it made is
+ * fetched from where the answer said. Null when the API holds the request back for a proof of who is at the screen.
+ */
+async function madeFiles(
+  page: Page,
+  csvAddress: string,
+  xlsxAddress: string,
+): Promise<{ csv: MadeFile; xlsx: MadeFile } | null> {
+  return page.evaluate(
+    async ([csrf, csvFile, xlsxFile]) => {
+      const made = async (address: string) => {
+        const asked = await fetch(address, {
+          method: 'POST',
+          headers: { 'csrf-token': csrf, 'idempotency-key': crypto.randomUUID() },
+        });
+        if (asked.status === 403) return null;
+        if (asked.status !== 202) throw new Error(`asking ${address} answered ${asked.status}`);
+        const { id, file } = (await asked.json()) as { id: string; file: string };
+        const company = /^\/api\/companies\/([^/]+)\//.exec(address)?.[1] ?? '';
+        for (let read = 0; ; read++) {
+          const job = (await (
+            await fetch(`/api/companies/${company}/import-jobs/${id}`)
+          ).json()) as {
+            status: string;
+          };
+          if (job.status !== 'queued' && job.status !== 'running') break;
+          if (read === 120)
+            throw new Error(`the file of ${address} was still being made after a minute`);
+          await new Promise((settle) => setTimeout(settle, 500));
+        }
+        const response = await fetch(file);
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        return {
+          status: response.status,
+          type: response.headers.get('content-type') ?? '',
+          start: new TextDecoder().decode(bytes.slice(0, 120)),
+          zipped: bytes[0] === 0x50 && bytes[1] === 0x4b,
+        };
+      };
+      const csv = await made(csvFile);
+      if (csv === null) return null;
+      const xlsx = await made(xlsxFile);
+      return xlsx === null ? null : { csv, xlsx };
+    },
+    [CSRF, csvAddress, xlsxAddress] as const,
+  );
+}

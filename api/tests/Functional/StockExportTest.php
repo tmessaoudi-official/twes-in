@@ -17,6 +17,7 @@ use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Model\Role;
 use Symfony\Component\HttpFoundation\Response;
 
 /** The stock levels and the stock movements lists exported as files, without any cost (docs/SPEC.md § 7, row 60). */
@@ -110,7 +111,7 @@ final class StockExportTest extends ApiTestCase
         self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} CET$/', (string) $rows['ART-001']['date']);
         // The list on screen never shows what a receipt cost, so neither does its file, whoever asks.
         self::assertStringNotContainsString(self::COST, implode("\n", $lines));
-        $this->client->request('GET', $this->path('/exports/stock-movements.xlsx'));
+        $this->exportFile($this->path('/exports/stock-movements.xlsx'));
         self::assertResponseIsSuccessful();
         self::assertStringNotContainsString(self::COST, $this->unzipped($this->content()));
     }
@@ -144,7 +145,7 @@ final class StockExportTest extends ApiTestCase
 
     public function testAnXlsxIsOfferedForTheLevelsToo(): void
     {
-        $this->client->request('GET', $this->path('/exports/stock-levels.xlsx'));
+        $this->exportFile($this->path('/exports/stock-levels.xlsx'));
 
         self::assertResponseIsSuccessful();
         self::assertStringStartsWith('PK', $this->content(), 'a zip archive');
@@ -155,7 +156,7 @@ final class StockExportTest extends ApiTestCase
         $this->login('sales@twes.local', 'password-1234');
 
         foreach (['stock-levels', 'stock-movements', 'stock-valuation'] as $subject) {
-            $this->client->request('GET', $this->path('/exports/'.$subject.'.csv'));
+            $this->exportFile($this->path('/exports/'.$subject.'.csv'));
             self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, $subject);
         }
     }
@@ -187,11 +188,50 @@ final class StockExportTest extends ApiTestCase
 
         $this->getJson($this->path('/stock-valuation'));
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'the screen');
-        $this->client->request('GET', $this->path('/exports/stock-valuation.csv'));
+        $this->exportFile($this->path('/exports/stock-valuation.csv'));
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'its file');
         // The levels, which carry no cost, are theirs to take out.
-        $this->client->request('GET', $this->path('/exports/stock-levels.csv'));
+        $this->exportFile($this->path('/exports/stock-levels.csv'));
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN, 'asked to prove who they are, not refused');
+    }
+
+    public function testTheWorkerAsksForTheCostAgainBeforeItWritesTheValuation(): void
+    {
+        $this->stepUp('password-1234');
+        $this->postJson($this->path('/exports/stock-valuation.csv'), null);
+        self::assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+        $job = $this->stringAt($this->json(), 'id');
+
+        $this->keeperMay(['stock.read', 'stock.write']);
+        $this->deliverQueued();
+
+        // Refused by the worker itself, the file never made: the fetch's own check is not what keeps it back here.
+        $connection = $this->em()->getConnection();
+        self::assertSame('refused', $connection->fetchOne('SELECT status FROM import_job WHERE id = ?', [$job]));
+        self::assertSame(0, $connection->fetchOne('SELECT COUNT(*) FROM import_job_file WHERE job_id = ?', [$job]));
+    }
+
+    public function testAValuationMadeIsKeptFromWhoNoLongerReadsCosts(): void
+    {
+        $this->stepUp('password-1234');
+        $this->postJson($this->path('/exports/stock-valuation.csv'), null);
+        $file = $this->stringAt($this->json(), 'file');
+        $this->deliverQueued();
+
+        $this->keeperMay(['stock.read', 'stock.write']);
+        $this->client->request('GET', $file);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        self::assertSame(0, $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM audit_log WHERE action = 'export.downloaded'"));
+    }
+
+    /** @param list<string> $permissions */
+    private function keeperMay(array $permissions): void
+    {
+        $role = $this->em()->getRepository(Role::class)->findOneBy(['company' => $this->company->getId(), 'name' => 'keeper']);
+        self::assertInstanceOf(Role::class, $role);
+        $role->redefinePermissions($permissions);
+        $this->em()->flush();
     }
 
     private function receive(string $productId, string $quantity, ?string $unitCost): void
@@ -231,7 +271,7 @@ final class StockExportTest extends ApiTestCase
     /** @return list<string> */
     private function csv(string $suffix): array
     {
-        $this->client->request('GET', $this->path($suffix));
+        $this->exportFile($this->path($suffix));
 
         return array_values(array_filter(explode("\n", $this->content()), static fn (string $line): bool => '' !== trim($line)));
     }

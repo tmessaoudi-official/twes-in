@@ -55,7 +55,15 @@ describe('AccountingExportPage', () => {
           loader: provideTranslateLoader(() => new StaticLoader()),
         }),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
-        { provide: ExportApi, useValue: { file: vi.fn() } },
+        // An accounting file is a list's file: the worker makes it, then it is fetched from the address the request named.
+        {
+          provide: ExportApi,
+          useValue: {
+            listFile: () => true,
+            made: vi.fn(async () => ({ made: '/api/companies/c1/export-jobs/j1/file' })),
+            file: vi.fn(),
+          },
+        },
         { provide: StepUp, useValue: { request: vi.fn() } },
         { provide: FileSaver, useValue: { save: vi.fn() } },
         {
@@ -113,6 +121,12 @@ describe('AccountingExportPage', () => {
     exportEntry(fixture, 'accounting-export-vat-summary', format)!.click();
 
     await vi.waitFor(() => expect(TestBed.inject(FileSaver).save).toHaveBeenCalledWith(file, name));
+    expect(TestBed.inject(ExportApi).made).toHaveBeenCalledWith(
+      `/api/companies/c1/exports/vat-summary.${format}?from=${from}&to=${to}`,
+    );
+    expect(TestBed.inject(ExportApi).file).toHaveBeenCalledWith(
+      '/api/companies/c1/export-jobs/j1/file',
+    );
   });
 
   it('offers no file for days out of order or more than a year apart, and says why', () => {

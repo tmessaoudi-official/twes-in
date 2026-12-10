@@ -11,6 +11,7 @@ import { FORM_REFUSAL_TEXTS } from '../form/form-refusal-texts';
 import { TextsParts } from '../i18n/texts-part';
 import { StepUp } from '../step-up/step-up';
 import { provideQuietFeedback, type RecordedFeedback } from '../testing/feedback';
+import { answerListFile } from '../testing/list-export';
 import { ListExport } from './list-export';
 
 describe('ListExport', () => {
@@ -105,13 +106,62 @@ describe('ListExport', () => {
     const fixture = create((format) => `/api/companies/c/exports/things.${format}?q=sonia`);
 
     button(fixture, 'xlsx').click();
-    TestBed.inject(HttpTestingController)
-      .expectOne('/api/companies/c/exports/things.xlsx?q=sonia')
-      .flush(new Blob(['the file']));
-    await settle();
+    await answerListFile(
+      TestBed.inject(HttpTestingController),
+      '/api/companies/c/exports/things.xlsx?q=sonia',
+      new Blob(['the file']),
+      settle,
+    );
 
     expect(request).not.toHaveBeenCalled();
     expect(saved).toEqual(['things.xlsx']);
+  });
+
+  it("asks the worker for a list's file and fetches it once the job ends, the proof asked at the fetch when it lapsed meanwhile", async () => {
+    request.mockResolvedValue(true);
+    const fixture = create((format) => `/api/companies/c/exports/things.${format}`);
+    const http = TestBed.inject(HttpTestingController);
+
+    button(fixture, 'csv').click();
+    http.expectOne({ method: 'POST', url: '/api/companies/c/exports/things.csv' }).flush(
+      {
+        id: 'j',
+        job: '/api/companies/c/import-jobs/j',
+        file: '/api/companies/c/export-jobs/j/file',
+      },
+      { status: 202, statusText: 'Accepted' },
+    );
+    await settle();
+    http.expectNone('/api/companies/c/export-jobs/j/file');
+    http
+      .expectOne('/api/companies/c/import-jobs/j')
+      .flush({ id: 'j', kind: 'export', subject: 'things', status: 'done' });
+    await settle();
+    http
+      .expectOne('/api/companies/c/export-jobs/j/file')
+      .flush(refused(), { status: 403, statusText: 'Forbidden' });
+    await settle();
+    expect(request).toHaveBeenCalledExactlyOnceWith('step_up.intro_export');
+    http.expectOne('/api/companies/c/export-jobs/j/file').flush(new Blob(['a,b']));
+    await settle();
+
+    expect(saved).toEqual(['things.csv']);
+  });
+
+  it("asks who is at the screen when the request for a list's file waits for it, then asks again", async () => {
+    request.mockResolvedValue(true);
+    const fixture = create((format) => `/api/companies/c/exports/things.${format}`);
+    const http = TestBed.inject(HttpTestingController);
+
+    button(fixture, 'csv').click();
+    http
+      .expectOne({ method: 'POST', url: '/api/companies/c/exports/things.csv' })
+      .flush({ error: 'step_up_required' }, { status: 403, statusText: 'Forbidden' });
+    await settle();
+
+    expect(request).toHaveBeenCalledExactlyOnceWith('step_up.intro_export');
+    await answerListFile(http, '/api/companies/c/exports/things.csv', new Blob(['a,b']), settle);
+    expect(saved).toEqual(['things.csv']);
   });
 
   it('saves the file under the name a screen gives when its address ends with no name of its own', async () => {

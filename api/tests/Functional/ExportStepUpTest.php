@@ -35,7 +35,7 @@ final class ExportStepUpTest extends ApiTestCase
 
     public function testAFileIsRefusedUntilThePersonProvesWhoTheyAreAgain(): void
     {
-        $this->client->request('GET', $this->path('customers.csv'));
+        $this->exportFile($this->path('customers.csv'));
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertSame('step_up_required', $this->stringAt($this->json(), 'error'));
@@ -45,7 +45,7 @@ final class ExportStepUpTest extends ApiTestCase
     public function testAWrongPasswordOpensNothing(): void
     {
         $this->postJson('/api/auth/step-up', ['password' => 'not-the-password']);
-        $this->client->request('GET', $this->path('customers.csv'));
+        $this->exportFile($this->path('customers.csv'));
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
     }
@@ -54,9 +54,9 @@ final class ExportStepUpTest extends ApiTestCase
     {
         $this->stepUp(self::PASSWORD);
 
-        $this->client->request('GET', $this->path('customers.csv'));
+        $this->exportFile($this->path('customers.csv'));
         self::assertResponseIsSuccessful();
-        $this->client->request('GET', $this->path('customers.xlsx'));
+        $this->exportFile($this->path('customers.xlsx'));
         self::assertResponseIsSuccessful();
 
         self::assertSame(2, $this->exports());

@@ -18,9 +18,10 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * What a person asked of the import worker, which runs it for the company and that person: a file sent to be imported
- * or previewed, an import taken back, or what that undo took put back (`ImportJobKind`). The request checked what it
- * could and kept the rest here; a file's bytes are kept beside it (`import_job_file`), read only by the worker and
- * dropped once the job ends, so reading where a job stands never reads them. The worker writes its status, reason,
+ * or previewed, an import taken back, what that undo took put back, or a list written as a file (`ImportJobKind`). The
+ * request checked what it could and kept the rest here; a file's bytes are kept beside it (`import_job_file`), so
+ * reading where a job stands never reads them: a file sent, read only by the worker and dropped once the job ends, or
+ * the file a list was written as, kept for its person to fetch until the job is forgotten. The worker writes its status, reason,
  * report and what the work said beyond its subject as it ends; the person reads them until the job is forgotten.
  */
 #[ORM\Entity]
@@ -62,7 +63,7 @@ class ImportJob implements CompanyOwned
     #[ORM\Column(type: 'json')]
     private array $options;
 
-    /** The name the file came with, for the screen to say which file a job is; none but for a file. */
+    /** The name the file came with, or the one a list's file goes out with; none for an undo or a restore. */
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $fileName;
 
@@ -137,6 +138,20 @@ class ImportJob implements CompanyOwned
     public static function restore(Uuid $id, Company $company, string $subject, Uuid $accountId, Uuid $removalId, bool $stepUpProved, \DateTimeImmutable $createdAt): self
     {
         return self::for(ImportJobKind::Restore, $id, $company, $subject, $accountId, $removalId, $stepUpProved, $createdAt);
+    }
+
+    /**
+     * A list written as a file for whoever asked: its subject's search, filters and order and the format, named when
+     * asked, on the proof judged then.
+     *
+     * @param array<string, mixed> $query
+     */
+    public static function export(Uuid $id, Company $company, string $subject, Uuid $accountId, string $format, array $query, string $fileName, bool $stepUpProved, \DateTimeImmutable $createdAt): self
+    {
+        $job = new self($id, $company, $subject, $accountId, ['format' => $format, 'query' => $query], $fileName, null, $stepUpProved, $createdAt);
+        $job->kind = ImportJobKind::Export->value;
+
+        return $job;
     }
 
     private static function for(ImportJobKind $kind, Uuid $id, Company $company, string $subject, Uuid $accountId, Uuid $targetId, bool $stepUpProved, \DateTimeImmutable $createdAt): self

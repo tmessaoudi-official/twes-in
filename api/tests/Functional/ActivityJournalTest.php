@@ -161,7 +161,7 @@ final class ActivityJournalTest extends ApiTestCase
         $this->login('owner@twes.local', 'password-1234');
         $this->stepUp('password-1234');
 
-        $this->client->request('GET', '/api/companies/'.$this->company->getId()->toRfc4122().'/exports/activity.csv?entityType[]=customer');
+        $this->exportFile('/api/companies/'.$this->company->getId()->toRfc4122().'/exports/activity.csv?entityType[]=customer');
 
         self::assertResponseIsSuccessful();
         $lines = array_values(array_filter(explode("\n", (string) $this->client->getInternalResponse()->getContent()), static fn (string $line): bool => '' !== trim($line)));
@@ -181,7 +181,7 @@ final class ActivityJournalTest extends ApiTestCase
         $this->login('owner@twes.local', 'password-1234');
         $this->stepUp('password-1234');
 
-        $this->client->request('GET', '/api/companies/'.$this->company->getId()->toRfc4122().'/exports/activity.csv?entityType[]=vendor');
+        $this->exportFile('/api/companies/'.$this->company->getId()->toRfc4122().'/exports/activity.csv?entityType[]=vendor');
 
         self::assertResponseIsSuccessful();
         $lines = array_values(array_filter(explode("\n", (string) $this->client->getInternalResponse()->getContent()), static fn (string $line): bool => '' !== trim($line)));

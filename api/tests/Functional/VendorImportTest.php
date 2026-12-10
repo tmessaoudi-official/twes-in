@@ -316,7 +316,7 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
         $category->revise('Fournitures', null, false, self::heldNow());
         $this->em()->flush();
 
-        $this->client->request('GET', $this->companyPath().'/exports/vendors.csv');
+        $this->exportFile($this->companyPath().'/exports/vendors.csv');
         self::assertResponseIsSuccessful();
         $exported = $this->client->getInternalResponse()->getContent();
         $lines = array_values(array_filter(explode("\n", $exported), static fn (string $line): bool => '' !== trim($line)));
@@ -344,7 +344,7 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
         $this->import($this->twoVendors());
         $this->assertImportStands();
 
-        $this->client->request('GET', $this->companyPath().'/exports/vendors.csv');
+        $this->exportFile($this->companyPath().'/exports/vendors.csv');
         self::assertResponseIsSuccessful();
         $exported = $this->client->getInternalResponse()->getContent();
         self::assertStringNotContainsString('Fournitures', $exported);

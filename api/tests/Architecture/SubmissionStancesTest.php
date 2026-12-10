@@ -50,6 +50,7 @@ final class SubmissionStancesTest extends KernelTestCase
     /** Each POST by its path under /api, with what a second sending of it does. */
     private const array STANCES = [
         '/companies/{companyId}/import-jobs/{subject}' => self::ADDITIVE,
+        '/companies/{companyId}/exports/{subject}.{format}' => self::ADDITIVE,
         '/companies/{companyId}/invoices/from-delivery-notes' => self::ADDITIVE,
         '/companies/{companyId}/invoices/from-delivery-notes/each' => self::ADDITIVE,
         '/companies/{companyId}/invoices/{invoiceId}/apply-credit' => self::ADDITIVE,

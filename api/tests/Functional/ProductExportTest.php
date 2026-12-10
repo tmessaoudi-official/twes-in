@@ -121,7 +121,7 @@ final class ProductExportTest extends ApiTestCase
         self::assertNotContains('cost_price', $this->header(explode("\n", $csv)));
         self::assertStringNotContainsString(self::COST, $csv);
 
-        $this->client->request('GET', $this->path().'/exports/products.xlsx');
+        $this->exportFile($this->path().'/exports/products.xlsx');
         self::assertResponseIsSuccessful();
         $archive = $this->unzipped($this->content());
         self::assertStringContainsString('ART-001', $archive, 'the product is in the file');
@@ -133,7 +133,7 @@ final class ProductExportTest extends ApiTestCase
     {
         $this->signIn(['product.read', 'product.cost.read']);
 
-        $this->client->request('GET', $this->path().'/exports/products.xlsx');
+        $this->exportFile($this->path().'/exports/products.xlsx');
 
         self::assertResponseIsSuccessful();
         self::assertStringContainsString(self::COST, $this->unzipped($this->content()));
@@ -143,7 +143,7 @@ final class ProductExportTest extends ApiTestCase
     {
         $this->signIn(['customer.read']);
 
-        $this->client->request('GET', $this->path().'/exports/products.csv');
+        $this->exportFile($this->path().'/exports/products.csv');
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
@@ -185,7 +185,7 @@ final class ProductExportTest extends ApiTestCase
     public function testAnExportBroughtBackChangesNothing(array $permissions): void
     {
         $this->signIn($permissions);
-        $this->client->request('GET', $this->path().'/exports/products.csv');
+        $this->exportFile($this->path().'/exports/products.csv');
         $exported = $this->content();
 
         $this->importFile($this->path().'/import-jobs/products', 'products.csv', $exported, ['mode' => 'upsert', 'dryRun' => '1']);
@@ -237,7 +237,7 @@ final class ProductExportTest extends ApiTestCase
     /** @return list<string> */
     private function csv(string $suffix): array
     {
-        $this->client->request('GET', $this->path().$suffix);
+        $this->exportFile($this->path().$suffix);
 
         return array_values(array_filter(explode("\n", $this->content()), static fn (string $line): bool => '' !== trim($line)));
     }

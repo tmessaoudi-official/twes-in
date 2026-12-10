@@ -444,7 +444,7 @@ final class DepositInvoicesTest extends ApiTestCase
         }
 
         $this->stepUp('password-1234');
-        $this->client->request('GET', $this->companyPath().'/exports/invoices.csv');
+        $this->exportFile($this->companyPath().'/exports/invoices.csv');
         self::assertResponseIsSuccessful();
         $lines = array_values(array_filter(explode("\n", $this->client->getInternalResponse()->getContent()), static fn (string $line): bool => '' !== trim($line)));
         $header = array_map(strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));

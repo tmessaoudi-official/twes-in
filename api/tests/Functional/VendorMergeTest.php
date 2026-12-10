@@ -315,7 +315,7 @@ final class VendorMergeTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertSame([$recorded], array_column($this->arrayAt($this->json(), 'documents'), 'id'));
 
-        $this->client->request('GET', $this->path("exports/purchases-journal.csv?from=$today&to=$today"));
+        $this->exportFile($this->path("exports/purchases-journal.csv?from=$today&to=$today"));
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('Sotumag Sfax', (string) $this->client->getInternalResponse()->getContent());
     }
@@ -769,7 +769,7 @@ final class VendorMergeTest extends ApiTestCase
     /** @return list<string> the vendor column of the expenses file, sorted */
     private function expenseFileVendors(): array
     {
-        $this->client->request('GET', $this->path('exports/expenses.csv'));
+        $this->exportFile($this->path('exports/expenses.csv'));
         self::assertResponseIsSuccessful();
         $lines = array_values(array_filter(explode("\n", (string) $this->client->getInternalResponse()->getContent()), static fn (string $line): bool => '' !== trim($line)));
         $header = array_map(strval(...), str_getcsv(ltrim($lines[0] ?? '', "\xEF\xBB\xBF"), escape: ''));

@@ -200,7 +200,7 @@ final class ScreenProofTest extends ApiTestCase
 
     private function export(): int
     {
-        $this->client->request('GET', '/api/companies/'.$this->acme->getId()->toRfc4122().'/exports/customers.csv');
+        $this->exportFile('/api/companies/'.$this->acme->getId()->toRfc4122().'/exports/customers.csv');
 
         return $this->client->getResponse()->getStatusCode();
     }

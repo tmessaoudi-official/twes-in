@@ -51,7 +51,7 @@ final class ProductCategoryImportTest extends ApiTestCase
         $this->assertImportStands();
         $this->stepUp('password-1234');
 
-        $this->client->request('GET', $this->companyPath().'/exports/product-categories.csv');
+        $this->exportFile($this->companyPath().'/exports/product-categories.csv');
 
         self::assertResponseIsSuccessful();
         $file = $this->client->getInternalResponse()->getContent();

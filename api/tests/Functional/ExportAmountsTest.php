@@ -246,7 +246,7 @@ final class ExportAmountsTest extends ApiTestCase
     /** @return array{list<string>, list<array<string, string>>} the file's header, and its rows by it */
     private function file(string $address): array
     {
-        $this->client->request('GET', $this->path().$address);
+        $this->exportFile($this->path().$address);
         self::assertResponseIsSuccessful($address);
         $lines = array_values(array_filter(explode("\n", $this->client->getInternalResponse()->getContent()), static fn (string $line): bool => '' !== trim($line)));
         $header = array_map(strval(...), str_getcsv(ltrim($lines[0] ?? '', "\xEF\xBB\xBF"), escape: ''));

@@ -213,7 +213,7 @@ final class StockSoldWithoutStockTest extends ApiTestCase
         $short = $this->moved(StockMovement::delivery($this->product($this->visId), $this->place($this->siteId), '5', Uuid::v7(), $this->at(2)));
         $this->stepUp('password-1234');
 
-        $this->client->request('GET', $this->company().'/exports/stock-movements.csv');
+        $this->exportFile($this->company().'/exports/stock-movements.csv');
         self::assertResponseIsSuccessful();
         $lines = array_values(array_filter(explode("\n", $this->client->getInternalResponse()->getContent()), static fn (string $line): bool => '' !== trim($line)));
         $header = array_map(strval(...), str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: ''));

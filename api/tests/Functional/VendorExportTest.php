@@ -74,7 +74,7 @@ final class VendorExportTest extends ApiTestCase
         $this->createUser('writer@twes.local', 'password-1234', $this->em()->find(Company::class, $this->company->getId()), ['vendor.read', 'vendor.write'], 'writer');
         $this->login('writer@twes.local', 'password-1234');
         $this->stepUp('password-1234');
-        $this->client->request('GET', $this->path().'/exports/vendors.csv');
+        $this->exportFile($this->path().'/exports/vendors.csv');
         $exported = $this->content();
 
         $this->importFile($this->path().'/import-jobs/vendors', 'vendors.csv', $exported, ['mode' => 'upsert', 'dryRun' => '1']);
@@ -109,7 +109,7 @@ final class VendorExportTest extends ApiTestCase
 
     public function testAnXlsxIsOfferedToo(): void
     {
-        $this->client->request('GET', $this->path().'/exports/vendors.xlsx');
+        $this->exportFile($this->path().'/exports/vendors.xlsx');
 
         self::assertResponseIsSuccessful();
         self::assertStringStartsWith('PK', $this->content(), 'a zip archive');
@@ -120,7 +120,7 @@ final class VendorExportTest extends ApiTestCase
         $this->createUser('sales@twes.local', 'password-1234', $this->em()->find(Company::class, $this->company->getId()), ['customer.read'], 'sales');
         $this->login('sales@twes.local', 'password-1234');
 
-        $this->client->request('GET', $this->path().'/exports/vendors.csv');
+        $this->exportFile($this->path().'/exports/vendors.csv');
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
@@ -128,7 +128,7 @@ final class VendorExportTest extends ApiTestCase
     /** @return list<string> */
     private function csv(string $suffix): array
     {
-        $this->client->request('GET', $this->path().$suffix);
+        $this->exportFile($this->path().$suffix);
 
         return array_values(array_filter(explode("\n", $this->content()), static fn (string $line): bool => '' !== trim($line)));
     }

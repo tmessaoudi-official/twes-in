@@ -22,6 +22,7 @@ use App\Tenancy\Domain\Model\Invitation;
 use App\Tenancy\Domain\Model\Role;
 use App\Tenancy\Domain\Model\SupportGrant;
 use App\Tenancy\Domain\ValueObject\InvitationToken;
+use App\Tenancy\Infrastructure\Http\ClosedCompanyListener;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\RouterInterface;
@@ -268,7 +269,7 @@ final class CompanyClosingTest extends ApiTestCase
 
         $this->client->request('GET', $this->path().'/customers');
         self::assertResponseIsSuccessful('the list reads');
-        $this->client->request('GET', $this->path().'/exports/sales-journal.csv?from=2026-09-01&to=2026-09-30');
+        $this->exportFile($this->path().'/exports/sales-journal.csv?from=2026-09-01&to=2026-09-30');
         self::assertResponseIsSuccessful('the books are taken');
 
         $this->postJson($this->path().'/customers', ['number' => 'CLI-0002', 'kind' => 'individual', 'name' => 'Sonia Ben Ali', 'taxRegime' => 'standard', 'defaultTaxComponentIds' => [], 'isActive' => true]);
@@ -304,7 +305,7 @@ final class CompanyClosingTest extends ApiTestCase
         $answered = [];
         $swept = 0;
         foreach ($router->getRouteCollection()->all() as $name => $route) {
-            if (!str_starts_with($route->getPath(), '/api/companies/{companyId}') || 'api_company_reopen' === $name) {
+            if (!str_starts_with($route->getPath(), '/api/companies/{companyId}') || \in_array($name, ClosedCompanyListener::PASSING_ROUTES, true)) {
                 continue;
             }
             $path = self::pathOf($router, $name, $route, ['companyId' => $this->company->getId()->toRfc4122()]);

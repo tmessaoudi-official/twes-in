@@ -21,6 +21,7 @@ import { todayIn } from '../shared/i18n/format';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { StepUp } from '../shared/step-up/step-up';
 import { provideQuietFeedback, type RecordedFeedback } from '../shared/testing/feedback';
+import { answerListFile } from '../shared/testing/list-export';
 import { InvoiceBulk } from './invoice-bulk';
 import { InvoicesRefused } from './invoices-api';
 import { InvoicesFacade } from './invoices-facade';
@@ -130,10 +131,12 @@ describe('InvoiceBulk', () => {
     ready();
     await settle();
     expect(checked).toHaveBeenCalledExactlyOnceWith('c1', 'export', ['a']);
-    TestBed.inject(HttpTestingController)
-      .expectOne('/api/companies/c1/exports/invoices.csv?id[]=a')
-      .flush(new Blob(['file']));
-    await settle();
+    await answerListFile(
+      TestBed.inject(HttpTestingController),
+      '/api/companies/c1/exports/invoices.csv?id[]=a',
+      new Blob(['file']),
+      settle,
+    );
   });
 
   it('downloads the selected invoices straight away when the API finds every one of them', async () => {
@@ -141,10 +144,12 @@ describe('InvoiceBulk', () => {
     const fixture = create(['a', 'b']);
 
     await exportAs(fixture, 'xlsx');
-    TestBed.inject(HttpTestingController)
-      .expectOne('/api/companies/c1/exports/invoices.xlsx?id[]=a&id[]=b')
-      .flush(new Blob(['file']));
-    await settle();
+    await answerListFile(
+      TestBed.inject(HttpTestingController),
+      '/api/companies/c1/exports/invoices.xlsx?id[]=a&id[]=b',
+      new Blob(['file']),
+      settle,
+    );
 
     expect(checked).toHaveBeenCalledExactlyOnceWith('c1', 'export', ['a', 'b']);
     expect(body('invoice-bulk-skipped')).toBeNull();
@@ -168,10 +173,12 @@ describe('InvoiceBulk', () => {
 
     body('invoice-bulk-go')!.click();
     await settle();
-    http
-      .expectOne('/api/companies/c1/exports/invoices.csv?id[]=a&id[]=z')
-      .flush(new Blob(['file']));
-    await settle();
+    await answerListFile(
+      TestBed.inject(HttpTestingController),
+      '/api/companies/c1/exports/invoices.csv?id[]=a&id[]=z',
+      new Blob(['file']),
+      settle,
+    );
 
     expect(saved).toEqual(['invoices.csv']);
     expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([

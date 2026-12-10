@@ -54,7 +54,7 @@ final class AccountantRoleTest extends ApiTestCase
 
         $this->stepUp('password-1234');
         foreach (['sales-journal', 'purchases-journal', 'payments-journal', 'vat-summary'] as $file) {
-            $this->client->request('GET', $this->path().'/exports/'.$file.'.csv?from=2026-09-01&to=2026-09-30');
+            $this->exportFile($this->path().'/exports/'.$file.'.csv?from=2026-09-01&to=2026-09-30');
             self::assertResponseIsSuccessful($file);
         }
     }

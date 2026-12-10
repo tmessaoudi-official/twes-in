@@ -384,6 +384,32 @@ abstract class ApiTestCase extends WebTestCase
         $this->followJob();
     }
 
+    /**
+     * A list's file asked for as the screen asks, `POST …/exports/{subject}.{format}`, made at once as the import worker
+     * would make it, then fetched: the client's answer is the file, or what refused it, as one made inside the request
+     * answered; a request refused before anything was queued leaves its own answer. Any other file (a report's, a
+     * printed selection) is still made inside its request, and fetched as it is.
+     */
+    protected function exportFile(string $path): void
+    {
+        if (1 !== preg_match('#/api/companies/[^/]+/exports/[a-z-]+\.(csv|xlsx)(\?|$)#', $path)) {
+            $this->client->request('GET', $path);
+
+            return;
+        }
+        $this->postJson($path, null);
+        $answer = $this->client->getResponse();
+        if (Response::HTTP_ACCEPTED !== $answer->getStatusCode()) {
+            return;
+        }
+        $queued = json_decode((string) $answer->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($queued);
+        $file = $queued['file'] ?? null;
+        self::assertIsString($file);
+        $this->deliverQueued();
+        $this->client->request('GET', $file);
+    }
+
     /** The job's work stood: a file imported, or previewed, an undo or a restore made. */
     protected function assertImportStands(string $message = ''): void
     {

@@ -11,6 +11,11 @@ namespace App\ImportExport\Infrastructure\Messenger;
 
 use App\Identity\Application\StepUp\StepUpRequired;
 use App\Identity\Infrastructure\StepUp\ProofsCarried;
+use App\ImportExport\Application\Export\AlsoAsks;
+use App\ImportExport\Application\Export\ExportCatalogue;
+use App\ImportExport\Application\Export\ExportFiles;
+use App\ImportExport\Application\Export\ExportQuery;
+use App\ImportExport\Application\Export\UnknownExportSubject;
 use App\ImportExport\Application\ImportCatalogue;
 use App\ImportExport\Application\RunImport;
 use App\ImportExport\Application\Undo\ImportNotUndoable;
@@ -31,13 +36,19 @@ use App\Records\Domain\Exception\RemovalNoLongerPending;
 use App\Records\Infrastructure\Http\RemovalAnswers;
 use App\Shared\Application\LiveChange;
 use App\Shared\Application\LiveChanges;
+use App\Shared\Application\Spreadsheet\SpreadsheetFormat;
 use App\Shared\Application\Spreadsheet\SpreadsheetReader;
 use App\Shared\Application\Spreadsheet\UnreadableSpreadsheet;
+use App\Shared\Application\Spreadsheet\UnwritableSpreadsheet;
+use App\Shared\Application\Storage\StorageFull;
 use App\Shared\Application\Transactions;
+use App\Shared\Domain\Exception\InvalidFilter;
+use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Shared\Infrastructure\Effects\EffectsAnswer;
 use App\Shared\Infrastructure\Effects\StagedEffects;
 use App\Shared\Infrastructure\Storage\ScratchFiles;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use App\Tenancy\Infrastructure\Worker\ActingForCompany;
 use App\Tenancy\Infrastructure\Worker\NoLongerActing;
 use Doctrine\ORM\EntityManagerInterface;
@@ -51,7 +62,8 @@ use Symfony\Component\Uid\Uuid;
 /**
  * Runs a job for its company and as the person who sent it, judged again now (they may have left, or their role
  * changed, or the company switched the subject's module off): a file sent to be imported or previewed, an import's
- * undo, or the restore of what an undo took, each as its request would run it. What the work said beyond its subject
+ * undo, the restore of what an undo took, each as its request would run it, or a list written as a file, kept on the
+ * job for its person to fetch, which reads only what the list's screen would show them. What the work said beyond its subject
  * (`Effects`), which no answer carries from a worker, is kept on the job for the screen waiting on it.
  *
  * A file's run: The import is the one a request runs, unchanged: one unit of work per file,
@@ -73,6 +85,14 @@ final readonly class RunImportJob
     public const string STEP_UP_REQUIRED = 'step_up_required';
     /** The subject's module switched off, or the import or delete gone, since the job was sent. */
     public const string NOT_FOUND = 'not_found';
+    /** A list's filter its file cannot be made under; the report names it, the file's address says it. */
+    public const string FILTER_REFUSED = 'filter_refused';
+
+    /** A list's file the disk had no room to write, answered at its fetch as the storage full. */
+    public const string STORAGE_FULL = 'storage_full';
+
+    /** A list's file that could not be written otherwise, answered at its fetch as a moment to wait. */
+    public const string FILE_UNPREPARED = 'file_unprepared';
     /** Records written since in the way of a restore; the report names their table. */
     public const string RESTORE_CONFLICT = 'restore_conflict';
     /** The live change a job's end is said as, to whoever sent it: the screen waiting on it reads it again. */
@@ -95,6 +115,9 @@ final readonly class RunImportJob
         private UndoImport $undo,
         private RestoreRecords $restore,
         private StagedEffects $effects,
+        private ExportCatalogue $exports,
+        private ExportFiles $files,
+        private CompanyGuard $guard,
         #[Autowire(service: 'doctrine')] private ManagerRegistry $registry,
     ) {
     }
@@ -133,6 +156,11 @@ final readonly class RunImportJob
     /** @throws NoLongerActing */
     private function run(ImportJob $job): void
     {
+        if (ImportJobKind::Export === $job->getKind()) {
+            $this->exported($job);
+
+            return;
+        }
         $id = $job->getId();
         $subject = $job->getSubject();
         $declaration = $this->catalogue->declaration($subject);
@@ -222,15 +250,81 @@ final readonly class RunImportJob
     }
 
     /**
+     * Writes the list as its sender asked, reading only what its screen would show them now: its permission and every
+     * one the screen also asks, judged again, and the columns their permissions give (a cost to a cost reader alone).
+     *
+     * @throws NoLongerActing
+     */
+    private function exported(ImportJob $job): void
+    {
+        $id = $job->getId();
+        $accountId = $job->getAccountId();
+        try {
+            $permission = $this->exports->declaration($job->getSubject())->permission();
+        } catch (UnknownExportSubject) {
+            $this->ended($id, $accountId, ImportJobStatus::Refused, self::NOT_FOUND, null, null);
+
+            return;
+        }
+        $options = $job->getOptions();
+        $format = SpreadsheetFormat::from(\is_string($options['format'] ?? null) ? $options['format'] : '');
+        $query = new ExportQuery(\is_array($options['query'] ?? null) ? $options['query'] : []);
+        try {
+            $path = $this->scratch->path('twes-export-');
+        } catch (StorageFull|Unavailable $unprepared) {
+            $this->ended($id, $accountId, ImportJobStatus::Failed, self::unprepared($unprepared), null, null);
+
+            return;
+        }
+        try {
+            $ended = $this->acting->run($job->getCompany()->getId(), $accountId, $permission, function (Company $company) use ($job, $format, $query, $path): array {
+                try {
+                    $declaration = $this->exports->declarationFor($job->getSubject(), $company);
+                } catch (UnknownExportSubject) {
+                    return [ImportJobStatus::Refused, self::NOT_FOUND, null, null];
+                }
+                foreach ($declaration instanceof AlsoAsks ? $declaration->alsoAsks() : [] as $also) {
+                    if (!$this->guard->may($company, $also)) {
+                        return [ImportJobStatus::Refused, self::NOT_FOUND, null, null];
+                    }
+                }
+                try {
+                    $this->files->write($declaration, $job->getSubject(), $company, $query, $format, $path);
+                } catch (InvalidFilter $refused) {
+                    return [ImportJobStatus::Refused, self::FILTER_REFUSED, ['filter' => $refused->filter, 'message' => $refused->getMessage()], null];
+                }
+                $made = @file_get_contents($path);
+                if (false === $made) {
+                    throw new UnwritableSpreadsheet('The file written could not be read back.');
+                }
+
+                return [ImportJobStatus::Done, null, ['bytes' => \strlen($made)], $made];
+            });
+        } catch (UnwritableSpreadsheet $failure) {
+            // Read while the file is still there: what kept it is the room left on the disk, or anything else.
+            $ended = [ImportJobStatus::Failed, self::unprepared($this->scratch->unprepared($failure)), null, null];
+        } finally {
+            @unlink($path);
+        }
+        [$status, $reason, $report, $made] = $ended;
+        $this->ended($id, $accountId, $status, $reason, $report, null, $made);
+    }
+
+    private static function unprepared(StorageFull|Unavailable $unprepared): string
+    {
+        return $unprepared instanceof StorageFull ? self::STORAGE_FULL : self::FILE_UNPREPARED;
+    }
+
+    /**
      * Ends the job and says so to whoever sent it, in one unit, whichever way it ended: their screen waits on it.
      *
      * @param array<string, mixed>|null       $report
      * @param list<array<string, mixed>>|null $effects
      */
-    private function ended(Uuid $id, Uuid $accountId, ImportJobStatus $status, ?string $reason, ?array $report, ?array $effects): void
+    private function ended(Uuid $id, Uuid $accountId, ImportJobStatus $status, ?string $reason, ?array $report, ?array $effects, ?string $made = null): void
     {
-        $this->transactions->run(function () use ($id, $accountId, $status, $reason, $report, $effects): void {
-            $this->jobs->end($id, $status, $reason, $report, $effects, $this->clock->now());
+        $this->transactions->run(function () use ($id, $accountId, $status, $reason, $report, $effects, $made): void {
+            $this->jobs->end($id, $status, $reason, $report, $effects, $this->clock->now(), $made);
             $this->liveChanges->stage(new LiveChange(self::KIND, $id, self::ENDED, null, null, forUserId: $accountId));
         });
     }

@@ -8,8 +8,8 @@ import { LiveChanges } from '../realtime/live-changes';
 /** The live change the worker says a job's end as, to the tab of whoever sent it. */
 export const IMPORT_JOB_KIND = 'import_job';
 
-/** What a job runs on the worker: a file read, an import taken back, or the bin putting back what an undo took. */
-export type ImportJobKind = 'run' | 'undo' | 'restore';
+/** What a job runs on the worker: a file read, an import taken back, the bin putting back what an undo took, a list's file. */
+export type ImportJobKind = 'run' | 'undo' | 'restore' | 'export';
 
 /** Where a job stands: waiting for the worker, running, or one of its four ends. */
 export type ImportJobStatus =

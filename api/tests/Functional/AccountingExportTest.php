@@ -74,12 +74,12 @@ final class AccountingExportTest extends ApiTestCase
     public function testEachFileIsNamedAfterItsPeriod(): void
     {
         foreach (['sales-journal', 'purchases-journal', 'payments-journal', 'vat-summary'] as $subject) {
-            $this->client->request('GET', $this->path().'/exports/'.$subject.'.xlsx?from=2026-09-01&to=2026-09-30');
+            $this->exportFile($this->path().'/exports/'.$subject.'.xlsx?from=2026-09-01&to=2026-09-30');
             self::assertResponseIsSuccessful();
             self::assertSame('attachment; filename='.$subject.'_2026-09-01_2026-09-30.xlsx', $this->client->getResponse()->headers->get('Content-Disposition'), $subject);
         }
 
-        $this->client->request('GET', $this->path().'/exports/sales-journal.csv?from=2026-09-05&to=2026-09-05');
+        $this->exportFile($this->path().'/exports/sales-journal.csv?from=2026-09-05&to=2026-09-05');
         self::assertResponseIsSuccessful();
         self::assertSame('attachment; filename=sales-journal_2026-09-05.csv', $this->client->getResponse()->headers->get('Content-Disposition'), 'a period of one day is named by that day');
     }
@@ -161,7 +161,7 @@ final class AccountingExportTest extends ApiTestCase
     {
         $refused = ['' => 'from', '?from=2026-09-01' => 'to', '?from=2026-09-30&to=2026-09-01' => 'from', '?from=2026-02-30&to=2026-03-01' => 'from', '?from=2025-01-01&to=2026-09-30' => 'to'];
         foreach ($refused as $query => $field) {
-            $this->client->request('GET', $this->path().'/exports/sales-journal.csv'.$query);
+            $this->exportFile($this->path().'/exports/sales-journal.csv'.$query);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $query);
             // Said as a violation on the filter, so the page tells the person to change the filter rather than to try again.
             self::assertSame([['propertyPath' => $field, 'reason' => 'filter_refused', 'params' => []]], $this->refusals(), $query);
@@ -173,7 +173,7 @@ final class AccountingExportTest extends ApiTestCase
         $this->login('reader@twes.local', 'password-1234');
         $this->stepUp('password-1234');
 
-        $this->client->request('GET', $this->path().'/exports/sales-journal.csv?from=2026-09-01&to=2026-09-30');
+        $this->exportFile($this->path().'/exports/sales-journal.csv?from=2026-09-01&to=2026-09-30');
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'reading invoices is not exporting the books');
     }
@@ -205,7 +205,7 @@ final class AccountingExportTest extends ApiTestCase
     /** @return list<array<string, string>> the file's rows by its header */
     private function rows(string $subject, string $from, string $to): array
     {
-        $this->client->request('GET', $this->path().'/exports/'.$subject.'.csv?from='.$from.'&to='.$to);
+        $this->exportFile($this->path().'/exports/'.$subject.'.csv?from='.$from.'&to='.$to);
         self::assertResponseIsSuccessful();
         $lines = array_values(array_filter(explode("\n", $this->client->getInternalResponse()->getContent()), static fn (string $line): bool => '' !== trim($line)));
         $header = array_map(strval(...), str_getcsv(ltrim($lines[0] ?? '', "\xEF\xBB\xBF"), escape: ''));

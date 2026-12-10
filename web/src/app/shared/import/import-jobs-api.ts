@@ -37,7 +37,7 @@ const STATUSES: readonly ImportJobStatus[] = [
   'failed',
 ];
 
-const KINDS: readonly ImportJobKind[] = ['run', 'undo', 'restore'];
+const KINDS: readonly ImportJobKind[] = ['run', 'undo', 'restore', 'export'];
 
 function jobOf(answer: Record<string, unknown>): ImportJobState {
   const report = answer['report'];

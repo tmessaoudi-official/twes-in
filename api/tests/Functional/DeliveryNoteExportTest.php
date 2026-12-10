@@ -92,7 +92,7 @@ final class DeliveryNoteExportTest extends ApiTestCase
         self::assertCount(3, $this->csv('/exports/delivery-notes.csv?status[]=draft&status[]=validated&customerId[]='.$this->customerId));
         self::assertCount(2, $this->csv('/exports/delivery-notes.csv?status[]=draft&status[]=validated&issueDate[from]=2001-01-01'), 'the validated note alone: a draft has no issue day');
         self::assertCount(1, $this->csv('/exports/delivery-notes.csv?deliveryDate[from]=2999-01-01'), 'the header alone');
-        $this->client->request('GET', $this->path().'/exports/delivery-notes.csv?status[]=draft&status[]=sent-ish');
+        $this->exportFile($this->path().'/exports/delivery-notes.csv?status[]=draft&status[]=sent-ish');
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         $lines = $this->csv('/exports/delivery-notes.csv?order[status]=desc');
         self::assertStringContainsString('validated', $lines[1]);
@@ -100,7 +100,7 @@ final class DeliveryNoteExportTest extends ApiTestCase
 
     public function testAnXlsxIsOfferedToo(): void
     {
-        $this->client->request('GET', $this->path().'/exports/delivery-notes.xlsx');
+        $this->exportFile($this->path().'/exports/delivery-notes.xlsx');
 
         self::assertResponseIsSuccessful();
         self::assertStringStartsWith('PK', $this->content(), 'a zip archive');
@@ -111,7 +111,7 @@ final class DeliveryNoteExportTest extends ApiTestCase
         $this->createUser('stock@twes.local', 'password-1234', $this->em()->find(Company::class, $this->company->getId()), ['product.read'], 'stock');
         $this->login('stock@twes.local', 'password-1234');
 
-        $this->client->request('GET', $this->path().'/exports/delivery-notes.csv');
+        $this->exportFile($this->path().'/exports/delivery-notes.csv');
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
@@ -140,7 +140,7 @@ final class DeliveryNoteExportTest extends ApiTestCase
     /** @return list<string> */
     private function csv(string $suffix): array
     {
-        $this->client->request('GET', $this->path().$suffix);
+        $this->exportFile($this->path().$suffix);
 
         return array_values(array_filter(explode("\n", $this->content()), static fn (string $line): bool => '' !== trim($line)));
     }
