@@ -160,6 +160,7 @@
     "links_cleared": "Le lien vers la fiche supprimée a été retiré de {{links}} ; annuler la suppression le remet.",
     "links_not_restored": "Le lien n’a pas été remis sur {{links}} : il a changé depuis la suppression, ou la fiche n’est plus là.",
     "placed_not_restored": "Remis sans ce qui a été dessiné ailleurs depuis : {{links}}, qui y reste.",
+    "import_changes_kept": "{{count}} {count, plural, one {modification du fichier reste telle qu’elle a été changée} other {modifications du fichier restent telles qu’elles ont été changées}} depuis l’annulation.",
     "file_removed": "« {{name}} » est retiré. Il reste {{duration}} dans Récemment supprimés."
   }
 }

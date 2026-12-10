@@ -9,6 +9,8 @@ export const LINKS_CLEARED = 'records.links_cleared';
 export const LINKS_NOT_RESTORED = 'records.links_not_restored';
 /** What was only placed on a record and placed elsewhere since its delete (`RestoreRecords::PLACED_NOT_RESTORED`). */
 export const PLACED_NOT_RESTORED = 'records.placed_not_restored';
+/** An import's changes the bin's restore left, changed again since its undo (`RestoreUndoneImport::CHANGES_KEPT`). */
+export const IMPORT_CHANGES_KEPT = 'records.import_changes_kept';
 
 /**
  * Says what a delete or a restore did to the records naming it, whichever screen sent it. Provided with the first page,
@@ -16,7 +18,12 @@ export const PLACED_NOT_RESTORED = 'records.placed_not_restored';
  */
 @Injectable({ providedIn: 'root' })
 export class RecordEffects implements EffectSayer {
-  readonly kinds = [LINKS_CLEARED, LINKS_NOT_RESTORED, PLACED_NOT_RESTORED] as const;
+  readonly kinds = [
+    LINKS_CLEARED,
+    LINKS_NOT_RESTORED,
+    PLACED_NOT_RESTORED,
+    IMPORT_CHANGES_KEPT,
+  ] as const;
   private readonly injector = inject(Injector);
 
   async say(effects: readonly SaidEffect[]): Promise<void> {

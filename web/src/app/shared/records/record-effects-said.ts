@@ -5,14 +5,19 @@ import { TranslateService } from '@ngx-translate/core';
 import type { SaidEffect } from '../effects/effects';
 import { Feedback } from '../feedback/feedback';
 import { TextsParts } from '../i18n/texts-part';
-import { LINKS_CLEARED, LINKS_NOT_RESTORED, PLACED_NOT_RESTORED } from './record-effects';
+import {
+  IMPORT_CHANGES_KEPT,
+  LINKS_CLEARED,
+  LINKS_NOT_RESTORED,
+  PLACED_NOT_RESTORED,
+} from './record-effects';
 import type { TableCount } from './record-removals-api';
 import { placedCounts, tableCounts } from './record-tables';
 import { RECORDS_TEXTS } from './records-texts';
 
 /**
  * Says the links a delete emptied, and those its restore left, once the delete's own toast has closed (docs/SPEC.md
- * § 7: never silent): one sentence per kind, each table counted in words. Past what a header carries the API folds a
+ * § 7: never silent), and an import's changes its restore left: one sentence per kind, each table counted in words. Past what a header carries the API folds a
  * kind to its count, said as other records.
  */
 @Injectable({ providedIn: 'root' })
@@ -32,6 +37,13 @@ export class RecordEffectsSaid {
         links: this.counted(kind === PLACED_NOT_RESTORED ? placedCounts(uses) : tableCounts(uses)),
       });
     }
+    const kept = effects.filter((effect) => effect.kind === IMPORT_CHANGES_KEPT);
+    if (kept.length > 0) {
+      await this.feedback.idle();
+      this.feedback.notice(IMPORT_CHANGES_KEPT, {
+        count: kept.reduce((sum, effect) => sum + changesOf(effect), 0),
+      });
+    }
   }
 
   /** « 2 sous-catégories et 1 fournisseur », a table the screens do not name counted as other records. */
@@ -42,6 +54,12 @@ export class RecordEffectsSaid {
       counts.map(({ key, count }) => this.translate.instant(key, { count }) as string),
     );
   }
+}
+
+/** An import restore's changes left, or a folded answer's count of them. */
+function changesOf(effect: SaidEffect): number {
+  const { count } = effect.params;
+  return typeof count === 'number' ? count : (effect.count ?? 1);
 }
 
 function countOf(effect: SaidEffect): TableCount {

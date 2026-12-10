@@ -11,7 +11,7 @@ import type { SaidEffect } from '../effects/effects';
 import { Feedback } from '../feedback/feedback';
 import { TextsParts } from '../i18n/texts-part';
 import { provideQuietFeedback, type RecordedFeedback } from '../testing/feedback';
-import { LINKS_CLEARED, LINKS_NOT_RESTORED } from './record-effects';
+import { IMPORT_CHANGES_KEPT, LINKS_CLEARED, LINKS_NOT_RESTORED } from './record-effects';
 import { RecordEffectsSaid } from './record-effects-said';
 import { RECORDS_TEXTS } from './records-texts';
 
@@ -104,6 +104,17 @@ describe('RecordEffectsSaid', () => {
         key: 'records.links_not_restored',
         params: { links: '4 autre(s) fiche(s)' },
       },
+    ]);
+  });
+
+  it("says how many of an import's changes its restore left as they were changed since", async () => {
+    await say([
+      { kind: IMPORT_CHANGES_KEPT, id: 'run1', params: { count: 2 } },
+      { kind: IMPORT_CHANGES_KEPT, id: null, params: {}, count: 3 },
+    ]);
+
+    expect(said()).toEqual([
+      { kind: 'notice', key: 'records.import_changes_kept', params: { count: 5 } },
     ]);
   });
 });

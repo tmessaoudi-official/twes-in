@@ -160,6 +160,7 @@
     "links_cleared": "The link to the deleted record was taken off {{links}}; undoing the delete puts it back.",
     "links_not_restored": "The link was not put back on {{links}}: it changed since the delete, or the record is gone.",
     "placed_not_restored": "Put back without what was drawn elsewhere since: {{links}}, which stays there.",
+    "import_changes_kept": "{{count}} {count, plural, one {change of the file stays as it was changed} other {changes of the file stay as they were changed}} since the undo.",
     "file_removed": "“{{name}}” is removed. It stays {{duration}} in Recently deleted."
   }
 }

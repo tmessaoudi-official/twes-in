@@ -13,6 +13,7 @@ use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
+use App\ImportExport\Application\Undo\RestoreUndoneImport;
 use App\ImportExport\Infrastructure\Scheduler\ForgetImportChangesEveryHour;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Domain\ValueObject\StockLossReason;
@@ -526,6 +527,25 @@ final class ImportUndoTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertSame(['CLI-0001', 'CLI-0002'], $this->customerNumbers());
         self::assertSame(['Carthage Conseil', 'https://carthage.tn'], $this->customerCells('CLI-0001', 'name', 'website'));
+        self::assertSame([], $this->effects(RestoreUndoneImport::CHANGES_KEPT));
+    }
+
+    /** A cell someone changed between the undo and the restore stays theirs, and the restore says how many it left. */
+    public function testTheBinsRestoreKeepsACellChangedSinceTheUndoAndSaysIt(): void
+    {
+        $this->signedIn(['customer.read', 'customer.write']);
+        $this->imported('customers', "number,name\nCLI-0001,Carthage\n");
+        $run = $this->imported('customers', "number,name,website\nCLI-0001,Carthage Conseil,https://carthage.tn\nCLI-0002,Atlas Bois,\n", 'upsert');
+        $this->undo($run);
+        self::assertResponseIsSuccessful();
+        $removal = $this->stringAt($this->json(), 'removal');
+        $this->em()->getConnection()->executeStatement("UPDATE customer SET name = 'Carthage Export' WHERE number = 'CLI-0001'");
+
+        $this->postJson($this->path('record-removals/'.$removal.'/restore'), null);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['Carthage Export', 'https://carthage.tn'], $this->customerCells('CLI-0001', 'name', 'website'));
+        self::assertSame([['kind' => RestoreUndoneImport::CHANGES_KEPT, 'id' => $run, 'params' => ['count' => 1]]], $this->effects(RestoreUndoneImport::CHANGES_KEPT));
     }
 
     public function testAVendorsBankDetailsAndNumbersAreWrittenBackAsTheyWere(): void
