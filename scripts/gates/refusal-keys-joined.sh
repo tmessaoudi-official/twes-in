@@ -14,7 +14,7 @@ export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 ceiling=0
 floor=100
-ts_ceiling=6
+ts_ceiling=0
 ts_floor=600
 while (($#)); do
   case $1 in

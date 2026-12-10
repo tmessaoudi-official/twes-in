@@ -60,6 +60,7 @@ import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { FieldError } from '../shared/form/form-builder';
 import { LineRefusals, refusedOn } from '../shared/documents/line-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
+import { refusalKey } from '../shared/errors/unknown-refusal';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
 
@@ -380,7 +381,7 @@ export class InvoiceLines {
       control.invalid ||
       sent?.invalid === true ||
       (field === 'quantity' && line.hasError('quantityDecimals'));
-    return invalid ? { key: `invoices.lines.errors.${field}`, params: {} } : null;
+    return invalid ? refusalKey('invoices.lines.errors', field) : null;
   }
 
   /** What the API refused a line's product or taxes for, which the form never checks itself. */

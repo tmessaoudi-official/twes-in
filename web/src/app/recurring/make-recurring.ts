@@ -70,12 +70,10 @@ export function recurringFailure(error: unknown): FieldError {
   const code = error instanceof RecurringRefused ? error.code : failureOf(error);
   if (code !== 'invalid') return refusalKey('recurring.errors', code);
   const field = error instanceof RecurringRefused ? error.field : null;
-  const key =
+  return (
     scheduleFailure(field) ??
-    (field !== null && REFUSED_FIELDS.has(field)
-      ? `recurring.errors.${field}`
-      : 'recurring.errors.invalid');
-  return { key, params: {} };
+    refusalKey('recurring.errors', field !== null && REFUSED_FIELDS.has(field) ? field : 'invalid')
+  );
 }
 
 export interface MakeRecurringData {

@@ -100,6 +100,7 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/typed
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/refusal-answers.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/restore-refusals.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/refusal-keys-joined.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/deferrals-rowed.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/one-page-per-case.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/reader-network.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/product-pickers-explain.test.sh
@@ -233,6 +234,7 @@ gate parallel bash scripts/gates/typed-emails.sh
 gate parallel bash scripts/gates/refusal-answers.sh
 gate parallel bash scripts/gates/restore-refusals.sh
 gate parallel bash scripts/gates/refusal-keys-joined.sh
+gate parallel bash scripts/gates/deferrals-rowed.sh
 gate parallel bash scripts/gates/one-page-per-case.sh
 gate parallel bash scripts/gates/reader-network.sh
 gate parallel bash scripts/gates/product-pickers-explain.sh

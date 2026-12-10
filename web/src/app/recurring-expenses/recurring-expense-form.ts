@@ -132,12 +132,10 @@ export function recurringExpenseFailure(error: unknown): FieldError {
   const code = error instanceof RecurringExpenseRefused ? error.code : failureOf(error);
   if (code !== 'invalid') return refusalKey(`${TEXTS}.errors`, code);
   const field = error instanceof RecurringExpenseRefused ? error.field : null;
-  const key =
+  return (
     scheduleFailure(field) ??
-    (field !== null && REFUSED_FIELDS.has(field)
-      ? `${TEXTS}.errors.${field}`
-      : `${TEXTS}.errors.invalid`);
-  return { key, params: {} };
+    refusalKey(`${TEXTS}.errors`, field !== null && REFUSED_FIELDS.has(field) ? field : 'invalid')
+  );
 }
 
 export interface RecurringExpenseDialogData {

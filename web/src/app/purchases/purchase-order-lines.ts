@@ -19,6 +19,7 @@ import type { FieldError } from '../shared/form/form-builder';
 import { lengthSaidOf } from '../shared/form/length-said';
 import { LineRefusals, refusedOn } from '../shared/documents/line-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
+import { refusalKey } from '../shared/errors/unknown-refusal';
 import { DecimalInput } from '../shared/form/decimal-input';
 import { PickField, type PickOption } from '../shared/form/pick-field';
 import { type LineGroup, lineGroup, plainDecimal } from './purchase-order-forms';
@@ -141,9 +142,7 @@ export class PurchaseOrderLines {
     // A value too long is said at once, the paste kept whole, so the person sees why before leaving the field.
     const tooLong = lengthSaidOf(control);
     if (tooLong !== null) return tooLong;
-    return control.touched && control.invalid
-      ? { key: `purchases.lines.errors.${field}`, params: {} }
-      : null;
+    return control.touched && control.invalid ? refusalKey('purchases.lines.errors', field) : null;
   }
 
   /**

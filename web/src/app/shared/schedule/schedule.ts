@@ -2,6 +2,7 @@
 
 import type { FieldValue, FormField, FormValues } from '../form/form-types';
 import { typedText } from '../form/typed-text';
+import { refusalKey } from '../errors/unknown-refusal';
 
 /** How far apart the occurrences are counted, as the API names it. */
 export const SCHEDULE_UNITS = ['day', 'week', 'month', 'year'] as const;
@@ -18,8 +19,10 @@ export const MOST_APART = 99;
 const REFUSED_FIELDS = new Set(['every', 'monthDay', 'ordinal', 'weekday']);
 
 /** A refused field's words when it is the schedule's own, null for another the form names. */
-export function scheduleFailure(field: string | null): string | null {
-  return field !== null && REFUSED_FIELDS.has(field) ? `schedule.errors.${field}` : null;
+export function scheduleFailure(
+  field: string | null,
+): { key: string; params: Record<string, string> } | null {
+  return field !== null && REFUSED_FIELDS.has(field) ? refusalKey('schedule.errors', field) : null;
 }
 
 /**

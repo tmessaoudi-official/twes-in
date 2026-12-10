@@ -54,6 +54,7 @@ import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { FieldError } from '../shared/form/form-builder';
 import { LineRefusals, refusedOn } from '../shared/documents/line-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
+import { refusalKey } from '../shared/errors/unknown-refusal';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
 
@@ -269,7 +270,7 @@ export class DeliveryNoteLines {
     if (tooLong !== null) return tooLong;
     if (!control.touched || control.disabled) return null;
     const invalid = control.invalid || (field === 'quantity' && line.hasError('quantityDecimals'));
-    return invalid ? { key: `delivery_notes.lines.errors.${field}`, params: {} } : null;
+    return invalid ? refusalKey('delivery_notes.lines.errors', field) : null;
   }
 
   /** What the API refused a line's product or taxes for, which the form never checks itself. */
