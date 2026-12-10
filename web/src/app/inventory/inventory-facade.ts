@@ -621,23 +621,21 @@ export class InventoryFacade {
     );
   }
 
-  /** The floor goes and its rectangles with it; what they were drawn for stays. */
-  async deleteFloor(companyId: string, id: string): Promise<boolean> {
-    return this.write(
-      () => this.api.deleteFloor(companyId, id),
-      async () => {
-        await this.reloadFloors(companyId);
-        if (this.drawingsFloorId === id) {
-          this.drawingsFloorId = null;
-          this.drawingsSignal.set([]);
-        }
-        // The building went with the floor, as the API's own cascade does it.
-        if (this.structuresFloorId === id) {
-          this.structuresFloorId = null;
-          this.structuresSignal.set([]);
-        }
-      },
-    );
+  /** The floor whose drawings and building are in hand, or none. */
+  floorInHand(): string | null {
+    return this.drawingsFloorId;
+  }
+
+  /** No floor shown any more, the last one gone: nothing of it stays in hand. */
+  forgetFloor(): void {
+    this.drawingsRequests.next();
+    this.structuresRequests.next();
+    this.holdingsRequests.next();
+    this.holdingsSignal.set(new Map());
+    this.drawingsFloorId = null;
+    this.drawingsSignal.set([]);
+    this.structuresFloorId = null;
+    this.structuresSignal.set([]);
   }
 
   /**

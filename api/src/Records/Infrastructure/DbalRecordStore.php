@@ -147,8 +147,9 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
     {
         $emptied = [];
         foreach ($cleared as $reference) {
-            if (RecordLink::Id !== $reference->link || null !== $reference->belowTable || null !== $reference->whereColumn) {
-                throw new \LogicException(\sprintf('%s.%s: only a column holding a record\'s id is emptied by its delete.', $reference->table, $reference->column));
+            // A row placed on one belonging to the record (a location drawn on a floor's spot) is emptied through that row.
+            if (RecordLink::Id !== $reference->link || (null !== $reference->belowTable && RecordUse::Placed !== $reference->onDelete) || null !== $reference->whereColumn) {
+                throw new \LogicException(\sprintf('%s.%s: only a column holding a record\'s id, or one placing a row on a row of the record, is emptied by its delete.', $reference->table, $reference->column));
             }
             [$naming, $parameters] = $this->naming($reference, $companyId, $ids);
             // A row of the records' own table going in the same delete keeps its link in its own copy, put back with it.

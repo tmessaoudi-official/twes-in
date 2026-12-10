@@ -45,7 +45,6 @@ final readonly class ArrangeVenue implements DeclaresAuditActions
     public const string SPOT_TYPE = 'venue_spot';
     public const string AREA_CREATED = 'venue_area.created';
     public const string AREA_REVISED = 'venue_area.revised';
-    public const string AREA_DELETED = 'venue_area.deleted';
     public const string SPOT_CREATED = 'venue_spot.created';
     public const string SPOT_REVISED = 'venue_spot.revised';
     public const string SPOT_DELETED = 'venue_spot.deleted';
@@ -170,29 +169,6 @@ final readonly class ArrangeVenue implements DeclaresAuditActions
             }
 
             return $area;
-        });
-    }
-
-    /**
-     * A floor stops being drawn, and what was drawn on it goes with it. A consumer bound to one of those rectangles
-     * is left undrawn, never deleted: a stock location that is not on a plan is still a stock location.
-     *
-     * @throws VenueAreaNotFound
-     */
-    public function removeArea(Company $company, Uuid $areaId, ?Uuid $actorUserId): void
-    {
-        $this->transactions->run(function () use ($company, $areaId, $actorUserId): void {
-            $area = $this->area($company, $areaId);
-            foreach ($this->spots->ofArea($area->getId()) as $spot) {
-                $this->spots->remove($spot);
-            }
-            // The building the floor carried goes with it. It is drawn on that floor and on no other, so leaving it
-            // behind would orphan every wall of a plan nobody can open again.
-            foreach ($this->structures->ofArea($area->getId()) as $structure) {
-                $this->structures->remove($structure);
-            }
-            $this->areas->remove($area);
-            $this->record(self::AREA_TYPE, $area->getId(), self::AREA_DELETED, $actorUserId, $company);
         });
     }
 
@@ -374,7 +350,6 @@ final readonly class ArrangeVenue implements DeclaresAuditActions
     {
         return [
             self::AREA_CREATED => new Recorded(self::AREA_TYPE, AuditScope::Company),
-            self::AREA_DELETED => new Recorded(self::AREA_TYPE, AuditScope::Company),
             self::AREA_REVISED => new Recorded(self::AREA_TYPE, AuditScope::Company),
             self::SPOT_CREATED => new Recorded(self::SPOT_TYPE, AuditScope::Company),
             self::SPOT_DELETED => new Recorded(self::SPOT_TYPE, AuditScope::Company),

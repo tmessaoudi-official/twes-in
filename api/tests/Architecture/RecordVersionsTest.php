@@ -114,7 +114,6 @@ final class RecordVersionsTest extends KernelTestCase
         '/companies/{companyId}/customers/{customerId}/contacts/{contactId}',
         '/companies/{companyId}/settings/{key}',
         '/companies/{companyId}/stock-drawings/{drawingId}',
-        '/companies/{companyId}/stock-floors/{floorId}',
         '/companies/{companyId}/stock-structures/{structureId}',
     ];
 

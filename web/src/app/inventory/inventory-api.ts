@@ -568,14 +568,6 @@ export class InventoryApi {
     );
   }
 
-  /** The rectangles go with the floor; what they were drawn for keeps its code, its tree and its stock. */
-  async deleteFloor(companyId: string, id: string): Promise<void> {
-    await this.guard(
-      async () => firstValueFrom(this.http.delete(path(companyId, 'stock-floors', id))),
-      'in_use',
-    );
-  }
-
   /** What is drawn on one floor. Only bound rectangles come back: an unlabelled one is on no screen. */
   async drawings(companyId: string, floorId: string): Promise<StockDrawingRow[]> {
     return this.guard(async () =>

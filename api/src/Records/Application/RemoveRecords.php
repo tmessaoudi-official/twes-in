@@ -97,9 +97,14 @@ final readonly class RemoveRecords implements DeclaresAuditActions
             $this->removals->save($removal);
             // The links first: their foreign keys hold the records until they are emptied. Used, they refused the delete above.
             $emptied = $this->links->cleared($company) ? $this->store->clear($company->getId(), $removal->getId(), $chosen, self::of($naming, RecordUse::Cleared)) : [];
+            // A row only placed on the record is taken off it whatever the company chose, and put back with it: nothing to say.
+            $unplaced = $this->store->clear($company->getId(), $removal->getId(), $chosen, self::of($naming, RecordUse::Placed));
             $this->store->remove($company->getId(), $removal->getId(), $subject, $chosen, self::of($naming, RecordUse::Owned));
             foreach ($chosen as $id) {
                 $this->audit->record(new AuditEntry($subject->table, $id, $subject->table.'.deleted', $actorUserId, [], $company->getId()));
+            }
+            foreach ($unplaced as $links) {
+                $this->liveChanges->stage(new LiveChange($links['table'], null, $subject->table.'.deleted', $actorUserId, $company->getId()));
             }
             foreach ($emptied as $links) {
                 $this->effects->said(new Effect(self::LINKS_CLEARED, $removal->getId(), $links));

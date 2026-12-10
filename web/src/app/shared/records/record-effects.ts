@@ -7,6 +7,8 @@ import type { EffectSayer, SaidEffect } from '../effects/effects';
 export const LINKS_CLEARED = 'records.links_cleared';
 /** The links a restore did not write back, set or gone since (`RestoreRecords::LINKS_NOT_RESTORED`). */
 export const LINKS_NOT_RESTORED = 'records.links_not_restored';
+/** What was only placed on a record and placed elsewhere since its delete (`RestoreRecords::PLACED_NOT_RESTORED`). */
+export const PLACED_NOT_RESTORED = 'records.placed_not_restored';
 
 /**
  * Says what a delete or a restore did to the records naming it, whichever screen sent it. Provided with the first page,
@@ -14,7 +16,7 @@ export const LINKS_NOT_RESTORED = 'records.links_not_restored';
  */
 @Injectable({ providedIn: 'root' })
 export class RecordEffects implements EffectSayer {
-  readonly kinds = [LINKS_CLEARED, LINKS_NOT_RESTORED] as const;
+  readonly kinds = [LINKS_CLEARED, LINKS_NOT_RESTORED, PLACED_NOT_RESTORED] as const;
   private readonly injector = inject(Injector);
 
   async say(effects: readonly SaidEffect[]): Promise<void> {

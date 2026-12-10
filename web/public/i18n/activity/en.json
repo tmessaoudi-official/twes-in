@@ -297,6 +297,7 @@
       "venue_area": {
         "created": "created an area of the plan",
         "deleted": "deleted an area of the plan",
+        "restored": "restored an area of the plan",
         "revised": "changed an area of the plan"
       },
       "venue_spot": {

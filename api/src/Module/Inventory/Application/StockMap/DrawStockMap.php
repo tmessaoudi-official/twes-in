@@ -127,22 +127,6 @@ final readonly class DrawStockMap
     }
 
     /**
-     * The floor stops being drawn and its rectangles go with it. What they were drawn for stays: a stock location
-     * that is on no plan is still a stock location, with its code, its tree and its stock.
-     *
-     * @throws VenueAreaNotFound
-     */
-    public function removeFloor(Company $company, Uuid $floorId, ?Uuid $actorUserId): void
-    {
-        $this->transactions->run(function () use ($company, $floorId, $actorUserId): void {
-            foreach ($this->drawingsOf($company, $floorId) as $location) {
-                $this->locations->drawAt($company, $location->getId(), null, $actorUserId);
-            }
-            $this->venue->removeArea($company, $floorId, $actorUserId);
-        });
-    }
-
-    /**
      * Draws a location on a floor. The location is resolved first: a rectangle placed for a location that turns out
      * not to exist would be a rectangle nobody can label and nobody can reach.
      *

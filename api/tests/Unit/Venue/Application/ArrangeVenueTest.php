@@ -113,23 +113,6 @@ final class ArrangeVenueTest extends TestCase
         self::assertSame([], $this->audit->entries);
     }
 
-    public function testRemovingAFloorTakesWhatWasDrawnOnItAndNothingElse(): void
-    {
-        $ground = $this->venue->addArea($this->company, $this->establishment->getId(), 'Rez-de-chaussée', 0, $this->actor);
-        $upstairs = $this->venue->addArea($this->company, $this->establishment->getId(), 'Étage 1', 1, $this->actor);
-        $this->venue->place($this->company, $ground->getId(), new PlanRect('1', '1', '2', '1', 0, '2'), $this->actor);
-        $kept = $this->venue->place($this->company, $upstairs->getId(), new PlanRect('1', '1', '2', '1', 0, '2'), $this->actor);
-        // The building goes with the floor too, and is the half a cascade written for spots alone leaves orphaned.
-        $this->venue->build($this->company, $ground->getId(), StructureKind::Wall, '', new PlanRect('0', '0', '9', '0.2', 0, '3'), $this->actor);
-        $keptWall = $this->venue->build($this->company, $upstairs->getId(), StructureKind::Wall, '', new PlanRect('0', '0', '9', '0.2', 0, '3'), $this->actor);
-
-        $this->venue->removeArea($this->company, $ground->getId(), $this->actor);
-
-        self::assertSame(['Étage 1'], array_map(static fn ($a) => $a->getName(), $this->venue->areas($this->company)));
-        self::assertSame([$kept->getId()->toRfc4122()], array_map(static fn ($s) => $s->getId()->toRfc4122(), $this->venue->spotsOf($this->company, $upstairs->getId())));
-        self::assertSame([$keptWall->getId()->toRfc4122()], array_map(static fn ($s) => $s->getId()->toRfc4122(), $this->structures->structures));
-    }
-
     public function testTheBuildingIsDrawnOnItsFloorAndListedWithIt(): void
     {
         $ground = $this->venue->addArea($this->company, $this->establishment->getId(), 'Rez-de-chaussée', 0, $this->actor);

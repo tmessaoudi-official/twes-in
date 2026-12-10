@@ -297,6 +297,7 @@
       "venue_area": {
         "created": "a créé une zone du plan",
         "deleted": "a supprimé une zone du plan",
+        "restored": "a remis une zone du plan",
         "revised": "a modifié une zone du plan"
       },
       "venue_spot": {

@@ -48,6 +48,8 @@ final readonly class RestoreRecords implements DeclaresAuditActions
 {
     /** The links a delete emptied that its restore did not write back, one table and column each, with how many rows. */
     public const string LINKS_NOT_RESTORED = 'records.links_not_restored';
+    /** The rows only placed on the record that its restore did not place again, placed elsewhere since: they stay there. */
+    public const string PLACED_NOT_RESTORED = 'records.placed_not_restored';
 
     public function __construct(
         private RecordStore $store,
@@ -129,11 +131,16 @@ final readonly class RestoreRecords implements DeclaresAuditActions
             foreach ($removal->recordIds() as $id) {
                 $this->audit->record(new AuditEntry($removal->getSubject(), $id, $removal->getSubject().($merge ? '.merge_undone' : '.restored'), $actorUserId, [], $company->getId()));
             }
+            $placed = array_map(static fn (RecordReference $reference): string => $reference->table.'.'.$reference->column, array_filter($naming, static fn (RecordReference $reference): bool => RecordUse::Placed === $reference->onDelete));
             foreach ($left as $links) {
-                $this->saying->said(new Effect(self::LINKS_NOT_RESTORED, $removal->getId(), $links));
+                if (\in_array($links['table'].'.'.$links['column'], $placed, true)) {
+                    $this->saying->said(new Effect(self::PLACED_NOT_RESTORED, $removal->getId(), $links));
+                } else {
+                    $this->saying->said(new Effect(self::LINKS_NOT_RESTORED, $removal->getId(), $links));
+                }
             }
             // A link the delete emptied, written back or not, changed rows of another table that no audit entry names.
-            foreach (array_unique(array_map(static fn (RecordReference $reference): string => $reference->table, array_filter($naming, static fn (RecordReference $reference): bool => RecordUse::Cleared === $reference->onDelete && $reference->table !== $removal->getSubject()))) as $table) {
+            foreach (array_unique(array_map(static fn (RecordReference $reference): string => $reference->table, array_filter($naming, static fn (RecordReference $reference): bool => \in_array($reference->onDelete, [RecordUse::Cleared, RecordUse::Placed], true) && $reference->table !== $removal->getSubject()))) as $table) {
                 $this->liveChanges->stage(new LiveChange($table, null, $removal->getSubject().'.restored', $actorUserId, $company->getId()));
             }
             if ($merge) {

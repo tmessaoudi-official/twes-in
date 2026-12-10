@@ -269,6 +269,7 @@ describe('RecentlyDeletedPage', () => {
       'price_list',
       'customer_group',
       'stock_location',
+      'venue_area',
       'stock_movement',
       'company',
     ]);

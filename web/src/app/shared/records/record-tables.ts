@@ -56,3 +56,23 @@ export function tableCounts(
   }
   return [...counts].map(([table, count]) => ({ key: `records.tables.${table}`, count }));
 }
+
+/**
+ * The tables whose rows are only placed on a record (a location drawn on a floor), each worded under
+ * `records.placed_tables`: what a restore found placed elsewhere since is said by what it is, not by what names it.
+ */
+export const PLACED_TABLES = ['stock_location'] as const;
+
+/** What a restore left placed elsewhere, by the key that words its table, any other said as other records. */
+export function placedCounts(
+  uses: readonly TableCount[],
+): readonly { readonly key: string; readonly count: number }[] {
+  const counts = new Map<string, number>();
+  for (const use of uses) {
+    if (use.count <= 0) continue;
+    const placed = PLACED_TABLES.find((table) => table === use.table);
+    const key = placed === undefined ? 'records.tables.other' : `records.placed_tables.${placed}`;
+    counts.set(key, (counts.get(key) ?? 0) + use.count);
+  }
+  return [...counts].map(([key, count]) => ({ key, count }));
+}

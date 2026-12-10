@@ -77,6 +77,9 @@
       "recurring_invoice": "{{count}} {count, plural, one {facture récurrente} other {factures récurrentes}}",
       "recurring_expense": "{{count}} {count, plural, one {dépense récurrente} other {dépenses récurrentes}}"
     },
+    "placed_tables": {
+      "stock_location": "{{count}} {count, plural, one {emplacement} other {emplacements}}"
+    },
     "errors": {
       "network": "Le serveur ne répond pas. Réessayez dans un instant.",
       "not_found": "Cette suppression n’existe plus, ou vous ne pouvez pas la remettre.",
@@ -127,7 +130,8 @@
         "recurring_expense": "{{count}} {count, plural, one {dépense récurrente} other {dépenses récurrentes}}",
         "price_list": "{{count}} {count, plural, one {tarif} other {tarifs}}",
         "customer_group": "{{count}} {count, plural, one {groupe de clients} other {groupes de clients}}",
-        "stock_location": "{{count}} {count, plural, one {emplacement} other {emplacements}}"
+        "stock_location": "{{count}} {count, plural, one {emplacement} other {emplacements}}",
+        "venue_area": "{{count}} {count, plural, one {étage du plan} other {étages du plan}}"
       },
       "files": {
         "expense_attachment": "Fichier d’une dépense",
@@ -155,6 +159,7 @@
     },
     "links_cleared": "Le lien vers la fiche supprimée a été retiré de {{links}} ; annuler la suppression le remet.",
     "links_not_restored": "Le lien n’a pas été remis sur {{links}} : il a changé depuis la suppression, ou la fiche n’est plus là.",
+    "placed_not_restored": "Remis sans ce qui a été dessiné ailleurs depuis : {{links}}, qui y reste.",
     "file_removed": "« {{name}} » est retiré. Il reste {{duration}} dans Récemment supprimés."
   }
 }

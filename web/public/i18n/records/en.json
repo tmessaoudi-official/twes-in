@@ -77,6 +77,9 @@
       "recurring_invoice": "{{count}} {count, plural, one {recurring invoice} other {recurring invoices}}",
       "recurring_expense": "{{count}} {count, plural, one {recurring expense} other {recurring expenses}}"
     },
+    "placed_tables": {
+      "stock_location": "{{count}} {count, plural, one {location} other {locations}}"
+    },
     "errors": {
       "network": "The server is not answering. Try again in a moment.",
       "not_found": "This delete no longer exists, or you may not put it back.",
@@ -127,7 +130,8 @@
         "recurring_expense": "{{count}} {count, plural, one {recurring expense} other {recurring expenses}}",
         "price_list": "{{count}} {count, plural, one {price list} other {price lists}}",
         "customer_group": "{{count}} {count, plural, one {customer group} other {customer groups}}",
-        "stock_location": "{{count}} {count, plural, one {location} other {locations}}"
+        "stock_location": "{{count}} {count, plural, one {location} other {locations}}",
+        "venue_area": "{{count}} {count, plural, one {floor of the stock map} other {floors of the stock map}}"
       },
       "files": {
         "expense_attachment": "An expense’s file",
@@ -155,6 +159,7 @@
     },
     "links_cleared": "The link to the deleted record was taken off {{links}}; undoing the delete puts it back.",
     "links_not_restored": "The link was not put back on {{links}}: it changed since the delete, or the record is gone.",
+    "placed_not_restored": "Put back without what was drawn elsewhere since: {{links}}, which stays there.",
     "file_removed": "“{{name}}” is removed. It stays {{duration}} in Recently deleted."
   }
 }

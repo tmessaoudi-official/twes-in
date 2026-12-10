@@ -46,6 +46,7 @@ export const DELETABLE_SUBJECTS = [
   'price_list',
   'customer_group',
   'stock_location',
+  'venue_area',
 ] as const;
 
 /** The refusals of an undo sent again, each the outcome it already had. */

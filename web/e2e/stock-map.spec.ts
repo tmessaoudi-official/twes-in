@@ -155,7 +155,7 @@ async function clean(
           throw new Error(`DELETE ${url} answered ${response.status}`);
         }
       };
-      // A location leaves through the records' one delete, as the list's own « Supprimer » does.
+      // A location and a floor leave through the records' one delete, as the list's « Supprimer » and the floor's do.
       const dropRecord = async (subject: string, id: string): Promise<void> => {
         const response = await fetch(`${base}/record-removals`, {
           method: 'POST',
@@ -194,7 +194,7 @@ async function clean(
       }
       await dropRecord('stock_location', locationId);
       for (const floor of floors.filter((one) => one.name === name)) {
-        await drop(`${base}/stock-floors/${floor.id}`);
+        await dropRecord('venue_area', floor.id);
       }
     },
     [CSRF, fixture, floorName, sweep] as const,

@@ -1214,14 +1214,6 @@ describe('InventoryApi', () => {
     });
   });
 
-  it('says a floor is in use when it still carries rectangles', async () => {
-    const pending = api.deleteFloor('c1', 'f1');
-    const request = http.expectOne('/api/companies/c1/stock-floors/f1');
-    expect(request.request.method).toBe('DELETE');
-    request.flush('drawn', { status: 409, statusText: 'Conflict' });
-
-    await expect(pending).rejects.toMatchObject({ code: 'in_use' });
-  });
   // docs/SPEC.md § 7: what the stock is worth, read with the right to read costs.
   it('reads the valuation: a total and each product with its average cost, none where no stock has one', async () => {
     const pending = api.valuation('c1');

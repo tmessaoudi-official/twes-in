@@ -35,6 +35,7 @@ final class RecordWordsTest extends KernelTestCase
         $journal = self::read($web.'/src/app/activity/activity-list.ts');
         $deletable = self::listed($deletes, 'export const DELETABLE_SUBJECTS = [');
         $named = self::listed($tables, 'export const NAMED_TABLES = [');
+        $placedTables = self::listed($tables, 'export const PLACED_TABLES = [');
         $actions = self::listed($journal, 'export const ACTIVITY_ACTIONS: readonly string[] = [');
         $kinds = self::listed($journal, 'export const ACTIVITY_KINDS = [');
         $languages = ShippedLanguages::catalogue()->interface();
@@ -67,6 +68,20 @@ final class RecordWordsTest extends KernelTestCase
         }
         // Above what the vendors' and products' references alone count, so losing a module's declarations reds too.
         self::assertGreaterThanOrEqual(20, \count($counted));
+        // A row only placed on a record that its restore found placed elsewhere is said by what it is.
+        $placed = [];
+        foreach ($catalogue->references() as $reference) {
+            if (RecordUse::Placed === $reference->onDelete) {
+                $placed[$reference->table] = true;
+            }
+        }
+        self::assertNotEmpty($placed, 'a location drawn on a floor of the stock map');
+        foreach (array_keys($placed) as $table) {
+            self::assertContains($table, $placedTables, "$table is missing from PLACED_TABLES");
+            foreach ($languages as $language) {
+                self::assertIsString(self::at($words[$language], "records.placed_tables.$table"), "records.placed_tables.$table in $language");
+            }
+        }
         foreach (array_keys($counted) as $table) {
             self::assertContains($table, $named, "$table is missing from NAMED_TABLES");
             foreach ($languages as $language) {

@@ -106,23 +106,6 @@ final class DrawStockMapTest extends TestCase
         self::assertSame([$this->bay->getId()->toRfc4122()], array_map(static fn (StockLocation $l): string => $l->getId()->toRfc4122(), $this->map->drawingsOf($this->company, $ground)));
     }
 
-    public function testRemovingAFloorUnbindsWhatWasDrawnOnItAndKeepsTheLocations(): void
-    {
-        $ground = $this->floor('Rez-de-chaussée', 0);
-        $upstairs = $this->floor('Étage 1', 1);
-        $this->map->draw($this->company, $ground, $this->rack->getId(), $this->rect('1'), $this->actor);
-        $this->map->draw($this->company, $upstairs, $this->bay->getId(), $this->rect('1'), $this->actor);
-
-        $this->map->removeFloor($this->company, $ground, $this->actor);
-
-        self::assertNull($this->locations->get($this->company, $this->rack->getId())->getSpot());
-        self::assertSame('R1', $this->locations->get($this->company, $this->rack->getId())->getCode());
-        self::assertSame([], $this->spots->ofArea($ground));
-        // The other floor is untouched, rectangle and binding alike.
-        self::assertSame([$this->bay->getId()->toRfc4122()], array_map(static fn (StockLocation $l): string => $l->getId()->toRfc4122(), $this->map->drawingsOf($this->company, $upstairs)));
-        self::assertCount(1, $this->map->floors($this->company));
-    }
-
     public function testALocationOfAnotherCompanyIsNotDrawnAndNoRectangleIsLeftBehind(): void
     {
         $ground = $this->floor('Rez-de-chaussée', 0);

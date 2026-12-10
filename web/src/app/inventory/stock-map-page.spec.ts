@@ -58,6 +58,7 @@ import { By } from '@angular/platform-browser';
 import { COARSE_POINTER } from '../shared/ui/pointer';
 import { WINDOW_CLASS, type WindowClass } from '../shared/ui/window-class';
 import { ScanBus } from '../shared/scan/scan-bus';
+import { RecordDeletes } from '../shared/records/record-deletes';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { Immersive } from '../shared/ui/immersive';
 
@@ -78,8 +79,6 @@ class StaticLoader implements TranslateLoader {
             'Choisissez une forme : elle se pose au centre du plan, sélectionnée. Glissez-la ou tapez ses mesures, puis Enregistrer.',
           legend_items: { door: 'Porte', dock: 'Quai' },
           nothing_drawn: 'Rien n’est encore dessiné sur cet étage.',
-          remove_floor_message:
-            'L’étage « {{name}} » disparaît du plan, avec les murs dessinés dessus.',
           no_floor: 'Aucun étage n’est encore dessiné.',
           first: {
             title: 'Dessinez votre dépôt',
@@ -228,15 +227,17 @@ describe('StockMapPage', () => {
     reloadDrawings: vi.fn(),
     loadStructures: vi.fn(),
     reloadStructures: vi.fn(),
+    floorInHand: vi.fn(() => null),
+    forgetFloor: vi.fn(),
     createFloor: vi.fn(),
     reviseFloor: vi.fn(),
-    deleteFloor: vi.fn(),
     deleteLocation: vi.fn(),
     repeatDrawing: vi.fn(),
     changePlan: vi.fn(),
     clearError: vi.fn(),
     record: vi.fn(),
   };
+  const deletes = { remove: vi.fn() };
   const auth = {
     me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }),
     hasPermission: vi.fn(),
@@ -297,7 +298,7 @@ describe('StockMapPage', () => {
     facade.createFloor.mockReset().mockResolvedValue(true);
     facade.reviseFloor.mockReset().mockResolvedValue(true);
     facade.clearError.mockReset().mockImplementation(() => error.set(null));
-    facade.deleteFloor.mockReset().mockResolvedValue(true);
+    deletes.remove.mockReset().mockResolvedValue(true);
     facade.deleteLocation.mockReset().mockResolvedValue(true);
     facade.repeatDrawing.mockReset().mockResolvedValue(true);
     // The floor as the step left it: each rectangle and piece moved one version further, nothing created.
@@ -340,6 +341,7 @@ describe('StockMapPage', () => {
         }),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: InventoryFacade, useValue: facade },
+        { provide: RecordDeletes, useValue: deletes },
         { provide: AuthFacade, useValue: auth },
         { provide: Session, useExisting: AuthFacade },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
@@ -926,14 +928,7 @@ describe('StockMapPage', () => {
     expect(q('stock-floor-remove')).toBeNull();
   });
 
-  /** Answers the open question; the last dialog, since one just closed can still be in the page for a frame. */
-  async function answer(choice: 'run' | 'keep'): Promise<void> {
-    const buttons = document.querySelectorAll(`[data-testid="confirm-${choice}"]`);
-    (buttons[buttons.length - 1] as HTMLElement).click();
-    await settle();
-  }
-
-  it('asks before it removes a floor, naming it, as final, since its walls go with it', async () => {
+  it('removes a floor at once into « Récemment supprimés », naming it, with no question: its toast offers « Annuler »', async () => {
     q('stock-floor-f2')!.click();
     await settle();
     q('stock-floor-edit')!.click();
@@ -941,24 +936,14 @@ describe('StockMapPage', () => {
 
     q('stock-floor-remove')!.click();
     await settle();
-    expect(document.querySelector('[data-testid="confirm-message"]')?.textContent).toContain(
-      'L’étage « Étage 1 » disparaît du plan',
-    );
-    expect(document.querySelector('[data-testid="confirm-kind"]')?.getAttribute('data-kind')).toBe(
-      'definitif',
-    );
-    await answer('keep');
-    expect(facade.deleteFloor).not.toHaveBeenCalled();
 
-    q('stock-floor-remove')!.click();
-    await settle();
-    await answer('run');
-    await vi.waitFor(() => expect(facade.deleteFloor).toHaveBeenCalledWith('c1', 'f2'));
+    expect(document.querySelector('[data-testid="confirm-message"]')).toBeNull();
     await vi.waitFor(() =>
-      expect((TestBed.inject(Feedback) as RecordedFeedback).said).toContainEqual(
-        expect.objectContaining({ key: 'inventory.plan.floor_removed', effect: 'definitif' }),
-      ),
+      expect(deletes.remove).toHaveBeenCalledWith('c1', 'venue_area', [
+        { id: 'f2', label: 'Étage 1' },
+      ]),
     );
+    expect(q('stock-floor-remove')).toBeNull();
   });
 
   it('adds a floor of the company’s only establishment', async () => {

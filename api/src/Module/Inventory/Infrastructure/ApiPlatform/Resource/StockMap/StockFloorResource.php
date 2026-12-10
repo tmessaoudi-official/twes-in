@@ -11,11 +11,9 @@ namespace App\Module\Inventory\Infrastructure\ApiPlatform\Resource\StockMap;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
-use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\Put;
-use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\DeleteStockFloorProcessor;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\WriteStockFloorProcessor;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Provider\StockFloorCollectionProvider;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
@@ -56,12 +54,6 @@ use Symfony\Component\Validator\Constraints as Assert;
             normalizationContext: ['groups' => [self::READ]],
             denormalizationContext: ['groups' => [self::WRITE, RecordVersion::REVISE]],
             validationContext: ['groups' => [self::WRITE, RecordVersion::REVISE]],
-        ),
-        new Delete(
-            uriTemplate: '/companies/{companyId}/stock-floors/{floorId}',
-            processor: DeleteStockFloorProcessor::class,
-            security: 'is_granted("ROLE_USER")',
-            read: false,
         ),
     ],
 )]

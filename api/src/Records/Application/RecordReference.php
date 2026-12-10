@@ -89,6 +89,12 @@ final readonly class RecordReference
         return new self($table, $column, $subject, RecordUse::Cleared, $onMerge, $link, $why);
     }
 
+    /** The column only places the row on the record: always emptied when it goes, filled again when it is restored. */
+    public static function placed(string $table, string $column, string $subject, string $why): self
+    {
+        return new self($table, $column, $subject, RecordUse::Placed, RecordMerge::Ignored, RecordLink::Id, $why);
+    }
+
     /**
      * The column never names the subject, or names it only as history (the audit's), which neither a delete nor a merge
      * changes; null for every subject at once.

@@ -5,9 +5,9 @@ import { TranslateService } from '@ngx-translate/core';
 import type { SaidEffect } from '../effects/effects';
 import { Feedback } from '../feedback/feedback';
 import { TextsParts } from '../i18n/texts-part';
-import { LINKS_CLEARED, LINKS_NOT_RESTORED } from './record-effects';
+import { LINKS_CLEARED, LINKS_NOT_RESTORED, PLACED_NOT_RESTORED } from './record-effects';
 import type { TableCount } from './record-removals-api';
-import { tableCounts } from './record-tables';
+import { placedCounts, tableCounts } from './record-tables';
 import { RECORDS_TEXTS } from './records-texts';
 
 /**
@@ -23,20 +23,23 @@ export class RecordEffectsSaid {
 
   async said(effects: readonly SaidEffect[]): Promise<void> {
     await this.texts.open(RECORDS_TEXTS);
-    for (const kind of [LINKS_CLEARED, LINKS_NOT_RESTORED]) {
+    for (const kind of [LINKS_CLEARED, LINKS_NOT_RESTORED, PLACED_NOT_RESTORED]) {
       const own = effects.filter((effect) => effect.kind === kind);
       if (own.length === 0) continue;
       await this.feedback.idle();
-      this.feedback.notice(kind, { links: this.counted(own.map(countOf)) });
+      const uses = own.map(countOf);
+      this.feedback.notice(kind, {
+        links: this.counted(kind === PLACED_NOT_RESTORED ? placedCounts(uses) : tableCounts(uses)),
+      });
     }
   }
 
   /** « 2 sous-catégories et 1 fournisseur », a table the screens do not name counted as other records. */
-  private counted(uses: readonly TableCount[]): string {
+  private counted(counts: readonly { readonly key: string; readonly count: number }[]): string {
     const language =
       this.translate.getCurrentLang() ?? this.translate.getFallbackLang() ?? undefined;
     return new Intl.ListFormat(language, { type: 'conjunction' }).format(
-      tableCounts(uses).map(({ key, count }) => this.translate.instant(key, { count }) as string),
+      counts.map(({ key, count }) => this.translate.instant(key, { count }) as string),
     );
   }
 }

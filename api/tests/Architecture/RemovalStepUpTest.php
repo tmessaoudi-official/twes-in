@@ -50,7 +50,6 @@ final class RemovalStepUpTest extends KernelTestCase
         '_api_/companies/{companyId}/roles/{roleId}_delete' => ['access', 'a role removed changes what its members may do'],
         '_api_/companies/{companyId}/settings/{key}_delete' => ['setting', 'a setting back to what the company starts from'],
         '_api_/companies/{companyId}/stock-drawings/{drawingId}_delete' => ['kept', 'a drawing of the stock map, final behind a dialog'],
-        '_api_/companies/{companyId}/stock-floors/{floorId}_delete' => ['kept', 'a floor of the stock map, final behind a dialog'],
         '_api_/companies/{companyId}/stock-move-failures/{failureId}_delete' => ['part', 'a failed stock move put aside once read'],
         '_api_/companies/{companyId}/stock-movements/{movementId}/attachments/{attachmentId}_delete' => ['part', 'a loss’s photo, put back through its own « Annuler »'],
         '_api_/companies/{companyId}/stock-structures/{structureId}_delete' => ['kept', 'a structure of the stock map, final behind a dialog'],

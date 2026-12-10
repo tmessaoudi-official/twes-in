@@ -53,10 +53,8 @@ import { INVENTORY_TABS } from './inventory-nav';
 import { PageTabs } from '../shared/ui/page-tabs';
 import { Immersive } from '../shared/ui/immersive';
 import { ScreenActions } from '../shared/actions/screen-actions';
-import type { ActionConfirm, ScreenAction } from '../shared/actions/screen-action';
-import { runAction } from '../shared/actions/run-action';
-import { ConfirmDialog } from '../shared/ui/confirm-dialog';
-import { MatDialog } from '@angular/material/dialog';
+import type { ScreenAction } from '../shared/actions/screen-action';
+import { RecordDeletes } from '../shared/records/record-deletes';
 import { isTypingTarget } from '../shared/actions/shortcuts';
 import {
   type StockDrawingRow,
@@ -345,7 +343,7 @@ export class StockMapPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly facade = inject(InventoryFacade);
   private readonly feedback = inject(Feedback);
-  private readonly dialog = inject(MatDialog);
+  private readonly deletes = inject(RecordDeletes);
   private readonly auth = inject(AuthFacade);
   private readonly settings = inject(SettingsFacade);
   private readonly route = inject(ActivatedRoute);
@@ -1113,8 +1111,14 @@ export class StockMapPage implements OnInit {
       ['venue_area', 'venue_spot', 'venue_structure', 'stock_location'],
       async () => {
         await this.facade.loadPlanContext(companyId);
-        await this.facade.reloadDrawings(companyId);
-        await this.facade.reloadStructures(companyId);
+        // A floor deleted, here or elsewhere, gives way to the one left; one put back shows where none was.
+        const floor = this.floor()?.id ?? null;
+        if (floor !== this.facade.floorInHand()) {
+          await this.showFloor(floor);
+        } else {
+          await this.facade.reloadDrawings(companyId);
+          await this.facade.reloadStructures(companyId);
+        }
         await this.facade.reloadWhereabouts(companyId);
       },
       this.destroyRef,
@@ -1436,6 +1440,8 @@ export class StockMapPage implements OnInit {
     if (companyId && floorId) {
       await this.facade.loadDrawings(companyId, floorId);
       await this.facade.loadStructures(companyId, floorId);
+    } else {
+      this.facade.forgetFloor();
     }
     this.offerKept(floorId);
   }
@@ -2854,42 +2860,15 @@ export class StockMapPage implements OnInit {
   }
 
   /**
-   * Only a floor with no location drawn on it is offered, yet its walls and racks go with it and nothing draws them
-   * again: the question names it before anything goes.
+   * Only a floor with no location drawn on it is offered. It goes at once, its walls and racks with it, into
+   * « Récemment supprimés », whose toast offers « Annuler »: nothing asks first. The live change it sets off shows
+   * the floor that is left.
    */
-  protected removeFloor(row: StockFloorRow): void {
-    if (this.busy()) return;
-    runAction(
-      {
-        run: () => void this.removeFloorAsked(row),
-        confirm: {
-          kind: 'definitif',
-          title: 'inventory.plan.remove_floor_title',
-          message: 'inventory.plan.remove_floor_message',
-          messageParams: { name: row.name },
-          confirmLabel: 'inventory.plan.remove_floor',
-          keepLabel: 'inventory.plan.keep_floor',
-        },
-      },
-      (asked) =>
-        this.dialog
-          .open<ConfirmDialog, ActionConfirm, boolean>(ConfirmDialog, {
-            data: asked,
-            autoFocus: 'dialog',
-          })
-          .afterClosed(),
-    );
-  }
-
-  private async removeFloorAsked(row: StockFloorRow): Promise<void> {
+  protected async removeFloor(row: StockFloorRow): Promise<void> {
     const companyId = this.company()?.id;
-    if (!companyId) return;
-
-    const removed = await this.facade.deleteFloor(companyId, row.id);
-    if (removed) {
+    if (!companyId || this.busy()) return;
+    if (await this.deletes.remove(companyId, 'venue_area', [{ id: row.id, label: row.name }])) {
       this.editingFloor.set(null);
-      await this.showFloor(this.floors()[0]?.id ?? null);
-      this.feedback.effect('inventory.plan.floor_removed', {}, 'definitif');
     }
   }
 }

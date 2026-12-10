@@ -264,6 +264,7 @@ export const ACTIVITY_ACTIONS: readonly string[] = [
   'text.reset',
   'venue_area.created',
   'venue_area.deleted',
+  'venue_area.restored',
   'venue_area.revised',
   'venue_spot.created',
   'venue_spot.deleted',

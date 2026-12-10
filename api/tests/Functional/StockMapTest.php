@@ -129,22 +129,111 @@ final class StockMapTest extends ApiTestCase
         self::assertStringContainsString('imageMetresWide', (string) $this->client->getResponse()->getContent());
     }
 
-    public function testRemovingAFloorTakesItsRectanglesAndLeavesTheLocationsStanding(): void
+    /**
+     * A floor leaves as every record does, through the records' one delete, asking nothing, and waits in « Récemment
+     * supprimés »: its rectangles and its walls go with it, the locations drawn on it stay standing, undrawn, and putting
+     * it back draws them again where nothing was drawn for them since.
+     */
+    public function testAFloorGoesToTheBinWithItsDrawingsAndComesBackDrawn(): void
     {
-        $this->signedIn(['stock.read', 'stock.write']);
+        $this->signedIn(['stock.read', 'stock.write', 'stock.remove']);
         $this->locations();
-        $this->postJson($this->path('stock-floors'), ['establishmentId' => $this->establishmentId, 'name' => 'Rez-de-chaussée', 'level' => 0, 'widthMetres' => '24', 'depthMetres' => '15']);
-        $ground = $this->stringAt($this->json(), 'id');
+        $ground = $this->floor();
         $this->postJson($this->path('stock-floors', $ground).'/drawings', $this->drawing(['locationId' => $this->rackId]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->path('stock-floors', $ground).'/structures', $this->piece([]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->path('stock-floors'), ['establishmentId' => $this->establishmentId, 'name' => 'Mezzanine', 'level' => 1, 'widthMetres' => '24', 'depthMetres' => '15']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $upstairs = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path('stock-floors', $upstairs).'/structures', $this->piece([]));
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
 
         $this->sendJson('DELETE', $this->path('stock-floors', $ground));
+        self::assertResponseStatusCodeSame(Response::HTTP_METHOD_NOT_ALLOWED, 'its own delete is retired');
 
-        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->postJson($this->path('record-removals'), ['subject' => 'venue_area', 'ids' => [$ground]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
         $this->getJson($this->path('stock-floors'));
-        self::assertSame([], $this->jsonList());
+        self::assertSame(['Mezzanine'], array_column($this->jsonList(), 'name'));
+        $this->getJson($this->path('stock-floors', $upstairs).'/structures');
+        self::assertSame(['wall'], array_column($this->jsonList(), 'kind'), 'another floor keeps its building');
         $this->getJson($this->path('stock-locations'));
         self::assertContains('R1', array_column($this->jsonList(), 'code'), 'a location that is no longer drawn is still a location');
+        self::assertNull($this->spotOf($this->rackId), 'undrawn while its floor is in the bin');
+
+        $this->postJson($this->path("record-removals/$removal/restore"), null);
+        self::assertResponseIsSuccessful();
+        $this->getJson($this->path('stock-floors'));
+        self::assertSame(['Rez-de-chaussée', 'Mezzanine'], array_column($this->jsonList(), 'name'));
+        $this->getJson($this->path('stock-floors', $ground).'/drawings');
+        self::assertSame([$this->rackId], array_column($this->jsonList(), 'locationId'), 'the rectangle came back');
+        self::assertNotNull($this->spotOf($this->rackId), 'and the location is drawn on it again');
+        $this->getJson($this->path('stock-floors', $ground).'/structures');
+        self::assertSame(['wall'], array_column($this->jsonList(), 'kind'), 'the wall came back');
+
+        $actions = $this->em()->getConnection()->fetchFirstColumn("SELECT action FROM audit_log WHERE entity_type = 'venue_area' ORDER BY action");
+        self::assertContains('venue_area.deleted', $actions);
+        self::assertContains('venue_area.restored', $actions);
+    }
+
+    /**
+     * A location drawn on another floor while its own was in the bin stays where it was drawn since: the floor comes
+     * back without it, and the restore says so in its own words, never as a link it could not write back.
+     */
+    public function testAFloorPutBackLeavesALocationDrawnElsewhereSinceWhereItIs(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'stock.remove']);
+        $this->locations();
+        $ground = $this->floor();
+        $this->postJson($this->path('stock-floors', $ground).'/drawings', $this->drawing(['locationId' => $this->rackId]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->path('record-removals'), ['subject' => 'venue_area', 'ids' => [$ground]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+        self::assertSame([], $this->effects('records.links_cleared'), 'a location taken off the plan is no link the company chose to empty');
+        $this->postJson($this->path('stock-floors'), ['establishmentId' => $this->establishmentId, 'name' => 'Mezzanine', 'level' => 1, 'widthMetres' => '24', 'depthMetres' => '15']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $upstairs = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path('stock-floors', $upstairs).'/drawings', $this->drawing(['locationId' => $this->rackId]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $spot = $this->spotOf($this->rackId);
+
+        $this->postJson($this->path("record-removals/$removal/restore"), null);
+        self::assertResponseIsSuccessful();
+        self::assertSame([['kind' => 'records.placed_not_restored', 'id' => $removal, 'params' => ['table' => 'stock_location', 'column' => 'spot_id', 'count' => 1]]], $this->effects('records.placed_not_restored'));
+        self::assertSame([], $this->effects('records.links_not_restored'));
+        self::assertSame($spot, $this->spotOf($this->rackId), 'still drawn upstairs');
+        $this->getJson($this->path('stock-floors', $ground).'/drawings');
+        self::assertSame([], $this->jsonList(), 'nothing of it drawn on the floor put back');
+    }
+
+    /** A floor put back on a level another floor has taken since is refused, and stays in the bin. */
+    public function testAFloorPutBackOnALevelTakenSinceIsRefused(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'stock.remove']);
+        $ground = $this->floor();
+        $this->postJson($this->path('record-removals'), ['subject' => 'venue_area', 'ids' => [$ground]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+        $this->floor();
+
+        $this->postJson($this->path("record-removals/$removal/restore"), null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        $this->getJson($this->path('stock-floors'));
+        self::assertCount(1, $this->jsonList(), 'the floor in its place stays the only one');
+    }
+
+    /** Deleting a floor asks the permission that removes stock records; writing them is not enough. */
+    public function testAFloorIsDeletedOnlyByWhoeverRemovesStockRecords(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write']);
+        $ground = $this->floor();
+        $this->postJson($this->path('record-removals'), ['subject' => 'venue_area', 'ids' => [$ground]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->getJson($this->path('stock-floors'));
+        self::assertCount(1, $this->jsonList());
     }
 
     public function testWhatIsRefusedOnTheSurfaceIsRefusedWithItsField(): void
@@ -824,6 +913,14 @@ final class StockMapTest extends ApiTestCase
     private function newPlace(string $kind, string $code, string $name): array
     {
         return ['newLocationKind' => $kind, 'newLocationCode' => $code, 'newLocationName' => $name];
+    }
+
+    /** The rectangle a location is drawn as, read where the stock keeps it. */
+    private function spotOf(string $locationId): ?string
+    {
+        $spot = $this->em()->getConnection()->fetchOne('SELECT spot_id FROM stock_location WHERE id = :id', ['id' => $locationId]);
+
+        return \is_string($spot) ? $spot : null;
     }
 
     private function path(string $resource, ?string $id = null): string
