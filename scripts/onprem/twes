@@ -161,7 +161,11 @@ lan_address() {
 }
 
 # Compose on the release running here, at the address it was started with.
-compose() { LAN_HOST=$(cat "$state/lan-host") bash "$deploy" --compose "$values" "$@"; }
+# Compose hands a container its caller's input on exec and run and reads it whole, so a call nobody fed took the answers
+# typed or pasted after it (`twes reset` refused its own name, move-check, 2026-12-10): a call reads nothing unless it is
+# fed on purpose, through compose_fed.
+compose() { LAN_HOST=$(cat "$state/lan-host") bash "$deploy" --compose "$values" "$@" < /dev/null; }
+compose_fed() { LAN_HOST=$(cat "$state/lan-host") bash "$deploy" --compose "$values" "$@"; }
 
 # What runs now: the last release deploy.sh started here, whichever way.
 running() { if [[ -f "$records/history" ]]; then awk '$2 == "deployed" || $2 == "started" { r = $3 } END { print r }' "$records/history"; fi; }
@@ -462,7 +466,7 @@ install() {
     email=$(address_asked "The platform operator's mail address (the developer's sign-in):")
     first=$(ask "Their password:" secret); second=$(ask "Again:" secret)
     [[ "$first" == "$second" ]] || refuse "the two passwords differ: twes install again"
-    printf '%s\n' "$first" | compose exec -T api bin/console app:seed --no-interaction "--operator-email=$email" \
+    printf '%s\n' "$first" | compose_fed exec -T api bin/console app:seed --no-interaction "--operator-email=$email" \
       --operator-password-stdin --without-company >&2 || refuse "the application did not make the operator: read its answer above, then twes install again"
     echo "$email" > "$state/operator"
   fi
@@ -797,7 +801,7 @@ end_named_grants() { # statement
     -c "SELECT count(*) FROM information_schema.columns WHERE table_name = 'support_grant' AND column_name = 'operator_named'") \
     || { echo failed; return 0; }
   case "$named" in 0) echo 0; return 0 ;; 1) ;; *) echo failed; return 0 ;; esac
-  ended=$(printf '%s\n' "$1" | compose exec -T postgres psql -U twes -d twes -v ON_ERROR_STOP=1 -qtAX) || { echo failed; return 0; }
+  ended=$(printf '%s\n' "$1" | compose_fed exec -T postgres psql -U twes -d twes -v ON_ERROR_STOP=1 -qtAX) || { echo failed; return 0; }
   [[ "$ended" =~ ^[0-9]+$ ]] && echo "$ended" || echo failed
 }
 

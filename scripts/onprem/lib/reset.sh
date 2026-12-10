@@ -75,7 +75,7 @@ reset_installation() { # --with-issued-documents or nothing
   reset_began=yes
 
   if [[ "$mode" == in-place ]]; then
-    emptied=$(printf '%s\n' "$project" | compose run -T --rm --no-deps migrate bin/console app:platform:reset --force \
+    emptied=$(printf '%s\n' "$project" | compose_fed run -T --rm --no-deps migrate bin/console app:platform:reset --force \
       "--installation=$project" "--by=$(id -un)" --json) || refuse "app:platform:reset did not empty the installation: read its answer above"
     say "reset: emptied in place $emptied"
   fi
@@ -92,7 +92,7 @@ reset_installation() { # --with-issued-documents or nothing
     say "reset: removed the volumes ${reset_volumes[*]} of $project"
   fi
   LAN_HOST=$(cat "$state/lan-host") bash "$deploy" --again "$values" || refuse "the installation did not start again"
-  printf '%s\n' "$first" | compose exec -T api bin/console app:seed --no-interaction "--operator-email=$email" \
+  printf '%s\n' "$first" | compose_fed exec -T api bin/console app:seed --no-interaction "--operator-email=$email" \
     --operator-password-stdin --without-company >&2 || refuse "the application did not make the operator: read its answer above"
   echo "$email" > "$state/operator"
   compose exec -T backup twes-backup init || refuse "the backups' new stanza was not made: read the backup service's answer above"

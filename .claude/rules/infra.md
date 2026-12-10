@@ -164,3 +164,7 @@ the end of § Lessons here.
 - `compose run <service> sh -c '…'` keeps the service's entrypoint: a shop's edge has `[sh, -c]`, so `twes import` ran a
   bare `sh` that read the authority's tar as its script (« sh: local/0000700…: not found »). Name the entrypoint
   (`--entrypoint sh edge -c '…'`) for a service that overrides it; the fake compose refuses the old form (2026-12-10).
+- `docker compose exec -T` hands the container its caller's input too, and reads it whole (probed): in `twes reset`, the
+  inventory read before the first question took every answer piped to it, and the reset refused its own name. `twes`'s
+  `compose` reads /dev/null; a call fed on purpose goes through `compose_fed`; twes.test.sh's fake compose eats an exec's
+  or run's input as compose does, so a new unfed call before a question reds there (2026-12-10).

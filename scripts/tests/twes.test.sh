@@ -58,6 +58,10 @@ case "$mode" in
     grep -q " $rev " "$records/history" 2>/dev/null || { echo "never deployed here" >&2; exit 1; }
     if [[ "${AGAIN_EXIT:-0}" == 0 ]]; then echo "t started $rev again" >> "$records/history"; else echo "t failed $rev again" >> "$records/history"; exit 1; fi ;;
   --compose)
+    # Compose hands a container its caller's input on exec and run, and reads it whole: a call twes did not mean to feed
+    # takes the answers typed or pasted after it (move-check, 2026-12-10). Each such call here eats its input as compose
+    # does; a case that reads what it was fed finds it on its own input.
+    case "$1" in exec | run) if [[ ! -t 0 ]]; then cat > "$TMPDIR/compose-input.$$"; exec < "$TMPDIR/compose-input.$$"; rm -f "$TMPDIR/compose-input.$$"; fi ;; esac
     case "$*" in
       "exec -T backup twes-backup before-update") [[ -n "${BACKUP_LABEL:-}" ]] || exit 1; echo "2026 twes-backup before-update: $BACKUP_LABEL" ;;
       "exec -T api bin/console app:installation:tell"*) echo "$*" >> "$TMPDIR/told"; [[ -z "${TELL_SAYS:-}" ]] || echo "$TELL_SAYS"; exit "${TELL_EXIT:-0}" ;;
