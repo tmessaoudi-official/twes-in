@@ -239,7 +239,7 @@ if ((Invoke-Ubuntu $atRelease) -ne 0) { Stop-Install "no release is published at
 # The tag is verified here, against the fingerprint this installer carries, before anything from the checkout runs: twes
 # install shows the checkout's own key to confirm, and a forged tag's twes could show any. A tag signed by a key a forged
 # checkout carries fails too, since the fingerprint compared is this file's.
-$verify = 'cd ~/twes-in || exit 2; git status --porcelain | grep -q . && exit 3; t=$(git describe --exact-match --tags HEAD) || exit 4; g=$(mktemp -d); gpg --homedir $g --batch --quiet --import infra/onprem/release-key.asc; f=$(GNUPGHOME=$g git verify-tag --raw $t 2>&1 | awk ''$2 ~ /^VALIDSIG$/ { print $NF }''); gpgconf --homedir $g --kill all; rm -rf $g; test x$f = xRELEASE_KEY || exit 5'
+$verify = 'cd ~/twes-in || exit 2; git --no-optional-locks status --porcelain | grep -q . && exit 3; t=$(git describe --exact-match --tags HEAD) || exit 4; g=$(mktemp -d); gpg --homedir $g --batch --quiet --import infra/onprem/release-key.asc; f=$(GNUPGHOME=$g git verify-tag --raw $t 2>&1 | awk ''$2 ~ /^VALIDSIG$/ { print $NF }''); gpgconf --homedir $g --kill all; rm -rf $g; test x$f = xRELEASE_KEY || exit 5'
 switch (Invoke-Ubuntu $verify.Replace('RELEASE_KEY', $ReleaseKey)) {
     0 { Write-Host "twes-in: the release checked out is signed by the release key $ReleaseKey" }
     3 { Stop-Install "the checkout ~/twes-in in $Distribution holds changes of its own: nothing from it is run. Remove it (wsl -d $Distribution -- rm -rf ~/twes-in), then run this again." }

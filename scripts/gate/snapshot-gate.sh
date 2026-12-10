@@ -108,7 +108,7 @@ commit() {
   git update-ref -m "commit (snapshot gate): $(head -n 1 "$message")" "refs/heads/$branch" "$commit" "$head" || refuse "the branch moved while committing"
   rm -f "$green"
   head -n 1 "$message"
-  git status --porcelain
+  git --no-optional-locks status --porcelain
   git log --oneline -1
 }
 

@@ -1056,6 +1056,9 @@ checkout_check() { # shop folder
   (HOME=$1 bash -c "$line" 2>&1)
 }
 d=$(installed); out=$(checkout_check "$d"); check "installer: a clean checkout at a tag the developer signed passes" $? 0 "$out" ""
+# Reading the checkout writes nothing: a refreshing git status takes git's lock, which a kill would leave behind.
+d=$(installed); git -C "$d/twes-in" ls-files -z | (cd "$d/twes-in" && xargs -0 -r touch -d @1893456000); index=$(stat -c %i "$d/twes-in/.git/index")
+checkout_check "$d" > /dev/null; check "  reading the checkout leaves its index unwritten" 0 0 "[$(stat -c %i "$d/twes-in/.git/index")]" "[$index]"
 echo '# changed' >> "$d/twes-in/scripts/onprem/twes"; out=$(checkout_check "$d"); check "  a changed file refused" $? 3 "$out" ""
 d=$(installed); touch "$d/twes-in/extra.sh"; out=$(checkout_check "$d"); check "  a file of its own refused" $? 3 "$out" ""
 d=$(installed); git -C "$d/twes-in" commit -q --allow-empty -m three; out=$(checkout_check "$d"); check "  a checkout at no tag refused" $? 4 "$out" ""
@@ -1279,6 +1282,13 @@ check "  held" 0 0 "[$( [[ -f "$n/etc/state/hold" ]] && echo held)]" "[held]"
 out=$(twes "$n" start); check "  its start refused meanwhile" $? 1 "$out" "an import was cut short here"
 out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "  the same import again: done" $? 0 "$out" "imported: $OLD"
 check "  no longer held" 0 0 "[$( [[ -f "$n/etc/state/hold" || -f "$n/etc/state/import-in-progress" ]] && echo held)]" "[]"
+# Cut while a git of its own held the checkout's lock (killed, or the computer switched off): the lock stays behind,
+# and the same import, the only writer of a held checkout, takes it again over it.
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+out=$(printf '%s\n' "$PASS" | RESTORE_EXIT=1 importing "$n" import "$a"); check "  cut once more" $? 1 "$out" "twes import $a again takes it from the start"
+touch "$n/twes-in/.git/index.lock"
+out=$(printf '%s\n' "$PASS" | importing "$n" import "$a" 2>&1); check "  git's lock left by the cut: the same import again: done" $? 0 "$out" "imported: $OLD"
+check "  saying the lock was removed" 0 0 "$out" "a checkout cut short left git's lock: removed"
 # Cut short, its start and hold off point back at the import: started half set up, the next import would restore over
 # what it issued meanwhile.
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
@@ -1303,8 +1313,11 @@ n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d); mkdir -p "$n/etc
 out=$(printf '%s\n' "$PASS" | importing "$n" import "$a" 2>&1); check "  any step failing once it writes: held, said how to go on" $? 1 "$out" "half set up; twes import $a again takes it from the start"
 # A checkout with local changes: the move to the archive's release would fail half way, so refused before any write.
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d); echo changed >> "$n/twes-in/infra/postgres/Dockerfile"
+# Its every file's time moved, so a git status that refreshes the index would write it, under git's lock.
+git -C "$n/twes-in" ls-files -z | (cd "$n/twes-in" && xargs -0 -r touch -d @1893456000); index=$(stat -c %i "$n/twes-in/.git/index")
 out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "  a checkout with local changes refused" $? 1 "$out" "local changes"
 check "  nothing written" 0 0 "[$(imported_nothing "$n")]" "[]"
+check "  its index not written either: reading the checkout takes no lock a kill would leave" 0 0 "[$(stat -c %i "$n/twes-in/.git/index")]" "[$index]"
 out=$(twes "$n" import); check "  no archive named: its usage" $? 2 "$out" "import <archive>"
 
 # The import cases run after the release keys' own check: a link left by any case is seen here.

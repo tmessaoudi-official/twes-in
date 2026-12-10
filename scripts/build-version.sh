@@ -34,8 +34,9 @@ part() {
   day=$(TZ=Europe/Paris git log -1 --format=%cd --date=format-local:%Y.%m.%d -- $paths)
   # shellcheck disable=SC2086
   count=$(TZ=Europe/Paris git log --format=%cd --date=format-local:%Y.%m.%d -- $paths | grep -cxF -e "$day")
+  # Without git's optional lock: a refreshing status would hold it, refusing a commit or checkout run beside a build.
   # shellcheck disable=SC2086
-  if [[ -n $(git status --porcelain -- $paths) ]]; then dirty=-dirty; fi
+  if [[ -n $(git --no-optional-locks status --porcelain -- $paths) ]]; then dirty=-dirty; fi
   echo "$day.$count$dirty $commit"
 }
 

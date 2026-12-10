@@ -168,3 +168,8 @@ the end of § Lessons here.
   inventory read before the first question took every answer piped to it, and the reset refused its own name. `twes`'s
   `compose` reads /dev/null; a call fed on purpose goes through `compose_fed`; twes.test.sh's fake compose eats an exec's
   or run's input as compose does, so a new unfed call before a question reds there (2026-12-10).
+- A plain `git status` writes the index under `.git/index.lock` whenever a file's time moved (strace: `O_CREAT|O_EXCL`,
+  then a rename), and killed there it leaves the lock, which refuses the next `git checkout` (exit 128). move-check's kill
+  landed inside `deploy.sh`'s status, run before every `twes` compose call, and the retaken import died at its checkout.
+  A read of a checkout's state says `git --no-optional-locks status`; a step that is the checkout's only writer (a held
+  import taken again, `take_back`) removes a lock its cut left. The tests hold the index's inode across a read (2026-12-10).

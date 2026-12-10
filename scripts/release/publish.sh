@@ -18,7 +18,7 @@ prefix=${1%/} release=$2
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 refuse() { echo "publish: refused — $*" >&2; exit 1; }
 
-changed=$(git -C "$root" status --porcelain --untracked-files=all)
+changed=$(git -C "$root" --no-optional-locks status --porcelain --untracked-files=all)
 [[ -z "$changed" ]] || refuse "the checkout differs from its commit, and the images would carry it:
 $changed"
 revision=$(git -C "$root" rev-parse HEAD)

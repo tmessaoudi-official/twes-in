@@ -75,6 +75,12 @@ d=$(fixture); local_only=$(git -C "$d/src" rev-parse HEAD)
 out=$(follow "$d" MASTER="$local_only"); check "images of a commit origin's master does not hold are refused" $? 1 "$out" "origin/master"
 [[ -z "$(deployed "$d")" ]]; check "  deploying nothing" $? 0 "" ""
 
+# Reading the checkout's state writes nothing: a git status refreshing the index takes git's lock, and one killed there
+# leaves it, refusing the next checkout. Every tracked file's time moved, so a refreshing status would write the index.
+d=$(fixture); first=$(git -C "$d/staging" rev-parse HEAD)
+git -C "$d/staging" ls-files -z | (cd "$d/staging" && xargs -0 -r touch -d @1893456000); index=$(stat -c %i "$d/staging/.git/index")
+follow "$d" WEB_REV="$first" >/dev/null
+check "reading the checkout's state leaves its index unwritten" 0 0 "[$(stat -c %i "$d/staging/.git/index")]" "[$index]"
 d=$(fixture); echo x > "$d/staging/stray"
 out=$(follow "$d"); check "a checkout someone changed is refused" $? 1 "$out" "stray"
 

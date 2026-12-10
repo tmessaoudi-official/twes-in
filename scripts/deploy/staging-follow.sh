@@ -22,7 +22,8 @@ main() {
     return 0
   fi
   local changed
-  changed=$(git -C "$root" status --porcelain --untracked-files=all)
+  # Without git's optional lock, which a status killed while refreshing the index would leave for the checkout below.
+  changed=$(git -C "$root" --no-optional-locks status --porcelain --untracked-files=all)
   [[ -z "$changed" ]] || refuse "the checkout differs from its commit:
 $changed"
 

@@ -55,7 +55,9 @@ fi
 [[ -f "$values" ]] || refuse "no values file at $values (scripts/deploy/new-instance.sh writes one)"
 [[ "$(stat -c %a "$values")" == 600 ]] || refuse "$values may be read by others than its owner: chmod 600 it"
 commit=$(git -C "$root" rev-parse HEAD)
-changed=$(git -C "$root" status --porcelain --untracked-files=all)
+# Read without git's optional lock: a status refreshing the index writes it under that lock, and killed there (twes runs
+# this before every compose command, a cut import's among them) it leaves the lock, which refuses the next checkout.
+changed=$(git -C "$root" --no-optional-locks status --porcelain --untracked-files=all)
 [[ -z "$changed" ]] || refuse "the checkout differs from its commit, and the deployment would carry it:
 $changed"
 

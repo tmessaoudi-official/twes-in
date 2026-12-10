@@ -12,8 +12,9 @@
 # MANIFEST's. A check that fails holds the installation. What a person does by hand after a move ends it, as a list.
 
 import_installation() { # archive
-  local archive=$1 passphrase release tag commit major want label counts now_counts image images=() opened code why importing=1
+  local archive=$1 passphrase release tag commit major want label counts now_counts image images=() opened code why importing=1 retake=''
   # An import cut short once it began writing left its marker: the same command takes it again from the start.
+  [[ ! -f "$state/import-in-progress" ]] || retake=1
   [[ ! -f "$values" || -z "$(running)" || -f "$state/import-in-progress" ]] \
     || refuse "an installation runs here: twes import sets up a computer that has none; nothing imported"
   export_readable "$archive"
@@ -68,7 +69,8 @@ import_installation() { # archive
   [[ "$(awk 'index($0, "TWES_INSTALL=") == 1 { v = substr($0, 14) } END { print v }' "$opened")" == onprem ]] \
     || refuse "the archive's values are not a shop's (TWES_INSTALL=onprem); nothing imported"
   # The move to the archive's release would carry local changes along or stop half way; deploy.sh refuses them anyway.
-  [[ -z "$(git -C "$root" status --porcelain --untracked-files=no)" ]] \
+  # Read without git's optional lock, which a status killed while refreshing the index would leave behind.
+  [[ -z "$(git -C "$root" --no-optional-locks status --porcelain --untracked-files=no)" ]] \
     || refuse "this checkout has local changes (git -C $root status): the move to $tag would stop on them; nothing imported"
   # From here on it writes: held, so no tick, update or start acts on half an installation (its own start, which
   # `importing` names, passes), until the checks below have passed.
@@ -88,6 +90,12 @@ import_installation() { # archive
   cp -a "$import_work/keys/." "$keys/"
   tar -xOf "$archive" releases.tar | tar -C "$records" -xf -
   tar -xOf "$archive" state.tar | tar -C "$state" -xf -
+  # Taken again after a cut, the installation held since: this import is the checkout's only writer, so a lock git left
+  # is the cut's own (its checkout killed), and kept it would refuse this checkout and every later try.
+  if [[ -n "$retake" && -e "$root/.git/index.lock" ]]; then
+    say "a checkout cut short left git's lock: removed"
+    rm -f "$root/.git/index.lock"
+  fi
   git -C "$root" checkout --quiet --detach "$commit"
   echo "$(lan_address)" > "$state/lan-host"
   # Taken again after a cut inside its start, the stack is up (or back at boot): every container stopped first, as

@@ -377,5 +377,14 @@ d=$(defaults_repo 'SHOP_GREETING=Bonjour'); e=$(onprem_values); annotate "$d" "$
 run "$d" --compose "$e" ps >/dev/null
 check "a command that makes no container writes nothing to the values" 0 0 "$(grep -c SHOP_GREETING "$e")" "0"
 
+# Reading the checkout's state writes nothing: a git status refreshing the index takes git's lock, and one killed there
+# (twes compose runs this before every command, a cut import's checks among them) leaves the lock, which refuses the
+# next checkout. Every tracked file's time moved, so a refreshing status would write the index.
+d=$(repo); e=$(onprem_values); head=$(git -C "$d" rev-parse HEAD); annotate "$d" "$(release_lines "$head")"
+run "$d" --release "$e" >/dev/null
+git -C "$d" ls-files -z | (cd "$d" && xargs -0 -r touch -d @1893456000); index=$(stat -c %i "$d/.git/index")
+run "$d" --compose "$e" ps >/dev/null
+check "reading the checkout's state leaves its index unwritten" 0 0 "[$(stat -c %i "$d/.git/index")]" "[$index]"
+
 echo "deploy: $pass passed, $fail failed"
 ((fail == 0))

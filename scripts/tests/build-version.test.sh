@@ -48,6 +48,12 @@ API_BUILD_COMMIT=$api"
 
 out=$(bash "$SCRIPT" --root "$d" docs 2>&1); check "an unknown part is refused" $? 2 "$out" "web or api"
 
+# Reading the checkout's state writes nothing: a git status refreshing the index takes git's lock, which refuses a
+# commit or a checkout run beside it, and stays behind when it is killed.
+git -C "$d" ls-files -z | (cd "$d" && xargs -0 -r touch -d @1893456000); index=$(stat -c %i "$d/.git/index")
+bash "$SCRIPT" --root "$d" web >/dev/null
+check "reading the checkout's state leaves its index unwritten" 0 0 "[$(stat -c %i "$d/.git/index")]" "[$index]"
+
 c=$(mktemp -d); rmdir "$c"; git clone -q --depth 1 "file://$d" "$c"
 out=$(bash "$SCRIPT" --root "$c" web 2>&1); check "a shallow clone is refused: it cannot count the day's changes" $? 1 "$out" "shallow"
 
