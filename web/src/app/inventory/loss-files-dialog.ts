@@ -16,6 +16,7 @@ import type { StockLossFile } from './inventory-types';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { refusalKey } from '../shared/errors/unknown-refusal';
+import { FileRemovals } from '../shared/records/file-removals';
 
 export interface LossFilesDialogData {
   companyId: string;
@@ -128,6 +129,7 @@ export class LossFilesDialog {
   private readonly ref = inject<MatDialogRef<LossFilesDialog>>(MatDialogRef);
   private readonly facade = inject(InventoryFacade);
   private readonly feedback = inject(Feedback);
+  private readonly fileRemovals = inject(FileRemovals);
 
   /** What a file attached here may be, as the operator set it. */
   protected readonly fileLimits = inject(WebParameters).attachments;
@@ -167,11 +169,7 @@ export class LossFilesDialog {
   protected async detach(file: StockLossFile): Promise<void> {
     if (this.busy()) return;
     if (await this.facade.detachFromLoss(this.data.companyId, this.data.movementId, file.id)) {
-      this.feedback.success(
-        'inventory.loss.files.removed',
-        { name: file.name },
-        { key: 'inventory.loss.files.undo', run: () => void this.restore(file) },
-      );
+      await this.fileRemovals.said(file.name, () => void this.restore(file));
       await this.read();
     }
   }

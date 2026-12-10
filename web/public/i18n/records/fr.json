@@ -94,7 +94,8 @@
       "merge_mismatch": "Rien n’est fusionné, car ces fiches ne décrivent pas la même chose.",
       "merge_transacted": "La fusion n’est plus annulée, car la fiche gardée a servi depuis.",
       "merge_refused": "Rien n’est fusionné, car une partie de ces fiches ne peut pas passer dans la fiche gardée.",
-      "merge_alias_undo": "La fusion n’est pas annulée, car la fiche gardée a été fusionnée depuis dans une autre. Annulez d’abord cette fusion-là."
+      "merge_alias_undo": "La fusion n’est pas annulée, car la fiche gardée a été fusionnée depuis dans une autre. Annulez d’abord cette fusion-là.",
+      "files_full": "Ce fichier ne peut pas revenir : sa fiche garde déjà autant de fichiers qu’elle peut. Retirez-en un d’abord."
     },
     "recent": {
       "title": "Récemment supprimés",
@@ -127,7 +128,14 @@
         "price_list": "{{count}} {count, plural, one {tarif} other {tarifs}}",
         "customer_group": "{{count}} {count, plural, one {groupe de clients} other {groupes de clients}}",
         "stock_location": "{{count}} {count, plural, one {emplacement} other {emplacements}}"
-      }
+      },
+      "files": {
+        "expense_attachment": "Fichier d’une dépense",
+        "quote_attachment": "Fichier d’un devis",
+        "stock_loss_attachment": "Preuve d’une perte",
+        "product_photo": "Photo d’un produit"
+      },
+      "file_restored": "« {{name}} » est remis à sa place."
     },
     "mismatch": {
       "identifiers": "Rien n’est fusionné, car ces fiches portent des numéros d’identification différents (le matricule fiscal, par exemple) : ce ne sont pas les mêmes."
@@ -145,6 +153,7 @@
       "main_contacts": "Rien n’est fusionné, car plusieurs de ces fiches ont un contact principal, et l’entreprise a choisi de ne pas les fusionner ainsi. Laissez un seul contact principal parmi elles, puis fusionnez."
     },
     "links_cleared": "Le lien vers la fiche supprimée a été retiré de {{links}} ; annuler la suppression le remet.",
-    "links_not_restored": "Le lien n’a pas été remis sur {{links}} : il a changé depuis la suppression, ou la fiche n’est plus là."
+    "links_not_restored": "Le lien n’a pas été remis sur {{links}} : il a changé depuis la suppression, ou la fiche n’est plus là.",
+    "file_removed": "« {{name}} » est retiré. Il reste {{duration}} dans Récemment supprimés."
   }
 }

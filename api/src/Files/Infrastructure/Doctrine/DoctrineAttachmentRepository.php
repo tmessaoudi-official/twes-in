@@ -12,6 +12,7 @@ namespace App\Files\Infrastructure\Doctrine;
 use App\Files\Domain\Model\Attachment;
 use App\Files\Domain\Repository\AttachmentRepository;
 use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -39,6 +40,20 @@ final readonly class DoctrineAttachmentRepository implements AttachmentRepositor
             ['company' => $companyId, 'entityType' => $entityType, 'entityId' => $entityId],
             ['createdAt' => 'ASC', 'id' => 'ASC'],
         );
+
+        return $attachments;
+    }
+
+    public function removedSince(Uuid $companyId, string $entityType, \DateTimeImmutable $since): array
+    {
+        /** @var list<Attachment> $attachments */
+        $attachments = $this->entityManager->createQueryBuilder()
+            ->select('a')->from(Attachment::class, 'a')
+            ->where('a.company = :company')->andWhere('a.entityType = :type')->andWhere('a.removedAt >= :since')
+            ->orderBy('a.removedAt', \SortDirection::Descending)->addOrderBy('a.id', \SortDirection::Descending)
+            ->setParameter('company', $companyId, 'uuid')->setParameter('type', $entityType)
+            ->setParameter('since', $since, Types::DATETIME_IMMUTABLE)
+            ->getQuery()->getResult();
 
         return $attachments;
     }

@@ -17,6 +17,7 @@ import { FormatFacade } from '../shared/i18n/format-facade';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { RecordRemovalsApi, type RecordRemoval } from '../shared/records/record-removals-api';
+import { RemovedFilesApi, type RemovedFile } from '../shared/records/removed-files-api';
 import { Session } from '../shared/session/session';
 import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';
 import {
@@ -42,6 +43,10 @@ class StaticLoader implements TranslateLoader {
           subjects: {
             vendor: 'Fournisseurs : {{count}}',
             product_category: 'Catégories : {{count}}',
+          },
+          files: {
+            expense_attachment: 'Fichier d’une dépense',
+            quote_attachment: 'Fichier d’un devis',
           },
         },
         errors: { network: 'Le serveur ne répond pas.' },
@@ -86,10 +91,22 @@ const merge: RecordRemoval = {
   state: 'pending',
 };
 
+const receipt: RemovedFile = {
+  id: 'a1',
+  kind: 'expense_attachment',
+  name: 'recu.pdf',
+  parentId: 'e1',
+  parentLabel: 'F-2026-118',
+  removedAt: '2026-10-20T04:30:00+00:00',
+  effectiveAt: '2026-10-21T04:30:00+00:00',
+  restorePath: '/api/companies/c1/expenses/e1/attachments/a1/restore',
+};
+
 describe('RecentlyDeletedPage', () => {
   const me = signal<unknown>({ user: { id: 'u1' }, company: { id: 'c1' } });
   const api = { pending: vi.fn() };
-  const deletes = { restore: vi.fn() };
+  const files = { pending: vi.fn() };
+  const deletes = { restore: vi.fn(), restoreFile: vi.fn() };
   const live = { reloadOn: vi.fn() };
   let fixture: ComponentFixture<RecentlyDeletedPage>;
 
@@ -106,6 +123,9 @@ describe('RecentlyDeletedPage', () => {
   async function settle(): Promise<void> {
     fixture.detectChanges();
     await fixture.whenStable();
+    // The page reads its deletes and its files together, a promise `whenStable()` does not wait for: one macrotask
+    // lets every microtask of that read run first.
+    await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
   }
 
@@ -124,7 +144,9 @@ describe('RecentlyDeletedPage', () => {
 
   beforeEach(() => {
     api.pending.mockReset().mockResolvedValue([two, one]);
+    files.pending.mockReset().mockResolvedValue([]);
     deletes.restore.mockReset().mockResolvedValue(true);
+    deletes.restoreFile.mockReset().mockResolvedValue(true);
     live.reloadOn.mockReset();
     TestBed.configureTestingModule({
       imports: [RecentlyDeletedPage],
@@ -142,6 +164,7 @@ describe('RecentlyDeletedPage', () => {
         { provide: Session, useValue: { me } },
         { provide: FormatFacade, useValue: { moment: (value: string) => value } },
         { provide: RecordRemovalsApi, useValue: api },
+        { provide: RemovedFilesApi, useValue: files },
         { provide: RecordDeletes, useValue: deletes },
         { provide: LiveChanges, useValue: live },
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
@@ -246,6 +269,7 @@ describe('RecentlyDeletedPage', () => {
       'price_list',
       'customer_group',
       'stock_location',
+      'stock_movement',
     ]);
 
     api.pending.mockResolvedValue([]);
@@ -281,9 +305,7 @@ describe('RecentlyDeletedPage', () => {
     expect(q('list-failed')).not.toBeNull();
 
     q('list-retry')!.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await settle();
 
     expect(api.pending).toHaveBeenCalledTimes(2);
     expect(q('list-failed')).toBeNull();
@@ -303,5 +325,47 @@ describe('RecentlyDeletedPage', () => {
 
     restoreOf('m1')!.click();
     await until(() => expect(deletes.restore).toHaveBeenCalledWith('c1', merge));
+  });
+
+  it('lists a file taken off a record beside the deletes, the newest first, and puts it back through its record', async () => {
+    files.pending.mockResolvedValue([receipt]);
+    await open();
+
+    expect(files.pending).toHaveBeenCalledWith('c1');
+    const shown = [
+      ...fixture.nativeElement.querySelectorAll(
+        '[data-testid^="removal-"], [data-testid^="removed-file-"]',
+      ),
+    ].map((each) => (each as HTMLElement).getAttribute('data-testid'));
+    expect(shown).toEqual(['removal-r2', 'removed-file-a1', 'removal-r1']);
+    const row = q('removed-file-a1')!;
+    expect(
+      [...row.querySelectorAll('[data-column="what"] bdi')].map((each) => each.textContent?.trim()),
+    ).toEqual(['recu.pdf', 'F-2026-118']);
+    expect(cell('removed-file-a1', 'what')).toContain('Fichier d’une dépense');
+    expect(cell('removed-file-a1', 'until')).toContain('2026-10-21T04:30:00+00:00');
+    expect(said(restoreOf('a1'))).toContain('Remettre');
+
+    files.pending.mockResolvedValue([]);
+    restoreOf('a1')!.click();
+    await until(() => expect(q('removed-file-a1')).toBeNull());
+    expect(deletes.restoreFile).toHaveBeenCalledWith(receipt);
+    expect(deletes.restore).not.toHaveBeenCalled();
+  });
+
+  it('names a file of a record that has no name yet by its file alone', async () => {
+    files.pending.mockResolvedValue([{ ...receipt, kind: 'quote_attachment', parentLabel: null }]);
+    await open();
+
+    expect(cell('removed-file-a1', 'what')).toContain('Fichier d’un devis');
+    expect(q('removed-file-a1')!.querySelectorAll('[data-column="what"] bdi').length).toBe(1);
+  });
+
+  it('says the list cannot be read when its files cannot, rather than show the deletes alone', async () => {
+    files.pending.mockRejectedValue(new Error('down'));
+    await open();
+
+    expect(q('list-failed')).not.toBeNull();
+    expect(q('removal-r1')).toBeNull();
   });
 });

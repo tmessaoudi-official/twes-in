@@ -62,8 +62,24 @@ test('a product shows its gallery, its main photo and its order, each changed wi
 
   await page.getByTestId(`product-photo-remove-${first}`).click();
   await expect(photos).toHaveCount(1);
-  await expect(toast(page)).toContainText('Photo retirée.');
+  await expect(toast(page)).toContainText(
+    /«\s.+\s»\sest retiré\.\sIl reste .+ dans Récemment supprimés\./,
+  );
   await toast(page).getByRole('button', { name: 'Annuler' }).click();
+  await expect(photos).toHaveCount(2);
+
+  // Removed again, the photo waits in « Récemment supprimés » under its product, and comes back from there.
+  await expect(page.getByTestId('toast')).toHaveCount(0, { timeout: 10_000 });
+  await page.getByTestId(`product-photo-remove-${first}`).click();
+  await expect(photos).toHaveCount(1);
+  await page.goto('/company/recently-deleted');
+  const file = page.getByTestId(`removed-file-${first}`);
+  await expect(file).toContainText('face.png');
+  await file.getByRole('button').click();
+  await expect(toast(page)).toContainText('face.png');
+  await expect(file).toHaveCount(0);
+  await page.goto(`/products/${id}`);
+  await page.getByRole('tab', { name: 'Photos' }).click();
   await expect(photos).toHaveCount(2);
 
   expect(await wcagViolations(page)).toEqual([]);

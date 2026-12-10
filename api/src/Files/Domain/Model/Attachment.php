@@ -102,6 +102,11 @@ class Attachment implements CompanyOwned
         $this->removedAt = null;
     }
 
+    public function getRemovedAt(): ?\DateTimeImmutable
+    {
+        return $this->removedAt;
+    }
+
     public function isRemoved(): bool
     {
         return null !== $this->removedAt;

@@ -45,6 +45,7 @@ import type { FieldRefusal } from '../shared/form/field-refusals';
 import { QuotesFacade } from './quotes-facade';
 import { PREVIEW_DELAY } from '../shared/documents/document-figures';
 import type { QuoteAttachment, QuoteRow, QuotesError } from './quotes-types';
+import { TextsParts } from '../shared/i18n/texts-part';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -346,6 +347,7 @@ describe('QuotePage', () => {
       imports: [QuotePage],
       providers: [
         ...provideQuietFeedback(),
+        { provide: TextsParts, useValue: { open: async () => undefined } },
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
@@ -401,11 +403,15 @@ describe('QuotePage', () => {
     q('quote-detach-plan.pdf')!.click();
     await settle();
     expect(facade.detach).toHaveBeenCalledWith('c1', 'q1', 'a1');
+    // The toast waits for the records' texts to open, a promise `whenStable()` does not wait for.
+    await new Promise((resolve) => setTimeout(resolve));
     const removed = feedback.said.at(-1);
-    expect([removed?.key, removed?.action?.key]).toEqual([
-      'quotes.attachments.removed',
-      'quotes.attachments.undo',
-    ]);
+    expect([
+      removed?.key,
+      removed?.params?.['name'],
+      removed?.effect,
+      removed?.action?.key,
+    ]).toEqual(['records.file_removed', 'plan.pdf', 'annulable', 'records.undo']);
 
     removed?.action?.run();
     await settle();

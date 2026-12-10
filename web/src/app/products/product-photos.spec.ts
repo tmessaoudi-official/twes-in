@@ -18,6 +18,7 @@ import { provideQuietFeedback, RecordedFeedback, successToasts } from '../shared
 import { ProductPhotos } from './product-photos-facade';
 import { ProductPhotosSection } from './product-photos';
 import type { ProductPhotoRefusal, ProductPhotoRow } from './product-photos-types';
+import { TextsParts } from '../shared/i18n/texts-part';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -100,6 +101,7 @@ describe('ProductPhotosSection', () => {
       imports: [ProductPhotosSection],
       providers: [
         ...provideQuietFeedback(),
+        { provide: TextsParts, useValue: { open: async () => undefined } },
         provideTranslateService({
           lang: 'fr',
           fallbackLang: 'fr',
@@ -174,12 +176,15 @@ describe('ProductPhotosSection', () => {
 
     expect(facade.remove).toHaveBeenCalledWith('c1', 'p1', 'a');
     const said = (TestBed.inject(Feedback) as RecordedFeedback).said;
-    expect(said[0]?.key).toBe('products.photos.removed');
-    expect(said[0]?.action?.key).toBe('products.photos.undo');
+    expect([said[0]?.key, said[0]?.effect, said[0]?.action?.key]).toEqual([
+      'records.file_removed',
+      'annulable',
+      'records.undo',
+    ]);
     said[0]?.action?.run();
     await fixture.whenStable();
     expect(facade.restore).toHaveBeenCalledWith('c1', 'p1', 'a');
-    expect(successToasts()).toEqual(['products.photos.removed', 'products.photos.restored']);
+    expect(successToasts()).toEqual(['records.file_removed', 'products.photos.restored']);
   });
 
   it('sends a photo picked from the device', async () => {

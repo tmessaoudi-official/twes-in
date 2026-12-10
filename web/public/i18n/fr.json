@@ -2072,9 +2072,7 @@
       "added": "Photo ajoutée.",
       "main_set": "Photo principale changée.",
       "reordered": "Photos réordonnées.",
-      "removed": "Photo retirée.",
       "restored": "Photo remise.",
-      "undo": "Annuler",
       "errors": {
         "empty": "Le fichier est vide.",
         "not_a_picture": "Une photo est une image JPEG, PNG ou WebP.",
@@ -2253,9 +2251,7 @@
         "open_of": "Fichiers de la perte : {{name}}",
         "count": "{{count}} {count, plural, one {fichier joint} other {fichiers joints}}",
         "attached": "« {{name}} » est joint à la perte.",
-        "removed": "« {{name}} » est retiré de la perte.",
-        "restored": "« {{name}} » est remis à la perte.",
-        "undo": "Annuler"
+        "restored": "« {{name}} » est remis à la perte."
       }
     },
     "sources": {
@@ -2542,9 +2538,7 @@
       "none": "Aucun justificatif joint pour l’instant.",
       "remove": "Retirer {{name}}",
       "remove_short": "Retirer",
-      "removed": "{{name}} est retiré de la dépense.",
-      "restored": "{{name}} est remis.",
-      "undo": "Annuler"
+      "restored": "{{name}} est remis."
     },
     "categories": {
       "title": "Catégories de dépenses",
@@ -3488,9 +3482,7 @@
       "remove": "Retirer {{name}}",
       "remove_short": "Retirer",
       "added": "{{name}} est joint au devis.",
-      "removed": "{{name}} est retiré du devis.",
-      "restored": "{{name}} est remis.",
-      "undo": "Annuler"
+      "restored": "{{name}} est remis."
     },
     "suggest": {
       "invoice": "Facturer"

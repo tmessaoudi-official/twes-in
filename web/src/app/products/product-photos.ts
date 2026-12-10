@@ -31,6 +31,7 @@ import { PhonePairing, type PhotoOutcome } from '../shared/scan/phone-pairing';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { refusalKey } from '../shared/errors/unknown-refusal';
+import { FileRemovals } from '../shared/records/file-removals';
 
 /**
  * A product's photos: the gallery in its order, the main one marked, each sent from this device or taken with the
@@ -59,6 +60,7 @@ export class ProductPhotosSection implements OnInit {
   private readonly gallery = inject(ProductPhotos);
   private readonly auth = inject(AuthFacade);
   private readonly feedback = inject(Feedback);
+  private readonly fileRemovals = inject(FileRemovals);
 
   readonly productId = input.required<string>();
   readonly readOnly = input(false);
@@ -177,13 +179,9 @@ export class ProductPhotosSection implements OnInit {
     const productId = this.productId();
     if (companyId === null) return;
     if (await this.gallery.remove(companyId, productId, photo.id)) {
-      this.feedback.success(
-        'products.photos.removed',
-        {},
-        {
-          key: 'products.photos.undo',
-          run: () => void this.restore(companyId, productId, photo.id),
-        },
+      await this.fileRemovals.said(
+        photo.name,
+        () => void this.restore(companyId, productId, photo.id),
       );
     }
   }

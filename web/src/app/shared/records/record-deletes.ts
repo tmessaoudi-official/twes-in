@@ -21,7 +21,9 @@ import {
 import type { RecordMergeDialog, RecordMergeDialogData } from './record-merge-dialog';
 import { tableCounts } from './record-tables';
 import { RECORDS_TEXTS } from './records-texts';
-import { refusedFor } from '../errors/said-already';
+import { refusedFor, saidAlready } from '../errors/said-already';
+import { sayRefusal } from '../form/refusal-words';
+import { FileRestoreRefused, RemovedFilesApi, type RemovedFile } from './removed-files-api';
 import { refusalKey } from '../errors/unknown-refusal';
 import { loaded } from '../errors/load-failed';
 import { failureOf } from '../errors/unknown-refusal-api';
@@ -77,6 +79,7 @@ const MERGE_REFUSALS = [
 @Injectable({ providedIn: 'root' })
 export class RecordDeletes {
   private readonly api = inject(RecordRemovalsApi);
+  private readonly files = inject(RemovedFilesApi);
   private readonly feedback = inject(Feedback);
   private readonly durations = inject(DurationWords);
   private readonly translate = inject(TranslateService);
@@ -238,6 +241,33 @@ export class RecordDeletes {
         return true;
       }
       this.refused(error, true);
+      return false;
+    }
+  }
+
+  /**
+   * Puts a file taken off back on its record from « Récemment supprimés », through the record's own rules: a record full
+   * again, gone, or refusing the move (an expense recorded since) is said, and the bin reads again either way.
+   */
+  async restoreFile(file: RemovedFile): Promise<boolean> {
+    try {
+      await this.words();
+      await this.files.restore(file);
+      this.feedback.success('records.recent.file_restored', { name: file.name });
+      return true;
+    } catch (error) {
+      if (saidAlready(error)) return false;
+      const refusal =
+        error instanceof FileRestoreRefused
+          ? error
+          : refusedFor(error, new FileRestoreRefused(failureOf(error)));
+      const reason = refusal.refusals[0];
+      if (reason !== undefined) {
+        sayRefusal(this.feedback, this.translate, reason);
+      } else {
+        const { key, params } = refusalKey('records.errors', refusal.code);
+        this.feedback.failure(key, params);
+      }
       return false;
     }
   }

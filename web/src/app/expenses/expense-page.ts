@@ -82,6 +82,7 @@ import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
 import { refusedError, sayRefusal } from '../shared/form/refusal-words';
 import { saidAlready } from '../shared/errors/said-already';
 import { refusalKey } from '../shared/errors/unknown-refusal';
+import { FileRemovals } from '../shared/records/file-removals';
 
 /**
  * One expense: a draft to fill in, revise, attach receipts to and record; a recorded one to pay. A new expense takes
@@ -116,6 +117,7 @@ export class ExpensePage {
   private readonly facade = inject(ExpensesFacade);
   private readonly unsaved = inject(UnsavedChanges);
   private readonly feedback = inject(Feedback);
+  private readonly fileRemovals = inject(FileRemovals);
   private readonly translate = inject(TranslateService);
   private readonly auth = inject(AuthFacade);
   private readonly router = inject(Router);
@@ -743,13 +745,9 @@ export class ExpensePage {
     const id = this.id();
     if (!companyId || id === null || this.busy()) return;
     if (await this.facade.detach(companyId, id, attachment.id)) {
-      this.feedback.success(
-        'expenses.attachments.removed',
-        { name: attachment.name },
-        {
-          key: 'expenses.attachments.undo',
-          run: () => void this.restore(companyId, id, attachment),
-        },
+      await this.fileRemovals.said(
+        attachment.name,
+        () => void this.restore(companyId, id, attachment),
       );
     }
   }

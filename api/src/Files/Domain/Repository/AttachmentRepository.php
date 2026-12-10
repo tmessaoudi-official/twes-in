@@ -20,6 +20,9 @@ interface AttachmentRepository
     /** @return list<Attachment> one subject's attachments, oldest first, those taken off included */
     public function ofEntityWithRemoved(Uuid $companyId, string $entityType, Uuid $entityId): array;
 
+    /** @return list<Attachment> one kind of subject's attachments taken off at or after the moment given, newest first */
+    public function removedSince(Uuid $companyId, string $entityType, \DateTimeImmutable $since): array;
+
     /**
      * How many attachments each of several subjects holds, those taken off left out, in one read: a list page counts its rows' at once.
      *

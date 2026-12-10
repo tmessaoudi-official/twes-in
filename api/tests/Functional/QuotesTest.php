@@ -683,6 +683,24 @@ final class QuotesTest extends ApiTestCase
         self::assertSame(['all' => 3, 'statuses' => ['draft' => 2, 'sent' => 1, 'accepted' => 0, 'refused' => 0, 'cancelled' => 0]], $this->json());
     }
 
+    public function testASignedCopyTakenOffWaitsInTheBinUnderItsQuotesNumber(): void
+    {
+        $this->signedIn(['company.read', ...self::WRITER]);
+        $id = $this->sent();
+        $this->getJson($this->path($id));
+        $number = $this->stringAt($this->json(), 'number');
+        $this->uploadFile($this->path($id).'/attachments', 'signe.pdf', "%PDF-1.4\n%âãÏÓ\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
+        $copy = $this->stringAt($this->json(), 'id');
+        $this->sendJson('DELETE', $this->path($id).'/attachments/'.$copy);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        $this->getJson($this->companyPath().'/removed-files');
+        self::assertSame(
+            [['id' => $copy, 'kind' => 'quote_attachment', 'name' => 'signe.pdf', 'parentLabel' => $number, 'restorePath' => $this->path($id).'/attachments/'.$copy.'/restore']],
+            array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['id', 'kind', 'name', 'parentLabel', 'restorePath'])), $this->jsonList()),
+        );
+    }
+
     public function testASignedCopyIsNotPutBackOnAQuoteAlreadyHoldingAsManyAsItMay(): void
     {
         $this->signedIn(self::WRITER);

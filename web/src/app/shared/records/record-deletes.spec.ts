@@ -23,6 +23,7 @@ import { StepUp } from '../step-up/step-up';
 import { TextsParts } from '../i18n/texts-part';
 import { RecordDeletes } from './record-deletes';
 import { RecordRemovalsApi, RemovalRefused, type RecordRemoval } from './record-removals-api';
+import { FileRestoreRefused, RemovedFilesApi, type RemovedFile } from './removed-files-api';
 
 /** The French texts the refusal is built from; the parity spec holds the shipped files to these keys. */
 const FR = {
@@ -61,6 +62,7 @@ describe('RecordDeletes', () => {
   const dialog = { open: vi.fn() };
   const stepUp = { request: vi.fn(), retrying: StepUp.prototype.retrying };
   const texts = { open: vi.fn() };
+  const files = { pending: vi.fn(), restore: vi.fn() };
   let deletes: RecordDeletes;
 
   beforeEach(() => {
@@ -70,6 +72,7 @@ describe('RecordDeletes', () => {
     api.previewMerge.mockReset();
     stepUp.request.mockReset().mockResolvedValue(true);
     texts.open.mockReset().mockResolvedValue(undefined);
+    files.restore.mockReset().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService({ fallbackLang: 'fr' }),
@@ -79,6 +82,7 @@ describe('RecordDeletes', () => {
         { provide: StepUp, useValue: stepUp },
         { provide: MatDialog, useValue: dialog },
         { provide: TextsParts, useValue: texts },
+        { provide: RemovedFilesApi, useValue: files },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -393,5 +397,46 @@ describe('RecordDeletes', () => {
 
     expect(dialog.open).not.toHaveBeenCalled();
     expect(failureToasts()).toEqual(['records.errors.not_found']);
+  });
+
+  describe('a file put back from « Récemment supprimés »', () => {
+    const FILE: RemovedFile = {
+      id: 'a1',
+      kind: 'expense_attachment',
+      name: 'recu.pdf',
+      parentId: 'e1',
+      parentLabel: 'F-2026-118',
+      removedAt: '2026-10-20T04:30:00+00:00',
+      effectiveAt: '2026-10-21T04:30:00+00:00',
+      restorePath: '/api/companies/c1/expenses/e1/attachments/a1/restore',
+    };
+
+    it('goes back through its record and says so by its name, its words opened first', async () => {
+      expect(await deletes.restoreFile(FILE)).toBe(true);
+
+      expect(texts.open).toHaveBeenCalledWith('records');
+      expect(files.restore).toHaveBeenCalledWith(FILE);
+      expect(successToasts()).toEqual(['records.recent.file_restored']);
+      expect(lastParams()).toEqual({ name: 'recu.pdf' });
+    });
+
+    it('says a record now full in the bin’s own words', async () => {
+      files.restore.mockRejectedValue(new FileRestoreRefused('files_full'));
+
+      expect(await deletes.restoreFile(FILE)).toBe(false);
+      expect(failureToasts()).toEqual(['records.errors.files_full']);
+    });
+
+    it('says the move its record refuses through the record’s own reason', async () => {
+      files.restore.mockRejectedValue(
+        new FileRestoreRefused('refused', [
+          { field: '', reason: 'expense_not_draft_changed', params: {} },
+        ]),
+      );
+
+      expect(await deletes.restoreFile(FILE)).toBe(false);
+      expect(failureToasts()).toHaveLength(1);
+      expect(failureToasts()[0]).not.toBe('records.errors.refused');
+    });
   });
 });

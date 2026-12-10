@@ -9,8 +9,8 @@
 
   <app-data-list
     [descriptor]="list"
-    [rows]="failed() ? [] : (removals() ?? [])"
-    [loading]="removals() === null && !failed()"
+    [rows]="failed() ? [] : (rows() ?? [])"
+    [loading]="rows() === null && !failed()"
     [failed]="failed()"
     (retry)="readAgain()"
     testId="removals"
@@ -18,30 +18,45 @@
     [empty]="emptyState"
     emptyTestId="removals-empty"
   >
-    <ng-template appDataListCell="what" let-removal>
-      <div class="flex min-w-0 flex-col gap-1">
-        <span class="font-medium">{{
-          'records.recent.subjects.' + removal.subject | translate: { count: removal.items.length }
-        }}</span>
-        @if (removal.kind === 'merge') {
-          <span>{{ 'records.recent.merged_into' | translate: { kept: removal.kept?.label } }}</span>
-        } @else if (removal.kind === 'import') {
-          <span>{{ 'records.recent.import_undone' | translate }}</span>
-        }
-        <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
-          @for (item of removal.items; track item.id) {
-            <li>
-              <bdi>{{ item.label }}</bdi>
-            </li>
+    <ng-template appDataListCell="what" let-row>
+      @if (row.kind === 'file') {
+        <div class="flex min-w-0 flex-col gap-1">
+          <span class="font-medium">{{ 'records.recent.files.' + row.file.kind | translate }}</span>
+          <bdi>{{ row.file.name }}</bdi>
+          @if (row.file.parentLabel !== null) {
+            <bdi class="text-on-surface-variant">{{ row.file.parentLabel }}</bdi>
           }
-        </ul>
-      </div>
+        </div>
+      } @else {
+        <div class="flex min-w-0 flex-col gap-1">
+          <span class="font-medium">{{
+            'records.recent.subjects.' + row.removal.subject
+              | translate: { count: row.removal.items.length }
+          }}</span>
+          @if (row.removal.kind === 'merge') {
+            <span>{{
+              'records.recent.merged_into' | translate: { kept: row.removal.kept?.label }
+            }}</span>
+          } @else if (row.removal.kind === 'import') {
+            <span>{{ 'records.recent.import_undone' | translate }}</span>
+          }
+          <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
+            @for (item of row.removal.items; track item.id) {
+              <li>
+                <bdi>{{ item.label }}</bdi>
+              </li>
+            }
+          </ul>
+        </div>
+      }
     </ng-template>
-    <ng-template appDataListCell="removedAt" let-removal>
-      <bdi>{{ removal.removedAt | moment }}</bdi>
+    <ng-template appDataListCell="removedAt" let-row>
+      <bdi>{{ (row.kind === 'file' ? row.file.removedAt : row.removal.removedAt) | moment }}</bdi>
     </ng-template>
-    <ng-template appDataListCell="until" let-removal>
-      <bdi>{{ removal.effectiveAt | moment }}</bdi>
+    <ng-template appDataListCell="until" let-row>
+      <bdi>{{
+        (row.kind === 'file' ? row.file.effectiveAt : row.removal.effectiveAt) | moment
+      }}</bdi>
     </ng-template>
   </app-data-list>
 </section>

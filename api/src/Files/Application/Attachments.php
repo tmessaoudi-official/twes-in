@@ -142,6 +142,16 @@ final readonly class Attachments
         return null;
     }
 
+    /**
+     * One kind of subject's files taken off at or after the moment given, newest first: « Récemment supprimés » lists them.
+     *
+     * @return list<Attachment>
+     */
+    public function removedSince(Company $company, string $entityType, \DateTimeImmutable $since): array
+    {
+        return $this->attachments->removedSince($company->getId(), $entityType, $since);
+    }
+
     /** Deletes a subject's attachments for good, those taken off included: the subject itself is going. */
     public function detachAll(Company $company, string $entityType, Uuid $entityId): void
     {

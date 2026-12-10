@@ -94,7 +94,8 @@
       "merge_mismatch": "Nothing is merged, because these records do not describe the same thing.",
       "merge_transacted": "The merge is no longer undone, because the record kept has been used since.",
       "merge_refused": "Nothing is merged, because part of these records cannot go to the record kept.",
-      "merge_alias_undo": "The merge is not undone, because the record kept was merged into another since. Undo that merge first."
+      "merge_alias_undo": "The merge is not undone, because the record kept was merged into another since. Undo that merge first.",
+      "files_full": "This file cannot come back: its record already holds as many files as it may. Remove one first."
     },
     "recent": {
       "title": "Recently deleted",
@@ -127,7 +128,14 @@
         "price_list": "{{count}} {count, plural, one {price list} other {price lists}}",
         "customer_group": "{{count}} {count, plural, one {customer group} other {customer groups}}",
         "stock_location": "{{count}} {count, plural, one {location} other {locations}}"
-      }
+      },
+      "files": {
+        "expense_attachment": "An expense’s file",
+        "quote_attachment": "A quote’s file",
+        "stock_loss_attachment": "A loss’s proof",
+        "product_photo": "A product’s photo"
+      },
+      "file_restored": "“{{name}}” is back in its place."
     },
     "mismatch": {
       "identifiers": "Nothing is merged, because these records carry different registration numbers (the tax number, for instance): they are not the same."
@@ -145,6 +153,7 @@
       "main_contacts": "Nothing is merged, because more than one of these records has a primary contact, and the company chose not to merge them so. Leave one primary contact among them, then merge."
     },
     "links_cleared": "The link to the deleted record was taken off {{links}}; undoing the delete puts it back.",
-    "links_not_restored": "The link was not put back on {{links}}: it changed since the delete, or the record is gone."
+    "links_not_restored": "The link was not put back on {{links}}: it changed since the delete, or the record is gone.",
+    "file_removed": "“{{name}}” is removed. It stays {{duration}} in Recently deleted."
   }
 }

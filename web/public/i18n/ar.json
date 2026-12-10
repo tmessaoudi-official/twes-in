@@ -2072,9 +2072,7 @@
       "added": "أُضيفت الصورة.",
       "main_set": "تغيّرت الصورة الرئيسية.",
       "reordered": "أُعيد ترتيب الصور.",
-      "removed": "حُذفت الصورة.",
       "restored": "أُعيدت الصورة.",
-      "undo": "تراجع",
       "errors": {
         "empty": "الملف فارغ.",
         "not_a_picture": "الصورة ملف JPEG أو PNG أو WebP.",
@@ -2253,9 +2251,7 @@
         "open_of": "ملفات الخسارة: {{name}}",
         "count": "{count, plural, zero {لا ملفات مرفقة} one {ملف مرفق واحد} two {ملفان مرفقان} few {{{count}} ملفات مرفقة} many {{{count}} ملفًا مرفقًا} other {{{count}} ملف مرفق}}",
         "attached": "أُرفق « {{name}} » بالخسارة.",
-        "removed": "حُذف « {{name}} » من الخسارة.",
-        "restored": "أُعيد « {{name}} » إلى الخسارة.",
-        "undo": "تراجع"
+        "restored": "أُعيد « {{name}} » إلى الخسارة."
       }
     },
     "sources": {
@@ -2542,9 +2538,7 @@
       "none": "لا مؤيّد مرفق حاليًا.",
       "remove": "حذف {{name}}",
       "remove_short": "حذف",
-      "removed": "حُذف {{name}} من المصروف.",
-      "restored": "أُعيد {{name}}.",
-      "undo": "تراجع"
+      "restored": "أُعيد {{name}}."
     },
     "categories": {
       "title": "أصناف المصاريف",
@@ -3488,9 +3482,7 @@
       "remove": "سحب {{name}}",
       "remove_short": "سحب",
       "added": "أُرفق {{name}} بعرض السعر.",
-      "removed": "سُحب {{name}} من عرض السعر.",
-      "restored": "أُعيد {{name}}.",
-      "undo": "تراجع"
+      "restored": "أُعيد {{name}}."
     },
     "suggest": {
       "invoice": "فوترة"

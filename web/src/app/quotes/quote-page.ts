@@ -105,6 +105,7 @@ import {
 import { RecordColumns } from '../shared/ui/record-columns';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { refusalKey } from '../shared/errors/unknown-refusal';
+import { FileRemovals } from '../shared/records/file-removals';
 
 /** What a quote will offer once its planned modules ship, shown « Bientôt » beside what it offers today. */
 export const QUOTE_PLANNED: readonly PlannedAction[] = [
@@ -151,6 +152,7 @@ export class QuotePage {
   private readonly unsaved = inject(UnsavedChanges);
   private readonly dialog = inject(MatDialog);
   private readonly feedback = inject(Feedback);
+  private readonly fileRemovals = inject(FileRemovals);
   private readonly format = inject(FormatFacade);
   protected readonly auth = inject(AuthFacade);
   private readonly router = inject(Router);
@@ -1233,13 +1235,9 @@ export class QuotePage {
     const id = this.id();
     if (!companyId || id === null || this.busy()) return;
     if (await this.facade.detach(companyId, id, attachment.id)) {
-      this.feedback.success(
-        'quotes.attachments.removed',
-        { name: attachment.name },
-        {
-          key: 'quotes.attachments.undo',
-          run: () => void this.restore(companyId, id, attachment),
-        },
+      await this.fileRemovals.said(
+        attachment.name,
+        () => void this.restore(companyId, id, attachment),
       );
     }
   }

@@ -213,13 +213,20 @@ final class ProductPhotosTest extends ApiTestCase
 
     public function testRemovingTheMainPhotoMakesTheNextMainAndPuttingItBackUndoesIt(): void
     {
-        $this->signedIn(['product.read', 'product.write']);
+        $this->signedIn(['company.read', 'product.read', 'product.write']);
         $product = $this->aProduct();
         $first = $this->added($product, self::jpeg(40, 40));
         $second = $this->added($product, self::jpeg(40, 40));
 
         $this->sendJson('DELETE', $this->photos($product)."/$first");
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->getJson('/api/companies/'.$this->company->getId()->toRfc4122().'/removed-files');
+        $bin = $this->jsonList();
+        self::assertSame(
+            [['id' => $first, 'kind' => 'product_photo', 'name' => 'photo.jpg', 'parentId' => $product, 'parentLabel' => 'Perceuse', 'restorePath' => $this->photos($product)."/$first/restore"]],
+            array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['id', 'kind', 'name', 'parentId', 'parentLabel', 'restorePath'])), $bin),
+            'the bin names it under its product and puts it back where the gallery does',
+        );
         $this->getJson($this->photos($product));
         self::assertSame([$second => true], $this->mainByPhoto());
         $this->getJson($this->photos($product)."/$first/content?size=small");

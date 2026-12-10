@@ -43,6 +43,7 @@ import { announceSaved } from '../shared/testing/live';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { TextsApi } from '../shared/i18n/texts-api';
 import { RecordDeletes } from '../shared/records/record-deletes';
+import { TextsParts } from '../shared/i18n/texts-part';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -297,6 +298,7 @@ describe('ExpensePage', () => {
       imports: [ExpensePage],
       providers: [
         ...provideQuietFeedback(),
+        { provide: TextsParts, useValue: { open: async () => undefined } },
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
@@ -823,12 +825,15 @@ describe('ExpensePage', () => {
 
     q('expense-detach-recu.pdf')!.click();
     await settle();
+    // The toast waits for the records' texts to open, a promise `whenStable()` does not wait for.
+    await new Promise((resolve) => setTimeout(resolve));
     const removed = feedback.said.at(-1);
-    expect([removed?.key, removed?.params, removed?.action?.key]).toEqual([
-      'expenses.attachments.removed',
-      { name: 'recu.pdf' },
-      'expenses.attachments.undo',
-    ]);
+    expect([
+      removed?.key,
+      removed?.params?.['name'],
+      removed?.effect,
+      removed?.action?.key,
+    ]).toEqual(['records.file_removed', 'recu.pdf', 'annulable', 'records.undo']);
     expect(facade.restoreAttachment).not.toHaveBeenCalled();
 
     removed?.action?.run();

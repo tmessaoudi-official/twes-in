@@ -2072,9 +2072,7 @@
       "added": "Photo added.",
       "main_set": "Main photo changed.",
       "reordered": "Photos reordered.",
-      "removed": "Photo removed.",
       "restored": "Photo put back.",
-      "undo": "Undo",
       "errors": {
         "empty": "The file is empty.",
         "not_a_picture": "A photo is a JPEG, PNG or WebP picture.",
@@ -2253,9 +2251,7 @@
         "open_of": "Files of the loss: {{name}}",
         "count": "{{count}} {count, plural, one {file attached} other {files attached}}",
         "attached": "“{{name}}” is attached to the loss.",
-        "removed": "“{{name}}” is removed from the loss.",
-        "restored": "“{{name}}” is put back on the loss.",
-        "undo": "Undo"
+        "restored": "“{{name}}” is put back on the loss."
       }
     },
     "sources": {
@@ -2542,9 +2538,7 @@
       "none": "No receipt attached yet.",
       "remove": "Remove {{name}}",
       "remove_short": "Remove",
-      "removed": "{{name}} is removed from the expense.",
-      "restored": "{{name}} is put back.",
-      "undo": "Undo"
+      "restored": "{{name}} is put back."
     },
     "categories": {
       "title": "Expense categories",
@@ -3488,9 +3482,7 @@
       "remove": "Remove {{name}}",
       "remove_short": "Remove",
       "added": "{{name}} is attached to the quote.",
-      "removed": "{{name}} is removed from the quote.",
-      "restored": "{{name}} is put back.",
-      "undo": "Undo"
+      "restored": "{{name}} is put back."
     },
     "suggest": {
       "invoice": "Invoice"
