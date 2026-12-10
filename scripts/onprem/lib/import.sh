@@ -98,7 +98,8 @@ import_installation() { # archive
     || import_cut "the backups could not be put in their folder"
   if tar -tf "$archive" ca.tar.gpg > /dev/null 2>&1; then
     export_open "$passphrase" <(tar -xOf "$archive" ca.tar.gpg) "$import_work/ca.tar" || import_cut "the edge's authority could not be opened"
-    compose run -T --rm --no-deps edge sh -c 'mkdir -p /data/caddy/pki/authorities && tar -C /data/caddy/pki/authorities -xf -' < "$import_work/ca.tar" \
+    # The edge's own entrypoint is `sh -c` (compose.onprem.yaml), which would take `sh` alone for its command string.
+    compose run -T --rm --no-deps --entrypoint sh edge -c 'mkdir -p /data/caddy/pki/authorities && tar -C /data/caddy/pki/authorities -xf -' < "$import_work/ca.tar" \
       || import_cut "the edge's authority could not be put back"
     rm -f "$import_work/ca.tar"
   fi

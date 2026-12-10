@@ -108,7 +108,10 @@ case "$mode" in
         printf '%b' "${LATE:-}" ;;
       # twes import: the edge's authority put back under EDGE_DIR as the container would, the database and files
       # restored (written down, RESTORE_EXIT), the chains (CHAIN_EXIT) and the data check (DATA_EXIT).
-      "run -T --rm --no-deps edge sh -c"*) script=${*: -1}; sh -c "${script//\/data\/caddy/$EDGE_DIR}" ;;
+      "run -T --rm --no-deps --entrypoint sh edge -c"*) script=${*: -1}; sh -c "${script//\/data\/caddy/$EDGE_DIR}" ;;
+      # A shop's edge has `sh -c` for its entrypoint, so a command given after its name is that shell's command string:
+      # `edge sh -c '…'` runs a bare `sh`, which read the authority's tar as its script (move-check, 2026-12-10).
+      "run -T --rm --no-deps edge"*) echo "sh: local/0000700: not found" >&2; exit 127 ;;
       "run --rm --no-deps restore gosu postgres pgbackrest"* | "run --rm --no-deps restore restic restore"*) echo "$*" >> "$TMPDIR/restored"; exit "${RESTORE_EXIT:-0}" ;;
       "exec -T api bin/console app:invoices:verify-chain"*) exit "${CHAIN_EXIT:-0}" ;;
       "exec -T api bin/console app:data:check"*) exit "${DATA_EXIT:-0}" ;;
@@ -1228,8 +1231,8 @@ check "  its values, those of the computer it left" 0 0 "$(cmp "$src/etc/install
 check "  at that release, its keys pinned as the other computer pinned them" 0 0 "$(at_tag "$n")[$(diff -r --exclude='S.*' "$src/etc/release-keys" "$n/etc/release-keys" > /dev/null && echo same)]" "$OLD[same]"
 check "  the backups in their folder, the authority in the edge's" 0 0 "$(cat "$into/pgbackrest/archive")$(cat "$edge/pki/authorities/local/root.crt")" "walroot"
 check "  the database to the archive's backup, then the files" 0 0 "$(tr '\n' '|' < "$TMPDIR/restored")" "--set=$LABEL --type=immediate --target-action=promote --delta restore|run --rm --no-deps restore restic restore latest --tag before-update"
-check "  backups and authority put back, restored, started, then checked, in that order" 0 0 "$(deployed | tr '|' '\n' | sed -n 's/.*\(restore sh\|edge sh\|pgbackrest\|restic restore\|--again\|verify-chain\|app:data:check\|--summary\).*/\1/p' | tr '\n' ' ')" \
-  "restore sh edge sh pgbackrest restic restore --again verify-chain app:data:check --summary "
+check "  backups and authority put back, restored, started, then checked, in that order" 0 0 "$(deployed | tr '|' '\n' | sed -n 's/.*\(restore sh\|entrypoint sh edge\|pgbackrest\|restic restore\|--again\|verify-chain\|app:data:check\|--summary\).*/\1/p' | tr '\n' ' ')" \
+  "restore sh entrypoint sh edge pgbackrest restic restore --again verify-chain app:data:check --summary "
 check "  the release's three images from the registry, the archive holding none" 0 0 "$(wc -l < "$TMPDIR/docker.pulled")" "3"
 check "  what is left by hand listed, the other computer first" 0 0 "$out" "1. Switch the other computer's installation off for good"
 check "  written down" 0 0 "$(cat "$n/etc/state/imports")" "imported $OLD from $(uname -n) $(basename "$a")"

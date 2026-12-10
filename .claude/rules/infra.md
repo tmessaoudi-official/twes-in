@@ -161,3 +161,6 @@ the end of § Lessons here.
   run on the `owner` connection) reads `api/.env`'s development default and fails on 127.0.0.1:5433: `twes export` did, the
   first time it met a real installation (move-check). A script reads migrations as the owner through `compose exec -T
   postgres psql -U twes -d twes`; twes.test.sh's fake compose refuses the api-side call as a shop does (2026-12-10).
+- `compose run <service> sh -c '…'` keeps the service's entrypoint: a shop's edge has `[sh, -c]`, so `twes import` ran a
+  bare `sh` that read the authority's tar as its script (« sh: local/0000700…: not found »). Name the entrypoint
+  (`--entrypoint sh edge -c '…'`) for a service that overrides it; the fake compose refuses the old form (2026-12-10).
