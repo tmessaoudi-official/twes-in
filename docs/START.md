@@ -1197,7 +1197,9 @@ killed (its whole process group) once its stack has started and its checks have 
 the first attempt's timeline in the archive. `twes import` of the same archive must then end imported, the database on
 a timeline of its own, pgBackRest's check passing and a new backup made, the operator signing in with the same password
 and authenticator through the authority the phones trusted, the invoice issued with its number and the logo's bytes
-the same. It runs as the compose projects `twes-move-check-from` and `twes-move-check-to`, needs ports 80 and 443 free
+the same. Then `twes reset` on the moved shop must be refused while it holds the invoice, nothing changed, and with
+`--with-issued-documents`, its name and sentence typed, end a new installation: an export kept aside, the backups moved
+aside in their folder, its operator alone. It runs as the compose projects `twes-move-check-from` and `twes-move-check-to`, needs ports 80 and 443 free
 (never beside the on-premises check or the update rehearsal); CI's `move-check` workflow runs it weekly and on the same
 pushes as `onprem-check`.
 

@@ -18,6 +18,9 @@
 #                 of its own beside the first attempt's; pgBackRest's check and info pass and a new backup is made; the
 #                 operator signs in with the same password and authenticator, through the authority the shop's phones
 #                 trusted; the invoice reads as issued, its number kept, and the logo's bytes are the same
+#   reset         twes reset on the moved shop: refused while it holds an issued invoice, nothing changed; then with
+#                 --with-issued-documents, its name and sentence typed: an export kept aside, the backups moved aside in
+#                 their folder, the volumes removed and started again, the operator alone, written down as done
 # What it checks is the working tree as it is, committed or not: a snapshot commit made through a temporary index, as
 # make onprem-check makes. The edge publishes 80 and 443, as a shop's does, so both must be free, and neither make
 # onprem-check nor make update-rehearsal can run beside it. Runs under the compose projects `twes-move-check-from` and
@@ -372,4 +375,38 @@ api -o "$WORK/moved-logo.png" "$base/logo"
 [[ "$(sha256sum < "$WORK/moved-logo.png" | cut -d' ' -f1)" == "$logo_sum" ]] || fail "the logo's bytes did not come along"
 step "the operator signs in through the shop's authority; invoice $number and the logo are there"
 
-printf 'move-check: OK — exported, imported once cut and once whole, on a computer of its own, in %ss in all\n' "$(($(date +%s) - started))"
+# twes reset on the moved shop, which holds an issued invoice: refused unless acknowledged, then reset whole, as
+# scripts/onprem/lib/reset.sh runs it with real containers (an export kept aside, the backups moved aside in their
+# folder, the volumes removed, the stack started again, the operator made again, a new stanza and a first backup).
+out=$(twes_on to reset < /dev/null 2>&1) && fail "twes reset of a shop holding an issued invoice was not refused: $out"
+[[ "$out" == *"it is reset only knowingly, twes reset --with-issued-documents"* ]] || fail "twes reset was refused for another reason: $out"
+[[ ! -e "$to_state/hold" && "$(sql to "SELECT count(*) FROM invoice WHERE number = '$number'" | tr -d '[:space:]')" == 1 ]] \
+  || fail "the refused reset left the hold or lost invoice $number"
+step "twes reset refused without --with-issued-documents; invoice $number still there"
+
+project=$TO_PROJECT
+# The counts reset reads are the archive's, which the import checked the database against.
+[[ "$counts" =~ ^fiscal-records=([0-9]+)\ fiscal-companies=([0-9]+)\ companies=([0-9]+)$ ]] || fail "the archive's counts could not be read: $counts"
+records=${BASH_REMATCH[1]} fiscal=${BASH_REMATCH[2]} companies=${BASH_REMATCH[3]}
+new_password=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+{
+  printf '%s\n' "$project" "erase $records fiscal records in $fiscal of $companies companies of $project"
+  [[ -s "$to_state/operator" ]] || printf '%s\n' "$OPERATOR"
+  printf '%s\n' "$new_password" "$new_password" "$passphrase" "$passphrase"
+} > "$WORK/reset-answers"
+chmod 600 "$WORK/reset-answers"
+out=$(twes_on to reset --with-issued-documents < "$WORK/reset-answers" 2>&1) || { echo "$out" >&2; fail "twes reset --with-issued-documents failed"; }
+echo "$out" > "$WORK/reset.log"
+[[ "$out" == *"reset: $project is a new installation, its operator $OPERATOR"* ]] || fail "the reset did not end as a new installation: $out"
+[[ ! -e "$to_state/hold" ]] || fail "the reset ended and left the hold"
+[[ "$(sql to 'SELECT count(*) FROM invoice' | tr -d '[:space:]')" == 0 ]] || fail "invoices are left after the reset"
+[[ "$(sql to "SELECT string_agg(email, ',') FROM \"user\"" | tr -d '[:space:]')" == "$OPERATOR" ]] || fail "the reset's accounts are not its operator alone"
+last=$(tail -n 1 "$(dirname "$to_values")/resets.log")
+[[ "$last" == *' done {"scope":"installation","mode":"volumes"'* ]] || fail "the reset was not written down as done: $last"
+compgen -G "$(dirname "$to_values")/kept-aside/twes-export-*.tar" > /dev/null || fail "no export was kept aside before the reset"
+dc to exec -T backup sh -c 'ls -d /backup/before-reset-*/pgbackrest' < /dev/null > /dev/null || fail "the backups were not moved aside in their folder"
+deep=$(ask --max-time 15 -o /dev/null -w '%{http_code}' -H @"$WORK/health.header" https://localhost/api/health/deep)
+[[ "$deep" == 200 ]] || fail "the reset installation answers its deep health $deep through the authority it kept"
+step "twes reset --with-issued-documents: a new installation, its operator alone, the old one kept aside"
+
+printf 'move-check: OK — exported, imported once cut and once whole, on a computer of its own, then reset, in %ss in all\n' "$(($(date +%s) - started))"
