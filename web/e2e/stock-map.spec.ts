@@ -155,6 +155,17 @@ async function clean(
           throw new Error(`DELETE ${url} answered ${response.status}`);
         }
       };
+      // A location leaves through the records' one delete, as the list's own « Supprimer » does.
+      const dropRecord = async (subject: string, id: string): Promise<void> => {
+        const response = await fetch(`${base}/record-removals`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'csrf-token': csrf },
+          body: JSON.stringify({ subject, ids: [id] }),
+        });
+        if (!response.ok && response.status !== 404) {
+          throw new Error(`deleting ${subject} ${id} answered ${response.status}`);
+        }
+      };
       const floors = (await (await fetch(`${base}/stock-floors`)).json()) as {
         id: string;
         name: string;
@@ -178,10 +189,10 @@ async function clean(
           code: string;
         }[];
         for (const one of locations.filter((row) => row.code.startsWith(prefix))) {
-          await drop(`${base}/stock-locations/${one.id}`);
+          await dropRecord('stock_location', one.id);
         }
       }
-      await drop(`${base}/stock-locations/${locationId}`);
+      await dropRecord('stock_location', locationId);
       for (const floor of floors.filter((one) => one.name === name)) {
         await drop(`${base}/stock-floors/${floor.id}`);
       }

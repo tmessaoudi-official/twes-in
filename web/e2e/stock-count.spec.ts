@@ -144,9 +144,10 @@ test('a product counted on two shelves is a line under each', async ({ page }) =
         }[];
         const shelf = locations.find((row) => row.code === code);
         if (shelf) {
-          const gone = await fetch(`${base}/stock-locations/${shelf.id}`, {
-            method: 'DELETE',
-            headers: { 'csrf-token': csrf },
+          const gone = await fetch(`${base}/record-removals`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'csrf-token': csrf },
+            body: JSON.stringify({ subject: 'stock_location', ids: [shelf.id] }),
           });
           if (!gone.ok) throw new Error(`deleting ${code} answered ${gone.status}`);
         }

@@ -39,6 +39,13 @@ const unit: FormDescriptor = {
   template: `
     <h1 data-testid="heading">Units</h1>
     <div role="tab" tabindex="0" data-testid="tab">Units</div>
+    <a
+      href="#units"
+      role="tab"
+      data-testid="tab-link"
+      (click)="$event.preventDefault(); open.set(true)"
+      >Units</a
+    >
     <button type="button" data-testid="add" (click)="open.set(true)">Add</button>
     <button type="button" data-testid="other">Other</button>
     @if (!open()) {
@@ -167,6 +174,15 @@ describe('DescriptorForm, the cursor when a person opens it', () => {
     await fixture.whenStable();
 
     expect(focused()).toBe('field-name');
+  });
+
+  it('leaves it on a tab whose press showed the form, as a page’s tab strip does', async () => {
+    const { fixture, at } = await page();
+    at('tab-link')?.focus();
+    at('tab-link')?.click();
+    await fixture.whenStable();
+
+    expect(focused()).toBe('tab-link');
   });
 
   it.each([

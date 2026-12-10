@@ -54,9 +54,10 @@ test('a change made in one tab reaches a list open in another without a reload',
       const groups = (await (await fetch(base)).json()) as { id: string; name: string }[];
       const found = groups.find((row) => row.name === group);
       if (!found) throw new Error(`${group} is not listed`);
-      const deleted = await fetch(`${base}/${found.id}`, {
-        method: 'DELETE',
-        headers: { 'csrf-token': csrf },
+      const deleted = await fetch(`/api/companies/${me.company.id}/record-removals`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'csrf-token': csrf },
+        body: JSON.stringify({ subject: 'customer_group', ids: [found.id] }),
       });
       if (!deleted.ok) throw new Error(`deleting ${group} answered ${deleted.status}`);
     },
@@ -71,9 +72,10 @@ test('a change made in one tab reaches a list open in another without a reload',
       const groups = (await (await fetch(base)).json()) as { id: string; name: string }[];
       const found = groups.find((row) => row.name === group);
       if (!found) throw new Error(`${group} is not listed`);
-      const deleted = await fetch(`${base}/${found.id}`, {
-        method: 'DELETE',
-        headers: { 'csrf-token': csrf },
+      const deleted = await fetch(`/api/companies/${me.company.id}/record-removals`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'csrf-token': csrf },
+        body: JSON.stringify({ subject: 'customer_group', ids: [found.id] }),
       });
       if (!deleted.ok) throw new Error(`deleting ${group} answered ${deleted.status}`);
     },

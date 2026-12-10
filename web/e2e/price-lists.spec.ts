@@ -65,8 +65,8 @@ test('the owner files a price list, finds it, and deletes it', async ({ page }) 
   }
 });
 
-// The editor is hand-written, not a descriptor form: a refusal the API alone makes is still said under its field, and
-// the form stays open with what was typed. Nothing is saved, so nothing is put back.
+// The editor is hand-written, not a descriptor form: a name past the length the API keeps is said under its field as it
+// is typed, with the count, and the form stays open with what was typed. Nothing is saved, so nothing is put back.
 test('a name longer than the API keeps is refused under the name, and the editor keeps what was typed', async ({
   page,
 }) => {
@@ -79,7 +79,41 @@ test('a name longer than the API keeps is refused under the name, and the editor
   await page.getByTestId('price-list-save').click();
 
   await expect(page.getByTestId('price-list-name-error')).toContainText(
-    'Texte refusé\u00a0: 120 caractères au plus.',
+    'Au plus 120 caractères. 121 / 120',
   );
   await expect(page.getByTestId('price-list-name')).toHaveValue(name);
+});
+
+// A refusal the API alone can make, a name another list carries, is said in words, and the editor keeps what was typed.
+test('a name another list carries is refused in words, and the editor keeps what was typed', async ({
+  page,
+}) => {
+  await signIn(page);
+  await inACompany(page, CSRF);
+  const name = `Promo ${Date.now()}`;
+  try {
+    await page.evaluate(
+      async ([csrf, listName]) => {
+        const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
+        const created = await fetch(`/api/companies/${me.company.id}/price-lists`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'csrf-token': csrf },
+          body: JSON.stringify({ name: listName }),
+        });
+        if (!created.ok) throw new Error(`filing ${listName} answered ${created.status}`);
+      },
+      [CSRF, name] as const,
+    );
+    await page.goto('/price-lists');
+    await page.getByTestId('price-list-add').click();
+    await page.getByTestId('price-list-name').fill(name);
+    await page.getByTestId('price-list-save').click();
+
+    await expect(page.getByTestId('price-lists-error')).toContainText(
+      'Un autre tarif porte déjà ce nom.',
+    );
+    await expect(page.getByTestId('price-list-name')).toHaveValue(name);
+  } finally {
+    await forget(page, name);
+  }
 });
