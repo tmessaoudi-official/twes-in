@@ -72,7 +72,7 @@ services:
   glitchtip:
     logging: *logging
     restart: unless-stopped
-    image: glitchtip/glitchtip:7.0.0@sha256:c245745b4179667da3aebd73fb8d4f1fd918f7d68ba07d1fd73ea688933b6e01
+    image: glitchtip/glitchtip:7.0.1@sha256:21e73ff06844268d9410c5bf3585fe125452608d1ff88f98d9a0405b9d9d2876
     # The web server and the worker in one process, with no Valkey: the database is the cache and the queue, which is
     # enough for one instance's errors.
     command: ./bin/start.sh

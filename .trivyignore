@@ -244,6 +244,9 @@ CVE-2026-128132 exp:2026-12-16
 GHSA-6q48-6c7w-9gw2 exp:2026-12-16
 #   CRITICAL glitchtip (the monitor): certifi 2026.7.22 — NOT REACHABLE in this configuration: the emSign roots are trusted only by requests and sentry-sdk, which make no outbound connection here (see urllib3); mail's STARTTLS reads the system store through Django's SMTP backend
 
+CVE-2026-144304 exp:2026-12-16
+#   CRITICAL glitchtip (the monitor): certifi 2026.7.22 — GHSA-6q48-6c7w-9gw2 above, which Trivy now names by this CVE (the scan of 2026-12-07 failed on it): its verdict, unchanged
+
 CVE-2026-114605 exp:2026-12-16
 #   HIGH glitchtip (the monitor): dnspython 2.8.0 — NOT REACHABLE: email-validator's deliverability check asks the monitor's own resolver, sign-up is off and only the operator types an address; zone files are never parsed
 
