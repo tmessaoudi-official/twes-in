@@ -17,6 +17,11 @@ export type RealtimeConnector = (
   onPublication: (data: unknown) => void,
   /** The connection closed, with the code the server or the client gave. */
   onClosed?: (code: number) => void,
+  /**
+   * The connection is up: once when it opens, and again each time the client comes back after losing it. What was
+   * published while it was away is never sent again.
+   */
+  onConnected?: () => void,
 ) => RealtimeConnection;
 
 /**
@@ -26,10 +31,17 @@ export type RealtimeConnector = (
 export const SESSION_ENDED_CLOSE = 4501;
 
 /** Centrifugo's own client: asks for a token when it connects and again whenever the token expires. */
-export const centrifugeConnector: RealtimeConnector = (url, getToken, onPublication, onClosed) => {
+export const centrifugeConnector: RealtimeConnector = (
+  url,
+  getToken,
+  onPublication,
+  onClosed,
+  onConnected,
+) => {
   const client = new Centrifuge(url, { getToken: () => getToken() });
   client.on('publication', (context) => onPublication(context.data));
   client.on('disconnected', (context) => onClosed?.(context.code));
+  client.on('connected', () => onConnected?.());
   client.connect();
   return { disconnect: () => client.disconnect() };
 };

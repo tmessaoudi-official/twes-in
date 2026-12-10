@@ -307,6 +307,23 @@ describe('LiveChanges', () => {
     expect([vendors.mock.calls.length, stock.mock.calls.length]).toEqual([1, 2]);
   });
 
+  it('reads every screen and every listener again once the connection is back, a write found done only the screens', async () => {
+    const reload = vi.fn().mockResolvedValue(undefined);
+    const listener = vi.fn();
+    const injector = TestBed.inject(Injector);
+    const kept = { onDestroy: () => () => undefined } as unknown as DestroyRef;
+    runInInjectionContext(injector, () => live.reloadOn(['vendor'], reload, kept));
+    runInInjectionContext(injector, () => live.onReconnected(listener, kept));
+
+    live.readAgain();
+    await vi.advanceTimersByTimeAsync(LIVE_BATCH_MS);
+    expect([reload.mock.calls.length, listener.mock.calls.length]).toEqual([1, 0]);
+
+    live.reconnected();
+    await vi.advanceTimersByTimeAsync(LIVE_BATCH_MS);
+    expect([reload.mock.calls.length, listener.mock.calls.length]).toEqual([2, 1]);
+  });
+
   it('leaves out a reader that reads again in its own way, as an open editor does', async () => {
     const reload = vi.fn().mockResolvedValue(undefined);
     const own = vi.fn();

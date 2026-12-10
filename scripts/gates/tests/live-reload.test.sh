@@ -61,4 +61,15 @@ d=$(repo); printf '@Component({}) export class APage { init() { void this.facade
 out=$(bash "$GATE" --root "$d" 2>&1); check "a spec is not a page" $? 1 "$out" "pass over nothing"
 d=$(repo); git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" 2>&1); check "a tree with no page reading anything reds rather than passing over nothing" $? 1 "$out" "pass over nothing"
+d=$(repo); printf '@Component({}) export class APage { init() { this.live.reloadOn(["a"], r, d); void this.facade.load(id); } }\n' > "$d/web/src/app/x/a-page.ts"
+printf "export class ATexts { constructor() { const live = inject(LiveChanges);\n    live.on(['text'], () => void this.refresh(), destroyRef); } }\n" > "$d/web/src/app/x/a-texts.ts"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "a listener that never hears the connection come back is named with its line" $? 1 "$out" "x/a-texts.ts:2 listens with LiveChanges.on"
+printf "export class ATexts { constructor() { const live = inject(LiveChanges);\n    live.on(['text'], () => void this.refresh(), destroyRef);\n    live.onReconnected(() => void this.refresh(), destroyRef); } }\n" > "$d/web/src/app/x/a-texts.ts"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "a listener hearing the connection come back passes" $? 0 "$out" "1 listeners hear the connection come back"
+printf "export class AShell { constructor() {\n    inject(LiveChanges).on(['session'], check, inject(DestroyRef)); } }\n" > "$d/web/src/app/x/a-texts.ts"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "a listener through inject(LiveChanges) is read too" $? 1 "$out" "x/a-texts.ts:2"
+printf "export class AJobs { constructor() {\n    // reconnect-read: read again on its own backoff.\n    inject(LiveChanges).on(['import_job'], heard, inject(DestroyRef)); } }\n" > "$d/web/src/app/x/a-texts.ts"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "a listener saying why it need not hear the reconnection passes" $? 0 "$out" "1 listeners hear"
+printf "export class AJobs { constructor() {\n    // reconnect-read:\n    inject(LiveChanges).on(['import_job'], heard, inject(DestroyRef)); } }\n" > "$d/web/src/app/x/a-texts.ts"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "a marker giving no reason does not count" $? 1 "$out" "x/a-texts.ts:3"
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

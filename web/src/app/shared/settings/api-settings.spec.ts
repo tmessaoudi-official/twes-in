@@ -56,6 +56,7 @@ describe('ApiSettings', () => {
   const me = signal<{ user: { id: string }; company: { id: string } | null } | null>(null);
   let storage: PageMemoryStorage;
   let heard: { kinds: readonly string[]; handler: (changes: readonly LiveChange[]) => void }[];
+  let reconnected: (() => void)[];
   let api: {
     chain: ReturnType<typeof vi.fn>;
     change: ReturnType<typeof vi.fn>;
@@ -76,6 +77,7 @@ describe('ApiSettings', () => {
           useValue: {
             on: (kinds: readonly string[], handler: (changes: readonly LiveChange[]) => void) =>
               heard.push({ kinds, handler }),
+            onReconnected: (read: () => void) => reconnected.push(read),
           },
         },
       ],
@@ -95,6 +97,7 @@ describe('ApiSettings', () => {
     TestBed.resetTestingModule();
     storage = new PageMemoryStorage();
     heard = [];
+    reconnected = [];
     me.set({ user: { id: 'u1' }, company: { id: 'c1' } });
     api = {
       chain: vi.fn().mockResolvedValue([]),
@@ -210,6 +213,20 @@ describe('ApiSettings', () => {
     await settle();
 
     expect(api.chain).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads the chain again once the connection is back, a setting changed meanwhile never being said', async () => {
+    api.chain.mockResolvedValue([row('presentation.scheme', 'light', at('user', 'light'))]);
+    const scheme = settings().value(PRESENTATION.scheme);
+    await settle();
+    api.chain.mockResolvedValue([row('presentation.scheme', 'light', at('user', 'dark'))]);
+
+    expect(reconnected).toHaveLength(1);
+    reconnected[0]();
+    await settle();
+
+    expect(api.chain).toHaveBeenCalledTimes(2);
+    expect(scheme()).toBe('dark');
   });
 
   it('does not lose a choice made while the chain is still loading', async () => {

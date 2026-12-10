@@ -72,6 +72,8 @@ export class NotificationsFacade {
     this.disconnect();
     const { protocol, host } = this.document.location;
     const scheme = protocol === 'https:' ? 'wss' : 'ws';
+    // Counted per connection: another company's opens as a first one.
+    let connectedBefore = false;
     this.connection = this.connector(
       `${scheme}://${host}/connection/websocket`,
       () => this.api.realtimeToken(),
@@ -87,6 +89,15 @@ export class NotificationsFacade {
       (code) => {
         // Every session of the person ended: said as the API says it, should the message itself have been lost.
         if (code === SESSION_ENDED_CLOSE) this.live.receive(SESSION_ENDED);
+      },
+      () => {
+        // Back after losing it (a laptop asleep, a phone out of reach, the API restarted): what was published meanwhile
+        // is never sent again and nothing names it, so every screen of the tab and the bell read again.
+        if (connectedBefore) {
+          this.live.reconnected();
+          void this.refresh();
+        }
+        connectedBefore = true;
       },
     );
   }

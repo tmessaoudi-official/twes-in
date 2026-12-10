@@ -73,11 +73,11 @@ export class ApiSettings extends SettingsFacade {
     });
     // A setting changed in another tab, for the whole company, or by an operator for the platform (said to everyone as
     // `platform_setting`): read the chain again, showing what is known meanwhile.
-    inject(LiveChanges).on(
-      ['setting', 'platform_setting'],
-      () => void this.load(this.scope(), false),
-      inject(DestroyRef),
-    );
+    const live = inject(LiveChanges);
+    const destroyRef = inject(DestroyRef);
+    live.on(['setting', 'platform_setting'], () => void this.load(this.scope(), false), destroyRef);
+    // A setting changed while the connection was away is never said again.
+    live.onReconnected(() => void this.load(this.scope(), false), destroyRef);
   }
 
   value<T>(setting: SettingDefinition<T>): Signal<T> {

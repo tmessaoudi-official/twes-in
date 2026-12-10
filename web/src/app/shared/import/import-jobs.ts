@@ -98,6 +98,7 @@ export class ImportJobs {
   private readonly waits = new Map<string, Wait>();
 
   constructor() {
+    // reconnect-read: a waited job is read again on its own backoff, its live change only cutting the wait short.
     inject(LiveChanges).on(
       [IMPORT_JOB_KIND],
       (changes) => this.heard(changes.flatMap((change) => (change.id === null ? [] : [change.id]))),

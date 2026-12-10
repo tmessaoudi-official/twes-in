@@ -35,20 +35,22 @@ describe('NotificationsFacade', () => {
     getToken: () => Promise<string>;
     onPublication: (data: unknown) => void;
     onClosed: ((code: number) => void) | undefined;
+    onConnected: (() => void) | undefined;
     disconnect: ReturnType<typeof vi.fn>;
   }[] = [];
-  const connector: RealtimeConnector = (url, getToken, onPublication, onClosed) => {
-    const connection = { url, getToken, onPublication, onClosed, disconnect: vi.fn() };
+  const connector: RealtimeConnector = (url, getToken, onPublication, onClosed, onConnected) => {
+    const connection = { url, getToken, onPublication, onClosed, onConnected, disconnect: vi.fn() };
     opened.push(connection);
     return connection;
   };
-  const live = { receive: vi.fn() };
+  const live = { receive: vi.fn(), reconnected: vi.fn() };
   const pairing = { receive: vi.fn((data: { type?: string }) => data.type === 'pairing') };
   let facade: NotificationsFacade;
 
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset());
     live.receive.mockReset();
+    live.reconnected.mockReset();
     pairing.receive.mockClear();
     api.unreadByCompany.mockResolvedValue({});
     opened.length = 0;
@@ -155,6 +157,26 @@ describe('NotificationsFacade', () => {
     expect(live.receive).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'changed', kind: 'session', action: 'session.ended' }),
     );
+  });
+
+  // What was published while the connection was away (a laptop asleep, a phone out of reach, the API restarted) is
+  // never sent again: once it is back, every screen of the tab and the bell read again, as nothing names what changed.
+  it('reads every screen and the centre again once the connection is back, never on its first connection', async () => {
+    api.list.mockResolvedValue(page([added], 1));
+    facade.connect();
+
+    opened[0].onConnected?.();
+    expect(live.reconnected).not.toHaveBeenCalled();
+    expect(api.list).not.toHaveBeenCalled();
+
+    opened[0].onConnected?.();
+    expect(live.reconnected).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(facade.unread()).toBe(1));
+
+    // Another company's connection is a first connection of its own.
+    facade.connect();
+    opened[1].onConnected?.();
+    expect(live.reconnected).toHaveBeenCalledOnce();
   });
 
   it('hands a change to data to the screens instead of reading the centre again', () => {

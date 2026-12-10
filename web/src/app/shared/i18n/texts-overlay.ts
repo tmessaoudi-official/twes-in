@@ -32,7 +32,11 @@ export class TextsOverlay {
       if (shown !== undefined && company !== shown) void this.refresh();
       shown = company;
     });
-    inject(LiveChanges).on([TEXT_CHANGES], () => void this.refresh(), inject(DestroyRef));
+    const live = inject(LiveChanges);
+    const destroyRef = inject(DestroyRef);
+    live.on([TEXT_CHANGES], () => void this.refresh(), destroyRef);
+    // A wording changed while the connection was away is never said again.
+    live.onReconnected(() => void this.refresh(), destroyRef);
   }
 
   async refresh(): Promise<void> {

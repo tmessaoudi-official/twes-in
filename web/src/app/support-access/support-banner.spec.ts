@@ -13,6 +13,7 @@ import { AuthFacade } from '../auth/auth-facade';
 import { CompanyFacade } from '../company/company-facade';
 import { Session } from '../shared/session/session';
 import { noticeToasts, provideQuietFeedback } from '../shared/testing/feedback';
+import { LiveChanges } from '../shared/realtime/live-changes';
 import { announceSaved } from '../shared/testing/live';
 import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';
 import {
@@ -114,6 +115,19 @@ describe('SupportBanner', () => {
     afterRefresh = { user: { id: 'u1' }, company: null, supportAccessUntil: null };
 
     await announceSaved('support_grant', 'g1', null, 'support_access.ended');
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/platform'));
+    expect(noticeToasts()).toEqual([
+      { key: 'support_access.closed_by_owner', params: { company: 'Carthage' } },
+    ]);
+  });
+
+  it('tells the operator an access closed while the connection was away, once it is back', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    shown('support', '2026-10-13T09:00:00+00:00');
+    afterRefresh = { user: { id: 'u1' }, company: null, supportAccessUntil: null };
+
+    TestBed.inject(LiveChanges).reconnected();
 
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/platform'));
     expect(noticeToasts()).toEqual([

@@ -533,6 +533,9 @@ export class AppShell {
     // own still stands, and goes to sign in at once if not, rather than at its next click. Heard through `on`, not
     // `reloadOn`: it reads no screen's data, so a shared default moved (`SETTINGS_MOVED`) is no reason to ask.
     inject(LiveChanges).on(['session'], () => void this.auth.checkSession(), inject(DestroyRef));
+    // A session ended while the connection was away is never said again: asked once it is back, as `refresh` above
+    // keeps the session on a refusal.
+    inject(LiveChanges).onReconnected(() => void this.auth.checkSession(), inject(DestroyRef));
     // A company suspended, closed or locked while one of its screens is open: the guard runs only on a navigation, so
     // every request would answer a refusal until the next one. The shell goes to the page that says why at once; a
     // form with unsaved changes still asks first.

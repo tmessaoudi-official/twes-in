@@ -110,5 +110,22 @@ for file in "${files[@]}"; do
     fi
   done
 done
+# A live change published while the connection was away is never sent again: a listener reading something on a change
+# (`LiveChanges.on`: the texts, the settings chain, the session, a support grant) kept what it held until a reload, while
+# the screens were read again (S5.101). Every file listening so also asks to hear the connection come back
+# (`onReconnected`), or says why it need not on the line or the one above (`reconnect-read: <why>`).
+listeners=0
+for file in "${files[@]}"; do
+  while read -r line; do
+    [[ -z "$line" ]] && continue
+    listeners=$((listeners + 1))
+    grep -q 'onReconnected(' "$root/$file" && continue
+    above=$((line - 1))
+    if ! sed -n "${above},${line}p" "$root/$file" | grep -q 'reconnect-read: [^ ]'; then
+      printf 'live-reload: FAIL — %s:%s listens with LiveChanges.on and never calls onReconnected: what changed while the connection was away stays unseen until a reload (or say `reconnect-read: <why>`)\n' "$file" "$line"
+      status=1
+    fi
+  done < <(grep -nE '(\blive|this\.live|LiveChanges\))\.on\(' "$root/$file" | cut -d: -f1)
+done
 ((status)) && exit 1
-printf 'live-reload: OK — %d screens read again on a live change (%d exempt with a reason); %d lists kept by listRecord read again on their kind; %d stock readers hear stock; %d columns showing another record hear it\n' "$checked" "${#exempt[@]}" "$lists" "$stocked" "$columns"
+printf 'live-reload: OK — %d screens read again on a live change (%d exempt with a reason); %d lists kept by listRecord read again on their kind; %d stock readers hear stock; %d columns showing another record hear it; %d listeners hear the connection come back\n' "$checked" "${#exempt[@]}" "$lists" "$stocked" "$columns" "$listeners"

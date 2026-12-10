@@ -22,6 +22,7 @@ describe('TextsOverlay', () => {
   let http: HttpTestingController;
   let worded: ScreenOverrides;
   let heard: (() => void) | undefined;
+  let reconnected: (() => void) | undefined;
   const parts = { refresh: vi.fn(() => Promise.resolve()), share: vi.fn() };
   const forget = vi.fn();
 
@@ -33,6 +34,7 @@ describe('TextsOverlay', () => {
     me.set(null);
     worded = {};
     heard = undefined;
+    reconnected = undefined;
     parts.refresh.mockClear();
     parts.share.mockClear();
     forget.mockClear();
@@ -53,6 +55,9 @@ describe('TextsOverlay', () => {
           useValue: {
             on: (kinds: readonly string[], handler: () => void) => {
               if (kinds.includes(TEXT_CHANGES)) heard = handler;
+            },
+            onReconnected: (read: () => void) => {
+              reconnected = read;
             },
           },
         },
@@ -93,6 +98,19 @@ describe('TextsOverlay', () => {
 
     expect(heard).toBeDefined();
     heard?.();
+    await settled();
+    http.expectOne('/i18n/fr.json').flush({ home: { title: 'Accueil' } });
+    await settled();
+
+    expect(root.instant('home.title')).toBe('Début');
+  });
+
+  it('lays it again once the connection is back, a wording changed meanwhile never being said', async () => {
+    const root = TestBed.inject(TranslateService);
+    worded = { screen: { 'home.title': 'Début' } };
+
+    expect(reconnected).toBeDefined();
+    reconnected?.();
     await settled();
     http.expectOne('/i18n/fr.json').flush({ home: { title: 'Accueil' } });
     await settled();

@@ -258,6 +258,7 @@ describe('AppShell', () => {
     logout: vi.fn(async () => true),
     sessionEnded: vi.fn(),
     refresh: vi.fn(async () => undefined),
+    checkSession: vi.fn(async () => undefined),
     hasPermission: (permission: string) => permissions().includes(permission),
     hasModule: (module: string) => modules().includes(module),
   };
@@ -981,6 +982,19 @@ describe('AppShell', () => {
       expect(watch.load).toHaveBeenCalledWith('c1');
     },
   );
+
+  it('asks whether the session still stands once the connection is back, and reads it again', async () => {
+    // A session ended on another device while this tab's connection was away was never said: its live change was lost.
+    await render();
+    auth.refresh.mockClear();
+    auth.checkSession.mockClear();
+
+    TestBed.inject(LiveChanges).reconnected();
+    await Promise.resolve();
+
+    expect(auth.checkSession).toHaveBeenCalledTimes(1);
+    expect(auth.refresh).toHaveBeenCalledTimes(1);
+  });
 
   it.each(['subscription', 'payment_declaration', 'support_grant'])(
     'reads the session again when the operator changes the company’s standing (%s)',

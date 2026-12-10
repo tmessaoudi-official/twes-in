@@ -355,6 +355,7 @@ export function liveRecord<V = number | null>(options: LiveRecordOptions<V>): Li
   const kinds = typeof options.kind === 'string' ? [options.kind] : options.kind;
   const live = inject(LiveChanges);
   const destroyRef = inject(DestroyRef);
+  // reconnect-read: the `reloadOn` below reads the record again when the connection comes back (`readAgain`).
   live.on(kinds, (changes) => void receive(changes), destroyRef);
   // What the record's answer reads beside it (`readsAgainOn`), and a shared default moved, which `reloadOn` adds and
   // which most answers read: the record is read again and merged without a word, keeping what is typed. An editor of

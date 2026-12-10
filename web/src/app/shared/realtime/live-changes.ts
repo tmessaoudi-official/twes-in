@@ -90,6 +90,7 @@ export class LiveChanges {
   private readonly injector = inject(Injector);
   private readonly listeners = new Set<Listener>();
   private readonly againReaders = new Set<() => void>();
+  private readonly reconnectReaders = new Set<() => void>();
 
   receive(data: unknown): void {
     const change = readLiveChange(data, tabId());
@@ -182,5 +183,24 @@ export class LiveChanges {
    */
   readAgain(): void {
     for (const read of [...this.againReaders]) read();
+  }
+
+  /**
+   * Calls `read` each time the realtime connection comes back after losing it (`reconnected`), until the one that asked
+   * is gone: what listens through `on` for something other than a screen's data (the texts, the settings, the session)
+   * missed whatever was published meanwhile.
+   */
+  onReconnected(read: () => void, destroyRef: DestroyRef): void {
+    this.reconnectReaders.add(read);
+    destroyRef.onDestroy(() => this.reconnectReaders.delete(read));
+  }
+
+  /**
+   * The connection is back after losing it: nothing published while it was away is sent again, and nothing names what
+   * changed, so every screen reads again (`readAgain`) and so does every listener that asked (`onReconnected`).
+   */
+  reconnected(): void {
+    this.readAgain();
+    for (const read of [...this.reconnectReaders]) read();
   }
 }

@@ -83,6 +83,8 @@ export class SupportBanner {
   constructor() {
     // The operator hears every grant on the platform's channel; the session read again says whether this one is gone.
     inject(LiveChanges).on(['support_grant'], () => void this.grantChanged(), inject(DestroyRef));
+    // A grant closed while the connection was away is never said again.
+    inject(LiveChanges).onReconnected(() => void this.grantChanged(), inject(DestroyRef));
   }
 
   protected async leave(): Promise<void> {
