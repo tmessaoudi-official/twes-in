@@ -23,7 +23,8 @@ import { RoleKeyPipe } from '../shared/i18n/role-key';
 import { firstValueFrom } from 'rxjs';
 import { Select } from '../shared/form/select';
 import { unsavedChanges } from '../shared/form/dirty-count';
-import { emailRule, emailTypo } from '../shared/form/email-rule';
+import { EMAIL_MAX, emailRule, emailTypo } from '../shared/form/email-rule';
+import { lengthSaid } from '../shared/form/length-said';
 import { AuthFacade } from '../auth/auth-facade';
 import { DataList, DataListCell } from '../shared/list/data-list';
 import type { EmptyState, ListDescriptor } from '../shared/list/list-types';
@@ -309,6 +310,10 @@ export class MembersPage implements OnInit {
   });
   /** The address a slip of a key most likely meant, offered under the field and never written into it. */
   protected readonly typo = computed(() => emailTypo(this.typedEmail()));
+  /** An address past what any address may be is said with its count, before « invalid », which it also is. */
+  protected readonly emailTooLong = computed(() =>
+    lengthSaid(typedText(this.typedEmail()), EMAIL_MAX),
+  );
   /** The invitation already waiting for the address typed, which sending replaces. */
   protected readonly replaces = computed(() => {
     const typed = typedText(this.typedEmail()).toLowerCase();

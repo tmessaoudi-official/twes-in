@@ -21,6 +21,7 @@ import { SpentBudget } from '../shared/errors/spent-budget';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { TypedFirst } from '../shared/a11y/typed-first';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { lengthSaidOf } from '../shared/form/length-said';
 
 /**
  * The page a signup link opens, logged out: the account, and the company it will own. Finishing starts no session,
@@ -69,6 +70,8 @@ export class FinishSignupPage implements OnInit {
       testId: `signup-country-${code}`,
     })),
   );
+  /** A name past its limit is said with its count, kept whole, until it fits. */
+  protected readonly lengthSaidOf = lengthSaidOf;
   protected readonly form = new FormGroup({
     displayName: new FormControl('', {
       nonNullable: true,

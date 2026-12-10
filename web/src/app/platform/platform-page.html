@@ -449,10 +449,20 @@
           <mat-card appearance="outlined" data-testid="platform-support">
             <mat-card-content>
               @if (supportGroup(); as group) {
+                @if (supportSync.changedBy(); as changedBy) {
+                  <app-record-changed
+                    [changedBy]="changedBy"
+                    [conflictCount]="supportSync.conflicts().length"
+                    (reload)="supportSync.reloadSaved(group)"
+                  />
+                }
                 <app-descriptor-form
                   #supportForm
                   [descriptor]="supportDescriptor()"
                   [form]="group"
+                  [updated]="supportSync.updated()"
+                  [conflicts]="supportSync.conflicts()"
+                  (resolved)="supportSync.resolve(group, $event)"
                   [phoneCountryOf]="platformPhoneCountry()"
                   [fieldActions]="supportActions"
                   (submitted)="saveSupport($event)"
@@ -627,13 +637,22 @@
                       matInput
                       [value]="companyName()"
                       (input)="companyName.set(typed($event)); forget('name')"
-                      [appRefused]="refusalOf('new-company', 'name') !== null"
+                      [appRefused]="
+                        (lengthSaid(companyName(), companyNameMax) ??
+                          refusalOf('new-company', 'name')) !== null
+                      "
                       data-testid="platform-company-name"
                     />
-                    @if (refusalOf('new-company', 'name'); as said) {
-                      <mat-error data-testid="platform-company-name-error">{{
-                        said.key | translate: said.params
-                      }}</mat-error>
+                    @if (
+                      lengthSaid(companyName(), companyNameMax) ?? refusalOf('new-company', 'name');
+                      as said
+                    ) {
+                      <mat-error data-testid="platform-company-name-error"
+                        >{{ said.key | translate: said.params }}
+                        @if (said.count) {
+                          <bdi>{{ said.count }}</bdi>
+                        }
+                      </mat-error>
                     }
                   </mat-form-field>
                   <app-select
@@ -652,13 +671,22 @@
                       type="email"
                       [value]="ownerEmail()"
                       (input)="ownerEmail.set(typed($event)); forget('email')"
-                      [appRefused]="refusalOf('new-company', 'email') !== null"
+                      [appRefused]="
+                        (lengthSaid(ownerEmail(), ownerEmailMax) ??
+                          refusalOf('new-company', 'email')) !== null
+                      "
                       data-testid="platform-company-owner"
                     />
-                    @if (refusalOf('new-company', 'email'); as said) {
-                      <mat-error data-testid="platform-company-owner-error">{{
-                        said.key | translate: said.params
-                      }}</mat-error>
+                    @if (
+                      lengthSaid(ownerEmail(), ownerEmailMax) ?? refusalOf('new-company', 'email');
+                      as said
+                    ) {
+                      <mat-error data-testid="platform-company-owner-error"
+                        >{{ said.key | translate: said.params }}
+                        @if (said.count) {
+                          <bdi>{{ said.count }}</bdi>
+                        }
+                      </mat-error>
                     }
                   </mat-form-field>
                   <button
@@ -781,13 +809,23 @@
                       type="email"
                       [value]="ownerEmails()[company.id] ?? ''"
                       (input)="typedOwner(company.id, $event)"
-                      [appRefused]="refusalOf('owner:' + company.id, 'email') !== null"
+                      [appRefused]="
+                        (lengthSaid(ownerEmails()[company.id], ownerEmailMax) ??
+                          refusalOf('owner:' + company.id, 'email')) !== null
+                      "
                       [attr.data-testid]="'owner-email-' + company.name"
                     />
-                    @if (refusalOf('owner:' + company.id, 'email'); as said) {
-                      <mat-error [attr.data-testid]="'owner-email-' + company.name + '-error'">{{
-                        said.key | translate: said.params
-                      }}</mat-error>
+                    @if (
+                      lengthSaid(ownerEmails()[company.id], ownerEmailMax) ??
+                        refusalOf('owner:' + company.id, 'email');
+                      as said
+                    ) {
+                      <mat-error [attr.data-testid]="'owner-email-' + company.name + '-error'"
+                        >{{ said.key | translate: said.params }}
+                        @if (said.count) {
+                          <bdi>{{ said.count }}</bdi>
+                        }
+                      </mat-error>
                     }
                   </mat-form-field>
                   <button
@@ -815,11 +853,19 @@
                     class="mt-4 flex flex-col gap-3 border-t border-outline-variant pt-4"
                     [attr.data-testid]="'subscription-panel-' + company.name"
                   >
+                    @if (subscriptionSync.changedBy(); as changedBy) {
+                      <app-record-changed
+                        [changedBy]="changedBy"
+                        [conflictCount]="subscriptionSync.conflicts().length"
+                        (reload)="subscriptionSync.reloadSaved(subscriptionGroup())"
+                      />
+                    }
                     <app-descriptor-form
                       #subscriptionForm
                       [descriptor]="subscriptionDescriptor"
                       [form]="subscriptionGroup()"
-                      [conflicts]="subscriptionConflicts()"
+                      [updated]="subscriptionSync.updated()"
+                      [conflicts]="subscriptionSync.conflicts()"
                       (resolved)="resolveTerm($event)"
                       (submitted)="saveSubscription(company.id, $event)"
                       testId="subscription-form"

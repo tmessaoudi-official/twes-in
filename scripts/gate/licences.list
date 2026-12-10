@@ -58,6 +58,7 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/new-k
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/refusals-placed.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/page-sizes.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/editors-addressed.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/lengths-said.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/role-names.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/interceptor-failures.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/list-retry.test.sh
@@ -191,6 +192,7 @@ gate parallel bash scripts/gates/new-key-told.sh
 gate parallel bash scripts/gates/refusals-placed.sh
 gate parallel bash scripts/gates/page-sizes.sh
 gate parallel bash scripts/gates/editors-addressed.sh
+gate parallel bash scripts/gates/lengths-said.sh
 gate parallel bash scripts/gates/role-names.sh
 gate parallel bash scripts/gates/interceptor-failures.sh
 gate parallel bash scripts/gates/list-retry.sh

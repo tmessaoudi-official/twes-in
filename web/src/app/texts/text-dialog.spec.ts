@@ -14,6 +14,7 @@ import { TextDialog, type TextDialogData } from './text-dialog';
 class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
+      form: { errors: { max_length: 'Au plus {{max}} caractères.' } },
       texts: {
         dialog: { marks: 'Gardez : {{marks}}', forms: 'Deux formes séparées par « | ».' },
         refusals: {
@@ -98,6 +99,19 @@ describe('TextDialog', () => {
 
     expect(save).toHaveBeenCalledWith('Note %number%');
     expect(close).toHaveBeenCalledWith({ value: 'Note %number%', version: 2 });
+  });
+
+  it('says a wording past what the API keeps under the field with its count, and sends nothing', async () => {
+    await open();
+    type('a'.repeat(2001));
+
+    await press('text-dialog-save');
+
+    expect(save).not.toHaveBeenCalled();
+    expect(q('text-dialog-refusal')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Au plus 2000 caractères. 2001 / 2000',
+    );
+    expect((q('text-dialog-value') as HTMLTextAreaElement).value).toHaveLength(2001);
   });
 
   it('says a refusal under the field and keeps what was typed, until it is typed again', async () => {

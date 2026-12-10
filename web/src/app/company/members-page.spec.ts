@@ -304,6 +304,21 @@ describe('MembersPage', () => {
     expect(members.add).toHaveBeenCalledWith('c1', 'joiner@gmial.com', 'member');
   });
 
+  it('says an address past what any address may be with its count, and sends nothing', async () => {
+    const input = fixture.nativeElement.querySelector(
+      '[data-testid="member-email"]',
+    ) as HTMLInputElement;
+    input.value = `${'a'.repeat(250)}@x.tn`;
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+
+    const said = fixture.nativeElement.querySelector('[data-testid="member-email-error"]');
+    expect(said?.textContent).toContain('255 / 254');
+    await (fixture.componentInstance as unknown as { add: () => Promise<void> }).add();
+    expect(members.add).not.toHaveBeenCalled();
+  });
+
   it('sends a valid address with the chosen role', async () => {
     const component = fixture.componentInstance as unknown as {
       form: { setValue: (v: { email: string; role: string }) => void };

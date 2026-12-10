@@ -83,6 +83,7 @@ import { RefusalPipe } from '../errors/refusal-pipe';
             </mat-form-field>
           }
           @if (asked().password && codeAsked()) {
+            <!-- length-said: a code is compared, never kept -->
             <mat-form-field>
               <mat-label>{{ 'step_up.code' | translate }}</mat-label>
               <input

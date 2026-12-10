@@ -20,6 +20,7 @@ import {
   FormGroup,
   FormsModule,
   ReactiveFormsModule,
+  Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -41,6 +42,8 @@ import { dirtyCount } from '../shared/form/dirty-count';
 import { editorActions } from '../shared/form/editor-actions';
 import { liveRecord } from '../shared/form/live-record';
 import { revealInvalid } from '../shared/form/reveal-invalid';
+import { lengthSaidOf } from '../shared/form/length-said';
+import { PRICE_LIST_NAME_MAX } from './price-list-rules';
 import { RecordBar } from '../shared/form/record-bar';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { PartConflict } from '../shared/form/part-conflict';
@@ -237,7 +240,10 @@ export class PriceListsPage implements OnInit {
   private refusalsCleared: Subscription | null = null;
   /** The list's own fields, typed as the page reads them. */
   private readonly fields = {
-    name: new FormControl('', { nonNullable: true }),
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.maxLength(PRICE_LIST_NAME_MAX)],
+    }),
     customerGroupId: new FormControl('', { nonNullable: true }),
     validFrom: new FormControl('', { nonNullable: true }),
     validTo: new FormControl('', { nonNullable: true }),
@@ -518,6 +524,8 @@ export class PriceListsPage implements OnInit {
     this.customer.set(option);
     this.customerRefused.set(null);
   }
+
+  protected readonly lengthSaidOf = lengthSaidOf;
 
   /** What the API refused about a control, once it is shown as touched. */
   protected refusedOf(control: AbstractControl | undefined): FieldError | null {

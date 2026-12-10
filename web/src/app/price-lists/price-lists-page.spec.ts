@@ -391,6 +391,26 @@ describe('PriceListsPage', () => {
     expect(document.activeElement).toBe(name);
   });
 
+  it('says a name past what the API keeps with its count under the field, and saves nothing', async () => {
+    facade.open.mockResolvedValue({ ...wholesale, items: [] });
+    const { query, settle } = await render();
+    query<HTMLButtonElement>('row-action-edit-l2')!.click();
+    await settle();
+
+    const name = query<HTMLInputElement>('price-list-name')!;
+    name.value = 'a'.repeat(121);
+    name.dispatchEvent(new Event('input'));
+    await settle();
+    query<HTMLButtonElement>('price-list-save')!.click();
+    await settle();
+
+    expect(facade.revise).not.toHaveBeenCalled();
+    const said = query('price-list-name-error')?.textContent ?? '';
+    expect(said).toContain('form.errors.max_length');
+    expect(said).toContain('121 / 120');
+    expect(name.value).toHaveLength(121);
+  });
+
   it('sends a list back with its group while the customer groups could not be read', async () => {
     groups.set([]);
     unreadParts.set([{ unread: 'customer_groups', code: 'not_found' }]);

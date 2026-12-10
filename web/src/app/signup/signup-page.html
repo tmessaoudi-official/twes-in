@@ -38,7 +38,12 @@
                 >{{ 'form.email_typo' | translate }} <bdi>{{ address }}</bdi></mat-hint
               >
             }
-            @if (form.controls.email.touched && form.controls.email.invalid) {
+            @if (emailTooLong(); as tooLong) {
+              <mat-error data-testid="signup-email-error"
+                >{{ tooLong.key | translate: tooLong.params }}
+                <bdi>{{ tooLong.count }}</bdi></mat-error
+              >
+            } @else if (form.controls.email.touched && form.controls.email.invalid) {
               <mat-error>{{ 'signup.request.email_invalid' | translate }}</mat-error>
             }
           </mat-form-field>

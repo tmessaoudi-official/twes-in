@@ -17,6 +17,7 @@ import { SpentBudget } from '../shared/errors/spent-budget';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { TypedFirst } from '../shared/a11y/typed-first';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { lengthSaidOf } from '../shared/form/length-said';
 
 /**
  * The page an invitation link opens. It is reached logged out: the link comes from a mail client and, under
@@ -55,6 +56,8 @@ export class AcceptInvitationPage implements OnInit {
   protected readonly busy = this.invitation.busy;
   protected readonly error = this.invitation.error;
 
+  /** A name past its limit is said with its count, kept whole, until it fits. */
+  protected readonly lengthSaidOf = lengthSaidOf;
   protected readonly form = new FormGroup({
     displayName: new FormControl('', {
       nonNullable: true,

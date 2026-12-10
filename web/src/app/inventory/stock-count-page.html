@@ -33,6 +33,7 @@
       </div>
 
       <form class="flex flex-wrap items-start gap-3" (submit)="submit($event)">
+        <!-- length-said: a scanned code is looked up, never kept -->
         <mat-form-field>
           <mat-label>{{ 'inventory.count.code' | translate }}</mat-label>
           <input
@@ -92,6 +93,7 @@
                     }
                   </div>
                   @if (line.tracking !== 'none') {
+                    <!-- length-said: a lot code's limit is said with its rule once the count is sent, not yet as it is typed -->
                     <mat-form-field>
                       <mat-label>{{
                         'inventory.stock.fields.' + line.tracking | translate

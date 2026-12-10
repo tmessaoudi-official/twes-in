@@ -26,6 +26,7 @@
       </ul>
     }
   } @else {
+    <!-- length-said: a scan is read into a code, which the row it adds holds to its format -->
     <mat-form-field class="w-full">
       <mat-label>{{ 'products.barcodes.scan' | translate }}</mat-label>
       <mat-icon matIconPrefix>barcode_scanner</mat-icon>
@@ -86,6 +87,7 @@
             [attr.data-testid]="'product-barcode-row-' + index"
           >
             <div class="flex flex-wrap items-start gap-3">
+              <!-- length-said: a barcode's format fixes its length, and its refusal says the format -->
               <mat-form-field class="min-w-56 flex-[2]" subscriptSizing="dynamic">
                 <mat-label>{{ 'products.barcodes.code' | translate }}</mat-label>
                 <input

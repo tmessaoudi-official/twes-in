@@ -48,10 +48,14 @@
             >
               <mat-label>{{ 'price_lists.fields.name' | translate }}</mat-label>
               <input matInput formControlName="name" required data-testid="price-list-name" />
-              @let nameRefused = refusedOf(form.controls['name']);
-              <mat-error data-testid="price-list-name-error">{{
-                nameRefused?.key ?? 'form.errors.required' | translate: nameRefused?.params
-              }}</mat-error>
+              @let nameRefused =
+                refusedOf(form.controls['name']) ?? lengthSaidOf(form.controls['name']);
+              <mat-error data-testid="price-list-name-error"
+                >{{ nameRefused?.key ?? 'form.errors.required' | translate: nameRefused?.params }}
+                @if (nameRefused?.count; as count) {
+                  <bdi>{{ count }}</bdi>
+                }
+              </mat-error>
             </mat-form-field>
             <app-select
               [label]="'price_lists.fields.scope' | translate"

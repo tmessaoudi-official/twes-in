@@ -10,6 +10,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import type { TextOutcome } from './texts-facade';
 import type { SavedText, TextRefusalCode } from './texts-types';
 import { typedText } from '../shared/form/typed-text';
+import { lengthSaidOf } from '../shared/form/length-said';
+import { TEXT_MAX_LENGTH } from './text-rules';
 
 export interface TextDialogData {
   readonly language: string;
@@ -86,9 +88,16 @@ export interface TextDialogData {
               'texts.dialog.marks' | translate: { marks: data.marks.join(' ') }
             }}</mat-hint>
           }
-          <mat-error data-testid="text-dialog-refusal">{{
-            'texts.refusals.' + refusalShown() | translate
-          }}</mat-error>
+          @if (lengthSaidOf(value); as tooLong) {
+            <mat-error data-testid="text-dialog-refusal"
+              >{{ tooLong.key | translate: tooLong.params }}
+              <bdi>{{ tooLong.count }}</bdi></mat-error
+            >
+          } @else {
+            <mat-error data-testid="text-dialog-refusal">{{
+              'texts.refusals.' + refusalShown() | translate
+            }}</mat-error>
+          }
         </mat-form-field>
         @if (hasForms) {
           <p class="text-sm" data-testid="text-dialog-forms">
@@ -116,9 +125,10 @@ export interface TextDialogData {
 export class TextDialog {
   protected readonly ref = inject<MatDialogRef<TextDialog, SavedText | null>>(MatDialogRef);
   protected readonly data = inject<TextDialogData>(MAT_DIALOG_DATA);
+  protected readonly lengthSaidOf = lengthSaidOf;
   protected readonly value = new FormControl(this.data.value, {
     nonNullable: true,
-    validators: [Validators.required, notBlank],
+    validators: [Validators.required, notBlank, Validators.maxLength(TEXT_MAX_LENGTH)],
   });
   protected readonly saving = signal(false);
   /**

@@ -198,6 +198,21 @@ export class PlatformFacade {
     });
   }
 
+  /**
+   * Reads the open panel's subscription again, quietly, after another operator changed one: the panel merges what they
+   * saved into what is typed. A panel closed or moved to another company meanwhile keeps what it holds.
+   */
+  async readSubscriptionAgain(): Promise<void> {
+    const companyId = this.openedSignal();
+    if (companyId === null) return;
+    try {
+      const now = await this.api.subscription(companyId);
+      if (this.openedSignal() === companyId) this.subscriptionSignal.set(now);
+    } catch (error) {
+      this.state.fail(error);
+    }
+  }
+
   closeSubscription(): void {
     this.openedSignal.set(null);
     this.subscriptionSignal.set(null);

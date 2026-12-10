@@ -48,6 +48,11 @@
             <mat-error data-testid="signup-name-error">{{
               refused.key | translate: refused.params
             }}</mat-error>
+          } @else if (lengthSaidOf(form.controls.displayName); as tooLong) {
+            <mat-error data-testid="signup-name-length"
+              >{{ tooLong.key | translate: tooLong.params }}
+              <bdi>{{ tooLong.count }}</bdi></mat-error
+            >
           } @else if (form.controls.displayName.touched && form.controls.displayName.invalid) {
             <mat-error>{{ 'signup.finish.required' | translate }}</mat-error>
           }
@@ -105,6 +110,11 @@
             <mat-error data-testid="signup-company-error">{{
               refused.key | translate: refused.params
             }}</mat-error>
+          } @else if (lengthSaidOf(form.controls.companyName); as tooLong) {
+            <mat-error data-testid="signup-company-length"
+              >{{ tooLong.key | translate: tooLong.params }}
+              <bdi>{{ tooLong.count }}</bdi></mat-error
+            >
           } @else if (form.controls.companyName.touched && form.controls.companyName.invalid) {
             <mat-error>{{ 'signup.finish.required' | translate }}</mat-error>
           }
@@ -143,6 +153,7 @@
           'signup.finish.timezone' | translate
         }}</label>
 
+        <!-- length-said: a time zone is one of the IANA names, refused by name -->
         <mat-form-field>
           <input
             matInput

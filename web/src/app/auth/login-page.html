@@ -11,6 +11,7 @@
         <label class="twes-field-label" for="login-email">{{
           'auth.login.email' | translate
         }}</label>
+        <!-- length-said: the address an account signs in with is compared, never kept -->
         <mat-form-field>
           <mat-icon matPrefix>mail</mat-icon>
           <!-- « webauthn » lets the browser offer the passkeys it keeps for this site under the field. -->
@@ -128,6 +129,7 @@
       <p class="twes-auth-intro" id="mfa-why">{{ 'auth.mfa.intro' | translate }}</p>
       <div class="twes-auth-field">
         <label class="twes-field-label" for="mfa-code">{{ 'auth.mfa.code' | translate }}</label>
+        <!-- length-said: a code is compared, never kept -->
         <mat-form-field>
           <input
             #mfaCode

@@ -75,6 +75,7 @@
               </legend>
               <div class="grid gap-3 sm:grid-cols-2">
                 @for (piece of pieces(row); track piece) {
+                  <!-- length-said: a serial follows the lot code's rule, said with its limit in the row's refusal line -->
                   <mat-form-field subscriptSizing="dynamic">
                     <mat-label>{{
                       'purchases.receive.serial_piece' | translate: { piece: piece + 1 }
@@ -102,6 +103,7 @@
               </p>
             </fieldset>
           } @else if (row.line.productTracking === 'serial') {
+            <!-- length-said: a serial follows the lot code's rule, said with its limit in the row's refusal line -->
             <mat-form-field subscriptSizing="dynamic" class="sm:col-span-2">
               <mat-label>{{ 'purchases.receive.serials' | translate }}</mat-label>
               <textarea

@@ -64,7 +64,12 @@
               formControlName="displayName"
               data-testid="invitation-name"
             />
-            @if (form.controls.displayName.touched && form.controls.displayName.invalid) {
+            @if (lengthSaidOf(form.controls.displayName); as tooLong) {
+              <mat-error data-testid="invitation-name-error"
+                >{{ tooLong.key | translate: tooLong.params }}
+                <bdi>{{ tooLong.count }}</bdi></mat-error
+              >
+            } @else if (form.controls.displayName.touched && form.controls.displayName.invalid) {
               <mat-error data-testid="invitation-name-error">
                 {{ 'invitation.display_name_required' | translate }}
               </mat-error>

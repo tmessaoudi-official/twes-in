@@ -12,7 +12,8 @@ import { WebParameters } from '../shared/build/web-parameters';
 import { DurationPipe } from '../shared/i18n/duration-pipe';
 import { LanguageFacade } from '../shared/i18n/language-facade';
 import { SignupFacade } from './signup-facade';
-import { emailRule, emailTypo } from '../shared/form/email-rule';
+import { EMAIL_MAX, emailRule, emailTypo } from '../shared/form/email-rule';
+import { lengthSaid } from '../shared/form/length-said';
 import { SignedOutLayout } from '../auth/signed-out-layout';
 import { onTypedText, typedText } from '../shared/form/typed-text';
 import { SpentBudget } from '../shared/errors/spent-budget';
@@ -64,6 +65,10 @@ export class SignupPage implements OnInit {
   });
   /** The address a slip of a key most likely meant, offered under the field and never written into it. */
   protected readonly typo = computed(() => emailTypo(this.typedEmail()));
+  /** An address past what any address may be is said with its count, before « invalid », which it also is. */
+  protected readonly emailTooLong = computed(() =>
+    lengthSaid(typedText(this.typedEmail()), EMAIL_MAX),
+  );
 
   async ngOnInit(): Promise<void> {
     this.signup.forget();

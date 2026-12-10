@@ -66,6 +66,7 @@ export const PICK_PAUSE_MS = 300;
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <!-- length-said: words searched for; what is kept is the choice -->
     <mat-form-field class="w-full">
       @if (labelInside()) {
         <!-- value-direction: a text in the screen's language, which reads in the screen's direction -->

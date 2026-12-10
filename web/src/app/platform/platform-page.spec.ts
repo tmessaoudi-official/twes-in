@@ -49,7 +49,11 @@ import { provideQuietFeedback, RecordedFeedback } from '../shared/testing/feedba
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { CompanyFacade } from '../company/company-facade';
 import type { CompanyOption } from '../company/company-types';
-import { announceSaved } from '../shared/testing/live';
+import {
+  announcePlatformSettingMoved,
+  announceSaved,
+  announceToEveryone,
+} from '../shared/testing/live';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -88,7 +92,9 @@ class StaticLoader implements TranslateLoader {
             'Une adresse e-mail s’écrit nom@domaine.extension (exemple : compta@exemple.tn).',
         },
       },
-      form: { errors: { email: 'Adresse e-mail invalide.' } },
+      form: {
+        errors: { email: 'Adresse e-mail invalide.', max_length: 'Au plus {{max}} caractères.' },
+      },
       platform: {
         support: { same_as_phone: 'Même numéro que le téléphone' },
         grants: {
@@ -440,6 +446,7 @@ describe('PlatformPage', () => {
     closeSubscription: vi.fn(() => openedSubscription.set(null)),
     saveSubscription: vi.fn(async () => true),
     stopSubscription: vi.fn(async () => true),
+    readSubscriptionAgain: vi.fn(async () => undefined),
     clearError: vi.fn(),
   };
   const offered = signal<readonly CompanyOption[]>([]);
@@ -712,6 +719,76 @@ describe('PlatformPage', () => {
     );
     expect(query('field-conflict-price')).toBeNull();
     expect(query<HTMLInputElement>('field-price')!.value).toContain('800');
+  });
+
+  it('takes into the open panel the terms another operator saves, keeping what was typed here', async () => {
+    const held: PlatformSubscriptionRow = {
+      companyId: 'c1',
+      periodCount: 1,
+      periodUnit: 'month',
+      trialEndsOn: null,
+      paidThrough: '2026-12-31',
+      price: '600.000',
+      currency: 'TND',
+      graceDays: 3,
+      unpaidMode: null,
+      holdDays: null,
+      stage: 'paid',
+      access: 'full',
+      coveredUntil: '2026-12-31T23:59:59+01:00',
+      graceEndsAt: '2027-01-03T23:59:59+01:00',
+      daysLeft: 70,
+      updatedAt: '2026-10-17T10:00:00+00:00',
+      version: 3,
+    };
+    facade.openSubscription.mockImplementation(async (companyId: string) => {
+      openedSubscription.set(companyId);
+      subscription.set(held);
+    });
+    facade.readSubscriptionAgain.mockImplementation(async () => {
+      subscription.set({ ...held, price: '700.000', graceDays: 5, version: 4 });
+    });
+    const { fixture, query } = await render('/?tab=companies&company=c1');
+    query('subscription-Nouvelle Société')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const grace = query<HTMLInputElement>('field-graceDays')!;
+    grace.value = '9';
+    grace.dispatchEvent(new Event('input'));
+
+    await announceToEveryone('subscription', 'subscription.set');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(facade.readSubscriptionAgain).toHaveBeenCalled();
+    expect(query<HTMLInputElement>('field-price')!.value).toContain('700');
+    expect(query('field-conflict-graceDays')).not.toBeNull();
+    expect(query<HTMLInputElement>('field-graceDays')!.value).toBe('9');
+    expect(query('record-changed')).not.toBeNull();
+    // The next save stands on their version.
+    query('subscription-save')!.click();
+    await fixture.whenStable();
+    expect(facade.saveSubscription).toHaveBeenLastCalledWith('c1', expect.anything(), 4);
+  });
+
+  it('takes into the support form the channels another operator saves, keeping what was typed here', async () => {
+    facade.refresh.mockImplementation(async () => {
+      support.set({ phone: '', whatsapp: '', email: 'aide@exemple.tn', status_url: '' });
+    });
+    const { fixture, query } = await render();
+    const whatsapp = query<HTMLInputElement>('field-whatsapp')!;
+    whatsapp.value = '+216 20 123 456';
+    whatsapp.dispatchEvent(new Event('input'));
+
+    await announcePlatformSettingMoved();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(query<HTMLInputElement>('field-email')!.value).toBe('aide@exemple.tn');
+    expect(query<HTMLInputElement>('field-whatsapp')!.value).toBe('+216 20 123 456');
+    query<HTMLButtonElement>('platform-support-save')!.click();
+    await fixture.whenStable();
+    expect(facade.saveSupport).toHaveBeenCalledWith({ whatsapp: '+216 20 123 456' });
   });
 
   it('loads the platform when it opens', async () => {
@@ -2069,10 +2146,18 @@ describe('PlatformPage', () => {
     query<HTMLButtonElement>('platform-company-create')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(query('platform-company-name-error')?.textContent?.trim()).toBe(
-      'Texte refusé : 160 caractères au plus.',
+    expect(query('platform-company-name-error')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Au plus 160 caractères. 161 / 160',
     );
     expect(facade.openCompany).not.toHaveBeenCalled();
+
+    // An owner address past what the API keeps is said as it is typed, with its count.
+    owner.value = `${'a'.repeat(250)}@x.tn`;
+    owner.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(query('platform-company-owner-error')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Au plus 254 caractères. 255 / 254',
+    );
   });
 
   it("says a wrong owner address on a company's sheet under it, and sends nothing", async () => {

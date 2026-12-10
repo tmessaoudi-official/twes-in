@@ -40,14 +40,22 @@ import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import {
   buildFormGroup,
   type DescriptorFormGroup,
+  valuesAsTyped,
   type FieldError,
 } from '../shared/form/form-builder';
-import { mergeSavedVersion, type FieldConflict } from '../shared/form/form-merge';
+import { liveRecord } from '../shared/form/live-record';
+import { RecordChanged } from '../shared/form/record-changed';
 import type { FormDescriptor, FormValues } from '../shared/form/form-types';
 import { RefusedField } from '../shared/form/refused-field';
 import { typedText } from '../shared/form/typed-text';
 import { typedCount } from '../shared/form/count-input';
-import { companyNameRefusal, ownerEmailRefusal } from './platform-rules';
+import {
+  COMPANY_NAME_MAX,
+  companyNameRefusal,
+  OWNER_EMAIL_MAX,
+  ownerEmailRefusal,
+} from './platform-rules';
+import { lengthSaid } from '../shared/form/length-said';
 import { Select, type SelectOption } from '../shared/form/select';
 import { DataList, DataListCell } from '../shared/list/data-list';
 import type { EmptyState, ListDescriptor, ListQuery } from '../shared/list/list-types';
@@ -100,6 +108,8 @@ function numberTyped(held: PlatformNumber | null | undefined, typed: number | nu
 export interface FieldVerdict {
   readonly key: string;
   readonly params: Readonly<Record<string, unknown>>;
+  /** How many characters a value past its limit holds, said beside the limit. */
+  readonly count?: string;
 }
 
 /**
@@ -207,6 +217,7 @@ import { refusalKey } from '../shared/errors/unknown-refusal';
     CountBadge,
     Select,
     DescriptorForm,
+    RecordChanged,
   ],
   templateUrl: './platform-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -430,10 +441,33 @@ export class PlatformPage implements OnInit {
     },
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
-  protected readonly supportGroup = computed<DescriptorFormGroup | null>(() => {
-    const saved = this.supportSaved();
-    const descriptor = this.supportDescriptor();
-    return saved === null ? null : untracked(() => buildFormGroup(descriptor, saved));
+  /** Whether the platform's channels are read, which builds the form; another operator's save is merged into it. */
+  private readonly supportHeld = computed(() => this.supportSaved() !== null);
+  /** Built once the channels are read, and again only for new rules, over what was typed. */
+  protected readonly supportGroup = linkedSignal<
+    { held: boolean; descriptor: FormDescriptor },
+    DescriptorFormGroup | null
+  >({
+    source: () => ({ held: this.supportHeld(), descriptor: this.supportDescriptor() }),
+    computation: ({ held, descriptor }, previous) => {
+      if (!held) return null;
+      const typed = previous?.value ? valuesAsTyped(previous.value) : null;
+      return untracked(() => buildFormGroup(descriptor, typed ?? this.supportSaved() ?? {}));
+    },
+  });
+  /**
+   * Another operator's save of the channels comes into the form as it does into every editor: what nobody typed here
+   * is taken, what was typed stays, and a channel both changed is offered both ways. A platform setting is saved under
+   * its own row, so any of them may be one the form shows; settings that did not move change nothing.
+   */
+  protected readonly supportSync = liveRecord({
+    kind: 'platform_setting',
+    id: () => null,
+    matches: () => true,
+    form: this.supportGroup,
+    reload: () => this.platform.refresh(),
+    saved: () => this.supportSaved(),
+    keepsBaseOnRebuild: true,
   });
   private readonly supportForm = viewChild<DescriptorForm>('supportForm');
   private readonly subscriptionForm = viewChild<DescriptorForm>('subscriptionForm');
@@ -592,6 +626,9 @@ export class PlatformPage implements OnInit {
   });
   protected readonly accounts = this.platform.accounts;
   protected readonly companies = this.platform.companies;
+  protected readonly lengthSaid = lengthSaid;
+  protected readonly companyNameMax = COMPANY_NAME_MAX;
+  protected readonly ownerEmailMax = OWNER_EMAIL_MAX;
   protected readonly companyName = signal('');
   /**
    * A new company's country, which starts on the platform's own until another is picked. Its source is a `computed`,
@@ -627,10 +664,22 @@ export class PlatformPage implements OnInit {
   protected readonly subscriptionGroup = signal<DescriptorFormGroup>(
     buildFormGroup(this.subscriptionDescriptor, subscriptionValues(null)),
   );
-  /** The terms as the panel last read them, against which what was typed is told apart from what was not. */
-  private readonly readTerms = signal<FormValues>(subscriptionValues(null));
-  /** The terms both this operator and another changed since the panel read them, each offered both ways. */
-  protected readonly subscriptionConflicts = signal<readonly FieldConflict[]>([]);
+  /** The terms the company holds, against which what was typed is told apart from what was not. */
+  private readonly heldTerms = computed(() => subscriptionValues(this.subscription()));
+  /**
+   * Another operator's save comes into the open panel as it does into every editor: what nobody typed here is taken,
+   * what was typed stays, and a term both changed is offered both ways. The platform's channel names no record, so
+   * any subscription change reads the open one again, and terms that did not move change nothing.
+   */
+  protected readonly subscriptionSync = liveRecord({
+    kind: 'subscription',
+    id: () => this.openedSubscription(),
+    matches: () => this.openedSubscription() !== null,
+    form: () => (this.openedSubscription() === null ? null : this.subscriptionGroup()),
+    reload: () => this.platform.readSubscriptionAgain(),
+    saved: () => (this.openedSubscription() === null ? null : this.heldTerms()),
+    version: () => this.subscription()?.version ?? 0,
+  });
   /**
    * What is typed in the cards and not saved: each card saves on its own, beside its fields, but leaving the page or
    * reloading it loses all of them alike, so the page is held while any holds something.
@@ -681,7 +730,7 @@ export class PlatformPage implements OnInit {
     // The terms typed in the open panel and not saved, against what the panel last read; counted where it counts.
     unsavedChanges(
       computed(() => (this.openedSubscription() === null ? null : this.subscriptionGroup())),
-      this.readTerms,
+      this.heldTerms,
     );
   }
 
@@ -975,9 +1024,7 @@ export class PlatformPage implements OnInit {
   /** The panel shows the terms held, what the API kept rather than what was typed, with nothing left to settle. */
   private showTerms(held: PlatformSubscriptionRow | null): void {
     const values = subscriptionValues(held);
-    this.readTerms.set(values);
     this.subscriptionGroup.set(buildFormGroup(this.subscriptionDescriptor, values));
-    this.subscriptionConflicts.set([]);
   }
 
   protected typedDelay(key: string, event: Event): void {
@@ -1087,9 +1134,12 @@ export class PlatformPage implements OnInit {
     );
     if (Object.keys(changes).length === 0) return;
     if (await this.platform.saveSupport(changes)) {
+      const group = this.supportGroup();
+      if (group !== null) this.supportSync.savedHere(group);
       this.feedback.success('platform.support.saved');
-    } else {
-      this.savedSince();
+    } else if (this.platform.error() === 'record_changed') {
+      this.platform.clearError();
+      await this.supportSync.changedMeanwhile();
     }
   }
 
@@ -1105,12 +1155,14 @@ export class PlatformPage implements OnInit {
    * was typed, and offers both ways a term both changed; the next save names their version.
    */
   protected async saveSubscription(companyId: string, values: FormValues): Promise<void> {
-    const version = this.subscription()?.version ?? 0;
+    // The version the panel stands on, not the last read: terms read again and not yet merged are not what it shows.
+    const version = this.subscriptionSync.version() ?? 0;
     if (await this.platform.saveSubscription(companyId, subscriptionTerms(values), version)) {
       this.showTerms(this.subscription());
       this.feedback.success('platform.subscription.saved');
     } else if (this.platform.error() === 'record_changed') {
-      this.takeTheirTerms();
+      this.platform.clearError();
+      await this.subscriptionSync.changedMeanwhile();
     } else {
       // Each term the API refused is marked under it, which the page line « corrigez les champs marqués » points at.
       const held = this.platform.refused();
@@ -1118,25 +1170,9 @@ export class PlatformPage implements OnInit {
     }
   }
 
-  /** What another operator held since comes into the panel; what was typed stays, and a term both changed is offered. */
-  private takeTheirTerms(): void {
-    const theirs = subscriptionValues(this.subscription());
-    const merged = mergeSavedVersion(this.subscriptionGroup(), this.readTerms(), theirs);
-    this.readTerms.set(theirs);
-    this.subscriptionConflicts.set(merged.conflicts);
-    this.savedSince();
-  }
-
   /** A term both changed, settled: theirs is taken into the field, or what was typed stays. */
   protected resolveTerm(resolution: { field: string; choice: 'theirs' | 'mine' }): void {
-    const conflict = this.subscriptionConflicts().find(({ field }) => field === resolution.field);
-    if (conflict === undefined) return;
-    if (resolution.choice === 'theirs') {
-      this.subscriptionGroup().controls[conflict.field]?.setValue(conflict.theirs);
-    }
-    this.subscriptionConflicts.update((conflicts) =>
-      conflicts.filter(({ field }) => field !== conflict.field),
-    );
+    this.subscriptionSync.resolve(this.subscriptionGroup(), resolution);
   }
 
   /**
@@ -1164,7 +1200,8 @@ export class PlatformPage implements OnInit {
       this.feedback.effect('platform.subscription.stopped', { name: company.name }, 'definitif');
       this.showTerms(null);
     } else if (this.platform.error() === 'record_changed') {
-      this.takeTheirTerms();
+      this.platform.clearError();
+      await this.subscriptionSync.changedMeanwhile();
     }
   }
 

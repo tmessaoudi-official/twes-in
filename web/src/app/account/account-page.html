@@ -333,6 +333,7 @@
                 </p>
                 <div class="grid items-start gap-x-4 gap-y-3 sm:grid-cols-2">
                   @for (name of shellShortcuts; track name) {
+                    <!-- length-said: a key is captured from the keyboard, never typed out -->
                     <mat-form-field appearance="outline" subscriptSizing="dynamic">
                       <mat-label>{{ 'shell.shortcuts.' + name | translate }}</mat-label>
                       <input
@@ -402,6 +403,7 @@
                       </div>
                     }
                   </div>
+                  <!-- length-said: a scanner's speed is measured here; nothing is kept -->
                   <mat-form-field appearance="outline" class="max-w-sm">
                     <mat-label>{{ 'account.scanner.test' | translate }}</mat-label>
                     <input

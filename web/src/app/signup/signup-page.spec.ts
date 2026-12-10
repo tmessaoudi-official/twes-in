@@ -164,6 +164,18 @@ describe('SignupPage', () => {
     expect(facade.request).not.toHaveBeenCalled();
   });
 
+  it('says an address past what any address may be with its count, and asks nothing', async () => {
+    const { fixture, query } = await render();
+
+    type(query<HTMLInputElement>('signup-email')!, `${'a'.repeat(250)}@x.tn`);
+    query<HTMLFormElement>('signup-form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(facade.request).not.toHaveBeenCalled();
+    expect(query('signup-email-error')?.textContent).toContain('255 / 254');
+  });
+
   it('refuses an address whose domain has no dot, which the API would refuse', async () => {
     const { fixture, query } = await render();
 
