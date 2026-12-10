@@ -13,7 +13,9 @@ use App\Audit\Application\ReadActivity;
 use App\Audit\Infrastructure\ApiPlatform\Payload\ActivitySearchReader;
 use App\Audit\Infrastructure\ApiPlatform\Security\AuditPermission;
 use App\ImportExport\Application\Export\DeclaresExport;
+use App\ImportExport\Application\Export\ExportMomentsSettings;
 use App\ImportExport\Application\Export\ExportQuery;
+use App\Settings\Application\ReadSetting;
 use App\Shared\Domain\ValueObject\PageRequest;
 use App\Tenancy\Domain\Model\Company;
 
@@ -28,7 +30,7 @@ final readonly class ActivityExport implements DeclaresExport
     private const int BATCH = 200;
     private const array COLUMNS = ['at', 'actor', 'action', 'entity_type', 'entity_id', 'fields'];
 
-    public function __construct(private ReadActivity $read)
+    public function __construct(private ReadActivity $read, private ReadSetting $settings)
     {
     }
 
@@ -55,13 +57,13 @@ final readonly class ActivityExport implements DeclaresExport
     public function rows(Company $company, ExportQuery $query): iterable
     {
         $search = ActivitySearchReader::read($query->parameters(), $query->text(), $company);
-        $zone = new \DateTimeZone($company->getTimezone());
+        $moments = ExportMomentsSettings::of($this->settings, $company);
 
         for ($page = 1;; ++$page) {
             $answer = $this->read->search($company, $search, new PageRequest($page, self::BATCH));
             foreach ($answer->items as $entry) {
                 yield [
-                    $entry->at->setTimezone($zone)->format('Y-m-d H:i:s'),
+                    $moments->written($entry->at),
                     $entry->actorName ?? '',
                     $entry->action,
                     $entry->entityType,

@@ -178,6 +178,11 @@ export class ProductsApi {
     return exportAddress(companyId, 'products', toSearchParams(search), format);
   }
 
+  /** Where the categories are downloaded as a file, in the columns their import reads. */
+  categoriesExportUrl(companyId: string, format: ExportFormat): string {
+    return exportAddress(companyId, 'product-categories', new HttpParams(), format);
+  }
+
   async product(companyId: string, id: string): Promise<ProductRow> {
     return this.guard(async () =>
       toProduct(

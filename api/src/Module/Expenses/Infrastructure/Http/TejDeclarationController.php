@@ -76,7 +76,8 @@ final readonly class TejDeclarationController implements BulkFile, DeclaresAudit
         }
 
         $file = $this->xml->write($declaration);
-        $this->audit->record(new AuditEntry('export', $company->getId(), 'export.downloaded', $account->getId(), ['subject' => 'tej', 'month' => $year.'-'.$month], $company->getId()));
+        // Recorded as every file handed out is, its filters by name: the month is the one it was asked for.
+        $this->audit->record(new AuditEntry('export', $company->getId(), 'export.downloaded', $account->getId(), ['subject' => 'tej', 'format' => 'xml', 'filters' => ['month']], $company->getId()));
 
         return new Response($file, Response::HTTP_OK, [
             'Content-Type' => 'application/xml; charset=UTF-8',

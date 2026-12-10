@@ -47,6 +47,8 @@ import { listRecord } from '../shared/form/list-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { ListExport } from '../shared/list/list-export';
+import type { ExportFormat } from '../shared/list/export-address';
 
 /** The tree products are filed in: a category sits under another or at the top, and is deleted only once empty. */
 @Component({
@@ -65,6 +67,7 @@ import { RefusalPipe } from '../shared/errors/refusal-pipe';
     DescriptorForm,
     RecordBar,
     ArticleDefaults,
+    ListExport,
   ],
   templateUrl: './product-categories-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -117,6 +120,13 @@ export class ProductCategoriesPage implements OnInit {
   protected readonly busy = this.facade.busy;
   protected readonly error = this.facade.error;
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
+  /** The categories as a file, in the columns their import reads, so a tree taken out comes back as it was. */
+  protected readonly exporter = computed(() => {
+    const companyId = this.company()?.id;
+    return companyId
+      ? (format: ExportFormat) => this.facade.categoriesExportUrl(companyId, format)
+      : null;
+  });
 
   /** « Réessayer » on the list that could not be read: read as on opening, the activity bar showing it. */
   protected readAgain(): void {

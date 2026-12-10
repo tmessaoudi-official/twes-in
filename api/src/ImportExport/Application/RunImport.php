@@ -9,6 +9,11 @@ declare(strict_types=1);
 
 namespace App\ImportExport\Application;
 
+use App\Audit\Application\AuditEntry;
+use App\Audit\Application\AuditTrail;
+use App\Audit\Application\DeclaresAuditActions;
+use App\Audit\Domain\ValueObject\AuditScope;
+use App\Audit\Domain\ValueObject\Recorded;
 use App\Identity\Application\StepUp\StepUpRequired;
 use App\ImportExport\Application\Notation\ImportNotation;
 use App\ImportExport\Domain\Model\ImportRun;
@@ -16,8 +21,6 @@ use App\ImportExport\Domain\Repository\ImportRunRepository;
 use App\Records\Application\RecordsUndoWindow;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
-use App\Shared\Application\LiveChange;
-use App\Shared\Application\LiveChanges;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\Service\TypedText;
 use App\Tenancy\Domain\Model\Company;
@@ -37,7 +40,7 @@ use Symfony\Component\Uid\Uuid;
  * A committed import is kept as an ImportRun under the SHA-256 of its file, so the next run of the very same file is
  * told when it was already imported, before anything is confirmed.
  */
-final readonly class RunImport
+final readonly class RunImport implements DeclaresAuditActions
 {
     /** The kind « Imports récents » is read again on: an import kept, taken back or put back. */
     public const string RUN_KIND = 'import_run';
@@ -49,7 +52,7 @@ final readonly class RunImport
         private RecordsUndoWindow $windows,
         private ImportRunRepository $runs,
         private ClockInterface $clock,
-        private LiveChanges $changes,
+        private AuditTrail $audit,
     ) {
     }
 
@@ -93,8 +96,9 @@ final readonly class RunImport
                 $this->runs->save(new ImportRun($context->runId, $company, $declaration->key(), $contentHash, $mode->value, $actorUserId, \count($report->created), \count($report->updated), $this->clock->now(), $this->windows->undoableFor($company), $paired));
                 $this->runs->saveCreated($company->getId(), $context->runId, $context->createdRecords());
                 $this->runs->saveRemoved($company->getId(), $context->runId, $context->removedRecords());
-                // Each record is said by its own subject; the run itself is audited by nobody, so it is said here.
-                $this->changes->stage(new LiveChange(self::RUN_KIND, $context->runId, self::COMMITTED, $actorUserId, $company->getId()));
+                // On record as its undo is, on its run, naming its subject as an export does; the entry is also the live
+                // change « Imports récents » hears on a teammate's screen.
+                $this->audit->record(new AuditEntry(self::RUN_KIND, $context->runId, self::COMMITTED, $actorUserId, ['subject' => $declaration->key(), 'mode' => $mode->value], $company->getId()));
 
                 return new ImportReport(true, $report->created, $report->updated, [], $report->notes, $already, $report->changes, $report->unchanged, $context->runId);
             });
@@ -293,5 +297,12 @@ final readonly class RunImport
         }
 
         return [$header, $paired];
+    }
+
+    public function auditActions(): array
+    {
+        return [
+            self::COMMITTED => new Recorded(self::RUN_KIND, AuditScope::Company),
+        ];
     }
 }

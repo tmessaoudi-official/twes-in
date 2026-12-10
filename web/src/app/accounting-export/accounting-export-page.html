@@ -50,7 +50,11 @@
               'accounting_export.files.' + file + '.does' | translate
             }}</span>
           </span>
-          <app-list-export [address]="make(file)" [testId]="'accounting-export-' + file" />
+          <app-list-export
+            [address]="make(file)"
+            [fileName]="names()(file)"
+            [testId]="'accounting-export-' + file"
+          />
         </li>
       }
     </ul>

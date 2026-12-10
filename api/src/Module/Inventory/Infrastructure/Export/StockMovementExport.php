@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Module\Inventory\Infrastructure\Export;
 
 use App\ImportExport\Application\Export\DeclaresExport;
+use App\ImportExport\Application\Export\ExportMomentsSettings;
 use App\ImportExport\Application\Export\ExportQuery;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Domain\Model\StockMovement;
@@ -17,6 +18,8 @@ use App\Module\Inventory\Domain\ValueObject\StockMovementSearch;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Payload\StockMovementSearchReader;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Security\StockPermission;
 use App\Module\Inventory\Infrastructure\Module\InventoryModule;
+use App\Settings\Application\ReadSetting;
+use App\Shared\Application\Spreadsheet\FileMoments;
 use App\Shared\Domain\ValueObject\PageRequest;
 use App\Tenancy\Domain\Model\Company;
 
@@ -30,7 +33,7 @@ final readonly class StockMovementExport implements DeclaresExport
 {
     private const int BATCH = 200;
 
-    public function __construct(private KeepStock $stock)
+    public function __construct(private KeepStock $stock, private ReadSetting $settings)
     {
     }
 
@@ -56,6 +59,7 @@ final readonly class StockMovementExport implements DeclaresExport
 
     public function rows(Company $company, ExportQuery $query): iterable
     {
+        $moments = ExportMomentsSettings::of($this->settings, $company);
         $search = StockMovementSearchReader::read($query->parameters(), $query->text(), $query->order(StockMovementSearch::SORTS), $company);
 
         for ($page = 1;; ++$page) {
@@ -63,7 +67,7 @@ final readonly class StockMovementExport implements DeclaresExport
             // What the list marks on a row is a column of its file, read once for the page as the list reads it.
             $short = array_flip($this->stock->soldWithoutStock($company, $answer->items));
             foreach ($answer->items as $movement) {
-                yield self::row($movement, isset($short[$movement->getId()->toRfc4122()]));
+                yield self::row($movement, $moments, isset($short[$movement->getId()->toRfc4122()]));
             }
             if ($page * self::BATCH >= $answer->total || [] === $answer->items) {
                 return;
@@ -72,13 +76,13 @@ final readonly class StockMovementExport implements DeclaresExport
     }
 
     /** @return list<string> */
-    private static function row(StockMovement $movement, bool $withoutStock): array
+    private static function row(StockMovement $movement, FileMoments $moments, bool $withoutStock): array
     {
         $product = $movement->getProduct();
         $location = $movement->getLocation();
 
         return [
-            $movement->getAt()->format(\DATE_ATOM),
+            $moments->written($movement->getAt()),
             $product->getReference(),
             $product->getDetails()->name,
             $location->getCode(),

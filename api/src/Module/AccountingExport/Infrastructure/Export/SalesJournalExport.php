@@ -9,11 +9,16 @@ declare(strict_types=1);
 
 namespace App\Module\AccountingExport\Infrastructure\Export;
 
+use App\Fiscal\Application\CurrencyScales;
 use App\ImportExport\Application\Export\ExportForTheBooks;
 use App\ImportExport\Application\Export\ExportQuery;
+use App\ImportExport\Application\Export\ExportsAPeriod;
+use App\ImportExport\Application\Export\WritesAmounts;
 use App\Module\AccountingExport\Application\SalesDocuments;
 use App\Module\AccountingExport\Infrastructure\Module\AccountingExportModule;
 use App\Module\AccountingExport\Infrastructure\Module\AccountingExportPermission;
+use App\Shared\Application\Spreadsheet\FileAmounts;
+use App\Shared\Application\Spreadsheet\FilePeriod;
 use App\Tenancy\Domain\Model\Company;
 
 /**
@@ -22,9 +27,9 @@ use App\Tenancy\Domain\Model\Company;
  * Days go out as 2026-09-15 and amounts as decimals, so an accountant's software reads them without guessing a locale.
  * Where the company asks (accounting_export.account_codes), each row ends with the sales account of its tax.
  */
-final readonly class SalesJournalExport implements ExportForTheBooks
+final readonly class SalesJournalExport implements ExportForTheBooks, ExportsAPeriod, WritesAmounts
 {
-    public function __construct(private SalesDocuments $documents, private TaxAccounts $accounts)
+    public function __construct(private SalesDocuments $documents, private TaxAccounts $accounts, private CurrencyScales $scales)
     {
     }
 
@@ -50,20 +55,31 @@ final readonly class SalesJournalExport implements ExportForTheBooks
         return $this->accounts->asked($company) ? [...$columns, 'account'] : $columns;
     }
 
+    public function amountColumns(): array
+    {
+        return ['base', 'tax', 'document_net', 'document_total'];
+    }
+
     public function rows(Company $company, ExportQuery $query): iterable
     {
+        $amounts = new FileAmounts($this->scales->of($company->getCurrency()));
         $accounts = $this->accounts->of($company);
         $account = static fn (string $code): array => null === $accounts ? [] : [$accounts[$code]['sales'] ?? ''];
         foreach ($this->documents->issuedIn($company, PeriodAsked::of($query)) as $document) {
             $head = [$document->issueDate->format('Y-m-d'), $document->number, $document->type, $document->customerNumber, $document->customerName, $document->customerIdentifiers];
-            $tail = [$document->totalNet, $document->total, $company->getCurrency()];
+            $tail = [$amounts->written($document->totalNet), $amounts->written($document->total), $company->getCurrency()];
             if ([] === $document->taxes) {
-                yield [...$head, '', '', $document->totalNet, '0', ...$tail, ...$account('')];
+                yield [...$head, '', '', $amounts->written($document->totalNet), $amounts->zero(), ...$tail, ...$account('')];
                 continue;
             }
             foreach ($document->taxes as $tax) {
-                yield [...$head, $tax->code, $tax->rate ?? '', $tax->base ?? '', $tax->amount, ...$tail, ...$account($tax->code)];
+                yield [...$head, $tax->code, $tax->rate ?? '', $amounts->written($tax->base), $amounts->written($tax->amount), ...$tail, ...$account($tax->code)];
             }
         }
+    }
+
+    public function period(ExportQuery $query): FilePeriod
+    {
+        return PeriodAsked::file($query);
     }
 }

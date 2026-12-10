@@ -13,10 +13,14 @@ use App\Fiscal\Application\CurrencyScales;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\ImportExport\Application\Export\ExportForTheBooks;
 use App\ImportExport\Application\Export\ExportQuery;
+use App\ImportExport\Application\Export\ExportsAPeriod;
+use App\ImportExport\Application\Export\WritesAmounts;
 use App\Module\AccountingExport\Application\PurchaseEntries;
 use App\Module\AccountingExport\Application\SalesDocuments;
 use App\Module\AccountingExport\Infrastructure\Module\AccountingExportModule;
 use App\Module\AccountingExport\Infrastructure\Module\AccountingExportPermission;
+use App\Shared\Application\Spreadsheet\FileAmounts;
+use App\Shared\Application\Spreadsheet\FilePeriod;
 use App\Tenancy\Domain\Model\Company;
 
 /**
@@ -25,7 +29,7 @@ use App\Tenancy\Domain\Model\Company;
  * declare: fixed charges, which have no base, are left to the sales journal. Where the company asks
  * (accounting_export.account_codes), each row ends with its tax's sales and purchases accounts.
  */
-final readonly class VatSummaryExport implements ExportForTheBooks
+final readonly class VatSummaryExport implements ExportForTheBooks, ExportsAPeriod, WritesAmounts
 {
     public function __construct(private SalesDocuments $sales, private PurchaseEntries $purchases, private CurrencyScales $scales, private TaxAccounts $accounts)
     {
@@ -51,6 +55,11 @@ final readonly class VatSummaryExport implements ExportForTheBooks
         $columns = ['tax_code', 'tax_rate', 'sales_base', 'sales_tax', 'purchases_base', 'purchases_tax'];
 
         return $this->accounts->asked($company) ? [...$columns, 'sales_account', 'purchases_account'] : $columns;
+    }
+
+    public function amountColumns(): array
+    {
+        return ['sales_base', 'sales_tax', 'purchases_base', 'purchases_tax'];
     }
 
     public function rows(Company $company, ExportQuery $query): iterable
@@ -82,11 +91,17 @@ final readonly class VatSummaryExport implements ExportForTheBooks
             }
         }
         ksort($sums);
-        $scale = $this->scales->of($company->getCurrency());
+        $amounts = new FileAmounts($this->scales->of($company->getCurrency()));
         $accounts = $this->accounts->of($company);
         foreach ($sums as [$code, $rate, $salesBase, $salesTax, $purchasesBase, $purchasesTax]) {
-            $figures = [$code, $rate, Decimal::format($salesBase, $scale), Decimal::format($salesTax, $scale), Decimal::format($purchasesBase, $scale), Decimal::format($purchasesTax, $scale)];
+            // The sums of what was stored, written as each figure is: at the currency's decimals, never rounded.
+            $figures = [$code, $rate, $amounts->written((string) $salesBase), $amounts->written((string) $salesTax), $amounts->written((string) $purchasesBase), $amounts->written((string) $purchasesTax)];
             yield null === $accounts ? $figures : [...$figures, $accounts[$code]['sales'] ?? '', $accounts[$code]['purchases'] ?? ''];
         }
+    }
+
+    public function period(ExportQuery $query): FilePeriod
+    {
+        return PeriodAsked::file($query);
     }
 }

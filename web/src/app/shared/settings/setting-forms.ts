@@ -216,6 +216,7 @@ const WHOLE_ROW_SETTINGS: ReadonlySet<string> = new Set([
   'credit_note.stamp',
   'credit_note.cost',
   'accounting_export.account_codes',
+  'export.moments',
   'late_fees.line_taxes',
   'purchase_receipt.over_receipt_tolerance_percent',
   'article.reference_format',

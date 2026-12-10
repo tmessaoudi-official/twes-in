@@ -41,6 +41,25 @@ final class ProductCategoryImportTest extends ApiTestCase
         self::assertSame(['Outillage' => null, 'Perceuses' => 'Outillage', 'Quincaillerie' => null, 'Visserie' => 'Quincaillerie'], $this->tree());
     }
 
+    public function testTheCategoriesAreAFileTheImportTakesBackAsItIs(): void
+    {
+        $this->signedIn(['product.read', 'product.write']);
+        $this->import("name,parent\nQuincaillerie,\nVisserie,Quincaillerie\n");
+        self::assertResponseIsSuccessful();
+        // Held before the two others, and now under the last of them: the file still names a category's parent first.
+        $this->import("name,parent\nOutillage,Visserie\n", 'upsert');
+        self::assertResponseIsSuccessful();
+        $this->stepUp('password-1234');
+
+        $this->client->request('GET', $this->companyPath().'/exports/product-categories.csv');
+
+        self::assertResponseIsSuccessful();
+        $file = $this->client->getInternalResponse()->getContent();
+        self::assertSame(['name,parent', 'Quincaillerie,', 'Visserie,Quincaillerie', 'Outillage,Visserie'], array_values(array_filter(explode("\n", ltrim($file, "\xEF\xBB\xBF")), static fn (string $line): bool => '' !== trim($line))));
+        $this->import($file, 'upsert', dryRun: true);
+        self::assertSame([[], [], [2, 3, 4], []], [$this->importReport()['created'], $this->importReport()['updated'], $this->importReport()['unchanged'], $this->importReport()['rejected']], 'what a company takes out it brings back unchanged');
+    }
+
     public function testEveryRejectedRowCarriesACodeAndItsParameters(): void
     {
         $this->signedIn(['product.read', 'product.write']);

@@ -42,7 +42,8 @@ test('the accountant files of a period download from « Export comptable »', as
   if (asked) {
     await answerStepUp(page, OPERATOR_PASSWORD);
   }
-  expect((await download).suggestedFilename()).toBe('sales-journal.csv');
+  // A file asked for a period is named after it, so the next period's does not collide with it in the downloads.
+  expect((await download).suggestedFilename()).toBe('sales-journal_2026-01-01_2026-12-31.csv');
 
   await page.getByTestId('accounting-export-to').fill('2025-12-31');
   await expect(page.getByTestId('accounting-export-period-error')).toBeVisible();

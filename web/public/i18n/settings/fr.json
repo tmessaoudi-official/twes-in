@@ -504,6 +504,12 @@
           "columns": "En colonnes"
         }
       },
+      "export": {
+        "moments": {
+          "local": "Heure de l’entreprise",
+          "iso8601": "ISO 8601"
+        }
+      },
       "scan": {
         "shared_location_code": {
           "in_hand": "Celui de l’établissement en cours",
@@ -765,6 +771,10 @@
     "accounting_export": {
       "account_codes": "Comptes dans les fichiers comptables",
       "account_codes_hint": "Chaque taxe peut garder le compte où votre comptable la passe, à la vente et à l’achat (page « Taxes »). « Sans comptes » : les fichiers gardent leurs colonnes, que l’import de votre comptable lit peut-être par position. « En colonnes » : le journal des ventes ajoute le compte de vente de chaque taxe, le journal des achats son compte d’achat, le récapitulatif de TVA les deux. Aucun plan comptable n’est imposé : une taxe sans compte laisse la case vide."
+    },
+    "export": {
+      "moments": "Heures dans les fichiers",
+      "moments_hint": "Comment les fichiers exportés écrivent une date et une heure, comme le journal d’activité ou les mouvements de stock. « Heure de l’entreprise » : à l’heure de l’entreprise, son fuseau nommé (2026-03-04 11:00:00 CET), pour qui lit le fichier. « ISO 8601 » : la norme que lit un autre logiciel, avec le décalage de l’entreprise (2026-03-04T11:00:00+01:00)."
     },
     "scan": {
       "shared_location_code": "Code d’emplacement partagé",

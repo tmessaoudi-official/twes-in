@@ -168,9 +168,24 @@ final class ActivityJournalTest extends ApiTestCase
         $header = str_getcsv(ltrim($lines[0], "\xEF\xBB\xBF"), escape: '');
         self::assertSame(['at', 'actor', 'action', 'entity_type', 'entity_id', 'fields'], $header);
         self::assertCount(2, $lines, 'the header and the one customer entry');
-        self::assertSame(['2026-03-04 11:00:00', 'Clerk', 'customer.revised', 'customer', $customer->toRfc4122(), 'email'], str_getcsv($lines[1], escape: ''), 'the moment in the company\'s own time');
+        self::assertSame(['2026-03-04 11:00:00 CET', 'Clerk', 'customer.revised', 'customer', $customer->toRfc4122(), 'email'], str_getcsv($lines[1], escape: ''), 'the moment on the company\'s own clock, its zone named');
         self::assertStringNotContainsString('198.51.100.7', $lines[1]);
         self::assertStringNotContainsString('secret@client.tn', $lines[1]);
+    }
+
+    public function testACompanyFeedingAnotherProgramTakesItsMomentsInIso8601(): void
+    {
+        // Recorded at 10:00 UTC, 11:00 on the company's clock in Tunis.
+        $this->entry('vendor', Uuid::v7(), 'vendor.created', $this->owner, [], '2026-03-04 10:00');
+        $this->companyChooses($this->company, 'export.moments', 'iso8601');
+        $this->login('owner@twes.local', 'password-1234');
+        $this->stepUp('password-1234');
+
+        $this->client->request('GET', '/api/companies/'.$this->company->getId()->toRfc4122().'/exports/activity.csv?entityType[]=vendor');
+
+        self::assertResponseIsSuccessful();
+        $lines = array_values(array_filter(explode("\n", (string) $this->client->getInternalResponse()->getContent()), static fn (string $line): bool => '' !== trim($line)));
+        self::assertSame('2026-03-04T11:00:00+01:00', str_getcsv($lines[1] ?? '', escape: '')[0]);
     }
 
     public function testWithoutAuditReadTheCompanyHasNoJournal(): void

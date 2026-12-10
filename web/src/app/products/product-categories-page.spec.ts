@@ -30,6 +30,7 @@ import { provideQuietFeedback, type RecordedFeedback } from '../shared/testing/f
 import { announceSaved } from '../shared/testing/live';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import type { FieldRefusal } from '../shared/form/field-refusals';
+import { exportEntry } from '../shared/testing/list-export';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -91,6 +92,10 @@ describe('ProductCategoriesPage', () => {
     createCategory: vi.fn(),
     reviseCategory: vi.fn(),
     clearError: vi.fn(),
+    categoriesExportUrl: vi.fn(
+      (companyId: string, format: string) =>
+        `/api/companies/${companyId}/exports/product-categories.${format}`,
+    ),
   };
   const deletes = { remove: vi.fn(), offerMerge: vi.fn() };
   const auth = {
@@ -396,6 +401,15 @@ describe('ProductCategoriesPage', () => {
     expect(q('product-categories-import')).not.toBeNull();
   });
 
+  it('offers the categories as a file in the columns their import reads', () => {
+    expect(
+      exportEntry(fixture, 'product-categories-export', 'csv')?.getAttribute('data-address'),
+    ).toBe('/api/companies/c1/exports/product-categories.csv');
+    expect(
+      exportEntry(fixture, 'product-categories-export', 'xlsx')?.getAttribute('data-address'),
+    ).toBe('/api/companies/c1/exports/product-categories.xlsx');
+  });
+
   it('offers no change to a reader', async () => {
     auth.hasPermission.mockReturnValue(false);
     fixture = TestBed.createComponent(ProductCategoriesPage);
@@ -405,5 +419,7 @@ describe('ProductCategoriesPage', () => {
     expect(q('product-category-add')).toBeNull();
     expect(q('row-action-edit-k2')).toBeNull();
     expect(q('row-more-k2')).toBeNull();
+    // Taking the categories out changes nothing: a reader may.
+    expect(q('product-categories-export')).not.toBeNull();
   });
 });

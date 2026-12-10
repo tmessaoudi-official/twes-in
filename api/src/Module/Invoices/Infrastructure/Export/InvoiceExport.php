@@ -9,8 +9,9 @@ declare(strict_types=1);
 
 namespace App\Module\Invoices\Infrastructure\Export;
 
-use App\ImportExport\Application\Export\DeclaresExport;
+use App\Fiscal\Application\CurrencyScales;
 use App\ImportExport\Application\Export\ExportQuery;
+use App\ImportExport\Application\Export\WritesAmounts;
 use App\Module\Invoices\Application\InvoiceTotals;
 use App\Module\Invoices\Application\ManageInvoices;
 use App\Module\Invoices\Domain\Model\Invoice;
@@ -19,6 +20,7 @@ use App\Module\Invoices\Domain\ValueObject\InvoiceSearch;
 use App\Module\Invoices\Infrastructure\ApiPlatform\Payload\InvoiceSearchReader;
 use App\Module\Invoices\Infrastructure\ApiPlatform\Security\InvoicePermission;
 use App\Module\Invoices\Infrastructure\Module\InvoicesModule;
+use App\Shared\Application\Spreadsheet\FileAmounts;
 use App\Shared\Domain\ValueObject\PageRequest;
 use App\Tenancy\Domain\Model\Company;
 use Psr\Clock\ClockInterface;
@@ -29,12 +31,12 @@ use Psr\Clock\ClockInterface;
  * tells it from a final invoice. Days go out as 2026-09-15, amounts as the decimals the document
  * holds, so a spreadsheet sums and sorts them without guessing a locale.
  */
-final readonly class InvoiceExport implements DeclaresExport
+final readonly class InvoiceExport implements WritesAmounts
 {
     private const int BATCH = 200;
     private const string KEY = 'invoices';
 
-    public function __construct(private ManageInvoices $manage, private InvoiceTotals $totals, private ClockInterface $clock)
+    public function __construct(private ManageInvoices $manage, private InvoiceTotals $totals, private ClockInterface $clock, private CurrencyScales $scales)
     {
     }
 
@@ -58,14 +60,20 @@ final readonly class InvoiceExport implements DeclaresExport
         return ['number', 'type', 'status', 'customer_number', 'customer', 'issue_date', 'due_date', 'currency', 'total_net', 'total_tax', 'total', 'amount_paid', 'amount_credited', 'amount_due', 'customer_reference'];
     }
 
+    public function amountColumns(): array
+    {
+        return ['total_net', 'total_tax', 'total', 'amount_paid', 'amount_credited', 'amount_due'];
+    }
+
     public function rows(Company $company, ExportQuery $query): iterable
     {
+        $amounts = new FileAmounts($this->scales->of($company->getCurrency()));
         $search = InvoiceSearchReader::read($query->parameters(), $query->text(), $query->order(InvoiceSearch::SORTS), $company, $this->clock->now());
 
         for ($page = 1;; ++$page) {
             $answer = $this->manage->search($company, $search, new PageRequest($page, self::BATCH));
             foreach ($answer->items as $invoice) {
-                yield $this->row($invoice, $company);
+                yield $this->row($invoice, $company, $amounts);
             }
             if ($page * self::BATCH >= $answer->total || [] === $answer->items) {
                 return;
@@ -74,7 +82,7 @@ final readonly class InvoiceExport implements DeclaresExport
     }
 
     /** @return list<string> */
-    private function row(Invoice $invoice, Company $company): array
+    private function row(Invoice $invoice, Company $company, FileAmounts $amounts): array
     {
         $figures = $this->totals->figures($invoice);
         $snapshot = $invoice->getCustomerSnapshot();
@@ -89,12 +97,12 @@ final readonly class InvoiceExport implements DeclaresExport
             $invoice->getIssueDate()?->format('Y-m-d') ?? '',
             $invoice->getDueDate()?->format('Y-m-d') ?? '',
             $company->getCurrency(),
-            $figures->totalNet,
-            $figures->totalTax,
-            $figures->total,
-            $figures->amountPaid,
-            $figures->amountCredited,
-            $figures->amountDue,
+            $amounts->written($figures->totalNet),
+            $amounts->written($figures->totalTax),
+            $amounts->written($figures->total),
+            $amounts->written($figures->amountPaid),
+            $amounts->written($figures->amountCredited),
+            $amounts->written($figures->amountDue),
             $invoice->getHeader()->customerReference ?? '',
         ];
     }

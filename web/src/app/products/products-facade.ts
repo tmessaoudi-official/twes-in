@@ -125,6 +125,10 @@ export class ProductsFacade {
     return this.api.exportUrl(companyId, search, format);
   }
 
+  categoriesExportUrl(companyId: string, format: ExportFormat): string {
+    return this.api.categoriesExportUrl(companyId, format);
+  }
+
   /**
    * One page of the products the search finds. Only the latest search's answer is shown: typing sends one search per
    * pause, and an earlier one answering late would otherwise put back rows the words no longer find.

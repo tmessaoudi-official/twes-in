@@ -100,6 +100,32 @@ final class ImportTemplatesTest extends ApiTestCase
         }
     }
 
+    /**
+     * An exported file of a subject that is also imported keeps its codes as the template keeps them: a person edits the
+     * export and imports it back, and a « 0012 » typed into it must come back as typed, not as 12.
+     */
+    public function testAnExportKeepsTheCodesItsTemplateKeepsAsText(): void
+    {
+        $this->signedIn(['customer.read', 'customer.write', 'product.read', 'product.write', 'product.cost.read', 'vendor.read', 'vendor.write', 'stock.read', 'stock.write']);
+        $this->stepUp('password-1234');
+
+        foreach (['customers', 'vendors', 'products'] as $subject) {
+            $this->client->request('GET', $this->path($subject.'.xlsx'));
+            self::assertResponseIsSuccessful();
+            $template = (string) $this->client->getResponse()->getContent();
+            $kept = $this->textColumns($template, $this->rows($template, SpreadsheetFormat::Xlsx)[0]);
+
+            $this->client->request('GET', '/api/companies/'.$this->company->getId()->toRfc4122().'/exports/'.$subject.'.xlsx');
+            self::assertResponseIsSuccessful();
+            // The file is sent from disk: the client's internal answer holds what was streamed.
+            $export = (string) $this->client->getInternalResponse()->getContent();
+            $header = $this->rows($export, SpreadsheetFormat::Xlsx)[0];
+
+            self::assertNotSame([], array_intersect($header, $kept), $subject.': the export holds codes');
+            self::assertSame(array_values(array_intersect($header, $kept)), $this->textColumns($export, $header), $subject);
+        }
+    }
+
     public function testSomebodyWhoCannotWriteCustomersIsAnsweredAsAStranger(): void
     {
         $this->signedIn(['customer.read']);

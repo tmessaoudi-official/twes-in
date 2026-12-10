@@ -504,6 +504,12 @@
           "columns": "As columns"
         }
       },
+      "export": {
+        "moments": {
+          "local": "Company time",
+          "iso8601": "ISO 8601"
+        }
+      },
       "scan": {
         "shared_location_code": {
           "in_hand": "The establishment in hand's",
@@ -765,6 +771,10 @@
     "accounting_export": {
       "account_codes": "Accounts in the accounting files",
       "account_codes_hint": "Each tax can keep the account your accountant posts it to, on sales and on purchases (the “Taxes” page). “Without accounts”: the files keep their columns, which your accountant’s import may read by position. “As columns”: the sales journal adds each tax’s sales account, the purchases journal its purchases account, the VAT summary both. No chart of accounts is imposed: a tax with no account leaves the cell empty."
+    },
+    "export": {
+      "moments": "Times in the files",
+      "moments_hint": "How exported files write a date and time, as the activity journal or the stock movements do. “Company time”: on the company’s clock, its time zone named (2026-03-04 11:00:00 CET), for a person reading the file. “ISO 8601”: the standard another program reads, with the company’s offset (2026-03-04T11:00:00+01:00)."
     },
     "scan": {
       "shared_location_code": "Shared location code",

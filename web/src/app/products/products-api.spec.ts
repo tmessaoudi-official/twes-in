@@ -447,6 +447,15 @@ describe('ProductsApi', () => {
     );
   });
 
+  it('downloads the categories as a file in either format, with nothing to search', () => {
+    expect(api.categoriesExportUrl('c1', 'csv')).toBe(
+      '/api/companies/c1/exports/product-categories.csv',
+    );
+    expect(api.categoriesExportUrl('c1', 'xlsx')).toBe(
+      '/api/companies/c1/exports/product-categories.xlsx',
+    );
+  });
+
   it('reads the product a product merged away points at', async () => {
     const kept = { id: 'p1', reference: 'ART-001', name: 'Portable 14"' };
     const pending = api.product('c1', 'p2');

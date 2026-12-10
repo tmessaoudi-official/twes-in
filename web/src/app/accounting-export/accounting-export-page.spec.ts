@@ -100,6 +100,21 @@ describe('AccountingExportPage', () => {
     );
   });
 
+  // One canon for a file asked for a period: named after it, as a report's is, so one quarter's file never overwrites another's.
+  it.each([
+    ['2026-01-01', '2026-03-31', 'xlsx', 'vat-summary_2026-01-01_2026-03-31.xlsx'],
+    ['2026-02-14', '2026-02-14', 'csv', 'vat-summary_2026-02-14.csv'],
+  ] as const)('saves the file of %s to %s under its period', async (from, to, format, name) => {
+    const file = new Blob(['the file']);
+    vi.mocked(TestBed.inject(ExportApi).file).mockResolvedValue(file);
+    setDay('accounting-export-from', from);
+    setDay('accounting-export-to', to);
+
+    exportEntry(fixture, 'accounting-export-vat-summary', format)!.click();
+
+    await vi.waitFor(() => expect(TestBed.inject(FileSaver).save).toHaveBeenCalledWith(file, name));
+  });
+
   it('offers no file for days out of order or more than a year apart, and says why', () => {
     setDay('accounting-export-from', '2026-09-30');
     setDay('accounting-export-to', '2026-09-01');

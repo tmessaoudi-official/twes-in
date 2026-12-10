@@ -19,7 +19,10 @@ use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Infrastructure\Security\SecurityUser;
 use App\ImportExport\Application\Export\ExportCatalogue;
 use App\ImportExport\Application\Export\ExportQuery;
+use App\ImportExport\Application\Export\ExportsAPeriod;
 use App\ImportExport\Application\Export\UnknownExportSubject;
+use App\ImportExport\Application\ImportCatalogue;
+use App\ImportExport\Application\ImportColumn;
 use App\Shared\Application\Spreadsheet\SpreadsheetFormat;
 use App\Shared\Application\Spreadsheet\SpreadsheetWriter;
 use App\Shared\Application\Spreadsheet\UnwritableSpreadsheet;
@@ -27,6 +30,7 @@ use App\Shared\Domain\Exception\InvalidFilter;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Shared\Infrastructure\Http\BulkFile;
 use App\Shared\Infrastructure\Storage\ScratchFiles;
+use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -53,6 +57,7 @@ final readonly class ExportController implements BulkFile, DeclaresAuditActions
 {
     public function __construct(
         private ExportCatalogue $catalogue,
+        private ImportCatalogue $imports,
         private SpreadsheetWriter $writer,
         private CompanyGuard $guard,
         private Security $security,
@@ -90,11 +95,16 @@ final readonly class ExportController implements BulkFile, DeclaresAuditActions
 
         try {
             $query = new ExportQuery($request->query->all());
-            $rows = (static function () use ($declaration, $company, $query): \Generator {
-                yield $declaration->columns($company);
+            // A file always asked for a period is named after it, its period read before a row is, so one refused is said as a filter.
+            $fileName = $declaration instanceof ExportsAPeriod
+                ? $declaration->period($query)->fileName($subject, $spreadsheet)
+                : \sprintf('%s.%s', $subject, $spreadsheet->extension());
+            $columns = $declaration->columns($company);
+            $rows = (static function () use ($declaration, $company, $query, $columns): \Generator {
+                yield $columns;
                 yield from $declaration->rows($company, $query);
             })();
-            $this->writer->write($path, $spreadsheet, $rows);
+            $this->writer->write($path, $spreadsheet, $rows, $this->codesOf($subject, $company, $columns));
         } catch (UnwritableSpreadsheet $failure) {
             @unlink($path);
             // The writer reads the rows lazily and wraps whatever stops it: a filter the list does not have is the caller's.
@@ -116,10 +126,30 @@ final readonly class ExportController implements BulkFile, DeclaresAuditActions
             'Content-Type' => $spreadsheet->mediaType(),
             'Cache-Control' => 'private, no-store',
         ]);
-        $response->setContentDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, \sprintf('%s.%s', $subject, $spreadsheet->extension()));
+        $response->setContentDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $fileName);
         $response->deleteFileAfterSend();
 
         return $response;
+    }
+
+    /**
+     * The columns kept as typed: a file of a subject that is also imported is one a person edits and imports back, so
+     * its codes are formatted as Text, as the template formats them, and a « 0012 » typed there comes back as typed.
+     *
+     * @param list<string> $columns
+     *
+     * @return list<int>
+     */
+    private function codesOf(string $subject, Company $company, array $columns): array
+    {
+        if (!\in_array($subject, $this->imports->keys(), true)) {
+            return [];
+        }
+        // Read from the declaration: the export's own module was checked before a row was read.
+        $imported = $this->imports->declaration($subject)->subjectFor($company)->columns;
+        $codes = array_map(static fn (ImportColumn $column): string => $column->key, array_filter($imported, static fn (ImportColumn $column): bool => $column->code));
+
+        return array_keys(array_intersect($columns, $codes));
     }
 
     /**

@@ -11,6 +11,7 @@ namespace App\Module\AccountingExport\Infrastructure\Export;
 
 use App\ImportExport\Application\Export\ExportQuery;
 use App\Module\AccountingExport\Application\JournalPeriod;
+use App\Shared\Application\Spreadsheet\FilePeriod;
 use App\Shared\Domain\Exception\InvalidFilter;
 use App\Shared\Domain\Service\WrittenDay;
 
@@ -21,6 +22,18 @@ final class PeriodAsked
     public static function of(ExportQuery $query): JournalPeriod
     {
         return new JournalPeriod(self::day($query, 'from'), self::day($query, 'to'));
+    }
+
+    /**
+     * The same period, as the file is named after it.
+     *
+     * @throws InvalidFilter
+     */
+    public static function file(ExportQuery $query): FilePeriod
+    {
+        $period = self::of($query);
+
+        return new FilePeriod($period->from, $period->to);
     }
 
     private static function day(ExportQuery $query, string $key): \DateTimeImmutable

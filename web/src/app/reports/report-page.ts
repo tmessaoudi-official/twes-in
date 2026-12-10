@@ -31,7 +31,7 @@ import { refusedError } from '../shared/form/refusal-words';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { AmountPipe, DayPipe } from '../shared/i18n/format-pipes';
 import { todayIn } from '../shared/i18n/format';
-import type { ExportFormat } from '../shared/list/export-address';
+import { namedAfterPeriod, type ExportFormat } from '../shared/list/export-address';
 import { ListExport } from '../shared/list/list-export';
 import { validRangeValue } from '../shared/list/list-filters';
 import { LiveChanges } from '../shared/realtime/live-changes';
@@ -185,9 +185,7 @@ export class ReportPage implements OnInit {
   protected readonly fileName = computed(() => {
     const result = this.result();
     if (result === null) return null;
-    const days = result.from === result.to ? result.from : `${result.from}_${result.to}`;
-    return (address: string) =>
-      `${result.key}_${days}.${address.split('?')[0].split('.').at(-1) ?? 'csv'}`;
+    return namedAfterPeriod(result.key, result.from, result.to);
   });
 
   constructor() {

@@ -22,7 +22,6 @@ use App\Identity\Application\Mfa\Passkey\PasskeyAssertions;
 use App\Identity\Application\Mfa\ResealSecondFactors;
 use App\Identity\Application\Mfa\Totp\BeginTotpEnrolment;
 use App\Identity\Application\Mfa\Totp\BeginTotpReplacement;
-use App\ImportExport\Application\RunImport;
 use App\Inbox\Application\NotificationCentre;
 use App\Inbox\Application\NotificationPreferences;
 use App\Licensing\Application\TellLapsingSubscriptions;
@@ -91,7 +90,6 @@ final class CommandsAndQueriesTest extends TestCase
     private const array RECORDED_OTHERWISE = [
         PasswordAttempts::class => 'a count of wrong guesses toward the lockout, not a change to the account',
         KeepAccountLanguage::class => "a copy of the person's own choice of screen language, which their settings keep unaudited as every personal preference",
-        RunImport::class => "every row goes through the subject's own use case, which records it",
         DrawStockMap::class => 'it composes the venue and the stock locations, each recording its own entry',
         KeepStock::class => 'the movements are the record, each staged as a live change',
         MoveStockForDeliveryNotes::class => 'a part of validating or cancelling a delivery note, whose use case records it',

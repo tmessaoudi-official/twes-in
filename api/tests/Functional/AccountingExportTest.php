@@ -70,6 +70,20 @@ final class AccountingExportTest extends ApiTestCase
         self::assertNotSame('', $rows[0]['number']);
     }
 
+    /** A file asked for a period is named after it, as a report's is, so one month's journal never overwrites another's. */
+    public function testEachFileIsNamedAfterItsPeriod(): void
+    {
+        foreach (['sales-journal', 'purchases-journal', 'payments-journal', 'vat-summary'] as $subject) {
+            $this->client->request('GET', $this->path().'/exports/'.$subject.'.xlsx?from=2026-09-01&to=2026-09-30');
+            self::assertResponseIsSuccessful();
+            self::assertSame('attachment; filename='.$subject.'_2026-09-01_2026-09-30.xlsx', $this->client->getResponse()->headers->get('Content-Disposition'), $subject);
+        }
+
+        $this->client->request('GET', $this->path().'/exports/sales-journal.csv?from=2026-09-05&to=2026-09-05');
+        self::assertResponseIsSuccessful();
+        self::assertSame('attachment; filename=sales-journal_2026-09-05.csv', $this->client->getResponse()->headers->get('Content-Disposition'), 'a period of one day is named by that day');
+    }
+
     public function testThePaymentsAndPurchasesJournalsHoldWhatTheBooksHoldForThePeriod(): void
     {
         $this->september();

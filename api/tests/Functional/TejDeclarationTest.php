@@ -164,7 +164,7 @@ final class TejDeclarationTest extends ApiTestCase
         $handed = $this->filesHandedOut();
         self::assertCount(1, $handed);
         self::assertSame('export', $handed[0]['entity_type'], 'no open screen reloads on a file handed out');
-        self::assertEquals(['subject' => 'tej', 'month' => $this->today->format('Y-m')], json_decode($handed[0]['changes'], true, flags: \JSON_THROW_ON_ERROR));
+        self::assertEquals(['subject' => 'tej', 'format' => 'xml', 'filters' => ['month']], json_decode($handed[0]['changes'], true, flags: \JSON_THROW_ON_ERROR), 'every file handed out is recorded in one shape, its filters by name');
     }
 
     /** @return list<array{entity_type: string, changes: string}> */

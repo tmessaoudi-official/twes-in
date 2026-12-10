@@ -105,7 +105,8 @@ final class StockExportTest extends ApiTestCase
         self::assertCount(3, $lines, 'the header and the two receipts');
         $rows = array_column(array_map(static fn (string $line): array => array_combine($header, str_getcsv($line, escape: '')), \array_slice($lines, 1)), null, 'product_reference');
         self::assertSame(['Portable', 'in', '10.000'], [$rows['ART-001']['product'], $rows['ART-001']['kind'], $rows['ART-001']['quantity']]);
-        self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}/', (string) $rows['ART-001']['date']);
+        // A moment on the company's own clock, its zone named, as every file writes one.
+        self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} CET$/', (string) $rows['ART-001']['date']);
         // The list on screen never shows what a receipt cost, so neither does its file, whoever asks.
         self::assertStringNotContainsString(self::COST, implode("\n", $lines));
         $this->client->request('GET', $this->path('/exports/stock-movements.xlsx'));

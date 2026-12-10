@@ -10,7 +10,7 @@ import { AuthFacade } from '../auth/auth-facade';
 import { DayCalendarButton } from '../shared/form/day-calendar-button';
 import { DayInput } from '../shared/form/day-input';
 import { todayIn } from '../shared/i18n/format';
-import type { ExportFormat } from '../shared/list/export-address';
+import { namedAfterPeriod, type ExportFormat } from '../shared/list/export-address';
 import { ListExport } from '../shared/list/list-export';
 import {
   type AccountingFile,
@@ -65,5 +65,10 @@ export class AccountingExportPage {
     if (!companyId || !isPeriod(from, to)) return null;
     return (file: AccountingFile) => (format: ExportFormat) =>
       accountingFileAddress(companyId, file, from, to, format);
+  });
+  /** Each file's name: the period it holds, as the API names it. */
+  protected readonly names = computed(() => {
+    const { from = '', to = '' } = this.asked();
+    return (file: AccountingFile) => namedAfterPeriod(file, from, to);
   });
 }

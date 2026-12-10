@@ -132,6 +132,7 @@ describe('companySettingsForm', () => {
     ['purchase_order.print_for_non_cost_readers', ['refused', 'without_prices']],
     ['reports.export_headers', ['keys', 'words']],
     ['accounting_export.account_codes', ['off', 'columns']],
+    ['export.moments', ['local', 'iso8601']],
   ])('gives %s, standing apart from its neighbours, a whole row and its hint', (key, choices) => {
     const apart = row({
       key,

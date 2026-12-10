@@ -34,6 +34,12 @@ final readonly class ExportCatalogue
         $this->declarations = $byKey;
     }
 
+    /** @return list<string> every subject that can be exported, whichever modules a company has on */
+    public function keys(): array
+    {
+        return array_keys($this->declarations);
+    }
+
     /**
      * The declaration alone, before any company is known: it names the permission to check first.
      *

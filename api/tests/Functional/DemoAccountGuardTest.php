@@ -11,6 +11,7 @@ namespace App\Tests\Functional;
 
 use App\Audit\Infrastructure\Export\ActivityExport;
 use App\Demo\Infrastructure\Http\DemoAccountGuard;
+use App\ImportExport\Application\Export\DeclaresExport;
 use App\ImportExport\Application\Export\ExportForTheBooks;
 use App\Module\AccountingExport\Infrastructure\Export\PaymentsJournalExport;
 use App\Module\AccountingExport\Infrastructure\Export\PurchasesJournalExport;
@@ -22,6 +23,7 @@ use App\Module\Expenses\Infrastructure\Export\ExpenseExport;
 use App\Module\Inventory\Infrastructure\Export\StockLevelExport;
 use App\Module\Inventory\Infrastructure\Export\StockMovementExport;
 use App\Module\Invoices\Infrastructure\Export\InvoiceExport;
+use App\Module\Products\Infrastructure\Export\ProductCategoryExport;
 use App\Module\Products\Infrastructure\Export\ProductExport;
 use App\Module\Vendors\Infrastructure\Export\VendorExport;
 use Symfony\Component\HttpFoundation\Response;
@@ -107,6 +109,7 @@ final class DemoAccountGuardTest extends ApiTestCase
         DeliveryNoteExport::class,
         ExpenseExport::class,
         InvoiceExport::class,
+        ProductCategoryExport::class,
         ProductExport::class,
         StockLevelExport::class,
         StockMovementExport::class,
@@ -119,7 +122,8 @@ final class DemoAccountGuardTest extends ApiTestCase
         $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(\dirname(__DIR__, 2).'/src', \FilesystemIterator::SKIP_DOTS));
         foreach ($files as $file) {
             $source = $file instanceof \SplFileInfo && 'php' === $file->getExtension() ? (string) file_get_contents($file->getPathname()) : '';
-            if (1 === preg_match('/^namespace ([^;]+);/m', $source, $namespace) && 1 === preg_match('/\bclass (\w+)[^{]*\bimplements [^{]*\b(?:DeclaresExport|ExportForTheBooks)\b/', $source, $class)) {
+            // Read by type: an export may say it is one through an interface that extends DeclaresExport.
+            if (1 === preg_match('/^namespace ([^;]+);/m', $source, $namespace) && 1 === preg_match('/\bclass (\w+)[^{]*\bimplements\b/', $source, $class) && is_subclass_of($namespace[1].'\\'.$class[1], DeclaresExport::class)) {
                 $declared[] = $namespace[1].'\\'.$class[1];
             }
         }

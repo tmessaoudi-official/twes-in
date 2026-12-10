@@ -219,6 +219,7 @@ export const ACTIVITY_ACTIONS: readonly string[] = [
   'expense.attachment_removed',
   'expense.attachment_restored',
   'expense.withholding_classified',
+  'import.committed',
   'import.restored',
   'import.undone',
   'instrument.cashed',

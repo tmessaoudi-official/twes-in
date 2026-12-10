@@ -247,6 +247,7 @@
         "sandbox_claimed": "opened the demo"
       },
       "import": {
+        "committed": "imported a file",
         "restored": "put back an undone import",
         "undone": "undid an import"
       },

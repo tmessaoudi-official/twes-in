@@ -14,6 +14,7 @@ use App\Audit\Application\AuditTrail;
 use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
+use App\Fiscal\Application\CurrencyScales;
 use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Infrastructure\Security\SecurityUser;
 use App\Module\Reports\Application\InvalidReportRequest;
@@ -26,6 +27,8 @@ use App\Module\Reports\Application\RunReport;
 use App\Module\Reports\Infrastructure\ApiPlatform\Payload\ReportContexts;
 use App\Module\Reports\Infrastructure\ApiPlatform\Payload\ReportRequest;
 use App\Settings\Application\ReadSetting;
+use App\Shared\Application\Spreadsheet\FileAmounts;
+use App\Shared\Application\Spreadsheet\FilePeriod;
 use App\Shared\Application\Spreadsheet\SpreadsheetFormat;
 use App\Shared\Application\Spreadsheet\SpreadsheetWriter;
 use App\Shared\Application\Spreadsheet\UnwritableSpreadsheet;
@@ -72,6 +75,7 @@ final readonly class ReportExportController implements BulkFile, DeclaresAuditAc
         private ScratchFiles $scratch,
         private ReadSetting $settings,
         private ScreenWords $words,
+        private CurrencyScales $scales,
     ) {
     }
 
@@ -107,7 +111,7 @@ final readonly class ReportExportController implements BulkFile, DeclaresAuditAc
         // The writer's contract is a path, because a .xlsx is a zip archive and a zip has to be seekable.
         $path = $this->scratch->path('twes-report-');
         try {
-            $this->writer->write($path, $spreadsheet, self::lines($result, $this->headings($reading->company, $request->getLocale())), self::textColumns($result));
+            $this->writer->write($path, $spreadsheet, self::lines($result, $this->headings($reading->company, $request->getLocale()), new FileAmounts($this->scales->of($reading->company->getCurrency()))), self::textColumns($result));
         } catch (UnwritableSpreadsheet $failure) {
             @unlink($path);
             throw $this->scratch->unprepared($failure);
@@ -120,10 +124,7 @@ final readonly class ReportExportController implements BulkFile, DeclaresAuditAc
             'Content-Type' => $spreadsheet->mediaType(),
             'Cache-Control' => 'private, no-store',
         ]);
-        $days = $result->period->from == $result->period->to
-            ? $result->period->from->format('Y-m-d')
-            : $result->period->from->format('Y-m-d').'_'.$result->period->to->format('Y-m-d');
-        $response->setContentDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, \sprintf('%s_%s.%s', $key, $days, $spreadsheet->extension()));
+        $response->setContentDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, new FilePeriod($result->period->from, $result->period->to)->fileName($key, $spreadsheet));
         $response->deleteFileAfterSend();
 
         return $response;
@@ -153,8 +154,10 @@ final readonly class ReportExportController implements BulkFile, DeclaresAuditAc
      *
      * @return \Generator<int, list<string>> the header, every row, then the totals
      */
-    private static function lines(ReportResult $result, array $named): \Generator
+    private static function lines(ReportResult $result, array $named, FileAmounts $amounts): \Generator
     {
+        // An amount is written as every file writes one, at the currency's decimals; any other figure as the report counted it.
+        $cell = static fn (ReportColumn $column, string|int|null $value): string => ReportColumnKind::Amount === $column->kind && null !== $value ? $amounts->written((string) $value) : self::cell($value);
         [$heading, $previousHeading, $totalLine] = $named;
         $compared = null !== $result->comparison;
         $counted = array_values(array_filter($result->columns, static fn (ReportColumn $column): bool => $column->kind->counts()));
@@ -166,18 +169,18 @@ final readonly class ReportExportController implements BulkFile, DeclaresAuditAc
         yield $header;
 
         foreach ($result->rows as ['row' => $row, 'previous' => $previous]) {
-            $line = array_map(static fn (ReportColumn $column): string => self::cell($row->cells[$column->key] ?? null), $result->columns);
+            $line = array_map(static fn (ReportColumn $column): string => $cell($column, $row->cells[$column->key] ?? null), $result->columns);
             if ($compared) {
-                array_push($line, ...array_map(static fn (ReportColumn $column): string => self::cell($previous[$column->key] ?? null), $counted));
+                array_push($line, ...array_map(static fn (ReportColumn $column): string => $cell($column, $previous[$column->key] ?? null), $counted));
             }
             yield $line;
         }
 
-        $totals = array_map(static fn (ReportColumn $column): string => self::cell($result->totals[$column->key] ?? null), $result->columns);
+        $totals = array_map(static fn (ReportColumn $column): string => $cell($column, $result->totals[$column->key] ?? null), $result->columns);
         // The first column names the line: it is a label or a day, which no total adds up.
         $totals[0] = $totalLine;
         if ($compared) {
-            array_push($totals, ...array_map(static fn (ReportColumn $column): string => self::cell($result->previousTotals[$column->key] ?? null), $counted));
+            array_push($totals, ...array_map(static fn (ReportColumn $column): string => $cell($column, $result->previousTotals[$column->key] ?? null), $counted));
         }
         yield $totals;
     }
