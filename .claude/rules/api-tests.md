@@ -61,3 +61,8 @@ suite, its cache or its harness goes to `api.md`, which loads beside the command
 - `X-Live-Changes` names nothing for a request that names no tab: `StagedLiveChanges` keeps a change for the answer only
   when the request carried a valid `X-Tab`. A test asserting the header sends `server: ['HTTP_X_TAB' => 'tab-1']`, or
   it reads a missing header as a defect (2026-12-01, S1.8f).
+- A migration not yet pushed but already applied stays as first applied in every database that ran it: the test
+  databases (`twes_test`, the paratest workers' `twes_test1..4`, the gate's) and the live `twes`. After editing one, drop
+  its tables and its `doctrine_migration_versions` row there, then run `make check`, which migrates and grants the
+  application role; a bare `vendor/bin/phpunit` does neither, and every request then answers 500 on « permission
+  denied ». `SchemaInSyncTest` names the index and key names Doctrine expects (2026-12-09, S1.10a).

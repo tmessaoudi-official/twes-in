@@ -36,7 +36,7 @@ SECRET_NAMES=(APP_SECRET APP_MFA_KEY REALTIME_TOKEN_KEY REALTIME_API_KEY POSTGRE
 # compose.yaml's development values, which a production container must never be handed.
 DEVELOPMENT=(ojCIqjd0KzQ4JrX9wyEpy58LdtCAQ56MTwM8CWA0XOc= twes-in-development-realtime-token-key-0001
   twes-in-development-realtime-api-key twes_app:twes-app@ twes:twes@)
-API_IMAGE=(api worker demo-worker migrate)
+API_IMAGE=(api worker demo-worker import-worker migrate)
 # Where the other services' readers take a secret from: the variable each tool reads, as a file under /run/secrets.
 READ_TARGETS=(/run/secrets/postgres_password /run/secrets/pgbackrest_repo1_cipher_pass /run/secrets/pgbackrest_repo1_s3_key_secret
   /run/secrets/restic_password /run/secrets/aws_secret_access_key /run/secrets/monitor_heartbeat_token

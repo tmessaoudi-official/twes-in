@@ -1,0 +1,170 @@
+<?php
+
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * SPDX-FileCopyrightText: Takieddine MESSAOUDI
+ */
+
+declare(strict_types=1);
+
+namespace App\ImportExport\Domain\Model;
+
+use App\ImportExport\Domain\ValueObject\ImportJobStatus;
+use App\Shared\Domain\Service\CompanyOwned;
+use App\Tenancy\Domain\Model\Company;
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * A file a person sent to be imported or previewed, which the worker runs for the company and that person. The request
+ * checked the file and its options and kept them here; the file's bytes are kept beside it (`import_job_file`), read
+ * only by the worker and dropped once the job ends, so reading where a job stands never reads them. The worker writes
+ * its status, reason and report as it ends; the person reads them until the job is forgotten.
+ */
+#[ORM\Entity]
+#[ORM\Table(name: 'import_job')]
+#[ORM\Index(name: 'idx_import_job_created', columns: ['created_at'])]
+class ImportJob implements CompanyOwned
+{
+    #[ORM\Id]
+    #[ORM\Column(type: 'uuid')]
+    private Uuid $id;
+
+    #[ORM\ManyToOne(targetEntity: Company::class)]
+    #[ORM\JoinColumn(name: 'company_id', nullable: false, onDelete: 'CASCADE')]
+    private Company $company;
+
+    #[ORM\Column(length: 32)]
+    private string $subject;
+
+    /** Who sent it: the job runs as them, and only they read it. */
+    #[ORM\Column(type: 'uuid')]
+    private Uuid $accountId;
+
+    /**
+     * How the file is read and imported, as the request read it: mode, preview, format, encoding, notation, switches,
+     * the answers to its choices and the pairing of its headings.
+     *
+     * @var array<string, mixed>
+     */
+    #[ORM\Column(type: 'json')]
+    private array $options;
+
+    /** The name the file came with, for the screen to say which file a job is. */
+    #[ORM\Column(length: 255)]
+    private string $fileName;
+
+    /** The SHA-256 of the file's bytes, in lowercase hexadecimal. */
+    #[ORM\Column(length: 64)]
+    private string $contentHash;
+
+    /**
+     * Whether the person had proved who is at the screen when they sent it, judged as a request judges it: a file that
+     * asks for that proof runs on it however long it waited in the queue.
+     */
+    #[ORM\Column]
+    private bool $stepUpProved;
+
+    #[ORM\Column(length: 20)]
+    private string $status;
+
+    /** Why it ended as it did, when it was not done: a refusal's or a failure's code. */
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $reason = null;
+
+    /**
+     * What the run said: the report of what was imported or would be, or what refused the file.
+     *
+     * @var array<string, mixed>|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $report = null;
+
+    #[ORM\Column(type: 'datetime_immutable')]
+    private \DateTimeImmutable $createdAt;
+
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $endedAt = null;
+
+    /** @param array<string, mixed> $options */
+    public function __construct(Uuid $id, Company $company, string $subject, Uuid $accountId, array $options, string $fileName, string $contentHash, bool $stepUpProved, \DateTimeImmutable $createdAt)
+    {
+        $this->id = $id;
+        $this->company = $company;
+        $this->subject = $subject;
+        $this->accountId = $accountId;
+        $this->options = $options;
+        $this->fileName = $fileName;
+        $this->contentHash = $contentHash;
+        $this->stepUpProved = $stepUpProved;
+        $this->status = ImportJobStatus::Queued->value;
+        $this->createdAt = $createdAt;
+    }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getCompany(): Company
+    {
+        return $this->company;
+    }
+
+    public function getSubject(): string
+    {
+        return $this->subject;
+    }
+
+    public function getAccountId(): Uuid
+    {
+        return $this->accountId;
+    }
+
+    /** @return array<string, mixed> */
+    public function getOptions(): array
+    {
+        return $this->options;
+    }
+
+    public function getFileName(): string
+    {
+        return $this->fileName;
+    }
+
+    public function getContentHash(): string
+    {
+        return $this->contentHash;
+    }
+
+    public function isStepUpProved(): bool
+    {
+        return $this->stepUpProved;
+    }
+
+    public function getStatus(): ImportJobStatus
+    {
+        return ImportJobStatus::from($this->status);
+    }
+
+    public function getReason(): ?string
+    {
+        return $this->reason;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function getReport(): ?array
+    {
+        return $this->report;
+    }
+
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function getEndedAt(): ?\DateTimeImmutable
+    {
+        return $this->endedAt;
+    }
+}

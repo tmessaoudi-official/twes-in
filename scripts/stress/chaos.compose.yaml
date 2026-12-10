@@ -16,6 +16,8 @@ services:
     image: twes-stress-api
   demo-worker:
     image: twes-stress-api
+  import-worker:
+    image: twes-stress-api
   web:
     ports: !reset []
   lan:

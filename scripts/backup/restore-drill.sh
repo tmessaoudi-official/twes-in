@@ -103,7 +103,7 @@ stand_in_bucket_keys
 step "images built, keys and certificate made"
 
 stand_in_bucket_up
-dc up -d --build --wait postgres gotenberg api backup worker demo-worker centrifugo mailpit
+dc up -d --build --wait postgres gotenberg api backup worker demo-worker import-worker centrifugo mailpit
 step "stack up: production api and workers, archiving database, backup service ready"
 
 [[ "$(demo_entry)" == 503 ]] || fail "the first demo visitor was let in before any demo company was built"
@@ -111,7 +111,7 @@ settled
 [[ "$(sql "SELECT (SELECT count(*) FROM invoice WHERE issued_at IS NOT NULL) > 0 AND (SELECT count(*) FROM stock_movement) > 0 AND (SELECT count(*) FROM file) > 0")" == t ]] \
   || fail "the demo companies hold no issued invoice, stock movement or file: comparing figures would prove nothing"
 # Stopped while figures are read: nothing writes them then but the drill.
-dc stop worker demo-worker >/dev/null
+dc stop worker demo-worker import-worker >/dev/null
 step "two demo companies built: issued invoices, PDFs, stock"
 
 if [[ "$mode" == local ]]; then
@@ -146,9 +146,9 @@ sleep 2
 sql "INSERT INTO restore_drill VALUES (2)" >/dev/null
 # A visitor takes the Tunisian company and the pool builds its replacement: a whole company after the moment.
 [[ "$(demo_entry)" == 200 ]] || fail "the second demo visitor was not let in"
-dc up -d --wait worker demo-worker >/dev/null
+dc up -d --wait worker demo-worker import-worker >/dev/null
 settled
-dc stop worker demo-worker >/dev/null
+dc stop worker demo-worker import-worker >/dev/null
 after=$(figures)
 [[ "$after" != "$before" ]] || fail "the figures did not move after $target: a restore to it could not be told from the latest"
 sql "SELECT pg_switch_wal()" >/dev/null

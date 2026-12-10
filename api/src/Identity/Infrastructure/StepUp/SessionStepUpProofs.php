@@ -10,13 +10,17 @@ declare(strict_types=1);
 namespace App\Identity\Infrastructure\StepUp;
 
 use App\Identity\Application\StepUp\StepUpProofs;
+use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Uid\Uuid;
 
 /**
  * The proof lives in the server-side session, keyed on the account, so the browser can neither claim one nor carry it
  * to another sign-in: a login migrates the session and a logout invalidates it.
+ *
+ * The port's one adapter, named as such since a decorator implements the port too and autowiring then names neither.
  */
+#[AsAlias(StepUpProofs::class)]
 final readonly class SessionStepUpProofs implements StepUpProofs
 {
     private const string KEY = '_step_up_proof';

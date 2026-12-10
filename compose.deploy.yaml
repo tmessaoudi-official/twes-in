@@ -73,6 +73,9 @@ services:
   demo-worker:
     environment: *deploy-environment
     secrets: *deploy-secrets
+  import-worker:
+    environment: *deploy-environment
+    secrets: *deploy-secrets
   migrate:
     environment: *deploy-environment
     secrets: *deploy-secrets

@@ -89,6 +89,19 @@ services:
       MAILER_DSN: !reset null
       DATABASE_URL: !reset null
     secrets: *api-secrets
+  import-worker:
+    labels: *secrets-digest
+    restart: unless-stopped
+    build:
+      target: prod
+    environment:
+      <<: *api-environment
+      APP_MFA_KEY: !reset null
+      REALTIME_TOKEN_KEY: !reset null
+      REALTIME_API_KEY: !reset null
+      MAILER_DSN: !reset null
+      DATABASE_URL: !reset null
+    secrets: *api-secrets
   postgres:
     labels: *secrets-digest
     restart: unless-stopped

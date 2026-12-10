@@ -80,6 +80,8 @@ final class ScaleGenerator
         'fiscal_release' => 'a transaction\'s release of the fiscal guard, read only within that transaction: a clone has none',
         'goods_receipt' => 'orders to vendors: a follow-up slice, with the stock they moved',
         'goods_receipt_line' => 'orders to vendors: a follow-up slice, with the stock they moved',
+        'import_job' => 'the files a company sent to be imported in the background: a clone sent none',
+        'import_job_file' => 'the bytes of a file sent to be imported: a clone sent none',
         'import_run' => 'the files a company imported: a clone imported none',
         'import_run_record' => 'what each import created, for its undo: a clone imported none',
         'import_run_removal' => 'what each import removed, for its undo: a clone imported none',

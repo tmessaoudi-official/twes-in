@@ -19,6 +19,7 @@ use App\Identity\Infrastructure\Password\PasswordResetBounds;
 use App\Identity\Infrastructure\Security\LockoutBounds;
 use App\Identity\Infrastructure\Session\SessionBounds;
 use App\Identity\Infrastructure\StepUp\StepUpBounds;
+use App\ImportExport\Infrastructure\Scheduler\ImportJobBounds;
 use App\Inbox\Infrastructure\Mail\MailStopKeysBounds;
 use App\Licensing\Infrastructure\Scheduler\LapseNoticeBounds;
 use App\Module\DeliveryNotes\Infrastructure\Watch\DraftWatchBounds;
@@ -96,6 +97,7 @@ class Kernel extends BaseKernel
         $container->addCompilerPass(new RemovalNoticeBounds());
         $container->addCompilerPass(new LapseNoticeBounds());
         $container->addCompilerPass(new UnnamedBytesBounds());
+        $container->addCompilerPass(new ImportJobBounds());
         $container->addCompilerPass(new RemovedPhotosBounds());
         $container->addCompilerPass(new PhotoCacheBounds());
         $container->addCompilerPass(new EarlierNumberingDaysBounds());

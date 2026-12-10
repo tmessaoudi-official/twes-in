@@ -21,6 +21,9 @@ services:
   demo-worker:
     build:
       secrets: [extra_ca]
+  import-worker:
+    build:
+      secrets: [extra_ca]
   web:
     build:
       secrets: [extra_ca]

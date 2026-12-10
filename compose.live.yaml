@@ -114,6 +114,23 @@ services:
       # writes them too, and without them the worker's every mail failed.
       - ./web/public/i18n:/app/resources/screen-texts:ro
 
+  import-worker:
+    labels: *mounts-digest
+    command:
+      - sh
+      - -c
+      - >-
+        trap 'kill -TERM $$consumer; wait $$consumer; exit 0' TERM INT;
+        while :; do php bin/console messenger:consume imports --time-limit=60 --memory-limit=96M --keepalive=30 & consumer=$$!; wait $$consumer; done
+    volumes:
+      - ./api:/app
+      - api-vendor:/app/vendor
+      - api-var:/app/var
+      - ./infra/api/conf.d/30-app.live.ini:/usr/local/etc/php/conf.d/30-app.live.ini:ro
+      # Every service running the mounted source reads the screens' texts as the api does: a mail or a start step
+      # writes them too, and without them the worker's every mail failed.
+      - ./web/public/i18n:/app/resources/screen-texts:ro
+
   web:
     build:
       target: live

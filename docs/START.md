@@ -15,6 +15,7 @@ Every command runs from the repository root unless it says `cd`. For version bum
 | `centrifugo` | not published (reached through `web`)       | realtime updates between tabs, and a phone lent as a scanner   |
 | `worker`     | not published                               | the work a request leaves for later (the forgotten-password, signup and invitation mails), read from the `messenger_messages` table |
 | `demo-worker` | not published                              | builds the demo sandboxes, on a queue of its own, so no mail waits behind a build |
+| `import-worker` | not published                            | runs the files sent to be imported, on a queue of its own, so no mail waits behind a file |
 | `lan`        | https://<this machine's address>:8443 (certificate root on http://…:8095/root.crt) | a phone's HTTPS door to `web`; started by `make up` only |
 
 Ports come from `.env`. To change one, set it in your shell (`WEB_PORT=9090 make up`) or in a `.env.local` next to

@@ -9,7 +9,7 @@ PDF_RENDERER_FLAGS=(--chromium-disable-javascript "--chromium-allow-list=^file:/
   --chromium-deny-public-ips --api-disable-download-from --webhook-disable --libreoffice-disable-routes
   --pdf-disable-stages)
 # Who sends pages to Gotenberg: the api renders on request, the workers when they issue and mail.
-PDF_RENDERER_CLIENTS=(api worker demo-worker)
+PDF_RENDERER_CLIENTS=(api worker demo-worker import-worker)
 
 pdf_renderer_shut_in() { # the merged configuration, as `docker compose config --format json` prints it
   local config=$1 flag client

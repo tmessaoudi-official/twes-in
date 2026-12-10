@@ -52,6 +52,21 @@ framework:
                     max_retries: 3
                     delay: 1000
                     multiplier: 4
+            # A file sent to be imported (ImportToRun), on a transport of its own read by a container of its own
+            # (compose.yaml, import-worker): a file runs for minutes, which a mail or an outbox listener must not wait behind.
+            # Never retried: a job ends with what came of it, failed included (RunImportJob), and its message handed out
+            # again after a killed consumer finds it running and ends it as such. The consumer tells the database every 30
+            # seconds that it still holds its message, while the file runs too, so one a killed consumer held comes back
+            # after two minutes.
+            imports:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                options:
+                    queue_name: imports
+                    use_notify: true
+                    check_delayed_interval: 60000
+                    redeliver_timeout: 120
+                retry_strategy:
+                    max_retries: 0
             # What failed for good, kept to be looked at and retried with messenger:failed:retry.
             failed:
                 dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
@@ -69,6 +84,7 @@ framework:
             App\Inbox\Infrastructure\Mail\NotificationToMail: async
             App\Demo\Infrastructure\Messenger\SandboxToBuild: demo
             App\Shared\Infrastructure\Events\ListenerToRun: events
+            App\ImportExport\Infrastructure\Messenger\ImportToRun: imports
 
 when@test:
     framework:
@@ -78,6 +94,7 @@ when@test:
                 # (ApiTestCase::deliverQueued). The failed transport stays the table, so the schema is production's.
                 async: 'in-memory://'
                 demo: 'in-memory://'
+                imports: 'in-memory://'
                 # The outbox stays the table, so a case sees a rolled-back change leave nothing to run. Inside the case's
                 # own transaction (DAMA) no notification arrives, and an emptied queue would wait for one.
                 events:

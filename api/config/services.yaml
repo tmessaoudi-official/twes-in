@@ -286,6 +286,9 @@ parameters:
     # the data check reports them once the task should have taken them. Checked when the container is built
     # (UnnamedBytesBounds): PT6H to P30D.
     app.files.unnamed_removed_after: 'PT24H'
+    # How long a file sent to be imported is kept as a job, with its report, from when it was sent; its file goes as soon as
+    # it ends. Checked when the container is built (ImportJobBounds): PT1H to P30D.
+    app.imports.jobs_kept_for: 'PT24H'
     # How long a removed product photo is kept, restorable, before it and its three files go and stop counting in what
     # the company keeps: null keeps it as long as its product (the shipped default), else an ISO 8601 duration from a day
     # to ten years. Checked when the container is built (RemovedPhotosBounds). A removed attachment is not let go here:

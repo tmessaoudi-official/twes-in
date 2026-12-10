@@ -40,10 +40,10 @@ finish() {
 
 REQUIRED=(LAN_HOST MAILER_SENDER)
 # Each secret, by its variable, and the services that must mount it.
-SECRETS=("APP_SECRET:api worker demo-worker migrate" "APP_MFA_KEY:api worker demo-worker migrate"
-  "REALTIME_TOKEN_KEY:api worker demo-worker migrate centrifugo" "REALTIME_API_KEY:api worker demo-worker migrate centrifugo"
-  "POSTGRES_PASSWORD:postgres migrate" "POSTGRES_APP_PASSWORD:api worker demo-worker migrate"
-  "MAILER_DSN:api worker demo-worker migrate" "MONITOR_TOKEN:api worker demo-worker migrate"
+SECRETS=("APP_SECRET:api worker demo-worker import-worker migrate" "APP_MFA_KEY:api worker demo-worker import-worker migrate"
+  "REALTIME_TOKEN_KEY:api worker demo-worker import-worker migrate centrifugo" "REALTIME_API_KEY:api worker demo-worker import-worker migrate centrifugo"
+  "POSTGRES_PASSWORD:postgres migrate" "POSTGRES_APP_PASSWORD:api worker demo-worker import-worker migrate"
+  "MAILER_DSN:api worker demo-worker import-worker migrate" "MONITOR_TOKEN:api worker demo-worker import-worker migrate"
   "MONITOR_HEARTBEAT_TOKEN:backup" "BACKUP_DATABASE_PASSPHRASE:postgres backup" "BACKUP_FILES_PASSPHRASE:backup")
 OFFSITE_REQUIRED=(BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_REGION BACKUP_S3_KEY)
 LAN=192.0.2.10
@@ -124,7 +124,7 @@ while IFS= read -r line; do [[ -n "$line" ]] && problem "$line"; done < <(jq -r 
 edge_ports=$(jq -r '[.services.edge.ports // [] | .[] | "\(.published):\(.target)/\(.protocol // "tcp")"] | sort | join(" ")' <<<"$config")
 [[ "$edge_ports" == "443:443/tcp 80:80/tcp" ]] || problem "the edge publishes [$edge_ports], wanted 80 and 443"
 
-for service in api worker demo-worker migrate; do
+for service in api worker demo-worker import-worker migrate; do
   for pair in "DEFAULT_URI=https://$LAN" "APP_WEBAUTHN_RP_ID=localhost" "APP_WEBAUTHN_ORIGINS=https://localhost" \
     "PAIRING_ORIGIN=https://$LAN" "MAILER_SENDER=shop@gmail.invalid" "APP_ENV=prod"; do
     key=${pair%%=*} want=${pair#*=}
@@ -132,7 +132,7 @@ for service in api worker demo-worker migrate; do
     [[ "$got" == "$want" ]] || problem "$service $key is $got, wanted $want"
   done
 done
-for service in api worker demo-worker; do
+for service in api worker demo-worker import-worker; do
   got=$(jq -r --arg s "$service" '.services[$s].environment.DATABASE_URL_TEMPLATE // ""' <<<"$config")
   [[ "$got" == "postgresql://twes_app:{postgres_app_password}@"* ]] || problem "$service DATABASE_URL_TEMPLATE is not the application's role with its password's placeholder: $got"
 done
@@ -148,7 +148,7 @@ got=$(jq -r '.services.centrifugo.environment.CENTRIFUGO_CLIENT_ALLOWED_ORIGINS 
 # while a container still runs on the one before, and the outside names once given; nothing else.
 hosts_answered() { # merged configuration, label, then host=yes|no ...
   local config=$1 label=$2 service pattern host want got patterns list pair; shift 2
-  for service in api worker demo-worker migrate; do
+  for service in api worker demo-worker import-worker migrate; do
     patterns=$(jq -r --arg s "$service" '.services[$s].environment.SYMFONY_TRUSTED_HOSTS // ""' <<<"$config")
     if [[ -z "$patterns" ]]; then problem "$service answers any Host ($label): SYMFONY_TRUSTED_HOSTS is not set"; continue; fi
     # Symfony splits the list on its commas and matches each pattern case-insensitively (Request::setTrustedHosts).
@@ -163,7 +163,7 @@ hosts_answered() { # merged configuration, label, then host=yes|no ...
   done
 }
 hosts_answered "$config" "nothing outside" localhost=yes "$LAN=yes" 192.0.2.77=yes shop-pc.tail0000.ts.net=no elsewhere.example=no
-for service in api worker demo-worker migrate edge; do
+for service in api worker demo-worker import-worker migrate edge; do
   for key in TAILNET_HOST PUBLIC_HOST; do
     got=$(jq -r --arg s "$service" --arg k "$key" '.services[$s].environment[$k] // "(unset)"' <<<"$config")
     [[ "$got" == "" ]] || problem "$service $key is $got with none given, wanted it empty: off"
@@ -177,7 +177,7 @@ done
 TAILNET=shop-pc.tail0000.ts.net PUBLIC=shop.example.org
 reached=$(compose shop "${values[@]}" TAILNET_HOST=$TAILNET PUBLIC_HOST=$PUBLIC PUBLIC_HTTPS_PORT=8443) \
   || { problem "docker compose config failed with the Tailscale and public names given: $reached"; reached='{}'; }
-for service in api worker demo-worker migrate; do
+for service in api worker demo-worker import-worker migrate; do
   for pair in "DEFAULT_URI=https://$TAILNET" "PAIRING_ORIGIN=https://$TAILNET" "APP_WEBAUTHN_RP_ID=localhost" \
     "APP_WEBAUTHN_ORIGINS=https://localhost,https://$TAILNET,https://$PUBLIC,https://$PUBLIC:8443" \
     "TAILNET_HOST=$TAILNET" "PUBLIC_HOST=$PUBLIC"; do

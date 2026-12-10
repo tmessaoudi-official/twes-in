@@ -20,7 +20,9 @@ use App\Identity\Infrastructure\Mail\SecurityNoticeToMailHandler;
 use App\Identity\Infrastructure\Password\PasswordResetAskedHandler;
 use App\Identity\Infrastructure\Scheduler\FinalizeAccountDeletionsEveryNight;
 use App\Identity\Infrastructure\Scheduler\RemoveExpiredSessionsEveryHour;
+use App\ImportExport\Infrastructure\Messenger\RunImportJob;
 use App\ImportExport\Infrastructure\Scheduler\ForgetImportChangesEveryHour;
+use App\ImportExport\Infrastructure\Scheduler\ForgetImportJobsEveryHour;
 use App\Inbox\Infrastructure\Mail\NotificationToMailHandler;
 use App\Licensing\Infrastructure\Scheduler\TellLapsingSubscriptionsEveryHour;
 use App\Module\Customers\Infrastructure\Scheduler\MarkKeptCustomerContactsEveryNight;
@@ -75,6 +77,8 @@ final class BackgroundWorkScopeTest extends TestCase
         RunListener::class => 'the domain event it runs names its company itself (companyId), which its listener reads; the outbox hands over no request\'s scope',
         PurgeSubmissionsEveryHour::class => 'every company at once, on purpose: a write\'s key is forgotten by its age alone',
         ForgetImportChangesEveryHour::class => 'every company at once, on purpose: what an import changed is forgotten by its run\'s window alone',
+        ForgetImportJobsEveryHour::class => 'every company at once, on purpose: a job sent to be imported is forgotten by its age alone',
+        RunImportJob::class => 'the job by its id, and the company that job names, acted for through ActingForCompany with the sender judged again',
         RemoveClosedCompaniesEveryNight::class => 'each closed company whose retention has ended, by its own id, removed whole in its own transaction',
         MarkKeptCustomerContactsEveryNight::class => 'each customer keeping a refused value, of an active company with the customers module on, handed to the use case with its company',
         MarkKeptVendorContactsEveryNight::class => 'each vendor keeping a refused value, of an active company with the vendors module on, handed to the use case with its company',

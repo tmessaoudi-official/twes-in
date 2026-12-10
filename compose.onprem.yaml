@@ -90,6 +90,9 @@ services:
   demo-worker:
     environment: *onprem-environment
     secrets: *onprem-secrets
+  import-worker:
+    environment: *onprem-environment
+    secrets: *onprem-secrets
   migrate:
     environment: *onprem-environment
     secrets: *onprem-secrets

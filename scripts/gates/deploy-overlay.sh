@@ -39,10 +39,10 @@ finish() {
 
 REQUIRED=(TWES_HOST EDGE_TLS MAILER_SENDER MONITOR_URL SENTRY_DSN)
 # Each secret, by its variable, and the services that must mount it.
-SECRETS=("APP_SECRET:api worker demo-worker migrate" "APP_MFA_KEY:api worker demo-worker migrate"
-  "REALTIME_TOKEN_KEY:api worker demo-worker migrate centrifugo" "REALTIME_API_KEY:api worker demo-worker migrate centrifugo"
-  "POSTGRES_PASSWORD:postgres migrate" "POSTGRES_APP_PASSWORD:api worker demo-worker migrate"
-  "MAILER_DSN:api worker demo-worker migrate" "MONITOR_TOKEN:api worker demo-worker migrate"
+SECRETS=("APP_SECRET:api worker demo-worker import-worker migrate" "APP_MFA_KEY:api worker demo-worker import-worker migrate"
+  "REALTIME_TOKEN_KEY:api worker demo-worker import-worker migrate centrifugo" "REALTIME_API_KEY:api worker demo-worker import-worker migrate centrifugo"
+  "POSTGRES_PASSWORD:postgres migrate" "POSTGRES_APP_PASSWORD:api worker demo-worker import-worker migrate"
+  "MAILER_DSN:api worker demo-worker import-worker migrate" "MONITOR_TOKEN:api worker demo-worker import-worker migrate"
   "MONITOR_HEARTBEAT_TOKEN:backup" "BACKUP_DATABASE_PASSPHRASE:postgres backup" "BACKUP_FILES_PASSPHRASE:backup"
   "BACKUP_S3_SECRET:postgres backup")
 HOST=gate.twes.invalid
@@ -89,7 +89,7 @@ while IFS= read -r line; do [[ -n "$line" ]] && problem "$line"; done < <(jq -r 
 edge_ports=$(jq -r '[.services.edge.ports // [] | .[] | "\(.published):\(.target)/\(.protocol // "tcp")"] | sort | join(" ")' <<<"$config")
 [[ "$edge_ports" == "443:443/tcp 443:443/udp 80:80/tcp" ]] || problem "the edge publishes [$edge_ports], wanted 80, 443 and 443/udp"
 
-for service in api worker demo-worker; do
+for service in api worker demo-worker import-worker; do
   for pair in "DEFAULT_URI=https://$HOST" "APP_WEBAUTHN_RP_ID=$HOST" "APP_WEBAUTHN_ORIGINS=https://$HOST" \
     "PAIRING_ORIGIN=https://$HOST" "MAILER_SENDER=no-reply@$HOST" "SENTRY_DSN=https://gate@errors.$HOST/1"; do
     key=${pair%%=*} want=${pair#*=}

@@ -981,7 +981,7 @@ abstract class ApiTestCase extends WebTestCase
     private static function queues(): array
     {
         $queues = [];
-        foreach (['async', 'demo'] as $transport) {
+        foreach (['async', 'demo', 'imports'] as $transport) {
             $queue = static::getContainer()->get('messenger.transport.'.$transport);
             self::assertInstanceOf(InMemoryTransport::class, $queue);
             $queues[$transport] = $queue;

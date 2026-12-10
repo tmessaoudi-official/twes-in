@@ -146,6 +146,17 @@ services:
       <<: *api-environment
       TWES_RELEASE_STEPS: "api"
 
+  # Files sent to be imported (api/config/packages/messenger.yaml, `imports`): a file runs for minutes, so on a transport
+  # of its own, read by a container of its own, as the demo builds are, and no mail or listener waits behind one. Every
+  # 30 seconds it tells the database it still holds its file, so a job a killed consumer held comes back after two
+  # minutes and is ended as stopped (RunImportJob). The same container as the worker otherwise.
+  import-worker:
+    <<: *worker
+    command: ["php", "bin/console", "messenger:consume", "imports", "--time-limit=3600", "--memory-limit=96M", "--keepalive=30"]
+    environment:
+      <<: *api-environment
+      TWES_RELEASE_STEPS: "api"
+
   # Realtime notifications (docs/SPEC.md § 7, 2026-09-13). Browsers reach it only through nginx on the web origin
   # (/connection/websocket) and only the api container calls its HTTP API, so no port is published. Connections
   # are subscribed server-side from the token's channels claim; the namespaces are the channel shapes: a person, a company,
