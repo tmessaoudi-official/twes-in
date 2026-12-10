@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { signIn } from './session';
 import { toast } from './toast';
 import { runToken } from './run';
@@ -202,5 +202,105 @@ test('an open customer takes what another person saved, and keeps what is being 
     ).toBe(true);
   } finally {
     await reviseCustomer(writer, number, { isActive: false });
+  }
+});
+
+/** Adds the customer group `name` from `page` through the API, as another person would. */
+async function addGroup(page: Page, name: string): Promise<void> {
+  await page.evaluate(
+    async ([csrf, group]) => {
+      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
+      const created = await fetch(`/api/companies/${me.company.id}/customer-groups`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'csrf-token': csrf },
+        body: JSON.stringify({ name: group, description: null }),
+      });
+      if (!created.ok) throw new Error(`creating ${group} answered ${created.status}`);
+    },
+    [CSRF, name] as const,
+  );
+}
+
+/** Deletes the customer groups named `names` from `page` through the API, those already gone left alone. */
+async function removeGroups(page: Page, names: readonly string[]): Promise<void> {
+  await page.evaluate(
+    async ([csrf, groups]) => {
+      const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
+      const listed = (await (
+        await fetch(`/api/companies/${me.company.id}/customer-groups`)
+      ).json()) as { id: string; name: string }[];
+      const ids = listed.filter((row) => groups.includes(row.name)).map((row) => row.id);
+      if (ids.length === 0) return;
+      const deleted = await fetch(`/api/companies/${me.company.id}/record-removals`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'csrf-token': csrf },
+        body: JSON.stringify({ subject: 'customer_group', ids }),
+      });
+      if (!deleted.ok) throw new Error(`deleting ${groups.join(', ')} answered ${deleted.status}`);
+    },
+    [CSRF, names] as const,
+  );
+}
+
+test('a change made while the connection was away reaches the open list once it is back, the session read once', async ({
+  browser,
+}) => {
+  const name = `LIVE ${runToken()}`;
+  const before = `${name} BEFORE`;
+  const away = `${name} AWAY`;
+  const writer = await (await browser.newContext()).newPage();
+  const watching = await browser.newContext();
+  // The watcher's realtime connection passes through here, so it can be cut and refused while cut. Routed before the
+  // sign-in: the shell connects as soon as the person is signed in.
+  let phase: 'up' | 'cut' | 'back' = 'up';
+  const connection: { socket?: WebSocketRoute } = {};
+  let sessionReads = 0;
+  let counting = false;
+  await watching.routeWebSocket(/\/connection\/websocket/, (route) => {
+    if (phase === 'cut') {
+      void route.close({ code: 3000, reason: 'cut by the test' });
+      return;
+    }
+    // The first connection once the cut is lifted: every read of the session from here is the reconnection's.
+    if (phase === 'back') counting = true;
+    connection.socket = route;
+    route.connectToServer();
+  });
+  const watcher = await watching.newPage();
+  watcher.on('request', (request) => {
+    if (counting && new URL(request.url()).pathname === '/api/auth/me') sessionReads += 1;
+  });
+  await signIn(writer);
+  await signIn(watcher);
+
+  try {
+    await watcher.goto('/customers/groups');
+    await expect(watcher.getByTestId('customer-group-add')).toBeVisible();
+    await watcher.evaluate(
+      () => ((window as unknown as { liveMarker: boolean }).liveMarker = true),
+    );
+
+    // The connection is up and hears: a change arrives through it before it is cut, so the next one is a reconnection.
+    await addGroup(writer, before);
+    await expect(watcher.getByTestId(`customer-group-${before}`)).toBeVisible({ timeout: 10_000 });
+
+    phase = 'cut';
+    await connection.socket?.close({ code: 3000, reason: 'cut by the test' });
+    await addGroup(writer, away);
+    // What was published while the connection was away is never sent again: it can only come from reading again.
+    await expect(watcher.getByTestId(`customer-group-${away}`)).toHaveCount(0);
+
+    phase = 'back';
+    // The client tries again after a pause that grows with each attempt refused, from half a second: the cut lasts one
+    // request, so a second or two, well inside this wait, which leaves the cleanup its time within the test's own.
+    await expect(watcher.getByTestId(`customer-group-${away}`)).toBeVisible({ timeout: 15_000 });
+    expect(counting).toBe(true);
+    expect(
+      await watcher.evaluate(() => (window as unknown as { liveMarker?: boolean }).liveMarker),
+    ).toBe(true);
+    // The session was read once for the connection back, not once by the screens and once more by its own question.
+    expect(sessionReads).toBe(1);
+  } finally {
+    await removeGroups(writer, [before, away]);
   }
 });

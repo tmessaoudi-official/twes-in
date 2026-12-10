@@ -525,17 +525,17 @@ export class AppShell {
     inject(LiveChanges).reloadOn(
       SESSION_KINDS,
       async () => {
-        await Promise.all([this.auth.refresh(), this.companies.load()]);
+        // Asked rather than only read: the same read says whether the session still stands, so a connection back after
+        // losing it (`reconnected` reads every `reloadOn`) asks once, and a session ended meanwhile goes to sign in.
+        await Promise.all([this.auth.checkSession(), this.companies.load()]);
       },
       inject(DestroyRef),
     );
     // A session of the person ended somewhere (an operator, another device, a new password): this tab asks whether its
     // own still stands, and goes to sign in at once if not, rather than at its next click. Heard through `on`, not
     // `reloadOn`: it reads no screen's data, so a shared default moved (`SETTINGS_MOVED`) is no reason to ask.
+    // reconnect-read: a connection back reads the session through the `reloadOn` above, which asks it as this does.
     inject(LiveChanges).on(['session'], () => void this.auth.checkSession(), inject(DestroyRef));
-    // A session ended while the connection was away is never said again: asked once it is back, as `refresh` above
-    // keeps the session on a refusal.
-    inject(LiveChanges).onReconnected(() => void this.auth.checkSession(), inject(DestroyRef));
     // A company suspended, closed or locked while one of its screens is open: the guard runs only on a navigation, so
     // every request would answer a refusal until the next one. The shell goes to the page that says why at once; a
     // form with unsaved changes still asks first.

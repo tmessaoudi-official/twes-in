@@ -957,11 +957,11 @@ describe('AppShell', () => {
     // A new logo reached the session at once but the switcher drew the list read when the shell opened, until a reload.
     await render();
     companies.load.mockClear();
-    auth.refresh.mockClear();
+    auth.checkSession.mockClear();
 
     await announceSaved('company', 'c1');
 
-    expect(auth.refresh).toHaveBeenCalledTimes(1);
+    expect(auth.checkSession).toHaveBeenCalledTimes(1);
     expect(companies.load).toHaveBeenCalledTimes(1);
 
     await announceSaved('membership', 'm1');
@@ -983,8 +983,9 @@ describe('AppShell', () => {
     },
   );
 
-  it('asks whether the session still stands once the connection is back, and reads it again', async () => {
+  it('asks whether the session still stands once the connection is back, once', async () => {
     // A session ended on another device while this tab's connection was away was never said: its live change was lost.
+    // One read answers both what the session holds now and whether it still stands: the tab read it twice.
     await render();
     auth.refresh.mockClear();
     auth.checkSession.mockClear();
@@ -993,7 +994,7 @@ describe('AppShell', () => {
     await Promise.resolve();
 
     expect(auth.checkSession).toHaveBeenCalledTimes(1);
-    expect(auth.refresh).toHaveBeenCalledTimes(1);
+    expect(auth.refresh).not.toHaveBeenCalled();
   });
 
   it.each(['subscription', 'payment_declaration', 'support_grant'])(
@@ -1001,11 +1002,11 @@ describe('AppShell', () => {
     async (kind) => {
       // An owner whose payment the operator confirmed still read « abonnement expiré » until they signed out.
       await render();
-      auth.refresh.mockClear();
+      auth.checkSession.mockClear();
 
       await announceSaved(kind, 'x1');
 
-      expect(auth.refresh).toHaveBeenCalledTimes(1);
+      expect(auth.checkSession).toHaveBeenCalledTimes(1);
     },
   );
 
