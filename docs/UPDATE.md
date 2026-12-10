@@ -118,6 +118,11 @@ nginx.org advisory whose vulnerable range holds ours, or a Caddy or FrankenPHP G
 release (rule 5 still holds an x.y.0 until its .1: triage it meanwhile with that verdict), or triage it in `.advisoryignore`.
 The two pages it scrapes must read as at least as many advisories as they held (postgresql.org 60, nginx.org 50): fewer
 means the page changed, and the run fails rather than reading a quiet week.
+The binaries shipped beside the runtimes are read the same way, their own GitHub advisories by range against the version
+their file pins (Trivy reads only their Go dependencies): Centrifugo and Gotenberg from `compose.yaml`, mailpit (development
+only) from `compose.yaml`, Gatus from `infra/monitor/compose.yaml`, supercronic from `infra/postgres/Dockerfile`; a pin the
+files no longer name fails the run. GlitchTip, on the monitor machine, publishes on GitLab and is not read: Trivy reads
+its packages, and its own releases are read by hand when its pin moves.
 
 ### Frameworks and packages
 

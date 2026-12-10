@@ -12,6 +12,10 @@
 #   nginx       nginx.org's advisories: a vulnerable range holding ours that its « Not vulnerable » releases do not cover
 #   caddy, frankenphp  their published GitHub advisories, by range (gh, as advisory-feeds.sh), for every Caddy we run:
 #               the proxy image's and the one FrankenPHP carries
+#   centrifugo, gotenberg, mailpit, gatus, supercronic  the binaries shipped beside them: their own GitHub advisories,
+#               by range, against the version their compose file or Dockerfile pins (Trivy reads only their Go
+#               dependencies). GlitchTip, on the monitor machine, publishes on GitLab and is not read here: Trivy reads
+#               its packages (docs/UPDATE.md)
 # and fails on what reaches a version unless .advisoryignore names it (a CVE or GHSA, or php-<release> and
 # node-<release> for a security release) with its verdict and a date not yet passed. The two pages scraped must read
 # as at least as many advisories as they held when this was written: a page whose layout changed is a failure, never a
@@ -28,7 +32,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 # shellcheck source=lib/versions.sh
 source "$root/scripts/security/lib/versions.sh"
 usage() { echo "Usage: runtime-advisories.sh (--images <registry prefix> | <versions file>) [.advisoryignore]" >&2; exit 2; }
-required=(php frankenphp caddy nginx postgresql node)
+required=(php frankenphp caddy nginx postgresql node centrifugo gotenberg mailpit gatus supercronic)
 # Advisories each scraped page held on 2026-12-10 (postgresql.org 118, nginx.org 85), less a margin for the oldest
 # falling off: fewer means the page is no longer read as it was laid out.
 PG_FLOOR=60 NGINX_FLOOR=50
@@ -70,6 +74,21 @@ if [[ "${1:-}" == --images ]]; then
   pin=$(sed -nE 's/^FROM node:([0-9]+\.[0-9]+\.[0-9]+)-alpine AS node-base$/\1/p' "$root/infra/web/Dockerfile")
   if [[ -n "$pin" ]]; then add node "$pin" "the web build, infra/web/Dockerfile"
   else unread+=("node: no « FROM node:<version>-alpine AS node-base » in infra/web/Dockerfile"); fi
+  # A binary's version as the files pin it: $1 the runtime, $2 a pattern whose group is the version, then the files.
+  pinned() {
+    local name=$1 pattern=$2 file v found=no; shift 2
+    for file in "$@"; do
+      [[ -f "$root/$file" ]] || continue
+      while read -r v; do [[ -n "$v" ]] && { add "$name" "$v" "$file"; found=yes; }; done < <(sed -nE "s#$pattern#\1#p" "$root/$file" | sort -u)
+    done
+    [[ "$found" == yes ]] || unread+=("$name: no version pinned in $*")
+  }
+  three='([0-9]+\.[0-9]+\.[0-9]+)'
+  pinned centrifugo "^[[:space:]]*image: centrifugo/centrifugo:v$three@.*\$" compose.yaml compose.deploy.yaml compose.onprem.yaml
+  pinned gotenberg "^[[:space:]]*image: gotenberg/gotenberg:$three@.*\$" compose.yaml compose.deploy.yaml compose.onprem.yaml
+  pinned mailpit "^[[:space:]]*image: axllent/mailpit:v$three([@[:space:]].*)?\$" compose.yaml
+  pinned gatus "^[[:space:]]*image: twinproduction/gatus:v$three@.*\$" infra/monitor/compose.yaml
+  pinned supercronic "^.*/aptible/supercronic/releases/download/v$three/.*\$" infra/postgres/Dockerfile
   if ((${#unread[@]})); then
     echo "runtime-advisories: FAIL — a version that cannot be read cannot be checked:"
     printf '  %s\n' "${unread[@]}"
@@ -241,6 +260,11 @@ for i in "${!names[@]}"; do
       ;;
     caddy) github caddy "$i" caddyserver/caddy ;;
     frankenphp) github frankenphp "$i" php/frankenphp ;;
+    centrifugo) github centrifugo "$i" centrifugal/centrifugo ;;
+    gotenberg) github gotenberg "$i" gotenberg/gotenberg ;;
+    mailpit) github mailpit "$i" axllent/mailpit ;;
+    gatus) github gatus "$i" TwiN/gatus ;;
+    supercronic) github supercronic "$i" aptible/supercronic ;;
     *) echo "runtime-advisories: « $name » is not a runtime this reads (${required[*]})" >&2; exit 2 ;;
   esac
 done

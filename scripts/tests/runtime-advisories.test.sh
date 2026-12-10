@@ -111,7 +111,8 @@ gh_feed() {  # repository, then ghsa|range …
   done
   local joined; joined=$(IFS=,; echo "${items[*]}"); printf '[%s]\n' "$joined" > "$TMPDIR/feeds/${repo/\//__}.json"
 }
-versions() { printf '%s\n' "$@" > "$TMPDIR/versions"; }
+PINNED=("centrifugo 6.10.3 compose.yaml" "gotenberg 9.9.3 compose.yaml" "mailpit 1.33.1 compose.yaml" "gatus 5.38.0 infra/monitor/compose.yaml" "supercronic 0.2.51 infra/postgres/Dockerfile")
+versions() { printf '%s\n' "$@" "${PINNED[@]}" > "$TMPDIR/versions"; }
 quiet() {  # every feed in its shape, nothing reaching the versions below
   versions "php 8.6.0 api" "frankenphp 1.14.0 api" "caddy 2.11.9 api" "caddy 2.11.9 proxy" "nginx 1.31.9 web" "postgresql 18.7 database" "node 26.13.1 web build"
   php 8.6.0:none 8.5.13:security 8.5.12:security
@@ -121,6 +122,8 @@ quiet() {  # every feed in its shape, nothing reaching the versions below
   gh_feed caddyserver/caddy "GHSA-aaaa-aaaa-aaaa|< 2.11.9"
   gh_feed php/frankenphp "GHSA-bbbb-bbbb-bbbb|>= 1.0.0, < 1.13.6"
   gh_feed php/php-src "GHSA-ffff-ffff-ffff|>= 8.5.0, < 8.5.13"
+  gh_feed centrifugal/centrifugo "GHSA-iiii-iiii-iiii|< 6.10.3"
+  gh_feed gotenberg/gotenberg; gh_feed axllent/mailpit; gh_feed TwiN/gatus; gh_feed aptible/supercronic
   : > "$TMPDIR/ignore"
 }
 run() { env PATH="$TMPDIR/bin:$PATH" bash "$SCRIPT" "${@:-$TMPDIR/versions}" "$TMPDIR/ignore" 2>&1; }
@@ -196,6 +199,17 @@ out=$(run); check "a repository that cannot be read fails the run" $? 1 "$out" "
 lacks "  and is never told as read" "$out" "runtime-advisories: OK"
 quiet
 
+# The binaries shipped beside the runtimes publish their own advisories, which Trivy's read of their dependencies misses:
+# each is read by range against the version its compose file or Dockerfile pins.
+for item in "centrifugo 6.10.3 centrifugal/centrifugo compose.yaml" "gotenberg 9.9.3 gotenberg/gotenberg compose.yaml" \
+    "mailpit 1.33.1 axllent/mailpit compose.yaml" "gatus 5.38.0 TwiN/gatus infra/monitor/compose.yaml" \
+    "supercronic 0.2.51 aptible/supercronic infra/postgres/Dockerfile"; do
+  read -r name v repo where <<<"$item"
+  quiet; gh_feed "$repo" "GHSA-jjjj-jjjj-jjjj|<= $v"
+  out=$(run); check "a $name advisory reaching the version pinned fails" $? 3 "$out" "$name $v ($where): GHSA-jjjj-jjjj-jjjj"
+done
+quiet
+
 rm -f "$TMPDIR/feeds/nginx.html"
 out=$(run); check "a feed that cannot be fetched fails the run" $? 1 "$out" "nginx.org: could not be read"
 quiet
@@ -216,6 +230,8 @@ quiet
 
 versions "php 8.6.0 api" "caddy 2.11.9 proxy" "nginx 1.31.9 web" "postgresql 18.7 database" "node 26.13.1 web build"
 out=$(run); check "a version list leaving a runtime out reads nothing of it and fails" $? 2 "$out" "no version of frankenphp"
+printf '%s\n' "php 8.6.0 api" "frankenphp 1.14.0 api" "caddy 2.11.9 api" "nginx 1.31.9 web" "postgresql 18.7 database" "node 26.13.1 web build" "${PINNED[@]:1}" > "$TMPDIR/versions"
+out=$(run); check "  a binary beside them as much, centrifugo" $? 2 "$out" "no version of centrifugo"
 versions "php 8.6 api" "frankenphp 1.14.0 api" "caddy 2.11.9 api" "nginx 1.31.9 web" "postgresql 18.7 database" "node 26.13.1 web build"
 out=$(run); check "  as does a version that is not one, 8.6" $? 2 "$out" "« 8.6 » is not a version"
 quiet
@@ -231,7 +247,14 @@ proxy=$(grep -hoE '^[[:space:]]*image: caddy:[^[:space:]"]+@sha256:[0-9a-f]{64}'
 pin=$(sed -nE 's/^FROM node:([0-9.]+)-alpine AS node-base$/\1/p' "$ROOT/infra/web/Dockerfile")
 printf '%s\t%s\n' "caddy $proxy" "v2.11.9 h1:def" >> "$TMPDIR/feeds/docker.tsv"
 node "$pin:none"
-out=$(run --images ghcr.io/o); check "--images reads every runtime from the images" $? 0 "$out" "php 8.6.0, frankenphp 1.14.0, caddy 2.11.9, caddy 2.11.9, nginx 1.31.9, postgresql 18.7, node $pin"
+pin_of() { sed -nE "s#$1#\\1#p" "$ROOT/$2" | sed -n 1p; }
+pins="centrifugo $(pin_of '^[[:space:]]*image: centrifugo/centrifugo:v([0-9.]+)@.*$' compose.yaml)"
+pins+=", gotenberg $(pin_of '^[[:space:]]*image: gotenberg/gotenberg:([0-9.]+)@.*$' compose.yaml)"
+pins+=", mailpit $(pin_of '^[[:space:]]*image: axllent/mailpit:v([0-9.]+).*$' compose.yaml)"
+pins+=", gatus $(pin_of '^[[:space:]]*image: twinproduction/gatus:v([0-9.]+)@.*$' infra/monitor/compose.yaml)"
+pins+=", supercronic $(pin_of '^.*/aptible/supercronic/releases/download/v([0-9.]+)/.*$' infra/postgres/Dockerfile)"
+out=$(run --images ghcr.io/o); check "--images reads every runtime from the images" $? 0 "$out" "php 8.6.0, frankenphp 1.14.0, caddy 2.11.9, caddy 2.11.9, nginx 1.31.9, postgresql 18.7, node $pin, $pins"
+check "  and the binaries beside them from their pins" 0 0 "$out" "supercronic 0.2.51 (infra/postgres/Dockerfile)"
 check "  naming where each was read" 0 0 "$out" "caddy 2.11.9 ($proxy)"
 sed -i '/^frankenphp /d' "$TMPDIR/feeds/docker.tsv"
 out=$(run --images ghcr.io/o); check "  an image that cannot be read fails the run" $? 1 "$out" "frankenphp: could not be read from ghcr.io/o/twes-in-api:master"
@@ -239,6 +262,20 @@ printf '%s\t%s\n' "frankenphp ghcr.io/o/twes-in-api:master" "FrankenPHP dev" >> 
 out=$(run --images ghcr.io/o); check "  and so does one answering with no version" $? 1 "$out" "frankenphp: could not be read from ghcr.io/o/twes-in-api:master"
 sed -i '/twes-in-web:master/d' "$TMPDIR/feeds/docker.tsv"; rm -f "$TMPDIR/pulled"
 out=$(run --images ghcr.io/o); check "  and so does one the registry does not hold, with the pull's reason" $? 1 "$out" "ghcr.io/o/twes-in-web:master: could not be pulled (Error response from daemon: manifest unknown)"
+
+rm -f "$TMPDIR/pulled"
+printf '%s\t%s\n' "nginx ghcr.io/o/twes-in-web:master" "nginx version: nginx/1.31.9" >> "$TMPDIR/feeds/docker.tsv"
+sed -i '/^frankenphp /d' "$TMPDIR/feeds/docker.tsv"
+printf '%s\t%s\n' "frankenphp ghcr.io/o/twes-in-api:master" "FrankenPHP v1.14.0 PHP 8.6.0 Caddy v2.11.9 h1:abc" >> "$TMPDIR/feeds/docker.tsv"
+tree=$TMPDIR/tree; mkdir -p "$tree/scripts/security/lib" "$tree/infra/web" "$tree/infra/postgres" "$tree/infra/monitor"
+cp "$SCRIPT" "$tree/scripts/security/"; cp "$ROOT/scripts/security/lib/versions.sh" "$tree/scripts/security/lib/"
+for f in compose.deploy.yaml compose.onprem.yaml infra/monitor/compose.yaml infra/web/Dockerfile infra/postgres/Dockerfile; do cp "$ROOT/$f" "$tree/$f"; done
+grep -v 'image: centrifugo/centrifugo:' "$ROOT/compose.yaml" > "$tree/compose.yaml"
+out=$(env PATH="$TMPDIR/bin:$PATH" bash "$tree/scripts/security/runtime-advisories.sh" --images ghcr.io/o "$TMPDIR/ignore" 2>&1)
+check "a binary whose pin the files no longer name fails the run" $? 1 "$out" "centrifugo: no version pinned in"
+cp "$ROOT/compose.yaml" "$tree/compose.yaml"
+out=$(env PATH="$TMPDIR/bin:$PATH" bash "$tree/scripts/security/runtime-advisories.sh" --images ghcr.io/o "$TMPDIR/ignore" 2>&1)
+check "  and passes once they do again" $? 0 "$out" "runtime-advisories: OK"
 
 echo "runtime advisories: $pass passed, $fail failed"
 ((fail == 0))
