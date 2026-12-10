@@ -12,7 +12,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 
 | Package | Version | Licence | Role |
 |---|---|---|---|
-| api-platform/core | 5.0.9 | MIT | runtime |
+| api-platform/core | 5.0.13 | MIT | runtime |
 | async-aws/core | 1.30.0 | MIT | runtime |
 | async-aws/s3 | 3.5.0 | MIT | runtime |
 | brianium/paratest | 7.27.5 | MIT | dev |

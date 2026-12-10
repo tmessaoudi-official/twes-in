@@ -314,3 +314,7 @@ The gates holding the API and the web together (`effect-kinds.sh`, `typed-emails
   failed with « Operation "" not found »: `Shared/Infrastructure/ApiPlatform/Metadata/ErrorsAsTheirParent` describes it
   by its parent. A plain controller's error is API Platform's only under `'_api_respond' => true`; without it Symfony
   answers a problem with no violations, or an HTML page to a request that is not JSON (2026-12-09, S5.49).
+- Packagist's advisory ranges can be wrong where GitHub's are right: CVE-2025-23204 read « >v3.3.8 » and CVE-2023-25575
+  « …|>=2.6.0 », so `composer audit` reddened CI on every api-platform release and Composer refused to install the fixed
+  5.0.13 at all. Compare the range with OSV (`api.osv.dev/v1/vulns/<GHSA>`) before bumping around it; a range wrong at the
+  source goes in `config.audit.ignore` with its reason, the verdict staying in `.advisoryignore` (2026-12-10).

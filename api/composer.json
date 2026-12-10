@@ -14,7 +14,7 @@
     "ext-iconv": "*",
     "ext-intl": "*",
     "ext-mbstring": "*",
-    "api-platform/core": "^5.0.9",
+    "api-platform/core": "^5.0.13",
     "doctrine/doctrine-bundle": "^3.4.2",
     "doctrine/doctrine-migrations-bundle": "^4.0",
     "doctrine/orm": "^3.7.6",
@@ -55,6 +55,12 @@
       "symfony/flex": true,
       "symfony/runtime": true,
       "phpstan/extension-installer": true
+    },
+    "audit": {
+      "ignore": {
+        "PKSA-jms4-fggn-5mmn": "CVE-2025-23204 (GHSA-7mxx-3cgm-xxv3) affects 3.3.8 to 3.3.14 only (OSV); Packagist lists it open-ended, '>v3.3.8', so it blocks every release; its verdict, NOT REACHABLE (no GraphQL installed), is .advisoryignore's",
+        "PKSA-dsd6-6541-26zs": "CVE-2023-25575 (GHSA-vr2x-7687-h6qv) affects 2.6.0 to 3.1.2 only (OSV); Packagist's '|>=2.6.0' makes it match every release"
+      }
     },
     "bump-after-update": true,
     "sort-packages": true
