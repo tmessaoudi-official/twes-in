@@ -97,9 +97,9 @@ import { runAction } from '../shared/actions/run-action';
 import { ConfirmDialog } from '../shared/ui/confirm-dialog';
 import { InvoiceActions, invoiceMay, isOpen, isZero } from './invoice-actions';
 import { ScreenActions } from '../shared/actions/screen-actions';
-import { CreditExcessDialog, type CreditExcessDialogData } from './credit-excess-dialog';
-import { InvoiceInstruments } from './invoice-instruments';
-import { InvoiceReminders } from './invoice-reminders';
+import { CreditExcessDialog, type CreditExcessDialogData } from './credits/credit-excess-dialog';
+import { InvoiceInstruments } from './instruments/invoice-instruments';
+import { InvoiceReminders } from './reminders/invoice-reminders';
 import { type RecordLead, RecordView } from '../shared/form/record-view';
 import { taxNames } from './tax-names';
 import {

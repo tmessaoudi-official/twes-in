@@ -32,7 +32,7 @@ import { RefusalFigures } from '../shared/form/refusal-figures';
 import type { Receiver, ReceiverChoice } from '../shared/receivers/receiver';
 import { ReceiverDialog, type ReceiverDialogData } from '../shared/receivers/receiver-dialog';
 import { sayReceiverUndoRefused } from '../shared/receivers/receiver-undo';
-import { CreditNoteDialog, type CreditNoteDialogData } from './credit-note-dialog';
+import { CreditNoteDialog, type CreditNoteDialogData } from './credits/credit-note-dialog';
 import { FacturXRefusalDialog, type FacturXRefusal } from './factur-x-refusal-dialog';
 import {
   creditNoteForm,
@@ -45,9 +45,9 @@ import {
 } from './invoice-forms';
 import { InvoicesFacade } from './invoices-facade';
 import { type FacturXFormat, type InvoiceRow } from './invoices-types';
-import { OverpaymentDialog, type OverpaymentDialogData } from './overpayment-dialog';
-import { overpaymentForm, overpaymentInput, overpaymentValues } from './overpayment-form';
-import { PaymentDialog, type PaymentDialogData } from './payment-dialog';
+import { OverpaymentDialog, type OverpaymentDialogData } from './payments/overpayment-dialog';
+import { overpaymentForm, overpaymentInput, overpaymentValues } from './payments/overpayment-form';
+import { PaymentDialog, type PaymentDialogData } from './payments/payment-dialog';
 import { typedText } from '../shared/form/typed-text';
 
 /** What the person working may do to invoices, and what the company has switched on: all the guards read besides the document. */

@@ -27,7 +27,7 @@ import type { ExportFormat } from '../shared/list/export-address';
 import { ListExport } from '../shared/list/list-export';
 import { Label } from '../shared/a11y/label';
 import { DataList, DataListCell, DataListSelection } from '../shared/list/data-list';
-import { InvoiceBulk } from './invoice-bulk';
+import { InvoiceBulk } from './bulk/invoice-bulk';
 import type {
   EmptyState,
   ListDescriptor,

@@ -20,8 +20,8 @@ import {
 } from './inventory/inventory-forms';
 import { INVOICES_LIST, invoiceSearch } from './invoices/invoice-forms';
 import { InvoicesApi } from './invoices/invoices-api';
-import { PortfolioApi } from './invoices/portfolio-api';
-import { PORTFOLIO_LIST, portfolioSearch } from './invoices/portfolio-forms';
+import { PortfolioApi } from './invoices/portfolio/portfolio-api';
+import { PORTFOLIO_LIST, portfolioSearch } from './invoices/portfolio/portfolio-forms';
 import { PlatformApi } from './platform/platform-api';
 import {
   ACCOUNTS_LIST,

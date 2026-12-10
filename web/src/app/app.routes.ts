@@ -409,7 +409,8 @@ export const routes: Routes = [
         path: 'instruments',
         title: 'nav.instruments',
         canActivate: [moduleGuard(INVOICES_MODULE), permissionGuard(INVOICES_NAV, '/invoices')],
-        loadComponent: () => import('./invoices/portfolio-page').then((m) => m.PortfolioPage),
+        loadComponent: () =>
+          import('./invoices/portfolio/portfolio-page').then((m) => m.PortfolioPage),
       },
       {
         path: 'quotes',

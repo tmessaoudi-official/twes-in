@@ -3,7 +3,7 @@
 import { CUSTOMERS_LIST } from './customers/customer-forms';
 import { DELIVERY_NOTES_LIST } from './delivery-notes/delivery-note-forms';
 import { INVOICES_LIST } from './invoices/invoice-forms';
-import { PORTFOLIO_LIST } from './invoices/portfolio-forms';
+import { PORTFOLIO_LIST } from './invoices/portfolio/portfolio-forms';
 import { PRODUCTS_LIST } from './products/product-forms';
 import { purchasesList } from './purchases/purchase-order-forms';
 import { QUOTES_LIST } from './quotes/quote-forms';
