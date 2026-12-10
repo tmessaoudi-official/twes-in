@@ -81,6 +81,22 @@ describe('CompanyApi establishments and numbering', () => {
     await expect(pending).rejects.toMatchObject({ code: 'code_taken' });
   });
 
+  it('reads a code another establishment has, named on the code, as a refusal said under it', async () => {
+    const pending = api.createEstablishment('c1', sfax);
+    const taken = {
+      propertyPath: 'code',
+      message: 'x',
+      payload: { reason: 'establishment_code_taken' },
+    };
+    const request = http.expectOne('/api/companies/c1/establishments');
+    request.flush({ violations: [taken] }, { status: 409, statusText: 'Conflict' });
+
+    await expect(pending).rejects.toMatchObject({
+      code: 'invalid',
+      refusals: [{ field: 'code', reason: 'establishment_code_taken', params: {} }],
+    });
+  });
+
   it('names an establishment refused for what it says', async () => {
     const pending = api.reviseEstablishment('c1', 'e 1', sfax, 3);
     const request = http.expectOne('/api/companies/c1/establishments/e%201');
@@ -151,6 +167,24 @@ describe('CompanyApi establishments and numbering', () => {
       );
 
     await expect(pending).rejects.toMatchObject({ code: 'record_changed' });
+  });
+
+  it('reads a format that could print another series’ numbers as a refusal said under the format', async () => {
+    const changes = { format: 'F-{SEQ}', nextNumber: 2, resetPeriod: 'never' } as const;
+    const pending = api.reviseNumberingSeries('c1', 's1', changes, 1);
+    const params = { establishment: '000', format: 'F-{SEQ}' };
+    const overlap = {
+      propertyPath: 'format',
+      message: 'x',
+      payload: { reason: 'series_format_overlaps', params },
+    };
+    const request = http.expectOne('/api/companies/c1/numbering-series/s1');
+    request.flush({ violations: [overlap] }, { status: 409, statusText: 'Conflict' });
+
+    await expect(pending).rejects.toMatchObject({
+      code: 'invalid',
+      refusals: [{ field: 'format', reason: 'series_format_overlaps', params }],
+    });
   });
 
   it('keeps a reset period it does not know from reaching the page', async () => {

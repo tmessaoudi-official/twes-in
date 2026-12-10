@@ -227,6 +227,8 @@ final class CompanyTest extends ApiTestCase
         $this->postJson('/api/companies', self::VALID);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        // Said under the name, as the signup says it.
+        self::assertSame([['propertyPath' => 'name', 'reason' => 'company_name_taken', 'params' => []]], $this->refusals());
     }
 
     public function testTheRequestNeedsItsCsrfHeader(): void

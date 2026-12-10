@@ -263,6 +263,11 @@ export class MembersPage implements OnInit {
   protected readonly rows = this.members.members;
   protected readonly busy = this.members.busy;
   protected readonly error = this.members.error;
+  /** What the line above says: an address already a member is said under the address alone. */
+  protected readonly lineError = computed(() => {
+    const code = this.error();
+    return code === 'already_member' ? null : code;
+  });
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
 
   /** « Réessayer » on the list that could not be read: read as on opening, the activity bar showing it. */
@@ -356,6 +361,11 @@ export class MembersPage implements OnInit {
       this.form.reset({ email: '', role: 'member' });
       // Every address is invited, one with an account included: nobody is a member until they accept.
       this.feedback.success('members.invited');
+    } else if (this.error() === 'already_member') {
+      // Said under the address, where the cursor goes; the next address typed runs the field's checks again.
+      this.form.controls.email.setErrors({ already_member: true });
+      this.form.controls.email.markAsTouched();
+      this.document.getElementById('member-email-input')?.focus();
     }
   }
 

@@ -95,6 +95,11 @@ export class RolesPage implements OnInit {
   protected readonly groups = this.facade.groups;
   protected readonly busy = this.facade.busy;
   protected readonly error = this.facade.error;
+  /** What the line above says: a name another role has is said under the name alone. */
+  protected readonly lineError = computed(() => {
+    const code = this.error();
+    return code === 'name_taken' ? null : code;
+  });
   protected readonly readFailed = this.facade.readFailed;
   protected readonly held = this.facade.held;
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
@@ -327,6 +332,11 @@ export class RolesPage implements OnInit {
         this.feedback.success('company.roles.saved');
         this.close();
       }
+    } else if (this.error() === 'name_taken') {
+      // Said under the name, where the cursor goes; the next name typed runs the field's checks again.
+      this.nameModel()?.control.setErrors({ taken: true });
+      this.nameModel()?.control.markAsTouched();
+      this.nameInput()?.nativeElement.focus();
     }
   }
 

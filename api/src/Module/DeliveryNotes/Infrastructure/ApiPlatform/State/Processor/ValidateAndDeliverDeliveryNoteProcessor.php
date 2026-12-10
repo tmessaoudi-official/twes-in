@@ -59,6 +59,7 @@ final readonly class ValidateAndDeliverDeliveryNoteProcessor implements Processo
         } catch (DeliveryNoteNotDraft|DeliveryNoteTransitionRefused $conflict) {
             throw DomainRule::conflict(DomainRule::WHOLE_REQUEST, $conflict->getMessage(), $conflict->reason, $conflict->params, $conflict);
         } catch (NoNumberingSeries|InvalidNumbering|DeliveryNoteNumberTaken $conflict) {
+            // taken-conflict: a number taken while it is given out is the act's refusal, no field the person typed holds it.
             throw new ConflictHttpException($conflict->getMessage(), $conflict);
         } catch (InvalidDeliveryNote $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);

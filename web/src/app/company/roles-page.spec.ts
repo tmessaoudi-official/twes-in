@@ -372,6 +372,34 @@ describe('RolesPage', () => {
     expect(document.activeElement).toBe(name);
   });
 
+  it('says a name another role has under the name, once, and the cursor goes there', async () => {
+    await open();
+    q('role-open-barista')!.click();
+    await settle();
+    facade.revise.mockImplementationOnce(async () => {
+      error.set('name_taken');
+      return false;
+    });
+
+    const name = q('role-name') as HTMLInputElement;
+    name.value = 'serveur';
+    name.dispatchEvent(new Event('input'));
+    await settle();
+    q('role-save')!.click();
+    await settle();
+
+    expect(q('role-name-error')?.textContent).toContain('company.roles.errors.name_taken');
+    expect(q('roles-error')).toBeNull();
+    expect(document.activeElement).toBe(name);
+
+    // Typing another name takes the refusal back: the API is asked again.
+    name.value = 'serveuse';
+    name.dispatchEvent(new Event('input'));
+    await settle();
+    expect(q('role-name-error')).toBeNull();
+    error.set(null);
+  });
+
   it('saves the whole set of ticks, so unticking is the same request as ticking', async () => {
     await open();
     q('role-open-barista')!.click();

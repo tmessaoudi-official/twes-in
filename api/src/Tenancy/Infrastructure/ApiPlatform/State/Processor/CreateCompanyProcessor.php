@@ -19,7 +19,6 @@ use App\Tenancy\Application\Company\NewCompany;
 use App\Tenancy\Application\Company\NoFiscalPreset;
 use App\Tenancy\Infrastructure\ApiPlatform\Resource\CompanyResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * A company created from the platform page. A platform write like those under /api/platform, so it asks the operator
@@ -43,7 +42,7 @@ final readonly class CreateCompanyProcessor implements ProcessorInterface
             $this->proof->demand($this->guard->account()->getId());
             $company = $this->createCompany->handle($request, $this->guard->account()->getId());
         } catch (CompanyNameTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('name', $taken->getMessage(), 'company_name_taken', [], $taken);
         } catch (NoFiscalPreset $unsupported) {
             throw DomainRule::refused('countryCode', $unsupported->getMessage(), 'invalid_value', [], $unsupported);
         }

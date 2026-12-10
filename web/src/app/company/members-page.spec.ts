@@ -331,6 +331,37 @@ describe('MembersPage', () => {
     expect(members.add).toHaveBeenCalledWith('c1', 'joiner@example.test', 'admin');
   });
 
+  it('says an address already a member under the address, once, until it is changed', async () => {
+    const component = fixture.componentInstance as unknown as {
+      form: {
+        setValue: (v: { email: string; role: string }) => void;
+        controls: { email: { setValue: (v: string) => void } };
+      };
+      add: () => Promise<void>;
+    };
+    members.add.mockImplementationOnce(async () => {
+      error.set('already_member');
+      return null;
+    });
+    component.form.setValue({ email: 'joiner@example.test', role: 'admin' });
+
+    await component.add();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const said = (): Element | null =>
+      fixture.nativeElement.querySelector('[data-testid="member-email-error"]');
+    expect(said()?.textContent).toContain('members.errors.already_member');
+    expect(fixture.nativeElement.querySelector('[data-testid="members-error"]')).toBeNull();
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('member-email');
+
+    component.form.controls.email.setValue('other@example.test');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(said()).toBeNull();
+    error.set(null);
+  });
+
   // An address pasted with an invisible mark at an end is the address, as the API reads it.
   it('sends an address pasted with invisible marks at its ends without them', async () => {
     const component = fixture.componentInstance as unknown as {

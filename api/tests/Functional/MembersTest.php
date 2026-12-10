@@ -548,6 +548,7 @@ final class MembersTest extends ApiTestCase
         $this->postJson($this->path(), ['email' => 'joiner@twes.local', 'role' => Role::MEMBER]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'email', 'reason' => 'already_member', 'params' => []]], $this->refusals());
         self::assertEmailCount(0);
     }
 

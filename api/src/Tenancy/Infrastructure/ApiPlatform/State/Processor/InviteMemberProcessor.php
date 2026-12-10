@@ -23,7 +23,6 @@ use App\Tenancy\Infrastructure\ApiPlatform\Resource\MemberResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\MemberPermission;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * One endpoint for "put this address in this company", and it always sends an invitation: nobody becomes a member
@@ -48,7 +47,7 @@ final readonly class InviteMemberProcessor implements ProcessorInterface
             $this->proof->demand($this->guard->account()->getId());
             $outcome = $this->invite->handle($request, $this->guard->account()->getId());
         } catch (AlreadyAMember $already) {
-            throw new ConflictHttpException($already->getMessage(), $already);
+            throw DomainRule::conflict('email', $already->getMessage(), 'already_member', [], $already);
         } catch (UnknownRole $refused) {
             throw DomainRule::refused('role', $refused->getMessage(), 'invalid_value', [], $refused);
         } catch (RoleNotManageable $refused) {

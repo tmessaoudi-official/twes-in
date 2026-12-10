@@ -12,6 +12,7 @@ namespace App\Tenancy\Infrastructure\ApiPlatform\State\Processor;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Identity\Infrastructure\StepUp\RecentProof;
+use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Application\Role\ManageRoles;
 use App\Tenancy\Application\Role\PermissionNotHeld;
 use App\Tenancy\Application\Role\RoleNameTaken;
@@ -21,7 +22,6 @@ use App\Tenancy\Infrastructure\ApiPlatform\Resource\CompanyProfileResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Resource\RoleResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /** @implements ProcessorInterface<RoleResource, RoleResource> */
@@ -43,7 +43,7 @@ final readonly class CreateRoleProcessor implements ProcessorInterface
 
             return RoleResource::of($this->roles->create($company, $data->name, $data->permissions, $this->guard->account()->getId(), $actorMay));
         } catch (RoleNameTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('name', $taken->getMessage(), 'name_taken', [], $taken);
         } catch (PermissionNotHeld $refused) {
             throw new AccessDeniedHttpException(\sprintf('%s: %s', RoleResource::PERMISSION_NOT_HELD, $refused->getMessage()), $refused);
         } catch (UnknownPermission $refused) {

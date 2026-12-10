@@ -9,7 +9,7 @@
     <p data-testid="members-no-company">{{ 'members.no_company' | translate }}</p>
   }
 
-  @if (error(); as code) {
+  @if (lineError(); as code) {
     <p role="alert" data-testid="members-error" class="text-error">
       {{ code | refusal: 'members.errors' }}
     </p>
@@ -94,6 +94,10 @@
                 >{{ tooLong.key | translate: tooLong.params }}
                 <bdi>{{ tooLong.count }}</bdi></mat-error
               >
+            } @else if (form.controls.email.hasError('already_member')) {
+              <mat-error data-testid="member-email-error">
+                {{ 'members.errors.already_member' | translate }}
+              </mat-error>
             } @else if (form.controls.email.touched && form.controls.email.invalid) {
               <mat-error data-testid="member-email-error">
                 {{ 'members.email_invalid' | translate }}

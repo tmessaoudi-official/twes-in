@@ -8,7 +8,7 @@
     <p data-testid="roles-no-company">{{ 'company.roles.no_company' | translate }}</p>
   }
 
-  @if (error(); as code) {
+  @if (lineError(); as code) {
     <app-read-failed
       testId="roles-error"
       retryTestId="roles-retry"
@@ -142,6 +142,10 @@
           <mat-error data-testid="role-name-too-long"
             >{{ error.key | translate: error.params }} <bdi>{{ error.count }}</bdi></mat-error
           >
+        } @else if (roleNameModel.hasError('taken')) {
+          <mat-error data-testid="role-name-error">{{
+            'company.roles.errors.name_taken' | translate
+          }}</mat-error>
         } @else if (roleNameModel.invalid) {
           <mat-error data-testid="role-name-error">{{
             'form.errors.required' | translate

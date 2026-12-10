@@ -119,12 +119,14 @@ final class PlatformOwnersTest extends ApiTestCase
     public function testAnAddressThatAlreadyBelongsToTheCompanyIsRefused(): void
     {
         $company = $this->createCompany('Acme');
-        $this->createUser('nadia@example.test', self::PASSWORD, $company, ['*'], Role::OWNER);
+        // A clerk, not an owner: a company with an owner is refused before its members are read, for another reason.
+        $this->createUser('nadia@example.test', self::PASSWORD, $company, ['sale.write'], Role::CLERK);
         $this->signedInAsOperator();
 
         $this->postJson($this->ownersOf($company), ['email' => 'nadia@example.test']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'email', 'reason' => 'already_member', 'params' => []]], $this->refusals());
         self::assertSame([], $this->queued());
         self::assertNull(self::getMailerMessage());
     }

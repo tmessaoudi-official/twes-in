@@ -454,7 +454,9 @@ function rowCodeOf(error: unknown): CompanyError | UnknownRefusal {
     return 'not_found';
   }
   if (error.status === 409) {
-    return isRecordChanged(error.error) ? 'record_changed' : 'code_taken';
+    if (isRecordChanged(error.error)) return 'record_changed';
+    // A code or a format another row holds is refused on its field and said under it, the line asking to correct it.
+    return refusalsIn(error.error).length > 0 ? 'invalid' : 'code_taken';
   }
   return unnamedRefusal(error);
 }

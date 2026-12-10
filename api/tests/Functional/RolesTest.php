@@ -384,10 +384,19 @@ final class RolesTest extends ApiTestCase
 
         $this->postJson($this->path(), ['name' => 'barista', 'permissions' => ['product.read']]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'name', 'reason' => 'name_taken', 'params' => []]], $this->refusals());
 
         // A built-in name is taken for every company, even though the row carrying it belongs to none of them.
         $this->postJson($this->path(), ['name' => 'admin', 'permissions' => ['product.read']]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'name', 'reason' => 'name_taken', 'params' => []]], $this->refusals());
+
+        // A role renamed to another's name is refused on the name too.
+        $this->postJson($this->path(), ['name' => 'waiter', 'permissions' => ['customer.read']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->sendJson('PUT', $this->path($this->stringAt($this->json(), 'id')), ['name' => 'barista', 'permissions' => ['customer.read'], 'version' => 1]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'name', 'reason' => 'name_taken', 'params' => []]], $this->refusals());
     }
 
     /**

@@ -20,7 +20,6 @@ use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Resource\CompanyProfileResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Resource\EstablishmentResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** @implements ProcessorInterface<EstablishmentResource, EstablishmentResource> */
@@ -39,7 +38,7 @@ final readonly class ReviseEstablishmentProcessor implements ProcessorInterface
         } catch (EstablishmentNotFound $missing) {
             throw new NotFoundHttpException($missing->getMessage(), $missing);
         } catch (EstablishmentCodeTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('code', $taken->getMessage(), 'establishment_code_taken', [], $taken);
         } catch (InvalidEstablishment $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }

@@ -80,6 +80,7 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/produ
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/icons-declared.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/npm-install-scripts.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/float-casts.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/taken-conflicts.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/git-pipe-readers.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/fiscal-test-door.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/build-extra-ca.test.sh
@@ -209,6 +210,7 @@ gate parallel bash scripts/gates/stored-items.sh
 gate parallel bash scripts/gates/icons-declared.sh
 gate parallel bash scripts/gates/npm-install-scripts.sh
 gate parallel bash scripts/gates/float-casts.sh
+gate parallel bash scripts/gates/taken-conflicts.sh
 gate parallel bash scripts/gates/git-pipe-readers.sh
 gate long bash scripts/gates/fiscal-test-door.sh
 gate parallel bash scripts/gates/build-extra-ca.sh

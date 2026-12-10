@@ -192,6 +192,9 @@ import { refusalKey } from '../shared/errors/unknown-refusal';
  * sessions an operator ends and which they deactivate or reactivate. Reached from the home page by operators only
  * (operatorGuard).
  */
+/** The fields of the new company's form and the owner's invitation, under which their refusals are said. */
+const FIELDS_SHOWN: ReadonlySet<string> = new Set(['name', 'email']);
+
 @Component({
   selector: 'app-platform-page',
   imports: [
@@ -620,8 +623,10 @@ export class PlatformPage implements OnInit {
     const code = this.error();
     if (code !== 'conflict') return code === null ? null : refusalKey('platform.errors', code);
     const [refusal] = this.platform.refused().refusals;
-    return refusal === undefined
-      ? { key: 'platform.errors.refused', params: {} }
+    if (refusal === undefined) return { key: 'platform.errors.refused', params: {} };
+    // A name or an address another record holds is said under its field, as a value refused is.
+    return FIELDS_SHOWN.has(refusal.field)
+      ? refusalKey('platform.errors', 'invalid')
       : refusedError(this.translate, refusal);
   });
   protected readonly accounts = this.platform.accounts;

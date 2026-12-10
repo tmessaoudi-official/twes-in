@@ -22,7 +22,6 @@ use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Resource\PlatformOwnerInvitationResource;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
@@ -50,7 +49,7 @@ final readonly class InviteOwnerProcessor implements ProcessorInterface
         } catch (CompanyNotFound $notFound) {
             throw new NotFoundHttpException($notFound->getMessage(), $notFound);
         } catch (AlreadyAMember $already) {
-            throw new ConflictHttpException($already->getMessage(), $already);
+            throw DomainRule::conflict('email', $already->getMessage(), 'already_member', [], $already);
         } catch (CompanyHasOwners $owned) {
             // The company's own state, said as such: its owners invite the next ones, whatever the address typed.
             throw DomainRule::conflict(DomainRule::WHOLE_REQUEST, $owned->getMessage(), 'company_has_owners', [], $owned);

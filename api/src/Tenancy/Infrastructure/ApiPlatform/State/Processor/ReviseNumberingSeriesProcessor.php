@@ -20,7 +20,6 @@ use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Resource\CompanyProfileResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Resource\NumberingSeriesResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** @implements ProcessorInterface<NumberingSeriesResource, NumberingSeriesResource> */
@@ -39,7 +38,7 @@ final readonly class ReviseNumberingSeriesProcessor implements ProcessorInterfac
         } catch (NumberingSeriesNotFound $missing) {
             throw new NotFoundHttpException($missing->getMessage(), $missing);
         } catch (NumberingSeriesOverlap $shared) {
-            throw new ConflictHttpException($shared->getMessage(), $shared);
+            throw DomainRule::conflict('format', $shared->getMessage(), 'series_format_overlaps', ['establishment' => $shared->establishment, 'format' => $shared->otherFormat], $shared);
         } catch (InvalidNumbering $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }

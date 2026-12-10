@@ -160,11 +160,15 @@ final class NumberingSeriesTest extends ApiTestCase
         $this->postJson('/api/companies/'.$this->company->getId()->toRfc4122().'/establishments', ['code' => '001', 'name' => 'Agence de Sfax']);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $branch = $this->idOf('invoice', '001');
+        $this->getJson($this->path());
+        $head = array_find($this->jsonList(), fn (array $row): bool => $this->idOf('invoice') === $row['id']) ?? self::fail('no head office series');
 
         foreach (['FAC-{YYYY}-{MM}-{SEQ:5}', 'FAC-{YYYY}-{MM}-1{SEQ:4}'] as $format) {
             $this->revise($branch, ['format' => $format, 'nextNumber' => 1, 'resetPeriod' => 'yearly']);
             self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, $format);
             self::assertStringContainsString('000', $this->stringAt($this->json(), 'detail'));
+            // Said under the format, naming the establishment whose series it could print over and that series' format.
+            self::assertSame([['propertyPath' => 'format', 'reason' => 'series_format_overlaps', 'params' => ['establishment' => '000', 'format' => $head['format']]]], $this->refusals());
         }
 
         // Its own numbers kept apart, by a prefix; another document's format is its own, as its numbers are.

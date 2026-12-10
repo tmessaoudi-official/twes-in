@@ -78,7 +78,7 @@ final readonly class ManageNumberingSeries implements DeclaresAuditActions
                 }
                 $code = $other->getEstablishment()->getCode();
                 if ($format->mayPrintAsOf(new NumberFormat($other->getFormat()), $series->getEstablishment()->getCode(), $code)) {
-                    throw new NumberingSeriesOverlap(\sprintf('Numbers of this format could be those of the %s series of establishment %s (%s): give one of them {EST}, or text the other never prints.', $other->getDocumentType(), $code, $other->getFormat()));
+                    throw new NumberingSeriesOverlap($code, $other->getFormat(), \sprintf('Numbers of this format could be those of the %s series of establishment %s (%s): give one of them {EST}, or text the other never prints.', $other->getDocumentType(), $code, $other->getFormat()));
                 }
             }
             if ($series->revise($format, $reset, $changes->nextNumber, $this->clock->now())) {

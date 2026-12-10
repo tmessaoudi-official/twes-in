@@ -167,6 +167,14 @@ final class EstablishmentsTest extends ApiTestCase
         $this->postJson($this->path(), ['code' => '000', 'name' => 'Again']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'code', 'reason' => 'establishment_code_taken', 'params' => []]], $this->refusals());
+
+        // A revision taking another establishment's code is refused on the code the same way.
+        $this->postJson($this->path(), ['code' => '001', 'name' => 'Agence de Sfax']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->sendJson('PUT', $this->path().'/'.$this->stringAt($this->json(), 'id'), ['version' => 1, 'code' => '000', 'name' => 'Agence de Sfax', 'isDefault' => false]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'code', 'reason' => 'establishment_code_taken', 'params' => []]], $this->refusals());
     }
 
     public function testAnotherEstablishmentBecomesTheDefault(): void

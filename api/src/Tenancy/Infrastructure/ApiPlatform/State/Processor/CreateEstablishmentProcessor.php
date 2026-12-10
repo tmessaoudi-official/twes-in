@@ -20,7 +20,6 @@ use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Resource\CompanyProfileResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Resource\EstablishmentResource;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /** @implements ProcessorInterface<EstablishmentResource, EstablishmentResource> */
 final readonly class CreateEstablishmentProcessor implements ProcessorInterface
@@ -36,7 +35,7 @@ final readonly class CreateEstablishmentProcessor implements ProcessorInterface
         try {
             $establishment = $this->manage->create($company, $data->details(), $this->guard->account()->getId());
         } catch (EstablishmentCodeTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('code', $taken->getMessage(), 'establishment_code_taken', [], $taken);
         } catch (InvalidEstablishment|InvalidNumbering $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }

@@ -73,6 +73,7 @@ class StaticLoader implements TranslateLoader {
       },
       import: {
         rejections: {
+          company_name_taken: 'Une entreprise porte déjà ce nom ici : choisissez-en un autre.',
           passkey_only_factor: 'Refusé : un compte n’a qu’une clé d’accès comme second facteur.',
           whole_number_between: 'Attendu : un nombre entier de {{min}} à {{max}}.',
           company_closed_down:
@@ -245,6 +246,7 @@ class StaticLoader implements TranslateLoader {
         errors: {
           not_found: 'Introuvable',
           refused: 'Refusé',
+          invalid: 'Rien n’a été enregistré : corrigez les champs marqués.',
           network: 'Injoignable',
           own_account: 'Pas le vôtre',
         },
@@ -2538,6 +2540,26 @@ describe('PlatformPage', () => {
     fixture.detectChanges();
 
     expect(query('platform-error')?.textContent).toContain('Refusé');
+  });
+
+  // A name or an address already taken is said under its field: the line asks to correct what is marked, once.
+  it('says a conflict on a field the form shows under that field, the line asking to correct it', async () => {
+    const { fixture, query } = await render('/?tab=companies');
+    query<HTMLButtonElement>('platform-company-new')!.click();
+    await fixture.whenStable();
+    error.set('conflict');
+    refused.set({
+      at: 'new-company',
+      refusals: [{ field: 'name', reason: 'company_name_taken', params: {} }],
+    });
+    fixture.detectChanges();
+
+    expect(query('platform-error')?.textContent).toContain('corrigez les champs marqués');
+    expect(query('platform-company-name-error')?.textContent).toContain(
+      'Une entreprise porte déjà ce nom ici',
+    );
+    error.set(null);
+    refused.set({ at: null, refusals: [] });
   });
   // Row 56: a mail the worker gave up on is said on the overview, by kind, with how to send it again; nothing when none.
   it('says on the overview how many messages failed for good, of which kinds, and how to retry them', async () => {
