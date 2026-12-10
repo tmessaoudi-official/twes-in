@@ -209,7 +209,7 @@ final class SupportAccessTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertSame('support_read_only', $this->json()['error']);
         // A report's file carries every customer's figures at once, as a list's export does.
-        $this->getJson($this->path('/reports/sales-by-customer/export.csv?from=2026-01-01&to=2026-12-31'));
+        $this->postJson($this->path('/exports/reports.csv?report=sales-by-customer&from=2026-01-01&to=2026-12-31'), null);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertSame('support_read_only', $this->json()['error']);
 

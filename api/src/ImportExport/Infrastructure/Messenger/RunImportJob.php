@@ -278,7 +278,7 @@ final readonly class RunImportJob
             return;
         }
         $this->kept($job, $permission, $job->isMadeFile()
-            ? fn (Company $company, string $path): ?array => $this->make($subject, $company, $query, $format, $path)
+            ? fn (Company $company, string $path): ?array => $this->make($subject, $company, $query, $format, $path, $job->language())
             : fn (Company $company, string $path): ?array => $this->write($subject, $company, $query, SpreadsheetFormat::from($format), $path));
     }
 
@@ -353,10 +353,16 @@ final readonly class RunImportJob
      *
      * @return array{ImportJobStatus, string, array<string, mixed>|null}|null
      */
-    private function make(string $subject, Company $company, ExportQuery $query, string $format, string $path): ?array
+    private function make(string $subject, Company $company, ExportQuery $query, string $format, string $path, ?string $language): ?array
     {
         try {
-            $this->made->declarationFor($subject, $company)->make($company, $query, $format, $path);
+            $declaration = $this->made->declarationFor($subject, $company);
+            // What the person may no longer read is not made: their fetch answers it as nothing of theirs.
+            if (!$declaration->readable($company, $query)) {
+                return [ImportJobStatus::Refused, self::NOT_FOUND, null];
+            }
+            // A job asked before the language was kept is made in the company's.
+            $declaration->make($company, $query, $format, $path, $language ?? $company->getLocale());
         } catch (UnknownExportSubject) {
             return [ImportJobStatus::Refused, self::NOT_FOUND, null];
         } catch (ExportRefused $refused) {

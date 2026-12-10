@@ -8,7 +8,7 @@ import type {
   ReportDocumentsReportDocumentsRead,
   ReportReportRead,
 } from '../api/types.gen';
-import type { ExportFormat } from '../shared/list/export-address';
+import { exportAddress, type ExportFormat } from '../shared/list/export-address';
 import {
   ReportGone,
   ReportRefused,
@@ -75,10 +75,12 @@ export class ReportsApi {
     return { documents: raw.documents, more: raw.more };
   }
 
-  /** The report as a file, under the period, comparison and establishment the screen shows. */
+  /**
+   * The report as a file, under the period, comparison, establishment and options the screen shows: a file the worker
+   * makes, asked for and fetched as a list's is, the report named among its parameters.
+   */
   exportAddress(companyId: string, key: string, query: ReportQuery, format: ExportFormat): string {
-    const search = paramsOf(query).toString();
-    return `${reportsPath(companyId)}/${encodeURIComponent(key)}/export.${format}${search === '' ? '' : `?${search}`}`;
+    return exportAddress(companyId, 'reports', paramsOf(query).set('report', key), format);
   }
 
   private async read<T>(request: Observable<T>): Promise<T> {

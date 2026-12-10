@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace App\Tests\Architecture;
 
 use App\ImportExport\Application\Export\ExportCatalogue;
+use App\ImportExport\Application\Export\MadeFiles;
+use App\Module\Reports\Infrastructure\Export\ReportFile;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
@@ -27,12 +29,22 @@ final class ExportMomentsFamilyTest extends KernelTestCase
         $catalogue = self::getContainer()->get(ExportCatalogue::class);
         self::assertInstanceOf(ExportCatalogue::class, $catalogue);
 
-        $sources = [\dirname(__DIR__, 2).'/src/Module/Reports/Infrastructure/Http/ReportExportController.php'];
+        $made = self::getContainer()->get(MadeFiles::class);
+        self::assertInstanceOf(MadeFiles::class, $made);
+
+        // Every file a list writes, and every file the worker makes: a report's, the TEJ declaration, the printed invoices.
+        $sources = [];
         foreach ($catalogue->keys() as $key) {
             $file = (new \ReflectionClass($catalogue->declaration($key)))->getFileName();
             self::assertIsString($file);
             $sources[] = $file;
         }
+        foreach ($made->keys() as $key) {
+            $file = (new \ReflectionClass($made->declaration($key)))->getFileName();
+            self::assertIsString($file);
+            $sources[] = $file;
+        }
+        self::assertContains((string) (new \ReflectionClass(ReportFile::class))->getFileName(), $sources, 'a report\'s file is read');
 
         $canon = 0;
         foreach (array_unique($sources) as $file) {

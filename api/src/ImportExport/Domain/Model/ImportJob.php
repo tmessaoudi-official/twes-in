@@ -33,6 +33,9 @@ class ImportJob implements CompanyOwned
     /** The option marking a file a module declares, read by `isMadeFile`. */
     private const string MADE_FILE = 'made';
 
+    /** The option keeping the language a made file was asked in, read by `language`. */
+    private const string LANGUAGE = 'language';
+
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
     private Uuid $id;
@@ -161,11 +164,11 @@ class ImportJob implements CompanyOwned
      * A file a module has the worker make (a selection printed), under its parameters and format, named when asked, on
      * the proof judged then: marked so the worker and the fetch read its module's declaration, not a list's.
      *
-     * @param array<string, mixed> $query
+     * @param array<array-key, mixed> $query
      */
-    public static function madeFile(Uuid $id, Company $company, string $subject, Uuid $accountId, string $format, array $query, string $fileName, bool $stepUpProved, \DateTimeImmutable $createdAt): self
+    public static function madeFile(Uuid $id, Company $company, string $subject, Uuid $accountId, string $format, array $query, string $fileName, string $language, bool $stepUpProved, \DateTimeImmutable $createdAt): self
     {
-        $job = new self($id, $company, $subject, $accountId, ['format' => $format, 'query' => $query, self::MADE_FILE => true], $fileName, null, $stepUpProved, $createdAt);
+        $job = new self($id, $company, $subject, $accountId, ['format' => $format, 'query' => $query, self::MADE_FILE => true, self::LANGUAGE => $language], $fileName, null, $stepUpProved, $createdAt);
         $job->kind = ImportJobKind::Export->value;
 
         return $job;
@@ -204,6 +207,14 @@ class ImportJob implements CompanyOwned
     public function isMadeFile(): bool
     {
         return true === ($this->options[self::MADE_FILE] ?? null);
+    }
+
+    /** The language a made file was asked in, its words written in it; null for a job that kept none. */
+    public function language(): ?string
+    {
+        $language = $this->options[self::LANGUAGE] ?? null;
+
+        return \is_string($language) ? $language : null;
     }
 
     /** @return array<string, mixed> */

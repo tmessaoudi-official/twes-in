@@ -174,9 +174,9 @@ describe('ReportsApi', () => {
     expect(await read).toEqual({ documents: [document], more: true });
   });
 
-  it('writes the file’s address with what the screen shows', () => {
+  it('writes the file’s address with what the screen shows, the report named among it', () => {
     expect(api.exportAddress('k1', 'takings', SEPTEMBER, 'xlsx')).toBe(
-      `${BASE}/takings/export.xlsx?from=2026-09-01&to=2026-09-30&compare=previous`,
+      '/api/companies/k1/exports/reports.xlsx?from=2026-09-01&to=2026-09-30&compare=previous&report=takings',
     );
     expect(
       api.exportAddress(
@@ -185,6 +185,6 @@ describe('ReportsApi', () => {
         { from: null, to: null, compare: 'none', establishment: null },
         'csv',
       ),
-    ).toBe(`${BASE}/dead-stock/export.csv`);
+    ).toBe('/api/companies/k1/exports/reports.csv?report=dead-stock');
   });
 });

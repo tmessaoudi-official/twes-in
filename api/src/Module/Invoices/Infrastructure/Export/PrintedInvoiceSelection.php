@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Invoices\Infrastructure\Export;
 
+use App\ImportExport\Application\Export\AskedFile;
 use App\ImportExport\Application\Export\DeclaresMadeFile;
 use App\ImportExport\Application\Export\ExportQuery;
 use App\ImportExport\Application\Export\ExportRefused;
@@ -61,7 +62,12 @@ final readonly class PrintedInvoiceSelection implements DeclaresMadeFile
         return self::ZIP === $format ? 'application/zip' : 'application/pdf';
     }
 
-    public function asked(Company $company, ExportQuery $query, string $format): string
+    public function readable(Company $company, ExportQuery $query): bool
+    {
+        return true;
+    }
+
+    public function asked(Company $company, ExportQuery $query, string $format): AskedFile
     {
         [$ids, $drafts, $cancelled] = self::selection($query);
         try {
@@ -70,10 +76,10 @@ final readonly class PrintedInvoiceSelection implements DeclaresMadeFile
             throw self::refused($refused);
         }
 
-        return InvoiceExport::KEY.'.'.$format;
+        return new AskedFile(InvoiceExport::KEY.'.'.$format, $query->parameters());
     }
 
-    public function make(Company $company, ExportQuery $query, string $format, string $path): void
+    public function make(Company $company, ExportQuery $query, string $format, string $path, string $language): void
     {
         [$ids, $drafts, $cancelled] = self::selection($query);
         try {

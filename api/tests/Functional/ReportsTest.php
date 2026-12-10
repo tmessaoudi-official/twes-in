@@ -87,6 +87,7 @@ final class ReportsTest extends ApiTestCase
     public function testAnAddressAskingWhatAReportCannotReadIsRefused(): void
     {
         $base = $this->path().'/reports/expenses-by-category';
+        $file = $this->file('expenses-by-category', 'from=2026-09-01&to=2026-09-30');
         $comparisons = implode(', ', array_map(static fn (ReportComparison $each): string => $each->value, ReportComparison::cases()));
         $refused = [
             $base => ['a report of a period needs one', 'from', 'value_required', []],
@@ -95,18 +96,19 @@ final class ReportsTest extends ApiTestCase
             $base.'?from=2026-09-01&to=2027-09-30' => ['more than 366 days', 'to', 'period_longest', ['days' => ReportPeriod::LONGEST_DAYS]],
             // The route's own parameter constraint refuses first, with no reason yet; the file's address is read by the request itself.
             $base.'?from=2026-09-01&to=2026-09-30&compare=decade' => ['a comparison there is not', 'compare', null, []],
-            $base.'/export.csv?from=2026-09-01&to=2026-09-30&compare=decade' => ['a comparison there is not, in the file', 'compare', 'not_one_of', ['choices' => $comparisons]],
+            $file.'&compare=decade' => ['a comparison there is not, in the file', 'compare', 'not_one_of', ['choices' => $comparisons]],
             $base.'?from=2026-09-01&to=2026-09-30&establishment=nope' => ['an establishment that is no identifier', 'establishment', null, []],
-            $base.'/export.csv?from=2026-09-01&to=2026-09-30&establishment=nope' => ['an establishment that is no identifier, in the file', 'establishment', 'invalid_value', []],
+            $file.'&establishment=nope' => ['an establishment that is no identifier, in the file', 'establishment', 'invalid_value', []],
             $base.'?from=2026-09-01&to=2026-09-30&establishment='.Uuid::v7()->toRfc4122() => ['an establishment the company has not, or no longer', 'establishment', 'unknown_choice', []],
             $base.'?from=2026-09-01&to=2026-09-30&establishment='.$this->establishment() => ['an expense belongs to no establishment', 'establishment', 'not_by_establishment', []],
             $base.'?from=2026-09-01&to=2026-09-30&mergedProducts=apart' => ['an option the report does not take', 'mergedProducts', 'invalid_value', []],
-            $base.'/export.csv?from=2026-09-01&to=2026-09-30&netBeforeDiscount=shown' => ['an option the report does not take, in the file', 'netBeforeDiscount', 'invalid_value', []],
+            $file.'&netBeforeDiscount=shown' => ['an option the report does not take, in the file', 'netBeforeDiscount', 'invalid_value', []],
             $base.'/documents?from=2026-09-01&to=2026-09-30' => ['the documents of a row name the row', 'row', null, []],
             $base.'/documents?from=2026-09-01&to=2026-09-30&row=x&establishment='.$this->establishment() => ['the documents of a report no establishment narrows', 'establishment', 'not_by_establishment', []],
         ];
         foreach ($refused as $address => [$why, $field, $reason, $params]) {
-            $this->client->request('GET', $address, server: ['HTTP_ACCEPT' => 'application/json']);
+            // A file is asked for, refused there, before any proof.
+            $this->ask($address);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $why);
             self::assertSame([$reason, $params], $this->refusalOf($field), $why);
         }
@@ -143,10 +145,10 @@ final class ReportsTest extends ApiTestCase
         if ($proved) {
             $this->stepUp('password-1234');
         }
-        $this->client->request('GET', $base.'/export.csv?from=2026-09-30&to=2026-09-01');
+        $this->ask($this->file('expenses-by-category', 'from=2026-09-30&to=2026-09-01'));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame([['propertyPath' => 'to', 'reason' => 'on_or_after', 'params' => ['day' => '2026-09-30']]], $this->refusals(), 'the file is refused as the report is, in words the export menu says');
-        $this->client->request('GET', $base.'/export.csv'.$narrowed);
+        $this->ask($this->file('expenses-by-category', ltrim($narrowed, '?')));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame([['propertyPath' => 'establishment', 'reason' => 'not_by_establishment', 'params' => []]], $this->refusals(), 'and so is its establishment');
     }
@@ -173,14 +175,15 @@ final class ReportsTest extends ApiTestCase
         self::assertContains('merged_into', $keys);
 
         $this->stepUp('password-1234');
-        $this->client->request('GET', $this->path().'/reports/sales-by-product/export.csv'.$asked);
+        $this->exportFile($this->file('sales-by-product', ltrim($asked, '?')));
         self::assertResponseIsSuccessful();
         $header = explode("\n", ltrim($this->client->getInternalResponse()->getContent(), "\xEF\xBB\xBF"))[0];
         self::assertStringContainsString('merged_into', $header, 'the file is the report the screen shows');
         self::assertStringContainsString('net_before_discount', $header);
 
-        foreach (['/export.csv', '/documents', ''] as $where) {
-            $this->client->request('GET', $this->path().'/reports/sales-by-product'.$where.'?from=2026-09-01&to=2026-09-30&row=none&mergedProducts=sideways', server: ['HTTP_ACCEPT' => 'application/json']);
+        $sideways = 'from=2026-09-01&to=2026-09-30&row=none&mergedProducts=sideways';
+        foreach ([$this->file('sales-by-product', $sideways), $this->path().'/reports/sales-by-product/documents?'.$sideways, $this->path().'/reports/sales-by-product?'.$sideways] as $where) {
+            $this->ask($where);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $where);
             self::assertSame(['not_one_of', ['choices' => 'kept, apart']], $this->refusalOf('mergedProducts'), $where);
         }
@@ -188,13 +191,13 @@ final class ReportsTest extends ApiTestCase
 
     public function testTheFileIsTheReportsFiguresAndIsOnRecord(): void
     {
-        $file = $this->path().'/reports/expenses-by-category/export.csv?from=2026-09-01&to=2026-09-30&compare=previous';
-        $this->client->request('GET', $file);
+        $file = $this->file('expenses-by-category', 'from=2026-09-01&to=2026-09-30&compare=previous');
+        $this->ask($file);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertSame('step_up_required', $this->json()['error'] ?? null, 'a file leaves the company: who asks proves it first');
 
         $this->stepUp('password-1234');
-        $this->client->request('GET', $file);
+        $this->exportFile($file);
 
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('text/csv', (string) $this->client->getResponse()->headers->get('Content-Type'));
@@ -213,7 +216,7 @@ final class ReportsTest extends ApiTestCase
         self::assertIsString($recorded[0]['changes']);
         self::assertStringContainsString('report:expenses-by-category', $recorded[0]['changes']);
 
-        $this->client->request('GET', $this->path().'/reports/expenses-by-category/export.xlsx?from=2026-09-01&to=2026-09-30');
+        $this->exportFile($this->file('expenses-by-category', 'from=2026-09-01&to=2026-09-30', 'xlsx'));
         self::assertResponseIsSuccessful();
         self::assertStringStartsWith('PK', $this->client->getInternalResponse()->getContent(), 'a workbook is a zip archive');
     }
@@ -226,7 +229,7 @@ final class ReportsTest extends ApiTestCase
     {
         $this->login('owner@twes.local', 'password-1234');
         $this->stepUp('password-1234');
-        $file = $this->path().'/reports/expenses-by-category/export.csv?from=2026-09-01&to=2026-09-30&compare=previous';
+        $file = $this->file('expenses-by-category', 'from=2026-09-01&to=2026-09-30&compare=previous');
         self::assertSame('category,net,taxes,gross,expenses,net.previous,taxes.previous,gross.previous,expenses.previous', $this->fileLines($file)[0], 'keys until the company asks otherwise');
 
         $this->sendJson('PUT', $this->path().'/settings/'.ReportExportSettings::HEADERS, ['level' => 'company', 'value' => ReportExportSettings::WORDS]);
@@ -274,7 +277,7 @@ final class ReportsTest extends ApiTestCase
                     $others[$name] = end($choices);
                 }
                 foreach ([$asked, [...$asked, ...$others]] as $query) {
-                    $headings = str_getcsv($this->fileLines($this->path().'/reports/'.$key.'/export.csv?'.http_build_query($query), $language)[0], escape: '');
+                    $headings = str_getcsv($this->fileLines($this->file($key, http_build_query($query)), $language)[0], escape: '');
                     foreach ($headings as $heading) {
                         self::assertIsString($heading);
                         self::assertDoesNotMatchRegularExpression('/^[a-z0-9_.()=,]+$|\{|reports\./', $heading, "$key in $language");
@@ -288,7 +291,8 @@ final class ReportsTest extends ApiTestCase
     /** @return list<string> the file's lines, its byte-order mark and blank lines left out */
     private function fileLines(string $file, string $language = 'fr'): array
     {
-        $this->client->request('GET', $file, server: ['HTTP_ACCEPT_LANGUAGE' => $language]);
+        // The worker writes the file in the language it was asked in, whatever the fetch's.
+        $this->exportFile($file, ['HTTP_ACCEPT_LANGUAGE' => $language]);
         self::assertResponseIsSuccessful($file);
 
         return array_values(array_filter(explode("\n", ltrim($this->client->getInternalResponse()->getContent(), "\xEF\xBB\xBF")), static fn (string $line): bool => '' !== trim($line)));
@@ -318,7 +322,7 @@ final class ReportsTest extends ApiTestCase
             }
         });
 
-        $this->client->request('GET', $this->path().'/reports/expenses-by-category/export.csv?from=2026-09-01&to=2026-09-30');
+        $this->exportFile($this->file('expenses-by-category', 'from=2026-09-01&to=2026-09-30'));
 
         self::assertResponseStatusCodeSame($status);
         self::assertSame(507 === $status ? '/problems/storage-full' : null, 507 === $status ? ($this->json()['type'] ?? null) : null);
@@ -330,13 +334,17 @@ final class ReportsTest extends ApiTestCase
     public function testAFileIsRefusedWhereTheReportIs(): void
     {
         $this->stepUp('password-1234');
-        $this->client->request('GET', $this->path().'/reports/takings/export.csv?from=2026-09-01&to=2026-09-30');
+        $this->ask($this->file('takings', 'from=2026-09-01&to=2026-09-30'));
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'a report the role may not read has no file either');
-        $this->client->request('GET', $this->path().'/reports/expenses-by-category/export.csv?from=2026-09-01');
+        $this->ask($this->file('nothing-here', 'from=2026-09-01&to=2026-09-30'));
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'nor a report nobody declared');
+        $this->ask($this->path().'/exports/reports.csv?from=2026-09-01&to=2026-09-30');
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'nor a file naming no report');
+        $this->ask($this->file('expenses-by-category', 'from=2026-09-01'));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
 
         $globex = $this->createCompany('Globex');
-        $this->client->request('GET', '/api/companies/'.$globex->getId()->toRfc4122().'/reports/expenses-by-category/export.csv?from=2026-09-01&to=2026-09-30');
+        $this->ask('/api/companies/'.$globex->getId()->toRfc4122().'/exports/reports.csv?report=expenses-by-category&from=2026-09-01&to=2026-09-30');
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'another company\'s figures are no business of a stranger');
 
         $this->login('owner@twes.local', 'password-1234');
@@ -344,8 +352,67 @@ final class ReportsTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $this->login('books@twes.local', 'password-1234');
         $this->stepUp('password-1234');
-        $this->client->request('GET', $this->path().'/reports/expenses-by-category/export.csv?from=2026-09-01&to=2026-09-30');
+        $this->ask($this->file('expenses-by-category', 'from=2026-09-01&to=2026-09-30'));
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'the reports switched off take their files with them');
+    }
+
+    /**
+     * A report's file is read with its report's own permission when it is asked for, when it is made and when it is
+     * fetched: one the person lost in between is answered as a file there is not, never handed out.
+     */
+    public function testAFileWhoseReportThePersonMayNoLongerReadIsNotHandedOut(): void
+    {
+        $this->stepUp('password-1234');
+        $file = $this->file('expenses-by-category', 'from=2026-09-01&to=2026-09-30');
+
+        // Made while the person may read it, fetched after the role lost the report's subject.
+        $this->postJson($file, null);
+        self::assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+        $made = $this->json()['file'] ?? null;
+        self::assertIsString($made);
+        $this->deliverQueued();
+        $this->booksMayReadExpenses(false);
+        $this->client->request('GET', $made);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'judged again at the fetch');
+
+        // Asked while the person may read it, lost before the worker makes it, given back before the fetch.
+        $this->booksMayReadExpenses(true);
+        $this->postJson($file, null);
+        self::assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+        $asked = $this->json()['file'] ?? null;
+        self::assertIsString($asked);
+        $messages = $this->queued();
+        $this->booksMayReadExpenses(false);
+        $this->deliverLater($messages);
+        $this->booksMayReadExpenses(true);
+        $this->client->request('GET', $asked);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'judged again by the worker, which made nothing');
+    }
+
+    private function booksMayReadExpenses(bool $may): void
+    {
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE role SET permissions = :permissions WHERE company_id = :company AND name = :name',
+            ['permissions' => json_encode($may ? ['company.read', 'expense.read'] : ['company.read'], \JSON_THROW_ON_ERROR), 'company' => $this->company->getId()->toRfc4122(), 'name' => 'member'],
+        );
+        $this->em()->clear();
+    }
+
+    /** A report's file as the export menu asks for it: the report named, under the question its screen shows. */
+    private function file(string $key, string $query = '', string $format = 'csv'): string
+    {
+        return $this->path().'/exports/reports.'.$format.'?report='.$key.('' === $query ? '' : '&'.$query);
+    }
+
+    /** Asks for a file, or reads a report's own address, as the screen does: refused there, it is never queued. */
+    private function ask(string $address): void
+    {
+        if (str_contains($address, '/exports/')) {
+            $this->postJson($address, null, server: ['HTTP_ACCEPT' => 'application/json']);
+
+            return;
+        }
+        $this->client->request('GET', $address, server: ['HTTP_ACCEPT' => 'application/json']);
     }
 
     private function establishment(): string

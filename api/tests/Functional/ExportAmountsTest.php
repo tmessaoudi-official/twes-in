@@ -147,7 +147,7 @@ final class ExportAmountsTest extends ApiTestCase
                     $amounts[] = $column['key'];
                 }
             }
-            [$header, $rows] = $this->file('/reports/'.$key.'/export.csv'.(true === ($report['periodic'] ?? true) ? '?from=2026-09-01&to=2026-09-30' : ''));
+            [$header, $rows] = $this->file('/exports/reports.csv?report='.$key.(true === ($report['periodic'] ?? true) ? '&from=2026-09-01&to=2026-09-30' : ''));
             foreach ($amounts as $column) {
                 // A report heads a column of its series with its params, `late(days=30)`: read every heading it starts.
                 foreach ($header as $heading) {

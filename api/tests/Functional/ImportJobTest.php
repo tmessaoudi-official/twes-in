@@ -12,6 +12,8 @@ namespace App\Tests\Functional;
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Identity\Domain\Model\User;
+use App\ImportExport\Domain\Repository\ImportJobRepository;
+use App\ImportExport\Domain\ValueObject\ImportJobStatus;
 use App\ImportExport\Infrastructure\Messenger\ImportToRun;
 use App\Module\Inventory\Application\Location\ManageStockLocations;
 use App\Module\Products\Domain\Model\ProductCategory;
@@ -201,6 +203,29 @@ final class ImportJobTest extends ApiTestCase
         self::assertSame(['failed', 'worker_stopped'], [$row['status'], $row['reason']]);
     }
 
+    /**
+     * An end that ends nothing leaves what the job keeps: a second delivery of its message, or a worker finding the job
+     * taken while another finished it, never takes the file a done job made for its person to fetch.
+     */
+    public function testALateEndLeavesTheFileADoneJobKeeps(): void
+    {
+        $this->stepUp(self::PASSWORD);
+        $this->postJson('/api/companies/'.$this->company->getId()->toRfc4122().'/exports/product-categories.csv', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+        $id = $this->json()['id'] ?? null;
+        $file = $this->json()['file'] ?? null;
+        self::assertIsString($id);
+        self::assertIsString($file);
+        $this->deliverQueued();
+        self::assertSame('done', $this->stored($id)['status']);
+
+        static::getContainer()->get(ImportJobRepository::class)->end(Uuid::fromString($id), ImportJobStatus::Failed, 'worker_stopped', null, null, self::heldNow());
+
+        self::assertSame('done', $this->stored($id)['status']);
+        $this->client->request('GET', $file);
+        self::assertResponseIsSuccessful('the file made stays for its person');
+    }
+
     public function testAJobWhoseRunFailsUnexpectedlyEndsAsFailed(): void
     {
         $job = $this->send('product-categories', "name,parent\nQuincaillerie,\n");
@@ -340,7 +365,13 @@ final class ImportJobTest extends ApiTestCase
         return $this->json();
     }
 
-    /** @return array{status: mixed, reason: mixed} */
+    /**
+     * Read from the database each time: a job's state changes between two reads.
+     *
+     * @return array{status: mixed, reason: mixed}
+     *
+     * @phpstan-impure
+     */
     private function stored(string $id): array
     {
         $row = $this->em()->getConnection()->fetchAssociative('SELECT status, reason FROM import_job WHERE id = :id', ['id' => $id]);

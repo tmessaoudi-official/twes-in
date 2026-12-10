@@ -7,20 +7,20 @@
 
 declare(strict_types=1);
 
-namespace App\Module\Reports\Infrastructure\Http;
+namespace App\Module\Reports\Infrastructure\Export;
 
-use App\Audit\Application\AuditEntry;
-use App\Audit\Application\AuditTrail;
-use App\Audit\Application\DeclaresAuditActions;
-use App\Audit\Domain\ValueObject\AuditScope;
-use App\Audit\Domain\ValueObject\Recorded;
+use ApiPlatform\Validator\Exception\ValidationException;
 use App\Fiscal\Application\CurrencyScales;
-use App\Identity\Application\StepUp\ConfirmStepUp;
-use App\Identity\Infrastructure\Security\SecurityUser;
+use App\ImportExport\Application\Export\AskedFile;
+use App\ImportExport\Application\Export\DeclaresMadeFile;
+use App\ImportExport\Application\Export\ExportQuery;
+use App\ImportExport\Application\Export\ExportRefused;
+use App\Module\Reports\Application\DeclaresReport;
 use App\Module\Reports\Application\InvalidReportRequest;
 use App\Module\Reports\Application\ReportCatalogue;
 use App\Module\Reports\Application\ReportColumn;
 use App\Module\Reports\Application\ReportColumnKind;
+use App\Module\Reports\Application\ReportContext;
 use App\Module\Reports\Application\ReportExportSettings;
 use App\Module\Reports\Application\ReportResult;
 use App\Module\Reports\Application\RunReport;
@@ -31,36 +31,34 @@ use App\Shared\Application\Spreadsheet\FileAmounts;
 use App\Shared\Application\Spreadsheet\FilePeriod;
 use App\Shared\Application\Spreadsheet\SpreadsheetFormat;
 use App\Shared\Application\Spreadsheet\SpreadsheetWriter;
-use App\Shared\Application\Spreadsheet\UnwritableSpreadsheet;
+use App\Shared\Domain\Service\WrittenDay;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
-use App\Shared\Infrastructure\Http\BulkFile;
-use App\Shared\Infrastructure\Storage\ScratchFiles;
 use App\Tenancy\Domain\Model\Company;
 use App\Texts\Application\ScreenWords;
-use Symfony\Bundle\SecurityBundle\Security;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Symfony\Component\HttpFoundation\HeaderUtils;
-use Symfony\Component\HttpFoundation\JsonResponse;
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Attribute\AsController;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * A report as a file, read under the period, comparison and establishment its screen shows. A plain controller, as the
- * lists' files are: the answer is bytes, not JSON.
+ * A report as a file, `…/exports/reports.{csv,xlsx}?report=<key>&…`, read under the period, comparison, establishment
+ * and options its screen shows, made by the import worker as every file is. Anyone who may read the company asks for
+ * it; the report itself then asks its subject's permission, when asked, when made and when fetched, and a report the
+ * person may not read is answered as one there is not.
  *
  * The file is the report's own figures, as a spreadsheet reads them: a header of the columns' keys, each with the values
  * that make it say what it counts (`late_1(from=1,to=30)`), the figures of the period compared beside the period's
  * under `<key>.previous` when there is one, and the totals last. A company may ask for the words its screen shows
- * instead (`reports.export_headers`), in the language the screen speaks: each column's word, filled in with its values,
- * the period compared said after it in brackets, and the totals line named. Like a list's file it leaves the company, so it waits
- * for the person to have proved who they are in the last few minutes, and every file handed out is on record.
+ * instead (`reports.export_headers`), in the language the person asked in: each column's word, filled in with its
+ * values, the period compared said after it in brackets, and the totals line named. A report of today keeps the day it
+ * was asked on, so a file made after midnight reads the day the person saw.
  */
-#[AsController]
-final readonly class ReportExportController implements BulkFile, DeclaresAuditActions
+final readonly class ReportFile implements DeclaresMadeFile
 {
+    public const string KEY = 'reports';
+
+    /** The parameter naming the report. */
+    public const string REPORT = 'report';
+
+    /** The day a report of today was asked on, kept with the parameters for the worker; never taken from the address. */
+    private const string ASKED_ON = 'askedOn';
+
     /** The report screens' own texts, which word a file's headings when the company asks for words. */
     private const string TEXTS = 'screen:reports';
 
@@ -69,65 +67,117 @@ final readonly class ReportExportController implements BulkFile, DeclaresAuditAc
         private ReportCatalogue $catalogue,
         private RunReport $run,
         private SpreadsheetWriter $writer,
-        private Security $security,
-        private ConfirmStepUp $stepUp,
-        private AuditTrail $audit,
-        private ScratchFiles $scratch,
         private ReadSetting $settings,
         private ScreenWords $words,
         private CurrencyScales $scales,
     ) {
     }
 
-    #[Route('/api/companies/{companyId}/reports/{key}/export.{format}', name: 'api_report_export', requirements: ['key' => '[a-z][a-z-]{1,39}', 'format' => 'csv|xlsx'], methods: ['GET'], defaults: ['_api_respond' => true])]
-    public function __invoke(Request $request, string $companyId, string $key, string $format): Response
+    public function key(): string
     {
-        $asked = ReportRequest::ofQuery($request->query->all());
-        $reading = $this->contexts->of(['companyId' => $companyId], $asked->establishment);
-        $report = $this->catalogue->declarationOf($key, $reading) ?? throw new NotFoundHttpException('There is no report by that name.');
-        // The file is the report its screen shows, under the same options, refused as the screen's address would be.
-        $reading = $asked->withOptions($report, $reading, $this->catalogue->optionNames());
+        return self::KEY;
+    }
 
-        $account = $this->security->getUser();
-        if (!$account instanceof SecurityUser) {
-            // The company guard has already refused anyone not signed in, so this is a contradiction, not a user error.
-            throw new \LogicException('A report file is served behind the firewall.');
-        }
+    public function permission(): string
+    {
+        return ReportContexts::PERMISSION;
+    }
+
+    public function module(): string
+    {
+        return ReportCatalogue::MODULE;
+    }
+
+    public function formats(): array
+    {
+        return [SpreadsheetFormat::Csv->value, SpreadsheetFormat::Xlsx->value];
+    }
+
+    public function mediaType(string $format): string
+    {
+        return SpreadsheetFormat::from($format)->mediaType();
+    }
+
+    public function readable(Company $company, ExportQuery $query): bool
+    {
+        return null !== $this->report($company, $query);
+    }
+
+    public function asked(Company $company, ExportQuery $query, string $format): AskedFile
+    {
+        $report = $this->report($company, $query) ?? throw self::none();
+        $parameters = $query->parameters();
+        unset($parameters[self::ASKED_ON]);
+        [$asked, $reading] = $this->reading($company, $report, $parameters, null);
+        // What the question asks that the report cannot answer is refused before a proof is asked: one given for it would
+        // be asked for nothing. Refused as the screen's address is, on the parameter it names.
+        $period = $asked->periodFor($report, $reading);
         try {
-            // What the question asks that the report cannot answer is refused before a proof is asked: one given for it
-            // would be asked for nothing.
-            $period = $asked->periodFor($report, $reading);
             $this->run->refuseWhatCannotRun($report, $reading, $asked->comparison);
-            // Asked after the company and the report, so a stranger still meets the same 404 as for any company of others.
-            if (!$this->stepUp->isRecent($account->getId())) {
-                return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
-            }
-            $result = $this->run->run($report, $reading, $period, $asked->comparison);
         } catch (InvalidReportRequest $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason, $refused->params, $refused);
         }
-
-        $spreadsheet = SpreadsheetFormat::from($format);
-        // The writer's contract is a path, because a .xlsx is a zip archive and a zip has to be seekable.
-        $path = $this->scratch->path('twes-report-');
-        try {
-            $this->writer->write($path, $spreadsheet, self::lines($result, $this->headings($reading->company, $request->getLocale()), new FileAmounts($this->scales->of($reading->company->getCurrency()))), self::textColumns($result));
-        } catch (UnwritableSpreadsheet $failure) {
-            @unlink($path);
-            throw $this->scratch->unprepared($failure);
+        if (!$report->periodic()) {
+            $parameters[self::ASKED_ON] = $reading->today->format('Y-m-d');
         }
 
-        $company = $reading->company;
-        $this->audit->record(new AuditEntry('export', $company->getId(), 'export.downloaded', $account->getId(), ['subject' => 'report:'.$key, 'format' => $format, 'filters' => array_keys($request->query->all())], $company->getId()));
+        return new AskedFile(new FilePeriod($period->from, $period->to)->fileName($report->key(), SpreadsheetFormat::from($format)), $parameters);
+    }
 
-        $response = new BinaryFileResponse($path, Response::HTTP_OK, [
-            'Content-Type' => $spreadsheet->mediaType(),
-            'Cache-Control' => 'private, no-store',
-        ]);
-        $response->setContentDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, new FilePeriod($result->period->from, $result->period->to)->fileName($key, $spreadsheet));
-        $response->deleteFileAfterSend();
+    public function make(Company $company, ExportQuery $query, string $format, string $path, string $language): void
+    {
+        $report = $this->report($company, $query) ?? throw self::none();
+        $askedOn = $query->text(self::ASKED_ON);
+        try {
+            [$asked, $reading] = $this->reading($company, $report, $query->parameters(), null === $askedOn ? null : WrittenDay::parsed($askedOn));
+            $result = $this->run->run($report, $reading, $asked->periodFor($report, $reading), $asked->comparison);
+        } catch (InvalidReportRequest $refused) {
+            throw new ExportRefused($refused->field, $refused->getMessage(), $refused->reason, $refused->params, $refused);
+        } catch (ValidationException $refused) {
+            // What was read when it was asked no longer reads: an establishment closed since.
+            throw new ExportRefused(null, $refused->getMessage(), 'invalid_value', [], $refused);
+        }
 
-        return $response;
+        $this->writer->write($path, SpreadsheetFormat::from($format), self::lines($result, $this->headings($company, $language), new FileAmounts($this->scales->of($company->getCurrency()))), self::textColumns($result));
+    }
+
+    public function audited(ExportQuery $query): array
+    {
+        $parameters = $query->parameters();
+        $report = $query->text(self::REPORT) ?? '';
+        unset($parameters[self::REPORT], $parameters[self::ASKED_ON]);
+
+        // Recorded as before it was made by the worker: the report by its key, its parameters by name.
+        return ['subject' => 'report:'.$report, 'filters' => array_map(strval(...), array_keys($parameters))];
+    }
+
+    /** The report the file names, or null when there is none this person may read, which the caller answers as absent. */
+    private function report(Company $company, ExportQuery $query): ?DeclaresReport
+    {
+        $key = $query->text(self::REPORT);
+
+        return null === $key ? null : $this->catalogue->declarationOf($key, $this->contexts->in($company, null));
+    }
+
+    /**
+     * The question as the address asks it and the context the report reads under it.
+     *
+     * @param array<array-key, mixed> $parameters
+     *
+     * @return array{ReportRequest, ReportContext}
+     */
+    private function reading(Company $company, DeclaresReport $report, array $parameters, ?\DateTimeImmutable $today): array
+    {
+        $asked = ReportRequest::ofQuery($parameters);
+        $reading = $this->contexts->in($company, $asked->establishment, $today);
+
+        // The file is the report its screen shows, under the same options, refused as the screen's address would be.
+        return [$asked, $asked->withOptions($report, $reading, $this->catalogue->optionNames())];
+    }
+
+    private static function none(): ExportRefused
+    {
+        return new ExportRefused(self::REPORT, 'There is no report by that name.', 'invalid_value');
     }
 
     /**
@@ -203,12 +253,5 @@ final readonly class ReportExportController implements BulkFile, DeclaresAuditAc
     private static function cell(string|int|null $value): string
     {
         return null === $value ? '' : (string) $value;
-    }
-
-    public function auditActions(): array
-    {
-        return [
-            'export.downloaded' => new Recorded('export', AuditScope::Company),
-        ];
     }
 }

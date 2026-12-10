@@ -93,6 +93,11 @@ final readonly class ExportFileController implements BulkFile, DeclaresAuditActi
                 throw new NotFoundHttpException('Not found.');
             }
         }
+        $query = \is_array($options['query'] ?? null) ? $options['query'] : [];
+        // A report the person may no longer read is no more theirs than when they asked: the same 404.
+        if ($declaration instanceof DeclaresMadeFile && !$declaration->readable($company, new ExportQuery($query))) {
+            throw new NotFoundHttpException('Not found.');
+        }
 
         // Asked after the job and the permissions, so a file of someone else's still meets the same 404.
         if (!$this->stepUp->isRecent($account)) {
@@ -128,7 +133,6 @@ final readonly class ExportFileController implements BulkFile, DeclaresAuditActi
             throw new NotFoundHttpException('This file is no longer kept.', $gone);
         }
 
-        $query = \is_array($options['query'] ?? null) ? $options['query'] : [];
         // A made file says what it was made of; a list's names its own subject and the filters it was made under.
         $audited = $declaration instanceof DeclaresMadeFile ? $declaration->audited(new ExportQuery($query)) : ['subject' => $job->getSubject(), 'filters' => array_keys($query)];
         $this->audit->record(new AuditEntry('export', $company->getId(), 'export.downloaded', $account, ['subject' => $audited['subject'], 'format' => $format, 'filters' => $audited['filters']], $company->getId()));

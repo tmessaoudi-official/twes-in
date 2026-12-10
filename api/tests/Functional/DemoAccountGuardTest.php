@@ -29,6 +29,7 @@ use App\Module\Invoices\Infrastructure\Export\InvoiceExport;
 use App\Module\Invoices\Infrastructure\Export\PrintedInvoiceSelection;
 use App\Module\Products\Infrastructure\Export\ProductCategoryExport;
 use App\Module\Products\Infrastructure\Export\ProductExport;
+use App\Module\Reports\Infrastructure\Export\ReportFile;
 use App\Module\Vendors\Infrastructure\Export\VendorExport;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\RouterInterface;
@@ -109,8 +110,8 @@ final class DemoAccountGuardTest extends ApiTestCase
     /** The files the worker makes for the books: the month's withholding declaration, for the tax authority's platform. */
     private const array MADE_BOOKS = [TejDeclarationFile::class];
 
-    /** The files the worker makes that a visitor takes away: invoices printed. */
-    private const array MADE_LISTS = [PrintedInvoiceSelection::class];
+    /** The files the worker makes that a visitor takes away: invoices printed, a report's figures. */
+    private const array MADE_LISTS = [PrintedInvoiceSelection::class, ReportFile::class];
 
     /** The lists a person reads, which a visitor takes away as from any company. */
     private const array LISTS = [

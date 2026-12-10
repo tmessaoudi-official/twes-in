@@ -173,7 +173,7 @@ test('a sales report takes its options from the screen into the address, its col
   expect(await wcagViolations(page)).toEqual([]);
 
   // The file reads what the screen shows.
-  const asked = page.waitForRequest((request) => request.url().includes('/export.csv'));
+  const asked = page.waitForRequest((request) => request.url().includes('/exports/reports.csv'));
   await page.getByTestId('report-export').click();
   await page.getByTestId('report-export-csv').click();
   const stepUp = page.getByTestId('step-up-password');

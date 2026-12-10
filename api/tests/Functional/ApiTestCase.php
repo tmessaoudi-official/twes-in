@@ -390,14 +390,15 @@ abstract class ApiTestCase extends WebTestCase
      * made inside the request answered; a request refused before anything was queued leaves its own answer. Any other
      * file (a report's) is still made inside its request, and fetched as it is.
      */
-    protected function exportFile(string $path): void
+    /** @param array<string, string> $server headers sent with the ask, as the language the file is written in */
+    protected function exportFile(string $path, array $server = []): void
     {
         if (1 !== preg_match('#/api/companies/[^/]+/exports/[a-z-]+\.(csv|xlsx|pdf|zip|xml)(\?|$)#', $path)) {
             $this->client->request('GET', $path);
 
             return;
         }
-        $this->postJson($path, null);
+        $this->postJson($path, null, server: $server);
         $answer = $this->client->getResponse();
         if (Response::HTTP_ACCEPTED !== $answer->getStatusCode()) {
             return;

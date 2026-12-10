@@ -825,6 +825,42 @@ final class CustomerMergeTest extends ApiTestCase
     }
 
     /** An invoice issued today, due forty days ago and unpaid, with a discount and a withholding: in every customer report. */
+    /**
+     * A report of today read as a file is the day it was asked on, whenever the worker makes it: asked at the close of a
+     * day and made after midnight, it is the balance the person saw, the invoice sixty days late and not sixty-one.
+     */
+    public function testAReportOfTodaysFileReadsTheDayItWasAskedOn(): void
+    {
+        $this->signedIn();
+        $id = $this->anIssuedLateInvoice($this->customerId('C-001'));
+        $this->pastFiscalGuard('puts the invoice at the last day of the 31 to 60 bracket, which the next day leaves', 'UPDATE invoice SET due_date = ? WHERE id = ?', [self::dayOf($this->company, '-60 days'), $id]);
+
+        $this->postJson($this->path('exports/reports.csv?report=aged-balance'), null);
+        self::assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+        $file = $this->json()['file'] ?? null;
+        self::assertIsString($file);
+        $messages = $this->queued();
+        // Made a minute after the company's midnight, well within the day the file is kept.
+        self::mockTime(new \DateTimeImmutable(self::dayOf($this->company, '+1 day').' 00:01', new \DateTimeZone($this->company->getTimezone())));
+        $this->deliverLater($messages);
+        // Fetched under the proof given when asked.
+        $this->clockBack();
+        $this->client->request('GET', $file);
+        self::assertResponseIsSuccessful();
+
+        $lines = array_values(array_filter(explode("\n", ltrim($this->client->getInternalResponse()->getContent(), "\xEF\xBB\xBF")), static fn (string $line): bool => '' !== trim($line)));
+        $header = str_getcsv($lines[0] ?? '', escape: '');
+        $late = [];
+        foreach (str_getcsv($lines[1] ?? '', escape: '') as $at => $cell) {
+            $heading = (string) ($header[$at] ?? '');
+            if (str_starts_with($heading, 'late_') && is_numeric($cell) && 0 !== bccomp($cell, '0', 3)) {
+                $late[] = $heading;
+            }
+        }
+        self::assertCount(1, $late, implode("\n", $lines));
+        self::assertStringContainsString('from=31', $late[0], 'sixty days late on the day asked, not sixty-one on the day made');
+    }
+
     private function anIssuedLateInvoice(string $customer): string
     {
         $id = $this->anInvoice($customer, issued: true);

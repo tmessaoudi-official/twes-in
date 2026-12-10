@@ -202,7 +202,7 @@ describe('ReportPage', () => {
     facade.loadReport.mockResolvedValue(undefined);
     facade.exportAddress.mockImplementation(
       (_c: string, key: string, _q: ReportQuery, format: string) =>
-        `/reports/${key}/export.${format}`,
+        `/exports/reports.${format}?report=${key}`,
     );
   });
 
@@ -463,7 +463,9 @@ describe('ReportPage', () => {
     harness.detectChanges();
 
     const entry = document.body.querySelector('[data-testid="report-export-xlsx"]');
-    expect(entry?.getAttribute('data-address')).toBe('/reports/expenses-by-category/export.xlsx');
+    expect(entry?.getAttribute('data-address')).toBe(
+      '/exports/reports.xlsx?report=expenses-by-category',
+    );
     expect(facade.exportAddress).toHaveBeenCalledWith(
       'k1',
       'expenses-by-category',

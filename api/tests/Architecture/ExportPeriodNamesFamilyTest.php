@@ -42,7 +42,7 @@ final class ExportPeriodNamesFamilyTest extends KernelTestCase
 
     public function testAReportIsNamedAfterItsPeriodTheSameWay(): void
     {
-        $source = (string) file_get_contents(\dirname(__DIR__, 2).'/src/Module/Reports/Infrastructure/Http/ReportExportController.php');
+        $source = (string) file_get_contents(\dirname(__DIR__, 2).'/src/Module/Reports/Infrastructure/Export/ReportFile.php');
 
         self::assertStringContainsString('new FilePeriod(', $source, 'a report\'s file is named by the one canon');
     }

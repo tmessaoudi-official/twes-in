@@ -132,9 +132,14 @@ final readonly class DoctrineImportJobRepository implements ImportJobRepository
             ],
             ['at' => 'datetime_immutable'],
         );
+        // An end that ended nothing, a second delivery's or a worker's that found the job taken, leaves what the job
+        // keeps: the file another end made stays for its person to fetch.
+        if (1 !== (int) $ended) {
+            return;
+        }
         $connection->executeStatement('DELETE FROM import_job_file WHERE job_id = :id', ['id' => $id->toRfc4122()]);
-        // A list's file is kept where a file sent was, for its person to fetch: only by the end that ended the job.
-        if (null !== $made && 1 === (int) $ended) {
+        // A list's file is kept where a file sent was, for its person to fetch.
+        if (null !== $made) {
             $connection->executeStatement(
                 'INSERT INTO import_job_file (job_id, company_id, bytes) SELECT id, company_id, :bytes FROM import_job WHERE id = :id',
                 ['id' => $id->toRfc4122(), 'bytes' => $made],

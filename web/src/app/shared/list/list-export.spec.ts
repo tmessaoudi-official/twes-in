@@ -165,9 +165,7 @@ describe('ListExport', () => {
   });
 
   it('saves the file under the name a screen gives when its address ends with no name of its own', async () => {
-    const fixture = create(
-      (format) => `/api/companies/c/reports/takings/export.${format}?from=2026-09-01`,
-    );
+    const fixture = create((format) => `/api/companies/c/takings/file.${format}?from=2026-09-01`);
     fixture.componentRef.setInput(
       'fileName',
       (address: string) => `takings.${address.split('?')[0].split('.').at(-1)}`,
@@ -176,7 +174,7 @@ describe('ListExport', () => {
 
     button(fixture, 'csv').click();
     TestBed.inject(HttpTestingController)
-      .expectOne('/api/companies/c/reports/takings/export.csv?from=2026-09-01')
+      .expectOne('/api/companies/c/takings/file.csv?from=2026-09-01')
       .flush(new Blob(['the file']));
     await settle();
 

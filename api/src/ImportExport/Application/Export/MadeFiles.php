@@ -33,6 +33,12 @@ final readonly class MadeFiles
         $this->declarations = $byKey;
     }
 
+    /** @return list<string> every made file's subject */
+    public function keys(): array
+    {
+        return array_keys($this->declarations);
+    }
+
     /** Whether a file of that subject comes in that format: a list's own file may share its subject. */
     public function offers(string $key, string $format): bool
     {

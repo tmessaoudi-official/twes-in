@@ -40,7 +40,8 @@ final class StoredFilesShownNeverRunTest extends TestCase
             self::assertStringContainsString("'X-Content-Type-Options' => 'nosniff'", $source, $where.' answers a type it was handed: it says nosniff');
             self::assertMatchesRegularExpression("#'Content-Security-Policy' => \"default-src 'none';[^\"]*\\bsandbox\"#", $source, $where.' answers a type it was handed: its policy is default-src none and sandbox');
         }
-        // Today's: three attachments, a photo, a logo, the pairing's code, and the three spreadsheets handed over.
-        self::assertGreaterThanOrEqual(9, \count($found), 'the answers whose type is a value are found: '.implode(', ', $found));
+        // Today's: three attachments, a photo, a logo, the pairing's code, the import template, and every file the worker
+        // makes, handed over from one place (ExportFileController), a report's among them.
+        self::assertGreaterThanOrEqual(8, \count($found), 'the answers whose type is a value are found: '.implode(', ', $found));
     }
 }

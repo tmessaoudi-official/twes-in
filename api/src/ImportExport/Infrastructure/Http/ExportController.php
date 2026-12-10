@@ -128,9 +128,12 @@ final readonly class ExportController
             throw new \LogicException('A made file runs behind the firewall.');
         }
         $query = $request->query->all();
+        if (!$declaration->readable($company, new ExportQuery($query))) {
+            throw new NotFoundHttpException('Not found.');
+        }
         // What the file reads is read before the proof, as the screen's own check reads it.
         try {
-            $fileName = $declaration->asked($company, new ExportQuery($query), $format);
+            $asked = $declaration->asked($company, new ExportQuery($query), $format);
         } catch (ExportRefused $refused) {
             return self::madeRefusal($refused);
         }
@@ -139,7 +142,8 @@ final readonly class ExportController
             return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
         }
 
-        return $this->queued(ImportJob::madeFile(Uuid::v7(), $company, $subject, $account->getId(), $format, $query, $fileName, true, $this->clock->now()), $company);
+        // The worker writes its words in the language the person asked in, as the request would have answered.
+        return $this->queued(ImportJob::madeFile(Uuid::v7(), $company, $subject, $account->getId(), $format, $asked->query, $asked->fileName, $request->getLocale(), true, $this->clock->now()), $company);
     }
 
     private function queued(ImportJob $job, Company $company): JsonResponse

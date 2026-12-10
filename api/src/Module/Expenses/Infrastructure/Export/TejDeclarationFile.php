@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Expenses\Infrastructure\Export;
 
+use App\ImportExport\Application\Export\AskedFile;
 use App\ImportExport\Application\Export\DeclaresMadeFile;
 use App\ImportExport\Application\Export\ExportForTheBooks;
 use App\ImportExport\Application\Export\ExportQuery;
@@ -64,12 +65,17 @@ final readonly class TejDeclarationFile implements DeclaresMadeFile, ExportForTh
         return 'application/xml; charset=UTF-8';
     }
 
-    public function asked(Company $company, ExportQuery $query, string $format): string
+    public function readable(Company $company, ExportQuery $query): bool
     {
-        return $this->declaration($company, $query)->fileName();
+        return true;
     }
 
-    public function make(Company $company, ExportQuery $query, string $format, string $path): void
+    public function asked(Company $company, ExportQuery $query, string $format): AskedFile
+    {
+        return new AskedFile($this->declaration($company, $query)->fileName(), $query->parameters());
+    }
+
+    public function make(Company $company, ExportQuery $query, string $format, string $path, string $language): void
     {
         if (false === @file_put_contents($path, $this->xml->write($this->declaration($company, $query)))) {
             throw new UnwritableExport('The declaration could not be written.');
