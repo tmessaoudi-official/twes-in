@@ -499,7 +499,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | convert-source-map | 2.0.0 | MIT | dev |
 | cross-spawn | 7.1.2 | MIT | dev |
 | css-select | 7.0.0 | BSD-2-Clause | dev |
-| css-what | 8.0.0 | BSD-2-Clause | dev |
+| css-what | 8.1.0 | BSD-2-Clause | dev |
 | data-urls | 8.0.0 | MIT | dev |
 | debug | 4.4.3 | MIT | dev |
 | decimal.js | 10.6.0 | MIT | dev |
