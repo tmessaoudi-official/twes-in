@@ -30,6 +30,8 @@ final readonly class OrderProduct
         public ?string $costPrice,
         /** The reference of the product kept, when this one was merged into another. */
         public ?string $keptReference = null,
+        /** The id of the product kept, when this one was merged into another: what a copy of an order names. */
+        public ?Uuid $keptId = null,
     ) {
     }
 }

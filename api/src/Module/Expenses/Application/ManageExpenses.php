@@ -184,6 +184,24 @@ final readonly class ManageExpenses implements DeclaresAuditActions
     }
 
     /**
+     * « Dupliquer »: a copy of an expense as a new draft dated on the company's today, whatever the original's state,
+     * made as a recurring expense makes one and through the same checks as one typed. What the bill that came gave the
+     * original (the vendor's reference, the files, the payment, its entry in the books) is not copied.
+     *
+     * @throws ExpenseNotFound
+     * @throws InvalidExpense
+     */
+    public function duplicate(Company $company, Uuid $id, ?Uuid $actorUserId): Expense
+    {
+        return $this->transactions->run(function () use ($company, $id, $actorUserId): Expense {
+            $today = new \DateTimeImmutable($this->clock->now()->setTimezone(new \DateTimeZone($company->getTimezone()))->format('Y-m-d'), new \DateTimeZone('UTC'));
+            $input = ExpenseInput::copyOf($this->get($company, $id), $today, $this->scales->of($company->getCurrency()));
+
+            return $this->made($company, $input, $actorUserId, ['duplicateOfExpenseId' => $id->toRfc4122()], false);
+        });
+    }
+
+    /**
      * `$version` is the one the editor opened; a save over a later one is refused before anything is changed.
      *
      * @throws ExpenseNotFound

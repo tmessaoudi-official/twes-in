@@ -887,6 +887,54 @@ final class DeliveryNotesTest extends ApiTestCase
         self::assertCount(1, $this->jsonList());
     }
 
+    public function testDuplicatingANoteGivesANewDraftCarryingWhatWasTypedAndNothingItsDeliveryGave(): void
+    {
+        $this->signedIn(['delivery_note.read', 'delivery_note.write', 'delivery_note.validate']);
+        $this->postJson($this->path(), $this->note([
+            'deliveryAddressLine1' => 'Rue de Marseille',
+            'deliveryCity' => 'Tunis',
+            'deliveryCountryCode' => 'TN',
+            'customerReference' => 'PO-77',
+            'remarksPrinted' => 'Fragile',
+            'notesInternal' => 'Quai 2',
+            'receivedBy' => ['name' => 'Karim Jaziri'],
+            'lines' => [
+                ['productId' => $this->productId, 'quantity' => '2', 'unitPriceNet' => '1100'],
+                ['description' => 'Pose', 'quantity' => '1.5', 'unitId' => $this->unitId('HUR'), 'unitPriceNet' => '40', 'taxComponentIds' => [$this->taxId('TVA19')]],
+            ],
+        ]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $original = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path($original).'/validate-and-deliver', []);
+        self::assertResponseIsSuccessful();
+        $delivered = $this->json();
+
+        $this->postJson($this->path($original).'/duplicate', null);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $copy = $this->json();
+        self::assertNotSame($original, $copy['id']);
+        self::assertSame(['draft', null, null, null, null], [$copy['status'], $copy['number'], $copy['issueDate'], $copy['deliveryDate'], $copy['receivedBy']]);
+        foreach (['customerId', 'establishmentId', 'deliveryAddressLine1', 'deliveryCity', 'deliveryCountryCode', 'customerReference', 'remarksPrinted', 'notesInternal', 'subtotalNet', 'totalTax', 'total'] as $field) {
+            self::assertSame($delivered[$field], $copy[$field], $field.' is copied');
+        }
+        $fields = static fn (array $lines): array => array_map(static fn (mixed $line): array => \is_array($line) ? [$line['productId'], $line['description'], $line['quantity'], $line['unitId'], $line['unitPriceNet'], $line['taxComponentIds']] : [], $lines);
+        self::assertSame($fields($this->arrayAt($delivered, 'lines')), $fields($this->arrayAt($copy, 'lines')), 'every line as stated, its price kept rather than read again from the product');
+        self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM audit_log WHERE action = 'delivery_note.created' AND entity_id = ? AND changes->>'duplicateOfDeliveryNoteId' = ?", [$copy['id'], $original]), 'audited as made from the note copied');
+        $this->getJson($this->path($original));
+        self::assertSame(['delivered', $delivered['number']], [$this->json()['status'], $this->json()['number']], 'the original is untouched');
+
+        // A draft is copied as well, and the copy of a customer switched off since is refused as a save would be.
+        $this->postJson($this->path($this->stringAt($copy, 'id')).'/duplicate', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->customerSwitchedOff($this->customerId);
+        $this->postJson($this->path($original).'/duplicate', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['customer_deactivated', ['number' => 'CLI-0001']], $this->refusalOf('customerId'));
+        $this->postJson($this->path(self::ABSENT).'/duplicate', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
     /**
      * @param array<string, mixed> $changes
      *

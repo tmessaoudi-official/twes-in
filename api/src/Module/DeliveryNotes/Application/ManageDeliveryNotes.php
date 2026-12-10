@@ -133,6 +133,18 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
     }
 
     /**
+     * A copy of a note as a new draft, whatever its state, made through the same checks as one typed: a customer, a
+     * product, a unit or a tax switched off since refuses it with the reason a save would give. The answer is the copy.
+     *
+     * @throws DeliveryNoteNotFound
+     * @throws InvalidDeliveryNote
+     */
+    public function duplicate(Company $company, Uuid $noteId, ?Uuid $actorUserId): DeliveryNote
+    {
+        return $this->create($company, DeliveryNoteInput::copyOf($this->get($company, $noteId)), $actorUserId, ['duplicateOfDeliveryNoteId' => $noteId->toRfc4122()]);
+    }
+
+    /**
      * `$version` is the one the editor opened; a save over a later one is refused before anything is changed.
      *
      * @throws DeliveryNoteNotFound

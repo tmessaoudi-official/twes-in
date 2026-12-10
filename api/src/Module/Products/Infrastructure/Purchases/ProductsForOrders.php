@@ -75,6 +75,7 @@ final readonly class ProductsForOrders implements OrderProducts
             $product->getTracking()->value,
             $details->costPrice,
             $product->getMergedInto()?->getReference(),
+            $product->getMergedInto()?->getId(),
         );
     }
 }

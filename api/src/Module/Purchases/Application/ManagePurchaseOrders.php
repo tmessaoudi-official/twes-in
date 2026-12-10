@@ -21,6 +21,7 @@ use App\Module\Purchases\Domain\Exception\PurchaseOrderTransitionRefused;
 use App\Module\Purchases\Domain\Model\PurchaseOrder;
 use App\Module\Purchases\Domain\Model\PurchaseOrderLine;
 use App\Module\Purchases\Domain\Repository\PurchaseOrderRepository;
+use App\Module\Purchases\Domain\ValueObject\PurchaseOrderHeader;
 use App\Module\Purchases\Domain\ValueObject\PurchaseOrderLineDetails;
 use App\Module\Purchases\Domain\ValueObject\PurchaseOrderSearch;
 use App\Shared\Application\RecordChanged;
@@ -121,6 +122,46 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
     }
 
     /**
+     * A copy of an order as a new draft, whatever its state, made through the same checks as one typed: a vendor or a
+     * product switched off since refuses it with the reason a save would give, and a vendor or a product merged away is
+     * named by the one kept. Each line states the price the order stated, whoever copies it, so a copy made by someone
+     * who may not read costs neither loses the prices nor learns them. What sending and receiving gave the original
+     * (its number, its days, what came in) is not copied, nor the day it was expected: a copy starts on time.
+     *
+     * @throws PurchaseOrderNotFound
+     * @throws InvalidPurchaseOrder
+     */
+    public function duplicate(Company $company, Uuid $id, ?Uuid $actorUserId): PurchaseOrder
+    {
+        return $this->transactions->run(function () use ($company, $id, $actorUserId): PurchaseOrder {
+            $original = $this->get($company, $id);
+            $vendorId = $original->getVendorId();
+            $products = [];
+            foreach ($this->products->ofIds($company, array_map(static fn (PurchaseOrderLine $line): Uuid => $line->getProductId(), $original->getLines())) as $product) {
+                $products[$product->id->toRfc4122()] = $product;
+            }
+            $input = new PurchaseOrderInput(
+                $this->vendors->standingFor($company, [$vendorId])[$vendorId->toRfc4122()]->id ?? $vendorId,
+                $original->getEstablishment()->getId(),
+                new PurchaseOrderHeader(null, $original->getHeader()->remarksPrinted, $original->getHeader()->notesInternal),
+                array_map(static fn (PurchaseOrderLine $line): PurchaseOrderLineInput => new PurchaseOrderLineInput(
+                    $products[$line->getProductId()->toRfc4122()]->keptId ?? $line->getProductId(),
+                    $line->getQuantity(),
+                    $line->getDescription(),
+                    $line->getUnitPriceNet(),
+                ), $original->getLines()),
+            );
+            [$establishment, $vendor, $lines] = $this->checked($company, $input, true, null, true);
+            $order = PurchaseOrder::create($company, $establishment, $vendor->id, $vendor->name, $input->header, $lines, $this->clock->now());
+            $order->keepVendorCodes($this->vendorCodes($company, $order));
+            $this->orders->save($order);
+            $this->record($company, $order->getId(), self::CREATED, ['duplicateOfPurchaseOrderId' => $id->toRfc4122()], $actorUserId);
+
+            return $order;
+        });
+    }
+
+    /**
      * `$version` is the one the editor opened; a save over a later one is refused before anything is changed.
      *
      * @throws PurchaseOrderNotFound
@@ -157,7 +198,7 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
      *
      * @throws InvalidPurchaseOrder
      */
-    private function checked(Company $company, PurchaseOrderInput $input, bool $seesCost, ?PurchaseOrder $current): array
+    private function checked(Company $company, PurchaseOrderInput $input, bool $seesCost, ?PurchaseOrder $current, bool $copied = false): array
     {
         $vendor = $this->vendors->ofId($company, $input->vendorId)
             ?? throw new InvalidPurchaseOrder('vendorId', 'No vendor of this company has this id.', 'unknown_choice');
@@ -185,7 +226,7 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
         $lines = [];
         foreach ($input->lines as $index => $line) {
             try {
-                $lines[] = $this->line($company, $line, $products[$line->productId->toRfc4122()] ?? null, $kept[$line->productId->toRfc4122()] ?? null, $seesCost);
+                $lines[] = $this->line($company, $line, $products[$line->productId->toRfc4122()] ?? null, $kept[$line->productId->toRfc4122()] ?? null, $seesCost, $copied);
             } catch (InvalidPurchaseOrder $refused) {
                 throw $refused->within("lines[$index]");
             }
@@ -195,7 +236,7 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
     }
 
     /** @throws InvalidPurchaseOrder */
-    private function line(Company $company, PurchaseOrderLineInput $line, ?OrderProduct $product, ?PurchaseOrderLine $kept, bool $seesCost): PurchaseOrderLineDetails
+    private function line(Company $company, PurchaseOrderLineInput $line, ?OrderProduct $product, ?PurchaseOrderLine $kept, bool $seesCost, bool $copied): PurchaseOrderLineDetails
     {
         if (null === $product) {
             throw new InvalidPurchaseOrder('productId', 'No product of this company has this id.', 'unknown_choice');
@@ -210,7 +251,8 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
             ?? throw new \LogicException('A product is counted in a unit of its own company.');
         // A retired unit still counts the products already counted in it.
         $description = null === $line->description || '' === TypedText::trimmed($line->description) ? $product->name : $line->description;
-        $price = $seesCost ? ($line->unitPriceNet ?? (null === $kept ? $product->costPrice : null)) : $kept?->getUnitPriceNet();
+        // A copy states the price its original stated, none included: it is not a new reading of the product's cost.
+        $price = $copied ? $line->unitPriceNet : ($seesCost ? ($line->unitPriceNet ?? (null === $kept ? $product->costPrice : null)) : $kept?->getUnitPriceNet());
 
         return new PurchaseOrderLineDetails($product->id, $product->reference, $description, $line->quantity, $unit, $price);
     }

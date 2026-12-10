@@ -862,6 +862,67 @@ final class PurchaseOrdersTest extends ApiTestCase
         self::assertSame([$places[0]['id'] ?? null], array_column($this->rows($this->json(), 'homes'), 'locationId'), 'the line arrives at that place');
     }
 
+    /**
+     * « Dupliquer » gives a new draft carrying what was typed and none of what sending or receiving gave: a product merged
+     * away since is named by the one kept, and every price is kept whoever copies, neither lost nor shown to someone who
+     * may not read costs.
+     */
+    public function testDuplicatingAnOrderGivesANewDraftCarryingWhatWasTyped(): void
+    {
+        $now = self::heldNow();
+        $piece = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany('C62', $this->company->getId());
+        self::assertNotNull($piece);
+        // Read again: the requests of setUp rebooted the kernel and left the company detached.
+        $company = $this->em()->find(Company::class, $this->company->getId()) ?? throw new \LogicException('no company');
+        $twin = Product::create($company, 'VIS-6B', new ProductDetails('Vis 6 mm bis', null, ProductKind::Goods, '0.500'), $piece, null, [], $now);
+        $this->em()->persist($twin);
+        $this->em()->flush();
+        $twinId = $twin->getId()->toRfc4122();
+        $this->signedIn('buyer', self::BUYER);
+        $this->postJson($this->path(), [
+            'vendorId' => $this->vendor,
+            'expectedOn' => self::dayOf($this->company, '-3 days'),
+            'remarksPrinted' => 'Livrer le matin',
+            'notesInternal' => 'Relancer vendredi',
+            'lines' => [['productId' => $this->screws, 'quantity' => '10', 'unitPriceNet' => '0.300'], ['productId' => $twinId, 'quantity' => '4', 'description' => 'Vis inox', 'unitPriceNet' => '0.450']],
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $original = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path($original).'/send', null);
+        self::assertResponseIsSuccessful();
+        $sent = $this->json();
+        // The second product merged away into the screws since the order was sent.
+        $this->em()->getConnection()->executeStatement('UPDATE product SET is_active = false, merged_into_id = ? WHERE id = ?', [$this->screws, $twinId]);
+
+        $this->postJson($this->path($original).'/duplicate', null);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $copy = $this->json();
+        $copyId = $this->stringAt($copy, 'id');
+        self::assertSame(['draft', null, null, null, false], [$copy['status'], $copy['number'], $copy['issueDate'], $copy['expectedOn'], $copy['late']], 'a copy starts on time');
+        self::assertSame([$sent['vendorId'], $sent['establishmentId'], 'Livrer le matin', 'Relancer vendredi'], [$copy['vendorId'], $copy['establishmentId'], $copy['remarksPrinted'], $copy['notesInternal']]);
+        $lines = $this->rows($copy, 'lines');
+        self::assertSame([[$this->screws, '10.000', 'Vis 6 mm', '0.3000'], [$this->screws, '4.000', 'Vis inox', '0.4500']], array_map(static fn (array $line): array => [$line['productId'] ?? null, $line['quantity'] ?? null, $line['description'] ?? null, $line['unitPriceNet'] ?? null], $lines), 'the product merged away is named by the one kept');
+        self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM audit_log WHERE action = 'purchase_order.created' AND entity_id = ? AND changes->>'duplicateOfPurchaseOrderId' = ?", [$copyId, $original]), 'audited as made from the order copied');
+        $this->getJson($this->path($original));
+        self::assertSame(['sent', $sent['number']], [$this->json()['status'], $this->json()['number']], 'the original is untouched');
+
+        // Someone who may not read costs copies the prices without seeing them.
+        $this->signedIn('writer', self::WRITER);
+        $this->postJson($this->path($copyId).'/duplicate', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $blind = $this->json();
+        self::assertSame([null, null], array_column($this->rows($blind, 'lines'), 'unitPriceNet'), 'no price is shown to them');
+        self::assertSame(['0.3000', '0.4500'], $this->em()->getConnection()->fetchFirstColumn('SELECT unit_price_net FROM purchase_order_line WHERE purchase_order_id = ? ORDER BY position', [$this->stringAt($blind, 'id')]), 'nor lost');
+
+        $this->em()->getConnection()->executeStatement('UPDATE vendor SET is_active = false WHERE id = ?', [$this->vendor]);
+        $this->postJson($this->path($original).'/duplicate', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a vendor switched off since refuses the copy as it refuses a save');
+        self::assertSame(['vendor_deactivated', ['number' => 'FRN-0001']], $this->refusalOf('vendorId'));
+        $this->postJson($this->path(self::ABSENT).'/duplicate', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
     /** @param list<BarcodeLine> $lines the screws' codes from now on */
     private function codes(array $lines): void
     {

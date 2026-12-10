@@ -120,6 +120,28 @@ final readonly class ManageQuotes implements DeclaresAuditActions
     }
 
     /**
+     * A copy of a quote as a new draft, whatever its state, made through the same checks as one typed: a customer, a
+     * product, a unit or a tax switched off since refuses it with the reason a save would give. The answer is the copy,
+     * which is where the person continues.
+     *
+     * @throws QuoteNotFound
+     * @throws InvalidQuote
+     */
+    public function duplicate(Company $company, Uuid $quoteId, ?Uuid $actorUserId): Quote
+    {
+        return $this->transactions->run(function () use ($company, $quoteId, $actorUserId): Quote {
+            $input = QuoteInput::copyOf($this->get($company, $quoteId));
+            [$establishment, $customer, $lines] = $this->checked($company, $input, null);
+            $quote = Quote::create($company, $establishment, $customer, $input->header, $lines, $this->clock->now());
+            $this->totals->checked($quote);
+            $this->quotes->save($quote);
+            $this->record($company, $quote->getId(), self::CREATED, ['duplicateOfQuoteId' => $quoteId->toRfc4122()], $actorUserId);
+
+            return $quote;
+        });
+    }
+
+    /**
      * The figures a new quote, or the draft `$id` revised, would have, from what a save would send: checked as the save
      * checks it, worked out by the calculator that saves them, and kept nowhere. Nothing is locked, written or audited.
      *

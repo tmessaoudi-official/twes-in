@@ -34,6 +34,7 @@ use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteLineDetails;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\State\Processor\CancelDeliveryNoteProcessor;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\State\Processor\CreateDeliveryNoteProcessor;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\State\Processor\DeliverDeliveryNoteProcessor;
+use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\State\Processor\DuplicateDeliveryNoteProcessor;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\State\Processor\PreviewDeliveryNoteProcessor;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\State\Processor\ReceiveDeliveryNoteProcessor;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\State\Processor\ReviseDeliveryNoteProcessor;
@@ -172,6 +173,15 @@ use Symfony\Component\Validator\Constraints as Assert;
             normalizationContext: self::NORMALIZATION,
             denormalizationContext: ['groups' => [self::RECEIVE]],
             validationContext: ['groups' => [self::RECEIVE]],
+        ),
+        new Post(
+            uriTemplate: '/companies/{companyId}/delivery-notes/{deliveryNoteId}/duplicate',
+            openapi: new OpenApiOperation(summary: 'Copies a delivery note, whatever its state, into a new draft and answers the copy.', description: 'Asks delivery_note.write. The copy carries what was typed: the customer (the one kept, for a customer merged away), the establishment, the delivery address, the reference, the remarks, the notes and every line as stated, its price and taxes. What validating, delivering or invoicing gave the original is not copied: its number, its days, who received, a line\'s lot, the quote or invoice it came from, so the copy is a note of its own, invoiced as any other. Checked as a save is: a customer, a product, a unit or a tax switched off since is refused (422, the line named). Audited as a creation naming the note copied.'),
+            processor: DuplicateDeliveryNoteProcessor::class,
+            security: 'is_granted("ROLE_USER")',
+            read: false,
+            input: false,
+            normalizationContext: self::NORMALIZATION,
         ),
         new Post(
             uriTemplate: '/companies/{companyId}/delivery-notes/{deliveryNoteId}/cancel',

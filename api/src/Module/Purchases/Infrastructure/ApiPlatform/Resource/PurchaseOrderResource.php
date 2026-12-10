@@ -16,6 +16,7 @@ use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\Put;
 use ApiPlatform\Metadata\QueryParameter;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\Module\Purchases\Application\PurchaseOrderInput;
 use App\Module\Purchases\Application\PurchaseOrderLineInput;
 use App\Module\Purchases\Application\PurchaseOrderTotals;
@@ -27,6 +28,7 @@ use App\Module\Purchases\Domain\ValueObject\PurchaseOrderLineDetails;
 use App\Module\Purchases\Infrastructure\ApiPlatform\State\Processor\CancelPurchaseOrderProcessor;
 use App\Module\Purchases\Infrastructure\ApiPlatform\State\Processor\ClosePurchaseOrderProcessor;
 use App\Module\Purchases\Infrastructure\ApiPlatform\State\Processor\CreatePurchaseOrderProcessor;
+use App\Module\Purchases\Infrastructure\ApiPlatform\State\Processor\DuplicatePurchaseOrderProcessor;
 use App\Module\Purchases\Infrastructure\ApiPlatform\State\Processor\RevisePurchaseOrderProcessor;
 use App\Module\Purchases\Infrastructure\ApiPlatform\State\Processor\SendPurchaseOrderProcessor;
 use App\Module\Purchases\Infrastructure\ApiPlatform\State\Provider\PurchaseOrderCollectionProvider;
@@ -94,6 +96,15 @@ use Symfony\Component\Validator\Constraints as Assert;
             normalizationContext: self::NORMALIZATION,
             denormalizationContext: ['groups' => [self::WRITE, RecordVersion::REVISE]],
             validationContext: ['groups' => [self::WRITE, RecordVersion::REVISE]],
+        ),
+        new Post(
+            uriTemplate: '/companies/{companyId}/purchase-orders/{purchaseOrderId}/duplicate',
+            openapi: new OpenApiOperation(summary: 'Copies an order to a vendor, whatever its state, into a new draft and answers the copy.', description: 'Asks purchase.write. The copy carries what was typed: the vendor (the one kept, for a vendor merged away), the establishment, the remarks, the notes and every line as stated, its product (the one kept, for a product merged away), quantity, description and price, the price kept whoever copies, so it is neither lost nor shown to someone who may not read costs. What sending and receiving gave the original is not copied: its number, its days, what came in, nor the day it was expected. Checked as a save is: a vendor or a product switched off since is refused (422, the field named). Audited as a creation naming the order copied.'),
+            processor: DuplicatePurchaseOrderProcessor::class,
+            security: 'is_granted("ROLE_USER")',
+            read: false,
+            input: false,
+            normalizationContext: self::NORMALIZATION,
         ),
         new Post(
             uriTemplate: '/companies/{companyId}/purchase-orders/{purchaseOrderId}/send',

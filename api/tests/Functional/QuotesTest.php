@@ -929,6 +929,48 @@ final class QuotesTest extends ApiTestCase
         self::assertResponseIsSuccessful();
     }
 
+    /**
+     * « Dupliquer » on a quote, as on an invoice (one canon for the documents' copies): a new draft carrying what was
+     * typed, line by line as stated, and none of what sending and the answer gave the original; checked as a save is.
+     */
+    public function testDuplicatingAQuoteGivesANewDraftCarryingWhatWasTypedAndNothingItEarned(): void
+    {
+        $this->signedIn(self::WRITER);
+        $id = $this->accepted(['customerReference' => 'DA-12', 'notesPrinted' => 'Valable sous réserve de stock.', 'notesInternal' => 'Client pressé', 'discountAmount' => '5']);
+        $this->getJson($this->path($id));
+        $original = $this->json();
+        self::assertSame('accepted', $original['status']);
+
+        $this->postJson($this->path($id).'/duplicate', null);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+        $copy = $this->json();
+        $copyId = $this->stringAt($copy, 'id');
+        self::assertNotSame($id, $copyId);
+        self::assertSame(
+            ['draft', null, null, null, null, null, $original['customerId'], $original['establishmentId'], 'DA-12', 'Valable sous réserve de stock.', 'Client pressé', '5.000'],
+            [$copy['status'], $copy['number'], $copy['issueDate'], $copy['validUntil'], $copy['answeredOn'], $copy['receivedBy'], $copy['customerId'], $copy['establishmentId'], $copy['customerReference'], $copy['notesPrinted'], $copy['notesInternal'], $copy['discountAmount']],
+            'a copy carries what was typed, and none of what sending and the answer gave the original',
+        );
+        $lineOf = static fn (mixed $line): array => \is_array($line) ? [$line['productId'] ?? null, $line['description'] ?? null, $line['quantity'] ?? null, $line['unitId'] ?? null, $line['unitPriceNet'] ?? null, $line['discountRate'] ?? null, $line['taxComponentIds'] ?? null] : [];
+        self::assertSame(array_map($lineOf, $this->arrayAt($original, 'lines')), array_map($lineOf, $this->arrayAt($copy, 'lines')), 'every line as it was stated');
+        self::assertSame($original['total'], $copy['total'], 'the same lines come to the same total');
+        self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM audit_log WHERE action = 'quote.created' AND entity_id = ? AND changes->>'duplicateOfQuoteId' = ?", [$copyId, $id]), 'audited as made from the quote copied');
+
+        $this->getJson($this->path($id));
+        self::assertSame(['accepted', $original['number']], [$this->json()['status'], $this->json()['number']], 'the original is untouched by having been copied');
+
+        $this->postJson($this->path($copyId).'/duplicate', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, 'a draft copies as readily: the point is the typing, not the state');
+
+        $this->customerSwitchedOff($this->customer->getId()->toRfc4122());
+        $this->postJson($this->path($id).'/duplicate', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a customer switched off since is refused, as a save refuses it');
+        self::assertSame(['customer_deactivated', ['number' => 'CLI-0001']], $this->refusalOf('customerId'));
+        $this->postJson($this->path(self::ABSENT).'/duplicate', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
     /** @param array<string, mixed> $changes */
     private function draft(array $changes = []): string
     {

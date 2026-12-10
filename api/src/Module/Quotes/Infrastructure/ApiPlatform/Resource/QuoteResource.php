@@ -37,6 +37,7 @@ use App\Module\Quotes\Infrastructure\ApiPlatform\State\Processor\AnswerQuoteProc
 use App\Module\Quotes\Infrastructure\ApiPlatform\State\Processor\CancelQuoteProcessor;
 use App\Module\Quotes\Infrastructure\ApiPlatform\State\Processor\CreateQuoteProcessor;
 use App\Module\Quotes\Infrastructure\ApiPlatform\State\Processor\DepositQuoteProcessor;
+use App\Module\Quotes\Infrastructure\ApiPlatform\State\Processor\DuplicateQuoteProcessor;
 use App\Module\Quotes\Infrastructure\ApiPlatform\State\Processor\InvoiceQuoteProcessor;
 use App\Module\Quotes\Infrastructure\ApiPlatform\State\Processor\PreviewQuoteProcessor;
 use App\Module\Quotes\Infrastructure\ApiPlatform\State\Processor\ReceiveQuoteProcessor;
@@ -177,6 +178,15 @@ use Symfony\Component\Validator\Constraints as Assert;
             status: 200,
             openapi: new OpenApiOperation(summary: 'Classes a draft, or a sent quote the customer has not answered, without follow-up.', description: 'Asks quote.write. A sent quote keeps its number, which is never given again; it no longer changes or takes an answer, and prints across « ANNULÉ ». 409 on an accepted or refused quote, or on one classed already.'),
             processor: CancelQuoteProcessor::class,
+            security: 'is_granted("ROLE_USER")',
+            read: false,
+            input: false,
+            normalizationContext: self::NORMALIZATION,
+        ),
+        new Post(
+            uriTemplate: '/companies/{companyId}/quotes/{quoteId}/duplicate',
+            openapi: new OpenApiOperation(summary: 'Copies a quote, whatever its state, into a new draft and answers the copy.', description: 'Asks quote.write. The copy carries what was typed: the customer (the one kept, for a customer merged away), the establishment, the header and every line as stated, its price, discount and taxes. What sending or an answer gave the original is not copied: its number, its days, its answer, who answered. Checked as a save is: a customer, a product, a unit or a tax switched off since is refused (422, the line named). Audited as a creation naming the quote copied.'),
+            processor: DuplicateQuoteProcessor::class,
             security: 'is_granted("ROLE_USER")',
             read: false,
             input: false,

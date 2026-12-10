@@ -43,8 +43,9 @@ final readonly class ExpenseInput
     /**
      * A model expense written again for another day: what was bought, from whom, under which category, its lines with
      * their rates, its fixed charges, the tax amounts its bill printed and its notes. The vendor's own reference, the
-     * files and the payment belong to the bill that came, so the copy has none. Each id is looked up again when the
-     * copy is made, so a rate, a category or a vendor that may no longer be named refuses it.
+     * files and the payment belong to the bill that came, so the copy has none. A vendor merged away is named by the
+     * one kept, as the books would ask before recording it. Each id is looked up again when the copy is made, so a rate,
+     * a category or a vendor that may no longer be named refuses it.
      *
      * @param int $currencyScale the company currency's decimals, which the amounts are written in
      *
@@ -67,7 +68,7 @@ final readonly class ExpenseInput
                 'amountNet' => $amount($line->getAmountNet()),
                 'taxComponentIds' => array_map(static fn (ExpenseLineTax $tax): Uuid => $tax->getTaxComponent()->getId(), $line->getTaxes()),
             ], $model->getLines()),
-            $model->getVendor()?->getId(),
+            $model->getVendor()?->standingFor()->getId(),
             $model->getCategory()?->getId(),
             array_values(array_map(static fn (ExpenseTax $tax): Uuid => $tax->getTaxComponent()->getId(), array_filter($taxes, static fn (ExpenseTax $tax): bool => TaxKind::FixedDocument === $tax->getKind()))),
             $printed,

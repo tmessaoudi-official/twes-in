@@ -1067,6 +1067,49 @@ final class ExpensesTest extends ApiTestCase
     }
 
     /**
+     * « Dupliquer » gives a new draft dated today carrying what was typed and none of what the bill that came gave: its
+     * reference, its payment, its entry in the books. A vendor merged away since is named by the one kept, which the
+     * books would otherwise refuse when the copy is recorded.
+     */
+    public function testDuplicatingAnExpenseGivesANewDraftDatedTodayCarryingWhatWasTyped(): void
+    {
+        // Made before the first request, which reboots the kernel and leaves the company detached.
+        $kept = Vendor::create($this->company, 'FRN-0002', new VendorProfile('Sotumag SA'), self::heldNow());
+        $this->em()->persist($kept);
+        $this->em()->flush();
+        $this->signedIn(['expense.read', 'expense.write']);
+        $category = $this->category('Carburant');
+        $this->postJson($this->path(), $this->expense(['categoryId' => $category, 'notes' => 'Plein du camion', 'lines' => [...$this->line('100.005'), ...$this->line('20.000', false)]]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $original = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path($original).'/record', null);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->path($original).'/pay', ['paymentMethod' => 'cash', 'paidOn' => self::dayOf($this->company)]);
+        self::assertResponseIsSuccessful();
+        $paid = $this->json();
+        $this->em()->getConnection()->executeStatement('UPDATE vendor SET is_active = false, merged_into_id = ? WHERE id = ?', [$kept->getId()->toRfc4122(), $this->vendor->getId()->toRfc4122()]);
+
+        $this->postJson($this->path($original).'/duplicate', null);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $copy = $this->json();
+        $copyId = $this->stringAt($copy, 'id');
+        self::assertSame(['draft', self::dayOf($this->company), null, null, null], [$copy['status'], $copy['date'], $copy['reference'], $copy['paymentMethod'], $copy['paidOn']]);
+        self::assertSame([$kept->getId()->toRfc4122(), $category, 'Gasoil septembre', 'Plein du camion'], [$copy['vendorId'], $copy['categoryId'], $copy['description'], $copy['notes'] ?? null], 'the vendor merged away is named by the one kept');
+        foreach (['lines', 'amountNet', 'taxAmount', 'amountGross'] as $field) {
+            self::assertSame($paid[$field], $copy[$field], $field.' is copied');
+        }
+        self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM audit_log WHERE action = 'expense.created' AND entity_id = ? AND changes->>'duplicateOfExpenseId' = ?", [$copyId, $original]), 'audited as made from the expense copied');
+        $this->postJson($this->path($copyId).'/record', null);
+        self::assertResponseIsSuccessful('the copy can be recorded: it names no vendor merged away');
+        $this->getJson($this->path($original));
+        self::assertSame(['paid', $this->vendor->getId()->toRfc4122()], [$this->json()['status'], $this->json()['vendorId']], 'the original is untouched');
+
+        $this->postJson($this->path('0192c3a4-0000-7000-8000-000000000000').'/duplicate', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
+    /**
      * An expense drafted, recorded and paid, which is what sets its way of paying and what was withheld.
      *
      * @param array<string, mixed> $expense
