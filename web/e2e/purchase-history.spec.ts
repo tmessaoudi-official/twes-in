@@ -71,26 +71,43 @@ test('a file of past purchases fills a product cost history and its vendor « Ac
   await expect(page).toHaveURL(new RegExp(`/products/${productId}$`));
 });
 
-/** Brings records in by file through the API, as the import screen sends one, and asserts nothing was refused. */
+/**
+ * Brings records in by file through the API, as the import screen sends one: queued for the import worker and read
+ * until it ends. Asserts it ended done with nothing refused.
+ */
 async function imported(page: Page, subject: string, csv: string): Promise<void> {
   const answer = await page.evaluate(
     async ([csrf, what, contents]) => {
       const me = (await (await fetch('/api/auth/me')).json()) as { company: { id: string } };
+      const jobs = `/api/companies/${me.company.id}/import-jobs`;
       const form = new FormData();
       form.append('file', new Blob([contents], { type: 'text/csv' }), `${what}.csv`);
       form.append('mode', 'create');
       form.append('dryRun', '0');
-      const response = await fetch(`/api/companies/${me.company.id}/imports/${what}`, {
+      const queued = await fetch(`${jobs}/${what}`, {
         method: 'POST',
         headers: { 'csrf-token': csrf, 'idempotency-key': crypto.randomUUID() },
         body: form,
       });
-      return { status: response.status, body: (await response.json()) as { rejected?: unknown[] } };
+      if (queued.status !== 202)
+        return { status: `queued ${queued.status}`, body: await queued.text() };
+      const { id } = (await queued.json()) as { id: string };
+      for (let read = 0; read < 120; read++) {
+        const job = (await (await fetch(`${jobs}/${id}`)).json()) as {
+          status: string;
+          report: { rejected?: unknown[] } | null;
+        };
+        if (job.status !== 'queued' && job.status !== 'running')
+          return { status: job.status, body: job };
+        await new Promise((wait) => setTimeout(wait, 500));
+      }
+      return { status: 'still running after a minute', body: null };
     },
     [CSRF, subject, csv] as const,
   );
-  expect(answer.status, `importing ${subject}: ${JSON.stringify(answer.body)}`).toBe(200);
-  expect(answer.body.rejected ?? []).toEqual([]);
+  expect(answer.status, `importing ${subject}: ${JSON.stringify(answer.body)}`).toBe('done');
+  const job = answer.body as { report: { rejected?: unknown[] } | null };
+  expect(job.report?.rejected ?? []).toEqual([]);
 }
 
 /** The id of the record the list finds under that key, read from inside the page. */

@@ -217,12 +217,36 @@ import_file() { # subject file switch...
     '[$header | split(";")[] | select(. as $h | $known | index($h) | not)] | map({(.): ""}) | add // {}')
   for switch in "$@"; do args+=(-F "switches[]=$switch"); done
   [[ "$pairing" == '{}' ]] || args+=(-F "pairing=$pairing")
+  # The file is queued for the import worker and followed to its end. A release from before the import jobs answers
+  # their address 404 and imports inside the request instead: the release installed first may be such a one.
   # Sent again once proved under a key of its own: the first key already has its answer.
+  local job='' status
   for _ in 1 2; do
-    code=$(api --max-time 900 -o "$WORK/import-$subject.json" -w '%{http_code}' -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
-      -F "file=@$FILES/$file;type=text/csv" -F mode=upsert -F dryRun=0 "${args[@]}" "$base/imports/$subject")
-    held_back "$code" "$WORK/import-$subject.json" || break
-    prove
+    code=$(api -o "$WORK/queued-$subject.json" -w '%{http_code}' -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
+      -F "file=@$FILES/$file;type=text/csv" -F mode=upsert -F dryRun=0 "${args[@]}" "$base/import-jobs/$subject")
+    if [[ "$code" == 404 ]]; then
+      code=$(api --max-time 900 -o "$WORK/import-$subject.json" -w '%{http_code}' -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
+        -F "file=@$FILES/$file;type=text/csv" -F mode=upsert -F dryRun=0 "${args[@]}" "$base/imports/$subject")
+      held_back "$code" "$WORK/import-$subject.json" || break
+      prove
+      continue
+    fi
+    held_back "$code" "$WORK/queued-$subject.json" && { prove; continue; }
+    [[ "$code" == 202 ]] || fail "queuing $file answered $code: $(head -c 600 "$WORK/queued-$subject.json")"
+    job=$(jq -r '.id // empty' "$WORK/queued-$subject.json")
+    [[ -n "$job" ]] || fail "queuing $file named no job: $(head -c 600 "$WORK/queued-$subject.json")"
+    status=queued
+    for _ in $(seq 1 450); do
+      api -o "$WORK/job-$subject.json" "$base/import-jobs/$job" || fail "reading the job of $file failed"
+      status=$(jq -r '.status // empty' "$WORK/job-$subject.json")
+      [[ "$status" == queued || "$status" == running ]] || break
+      sleep 2
+    done
+    [[ "$status" == step_up_required ]] && { prove; continue; }
+    [[ "$status" == done ]] || fail "the job importing $file ended $status: $(head -c 600 "$WORK/job-$subject.json")"
+    jq '.report' "$WORK/job-$subject.json" > "$WORK/import-$subject.json"
+    code=200
+    break
   done
   [[ "$code" == 200 ]] || fail "importing $file answered $code: $(head -c 600 "$WORK/import-$subject.json")"
   jq -e '.committed == true' "$WORK/import-$subject.json" >/dev/null || fail "$file was not kept: $(head -c 600 "$WORK/import-$subject.json")"
