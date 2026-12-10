@@ -124,7 +124,16 @@ export interface ListDescriptor<Row> {
   id: string;
   columns: ListColumn<Row>[];
   rowId: (row: Row) => string;
-  pageSizes: number[];
+  /**
+   * The size it opens at while the person keeps « Automatique », 25 when absent: every list offers the same sizes,
+   * `LIST_PAGE_SIZES`, and opens at the one the person chose for every list.
+   */
+  opensAt?: number;
+  /**
+   * The most rows its API answers a page, where that is not API Platform's `API_PAGE_MAX`; a list the browser pages has
+   * no cap. Sizes past it are not offered, and a person who chose more is told under the pages.
+   */
+  pageMax?: number;
   defaultSort?: ListSort;
   /** Choices shown beside the text filter, each narrowing the rows to one value. */
   filters?: ListFilter<Row>[];

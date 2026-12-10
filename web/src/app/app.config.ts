@@ -54,6 +54,7 @@ import { Feedback } from './shared/feedback/feedback';
 import { MaterialFeedback } from './shared/feedback/material-feedback';
 import { trackNavigation } from './shared/feedback/navigation-activity';
 import { ReportingErrorHandler } from './shared/errors/reporting-error-handler';
+import { LastPress } from './shared/a11y/last-press';
 import { DocumentDirection } from './shared/i18n/document-direction';
 import { AppInstall } from './shared/install/app-install';
 import { LanguageFacade } from './shared/i18n/language-facade';
@@ -148,6 +149,8 @@ export const appConfig: ApplicationConfig = {
       inject(LanguageFacade);
       // The texts the installation and the company word otherwise, laid again as a company is entered or a text changes.
       inject(TextsOverlay);
+      // Heard from the first press, so an editor a press opens takes the cursor to its first field.
+      inject(LastPress);
       // The browser says once, early, that the application may be installed: heard before any page.
       inject(AppInstall);
       // Where the installation's passkeys work, read once before the sign-in page: a page at another address (a shop's

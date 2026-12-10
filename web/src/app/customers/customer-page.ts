@@ -282,6 +282,7 @@ export class CustomerPage {
   });
 
   /** The saved version the open contact stands on, and what another person's save changed in it. */
+  // editor-address: a tab of the customer page, and the address names no tab: a copied address would open its contact out of sight (plan row: the tab on the address first)
   protected readonly contactSync = listRecord({
     kind: 'contact',
     editing: this.contactEditing,

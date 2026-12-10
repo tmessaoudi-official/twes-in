@@ -39,6 +39,7 @@ import {
 import { CustomFieldsFacade } from './custom-fields-facade';
 import { Feedback } from '../shared/feedback/feedback';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { editorOnAddress } from '../shared/list/editor-address';
 
 /** The fields the company adds to its customers: declared here, retired here, never deleted. */
 @Component({
@@ -67,6 +68,8 @@ export class CustomFieldsPage implements OnInit {
 
   /** Editing is the one thing a field offers, and a field is never deleted — it is retired through the form. */
   protected readonly list = computed<ListDescriptor<CustomFieldDefinition>>(() => ({
+    // Only where « Modifier » is offered: a reader opens no editor.
+    ...(this.mayManage() ? this.address : {}),
     ...DEFINITIONS_LIST,
     actions: [
       {
@@ -132,6 +135,13 @@ export class CustomFieldsPage implements OnInit {
       if (companyId) await this.facade.load(companyId, this.entity());
     },
     values: definitionFormValues,
+  });
+
+  /** The row's name opens its editor, as « Modifier » does, and the address names what is open. */
+  private readonly address = editorOnAddress({
+    rows: this.facade.fields,
+    editing: this.editing,
+    open: (row) => this.edit(row),
   });
   private readonly editor = viewChild(DescriptorForm);
   /** The open editor's bar: what is unsaved, its close and its save, which goes through the form's own submit. */

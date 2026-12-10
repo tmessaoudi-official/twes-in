@@ -44,7 +44,6 @@ export const MEMBERS_LIST: ListDescriptor<MemberRow> = {
   id: 'members',
   // An open invitation names nobody yet, so its address identifies the row.
   rowId: (row) => (row.status !== 'joined' ? `invited:${row.email}` : row.userId),
-  pageSizes: [25, 50, 100],
   columns: [
     {
       id: 'name',

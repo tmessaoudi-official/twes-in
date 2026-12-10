@@ -710,11 +710,16 @@
       [length]="page().total"
       [pageIndex]="page().pageIndex"
       [pageSize]="pageSize()"
-      [pageSizeOptions]="descriptor().pageSizes"
+      [pageSizeOptions]="pageSizes()"
       (page)="onPage($event)"
       data-testid="list-paginator"
       data-tour="list-paginator"
     />
+    @if (cappedAt(); as max) {
+      <p class="px-2 text-sm text-on-surface-variant" data-testid="list-page-capped">
+        {{ 'list.page_size_capped' | translate: { max } }}
+      </p>
+    }
   }
 </div>
 

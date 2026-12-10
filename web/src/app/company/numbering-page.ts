@@ -31,6 +31,7 @@ import { EstablishmentsFacade } from './establishments-facade';
 import { renderNumber } from './number-format';
 import { Feedback } from '../shared/feedback/feedback';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { editorOnAddress } from '../shared/list/editor-address';
 
 /** How each establishment numbers each kind of document, with the next number shown while a format is typed. */
 @Component({
@@ -58,6 +59,8 @@ export class NumberingPage implements OnInit {
 
   /** A series is never removed — it is the history of what was numbered — so editing is its one action. */
   protected readonly list = computed<ListDescriptor<NumberingSeriesRow>>(() => ({
+    // Only where « Modifier » is offered: a reader opens no editor.
+    ...(this.mayManage() ? this.address : {}),
     ...seriesList(this.series()),
     actions: [
       {
@@ -110,6 +113,13 @@ export class NumberingPage implements OnInit {
       if (companyId) await this.facade.loadSeries(companyId);
     },
     values: seriesFormValues,
+  });
+
+  /** The row's name opens its editor, as « Modifier » does, and the address names what is open. */
+  private readonly address = editorOnAddress({
+    rows: this.series,
+    editing: this.editing,
+    open: (row) => this.edit(row),
   });
   private readonly editor = viewChild(DescriptorForm);
   /** The open editor's bar: what is unsaved, its close and its save, which goes through the form's own submit. */

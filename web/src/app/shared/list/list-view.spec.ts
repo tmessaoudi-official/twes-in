@@ -29,7 +29,7 @@ interface Customer {
 const customers: ListDescriptor<Customer> = {
   id: 'customers',
   rowId: (row) => row.id,
-  pageSizes: [10, 25],
+  opensAt: 10,
   columns: [
     {
       id: 'name',

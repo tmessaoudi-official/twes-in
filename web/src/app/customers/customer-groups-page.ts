@@ -33,6 +33,7 @@ import { Feedback } from '../shared/feedback/feedback';
 import { listRecord } from '../shared/form/list-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import { RecordDeletes } from '../shared/records/record-deletes';
+import { editorOnAddress } from '../shared/list/editor-address';
 
 /** The groups customers are sorted into; a group's settings apply to every customer in it. */
 @Component({
@@ -63,6 +64,8 @@ export class CustomerGroupsPage implements OnInit {
 
   /** Editing is what a person came for; deleting a group is destructive and sits behind "⋮". */
   protected readonly list = computed<ListDescriptor<CustomerGroupRow>>(() => ({
+    // Only where « Modifier » is offered: a reader opens no editor.
+    ...(this.mayWrite() ? this.address : {}),
     ...GROUPS_LIST,
     actions: [
       {
@@ -139,6 +142,13 @@ export class CustomerGroupsPage implements OnInit {
       if (companyId) await this.facade.loadGroups(companyId);
     },
     values: groupValues,
+  });
+
+  /** The row's name opens its editor, as « Modifier » does, and the address names what is open. */
+  private readonly address = editorOnAddress({
+    rows: this.facade.groups,
+    editing: this.editing,
+    open: (row) => this.open(row),
   });
   private readonly editor = viewChild(DescriptorForm);
   /** The open editor's bar: what is unsaved, its close and its save, which goes through the form's own submit. */

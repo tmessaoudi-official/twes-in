@@ -108,8 +108,6 @@ function daysColumn(
   };
 }
 
-const PAGE_SIZES = [25, 50, 100];
-
 /** The overdue invoices of one customer: the invoices list reads `status` and `q` from its address. */
 const INVOICES_OF_CUSTOMER: RowAction<WatchRowView> = {
   id: 'see-invoices',
@@ -254,7 +252,6 @@ function productList(
   return {
     id: `watch-${id}`,
     rowId: (view) => view.id,
-    pageSizes: PAGE_SIZES,
     link: (view) => ['/products', view.row.subjectId],
     linkColumn: 'product',
     columns: [cell('product', { hideable: false }), cell('reference', { width: 140 }), ...columns],
@@ -295,7 +292,6 @@ function checkList(
   return {
     id: `watch-${id}`,
     rowId: (view) => view.id,
-    pageSizes: PAGE_SIZES,
     link: (view) => [link, view.row.subjectId],
     linkColumn: subject,
     columns: [
@@ -315,7 +311,6 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
     list: {
       id: 'watch-instruments-due',
       rowId: (view) => view.id,
-      pageSizes: PAGE_SIZES,
       link: (view) => ['/invoices', view.row.subjectId],
       linkColumn: 'invoice',
       // A phone's card leads with the name, the code under it (design proposal § 4, « Phone card »).
@@ -340,7 +335,6 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
     list: {
       id: 'watch-late-customer',
       rowId: (view) => view.id,
-      pageSizes: PAGE_SIZES,
       link: () => ['/invoices'],
       linkQuery: (view) => ({ status: 'overdue', q: String(view.cells['customer'] ?? '') }),
       linkColumn: 'customer',
@@ -412,7 +406,6 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
     list: {
       id: 'watch-invitation-unsent',
       rowId: (view) => view.id,
-      pageSizes: PAGE_SIZES,
       link: () => ['/members'],
       linkColumn: 'email',
       columns: [
@@ -430,7 +423,6 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
     list: {
       id: 'watch-contacts-to-check',
       rowId: (view) => view.id,
-      pageSizes: PAGE_SIZES,
       link: (view) => [
         view.row.params['record'] === 'profile' ? '/company/profile' : '/company/establishments',
       ],
@@ -444,7 +436,6 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
     list: {
       id: 'watch-move-failed',
       rowId: (view) => view.id,
-      pageSizes: PAGE_SIZES,
       link: failedMoveDocument,
       linkColumn: 'number',
       columns: [
@@ -460,7 +451,6 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
     list: {
       id: 'watch-receipt-cost',
       rowId: (view) => view.id,
-      pageSizes: PAGE_SIZES,
       link: () => ['/stock/movements'],
       linkQuery: (view) => receiptCostQuery(view),
       linkColumn: 'product',
@@ -521,7 +511,6 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
     list: {
       id: 'watch-to-validate',
       rowId: (view) => view.id,
-      pageSizes: PAGE_SIZES,
       link: (view) => ['/delivery-notes', view.row.subjectId],
       linkColumn: 'customer',
       columns: [
@@ -542,7 +531,6 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
     list: {
       id: 'watch-quotes-to-follow-up',
       rowId: (view) => view.id,
-      pageSizes: PAGE_SIZES,
       link: (view) => ['/quotes', view.row.subjectId],
       linkColumn: 'number',
       // A phone's card leads with the name, the code under it (design proposal § 4, « Phone card »).
@@ -566,7 +554,6 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
     list: {
       id: 'watch-to-receive',
       rowId: (view) => view.id,
-      pageSizes: PAGE_SIZES,
       link: (view) => ['/purchases', view.row.subjectId],
       linkColumn: 'number',
       // A phone's card leads with the name, the code under it (design proposal § 4, « Phone card »).
@@ -594,7 +581,6 @@ export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
     list: {
       id: 'watch-amount-to-check',
       rowId: (view) => view.id,
-      pageSizes: PAGE_SIZES,
       link: (view) => ['/expenses', view.row.subjectId],
       linkColumn: 'description',
       columns: [

@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   ElementRef,
   inject,
+  Injector,
   type OnInit,
   signal,
 } from '@angular/core';
@@ -54,6 +56,8 @@ import { RecordDeletes } from '../shared/records/record-deletes';
 import { Feedback } from '../shared/feedback/feedback';
 import { DataList, DataListCell } from '../shared/list/data-list';
 import type { EmptyState, ListDescriptor } from '../shared/list/list-types';
+import { editorOnAddress } from '../shared/list/editor-address';
+import { LastPress } from '../shared/a11y/last-press';
 import { StatusBadge } from '../shared/ui/status-badge';
 import { PRICE_LISTS_LIST } from './price-lists-forms';
 import { rowFigures, type RowFigures } from './price-lists-figures';
@@ -168,6 +172,8 @@ export class PriceListsPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly translate = inject(TranslateService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  private readonly lastPress = inject(LastPress);
 
   protected readonly scopes = SCOPES;
   protected readonly scopeOptions: SelectOption[] = SCOPES.map((known) => ({
@@ -215,6 +221,12 @@ export class PriceListsPage implements OnInit {
 
   /** The list being edited; `'new'` for one not saved yet. */
   protected readonly editing = signal<PriceListRow | 'new' | null>(null);
+  /** A list's name opens its editor, as « Modifier » does, and the address names what is open. */
+  private readonly address = editorOnAddress({
+    rows: this.lists,
+    editing: this.editing,
+    open: (row) => void this.open(row),
+  });
   protected readonly scope = signal<PriceListScope>('everyone');
   protected readonly customer = signal<PickOption | null>(null);
   /** What the API last refused about the customer, said under its picker, which holds no control. */
@@ -324,6 +336,8 @@ export class PriceListsPage implements OnInit {
 
   protected readonly list = computed<ListDescriptor<PriceListRow>>(() => ({
     ...PRICE_LISTS_LIST,
+    // Only where « Modifier » is offered: a reader opens no editor.
+    ...(this.mayWrite() ? this.address : {}),
     actions: [
       {
         id: 'edit',
@@ -415,6 +429,14 @@ export class PriceListsPage implements OnInit {
     this.saved.set(row);
     this.opened.set(this.shownState());
     this.editing.set(target === 'new' ? 'new' : row);
+    // Its fields are written here rather than drawn by a descriptor form, so it asks for the cursor as that form does.
+    afterNextRender(
+      () => {
+        const form = this.host.querySelector<HTMLElement>('[data-testid="price-list-form"]');
+        if (form !== null) this.lastPress.focusFirstField(form);
+      },
+      { injector: this.injector },
+    );
   }
 
   /** The id of the saved list open in the editor; null while none is, or a new one is written. */

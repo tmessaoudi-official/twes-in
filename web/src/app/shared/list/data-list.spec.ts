@@ -54,7 +54,7 @@ const all: Customer[] = Array.from({ length: 30 }, (_, index) => ({
 const descriptor: ListDescriptor<Customer> = {
   id: 'customers',
   rowId: (row) => row.id,
-  pageSizes: [10, 25],
+  opensAt: 10,
   columns: [
     {
       id: 'name',
@@ -335,6 +335,7 @@ class StaticLoader implements TranslateLoader {
         filter_refused_clear: 'Clear this filter',
         filters_clear_all: 'Clear all',
         nothing_yet: 'Nothing here yet.',
+        page_size_capped: 'This list shows at most {{max}} rows a page.',
         paginator: {
           items_per_page: 'Rows a page',
           next: 'Next page',
@@ -1056,12 +1057,16 @@ describe('DataList', () => {
       expect(rowIds()).toEqual(['1', '2', '3', '4', '5']);
     });
 
-    it('opens at the size the person chose, or at its own first size when it offers no such one', async () => {
-      await mount(undefined, undefined, all, {}, '25');
-      expect(rowIds()).toHaveLength(25);
+    // One page per case: the browser pages these rows, so every size is offered and none is capped.
+    it.each<{ chosen: string; shown: number; named: string }>([
+      { chosen: '25', shown: 25, named: 'the size the person chose for every list' },
+      { chosen: '200', shown: 30, named: 'the largest size, which no API caps here' },
+      { chosen: 'auto', shown: 10, named: 'its own size on « Automatique »' },
+    ])('opens at $named', async ({ chosen, shown }) => {
+      await mount(undefined, undefined, all, {}, chosen);
 
-      await mount(undefined, undefined, all, {}, '50');
-      expect(rowIds()).toHaveLength(10);
+      expect(rowIds()).toHaveLength(shown);
+      expect(q('list-page-capped')).toBeNull();
     });
 
     it('remembers the size a person picks, for every list', async () => {
@@ -1305,20 +1310,49 @@ describe('DataList', () => {
     });
 
     // One page per case: two in one outran the five seconds under a loaded machine.
-    it.each<{ address: Record<string, string>; asked: number[]; named: string }>([
-      { address: {}, asked: [25], named: 'the size the person chose for every list' },
+    it.each<{
+      address: Record<string, string>;
+      chosen: string;
+      asked: number[];
+      capped: string | null;
+      named: string;
+    }>([
+      {
+        address: {},
+        chosen: '25',
+        asked: [25],
+        capped: null,
+        named: 'the size the person chose for every list',
+      },
       {
         address: { size: '10' },
+        chosen: '25',
         asked: [10],
+        capped: null,
         named: 'the size a shared address names, over the person’s',
       },
-    ])('asks for $named', async ({ address, asked }) => {
+      {
+        address: {},
+        chosen: '200',
+        asked: [100],
+        capped: 'This list shows at most 100 rows a page.',
+        named: 'the largest page the API answers, saying so, when the person chose more',
+      },
+      {
+        address: { size: '200' },
+        chosen: '25',
+        asked: [25],
+        capped: null,
+        named: 'the person’s size when an address names one the API cuts',
+      },
+    ])('asks for $named', async ({ address, chosen, asked, capped }) => {
       server.destroy();
-      await mount(undefined, undefined, all, address, '25');
+      await mount(undefined, undefined, all, address, chosen);
       fixture.destroy();
       server = TestBed.createComponent(ServerHost);
       await settleServer();
       expect(queries().map((query) => query.pageSize)).toEqual(asked);
+      expect(q('list-page-capped')?.textContent?.trim() ?? null).toBe(capped);
     });
 
     it('opens on the page, words, filter options, sort and size the address names', async () => {

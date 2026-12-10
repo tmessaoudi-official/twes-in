@@ -68,7 +68,6 @@ export const CUSTOMERS_LIST: ListDescriptor<CustomerListRow> = {
   cardTitle: 'name',
   cardSubtitle: ['number', 'city'],
   cardStatus: 'status',
-  pageSizes: [25, 50, 100],
   defaultSort: { column: 'number', direction: 'asc' },
   columns: [
     {
@@ -598,7 +597,6 @@ const GROUP_FIELDS = 'customers.groups.fields';
 export const GROUPS_LIST: ListDescriptor<CustomerGroupRow> = {
   id: 'customer-groups',
   rowId: (row) => row.id,
-  pageSizes: [25, 50, 100],
   defaultSort: { column: 'name', direction: 'asc' },
   columns: [
     {
@@ -663,7 +661,7 @@ const CONTACT_FIELDS = 'customers.contacts.fields';
 export const CONTACTS_LIST: ListDescriptor<ContactRow> = {
   id: 'customer-contacts',
   rowId: (row) => row.id,
-  pageSizes: [10, 25],
+  opensAt: 10,
   columns: [
     {
       id: 'name',

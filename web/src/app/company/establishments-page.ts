@@ -43,6 +43,7 @@ import { Feedback } from '../shared/feedback/feedback';
 import { ArticleDefaults } from '../products/article-defaults';
 import type { ArticleSubject } from '../shared/settings/settings-types';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { editorOnAddress } from '../shared/list/editor-address';
 
 /** The places the company issues documents from, one of them its default. */
 @Component({
@@ -84,6 +85,8 @@ export class EstablishmentsPage implements OnInit {
 
   /** An establishment is closed through its form rather than deleted, so editing is its one action. */
   protected readonly list = computed<ListDescriptor<EstablishmentRow>>(() => ({
+    // Only where « Modifier » is offered: a reader opens no editor.
+    ...(this.mayManage() ? this.address : {}),
     ...ESTABLISHMENT_LIST,
     actions: [
       {
@@ -182,6 +185,13 @@ export class EstablishmentsPage implements OnInit {
       if (companyId) await this.facade.loadEstablishments(companyId);
     },
     values: establishmentFormValues,
+  });
+
+  /** The row's name opens its editor, as « Modifier » does, and the address names what is open. */
+  private readonly address = editorOnAddress({
+    rows: this.establishments,
+    editing: this.editing,
+    open: (row) => this.edit(row),
   });
   private readonly editor = viewChild(DescriptorForm);
   /** The open editor's bar: what is unsaved, its close and its save, which goes through the form's own submit. */

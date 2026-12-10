@@ -52,7 +52,6 @@ const rows: Doc[] = [
 const slotted: ListDescriptor<Doc> = {
   id: 'docs',
   rowId: (row) => row.id,
-  pageSizes: [25],
   link: (row) => ['/docs', row.id],
   cardTitle: 'customer',
   cardSubtitle: ['number', 'day'],

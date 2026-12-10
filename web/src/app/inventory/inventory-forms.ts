@@ -203,7 +203,6 @@ export function stockSearch(query: ListQuery): StockSearch {
 export const STOCK_LIST: ListDescriptor<StockListRow> = {
   id: 'stock-levels',
   rowId: (row) => row.id,
-  pageSizes: [25, 50, 100],
   defaultSort: { column: 'reference', direction: 'asc' },
   columns: [
     {
@@ -326,7 +325,6 @@ export const stockList = (
 export const MOVEMENTS_LIST: ListDescriptor<StockMovementListRow> = {
   id: 'stock-movements',
   rowId: (row) => row.id,
-  pageSizes: [25, 50, 100],
   defaultSort: { column: 'at', direction: 'desc' },
   columns: [
     {
@@ -477,7 +475,6 @@ export const MOVEMENTS_LIST: ListDescriptor<StockMovementListRow> = {
 export const LOCATIONS_LIST: ListDescriptor<StockLocationListRow> = {
   id: 'stock-locations',
   rowId: (row) => row.id,
-  pageSizes: [25, 50, 100],
   defaultSort: { column: 'path', direction: 'asc' },
   columns: [
     {

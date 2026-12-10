@@ -82,7 +82,6 @@ export const PURCHASES_LIST: ListDescriptor<PurchaseOrderRow> = {
   cardSubtitle: ['number', 'issueDate'],
   cardAmount: ['totalNet'],
   cardStatus: 'status',
-  pageSizes: [25, 50, 100],
   defaultSort: { column: 'number', direction: 'desc' },
   columns: [
     {

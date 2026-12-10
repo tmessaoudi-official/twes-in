@@ -107,7 +107,6 @@ export const DELIVERY_NOTES_LIST: ListDescriptor<DeliveryNoteListRow> = {
   cardSubtitle: ['number', 'issueDate'],
   cardAmount: ['total'],
   cardStatus: 'status',
-  pageSizes: [25, 50, 100],
   defaultSort: { column: 'number', direction: 'desc' },
   columns: [
     {

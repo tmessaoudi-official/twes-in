@@ -46,6 +46,7 @@ import { RecordChanged } from '../shared/form/record-changed';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { RefusalLine } from '../shared/documents/refusal-line';
 import { RefusalFigures } from '../shared/form/refusal-figures';
+import { editorOnAddress } from '../shared/list/editor-address';
 
 /**
  * The tree expenses are filed in: a category sits under another or at the top. One still in use is deactivated; one
@@ -86,6 +87,8 @@ export class ExpenseCategoriesPage implements OnInit {
    * is refused, the toast saying what names it.
    */
   protected readonly list = computed<ListDescriptor<ExpenseCategoryListRow>>(() => ({
+    // Only where « Modifier » is offered: a reader opens no editor.
+    ...(this.mayWrite() ? this.address : {}),
     ...EXPENSE_CATEGORIES_LIST,
     actions: [
       {
@@ -182,6 +185,13 @@ export class ExpenseCategoriesPage implements OnInit {
       if (companyId) await this.facade.loadCategories(companyId);
     },
     values: categoryValues,
+  });
+
+  /** The row's name opens its editor, as « Modifier » does, and the address names what is open. */
+  private readonly address = editorOnAddress({
+    rows: this.facade.categories,
+    editing: this.editing,
+    open: (row) => this.open(row),
   });
   private readonly editor = viewChild(DescriptorForm);
   /** The open editor's bar: what is unsaved, its close and its save, which goes through the form's own submit. */

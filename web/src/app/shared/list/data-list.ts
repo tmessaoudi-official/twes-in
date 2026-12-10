@@ -57,6 +57,7 @@ import {
   type PageSizeChoice,
   PRESENTATION,
 } from '../settings/settings-registry';
+import { API_PAGE_MAX, DEFAULT_OPENING_SIZE, LIST_PAGE_SIZES } from './page-sizes';
 import type {
   EmptyState,
   ListColumn,
@@ -436,12 +437,29 @@ export class DataList<Row> implements OnInit {
   protected readonly viewNameTooLong = computed(() => lengthSaid(this.viewName(), VIEW_NAME_MAX));
   protected readonly pageIndex = signal(0);
   private readonly chosenPageSize = this.settings.value(PRESENTATION.pageSize);
-  /** The size a list opens at: the one the person chose for every list where this one offers it, else its own first. */
+  /** The most rows a page holds here: what the list's API answers at most; none where the browser pages the rows. */
+  private readonly pageCap = computed(
+    () => this.descriptor().pageMax ?? (this.byApi() ? API_PAGE_MAX : Number.POSITIVE_INFINITY),
+  );
+  /** The sizes offered, the same on every list up to its cap. */
+  protected readonly pageSizes = computed(() =>
+    LIST_PAGE_SIZES.filter((size) => size <= this.pageCap()),
+  );
+  /**
+   * The size a list opens at: the one the person chose for every list; past what this list's API answers, the largest
+   * it does; on « Automatique », the list's own.
+   */
   private readonly openingPageSize = computed(() => {
-    const sizes = this.descriptor().pageSizes;
+    const sizes = this.pageSizes();
     const chosen = Number(this.chosenPageSize());
-    return sizes.includes(chosen) ? chosen : (sizes[0] ?? 25);
+    if (sizes.includes(chosen)) return chosen;
+    if (chosen > this.pageCap()) return sizes.at(-1) ?? DEFAULT_OPENING_SIZE;
+    return this.descriptor().opensAt ?? DEFAULT_OPENING_SIZE;
   });
+  /** What this list holds at most, where the person chose more for every list: said under its pages. */
+  protected readonly cappedAt = computed(() =>
+    Number(this.chosenPageSize()) > this.pageCap() ? this.pageCap() : null,
+  );
   protected readonly pageSize = linkedSignal(() => this.openingPageSize());
   protected readonly chooserOpen = signal(false);
   private readonly liveWidth = signal<{ id: string; width: number } | null>(null);
@@ -819,7 +837,7 @@ export class DataList<Row> implements OnInit {
   });
   /** Whenever a list can be paged at all: the rows-per-page chooser stays reachable even when every row fits. */
   protected readonly paged = computed(() => {
-    const sizes = this.descriptor().pageSizes;
+    const sizes = this.pageSizes();
     const total = this.page().total;
     return total > 0 && (sizes.length > 1 || total > (sizes[0] ?? Infinity));
   });
@@ -1023,7 +1041,7 @@ export class DataList<Row> implements OnInit {
       this.addressSort.set({ column: column!, direction: sort.startsWith('-') ? 'desc' : 'asc' });
     }
     const size = Number(params.get('size'));
-    if (descriptor.pageSizes.includes(size)) this.pageSize.set(size);
+    if (this.pageSizes().includes(size)) this.pageSize.set(size);
     const page = Number(params.get('page'));
     if (Number.isInteger(page) && page > 1) this.pageIndex.set(page - 1);
   }

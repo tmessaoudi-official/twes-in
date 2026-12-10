@@ -800,7 +800,8 @@
     "filter_refused_named": "The filter “{{name}}” in this page’s address is no longer valid.",
     "filter_refused_clear": "Clear this filter",
     "view_deleted": "The view {{name}} was deleted.",
-    "view_undo": "Undo"
+    "view_undo": "Undo",
+    "page_size_capped": "This list shows at most {{max}} rows a page."
   },
   "form": {
     "save": "Save",

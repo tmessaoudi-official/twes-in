@@ -33,7 +33,7 @@ const docs: Doc[] = [
 const descriptor: ListDescriptor<Doc> = {
   id: 'docs',
   rowId: (row) => row.id,
-  pageSizes: [10, 25],
+  opensAt: 10,
   columns: [
     { id: 'id', label: 'd.id', value: (row) => row.id, hideable: false },
     { id: 'status', label: 'd.status', value: (row) => row.status },

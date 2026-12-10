@@ -136,7 +136,6 @@ export class RecurringExpensesPage implements OnInit {
   protected readonly list = computed<ListDescriptor<RecurringExpenseRow>>(() => ({
     id: 'recurring-expenses',
     rowId: (row) => row.id,
-    pageSizes: [25, 50, 100],
     defaultSort: { column: 'nextOn', direction: 'asc' },
     link: (row) => ['/expenses', row.modelExpenseId],
     linkColumn: 'description',

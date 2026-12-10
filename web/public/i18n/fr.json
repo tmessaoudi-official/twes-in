@@ -800,7 +800,8 @@
     "filter_refused_named": "Le filtre « {{name}} » de l’adresse de cette page n’est plus valable.",
     "filter_refused_clear": "Effacer ce filtre",
     "view_deleted": "La vue {{name}} a été supprimée.",
-    "view_undo": "Annuler"
+    "view_undo": "Annuler",
+    "page_size_capped": "Cette liste montre au plus {{max}} lignes par page."
   },
   "form": {
     "save": "Enregistrer",

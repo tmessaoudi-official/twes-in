@@ -40,6 +40,7 @@ import { Feedback } from '../shared/feedback/feedback';
 import { NameLanguageAdd } from './name-language-add';
 import { NameLanguages } from './name-languages';
 import { AmountPipe } from '../shared/i18n/format-pipes';
+import { editorOnAddress } from '../shared/list/editor-address';
 
 /** A company's taxes, which it copied from its fiscal preset and now edits, and the regimes its customers may be under. */
 @Component({
@@ -68,6 +69,8 @@ export class FiscalTaxesPage implements OnInit {
 
   /** A tax component is retired through its form rather than deleted, so editing is its one action. */
   protected readonly list = computed<ListDescriptor<TaxComponentRow>>(() => ({
+    // Only where « Modifier » is offered: a reader opens no editor.
+    ...(this.mayManage() ? this.address : {}),
     ...TAX_LIST,
     actions: [
       {
@@ -144,6 +147,13 @@ export class FiscalTaxesPage implements OnInit {
       if (companyId) await this.fiscal.loadTaxes(companyId);
     },
     values: taxFormValues,
+  });
+
+  /** The row's name opens its editor, as « Modifier » does, and the address names what is open. */
+  private readonly address = editorOnAddress({
+    rows: this.fiscal.taxes,
+    editing: this.editing,
+    open: (row) => this.edit(row),
   });
   private readonly editor = viewChild(DescriptorForm);
   /** The open editor's bar: what is unsaved, its close and its save, which goes through the form's own submit. */

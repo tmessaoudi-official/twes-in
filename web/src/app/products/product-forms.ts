@@ -95,7 +95,6 @@ export const PRODUCTS_LIST: ListDescriptor<ProductListRow> = {
   cardSubtitle: ['reference', 'category'],
   cardAmount: ['price'],
   cardStatus: 'status',
-  pageSizes: [25, 50, 100],
   defaultSort: { column: 'reference', direction: 'asc' },
   columns: [
     {
@@ -657,7 +656,6 @@ export function categoryListRows(
 export const CATEGORIES_LIST: ListDescriptor<ProductCategoryListRow> = {
   id: 'product-categories',
   rowId: (row) => row.id,
-  pageSizes: [25, 50, 100],
   defaultSort: { column: 'path', direction: 'asc' },
   columns: [
     {

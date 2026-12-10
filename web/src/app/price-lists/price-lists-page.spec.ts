@@ -25,6 +25,7 @@ import { Feedback } from '../shared/feedback/feedback';
 import { provideQuietFeedback, RecordedFeedback } from '../shared/testing/feedback';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { PriceListsFacade } from './price-lists-facade';
+import { LastPress } from '../shared/a11y/last-press';
 import { PriceListsPage } from './price-lists-page';
 import type { ProductFigures } from './price-lists-figures';
 import type { PriceListRow } from './price-lists-types';
@@ -258,6 +259,20 @@ describe('PriceListsPage', () => {
     const { query } = await render();
 
     expect(query('price-list-add')).toBeNull();
+  });
+
+  it('puts the cursor in the name when « Ajouter » opened the editor, as every editor a press opens', async () => {
+    TestBed.inject(LastPress);
+    const { fixture, query, settle } = await render();
+    document.body.appendChild(fixture.nativeElement as HTMLElement);
+
+    // Focused before the press, as a keyboard or a click leaves it; the button leaves the screen as the editor opens.
+    query<HTMLButtonElement>('price-list-add')!.focus();
+    query<HTMLButtonElement>('price-list-add')!.click();
+    await settle();
+
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('price-list-name');
+    (fixture.nativeElement as HTMLElement).remove();
   });
 
   it('creates a list for everyone with a price row and says it was saved', async () => {

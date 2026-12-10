@@ -35,7 +35,6 @@ export const VENDORS_LIST: ListDescriptor<VendorRow> = {
   cardTitle: 'name',
   cardSubtitle: ['number', 'city'],
   cardStatus: 'status',
-  pageSizes: [25, 50, 100],
   defaultSort: { column: 'number', direction: 'asc' },
   columns: [
     {

@@ -18,7 +18,6 @@ import type { ListDescriptor } from './list-types';
 const descriptor: ListDescriptor<{ id: string }> = {
   id: 'docs',
   rowId: (row) => row.id,
-  pageSizes: [25],
   columns: [{ id: 'id', label: 'x', value: (row) => row.id }],
   filters: [
     {

@@ -98,7 +98,6 @@ export class RecurringPage implements OnInit {
   protected readonly list = computed<ListDescriptor<RecurringInvoiceRow>>(() => ({
     id: 'recurring-invoices',
     rowId: (row) => row.id,
-    pageSizes: [25, 50, 100],
     defaultSort: { column: 'nextOn', direction: 'asc' },
     link: (row) => ['/invoices', row.modelInvoiceId],
     linkColumn: 'model',

@@ -3,6 +3,9 @@
 import type { ListDescriptor, ListQuery } from '../shared/list/list-types';
 import { placeOf, TEXT_PLACES, type TextQuery, type TextRow } from './texts-types';
 
+/** The most texts the catalogue answers a page, its `app.texts.catalogue_page_max`; `page-sizes.sh` holds the two equal. */
+const TEXTS_PAGE_MAX = 200;
+
 /** A text as the list shows it: where it is read, in the screen's words, beside its wording at each level. */
 export interface TextView {
   readonly id: string;
@@ -23,7 +26,7 @@ export function textsListOf(installation: boolean): ListDescriptor<TextView> {
   return {
     id: installation ? 'platform-texts' : 'company-texts',
     rowId: (view) => view.id,
-    pageSizes: [25, 50, 100, 200],
+    pageMax: TEXTS_PAGE_MAX,
     columns: [
       { id: 'where', label: 'texts.columns.where', value: (view) => view.where, width: 140 },
       {

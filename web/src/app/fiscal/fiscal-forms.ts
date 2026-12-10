@@ -298,7 +298,6 @@ function activeFilter<Row extends { isActive: boolean }>(label: string): ListFil
 export const TAX_LIST: ListDescriptor<TaxComponentRow> = {
   id: 'fiscal-taxes',
   rowId: (row) => row.id,
-  pageSizes: [25, 50, 100],
   columns: [
     {
       id: 'code',
@@ -373,7 +372,6 @@ export const TAX_LIST: ListDescriptor<TaxComponentRow> = {
 export const REGIME_LIST: ListDescriptor<CustomerTaxRegimeRow> = {
   id: 'fiscal-regimes',
   rowId: (row) => row.code,
-  pageSizes: [25],
   columns: [
     {
       id: 'label',
@@ -394,7 +392,6 @@ export const REGIME_LIST: ListDescriptor<CustomerTaxRegimeRow> = {
 export const UNIT_LIST: ListDescriptor<UnitRow> = {
   id: 'fiscal-units',
   rowId: (row) => row.id,
-  pageSizes: [25, 50, 100],
   columns: [
     {
       id: 'code',

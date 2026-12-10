@@ -44,6 +44,7 @@ import { applicableValues, applyVisibility, fieldApplies } from './form-visibili
 import { RefusalFigures } from './refusal-figures';
 import { refusedError } from './refusal-words';
 import { typedText } from './typed-text';
+import { LastPress } from '../a11y/last-press';
 
 /** What a field offers under it to fill it from elsewhere, named by a translation key. */
 export interface FieldAction {
@@ -103,6 +104,7 @@ export interface PickSource {
 export class DescriptorForm {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly lastPress = inject(LastPress);
 
   readonly descriptor = input.required<FormDescriptor>();
   readonly form = input.required<DescriptorFormGroup>();
@@ -159,6 +161,12 @@ export class DescriptorForm {
    * téléphone ». An input like `pickers`, since a descriptor is data and an action a function; the field stays editable.
    */
   readonly fieldActions = input<Readonly<Record<string, FieldAction>>>({});
+  /**
+   * Puts the cursor in the first field when a person's press opened the form (« Ajouter », a row's « Modifier »), so
+   * what they type first is not lost on the button. A form drawn with its page, or once a navigation has put the focus
+   * on the page's heading, leaves it there: a phone's keyboard does not rise over a page opened to be read.
+   */
+  readonly focusOnOpen = input(true);
 
   private readonly session = inject(Session, { optional: true });
   protected readonly phoneCountry = computed(() => {
@@ -177,6 +185,7 @@ export class DescriptorForm {
   private readonly revision = signal(0);
 
   constructor() {
+    afterNextRender(() => this.focusIfPressedOpen(), { injector: this.injector });
     effect((onCleanup) => {
       const descriptor = this.descriptor();
       const form = this.form();
@@ -426,6 +435,12 @@ export class DescriptorForm {
 
   /** Drops what the API last refused at the form's next change. */
   private refusalsCleared: Subscription | null = null;
+
+  /** The cursor goes to the first field when a person's press opened the form (`LastPress`), never on its own. */
+  private focusIfPressedOpen(): void {
+    if (!this.focusOnOpen() || this.readOnly()) return;
+    this.lastPress.focusFirstField(this.host.nativeElement);
+  }
 
   private focusFirstInvalid(): void {
     const first = this.descriptor()

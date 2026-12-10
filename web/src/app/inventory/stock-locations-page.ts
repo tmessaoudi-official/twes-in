@@ -52,6 +52,7 @@ import { Feedback } from '../shared/feedback/feedback';
 import { PlaceContentsDialog, type PlaceContentsDialogData } from './place-contents-dialog';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { STOCK_COUNT_TEXTS } from './stock-count-texts';
+import { editorOnAddress } from '../shared/list/editor-address';
 
 /** Where stock is kept: each establishment's tree under its default location; a location goes only once empty. */
 @Component({
@@ -89,6 +90,8 @@ export class StockLocationsPage implements OnInit {
    * live somewhere — so the action is absent on it rather than refused.
    */
   protected readonly list = computed<ListDescriptor<StockLocationListRow>>(() => ({
+    // Only where « Modifier » is offered: a reader opens no editor.
+    ...(this.mayWrite() ? this.address : {}),
     ...locationsList(this.facade.options()?.establishments ?? []),
     actions: [
       {
@@ -229,6 +232,13 @@ export class StockLocationsPage implements OnInit {
           sharedLocationCode: 'in_hand',
         },
       ),
+  });
+
+  /** The row's name opens its editor, as « Modifier » does, and the address names what is open. */
+  private readonly address = editorOnAddress({
+    rows: this.facade.locations,
+    editing: this.editing,
+    open: (row) => this.open(row),
   });
   private readonly editor = viewChild(DescriptorForm);
   /** The open editor's bar: what is unsaved, its close and its save, which goes through the form's own submit. */

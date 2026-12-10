@@ -38,7 +38,6 @@ export function companiesListOf(
   return {
     id: 'platform-companies',
     rowId: (row) => row.id,
-    pageSizes: [25, 50, 100],
     defaultSort: { column: 'name', direction: 'asc' },
     link: () => [],
     linkQuery: (row) => ({ company: row.id }),
@@ -133,7 +132,6 @@ export function companySearch(query: ListQuery): PlatformCompanySearch {
 export const ACCOUNTS_LIST: ListDescriptor<PlatformAccountRow> = {
   id: 'platform-accounts',
   rowId: (row) => row.id,
-  pageSizes: [25, 50, 100],
   defaultSort: { column: 'name', direction: 'asc' },
   columns: [
     {

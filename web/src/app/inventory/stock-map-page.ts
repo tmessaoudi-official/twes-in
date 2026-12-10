@@ -909,6 +909,7 @@ export class StockMapPage implements OnInit {
   });
 
   /** The saved version the open floor form stands on, and what another person's save changed in it. */
+  // editor-address: the floors are drawn on the plan, not in a list, so no name cell leads to them
   protected readonly floorSync = listRecord({
     kind: 'venue_area',
     editing: this.editingFloor,

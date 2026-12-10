@@ -19,7 +19,6 @@ const FIELDS = 'company.establishments.fields';
 export const ESTABLISHMENT_LIST: ListDescriptor<EstablishmentRow> = {
   id: 'company-establishments',
   rowId: (row) => row.id,
-  pageSizes: [25, 50, 100],
   columns: [
     {
       id: 'code',
@@ -198,7 +197,6 @@ const COLUMNS = 'company.numbering.columns';
 export const SERIES_LIST: ListDescriptor<NumberingSeriesRow> = {
   id: 'company-numbering-series',
   rowId: (row) => row.id,
-  pageSizes: [25, 50, 100],
   columns: [
     {
       id: 'establishment',

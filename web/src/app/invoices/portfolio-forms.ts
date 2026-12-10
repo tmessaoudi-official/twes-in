@@ -34,7 +34,6 @@ export const PORTFOLIO_LIST: ListDescriptor<PortfolioRow> = {
   cardSubtitle: ['invoice', 'dueOn'],
   cardAmount: ['amount'],
   cardStatus: 'status',
-  pageSizes: [25, 50, 100],
   defaultSort: { column: 'dueOn', direction: 'asc' },
   columns: [
     {

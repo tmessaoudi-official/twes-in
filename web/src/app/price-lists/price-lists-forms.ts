@@ -9,7 +9,6 @@ const FIELDS = 'price_lists.list';
 export const PRICE_LISTS_LIST: ListDescriptor<PriceListRow> = {
   id: 'price-lists',
   rowId: (row) => row.id,
-  pageSizes: [25, 50, 100],
   defaultSort: { column: 'name', direction: 'asc' },
   columns: [
     {

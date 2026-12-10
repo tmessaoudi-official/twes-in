@@ -52,7 +52,6 @@ export const EXPENSES_LIST: ListDescriptor<ExpenseRow> = {
   // The row opens through its naming column, so a middle click and a copied address work
   // (design review finding 1); the trailing "Ouvrir" is gone.
   link: (row) => ['/expenses', row.id],
-  pageSizes: [25, 50, 100],
   defaultSort: { column: 'date', direction: 'desc' },
   columns: [
     {
@@ -864,7 +863,6 @@ export function categoryListRows(
 export const EXPENSE_CATEGORIES_LIST: ListDescriptor<ExpenseCategoryListRow> = {
   id: 'expense-categories',
   rowId: (row) => row.id,
-  pageSizes: [25, 50, 100],
   defaultSort: { column: 'path', direction: 'asc' },
   columns: [
     {

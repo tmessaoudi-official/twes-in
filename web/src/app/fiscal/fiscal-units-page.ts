@@ -38,6 +38,7 @@ import type { UnitRow } from './fiscal-types';
 import { Feedback } from '../shared/feedback/feedback';
 import { NameLanguageAdd } from './name-language-add';
 import { NameLanguages } from './name-languages';
+import { editorOnAddress } from '../shared/list/editor-address';
 
 /** The units a company sells in: UN/ECE Recommendation 20 codes, named in the company's own words. */
 @Component({
@@ -65,6 +66,8 @@ export class FiscalUnitsPage implements OnInit {
 
   /** A unit is retired through its form rather than deleted, so editing is its one action. */
   protected readonly list = computed<ListDescriptor<UnitRow>>(() => ({
+    // Only where « Modifier » is offered: a reader opens no editor.
+    ...(this.mayManage() ? this.address : {}),
     ...UNIT_LIST,
     actions: [
       {
@@ -135,6 +138,13 @@ export class FiscalUnitsPage implements OnInit {
       if (companyId) await this.fiscal.loadUnits(companyId);
     },
     values: unitFormValues,
+  });
+
+  /** The row's name opens its editor, as « Modifier » does, and the address names what is open. */
+  private readonly address = editorOnAddress({
+    rows: this.units,
+    editing: this.editing,
+    open: (row) => this.edit(row),
   });
   private readonly editor = viewChild(DescriptorForm);
   /** The open editor's bar: what is unsaved, its close and its save, which goes through the form's own submit. */

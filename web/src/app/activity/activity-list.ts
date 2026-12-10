@@ -341,7 +341,7 @@ const RANGES: ListRangeFilter[] = [{ id: 'at', kind: 'day', label: 'activity.fie
 export const ACTIVITY_LIST: ListDescriptor<ActivityRow> = {
   id: 'activity',
   rowId: (row) => row.id,
-  pageSizes: [50, 100, 200],
+  opensAt: 50,
   defaultSort: { column: 'at', direction: 'desc' },
   columns: [
     {

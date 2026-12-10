@@ -49,6 +49,7 @@ import { RecordDeletes } from '../shared/records/record-deletes';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { ListExport } from '../shared/list/list-export';
 import type { ExportFormat } from '../shared/list/export-address';
+import { editorOnAddress } from '../shared/list/editor-address';
 
 /** The tree products are filed in: a category sits under another or at the top, and is deleted only once empty. */
 @Component({
@@ -87,6 +88,8 @@ export class ProductCategoriesPage implements OnInit {
    * wait on a save in flight rather than disappearing during one.
    */
   protected readonly list = computed<ListDescriptor<ProductCategoryListRow>>(() => ({
+    // Only where « Modifier » is offered: a reader opens no editor.
+    ...(this.mayWrite() ? this.address : {}),
     ...CATEGORIES_LIST,
     actions: [
       {
@@ -198,6 +201,13 @@ export class ProductCategoriesPage implements OnInit {
       if (companyId) await this.facade.loadCategories(companyId);
     },
     values: categoryValues,
+  });
+
+  /** The row's name opens its editor, as « Modifier » does, and the address names what is open. */
+  private readonly address = editorOnAddress({
+    rows: this.facade.categories,
+    editing: this.editing,
+    open: (row) => this.open(row),
   });
   private readonly editor = viewChild(DescriptorForm);
   /** The open editor's bar: what is unsaved, its close and its save, which goes through the form's own submit. */

@@ -20,7 +20,6 @@ const KEY_PATTERN = '[a-z][a-z0-9_]{0,39}';
 export const DEFINITIONS_LIST: ListDescriptor<CustomFieldDefinition> = {
   id: 'company-custom-fields',
   rowId: (row) => row.id,
-  pageSizes: [25, 50, 100],
   defaultSort: { column: 'sortOrder', direction: 'asc' },
   columns: [
     {
