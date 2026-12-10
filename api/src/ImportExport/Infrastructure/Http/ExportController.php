@@ -16,6 +16,8 @@ use App\ImportExport\Application\Export\AlsoAsks;
 use App\ImportExport\Application\Export\ExportCatalogue;
 use App\ImportExport\Application\Export\ExportFiles;
 use App\ImportExport\Application\Export\ExportQuery;
+use App\ImportExport\Application\Export\ExportRefused;
+use App\ImportExport\Application\Export\MadeFiles;
 use App\ImportExport\Application\Export\UnknownExportSubject;
 use App\ImportExport\Domain\Model\ImportJob;
 use App\ImportExport\Domain\Repository\ImportJobRepository;
@@ -25,6 +27,7 @@ use App\Shared\Application\Transactions;
 use App\Shared\Domain\Exception\InvalidFilter;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Shared\Infrastructure\Submissions\Submissions;
+use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Psr\Clock\ClockInterface;
@@ -45,6 +48,9 @@ use Symfony\Component\Uid\Uuid;
  * is at the screen, the period a file is named after) and answers 202 with the job, where its screen waits, and the
  * address the file is fetched from once made (`ExportFileController`).
  *
+ * A file a module declares (`DeclaresMadeFile`), a selection printed as `{subject}.pdf` or `.zip`, is asked for and made
+ * the same way: what it cannot be made of is refused before the proof is asked, and the worker reads it again as it makes it.
+ *
  * A whole list leaves the company in one file, so it waits for the person to have proved who they are in the last few
  * minutes (docs/SPEC.md § 7, audit H-b2); the proof is judged here, when asked, and the file handed out is recorded when
  * fetched.
@@ -55,6 +61,7 @@ final readonly class ExportController
     public function __construct(
         private ExportCatalogue $catalogue,
         private ExportFiles $files,
+        private MadeFiles $made,
         private CompanyGuard $guard,
         private Security $security,
         private ConfirmStepUp $stepUp,
@@ -66,9 +73,12 @@ final readonly class ExportController
     }
 
     // API Platform answers this route's errors as it answers a resource's, so a refused filter is a violation a page reads.
-    #[Route('/api/companies/{companyId}/exports/{subject}.{format}', name: 'api_export', requirements: ['subject' => '[a-z-]+', 'format' => 'csv|xlsx'], defaults: [Submissions::ROUTE_DEFAULT => true, '_api_respond' => true], methods: ['POST'])]
+    #[Route('/api/companies/{companyId}/exports/{subject}.{format}', name: 'api_export', requirements: ['subject' => '[a-z-]+', 'format' => 'csv|xlsx|pdf|zip'], defaults: [Submissions::ROUTE_DEFAULT => true, '_api_respond' => true], methods: ['POST'])]
     public function __invoke(Request $request, string $companyId, string $subject, string $format): Response
     {
+        if ($this->made->offers($subject, $format)) {
+            return $this->madeFile($request, $companyId, $subject, $format);
+        }
         try {
             $permission = $this->catalogue->declaration($subject)->permission();
             $company = $this->guard->companyForActing(CompanyPath::identifier(['companyId' => $companyId], 'companyId'), $permission);
@@ -100,7 +110,40 @@ final readonly class ExportController
             throw self::refused($refused);
         }
 
-        $job = ImportJob::export(Uuid::v7(), $company, $subject, $account->getId(), $format, $query, $fileName, true, $this->clock->now());
+        return $this->queued(ImportJob::export(Uuid::v7(), $company, $subject, $account->getId(), $format, $query, $fileName, true, $this->clock->now()), $company);
+    }
+
+    private function madeFile(Request $request, string $companyId, string $subject, string $format): Response
+    {
+        try {
+            $permission = $this->made->declaration($subject)->permission();
+            $company = $this->guard->companyForActing(CompanyPath::identifier(['companyId' => $companyId], 'companyId'), $permission);
+            $declaration = $this->made->declarationFor($subject, $company);
+        } catch (UnknownExportSubject $unknown) {
+            throw new NotFoundHttpException($unknown->getMessage(), $unknown);
+        }
+        $account = $this->security->getUser();
+        if (!$account instanceof SecurityUser) {
+            // companyForActing has already refused anyone not signed in, so this is a contradiction, not a user error.
+            throw new \LogicException('A made file runs behind the firewall.');
+        }
+        $query = $request->query->all();
+        // What the file reads is read before the proof, as the screen's own check reads it.
+        try {
+            $fileName = $declaration->asked($company, new ExportQuery($query), $format);
+        } catch (ExportRefused $refused) {
+            throw self::madeRefused($refused);
+        }
+        // Asked after the company and the permission, so a stranger still meets the same 404 as for any company of others.
+        if (!$this->stepUp->isRecent($account->getId())) {
+            return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
+        }
+
+        return $this->queued(ImportJob::madeFile(Uuid::v7(), $company, $subject, $account->getId(), $format, $query, $fileName, true, $this->clock->now()), $company);
+    }
+
+    private function queued(ImportJob $job, Company $company): JsonResponse
+    {
         // The job and its message are kept together: a job is never left waiting for a message that was not sent.
         $this->transactions->run(function () use ($job): void {
             $this->jobs->add($job, null);
@@ -122,5 +165,11 @@ final readonly class ExportController
     public static function refused(InvalidFilter $refused): ValidationException
     {
         return DomainRule::refused($refused->filter, $refused->getMessage(), 'filter_refused', previous: $refused);
+    }
+
+    /** What a made file cannot be made of, on the parameter it names or on the whole request. */
+    public static function madeRefused(ExportRefused $refused): ValidationException
+    {
+        return DomainRule::refused($refused->field ?? DomainRule::WHOLE_REQUEST, $refused->getMessage(), $refused->reason, $refused->params, $refused);
     }
 }

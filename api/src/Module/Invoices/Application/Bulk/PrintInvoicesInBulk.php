@@ -15,6 +15,7 @@ use App\Module\Invoices\Application\InvoiceNotFound;
 use App\Module\Invoices\Application\Print\NothingToPrint;
 use App\Module\Invoices\Application\Print\PrintedInvoice;
 use App\Module\Invoices\Application\Print\PrintInvoice;
+use App\Module\Invoices\Domain\Exception\InvalidInvoice;
 use App\Shared\Application\PdfRenderer;
 use App\Shared\Application\PdfRenderingFailed;
 use App\Tenancy\Domain\Model\Company;
@@ -36,6 +37,7 @@ final readonly class PrintInvoicesInBulk
      *
      * @param list<Uuid> $ids
      *
+     * @throws InvalidInvoice on `ids` for no id or too many
      * @throws NothingToPrint
      */
     public function refuseNothingToPrint(Company $company, array $ids, bool $drafts, bool $cancelled): void
@@ -56,6 +58,7 @@ final readonly class PrintInvoicesInBulk
      *
      * @return non-empty-list<PrintedInvoice>
      *
+     * @throws InvalidInvoice      on `ids` for no id or too many
      * @throws NothingToPrint
      * @throws PdfRenderingFailed
      * @throws StoredFileMissing
@@ -83,6 +86,7 @@ final readonly class PrintInvoicesInBulk
      *
      * @param list<Uuid> $ids
      *
+     * @throws InvalidInvoice      on `ids` for no id or too many
      * @throws NothingToPrint
      * @throws PdfRenderingFailed
      * @throws StoredFileMissing

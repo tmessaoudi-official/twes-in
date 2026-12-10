@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Files\Application\FileStorage;
 use App\Files\Infrastructure\Doctrine\UnnamedFiles;
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
@@ -2013,30 +2014,57 @@ final class InvoicesTest extends ApiTestCase
     }
 
     /**
-     * A selection renders each draft it holds one by one: 100 drafts took 37 s on a developer's machine, so the request is
-     * given app.long_request.max_seconds, as a PDF and as a zip; LongRequestRoutesTest holds nginx's wait on its route.
+     * A selection renders each draft it holds one by one (100 drafts took 37 s on a developer's machine), so it is printed
+     * by the import worker: the request renders nothing and answers where to wait, and the worker reads the selection
+     * again, as it stands when printed.
      */
-    public function testAPrintedSelectionIsGivenALongRequestsTime(): void
+    public function testAPrintedSelectionIsMadeByTheWorkerFromTheSelectionAsItStandsThen(): void
     {
         $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue']);
         $this->stepUp('password-1234');
         $this->postJson($this->path(), $this->invoice(['lines' => [['productId' => $this->productId, 'quantity' => '2']]]));
         $draft = $this->stringAt($this->json(), 'id');
-        $allowed = (string) static::getContainer()->getParameter('app.long_request.max_seconds');
+        $renderer = static::getContainer()->get(FakePdfRenderer::class);
+        $renderer->rendered = [];
 
-        $given = [];
-        try {
-            foreach (['pdf', 'zip'] as $format) {
-                set_time_limit(30);
-                $this->exportFile($this->companyPath().'/exports/invoices.'.$format.'?id[]='.$draft.'&drafts=1');
-                self::assertResponseIsSuccessful();
-                $given[] = \ini_get('max_execution_time');
-            }
-        } finally {
-            set_time_limit(0);
-        }
+        $this->postJson($this->companyPath().'/exports/invoices.pdf?id[]='.$draft.'&drafts=1', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+        self::assertSame([], static::getContainer()->get(FakePdfRenderer::class)->rendered, 'nothing rendered inside the request');
+        $file = $this->stringAt($this->json(), 'file');
+        $waiting = $this->queued();
+        self::assertCount(1, $waiting, 'the print waits for the worker');
+        // Cancelled while it waits: the selection then holds nothing its boxes take.
+        $this->postJson($this->path($draft).'/cancel', null);
+        self::assertResponseIsSuccessful();
+        $this->deliverLater($waiting);
 
-        self::assertSame([$allowed, $allowed], $given);
+        $this->client->request('GET', $file);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => '', 'reason' => 'nothing_to_print', 'params' => []]], $this->refusals());
+        self::assertSame(0, $this->printedSelections(), 'nothing handed out, nothing recorded');
+    }
+
+    // An issued invoice prints the PDF kept when it was issued: bytes gone from the storage end the job as failed, so the
+    // screen waiting on it stops, and nothing is handed out.
+    public function testAPrintedSelectionWhoseStoredPdfIsGoneEndsAsFailed(): void
+    {
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue']);
+        $issued = $this->issuedInvoice();
+        $this->stepUp('password-1234');
+        $key = $this->em()->getConnection()->fetchOne('SELECT f.storage_key FROM file f JOIN invoice i ON i.pdf_file_id = f.id WHERE i.id = ?', [$issued]);
+        self::assertIsString($key);
+        static::getContainer()->get(FileStorage::class)->delete($key);
+
+        $this->postJson($this->companyPath().'/exports/invoices.pdf?id[]='.$issued, null);
+        self::assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+        $id = $this->stringAt($this->json(), 'id');
+        $file = $this->stringAt($this->json(), 'file');
+        $this->deliverQueued();
+
+        self::assertSame(['failed', 'failed'], array_values((array) $this->em()->getConnection()->fetchAssociative('SELECT status, reason FROM import_job WHERE id = ?', [$id])));
+        $this->client->request('GET', $file);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        self::assertSame(0, $this->printedSelections(), 'nothing handed out, nothing recorded');
     }
 
     #[DataProvider('proofOrNone')]
@@ -2049,7 +2077,7 @@ final class InvoicesTest extends ApiTestCase
         $draft = $this->stringAt($this->json(), 'id');
         $pdf = $this->companyPath().'/exports/invoices.pdf';
 
-        $this->client->request('GET', $pdf.'?id[]='.$issued);
+        $this->postJson($pdf.'?id[]='.$issued, null);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertSame('step_up_required', $this->stringAt($this->json(), 'error'));
 
@@ -2068,7 +2096,7 @@ final class InvoicesTest extends ApiTestCase
             '?id[]=not-an-id' => ['not an identifier', ['propertyPath' => 'id', 'reason' => 'invalid_value', 'params' => []]],
             '?'.$many => ['more than a list page', $selection],
         ] as $query => [$case, $refusal]) {
-            $this->client->request('GET', $pdf.$query);
+            $this->postJson($pdf.$query, null);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $case);
             self::assertSame([$refusal], $this->refusals(), $case);
         }
@@ -2077,20 +2105,21 @@ final class InvoicesTest extends ApiTestCase
         if (!$proved) {
             $this->stepUp('password-1234');
         }
-        $this->client->request('GET', $pdf.'?id[]='.$issued);
+        $this->exportFile($pdf.'?id[]='.$issued);
         self::assertResponseIsSuccessful();
         self::assertSame(1, $this->printedSelections());
 
-        // Kept across the request, so the renderer is still down when the draft is printed.
+        // Kept across the requests, so the renderer is still down when the worker prints the draft.
         $this->client->disableReboot();
         static::getContainer()->get(FakePdfRenderer::class)->failing = true;
-        $this->client->request('GET', $pdf.'?id[]='.$draft.'&drafts=1');
+        $this->exportFile($pdf.'?id[]='.$draft.'&drafts=1');
         static::getContainer()->get(FakePdfRenderer::class)->failing = false;
         $this->assertUnavailable(Unavailable::RENDERER);
+        self::assertSame(1, $this->printedSelections(), 'a file not made is not recorded as handed out');
 
         $this->sendJson('POST', '/api/auth/logout');
         $this->login('nobody@twes.local', 'password-1234');
-        $this->client->request('GET', $pdf.'?id[]='.$issued);
+        $this->postJson($pdf.'?id[]='.$issued, null);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'a member who may not read invoices is answered as a stranger');
     }
 
@@ -2295,7 +2324,7 @@ final class InvoicesTest extends ApiTestCase
     /** @return list<string> each page the fake renderer merged, in order */
     private function printedFrom(string $query): array
     {
-        $this->client->request('GET', $this->companyPath().'/exports/invoices.pdf'.$query);
+        $this->exportFile($this->companyPath().'/exports/invoices.pdf'.$query);
         self::assertResponseIsSuccessful();
         $merged = $this->client->getInternalResponse()->getContent();
         self::assertStringStartsWith('%PDF-', $merged);

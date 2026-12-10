@@ -250,10 +250,12 @@ describe('InvoiceBulk', () => {
     const fixture = create(['a', 'b']);
 
     await exportAs(fixture, 'pdf');
-    TestBed.inject(HttpTestingController)
-      .expectOne('/api/companies/c1/exports/invoices.pdf?id[]=a&id[]=b')
-      .flush(new Blob(['%PDF-']));
-    await settle();
+    await answerListFile(
+      TestBed.inject(HttpTestingController),
+      '/api/companies/c1/exports/invoices.pdf?id[]=a&id[]=b',
+      new Blob(['%PDF-']),
+      settle,
+    );
 
     expect(checked).toHaveBeenCalledExactlyOnceWith('c1', 'pdf', ['a', 'b']);
     expect(body('invoice-bulk-skipped')).toBeNull();
@@ -268,10 +270,12 @@ describe('InvoiceBulk', () => {
     const fixture = create(['a']);
 
     await exportAs(fixture, 'zip');
-    TestBed.inject(HttpTestingController)
-      .expectOne('/api/companies/c1/exports/invoices.zip?id[]=a')
-      .flush(new Blob(['PK']));
-    await settle();
+    await answerListFile(
+      TestBed.inject(HttpTestingController),
+      '/api/companies/c1/exports/invoices.zip?id[]=a',
+      new Blob(['PK']),
+      settle,
+    );
 
     expect(saved).toEqual(['invoices.zip']);
   });
@@ -306,10 +310,12 @@ describe('InvoiceBulk', () => {
     expect(body('invoice-bulk-skipped-z')).not.toBeNull();
     body('invoice-bulk-go')!.click();
     await settle();
-    TestBed.inject(HttpTestingController)
-      .expectOne('/api/companies/c1/exports/invoices.pdf?id[]=a&id[]=d&id[]=x&id[]=z&drafts=1')
-      .flush(new Blob(['%PDF-']));
-    await settle();
+    await answerListFile(
+      TestBed.inject(HttpTestingController),
+      '/api/companies/c1/exports/invoices.pdf?id[]=a&id[]=d&id[]=x&id[]=z&drafts=1',
+      new Blob(['%PDF-']),
+      settle,
+    );
 
     expect(said()).toEqual([
       expect.objectContaining({ key: 'invoices.bulk.printed', params: { count: 2 } }),
@@ -345,9 +351,12 @@ describe('InvoiceBulk', () => {
 
     body('invoice-bulk-go')!.click();
     await settle();
-    TestBed.inject(HttpTestingController)
-      .expectOne('/api/companies/c1/exports/invoices.pdf?id[]=d&drafts=1')
-      .flush(new Blob(['%PDF-']));
+    await answerListFile(
+      TestBed.inject(HttpTestingController),
+      '/api/companies/c1/exports/invoices.pdf?id[]=d&drafts=1',
+      new Blob(['%PDF-']),
+      settle,
+    );
   });
 
   it('offers « Encaisser » only to a member who may record payments', () => {

@@ -385,14 +385,14 @@ abstract class ApiTestCase extends WebTestCase
     }
 
     /**
-     * A list's file asked for as the screen asks, `POST …/exports/{subject}.{format}`, made at once as the import worker
-     * would make it, then fetched: the client's answer is the file, or what refused it, as one made inside the request
-     * answered; a request refused before anything was queued leaves its own answer. Any other file (a report's, a
-     * printed selection) is still made inside its request, and fetched as it is.
+     * A list's file or a printed selection asked for as the screen asks, `POST …/exports/{subject}.{format}`, made at
+     * once as the import worker would make it, then fetched: the client's answer is the file, or what refused it, as one
+     * made inside the request answered; a request refused before anything was queued leaves its own answer. Any other
+     * file (a report's) is still made inside its request, and fetched as it is.
      */
     protected function exportFile(string $path): void
     {
-        if (1 !== preg_match('#/api/companies/[^/]+/exports/[a-z-]+\.(csv|xlsx)(\?|$)#', $path)) {
+        if (1 !== preg_match('#/api/companies/[^/]+/exports/[a-z-]+\.(csv|xlsx|pdf|zip)(\?|$)#', $path)) {
             $this->client->request('GET', $path);
 
             return;
@@ -1123,6 +1123,28 @@ abstract class ApiTestCase extends WebTestCase
         $tokens->setToken(null);
         try {
             return $this->handOver($bus);
+        } finally {
+            $tokens->setToken($signedIn);
+        }
+    }
+
+    /**
+     * Hands the worker messages taken from the queue (`queued()`) before a later request emptied it, as a worker reaching
+     * them only after that request would: what the job reads then is what stands after it.
+     *
+     * @param list<object> $messages
+     */
+    protected function deliverLater(array $messages, string $transport = 'imports'): void
+    {
+        $bus = static::getContainer()->get(MessageBusInterface::class);
+        $tokens = static::getContainer()->get(TokenStorageInterface::class);
+        $signedIn = $tokens->getToken();
+        $tokens->setToken(null);
+        try {
+            foreach ($messages as $message) {
+                $bus->dispatch(Envelope::wrap($message)->with(new ReceivedStamp($transport)));
+            }
+            $this->handOver($bus);
         } finally {
             $tokens->setToken($signedIn);
         }

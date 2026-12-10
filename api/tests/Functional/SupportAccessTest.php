@@ -201,8 +201,9 @@ final class SupportAccessTest extends ApiTestCase
         $this->getJson($this->path('/export-jobs/'.Uuid::v7()->toRfc4122().'/file'));
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertSame('support_read_only', $this->json()['error']);
-        $this->getJson($this->path('/exports/invoices.pdf'));
+        $this->postJson($this->path('/exports/invoices.pdf'), null);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        self::assertSame('support_read_only', $this->json()['error']);
         // The month's withholding declaration carries every payment withheld at once: an export by another path.
         $this->getJson($this->path('/withholding-declarations/tej/2026-10'));
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);

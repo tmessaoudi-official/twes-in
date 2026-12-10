@@ -30,6 +30,9 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(name: 'idx_import_job_target', columns: ['target_id'])]
 class ImportJob implements CompanyOwned
 {
+    /** The option marking a file a module declares, read by `isMadeFile`. */
+    private const string MADE_FILE = 'made';
+
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
     private Uuid $id;
@@ -154,6 +157,20 @@ class ImportJob implements CompanyOwned
         return $job;
     }
 
+    /**
+     * A file a module has the worker make (a selection printed), under its parameters and format, named when asked, on
+     * the proof judged then: marked so the worker and the fetch read its module's declaration, not a list's.
+     *
+     * @param array<string, mixed> $query
+     */
+    public static function madeFile(Uuid $id, Company $company, string $subject, Uuid $accountId, string $format, array $query, string $fileName, bool $stepUpProved, \DateTimeImmutable $createdAt): self
+    {
+        $job = new self($id, $company, $subject, $accountId, ['format' => $format, 'query' => $query, self::MADE_FILE => true], $fileName, null, $stepUpProved, $createdAt);
+        $job->kind = ImportJobKind::Export->value;
+
+        return $job;
+    }
+
     private static function for(ImportJobKind $kind, Uuid $id, Company $company, string $subject, Uuid $accountId, Uuid $targetId, bool $stepUpProved, \DateTimeImmutable $createdAt): self
     {
         $job = new self($id, $company, $subject, $accountId, [], null, null, $stepUpProved, $createdAt);
@@ -181,6 +198,12 @@ class ImportJob implements CompanyOwned
     public function getAccountId(): Uuid
     {
         return $this->accountId;
+    }
+
+    /** Whether the file is one a module declares (`madeFile`) rather than a list's own. */
+    public function isMadeFile(): bool
+    {
+        return true === ($this->options[self::MADE_FILE] ?? null);
     }
 
     /** @return array<string, mixed> */

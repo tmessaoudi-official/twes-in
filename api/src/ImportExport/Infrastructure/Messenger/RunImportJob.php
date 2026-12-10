@@ -15,7 +15,10 @@ use App\ImportExport\Application\Export\AlsoAsks;
 use App\ImportExport\Application\Export\ExportCatalogue;
 use App\ImportExport\Application\Export\ExportFiles;
 use App\ImportExport\Application\Export\ExportQuery;
+use App\ImportExport\Application\Export\ExportRefused;
+use App\ImportExport\Application\Export\MadeFiles;
 use App\ImportExport\Application\Export\UnknownExportSubject;
+use App\ImportExport\Application\Export\UnwritableExport;
 use App\ImportExport\Application\ImportCatalogue;
 use App\ImportExport\Application\RunImport;
 use App\ImportExport\Application\Undo\ImportNotUndoable;
@@ -36,6 +39,7 @@ use App\Records\Domain\Exception\RemovalNoLongerPending;
 use App\Records\Infrastructure\Http\RemovalAnswers;
 use App\Shared\Application\LiveChange;
 use App\Shared\Application\LiveChanges;
+use App\Shared\Application\PdfRenderingFailed;
 use App\Shared\Application\Spreadsheet\SpreadsheetFormat;
 use App\Shared\Application\Spreadsheet\SpreadsheetReader;
 use App\Shared\Application\Spreadsheet\UnreadableSpreadsheet;
@@ -62,8 +66,8 @@ use Symfony\Component\Uid\Uuid;
 /**
  * Runs a job for its company and as the person who sent it, judged again now (they may have left, or their role
  * changed, or the company switched the subject's module off): a file sent to be imported or previewed, an import's
- * undo, the restore of what an undo took, each as its request would run it, or a list written as a file, kept on the
- * job for its person to fetch, which reads only what the list's screen would show them. What the work said beyond its subject
+ * undo, the restore of what an undo took, each as its request would run it, or a list written as a file or a
+ * selection printed, kept on the job for its person to fetch, which reads only what the list's screen would show them. What the work said beyond its subject
  * (`Effects`), which no answer carries from a worker, is kept on the job for the screen waiting on it.
  *
  * A file's run: The import is the one a request runs, unchanged: one unit of work per file,
@@ -87,6 +91,10 @@ final readonly class RunImportJob
     public const string NOT_FOUND = 'not_found';
     /** A list's filter its file cannot be made under; the report names it, the file's address says it. */
     public const string FILTER_REFUSED = 'filter_refused';
+    /** A module's file that could not be made of what it read once made; the report keeps the refusal, the fetch says it. */
+    public const string FILE_REFUSED = 'file_refused';
+    /** A module's file the renderer did not render, answered at its fetch as a moment to wait. */
+    public const string RENDERER_UNAVAILABLE = 'renderer_unavailable';
 
     /** A list's file the disk had no room to write, answered at its fetch as the storage full. */
     public const string STORAGE_FULL = 'storage_full';
@@ -117,6 +125,7 @@ final readonly class RunImportJob
         private StagedEffects $effects,
         private ExportCatalogue $exports,
         private ExportFiles $files,
+        private MadeFiles $made,
         private CompanyGuard $guard,
         #[Autowire(service: 'doctrine')] private ManagerRegistry $registry,
     ) {
@@ -257,18 +266,32 @@ final readonly class RunImportJob
      */
     private function exported(ImportJob $job): void
     {
-        $id = $job->getId();
-        $accountId = $job->getAccountId();
+        $subject = $job->getSubject();
+        $options = $job->getOptions();
+        $format = \is_string($options['format'] ?? null) ? $options['format'] : '';
+        $query = new ExportQuery(\is_array($options['query'] ?? null) ? $options['query'] : []);
         try {
-            $permission = $this->exports->declaration($job->getSubject())->permission();
+            $permission = ($job->isMadeFile() ? $this->made->declaration($subject) : $this->exports->declaration($subject))->permission();
         } catch (UnknownExportSubject) {
-            $this->ended($id, $accountId, ImportJobStatus::Refused, self::NOT_FOUND, null, null);
+            $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Refused, self::NOT_FOUND, null, null);
 
             return;
         }
-        $options = $job->getOptions();
-        $format = SpreadsheetFormat::from(\is_string($options['format'] ?? null) ? $options['format'] : '');
-        $query = new ExportQuery(\is_array($options['query'] ?? null) ? $options['query'] : []);
+        $this->kept($job, $permission, $job->isMadeFile()
+            ? fn (Company $company, string $path): ?array => $this->make($subject, $company, $query, $format, $path)
+            : fn (Company $company, string $path): ?array => $this->write($subject, $company, $query, SpreadsheetFormat::from($format), $path));
+    }
+
+    /**
+     * Makes a file in a scratch path for the company, as the job's sender, and keeps its bytes on the job: `$make`
+     * writes it, or answers how the job ends without one.
+     *
+     * @param callable(Company, string): (array{ImportJobStatus, string, array<string, mixed>|null}|null) $make
+     */
+    private function kept(ImportJob $job, string $permission, callable $make): void
+    {
+        $id = $job->getId();
+        $accountId = $job->getAccountId();
         try {
             $path = $this->scratch->path('twes-export-');
         } catch (StorageFull|Unavailable $unprepared) {
@@ -277,30 +300,19 @@ final readonly class RunImportJob
             return;
         }
         try {
-            $ended = $this->acting->run($job->getCompany()->getId(), $accountId, $permission, function (Company $company) use ($job, $format, $query, $path): array {
-                try {
-                    $declaration = $this->exports->declarationFor($job->getSubject(), $company);
-                } catch (UnknownExportSubject) {
-                    return [ImportJobStatus::Refused, self::NOT_FOUND, null, null];
-                }
-                foreach ($declaration instanceof AlsoAsks ? $declaration->alsoAsks() : [] as $also) {
-                    if (!$this->guard->may($company, $also)) {
-                        return [ImportJobStatus::Refused, self::NOT_FOUND, null, null];
-                    }
-                }
-                try {
-                    $this->files->write($declaration, $job->getSubject(), $company, $query, $format, $path);
-                } catch (InvalidFilter $refused) {
-                    return [ImportJobStatus::Refused, self::FILTER_REFUSED, ['filter' => $refused->filter, 'message' => $refused->getMessage()], null];
+            $ended = $this->acting->run($job->getCompany()->getId(), $accountId, $permission, static function (Company $company) use ($make, $path): array {
+                $refused = $make($company, $path);
+                if (null !== $refused) {
+                    return [...$refused, null];
                 }
                 $made = @file_get_contents($path);
                 if (false === $made) {
-                    throw new UnwritableSpreadsheet('The file written could not be read back.');
+                    throw new UnwritableExport('The file written could not be read back.');
                 }
 
                 return [ImportJobStatus::Done, null, ['bytes' => \strlen($made)], $made];
             });
-        } catch (UnwritableSpreadsheet $failure) {
+        } catch (UnwritableSpreadsheet|UnwritableExport $failure) {
             // Read while the file is still there: what kept it is the room left on the disk, or anything else.
             $ended = [ImportJobStatus::Failed, self::unprepared($this->scratch->unprepared($failure)), null, null];
         } finally {
@@ -308,6 +320,54 @@ final readonly class RunImportJob
         }
         [$status, $reason, $report, $made] = $ended;
         $this->ended($id, $accountId, $status, $reason, $report, null, $made);
+    }
+
+    /**
+     * A list's file, under what its screen also asks.
+     *
+     * @return array{ImportJobStatus, string, array<string, mixed>|null}|null
+     */
+    private function write(string $subject, Company $company, ExportQuery $query, SpreadsheetFormat $format, string $path): ?array
+    {
+        try {
+            $declaration = $this->exports->declarationFor($subject, $company);
+        } catch (UnknownExportSubject) {
+            return [ImportJobStatus::Refused, self::NOT_FOUND, null];
+        }
+        foreach ($declaration instanceof AlsoAsks ? $declaration->alsoAsks() : [] as $also) {
+            if (!$this->guard->may($company, $also)) {
+                return [ImportJobStatus::Refused, self::NOT_FOUND, null];
+            }
+        }
+        try {
+            $this->files->write($declaration, $subject, $company, $query, $format, $path);
+        } catch (InvalidFilter $refused) {
+            return [ImportJobStatus::Refused, self::FILTER_REFUSED, ['filter' => $refused->filter, 'message' => $refused->getMessage()]];
+        }
+
+        return null;
+    }
+
+    /**
+     * A module's file, made of what it reads as it stands now: that may have changed since it was asked for.
+     *
+     * @return array{ImportJobStatus, string, array<string, mixed>|null}|null
+     */
+    private function make(string $subject, Company $company, ExportQuery $query, string $format, string $path): ?array
+    {
+        try {
+            $this->made->declarationFor($subject, $company)->make($company, $query, $format, $path);
+        } catch (UnknownExportSubject) {
+            return [ImportJobStatus::Refused, self::NOT_FOUND, null];
+        } catch (ExportRefused $refused) {
+            return [ImportJobStatus::Refused, self::FILE_REFUSED, $refused->report()];
+        } catch (PdfRenderingFailed $failure) {
+            $this->logger->warning('A made file was not rendered.', ['exception' => $failure]);
+
+            return [ImportJobStatus::Failed, self::RENDERER_UNAVAILABLE, null];
+        }
+
+        return null;
     }
 
     private static function unprepared(StorageFull|Unavailable $unprepared): string

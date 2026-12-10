@@ -14,12 +14,11 @@ use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
- * The seconds a request whose work grows with what a person handed in is given is the operator's
- * (app.long_request.max_seconds: LongRequest), within bounds checked when the container is built. It is also how old a
- * write's claim must be before SubmissionGuard takes it back, so a value shorter than the longest import lets a retry make
- * a running import a second time: a minute, nginx's own default wait, is the floor, an import of 4,100 products having
- * taken 50 s on a developer's machine. Past a quarter hour a lost write's key stays claimed that long, and a worker thread
- * is held by one request. infra/web/nginx.conf waits exactly as long, which LongRequestRoutesTest holds.
+ * How old a write's claim must be before SubmissionGuard takes it back as never made is the operator's
+ * (app.long_request.max_seconds), within bounds checked when the container is built: a value shorter than the longest
+ * request lets a retry make a running write a second time, so a minute, nginx's own default wait, is the floor; past a
+ * quarter hour a lost write's key stays claimed that long. Work that grows with what a person chose runs on the import
+ * worker, never inside a request.
  */
 final class LongRequestBounds implements CompilerPassInterface
 {

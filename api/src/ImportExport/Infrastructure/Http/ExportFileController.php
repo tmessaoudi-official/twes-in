@@ -16,7 +16,11 @@ use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\ImportExport\Application\Export\AlsoAsks;
+use App\ImportExport\Application\Export\DeclaresMadeFile;
 use App\ImportExport\Application\Export\ExportCatalogue;
+use App\ImportExport\Application\Export\ExportQuery;
+use App\ImportExport\Application\Export\ExportRefused;
+use App\ImportExport\Application\Export\MadeFiles;
 use App\ImportExport\Application\Export\UnknownExportSubject;
 use App\ImportExport\Domain\Exception\ImportJobFileGone;
 use App\ImportExport\Domain\Repository\ImportJobRepository;
@@ -45,7 +49,8 @@ use Symfony\Component\Uid\Uuid;
  * again, and who is at the screen is asked again, as for every file carrying the company out whole: the proof given when
  * the file was asked for may have lapsed while it was made, and the page then asks for it and fetches again. Each file
  * handed out is on record with what it held; the record's kind is `export`, which no screen reloads on.
- * A file the list's filters could not be made under answers the refusal the request would have, for the page to say.
+ * A file the list's filters could not be made under answers the refusal the request would have, for the page to say;
+ * so does a made file that could not be made of what it read once made, or a renderer that did not render.
  */
 #[AsController]
 final readonly class ExportFileController implements BulkFile, DeclaresAuditActions
@@ -53,6 +58,7 @@ final readonly class ExportFileController implements BulkFile, DeclaresAuditActi
     public function __construct(
         private ImportJobRepository $jobs,
         private ExportCatalogue $catalogue,
+        private MadeFiles $made,
         private CompanyGuard $guard,
         private AuditTrail $audit,
         private ConfirmStepUp $stepUp,
@@ -68,9 +74,17 @@ final readonly class ExportFileController implements BulkFile, DeclaresAuditActi
         if (null === $job || ImportJobKind::Export !== $job->getKind()) {
             throw new NotFoundHttpException('No such file of yours.');
         }
+        $options = $job->getOptions();
+        $format = \is_string($options['format'] ?? null) ? $options['format'] : '';
+        $made = $job->isMadeFile();
         try {
-            $company = $this->guard->companyForActing($companyPath, $this->catalogue->declaration($job->getSubject())->permission());
-            $declaration = $this->catalogue->declarationFor($job->getSubject(), $company);
+            if ($made) {
+                $company = $this->guard->companyForActing($companyPath, $this->made->declaration($job->getSubject())->permission());
+                $declaration = $this->made->declarationFor($job->getSubject(), $company);
+            } else {
+                $company = $this->guard->companyForActing($companyPath, $this->catalogue->declaration($job->getSubject())->permission());
+                $declaration = $this->catalogue->declarationFor($job->getSubject(), $company);
+            }
         } catch (UnknownExportSubject $unknown) {
             throw new NotFoundHttpException($unknown->getMessage(), $unknown);
         }
@@ -91,6 +105,12 @@ final readonly class ExportFileController implements BulkFile, DeclaresAuditActi
             $message = $report['message'] ?? null;
             throw ExportController::refused(new InvalidFilter(\is_string($filter) ? $filter : '', \is_string($message) ? $message : ''));
         }
+        if (ImportJobStatus::Refused === $job->getStatus() && RunImportJob::FILE_REFUSED === $job->getReason()) {
+            throw ExportController::madeRefused(ExportRefused::fromReport($report));
+        }
+        if (ImportJobStatus::Failed === $job->getStatus() && RunImportJob::RENDERER_UNAVAILABLE === $job->getReason()) {
+            throw new Unavailable('The PDF could not be rendered; try again shortly.', Unavailable::RENDERER);
+        }
         // A file the worker could not write answers what kept it, as one written inside the request would have.
         if (ImportJobStatus::Failed === $job->getStatus() && RunImportJob::STORAGE_FULL === $job->getReason()) {
             throw new StorageFull('The disk had no room left to prepare this file.');
@@ -108,16 +128,16 @@ final readonly class ExportFileController implements BulkFile, DeclaresAuditActi
             throw new NotFoundHttpException('This file is no longer kept.', $gone);
         }
 
-        $options = $job->getOptions();
-        $format = SpreadsheetFormat::from(\is_string($options['format'] ?? null) ? $options['format'] : '');
         $query = \is_array($options['query'] ?? null) ? $options['query'] : [];
-        $this->audit->record(new AuditEntry('export', $company->getId(), 'export.downloaded', $account, ['subject' => $job->getSubject(), 'format' => $format->value, 'filters' => array_keys($query)], $company->getId()));
+        // A made file says what it was made of; a list's names its own subject and the filters it was made under.
+        $audited = $declaration instanceof DeclaresMadeFile ? $declaration->audited(new ExportQuery($query)) : ['subject' => $job->getSubject(), 'filters' => array_keys($query)];
+        $this->audit->record(new AuditEntry('export', $company->getId(), 'export.downloaded', $account, ['subject' => $audited['subject'], 'format' => $format, 'filters' => $audited['filters']], $company->getId()));
 
         $response = new Response($bytes, Response::HTTP_OK, [
-            'Content-Type' => $format->mediaType(),
+            'Content-Type' => ($declaration instanceof DeclaresMadeFile ? $declaration->mediaType($format) : SpreadsheetFormat::from($format)->mediaType()),
             'Cache-Control' => 'private, no-store',
         ]);
-        $name = $job->getFileName() ?? $job->getSubject().'.'.$format->extension();
+        $name = $job->getFileName() ?? $job->getSubject().'.'.$format;
         $response->headers->set('Content-Disposition', HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $name, self::fallback($name)));
 
         return $response;

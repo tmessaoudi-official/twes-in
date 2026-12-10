@@ -24,7 +24,7 @@ use App\Shared\Domain\ValueObject\WatermarkIntensity;
 use App\Shared\Domain\ValueObject\WatermarkSpread;
 use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
 
-/** Documents the PDF and Factur-X downloads, plain controllers API Platform does not describe (InvoicePdfController, InvoiceSelectionPdfController, FacturXController). */
+/** Documents the PDF and Factur-X downloads, plain controllers API Platform does not describe (InvoicePdfController, FacturXController) and the printed selection, which ExportController queues. */
 #[AsDecorator('api_platform.openapi.factory')]
 final readonly class InvoicesOpenApi implements OpenApiFactoryInterface
 {
@@ -120,22 +120,26 @@ final readonly class InvoicesOpenApi implements OpenApiFactoryInterface
             ],
         )));
 
-        $openApi->getPaths()->addPath('/api/companies/{companyId}/exports/invoices.{format}', new PathItem(get: new Operation(
+        $openApi->getPaths()->addPath('/api/companies/{companyId}/exports/invoices.{format}', new PathItem(post: new Operation(
             operationId: 'invoiceSelectionPdf',
             tags: ['Invoice'],
             responses: [
-                '200' => new Response(
-                    'The invoices chosen, each as its own PDF gives it and in the order chosen: merged into one PDF, or one PDF each in a zip',
-                    new \ArrayObject([
-                        'application/pdf' => new MediaType(new \ArrayObject(['type' => 'string', 'format' => 'binary'])),
-                        'application/zip' => new MediaType(new \ArrayObject(['type' => 'string', 'format' => 'binary'])),
-                    ]),
+                '202' => new Response(
+                    'Asked for: the import worker prints the invoices chosen as they stand then, each as its own PDF gives it and in the order chosen, merged into one PDF or one PDF each in a zip. Wait on `job` (`GET …/import-jobs/{id}`), then fetch `file` (`GET …/export-jobs/{id}/file`), which answers the file, or a 422 when nothing chosen could be printed by then, or a 503 renderer_unavailable',
+                    new \ArrayObject(['application/json' => new MediaType(new \ArrayObject([
+                        'type' => 'object',
+                        'required' => ['id', 'job', 'file'],
+                        'properties' => [
+                            'id' => ['type' => 'string', 'format' => 'uuid'],
+                            'job' => ['type' => 'string', 'description' => 'Where the job is read until it ends'],
+                            'file' => ['type' => 'string', 'description' => 'Where the file is fetched once made'],
+                        ],
+                    ]))]),
                 ),
                 '401' => new Response('Not signed in'),
                 '403' => new Response('`step_up_required`: the person has not proved who they are in the last few minutes'),
                 '404' => new Response('No such company, no invoice.read, or the module is switched off'),
                 '422' => new Response('No id, more than a list page of them, one that is not an identifier, or none of them printed'),
-                '503' => new Response('The renderer could not produce a PDF (renderer_unavailable); try again after Retry-After'),
             ],
             summary: 'The invoices selected on a list as one PDF or a zip of PDFs',
             parameters: [

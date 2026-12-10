@@ -34,7 +34,7 @@ use Psr\Clock\ClockInterface;
 final readonly class InvoiceExport implements WritesAmounts
 {
     private const int BATCH = 200;
-    private const string KEY = 'invoices';
+    public const string KEY = 'invoices';
 
     public function __construct(private ManageInvoices $manage, private InvoiceTotals $totals, private ClockInterface $clock, private CurrencyScales $scales)
     {

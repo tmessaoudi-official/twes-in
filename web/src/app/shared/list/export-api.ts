@@ -16,8 +16,10 @@ export interface ExportRefused {
   readonly refusals: readonly FieldRefusal[];
 }
 
-/** A list's file, which the import worker makes: the company it is of is the address's. */
-const LIST_FILE = /^\/api\/companies\/([^/?]+)\/exports\/[a-z-]+\.(?:csv|xlsx)(?:\?|$)/;
+/**
+ * A file the import worker makes, a list's own or a selection printed: the company it is of is the address's.
+ */
+const LIST_FILE = /^\/api\/companies\/([^/?]+)\/exports\/[a-z-]+\.(?:csv|xlsx|pdf|zip)(?:\?|$)/;
 
 /** The address a file is fetched from once made. */
 export interface ExportMade {
@@ -35,7 +37,7 @@ export class ExportApi {
   private readonly http = inject(HttpClient);
   private readonly injector = inject(Injector);
 
-  /** Whether an address names a list's own file, which the worker makes before it is fetched. */
+  /** Whether an address names a list's own file or a printed selection, which the worker makes before it is fetched. */
   listFile(address: string): boolean {
     return LIST_FILE.test(address);
   }

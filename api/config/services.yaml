@@ -111,11 +111,10 @@ parameters:
     # turning that kind's mail off.
     app.notification.open_url: '%env(DEFAULT_URI)%/'
     app.notification.stop_url: '%env(DEFAULT_URI)%/notifications/stop/{token}'
-    # The seconds a request whose work grows with what a person chose is given (LongRequest): a printed selection, of
-    # which 100 drafts printed 37 s on a developer's machine, release kernel; a shop's small computer may take several
-    # times that. An import, its undo and the restore of what one took run on the import worker instead. PHP's own
-    # limit is lifted to it on those routes alone, never shortened, and infra/web/nginx.conf waits as long for the answer
-    # (LongRequestRoutesTest). Checked when the container is built (LongRequestBounds): 60 to 900.
+    # The seconds a request that adds may take before its claim is taken back as never made (SubmissionGuard): longer
+    # than any request runs. A request whose work grows with what a person chose (an import, its undo, a list's file, a
+    # printed selection) runs on the import worker instead. Checked when the container is built (LongRequestBounds):
+    # 60 to 900.
     app.long_request.max_seconds: 240
     # The hours a key sent with a write that adds is kept, with what the write answered, for a retry to be answered again
     # rather than made again (SubmissionGuard): a lost answer is retried within minutes; the hourly purge forgets the rest.
