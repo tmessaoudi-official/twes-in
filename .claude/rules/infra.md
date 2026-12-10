@@ -68,7 +68,9 @@ the end of § Lessons here.
   (`scripts/onprem/onprem-check.sh`, compose project `twes-onprem-check`, ports 80 and 443, about ten minutes; CI's
   `onprem-check` workflow, weekly and on a shop's paths) installs,
   rolls back, restores and refuses an unsigned tag for real; the restore steps are docs/RUNBOOK.md « Restore a shop »,
-  releasing to shops « Release to the shops ». `make update-rehearsal FILES=<a shop's five import files> [FROM=<tag>]
+  releasing to shops « Release to the shops ». `make move-check` (`scripts/onprem/move-check.sh`, compose projects
+  `twes-move-check-from` and `-to`, 80 and 443, CI's `move-check` workflow beside `onprem-check`) exports a shop, takes it
+  down and imports it on a clone where nothing was deployed, killed once in its checks and taken again. `make update-rehearsal FILES=<a shop's five import files> [FROM=<tag>]
   [TO=<commit>]` (`scripts/onprem/update-rehearsal.sh`, compose project `twes-update-rehearsal`, 80 and 443, about
   twenty minutes, never beside `make onprem-check`) takes the update that shop will take on its own files before each
   tag: the release out installed by `twes update`, the files imported, the commit taken by `twes update`, every table,

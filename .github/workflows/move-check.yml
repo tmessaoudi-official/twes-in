@@ -1,0 +1,48 @@
+# The move check (scripts/onprem/move-check.sh, docs/START.md § 16): a shop's installation exported by twes export,
+# its computer taken down, and imported by twes import on a clone where nothing was ever deployed, killed once in its
+# checks and taken again, with real containers, which twes.test.sh's fakes cannot show. Weekly, by hand, and on the
+# pushes that run onprem-check. Not one of ci.yml's required checks.
+name: move-check
+
+on:
+  schedule:
+    - cron: "47 5 * * 1"
+  workflow_dispatch:
+  push:
+    # A cloud session's branch too (`claude/...`, `ccr-...`, `cloud/...`, as ci.yml), so its change to these paths is
+    # checked before the developer lands it; nothing here needs a secret.
+    branches: [master, 'claude/**', 'ccr-*', 'cloud/**', 'release/**']
+    paths:
+      - compose.yaml
+      - compose.prod.yaml
+      - compose.backup.yaml
+      - compose.backup-local.yaml
+      - compose.backup-offsite.yaml
+      - compose.deploy.yaml
+      - compose.onprem.yaml
+      - compose.release.yaml
+      - infra/onprem/**
+      - infra/postgres/**
+      - scripts/onprem/**
+      - scripts/release/**
+      - scripts/deploy/**
+      - .github/workflows/move-check.yml
+
+# Every job reads the checkout and nothing more (security map F9: the default token's rights depend on a repository setting).
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # The check commits the tree on top of HEAD and publishes it as a release, built as the version git says it is.
+        with:
+          fetch-depth: 0
+      - run: make move-check

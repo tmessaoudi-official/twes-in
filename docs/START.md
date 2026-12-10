@@ -1190,6 +1190,17 @@ refused with the release unchanged and the operator told. It runs as the compose
 ports 80 and 443 free, and takes about ten minutes. CI's `onprem-check` workflow runs it weekly and on any push changing
 what a shop runs; the proof `make release-tag` asks for is still written only by a run on the tagged tree.
 
+**The move check.** `make move-check` installs a release from the working tree as the on-premises check does, gives its
+first company an issued invoice and a logo, writes the archive with `twes export` and takes that computer down, volumes
+and all. On another clone with its own values and compose project, where nothing was ever deployed, `twes import` is
+killed (its whole process group) once its stack has started and its checks have begun: it must be left held and marked,
+the first attempt's timeline in the archive. `twes import` of the same archive must then end imported, the database on
+a timeline of its own, pgBackRest's check passing and a new backup made, the operator signing in with the same password
+and authenticator through the authority the phones trusted, the invoice issued with its number and the logo's bytes
+the same. It runs as the compose projects `twes-move-check-from` and `twes-move-check-to`, needs ports 80 and 443 free
+(never beside the on-premises check or the update rehearsal); CI's `move-check` workflow runs it weekly and on the same
+pushes as `onprem-check`.
+
 **The update rehearsal.** `make update-rehearsal FILES=<directory of a shop's five import files> [FROM=<release tag>]
 [TO=<commit>]` takes, before a tag, the update that shop will take: it installs the release out (the newest tag by
 default) by `twes update` as `twes install` leaves a shop, the demo switched off, imports the files through the import's

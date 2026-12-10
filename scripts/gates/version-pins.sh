@@ -18,7 +18,7 @@
 #   Symfony minor          every symfony/* pinned "X.Y.*" = composer.json extra.symfony.require
 #   Angular major          every @angular/* in web/package.json = @angular/core's
 #   registry               the throwaway registry of the shop check (scripts/onprem/onprem-check.sh) = the staging
-#                          check's (scripts/staging/staging-check.sh)
+#                          check's (scripts/staging/staging-check.sh) = the update rehearsal's and the move check's
 #   docker CLI             the tools image copies the CLI and its compose plugin from one docker image (infra/api/Dockerfile)
 #   Composer               infra/api/Dockerfile's composer image = the RC lane's (infra/api/rc.Dockerfile)
 #   PHP extensions         every extension infra/api/Dockerfile installs is installed by the RC lane too (it may add
@@ -138,6 +138,12 @@ staging_registry=$(grab scripts/staging/staging-check.sh '^REGISTRY_IMAGE=regist
 if [[ -z "$onprem_registry" ]]; then problem "registry image: found none in scripts/onprem/onprem-check.sh (REGISTRY_IMAGE=registry:<tag>)"
 elif [[ -z "$staging_registry" ]]; then problem "registry image: found none in scripts/staging/staging-check.sh (REGISTRY_IMAGE=registry:<tag>)"
 elif [[ "$staging_registry" != "$onprem_registry" ]]; then problem "registry image: scripts/staging/staging-check.sh runs $(inline "$staging_registry"), scripts/onprem/onprem-check.sh $(inline "$onprem_registry")"; fi
+# The shop's other two checks start the same registry: the update rehearsal and the move check.
+for copy in scripts/onprem/update-rehearsal.sh scripts/onprem/move-check.sh; do
+  found=$(grab "$copy" '^REGISTRY_IMAGE=registry:[^[:space:]]+' | sed 's/.*=//' | sort -u)
+  if [[ -z "$found" ]]; then problem "registry image: found none in $copy (REGISTRY_IMAGE=registry:<tag>)"
+  elif [[ -n "$onprem_registry" && "$found" != "$onprem_registry" ]]; then problem "registry image: $copy runs $(inline "$found"), scripts/onprem/onprem-check.sh $(inline "$onprem_registry")"; fi
+done
 
 # docker CLI: the compose plugin is built for the CLI it ships beside
 docker_cli=$(grab infra/api/Dockerfile 'COPY --from=docker:[^[:space:]]+' | sed 's/.*=//' | sort -u)

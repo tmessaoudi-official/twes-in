@@ -51,6 +51,8 @@ EOF
   mkdir -p "$d/scripts/onprem" "$d/scripts/staging"
   printf 'REGISTRY_IMAGE=registry:3.1.2\n' > "$d/scripts/onprem/onprem-check.sh"
   printf 'REGISTRY_IMAGE=registry:3.1.2\n' > "$d/scripts/staging/staging-check.sh"
+  printf 'REGISTRY_IMAGE=registry:3.1.2\n' > "$d/scripts/onprem/update-rehearsal.sh"
+  printf 'REGISTRY_IMAGE=registry:3.1.2\n' > "$d/scripts/onprem/move-check.sh"
   printf '26\n' > "$d/web/.nvmrc"
   cat > "$d/web/package.json" <<'EOF'
 {
@@ -149,6 +151,13 @@ out=$(run "$d"); check "the staging check's registry apart from the shop check's
 
 d=$(tree); rm "$d/scripts/onprem/onprem-check.sh"
 out=$(run "$d"); check "a missing shop check is refused, not skipped" $? 1 "$out" "scripts/onprem/onprem-check.sh"
+
+for copy in update-rehearsal move-check; do
+  d=$(tree); sed -i 's/registry:3.1.2/registry:3.0.0/' "$d/scripts/onprem/$copy.sh"
+  out=$(run "$d"); check "the $copy's registry apart from the shop check's is named with its file" $? 1 "$out" "scripts/onprem/$copy.sh"
+  d=$(tree); rm "$d/scripts/onprem/$copy.sh"
+  out=$(run "$d"); check "a missing $copy is refused, not skipped" $? 1 "$out" "scripts/onprem/$copy.sh"
+done
 
 d=$(tree); sed -i '0,/docker:29.9.2-cli/s//docker:29.9.0-cli/' "$d/infra/api/Dockerfile"
 out=$(run "$d"); check "the docker CLI and its compose plugin copied from two releases are refused" $? 1 "$out" "docker CLI"
