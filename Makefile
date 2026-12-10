@@ -58,7 +58,7 @@ WITH_FISCAL_XSD := bash scripts/fiscal/fetch-xsd.sh $(TOOLS_TMP)/fiscal-xsd --
 # `npm ci` only when package-lock.json is newer than the last one that finished here; an install script that
 # package.json's allowScripts does not name stops it (docs/SPEC.md § 7, scripts/gates/npm-install-scripts.sh).
 NPM_INSTALL := [ node_modules/.twes-installed -nt package-lock.json ] || { npm ci --strict-allow-scripts --no-audit --no-fund && touch node_modules/.twes-installed; }
-.PHONY: bootstrap cloud-doctor rc-lane rc-tools-image stress chaos playwright-browser tools web-tools php-lint up up-images live-refresh down reset reset-empty backup-drill deploy-check monitor-check staging-check onprem-check update-rehearsal release-tag point-master logs migrate seed fixtures operator-code versions count-lines scale-data api-openapi api-types check mutants gate gate-snapshot commit-gated gate-api gate-web gate-web-checks gate-api-static gate-api-tests gate-web-static gate-web-tests gate-licences gate-docs test-api test-web e2e gallery videos notices audit advisories tools-image web-tools-image ps-tools-tag ps-tools-image gate-powershell in-gate-licences in-gate-docs in-gate-api in-gate-api-static in-test-api in-api-openapi in-versions in-count-lines in-notices
+.PHONY: bootstrap cloud-doctor rc-lane rc-tools-image stress measure-imports chaos playwright-browser tools web-tools php-lint up up-images live-refresh down reset reset-empty backup-drill deploy-check monitor-check staging-check onprem-check update-rehearsal release-tag point-master logs migrate seed fixtures operator-code versions count-lines scale-data api-openapi api-types check mutants gate gate-snapshot commit-gated gate-api gate-web gate-web-checks gate-api-static gate-api-tests gate-web-static gate-web-tests gate-licences gate-docs test-api test-web e2e gallery videos notices audit advisories tools-image web-tools-image ps-tools-tag ps-tools-image gate-powershell in-gate-licences in-gate-docs in-gate-api in-gate-api-static in-test-api in-api-openapi in-versions in-count-lines in-notices
 
 php-lint:      ## php -l FILE=<path> in the tools container: what .claude/hooks/lint-on-write.sh runs after every edit
 	@$(TOOLS) php -l $(FILE)
@@ -296,6 +296,20 @@ stress: tools-image
 	docker compose up -d --wait --no-recreate postgres
 	( flock -n 9 || { echo "make stress: a gate holds /tmp/twes-in-gate.lock; wait for it, never side by side" >&2; exit 3; }; \
 	  $(TOOLS) sh -c 'cd api && php tests/Concurrency/Support/prepare.php && vendor/bin/phpunit -c phpunit.stress.xml' ) 9>/tmp/twes-in-gate.lock
+
+# The import measurements (api/tests/Measure, scripts/measure/import-scale.sh): a file of ROWS rows of each subject,
+# imported, previewed, updated, refused, undone and put back as the worker does, its time and memory appended to
+# api/var/measure/imports.tsv. They run on the race tests' database, each case in a transaction rolled back after it, so
+# a file's own commit is not measured; they load the machine as a suite does, so they take the gate's lock.
+MEASURE_ROWS ?= 1000
+MEASURE_MODES ?= create preview update rejected undo restore
+MEASURE_SUBJECTS ?= products
+measure-imports: ## time and memory of each import at MEASURE_ROWS rows (MEASURE_MODES, MEASURE_SUBJECTS): api/var/measure/imports.tsv
+measure-imports: tools-image
+	docker compose up -d --wait --no-recreate postgres
+	( flock -n 9 || { echo "make measure-imports: a gate holds /tmp/twes-in-gate.lock; wait for it, never side by side" >&2; exit 3; }; \
+	  $(TOOLS) sh -c 'cd api && php tests/Concurrency/Support/prepare.php' && \
+	  $(TOOLS) bash scripts/measure/import-scale.sh "$(MEASURE_ROWS)" "$(MEASURE_MODES)" "$(MEASURE_SUBJECTS)" ) 9>/tmp/twes-in-gate.lock
 
 # The chaos harness (scripts/stress/chaos.sh): a stack of its own, compose project twes-stress, no port published,
 # the api, the worker and the database killed under sellers issuing and paying; the judge holds the database to what

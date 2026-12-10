@@ -37,6 +37,7 @@ use App\Module\Vendors\Domain\Model\Vendor;
 use App\Module\Vendors\Domain\Repository\VendorRepository;
 use App\Module\Vendors\Infrastructure\Module\VendorsModule;
 use App\ModuleRegistry\Application\ModuleStates;
+use App\Shared\Infrastructure\Doctrine\LetGo;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Doctrine\ORM\EntityManagerInterface;
@@ -69,6 +70,7 @@ final readonly class ProductVendorImport implements DeclaresImport
         private CompanyGuard $guard,
         private ModuleStates $modules,
         private EntityManagerInterface $entityManager,
+        private LetGo $letGo,
     ) {
     }
 
@@ -178,7 +180,7 @@ final readonly class ProductVendorImport implements DeclaresImport
             // Doctrine's batch processing: a row's product leaves the unit of work once written, or a file costs the
             // square of its length; the next row reads it again through the repository.
             if ($this->entityManager->contains($product)) {
-                $this->entityManager->detach($product);
+                $this->letGo->detach($product);
             }
         }
     }

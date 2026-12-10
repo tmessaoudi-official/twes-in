@@ -35,6 +35,7 @@ use App\Module\Vendors\Infrastructure\Module\VendorsModule;
 use App\ModuleRegistry\Application\ModuleStates;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\Service\WrittenDay;
+use App\Shared\Infrastructure\Doctrine\LetGo;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Doctrine\ORM\EntityManagerInterface;
@@ -72,6 +73,7 @@ final readonly class PurchaseHistoryImport implements DeclaresImport
         private CompanyGuard $guard,
         private ModuleStates $modules,
         private EntityManagerInterface $entityManager,
+        private LetGo $letGo,
         private ClockInterface $clock,
     ) {
     }
@@ -153,7 +155,7 @@ final readonly class PurchaseHistoryImport implements DeclaresImport
         } finally {
             // Doctrine's batch processing: a row's product leaves the unit of work once written, as every product file does.
             if ($this->entityManager->contains($product)) {
-                $this->entityManager->detach($product);
+                $this->letGo->detach($product);
             }
         }
     }

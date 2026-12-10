@@ -1204,6 +1204,35 @@ Cheville 10 mm,6191234567897
     }
 
     /**
+     * A shop's full row names its supplier and where the product lives: the supplier link written with the product
+     * and the home and reorder point written beside it must all stand, on every row of the file.
+     */
+    public function testANewProductNamingItsSupplierAndItsHomeKeepsBoth(): void
+    {
+        $this->aZoneCoded('Z1');
+        $this->aVendor('F-001', 'Fer et Fils');
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+
+        $this->import("reference,name,unit_code,unit_price_net,supplier_number,home_location,reorder_point\nVIS-1,Vis 1,H87,1.000,F-001,Z1,5\nVIS-2,Vis 2,H87,1.000,F-001,Z1,3\n");
+
+        $this->assertImportStands();
+        self::assertSame([2, 3], $this->importReport()['created'] ?? null);
+        self::assertSame(2, $this->numberOf('SELECT COUNT(*) FROM product_vendor pv JOIN product p ON p.id = pv.product_id WHERE p.reference IN (?, ?)', ['VIS-1', 'VIS-2']));
+        self::assertSame(2, $this->numberOf('SELECT COUNT(*) FROM product_home_location h JOIN product p ON p.id = h.product_id WHERE p.reference IN (?, ?)', ['VIS-1', 'VIS-2']));
+    }
+
+    /** Its codes are the product's own rows as its suppliers are, and a reorder point re-reads it as a home does. */
+    public function testANewProductNamingItsCodeAndItsReorderPointKeepsBoth(): void
+    {
+        $this->aZoneCoded('Z1');
+        $this->signedIn(['product.read', 'product.write']);
+        $this->import("reference,name,unit_code,unit_price_net,barcode,home_location,reorder_point\nCLOU-1,Clou 1,H87,1.000,6191234567880,Z1,5\nCLOU-2,Clou 2,H87,1.000,6191234567897,Z1,3\n");
+        $this->assertImportStands();
+        self::assertSame([2, 3], $this->importReport()['created'] ?? null);
+        self::assertSame(2, $this->numberOf('SELECT COUNT(*) FROM product_barcode b JOIN product p ON p.id = b.product_id WHERE p.reference IN (?, ?)', ['CLOU-1', 'CLOU-2']));
+    }
+
+    /**
      * A file is many rows, and a row's home must leave the unit of work as its product does. A home persisted and
      * left managed still points at the product the row detached after writing it, and the NEXT row's flush walks
      * that association, finds an object it no longer knows, and takes it for a new entity — so the second row of a

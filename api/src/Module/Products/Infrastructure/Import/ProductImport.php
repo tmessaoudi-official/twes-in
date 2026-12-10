@@ -73,10 +73,10 @@ use App\ModuleRegistry\Application\ModuleStates;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
 use App\Shared\Domain\Service\TypedText;
+use App\Shared\Infrastructure\Doctrine\LetGo;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -163,7 +163,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
         private ProductCategoryRepository $categories,
         private UnitRepository $units,
         private TaxComponentRepository $taxes,
-        private EntityManagerInterface $entityManager,
+        private LetGo $letGo,
         private ProductHomes $homes,
         private ProductReorderPoints $reorderPoints,
         private EstablishmentRepository $establishments,
@@ -425,7 +425,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
             // A put-back writes one row inside an undo that goes on with the same records: it stays.
             foreach ($context->puttingBack ? [] : [$existing, $written] as $product) {
                 if (null !== $product) {
-                    $this->entityManager->detach($product);
+                    $this->letGo->detach($product);
                 }
             }
         }

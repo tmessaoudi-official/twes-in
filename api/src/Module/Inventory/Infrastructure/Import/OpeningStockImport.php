@@ -33,6 +33,7 @@ use App\Module\Products\Domain\Repository\ProductRepository;
 use App\Module\Products\Domain\ValueObject\Barcode;
 use App\Module\Products\Domain\ValueObject\BarcodeRole;
 use App\Module\Products\Infrastructure\ApiPlatform\Security\ProductPermission;
+use App\Shared\Infrastructure\Doctrine\LetGo;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Doctrine\ORM\EntityManagerInterface;
@@ -60,6 +61,7 @@ final readonly class OpeningStockImport implements DeclaresImport
         private ImportStock $stock,
         private ProductRepository $products,
         private EntityManagerInterface $entityManager,
+        private LetGo $letGo,
         private CompanyGuard $guard,
     ) {
     }
@@ -264,7 +266,7 @@ final readonly class OpeningStockImport implements DeclaresImport
     {
         foreach ([$change?->movement, $product, $place] as $written) {
             if (null !== $written && $this->entityManager->contains($written)) {
-                $this->entityManager->detach($written);
+                $this->letGo->detach($written);
             }
         }
     }

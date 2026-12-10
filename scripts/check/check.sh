@@ -19,7 +19,7 @@ words() { (($# > 1)) || return 0; local name=$1; shift; local IFS=' '; local -a 
 
 plan() {
   local f rel spec
-  local -a api_fmt=() api_test=() api_stress=() api_src=() web_fmt=() web_lint=() web_test=() web_e2e=() unchecked=()
+  local -a api_fmt=() api_test=() api_stress=() api_measure=() api_src=() web_fmt=() web_lint=() web_test=() web_e2e=() unchecked=()
   for f in "$@"; do
     f=${f#"$root/"}; f=${f#./}
     if [[ "$f" =~ [[:space:]\'\"\$\`\\] ]]; then echo "check: refused a path with a space, a quote or a shell character: $f" >&2; return 2; fi
@@ -30,6 +30,8 @@ plan() {
         rel=${f#api/}; api_fmt+=("$rel")
         # A race test runs only on its own database, through make stress (phpunit.stress.xml): never the suite's PHPUnit.
         if [[ "$rel" == tests/Concurrency/* ]]; then api_stress+=("$rel")
+        # A measurement needs the sizes it is asked for, and its own run (phpunit.measure.xml): make measure-imports.
+        elif [[ "$rel" == tests/Measure/* ]]; then api_measure+=("$rel")
         elif [[ "$rel" == tests/*Test.php ]]; then api_test+=("$rel"); fi
         [[ "$rel" == src/* ]] && api_src+=("$rel") ;;
       # What web/.prettierignore leaves out is left out here too.
@@ -51,6 +53,7 @@ plan() {
   ((${#api_fmt[@]})) && echo api-stan
   words api-test "${api_test[@]}"
   words api-stress "${api_stress[@]}"
+  words api-measure "${api_measure[@]}"
   ((${#api_test[@]})) || words api-untested "${api_src[@]}"
   words web-format "${web_fmt[@]}"
   words web-lint "${web_lint[@]}"
@@ -115,6 +118,8 @@ api() {
   ((${#untested[@]})) && echo "api: no test file given, PHPUnit not run for ${untested[*]} (name the tests in FILES)"
   local -a stress; read -ra stress <<<"$(bucket "$p" api-stress)"
   ((${#stress[@]})) && echo "api: race tests left to make stress, on their own database: ${stress[*]}"
+  local -a measure; read -ra measure <<<"$(bucket "$p" api-measure)"
+  ((${#measure[@]})) && echo "api: measurements left to make measure-imports, at the sizes it is given: ${measure[*]}"
   summary api
 }
 

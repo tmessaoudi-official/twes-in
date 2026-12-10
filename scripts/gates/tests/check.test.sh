@@ -35,6 +35,11 @@ out=$(plan "$d" api/tests/Concurrency/RaceTest.php)
 check "a race test is formatted and analysed" $? 0 "$out" "api-format tests/Concurrency/RaceTest.php"
 check "  and left to make stress, on its own database" 0 0 "$out" "api-stress tests/Concurrency/RaceTest.php"
 absent "  never run by the suite's PHPUnit" "$out" "api-test"
+mkdir -p "$d/api/tests/Measure"; echo x > "$d/api/tests/Measure/ImportScaleTest.php"
+out=$(plan "$d" api/tests/Measure/ImportScaleTest.php)
+check "a measurement is formatted and analysed" $? 0 "$out" "api-format tests/Measure/ImportScaleTest.php"
+check "  and left to make measure-imports, at the sizes it is given" 0 0 "$out" "api-measure tests/Measure/ImportScaleTest.php"
+absent "  never run by the suite's PHPUnit" "$out" "api-test"
 
 out=$(plan "$d" web/src/app/x/x-page.ts)
 check "a web source is formatted and linted" $? 0 "$out" $'web-format src/app/x/x-page.ts\nweb-lint src/app/x/x-page.ts'

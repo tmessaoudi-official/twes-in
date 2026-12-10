@@ -28,6 +28,8 @@
             <directory>tests</directory>
             <!-- Racers commit for real on a database of their own, which DAMA's per-test transaction would hide: make stress, phpunit.stress.xml. -->
             <exclude>tests/Concurrency</exclude>
+            <!-- Sized files measured against the worker's memory, one case per process: make measure-imports, phpunit.measure.xml. -->
+            <exclude>tests/Measure</exclude>
         </testsuite>
     </testsuites>
 

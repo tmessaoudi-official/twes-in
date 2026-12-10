@@ -21,6 +21,7 @@ use App\Shared\Application\RealtimePublisher;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tests\Support\RecordingRealtimePublisher;
+use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Event\PostPersistEventArgs;
 use Doctrine\ORM\Events;
 use Symfony\Component\HttpFoundation\Response;
@@ -234,6 +235,29 @@ final class ImportJobTest extends ApiTestCase
             static fn (array $push): mixed => $push['data']['id'] ?? null,
             array_filter($this->publisher->pushed, static fn (array $push): bool => 'import_job' === ($push['data']['kind'] ?? null)),
         )));
+    }
+
+    public function testAJobWhoseFlushFailsBeforeWritingEndsAsFailed(): void
+    {
+        $this->client->disableReboot();
+        $job = $this->send('product-categories', "name,parent\nRefusée,\n");
+        // Refused before the flush writes anything, which leaves the entity manager open with the category still to
+        // insert: the end, written through it, would flush it again.
+        $this->em()->getEventManager()->addEventListener(Events::onFlush, new class {
+            public function onFlush(OnFlushEventArgs $args): void
+            {
+                foreach ($args->getObjectManager()->getUnitOfWork()->getScheduledEntityInsertions() as $entity) {
+                    if ($entity instanceof ProductCategory) {
+                        throw new \RuntimeException('Refused before the write.');
+                    }
+                }
+            }
+        });
+
+        $this->deliverQueued();
+
+        $row = $this->stored($job);
+        self::assertSame(['failed', 'failed'], [$row['status'], $row['reason']]);
     }
 
     /**

@@ -119,9 +119,12 @@ final readonly class RunImportJob
         } catch (\Throwable $failure) {
             $this->logger->error('The import job {job} failed: {message}', ['job' => $job->getId()->toRfc4122(), 'message' => $failure->getMessage(), 'exception' => $failure]);
             // A flush that failed closed the entity manager, through which the end is written: it is opened again,
-            // in place, so every service holding it writes through the new one.
+            // in place, so every service holding it writes through the new one. One refused before writing leaves it
+            // open with the failed work still in it, which the end's flush would try again: that work is let go.
             if (!$this->entityManager->isOpen()) {
                 $this->registry->resetManager();
+            } else {
+                $this->entityManager->clear();
             }
             $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Failed, self::FAILED, null, null);
         }
