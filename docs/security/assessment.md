@@ -59,7 +59,7 @@ unauthenticated network actor can exploit with a fix to take today.
 | CVE-2026-78669, CVE-2026-78667 Go stdlib | caddy (the edge) | reachable, DoS, low | HTTP/2 and range-request CPU floods on the only published port; no Caddy release carries Go 1.26.9 yet |
 | CVE-2026-116587 go-jose | caddy (the edge, the phone door, the monitor) | not reachable | a crafted JWK; no Caddyfile loads a JWT or JWK module and ACME reads none from outside; fixed in Caddy 2.11.9, whose image is not published yet |
 | 60 GlitchTip advisories (certifi critical; libpq5, aiohttp, pyasn1, urllib3, zlib, dnspython, msgpack, oauthlib, setuptools), 3 Gatus (go-jose, klauspost/compress, x/image) | glitchtip 7.0.0, gatus v5.38.0 (the monitor) | not reachable | read in each image on 2026-11-20: aiohttp's fixes are server-side and granian serves GlitchTip; libpq5 holds none of PostgreSQL's server or tool code; the rest sit behind features the monitor does not configure (uptime, Stripe, social sign-in, cloud storage, Gatus' OIDC) or tools that never run (pip, easy_install, apt). No newer release of either; each id is in `.trivyignore` with its reason, read by the weekly scan, which now reads the monitor's compose file |
-| brotli, expat, libx11 | web | not reachable | nginx loads none of them; `nginx:1.31.9-alpine-slim` ships none |
+| brotli, expat, libx11 | web | not reachable | nginx loads none of them; `nginx:1.31.11-alpine-slim` ships none |
 
 ## Findings, worst first
 

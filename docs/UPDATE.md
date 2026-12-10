@@ -105,6 +105,20 @@ verdict and an `exp:` date. A package whose repository is a split of a monorepo 
 components and polyfills, webauthn-lib, async-aws's clients) has its advisories on the monorepo: a new dependency from
 such a family adds the monorepo to the script's `extra` list.
 
+#### A runtime's own advisory
+
+No package audit reads a runtime built from its own sources: php-src publishes for `ext-session`, which no lock holds,
+and the api image's PHP rides on FrankenPHP's tag. The same weekly workflow's `runtimes` job
+(`scripts/security/runtime-advisories.sh`, by hand `make runtime-advisories`, which pulls the images) reads the version
+each published image at `:master` carries (PHP and FrankenPHP with its Caddy from the api image, nginx from the web image,
+PostgreSQL from the database image, the proxy's Caddy by the digest the compose files pin; Node from the web build's pin,
+as the web image carries none) and fails on: a php-src GitHub advisory whose range holds our PHP, a security release of
+PHP's branch or Node's major newer than ours (triaged as `php-<release>` or `node-<release>`), a postgresql.org advisory whose fixed release of our major is past ours, an
+nginx.org advisory whose vulnerable range holds ours, or a Caddy or FrankenPHP GitHub advisory whose range does. Take the
+release (rule 5 still holds an x.y.0 until its .1: triage it meanwhile with that verdict), or triage it in `.advisoryignore`.
+The two pages it scrapes must read as at least as many advisories as they held (postgresql.org 60, nginx.org 50): fewer
+means the page changed, and the run fails rather than reading a quiet week.
+
 ### Frameworks and packages
 
 | Pin | Where | Copies that move with it | How to bump | Watch out for |

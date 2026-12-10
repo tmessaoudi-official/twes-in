@@ -58,7 +58,7 @@ WITH_FISCAL_XSD := bash scripts/fiscal/fetch-xsd.sh $(TOOLS_TMP)/fiscal-xsd --
 # `npm ci` only when package-lock.json is newer than the last one that finished here; an install script that
 # package.json's allowScripts does not name stops it (docs/SPEC.md § 7, scripts/gates/npm-install-scripts.sh).
 NPM_INSTALL := [ node_modules/.twes-installed -nt package-lock.json ] || { npm ci --strict-allow-scripts --no-audit --no-fund && touch node_modules/.twes-installed; }
-.PHONY: bootstrap cloud-doctor rc-lane rc-tools-image stress measure-imports chaos playwright-browser tools web-tools php-lint up up-images live-refresh down reset reset-empty backup-drill deploy-check monitor-check staging-check onprem-check update-rehearsal release-tag point-master logs migrate seed fixtures operator-code versions count-lines scale-data api-openapi api-types check mutants gate gate-snapshot commit-gated gate-api gate-web gate-web-checks gate-api-static gate-api-tests gate-web-static gate-web-tests gate-licences gate-docs test-api test-web e2e gallery videos notices audit advisories tools-image web-tools-image ps-tools-tag ps-tools-image gate-powershell in-gate-licences in-gate-docs in-gate-api in-gate-api-static in-test-api in-api-openapi in-versions in-count-lines in-notices
+.PHONY: bootstrap cloud-doctor rc-lane rc-tools-image stress measure-imports chaos playwright-browser tools web-tools php-lint up up-images live-refresh down reset reset-empty backup-drill deploy-check monitor-check staging-check onprem-check update-rehearsal release-tag point-master logs migrate seed fixtures operator-code versions count-lines scale-data api-openapi api-types check mutants gate gate-snapshot commit-gated gate-api gate-web gate-web-checks gate-api-static gate-api-tests gate-web-static gate-web-tests gate-licences gate-docs test-api test-web e2e gallery videos notices audit advisories runtime-advisories tools-image web-tools-image ps-tools-tag ps-tools-image gate-powershell in-gate-licences in-gate-docs in-gate-api in-gate-api-static in-test-api in-api-openapi in-versions in-count-lines in-notices
 
 php-lint:      ## php -l FILE=<path> in the tools container: what .claude/hooks/lint-on-write.sh runs after every edit
 	@$(TOOLS) php -l $(FILE)
@@ -378,6 +378,9 @@ audit: tools-image web-tools-image   ## known vulnerabilities in what is shipped
 
 advisories:   ## the maintainers' own advisories composer audit misses, read for every Composer package (scripts/security/advisory-feeds.sh, .advisoryignore; CI's advisory-feeds workflow, weekly); runs on the host's gh, signed in
 	bash scripts/security/advisory-feeds.sh
+
+runtime-advisories:   ## the runtimes' own advisories (PHP, Node, nginx, PostgreSQL, Caddy, FrankenPHP) against the versions our images at :master carry (scripts/security/runtime-advisories.sh, .advisoryignore; CI's advisory-feeds workflow, weekly); pulls the images, reads GitHub through the host's gh
+	bash scripts/security/runtime-advisories.sh --images $(REGISTRY)
 
 notices: tools-image   ## regenerate THIRD-PARTY-NOTICES.md after any dependency change
 	$(TOOLS) make --no-print-directory in-notices

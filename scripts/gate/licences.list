@@ -139,6 +139,7 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/image-scan.
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/cloud-setup.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/cloud-doctor.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/advisory-feeds.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/runtime-advisories.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/twes-secrets.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/secrets-stay-files.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh infra/self-hosted/tests/logrotate.test.sh
