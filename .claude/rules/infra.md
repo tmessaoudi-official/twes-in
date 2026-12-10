@@ -157,3 +157,7 @@ the end of § Lessons here.
 - A check that sets its own `COMPOSE_FILE` or `-f` list replaces the Makefile's, and `compose.extra-ca.yaml` with it: in a
   cloud session `make backup-drill DRILL=local` died at the demo-worker's `composer install` (curl error 60), while `make
   chaos` had passed only on cached layers. Each such script adds the overlay itself; `build-extra-ca.sh` reads them (2026-12-02).
+- On a server or a shop the api container holds no owner's address, so every `doctrine:migrations:*` command there (they
+  run on the `owner` connection) reads `api/.env`'s development default and fails on 127.0.0.1:5433: `twes export` did, the
+  first time it met a real installation (move-check). A script reads migrations as the owner through `compose exec -T
+  postgres psql -U twes -d twes`; twes.test.sh's fake compose refuses the api-side call as a shop does (2026-12-10).

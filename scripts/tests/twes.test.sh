@@ -80,11 +80,15 @@ case "$mode" in
       "exec -T postgres psql -U twes -d twes -v ON_ERROR_STOP=1 -qtAX"*)
         at=$(git -C "$root" describe --exact-match --tags HEAD 2>/dev/null)
         [[ "$at" != "${PSQL_DOWN_AT:-none}" ]] || { echo "psql: connection refused" >&2; exit 2; }
+        # The last migration an export names, read as the schema's owner.
+        if [[ "$*" == *" -c "*doctrine_migration_versions* ]]; then echo 'DoctrineMigrations\Version20261114183314'; exit 0; fi
         if [[ "$*" == *" -c "* ]]; then echo "${GRANT_COLUMN:-1}"; exit 0; fi
         cat > "$TMPDIR/grants.sql"
         n=$(($(cat "$TMPDIR/grants.calls" 2>/dev/null || echo 0) + 1)); echo "$n" > "$TMPDIR/grants.calls"
         read -ra ended <<<"${GRANTS_ENDED:-0}"; echo "${ended[n - 1]:-0}" ;;
-      "exec -T api bin/console doctrine:migrations:current"*) echo 'DoctrineMigrations\Version20261114183314' ;;
+      # The migrations run as the schema's owner, whose address the api is never given: there they read the
+      # development default and fail, as on a shop (move-check, 2026-12-10).
+      "exec -T api bin/console doctrine:migrations"*) echo 'connection to server at "127.0.0.1", port 5433 failed: Connection refused' >&2; exit 1 ;;
       "exec -T api bin/console app:fiscal:inventory --json"*) echo '{"fiscal":true,"companies":[{"name":"Shop","fiscal":true}],"platform":[]}'; exit "${INVENTORY_EXIT:-3}" ;;
       "exec -T edge tar -C /data/caddy/pki/authorities -cf - local") [[ -n "${EDGE_CA:-}" ]] || exit 1; tar -C "$EDGE_CA" -cf - local ;;
       "config --images") [[ -z "${EXPORT_FOLDER:-}" ]] || find "$EXPORT_FOLDER" -type f -printf '%f\n' > "$TMPDIR/folder-seen"; printf 'ghcr.io/x/api@sha256:aa\nghcr.io/x/web@sha256:bb\n' ;;

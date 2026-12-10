@@ -91,7 +91,10 @@ export_write() { # folder, --with-images or nothing, passphrase, a record to car
   [[ "$label" =~ ^[0-9]{8}-[0-9]{6}F(_[0-9]{8}-[0-9]{6}[DI])?$ ]] || refuse "the final backup was not made: nothing exported"
   major=$(compose exec -T postgres sh -c 'cat "$PGDATA/PG_VERSION"' | tr -d '[:space:]') || major=''
   [[ "$major" =~ ^[0-9]+$ ]] || refuse "PostgreSQL's major version could not be read: nothing exported"
-  migration=$(compose exec -T api bin/console doctrine:migrations:current --no-interaction | tr -d '[:space:]') || migration=''
+  # Read as the schema's owner: the migrations' commands run on its connection, whose address the api is never given,
+  # so `doctrine:migrations:current` there reads the development default. Versions sort as Doctrine orders them.
+  migration=$(compose exec -T postgres psql -U twes -d twes -v ON_ERROR_STOP=1 -qtAX \
+    -c 'SELECT version FROM doctrine_migration_versions ORDER BY version DESC LIMIT 1' | tr -d '[:space:]') || migration=''
   [[ -n "$migration" ]] || refuse "the database's last migration could not be read: nothing exported"
   code=0
   counts=$(compose exec -T api bin/console app:fiscal:inventory --json --no-interaction) || code=$?
