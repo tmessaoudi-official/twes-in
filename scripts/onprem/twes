@@ -743,9 +743,16 @@ update() {
 # The release the shop ran before an update, started again on the current schema, and everyone told: the update is
 # written down as failed, so tick never applies it again by itself. Cleared once told, whatever the outcome.
 take_back() { # newest, previous commit, label, address, what happened to the update, its word in the subject
-  local current
+  local current sql='' before='' after='' started=0 grants=''
   current=$(tag_of "$2")
   listed "$1" failed-releases || echo "$1" >> "$state/failed-releases"
+  # A support grant naming one operator is read as open to every operator by a release older than the column saying so:
+  # each live one is ended before that release starts again, and once more as it starts, in case one was made between.
+  # The statement is read before the checkout moves back, as that release's tree does not hold it.
+  if ! git -C "$root" cat-file -e "$2:api/migrations/Version20261118025051.php" 2>/dev/null; then
+    sql=$(cat "$root/scripts/onprem/lib/end-named-grants.sql") || sql=failed
+    [[ "$sql" == failed ]] || before=$(end_named_grants "$sql")
+  fi
   # Run under the update lock, so no other checkout of ours is writing: a lock git left is a cut checkout's, and kept it
   # would refuse this one and every later start, before anyone is told. Forced, over what that checkout half wrote.
   if [[ -e "$root/.git/index.lock" ]]; then
@@ -753,18 +760,45 @@ take_back() { # newest, previous commit, label, address, what happened to the up
     rm -f "$root/.git/index.lock"
   fi
   git -C "$root" checkout --quiet --force --detach "$2"
-  if LAN_HOST=$4 bash "$deploy" --again "$values" && deep_health 18 >/dev/null; then
+  LAN_HOST=$4 bash "$deploy" --again "$values" && started=1
+  if [[ -n "$sql" ]]; then
+    if ((started)) && [[ "$sql" != failed ]]; then after=$(end_named_grants "$sql"); else after=failed; fi
+    # The first try counts only when it answered: the second is the one that decides.
+    [[ "$before" =~ ^[0-9]+$ ]] || before=0
+    if [[ "$after" == failed ]]; then
+      grants="
+Les accès du support nommant un opérateur n'ont pas pu être fermés : $current les lit ouverts à tous les opérateurs. Fermez-les depuis « Accès du support » de chaque entreprise concernée."
+      say "the support grants naming an operator could not be ended: $current reads them as open to every operator"
+    elif ((before + after > 0)); then
+      grants="
+Accès du support nommant un opérateur fermés : $((before + after)) ($current les lirait ouverts à tous les opérateurs)."
+      say "ended $((before + after)) support grants naming an operator, which $current would read as open to every operator"
+    fi
+  fi
+  if ((started)) && deep_health 18 >/dev/null; then
     alert installation.rolled_back "Mise à jour vers $1 $6, $current a repris" \
       "La mise à jour vers $1 $5. $current a été redémarré sur le schéma actuel et répond.
-Sauvegarde prise avant la mise à jour : $3" \
+Sauvegarde prise avant la mise à jour : $3$grants" \
       "version=$1" "previous=$current" "label=$3"
   else
     alert installation.update_failed "URGENT : mise à jour vers $1 $6, et le retour à $current en échec" \
-      "La mise à jour vers $1 $5, et $current redémarré ne répond pas.
+      "La mise à jour vers $1 $5, et $current redémarré ne répond pas.$grants
 $(restore_commands "$3" "$2" "$4")" \
       "version=$1" "previous=$current" "label=$3"
   fi
   rm -f "$state/update-in-progress"
+}
+
+# The support grants naming an operator ended now (scripts/onprem/lib/end-named-grants.sql, the statement given): prints
+# how many, 0 on a schema that names none, or `failed` when the database did not answer as asked.
+end_named_grants() { # statement
+  local named ended
+  named=$(compose exec -T postgres psql -U twes -d twes -v ON_ERROR_STOP=1 -qtAX \
+    -c "SELECT count(*) FROM information_schema.columns WHERE table_name = 'support_grant' AND column_name = 'operator_named'") \
+    || { echo failed; return 0; }
+  case "$named" in 0) echo 0; return 0 ;; 1) ;; *) echo failed; return 0 ;; esac
+  ended=$(printf '%s\n' "$1" | compose exec -T postgres psql -U twes -d twes -v ON_ERROR_STOP=1 -qtAX) || { echo failed; return 0; }
+  [[ "$ended" =~ ^[0-9]+$ ]] && echo "$ended" || echo failed
 }
 
 # An update cut short before its verdict: found by start, tick or a later update while no update runs (the lock held by

@@ -55,7 +55,8 @@ the end of § Lessons here.
   `compose.backup-offsite.yaml`; values from `scripts/deploy/new-instance.sh --onprem`, `TWES_INSTALL=onprem`. Everything
   runs through `scripts/onprem/twes` (install, start, update with its backup and rollback, policy, offsite, tick, status,
   restore-commands, pin-key, export and verify-export (`scripts/onprem/lib/export.sh`), import (`lib/import.sh`), reset (`lib/reset.sh`), schedule: Linux's systemd units; test `scripts/tests/twes.test.sh`), which reaches the stack
-  through `deploy.sh --compose`. A release is taken only from a tag `scripts/release/tag-release.sh` signed, verified
+  through `deploy.sh --compose`. A rollback to a release older than a support grant's named operator ends those grants first
+  (`lib/end-named-grants.sql`, docs/RUNBOOK.md « Release to the shops »). A release is taken only from a tag `scripts/release/tag-release.sh` signed, verified
   against the key pinned at install (`infra/onprem/release-key.asc`, the developer's public key, pinned once its
   fingerprint is confirmed). Windows: `scripts/onprem/install.ps1` (WSL, then `-Engine Desktop`, Docker Desktop and the
   `\twes-in\` start and tick tasks, or `-Engine Wsl`, Docker Engine inside Ubuntu through `scripts/onprem/wsl-engine.sh`,

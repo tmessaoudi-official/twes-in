@@ -74,6 +74,16 @@ case "$mode" in
       "exec -T backup tar -C /backup -cf - .") [[ -z "${BACKUP_TAR_FAILS:-}" ]] || exit 1
         [[ ! -f "$(dirname "$values")/state/hold" ]] || echo held > "$TMPDIR/held-while-read"; tar -C "$BACKUP_TREE" -cf - . ;;
       "exec -T postgres sh -c"*) echo "${PG_MAJOR:-18}" ;;
+      # The support grants naming an operator, ended before an older release runs again: the column asked (GRANT_COLUMN,
+      # 1 by default), then the statement read and kept, each answering its count of GRANTS_ENDED in turn (0 by
+      # default); PSQL_DOWN_AT, the release checked out when the database does not answer.
+      "exec -T postgres psql -U twes -d twes -v ON_ERROR_STOP=1 -qtAX"*)
+        at=$(git -C "$root" describe --exact-match --tags HEAD 2>/dev/null)
+        [[ "$at" != "${PSQL_DOWN_AT:-none}" ]] || { echo "psql: connection refused" >&2; exit 2; }
+        if [[ "$*" == *" -c "* ]]; then echo "${GRANT_COLUMN:-1}"; exit 0; fi
+        cat > "$TMPDIR/grants.sql"
+        n=$(($(cat "$TMPDIR/grants.calls" 2>/dev/null || echo 0) + 1)); echo "$n" > "$TMPDIR/grants.calls"
+        read -ra ended <<<"${GRANTS_ENDED:-0}"; echo "${ended[n - 1]:-0}" ;;
       "exec -T api bin/console doctrine:migrations:current"*) echo 'DoctrineMigrations\Version20261114183314' ;;
       "exec -T api bin/console app:fiscal:inventory --json"*) echo '{"fiscal":true,"companies":[{"name":"Shop","fiscal":true}],"platform":[]}'; exit "${INVENTORY_EXIT:-3}" ;;
       "exec -T edge tar -C /data/caddy/pki/authorities -cf - local") [[ -n "${EDGE_CA:-}" ]] || exit 1; tar -C "$EDGE_CA" -cf - local ;;
@@ -192,6 +202,8 @@ origin() {
   echo 'FROM postgres:18.6-trixie' > "$w/infra/postgres/Dockerfile"
   cp "$HERE/onprem/twes" "$w/scripts/onprem/twes"; cp -r "$HERE/onprem/lib" "$w/scripts/onprem/lib"; cp "$TMPDIR/stand-ins/deploy.sh" "$w/scripts/deploy/deploy.sh"
   cp "$HERE/deploy/new-instance.sh" "$w/scripts/deploy/new-instance.sh"; cp "$TMPDIR/release-key.asc" "$w/infra/onprem/release-key.asc"
+  # OLD_NAMES_OPERATORS: the old release already knows a grant naming one operator.
+  [[ -z "${OLD_NAMES_OPERATORS:-}" ]] || { mkdir -p "$w/api/migrations"; echo '<?php' > "$w/api/migrations/Version20261118025051.php"; }
   git -C "$w" init -q -b master && git -C "$w" add -A && git -C "$w" commit -qm one && sign "$w" "$OLD" dev "$IMAGES"
   echo two > "$w/two"; git -C "$w" add -A && git -C "$w" commit -qm two && sign "$w" "$NEW" "${SIGN_NEW:-dev}" "$IMAGES${SECURITY_NEW:+$'\n'SECURITY=$SECURITY_NEW}"
   # PATCH: a patch on the old release's own branch (the maintenance lane), tagged after the newest, master left as it is.
@@ -214,7 +226,7 @@ shop() { # the clone, and its values beside it under its own folder
 }
 twes() { # shop folder, then the command
   local d=$1; shift
-  rm -f "$TMPDIR/demo-off" "$TMPDIR/deploy.calls" "$TMPDIR/curl.calls" "$TMPDIR/told" "$TMPDIR/mail.eml" "$TMPDIR/mail.netrc" "$TMPDIR/docker.tries" "$TMPDIR/seeded" \
+  rm -f "$TMPDIR/grants.calls" "$TMPDIR/grants.sql" "$TMPDIR/demo-off" "$TMPDIR/deploy.calls" "$TMPDIR/curl.calls" "$TMPDIR/told" "$TMPDIR/mail.eml" "$TMPDIR/mail.netrc" "$TMPDIR/docker.tries" "$TMPDIR/seeded" \
     "$TMPDIR/systemd.calls" "$TMPDIR/health.reads"
   mkdir -p "$d/units"
   (cd "$TMPDIR" && env PATH="$TMPDIR/bin:$PATH" TWES_VALUES="$d/etc/install.env" TWES_ROOT="$d/twes-in" TWES_PLATFORM="${PLATFORM:-linux}" TWES_SYSTEMD_DIR="$d/units" TWES_BIN_DIR="$d/bin" \
@@ -479,7 +491,7 @@ d=$(installed)
 out=$(BAD=$NEW BACKUP_LABEL=$LABEL twes "$d" update); check "an unhealthy release is rolled back" $? 1 "$out" "starting $OLD again"
 check "  its health step said to have failed, with its time" 0 0 "$out" "[3/3] failed after "
 [[ "$(at_tag "$d")" == "$OLD" ]]; check "  to the checkout it left" $? 0 "$(at_tag "$d")" ""
-check "  started again from its own images" 0 0 "$(deployed)" "--release |LAN_HOST=192.168.1.20 --again"
+check "  started again from its own images" 0 0 "$(deployed | sed 's/[^|]*postgres psql[^|]*|//g')" "--release |LAN_HOST=192.168.1.20 --again"
 check "  the developer mailed" 0 0 "$(subject)" "Mise à jour vers $NEW annulée"
 check "  with the backup's label" 0 0 "$(mailed)" "$LABEL"
 check "  and the operators told in the application" 0 0 "$(told)" "installation.rolled_back version=$NEW previous=$OLD label=$LABEL"
@@ -509,6 +521,30 @@ check "  and the operators told, with the backup's label" 0 0 "$(told)" "install
 check "  the release written down as failed, so it is not applied again by itself" 0 0 "$(cat "$d/etc/state/failed-releases")" "$NEW"
 [[ ! -e "$d/etc/state/update-in-progress" ]]; check "  and the journal cleared" $? 0 "" ""
 out=$(twes "$d" start); [[ "$out" != *"cut short"* ]]; check "  a start after it: nothing more to take back" $? 0 "$out" "running:"
+
+# A grant naming one operator reads as open to every operator to a release older than that column (S5.72a).
+# The last « again » is the start's own, after the take-back has run.
+grants_order() { deployed | tr '|' '\n' | sed -n 's/.*postgres psql.* -c .*/column/p; s/.*postgres psql.*-qtAX$/end/p; s/.*--again.*/again/p' | tr '\n' ' '; }
+d=$(installed)
+out=$(RELEASE_CUT=before BACKUP_LABEL=$LABEL twes "$d" update)
+out=$(GRANTS_ENDED="2 1" twes "$d" start); check "taken back to a release that reads no operator's name: the grants naming one ended" $? 0 "$out" "ended 3 support grants naming an operator, which $OLD would read as open to every operator"
+check "  before it starts again, and once more as it starts" 0 0 "$(grants_order)" "column end again column end again "
+cmp -s "$TMPDIR/grants.sql" "$HERE/onprem/lib/end-named-grants.sql"; check "  through the statement the release taken back from carries" $? 0 "" ""
+check "  the developer told how many" 0 0 "$(mailed)" "Accès du support nommant un opérateur fermés : 3 ($OLD les lirait ouverts à tous les opérateurs)."
+check "  and the operators told the rollback as before" 0 0 "$(told)" "installation.rolled_back version=$NEW previous=$OLD label=$LABEL"
+d=$(installed)
+out=$(RELEASE_CUT=before BACKUP_LABEL=$LABEL twes "$d" update)
+out=$(PSQL_DOWN_AT=$OLD GRANTS_ENDED="1" twes "$d" start); check "the database not answering once it starts: the shop still taken back" $? 0 "$out" "the support grants naming an operator could not be ended"
+check "  and the developer told to end them by hand" 0 0 "$(mailed)" "n'ont pas pu être fermés : $OLD les lit ouverts à tous les opérateurs"
+[[ "$(mailed)" != *"fermés : 1"* ]]; check "  a first close that answered is not told as enough" $? 0 "$(mailed)" ""
+d=$(installed)
+out=$(RELEASE_CUT=before BACKUP_LABEL=$LABEL twes "$d" update)
+out=$(GRANT_COLUMN=0 twes "$d" start); [[ "$(grants_order)" == "column again column again " && "$(mailed)" != *"Accès du support"* ]]
+check "a schema that names no operator: nothing ended, nothing said" $? 0 "$(grants_order) $(mailed)" ""
+d=$(OLD_NAMES_OPERATORS=1 installed)
+out=$(RELEASE_CUT=before BACKUP_LABEL=$LABEL twes "$d" update)
+out=$(GRANTS_ENDED="2 1" twes "$d" start); [[ "$(grants_order)" == "again again " && "$(mailed)" != *"Accès du support"* ]]
+check "taken back to a release that knows an operator's name: no grant touched" $? 0 "$(grants_order) $(mailed)" ""
 
 d=$(installed)
 out=$(RELEASE_CUT=before BACKUP_LABEL=$LABEL twes "$d" update)

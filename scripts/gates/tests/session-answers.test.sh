@@ -35,6 +35,20 @@ facade "$d/web/src/app/x/a-facade.ts" 50 "${WRITES/    \} catch/    \/\/ session
 out=$(bash "$GATE" --root "$d" 2>&1); check "a block saying why on the line above passes" $? 0 "$out" "OK"
 facade "$d/web/src/app/x/a-facade.ts" 50 '  ping(): Promise<void> {\n    return this.api.ping().catch(() => this.rowsSignal.set([]));\n  }\n'; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" 2>&1); check "a promise .catch( is no catch block" $? 0 "$out" "OK — 50 catch blocks"
+HANDS='  async load(): Promise<void> {\n    try {\n      await this.api.rows();\n    } catch (error) {\n      this.fail(error);\n    }\n  }\n'
+WRITER='  private fail(error: unknown): void {\n    this.rowsSignal.set([]);\n  }\n'
+facade "$d/web/src/app/x/a-facade.ts" 50 "$HANDS$WRITER"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "a catch block handing the failure to a method of its own that writes is named, with the method" $? 1 "$out" "x/a-facade.ts:357 writes or says a failure through this.fail()"
+facade "$d/web/src/app/x/a-facade.ts" 50 "$HANDS${WRITER/this.rowsSignal/if (sessionLeft(error)) return;\\n    this.rowsSignal}"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "a method of its own reading sessionLeft passes" $? 0 "$out" "OK"
+facade "$d/web/src/app/x/a-facade.ts" 50 "$HANDS"'  private readonly fail = (error: unknown): void => {\n    this.feedback.failure(error);\n  };\n'; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "a method kept as an arrow is followed too" $? 1 "$out" "through this.fail()"
+facade "$d/web/src/app/x/a-facade.ts" 50 "$HANDS"'  private fail(error: unknown): void {\n    this.state.fail(error);\n  }\n'; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "a method of its own that only hands the failure to RequestState passes" $? 0 "$out" "OK"
+facade "$d/web/src/app/x/a-facade.ts" 50 "$HANDS"'  private fail(error: unknown): void {\n    this.state.fail(error);\n    this.keep(error);\n  }\n  private keep(error: unknown): void {\n    this.rowsSignal.set([]);\n  }\n'; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "a write two methods down is the block's too" $? 1 "$out" "through this.keep()"
+facade "$d/web/src/app/x/a-facade.ts" 50 '  async load(): Promise<void> {\n    try {\n      await this.api.rows();\n    } catch (error) {\n      this.reload(error);\n      this.rowsSignal.set([]);\n    }\n  }\n  private reload(error: unknown): void {\n    if (sessionLeft(error)) return;\n  }\n'; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" 2>&1); check "a guard in a method the block calls beside its write excuses nothing" $? 1 "$out" "x/a-facade.ts:357 writes or says"
 d=$(repo); facade "$d/web/src/app/x/b-page.ts" 0 "$WRITES"; sed -i 's/sessionSignal<string\[\]>(\[\])/signal<string[]>([])/' "$d/web/src/app/x/b-page.ts"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" 2>&1); check "a file keeping no session values is not read" $? 0 "$out" "OK — 50 catch blocks in 1 files"
 d=$(repo); facade "$d/web/src/app/x/a-facade.spec.ts" 0 "$WRITES"; git -C "$d" add -A

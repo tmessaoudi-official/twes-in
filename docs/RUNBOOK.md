@@ -154,6 +154,16 @@ did not make means someone could push to the repository: rotate the token or key
 (`git push origin :refs/tags/v<…>`), and tell the shops. A tag you made with another key: tag again with the right one,
 under the next number.
 
+**A shop rolled back from the first release naming a support grant's operator.** A release older than that name
+(v2026.10.30.1 and before) reads a grant naming one operator as open to every operator. `twes` ends such grants before
+it starts the older release again, and the mail says how many (« Accès du support nommant un opérateur fermés »); but
+an update found unhealthy is taken back by the `twes` the update started with, the older release's, which does not.
+When the « Mise à jour … annulée » mail from such an update says nothing of « Accès du support », end them by hand. On
+the shop's computer, in the checkout, `git show <the tag taken back from>:scripts/onprem/lib/end-named-grants.sql | …
+deploy.sh --compose <values> exec -T postgres psql -U twes -d twes -v ON_ERROR_STOP=1 -qtAX` prints how many it ended,
+each journalled as « Accès du support » ended by the installation. Untried on a shop; the statement is the one
+`EndNamedGrantsTest` runs and `twes.test.sh` hands to the database.
+
 ## Patch a release
 
 Tried in the scripts' own tests (`scripts/release/tests/tag-release.test.sh`, `publish.test.sh`,

@@ -7,11 +7,18 @@
 # `*-page.ts` was asked (hunt C1-C6). A site is any component under web/src/app, specs excluded, that reads through one of
 # its members (a load, reload, find, list or read call on `this.<member>`, or a stock read: onHand, stockTotals,
 # substitutes, the figures a line editor says beside what is typed). A screen that has a reason not to is listed
-# below with that reason. Usage: live-reload.sh [--root DIR]
+# below with that reason. Usage: live-reload.sh [--root DIR] [--floor N]
 set -uo pipefail
 export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-[[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
+floor=6 # listeners through LiveChanges.on today: fewer read means the gate went blind to them
+while (($#)); do
+  case $1 in
+    --root) root=$2; shift 2 ;;
+    --floor) floor=$2; shift 2 ;;
+    *) echo "live-reload: unknown argument $1" >&2; exit 2 ;;
+  esac
+done
 declare -A exempt=(
   [web/src/app/inventory/location-labels-page.ts]="a sheet of labels read once for the printer"
   [web/src/app/inventory/stock-count-page.ts]="a count being typed: the places and products it counts against stay put under the person counting"
@@ -127,5 +134,9 @@ for file in "${files[@]}"; do
     fi
   done < <(grep -nE '(\blive|this\.live|LiveChanges\))\.on\(' "$root/$file" | cut -d: -f1)
 done
+if ((listeners < floor)); then
+  printf 'live-reload: FAIL — read %d listeners through LiveChanges.on, below the floor of %d: do listeners still call it so?\n' "$listeners" "$floor"
+  status=1
+fi
 ((status)) && exit 1
 printf 'live-reload: OK — %d screens read again on a live change (%d exempt with a reason); %d lists kept by listRecord read again on their kind; %d stock readers hear stock; %d columns showing another record hear it; %d listeners hear the connection come back\n' "$checked" "${#exempt[@]}" "$lists" "$stocked" "$columns" "$listeners"
