@@ -30,6 +30,8 @@ import { type ExportFormat, exportAddress } from '../shared/list/export-address'
 import { apiRangeKey } from '../shared/list/list-filters';
 import type { ListPage } from '../shared/list/list-types';
 import { stepUpAsked } from '../shared/list/export-api';
+import { ImportJobs } from '../shared/import/import-jobs';
+import { ImportJobsApi } from '../shared/import/import-jobs-api';
 import { type PickAsked, pickParams } from '../shared/form/pick-api';
 import type {
   ExpenseAttachment,
@@ -262,14 +264,36 @@ export class ExpensesApi {
   }
 
   /**
-   * A month's TEJ file, `YYYY-MM`: fetched rather than linked, so a 422 can say in the page which payments hold the
-   * month back, and the step-up every export waits for is asked in the page. Any other failure is refused as usual.
+   * A month's TEJ file, `YYYY-MM`, made by the import worker: asked for, waited on as any job, then fetched, so a 422
+   * can say in the page which payments hold the month back, when asked and again when fetched if a payment changed
+   * meanwhile, and the step-up every export waits for is asked in the page. Any other failure is refused as usual.
    */
   async tejFile(companyId: string, month: string): Promise<TejFileAnswer> {
-    const url = `${path(companyId, 'withholding-declarations')}/tej/${month}`;
+    const params = new HttpParams().set('month', month);
+    let asked: { id: string; file: string };
+    try {
+      asked = await firstValueFrom(
+        this.http.post<{ id: string; file: string }>(
+          `${path(companyId, 'exports')}/tej.xml`,
+          null,
+          {
+            params,
+          },
+        ),
+      );
+    } catch (error) {
+      // Asked for as JSON, the refusal comes read; fetched as a file, it comes as the file would have, a Blob.
+      const refusal = tejRefusalIn(error, error instanceof HttpErrorResponse ? error.error : null);
+      if (refusal !== null) return refusal;
+      if (await stepUpAsked(error)) return { kind: 'step_up' };
+      throw refusedFor(error, new ExpensesRefused(codeOf(error, EXPENSE)));
+    }
+    const jobs = this.injector.get(ImportJobsApi);
+    // However the job ended, the file is fetched: what kept it, a payment changed meanwhile, is its answer.
+    await this.injector.get(ImportJobs).until(asked.id, () => jobs.read(companyId, asked.id));
     try {
       const response = await firstValueFrom(
-        this.http.get(url, { observe: 'response', responseType: 'blob' }),
+        this.http.get(asked.file, { observe: 'response', responseType: 'blob' }),
       );
       return {
         kind: 'file',
@@ -277,12 +301,9 @@ export class ExpensesApi {
         filename: filenameOf(response.headers.get('Content-Disposition')) ?? `tej-${month}.xml`,
       };
     } catch (error) {
-      if (
-        error instanceof HttpErrorResponse &&
-        error.status === 422 &&
-        error.error instanceof Blob
-      ) {
-        return toTejRefusal(JSON.parse(await error.error.text()) as RawTejRefusal);
+      if (error instanceof HttpErrorResponse && error.error instanceof Blob) {
+        const refusal = tejRefusalIn(error, jsonIn(await error.error.text()));
+        if (refusal !== null) return refusal;
       }
       if (await stepUpAsked(error)) return { kind: 'step_up' };
       throw refusedFor(error, new ExpensesRefused(codeOf(error, EXPENSE)));
@@ -551,6 +572,24 @@ interface RawTejRefusal {
     vendorName: string | null;
     problems: string[];
   }[];
+}
+
+/** A body read as JSON, or null for one that is not (a proxy's page). */
+function jsonIn(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+/** TEJ's own refusal, a 422 carrying its code and the payments that stop the month, or null for any other failure. */
+function tejRefusalIn(error: unknown, body: unknown): TejFileAnswer | null {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 422) return null;
+  if (typeof body !== 'object' || body === null) return null;
+  // A month the API could not read is a violation on `month`, not TEJ's answer: refused as any other.
+  if (typeof (body as { code?: unknown }).code !== 'string') return null;
+  return toTejRefusal(body as RawTejRefusal);
 }
 
 function toTejRefusal(raw: RawTejRefusal): TejFileAnswer {

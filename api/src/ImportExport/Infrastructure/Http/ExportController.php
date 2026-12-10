@@ -73,7 +73,7 @@ final readonly class ExportController
     }
 
     // API Platform answers this route's errors as it answers a resource's, so a refused filter is a violation a page reads.
-    #[Route('/api/companies/{companyId}/exports/{subject}.{format}', name: 'api_export', requirements: ['subject' => '[a-z-]+', 'format' => 'csv|xlsx|pdf|zip'], defaults: [Submissions::ROUTE_DEFAULT => true, '_api_respond' => true], methods: ['POST'])]
+    #[Route('/api/companies/{companyId}/exports/{subject}.{format}', name: 'api_export', requirements: ['subject' => '[a-z-]+', 'format' => 'csv|xlsx|pdf|zip|xml'], defaults: [Submissions::ROUTE_DEFAULT => true, '_api_respond' => true], methods: ['POST'])]
     public function __invoke(Request $request, string $companyId, string $subject, string $format): Response
     {
         if ($this->made->offers($subject, $format)) {
@@ -132,7 +132,7 @@ final readonly class ExportController
         try {
             $fileName = $declaration->asked($company, new ExportQuery($query), $format);
         } catch (ExportRefused $refused) {
-            throw self::madeRefused($refused);
+            return self::madeRefusal($refused);
         }
         // Asked after the company and the permission, so a stranger still meets the same 404 as for any company of others.
         if (!$this->stepUp->isRecent($account->getId())) {
@@ -167,9 +167,19 @@ final readonly class ExportController
         return DomainRule::refused($refused->filter, $refused->getMessage(), 'filter_refused', previous: $refused);
     }
 
-    /** What a made file cannot be made of, on the parameter it names or on the whole request. */
-    public static function madeRefused(ExportRefused $refused): ValidationException
+    /**
+     * What a made file cannot be made of: the answer its own screen reads where it has one, else a refusal on the
+     * parameter it names or on the whole request.
+     *
+     * @throws ValidationException
+     */
+    public static function madeRefusal(ExportRefused $refused): JsonResponse
     {
-        return DomainRule::refused($refused->field ?? DomainRule::WHOLE_REQUEST, $refused->getMessage(), $refused->reason, $refused->params, $refused);
+        if (null !== $refused->answer) {
+            // refusal-shape: a made file's own answer, as the TEJ declaration's lists the payments holding it back.
+            return new JsonResponse($refused->answer, Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        throw DomainRule::refused($refused->field ?? DomainRule::WHOLE_REQUEST, $refused->getMessage(), $refused->reason, $refused->params, $refused);
     }
 }

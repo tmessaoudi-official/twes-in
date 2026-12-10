@@ -13,6 +13,7 @@ use App\Identity\Application\Account\DemoAccounts;
 use App\Identity\Infrastructure\Security\SecurityUser;
 use App\ImportExport\Application\Export\ExportCatalogue;
 use App\ImportExport\Application\Export\ExportForTheBooks;
+use App\ImportExport\Application\Export\MadeFiles;
 use App\ImportExport\Application\Export\UnknownExportSubject;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -60,13 +61,11 @@ final readonly class DemoAccountGuard
         '_api_/companies/{companyId}/modules/{moduleKey}/interest_put',
         'api_invoice_factur_x_xml',
         'api_invoice_factur_x_pdf',
-        // The month's withholding declaration, taken in by the tax authority's platform as it is, with no band.
-        'api_expense_tej_declaration',
     ];
 
     private const string EXPORT_ROUTE = 'api_export';
 
-    public function __construct(private Security $security, private DemoAccounts $demoAccounts, private ExportCatalogue $exports)
+    public function __construct(private Security $security, private DemoAccounts $demoAccounts, private ExportCatalogue $exports, private MadeFiles $made)
     {
     }
 
@@ -91,11 +90,29 @@ final readonly class DemoAccountGuard
         if (self::EXPORT_ROUTE !== $route) {
             return \in_array($route, self::REFUSED_ROUTES, true);
         }
+        if (!\is_string($subject)) {
+            return false;
+        }
         try {
-            return \is_string($subject) && $this->exports->declaration($subject) instanceof ExportForTheBooks;
+            return $this->declared($subject) instanceof ExportForTheBooks;
         } catch (UnknownExportSubject) {
             // Nothing by that name: the export's own answer, a 404, is the right one.
             return false;
+        }
+    }
+
+    /**
+     * A file the worker makes, as the month's TEJ declaration, taken in by the tax authority's platform as it is with no
+     * band to say demo, or a list's file.
+     *
+     * @throws UnknownExportSubject
+     */
+    private function declared(string $subject): object
+    {
+        try {
+            return $this->made->declaration($subject);
+        } catch (UnknownExportSubject) {
+            return $this->exports->declaration($subject);
         }
     }
 }

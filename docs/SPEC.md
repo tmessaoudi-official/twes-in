@@ -3138,8 +3138,8 @@ functional tests run in the `tools` container, on the host's network, against th
   the builder's full report is `var/claude/builders/tej.md`, local). An expense paid with a withholding carries its
   TEJ operation code (the 47 codes and labels carried verbatim from `TEJRSCodesOperations_v1.0.xsd`, typos included —
   the administration's text), given at payment or later through `POST …/expenses/{id}/withholding-operation`, refused
-  outside the TN preset and never guessed from the rate. `GET /companies/{id}/withholding-declarations/tej/{YYYY}-{MM}`
-  (read with `expense.read`) answers the month's `DeclarationsRS` file, named `[matricule]-[YYYY]-[MM]-0.xml`: one
+  outside the TN preset and never guessed from the rate. `POST /companies/{id}/exports/tej.xml?month=YYYY-MM`
+  (read with `expense.read`, a file the import worker makes, fetched at `…/export-jobs/{id}/file`) answers the month's `DeclarationsRS` file, named `[matricule]-[YYYY]-[MM]-0.xml`: one
   certificate per paid expense, its reference the expense's id so a later rectifying file can name it; every amount
   in millimes; `Resident=1`, `CNPC=0`, `P_Charge=0` always; `TauxTVA` and `MontantTVA` always written; the invoicing
   year is the expense's own date. The whole month is refused (422 `incomplete_expenses`, each payment with its

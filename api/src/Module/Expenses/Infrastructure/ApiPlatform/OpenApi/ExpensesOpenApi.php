@@ -22,7 +22,7 @@ use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
 
 /**
  * Documents what plain controllers answer, which API Platform does not describe: an expense's file upload and download
- * (ExpenseAttachmentsController) and the month's TEJ declaration (TejDeclarationController).
+ * (ExpenseAttachmentsController) and the month's TEJ declaration, a file the import worker makes (TejDeclarationFile).
  */
 #[AsDecorator('api_platform.openapi.factory')]
 final readonly class ExpensesOpenApi implements OpenApiFactoryInterface
@@ -85,15 +85,27 @@ final readonly class ExpensesOpenApi implements OpenApiFactoryInterface
             parameters: [$uuid('companyId', 'The company'), $uuid('expenseId', 'The expense'), $uuid('attachmentId', 'The attachment')],
         )));
 
-        $paths->addPath('/api/companies/{companyId}/withholding-declarations/tej/{year}-{month}', new PathItem(get: new Operation(
+        $paths->addPath('/api/companies/{companyId}/exports/tej.xml', new PathItem(post: new Operation(
             operationId: 'tejWithholdingDeclaration',
             tags: ['Expense'],
             responses: [
-                '200' => new Response('The DeclarationsRS file (TEJDeclarationRS_v1.0.xsd), named [MATRICULE]-[YYYY]-[MM]-0.xml in Content-Disposition', new \ArrayObject(['application/xml' => new MediaType(new \ArrayObject(['type' => 'string', 'format' => 'binary']))])),
+                '202' => new Response(
+                    'Asked for: the import worker writes the DeclarationsRS file (TEJDeclarationRS_v1.0.xsd) from the month\'s payments as they stand then. Wait on `job` (`GET …/import-jobs/{id}`), then fetch `file` (`GET …/export-jobs/{id}/file`), which answers the file, named [MATRICULE]-[YYYY]-[MM]-0.xml in Content-Disposition, or the 422 below when a payment changed meanwhile',
+                    new \ArrayObject(['application/json' => new MediaType(new \ArrayObject([
+                        'type' => 'object',
+                        'required' => ['id', 'job', 'file'],
+                        'properties' => [
+                            'id' => ['type' => 'string', 'format' => 'uuid'],
+                            'job' => ['type' => 'string', 'description' => 'Where the job is read until it ends'],
+                            'file' => ['type' => 'string', 'description' => 'Where the file is fetched once made'],
+                        ],
+                    ]))]),
+                ),
                 '401' => new Response('Not signed in'),
-                '404' => new Response('No such company, no expense.read, the expenses module is switched off, or no such month'),
+                '403' => new Response('`step_up_required`: the person has not proved who they are in the last few minutes; asked only once nothing stops the declaration'),
+                '404' => new Response('No such company, no expense.read, or the expenses module is switched off'),
                 '422' => new Response(
-                    'No file, and why: a stable code, translated by the screen, with its parameters',
+                    'No file, and why: a stable code, translated by the screen, with its parameters; answered when asked, and again when fetched if a payment changed meanwhile. A month not written YYYY-MM is refused on `month` as a violation instead',
                     new \ArrayObject(['application/json' => new MediaType(new \ArrayObject([
                         'type' => 'object',
                         'required' => ['code', 'params', 'message', 'expenses'],
@@ -128,8 +140,7 @@ final readonly class ExpensesOpenApi implements OpenApiFactoryInterface
             description: 'Tunisia: one certificate per expense paid in the month with a withholding or a TEJ operation code, every amount in millimes. The file is an initial filing (acte 0). Nothing is written while a payment lacks its operation code or its supplier\'s matricule, address, email or phone: each such payment is listed instead.',
             parameters: [
                 $uuid('companyId', 'The company'),
-                new Parameter('year', 'path', 'The year the payments were made in', true, schema: ['type' => 'string', 'pattern' => '^20[0-9]{2}$']),
-                new Parameter('month', 'path', 'The month, two digits', true, schema: ['type' => 'string', 'pattern' => '^(0[1-9]|1[0-2])$']),
+                new Parameter('month', 'query', 'The month the payments were made in, YYYY-MM', true, schema: ['type' => 'string', 'pattern' => '^20[0-9]{2}-(0[1-9]|1[0-2])$']),
             ],
         )));
 

@@ -53,7 +53,7 @@ final class TejDeclarationTest extends ApiTestCase
         $this->signedIn(['expense.read', 'expense.write']);
         $id = $this->paidExpense('1000', 'RS7_000001');
 
-        $this->client->request('GET', $this->declarationPath());
+        $this->exportFile($this->declarationPath());
 
         self::assertResponseIsSuccessful();
         $response = $this->client->getResponse();
@@ -79,13 +79,13 @@ final class TejDeclarationTest extends ApiTestCase
     {
         $this->signedIn(['expense.read', 'expense.write'], $proved);
 
-        $this->getJson($this->declarationPath());
+        $this->postJson($this->declarationPath(), null);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame(['nothing_to_declare', ['year' => (int) $this->today->format('Y'), 'month' => (int) $this->today->format('n')]], [$this->json()['code'], $this->json()['params']]);
 
         $coded = $this->paidExpense('1000', 'RS7_000001');
         $uncoded = $this->paidExpense('2000', null);
-        $this->getJson($this->declarationPath());
+        $this->postJson($this->declarationPath(), null);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         $body = $this->json();
         self::assertSame(['incomplete_expenses', ['count' => 1]], [$body['code'], $body['params']]);
@@ -98,23 +98,47 @@ final class TejDeclarationTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         if (!$proved) {
             // Nothing stops it any more: only the file waits for the proof.
-            $this->getJson($this->declarationPath());
+            $this->postJson($this->declarationPath(), null);
             self::assertSame('step_up_required', $this->stringAt($this->json(), 'error'));
             $this->stepUp('password-1234');
         }
-        $this->client->request('GET', $this->declarationPath());
+        $this->exportFile($this->declarationPath());
         self::assertResponseIsSuccessful('once said, the month is declared');
         self::assertSame(2, substr_count((string) $this->client->getResponse()->getContent(), '<Certificat>'), $coded);
 
         $this->company = $this->em()->find(Company::class, $this->company->getId()) ?? self::fail('the company');
         $this->company->reviseProfile(new CompanyProfile(legalName: 'Acme SARL'), self::heldNow());
         $this->em()->flush();
-        $this->getJson($this->declarationPath());
+        $this->postJson($this->declarationPath(), null);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame('company_matricule_missing', $this->json()['code']);
 
-        $this->getJson('/api/companies/'.$this->company->getId()->toRfc4122().'/withholding-declarations/tej/2026-13');
-        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'no thirteenth month');
+        $this->postJson($this->companyPath().'/exports/tej.xml?month=2026-13', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'no thirteenth month');
+        self::assertSame([['propertyPath' => 'month', 'reason' => 'invalid_value', 'params' => []]], $this->refusals());
+    }
+
+    /**
+     * The file is made by the import worker from the month as it stands then: what stops it since it was asked for is
+     * answered at the fetch in the same words the request would have used, the payments that hold it back listed.
+     */
+    public function testWhatStopsTheDeclarationOnceAskedForIsAnsweredWhenItIsFetched(): void
+    {
+        $this->signedIn(['expense.read', 'expense.write']);
+        $this->paidExpense('1000', 'RS7_000001');
+
+        $this->postJson($this->declarationPath(), null);
+        self::assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+        $file = $this->stringAt($this->json(), 'file');
+        $this->company = $this->em()->find(Company::class, $this->company->getId()) ?? self::fail('the company');
+        $this->company->reviseProfile(new CompanyProfile(legalName: 'Acme SARL'), self::heldNow());
+        $this->em()->flush();
+        $this->deliverQueued();
+
+        $this->client->request('GET', $file);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['company_matricule_missing', []], [$this->json()['code'], $this->json()['params']]);
+        self::assertSame([], $this->filesHandedOut(), 'nothing handed out, nothing recorded');
     }
 
     public function testOnlyTheCompanyActingWithExpenseReadAndTheModuleOnGetsItsFile(): void
@@ -126,25 +150,25 @@ final class TejDeclarationTest extends ApiTestCase
         $this->paidExpense('1000', 'RS7_000001');
 
         $globex = $this->createCompany('Globex');
-        $this->client->request('GET', $this->declarationPath($globex));
+        $this->exportFile($this->declarationPath($globex));
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'another company’s month');
 
         $this->sendJson('PUT', $this->companyPath().'/modules/recurring_expenses', ['enabled' => false]);
         $this->sendJson('PUT', $this->companyPath().'/modules/expenses', ['enabled' => false]);
         self::assertResponseIsSuccessful();
-        $this->client->request('GET', $this->declarationPath());
+        $this->exportFile($this->declarationPath());
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'the expenses module is off');
         $this->sendJson('PUT', $this->companyPath().'/modules/expenses', ['enabled' => true]);
 
         $this->sendJson('POST', '/api/auth/logout');
         $this->login('reader@twes.local', 'password-1234');
         $this->stepUp('password-1234');
-        $this->client->request('GET', $this->declarationPath());
+        $this->exportFile($this->declarationPath());
         self::assertResponseIsSuccessful('reading the expenses is enough');
 
         $this->sendJson('POST', '/api/auth/logout');
         $this->login('vendors@twes.local', 'password-1234');
-        $this->client->request('GET', $this->declarationPath());
+        $this->exportFile($this->declarationPath());
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'the vendor book’s permission is not the expenses’');
     }
 
@@ -153,13 +177,13 @@ final class TejDeclarationTest extends ApiTestCase
         $this->signedIn(['expense.read', 'expense.write'], prove: false);
         $this->paidExpense('1000', 'RS7_000001');
 
-        $this->client->request('GET', $this->declarationPath());
+        $this->exportFile($this->declarationPath());
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertSame('step_up_required', $this->stringAt($this->json(), 'error'));
         self::assertSame([], $this->filesHandedOut());
 
         $this->stepUp('password-1234');
-        $this->client->request('GET', $this->declarationPath());
+        $this->exportFile($this->declarationPath());
         self::assertResponseIsSuccessful();
         $handed = $this->filesHandedOut();
         self::assertCount(1, $handed);
@@ -218,6 +242,6 @@ final class TejDeclarationTest extends ApiTestCase
 
     private function declarationPath(?Company $company = null): string
     {
-        return $this->companyPath($company).'/withholding-declarations/tej/'.$this->today->format('Y-m');
+        return $this->companyPath($company).'/exports/tej.xml?month='.$this->today->format('Y-m');
     }
 }

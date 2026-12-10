@@ -204,8 +204,8 @@ final class SupportAccessTest extends ApiTestCase
         $this->postJson($this->path('/exports/invoices.pdf'), null);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertSame('support_read_only', $this->json()['error']);
-        // The month's withholding declaration carries every payment withheld at once: an export by another path.
-        $this->getJson($this->path('/withholding-declarations/tej/2026-10'));
+        // The month's withholding declaration carries every payment withheld at once, a file the worker makes.
+        $this->postJson($this->path('/exports/tej.xml?month=2026-10'), null);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertSame('support_read_only', $this->json()['error']);
         // A report's file carries every customer's figures at once, as a list's export does.

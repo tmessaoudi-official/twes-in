@@ -44,7 +44,8 @@ final class BulkFilesTest extends KernelTestCase
                 self::assertStringContainsString("'export.downloaded'", $source, $class.' is marked BulkFile and records each file it hands out');
             }
         }
-        self::assertGreaterThanOrEqual(3, \count($recording), 'the exports recording export.downloaded are found');
+        // The made files record theirs where they are fetched, ExportFileController, so few classes are left to find.
+        self::assertGreaterThanOrEqual(2, \count($recording), 'the exports recording export.downloaded are found');
         foreach ($recording as $class) {
             self::assertTrue(is_subclass_of($class, BulkFile::class), $class.' records export.downloaded and is marked BulkFile');
         }

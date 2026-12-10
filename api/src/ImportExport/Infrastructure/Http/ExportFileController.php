@@ -106,7 +106,7 @@ final readonly class ExportFileController implements BulkFile, DeclaresAuditActi
             throw ExportController::refused(new InvalidFilter(\is_string($filter) ? $filter : '', \is_string($message) ? $message : ''));
         }
         if (ImportJobStatus::Refused === $job->getStatus() && RunImportJob::FILE_REFUSED === $job->getReason()) {
-            throw ExportController::madeRefused(ExportRefused::fromReport($report));
+            return ExportController::madeRefusal(ExportRefused::fromReport($report));
         }
         if (ImportJobStatus::Failed === $job->getStatus() && RunImportJob::RENDERER_UNAVAILABLE === $job->getReason()) {
             throw new Unavailable('The PDF could not be rendered; try again shortly.', Unavailable::RENDERER);

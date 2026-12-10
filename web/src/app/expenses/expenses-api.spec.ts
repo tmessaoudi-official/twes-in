@@ -3,6 +3,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { ImportJobs } from '../shared/import/import-jobs';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { ExpensesApi, ExpensesRefused } from './expenses-api';
 import type { ExpenseInput, ExpenseSearch } from './expenses-types';
@@ -30,6 +31,8 @@ describe('ExpensesApi', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: TextsParts, useValue: { open: vi.fn(() => Promise.resolve()) } },
+        // The job a made file waits on is the waiter's own spec; here it has ended by the time it is asked.
+        { provide: ImportJobs, useValue: { until: vi.fn(() => Promise.resolve({})) } },
       ],
     });
     api = TestBed.inject(ExpensesApi);
@@ -371,11 +374,62 @@ describe('ExpensesApi', () => {
   });
 
   // The month's TEJ file (docs/SPEC.md § 7, 2026-09-26 00:22): the file as the API names it, or why it was refused.
+  // Made by the import worker: asked for, waited on, then fetched from the address the ask named.
+  const asked = (month: string): void => {
+    const ask = http.expectOne(
+      (request) =>
+        request.url === '/api/companies/c1/exports/tej.xml' &&
+        request.params.get('month') === month,
+    );
+    expect(ask.request.method).toBe('POST');
+    ask.flush({
+      id: 'j1',
+      job: '/api/companies/c1/import-jobs/j1',
+      file: '/api/companies/c1/export-jobs/j1/file',
+    });
+  };
+  const fetched = async (): Promise<ReturnType<HttpTestingController['expectOne']>> => {
+    // The wait on the job resolves before the file is fetched.
+    await new Promise((resolve) => setTimeout(resolve));
+    const fetch = http.expectOne('/api/companies/c1/export-jobs/j1/file');
+    expect(fetch.request.method).toBe('GET');
+    return fetch;
+  };
+  const refusal = {
+    code: 'incomplete_expenses',
+    params: { count: 1 },
+    message: 'not for a person',
+    expenses: [
+      {
+        expenseId: 'e1',
+        paidOn: '2026-08-12',
+        description: 'Honoraires',
+        reference: 'F-1',
+        vendorName: null,
+        problems: ['vendor_missing', 'operation_code_missing'],
+      },
+    ],
+  };
+  const refused = {
+    kind: 'refused',
+    code: 'incomplete_expenses',
+    params: { count: 1 },
+    expenses: [
+      {
+        id: 'e1',
+        paidOn: '2026-08-12',
+        description: 'Honoraires',
+        reference: 'F-1',
+        vendorName: null,
+        problems: ['vendor_missing', 'operation_code_missing'],
+      },
+    ],
+  };
+
   it('fetches a month’s TEJ file under the name the API gives it', async () => {
     const pending = api.tejFile('c1', '2026-08');
-    const request = http.expectOne('/api/companies/c1/withholding-declarations/tej/2026-08');
-    expect(request.request.method).toBe('GET');
-    request.flush(new Blob(['<DeclarationsRS/>'], { type: 'application/xml' }), {
+    asked('2026-08');
+    (await fetched()).flush(new Blob(['<DeclarationsRS/>'], { type: 'application/xml' }), {
       headers: { 'Content-Disposition': 'attachment; filename=1234567A-2026-08-0.xml' },
     });
     const answer = await pending;
@@ -385,61 +439,62 @@ describe('ExpensesApi', () => {
     expect(await answer.file.text()).toBe('<DeclarationsRS/>');
   });
 
-  it('reads why a month cannot be declared, each payment with what it lacks', async () => {
+  it('reads why a month cannot be declared when asked, each payment with what it lacks', async () => {
     const pending = api.tejFile('c1', '2026-08');
-    const refusal = {
-      code: 'incomplete_expenses',
-      params: { count: 1 },
-      message: 'not for a person',
-      expenses: [
-        {
-          expenseId: 'e1',
-          paidOn: '2026-08-12',
-          description: 'Honoraires',
-          reference: 'F-1',
-          vendorName: null,
-          problems: ['vendor_missing', 'operation_code_missing'],
-        },
-      ],
-    };
     http
-      .expectOne('/api/companies/c1/withholding-declarations/tej/2026-08')
-      .flush(new Blob([JSON.stringify(refusal)], { type: 'application/json' }), {
-        status: 422,
-        statusText: 'Unprocessable Content',
-      });
-    expect(await pending).toEqual({
-      kind: 'refused',
-      code: 'incomplete_expenses',
-      params: { count: 1 },
-      expenses: [
-        {
-          id: 'e1',
-          paidOn: '2026-08-12',
-          description: 'Honoraires',
-          reference: 'F-1',
-          vendorName: null,
-          problems: ['vendor_missing', 'operation_code_missing'],
-        },
-      ],
+      .expectOne((request) => request.url === '/api/companies/c1/exports/tej.xml')
+      .flush(refusal, { status: 422, statusText: 'Unprocessable Content' });
+    expect(await pending).toEqual(refused);
+  });
+
+  it('reads why a month cannot be declared when fetched, a payment changed meanwhile', async () => {
+    const pending = api.tejFile('c1', '2026-08');
+    asked('2026-08');
+    (await fetched()).flush(new Blob([JSON.stringify(refusal)], { type: 'application/json' }), {
+      status: 422,
+      statusText: 'Unprocessable Content',
     });
+    expect(await pending).toEqual(refused);
 
     const failing = api.tejFile('c1', '2026-07');
-    http
-      .expectOne('/api/companies/c1/withholding-declarations/tej/2026-07')
-      .flush(new Blob(['oops']), { status: 500, statusText: 'Server Error' });
+    asked('2026-07');
+    (await fetched()).flush(new Blob(['oops']), { status: 500, statusText: 'Server Error' });
     await expect(failing).rejects.toThrow();
   });
 
-  it('reads that the file waits for who is at the screen to prove it again', async () => {
+  it('refuses a month the API could not read as any refusal, not as TEJ’s answer', async () => {
+    const pending = api.tejFile('c1', '2026-13');
+    http
+      .expectOne((request) => request.url === '/api/companies/c1/exports/tej.xml')
+      .flush(
+        {
+          violations: [
+            {
+              propertyPath: 'month',
+              code: 'invalid_value',
+              message: 'A month is written YYYY-MM.',
+            },
+          ],
+        },
+        { status: 422, statusText: 'Unprocessable Content' },
+      );
+    await expect(pending).rejects.toThrow();
+  });
+
+  it('reads that the file waits for who is at the screen to prove it again, when asked and when fetched', async () => {
     const pending = api.tejFile('c1', '2026-08');
     http
-      .expectOne('/api/companies/c1/withholding-declarations/tej/2026-08')
-      .flush(new Blob([JSON.stringify({ error: 'step_up_required' })]), {
-        status: 403,
-        statusText: 'Forbidden',
-      });
+      .expectOne((request) => request.url === '/api/companies/c1/exports/tej.xml')
+      .flush({ error: 'step_up_required' }, { status: 403, statusText: 'Forbidden' });
     expect(await pending).toEqual({ kind: 'step_up' });
+
+    const fetching = api.tejFile('c1', '2026-08');
+    asked('2026-08');
+    (await fetched()).flush(new Blob([JSON.stringify({ error: 'step_up_required' })]), {
+      status: 403,
+      statusText: 'Forbidden',
+    });
+    expect(await fetching).toEqual({ kind: 'step_up' });
   });
 
   it('sends back the version it revises, and reads the one saved', async () => {

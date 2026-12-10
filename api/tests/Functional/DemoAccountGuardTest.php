@@ -12,6 +12,7 @@ namespace App\Tests\Functional;
 use App\Audit\Infrastructure\Export\ActivityExport;
 use App\Demo\Infrastructure\Http\DemoAccountGuard;
 use App\ImportExport\Application\Export\DeclaresExport;
+use App\ImportExport\Application\Export\DeclaresMadeFile;
 use App\ImportExport\Application\Export\ExportForTheBooks;
 use App\Module\AccountingExport\Infrastructure\Export\PaymentsJournalExport;
 use App\Module\AccountingExport\Infrastructure\Export\PurchasesJournalExport;
@@ -20,10 +21,12 @@ use App\Module\AccountingExport\Infrastructure\Export\VatSummaryExport;
 use App\Module\Customers\Infrastructure\Export\CustomerExport;
 use App\Module\DeliveryNotes\Infrastructure\Export\DeliveryNoteExport;
 use App\Module\Expenses\Infrastructure\Export\ExpenseExport;
+use App\Module\Expenses\Infrastructure\Export\TejDeclarationFile;
 use App\Module\Inventory\Infrastructure\Export\StockLevelExport;
 use App\Module\Inventory\Infrastructure\Export\StockMovementExport;
 use App\Module\Inventory\Infrastructure\Export\StockValuationExport;
 use App\Module\Invoices\Infrastructure\Export\InvoiceExport;
+use App\Module\Invoices\Infrastructure\Export\PrintedInvoiceSelection;
 use App\Module\Products\Infrastructure\Export\ProductCategoryExport;
 use App\Module\Products\Infrastructure\Export\ProductExport;
 use App\Module\Vendors\Infrastructure\Export\VendorExport;
@@ -90,10 +93,10 @@ final class DemoAccountGuardTest extends ApiTestCase
 
     /**
      * The account's own routes, and a company's that change who belongs to it, call on the platform's operators or hand
-     * an invoice over as Factur-X, a file meant for a real customer's books, or the month's withholding declaration,
-     * a file meant for the tax authority's platform.
+     * an invoice over as Factur-X, a file meant for a real customer's books. The month's withholding declaration is a
+     * made file, refused by its subject with the exports below.
      */
-    private const string SWEPT = '#^/api/(auth/|me/|companies$|companies/\{companyId\}/(members|invitations|support-access|close-down|closing|subscription|modules/\{moduleKey\}/interest|invoices/\{invoiceId\}/factur-x|withholding-declarations/))#';
+    private const string SWEPT = '#^/api/(auth/|me/|companies$|companies/\{companyId\}/(members|invitations|support-access|close-down|closing|subscription|modules/\{moduleKey\}/interest|invoices/\{invoiceId\}/factur-x))#';
 
     /** The files an accountant's software takes in as the company's books, refused to a visitor with Factur-X. */
     private const array BOOKS = [
@@ -102,6 +105,12 @@ final class DemoAccountGuardTest extends ApiTestCase
         SalesJournalExport::class => 'sales-journal',
         VatSummaryExport::class => 'vat-summary',
     ];
+
+    /** The files the worker makes for the books: the month's withholding declaration, for the tax authority's platform. */
+    private const array MADE_BOOKS = [TejDeclarationFile::class];
+
+    /** The files the worker makes that a visitor takes away: invoices printed. */
+    private const array MADE_LISTS = [PrintedInvoiceSelection::class];
 
     /** The lists a person reads, which a visitor takes away as from any company. */
     private const array LISTS = [
@@ -121,12 +130,18 @@ final class DemoAccountGuardTest extends ApiTestCase
     public function testEveryExportIsForTheBooksOrAListOnPurpose(): void
     {
         $declared = [];
+        $made = [];
         $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(\dirname(__DIR__, 2).'/src', \FilesystemIterator::SKIP_DOTS));
         foreach ($files as $file) {
             $source = $file instanceof \SplFileInfo && 'php' === $file->getExtension() ? (string) file_get_contents($file->getPathname()) : '';
             // Read by type: an export may say it is one through an interface that extends DeclaresExport.
-            if (1 === preg_match('/^namespace ([^;]+);/m', $source, $namespace) && 1 === preg_match('/\bclass (\w+)[^{]*\bimplements\b/', $source, $class) && is_subclass_of($namespace[1].'\\'.$class[1], DeclaresExport::class)) {
-                $declared[] = $namespace[1].'\\'.$class[1];
+            if (1 === preg_match('/^namespace ([^;]+);/m', $source, $namespace) && 1 === preg_match('/\bclass (\w+)[^{]*\bimplements\b/', $source, $class)) {
+                $name = $namespace[1].'\\'.$class[1];
+                if (is_subclass_of($name, DeclaresExport::class)) {
+                    $declared[] = $name;
+                } elseif (is_subclass_of($name, DeclaresMadeFile::class)) {
+                    $made[] = $name;
+                }
             }
         }
         $found = ['books' => [], 'lists' => []];
@@ -139,8 +154,16 @@ final class DemoAccountGuardTest extends ApiTestCase
         sort($placed['books']);
         sort($placed['lists']);
 
+        $madeFound = ['books' => [], 'lists' => []];
+        foreach ($made as $file) {
+            $madeFound[is_subclass_of($file, ExportForTheBooks::class) ? 'books' : 'lists'][] = $file;
+        }
+        sort($madeFound['books']);
+        sort($madeFound['lists']);
+
         self::assertGreaterThanOrEqual(10, \count($declared), 'the scan reads the exports, so an empty set cannot pass');
         self::assertSame($placed, $found, 'place a new export among the books or the lists, as it says it is');
+        self::assertSame(['books' => self::MADE_BOOKS, 'lists' => self::MADE_LISTS], $madeFound, 'place a new made file among the books or the lists, as it says it is');
     }
 
     public function testAVisitorIsRefusedTheAccountantsFilesAndTakesAwayTheLists(): void
@@ -160,7 +183,7 @@ final class DemoAccountGuardTest extends ApiTestCase
             }
         }
         // The month's withholding declaration goes to the tax authority's platform as it is, with no band to say demo.
-        $this->client->request('GET', \sprintf('/api/companies/%s/withholding-declarations/tej/2026-10', $companyId));
+        $this->exportFile(\sprintf('/api/companies/%s/exports/tej.xml?month=2026-10', $companyId));
         $answered['tej'] = [$this->client->getResponse()->getStatusCode(), $this->errorAnswered()];
         self::assertSame(array_fill_keys(array_keys($answered), [Response::HTTP_FORBIDDEN, DemoAccountGuard::REFUSED]), $answered);
 

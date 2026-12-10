@@ -385,14 +385,14 @@ abstract class ApiTestCase extends WebTestCase
     }
 
     /**
-     * A list's file or a printed selection asked for as the screen asks, `POST …/exports/{subject}.{format}`, made at
+     * A list's file, a printed selection or the TEJ declaration asked for as the screen asks, `POST …/exports/{subject}.{format}`, made at
      * once as the import worker would make it, then fetched: the client's answer is the file, or what refused it, as one
      * made inside the request answered; a request refused before anything was queued leaves its own answer. Any other
      * file (a report's) is still made inside its request, and fetched as it is.
      */
     protected function exportFile(string $path): void
     {
-        if (1 !== preg_match('#/api/companies/[^/]+/exports/[a-z-]+\.(csv|xlsx|pdf|zip)(\?|$)#', $path)) {
+        if (1 !== preg_match('#/api/companies/[^/]+/exports/[a-z-]+\.(csv|xlsx|pdf|zip|xml)(\?|$)#', $path)) {
             $this->client->request('GET', $path);
 
             return;

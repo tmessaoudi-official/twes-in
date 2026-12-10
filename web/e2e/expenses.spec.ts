@@ -306,9 +306,10 @@ test('the month’s TEJ file is downloaded, or the page says in words what holds
   expect(await wcagViolations(page)).toEqual([]);
 
   const downloaded = page.waitForEvent('download', { timeout: 15_000 }).catch(() => null);
-  // The file waits, as every export does, for who is at the screen to prove it again.
-  const answered = page.waitForResponse((response) =>
-    response.url().includes('/withholding-declarations/tej/'),
+  // The file waits, as every export does, for who is at the screen to prove it again, asked when it is asked for.
+  const answered = page.waitForResponse(
+    (response) =>
+      response.url().includes('/exports/tej.xml') && response.request().method() === 'POST',
   );
   await page.getByTestId('tej-download').click();
   await proveIfHeldBack(page, OPERATOR_PASSWORD, answered);
