@@ -38,7 +38,7 @@ GHSA-879p-475x-rqh2 exp:2027-03-10
 #   MEDIUM Caddy (« (confirmed on main @ e0f8d9b) », no range; patched 2.11.0): the admin API without enforce_origin takes a cross-origin POST /load — NOT AFFECTED, read by hand: fixed in 2.11.0, ours is 2.11.9
 
 GHSA-chwh-f6gm-r836 exp:2027-03-10
-#   HIGH Gotenberg (« all », a range in words, its package named without a major; patched 8.32.0): /forms/chromium/convert/url reaches loopback, private addresses and metadata, following redirects — NOT AFFECTED, read by hand: fixed in 8.32.0, ours is 9.9.3; ours also runs --chromium-allow-list=^file:///tmp/ with private and public addresses denied, on a network only the api and the workers join
+#   HIGH Gotenberg (« all », a range in words, its package named without a major; patched 8.32.0): /forms/chromium/convert/url reaches loopback, private addresses and metadata, following redirects — NOT AFFECTED, read by hand: fixed in 8.32.0, ours is 9.11.1; ours also runs --chromium-allow-list=^file:///tmp/ with private and public addresses denied, on a network only the api and the workers join
 
 GHSA-f6qc-32f9-m9cq exp:2026-12-24
 #   MEDIUM Gotenberg (< 9.13.0): a DOCX's embedded HTML part makes LibreOffice fetch an outside resource — NOT REACHABLE: every Gotenberg of ours runs --libreoffice-disable-routes (compose.yaml), and 9.13.0 is an x.y.0 that docs/UPDATE.md rule 5 holds until its .1: take 9.13.1 when it is out
