@@ -7,7 +7,14 @@ import { DurationWords } from '../shared/i18n/duration-pipe';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { StepUp } from '../shared/step-up/step-up';
 import { ImportApi, ImportNotKept, ImportRefused } from './import-api';
-import { IMPORT_JOB_ENDS } from './import-types';
+import {
+  ACTING_ENDS,
+  endedJob,
+  type FollowedJob,
+  IMPORT_JOB_ENDS,
+  ImportJobs,
+} from '../shared/import/import-jobs';
+import { SayEffects } from '../shared/effects/effects-interceptor';
 import type {
   ImportError,
   ImportGuide,
@@ -40,6 +47,8 @@ export class ImportFacade {
   private readonly durations = inject(DurationWords);
   private readonly stepUp = inject(StepUp);
   private readonly records = inject(RecordDeletes);
+  private readonly jobs = inject(ImportJobs);
+  private readonly effects = inject(SayEffects);
 
   private readonly guideSignal = sessionSignal<ImportGuide | null>(null);
   private readonly reportSignal = sessionSignal<ImportReport | null>(null);
@@ -51,8 +60,6 @@ export class ImportFacade {
   private readonly waitingSignal = sessionSignal<ImportJobStatus | null>(null);
   /** Counts the files sent or followed: a wait begun for an earlier one stops at its next turn. */
   private following = 0;
-  /** What cuts each job's pause short, by job. */
-  private readonly wakers = new Map<string, () => void>();
 
   readonly guide = this.guideSignal.asReadonly();
   readonly report = this.reportSignal.asReadonly();
@@ -131,13 +138,17 @@ export class ImportFacade {
           );
           if (followed !== this.following) return null;
           this.jobIdSignal.set(id);
-          const job = await this.ended(companyId, id, followed);
-          return job === null ? null : reportOf(job, 'step_up_required');
+          const ended = await this.ended(companyId, id, followed);
+          return ended === null
+            ? null
+            : { ...ended, report: reportOf(ended.job, 'step_up_required') };
         },
         (error) => error instanceof ImportRefused && error.code === 'step_up_required',
         'step_up.intro_sensitive',
       );
-      if (report !== null) await this.kept(companyId, report, true);
+      if (report === null) return;
+      await this.kept(companyId, report.report, report.first);
+      if (report.first) this.effects.say(report.job.effects);
     }, this.notKept);
   }
 
@@ -164,49 +175,32 @@ export class ImportFacade {
         this.jobIdSignal.set(null);
         return;
       }
-      const job = endedJob(first) ? first : await this.ended(companyId, id, followed);
-      if (job === null) return;
-      // Said once: a job that had already ended said what it stored when it did.
-      await this.kept(companyId, reportOf(job, 'step_up_resend'), !endedJob(first));
+      // Said once: a job that had already ended said what it stored, and what that did beyond it, when it did.
+      if (endedJob(first)) {
+        await this.kept(companyId, reportOf(first, 'step_up_resend'), false);
+        return;
+      }
+      const ended = await this.ended(companyId, id, followed);
+      if (ended === null) return;
+      await this.kept(companyId, reportOf(ended.job, 'step_up_resend'), ended.first);
+      if (ended.first) this.effects.say(ended.job.effects);
     }, this.notKept);
   }
 
-  /** The jobs a live change named: each one waited on is read again at once rather than at its next turn. */
-  heard(ids: readonly string[]): void {
-    for (const id of ids) this.wakers.get(id)?.();
-  }
-
   /**
-   * Reads the job until it ends: at once, then after a pause that grows to `LONGEST_PAUSE_MS`, a live change naming it
-   * cutting the pause short; a connection lost meanwhile only delays the next read, the job running on without the
-   * screen. Null once the screen moved on to another file or subject.
+   * The job once ended, `first` unless another wait of this tab says it; null once the screen moved on to another file
+   * or subject. Where it stands meanwhile is `waiting`.
    */
-  private async ended(companyId: string, id: string, followed: number): Promise<ImportJob | null> {
-    for (let pause = FIRST_PAUSE_MS; ; pause = Math.min(pause * 2, LONGEST_PAUSE_MS)) {
-      let job: ImportJob | null = null;
-      try {
-        job = await this.api.job(companyId, id);
-      } catch (error) {
-        if (sessionLeft(error) || !(error instanceof ImportRefused) || error.code !== 'network') {
-          throw error;
-        }
-      }
-      if (followed !== this.following) return null;
-      if (job !== null) {
-        this.waitingSignal.set(job.status);
-        if (endedJob(job)) return job;
-      }
-      await new Promise<void>((resume) => {
-        const wake = (): void => {
-          clearTimeout(timer);
-          resume();
-        };
-        const timer = setTimeout(wake, pause);
-        this.wakers.set(id, wake);
-      });
-      this.wakers.delete(id);
-      if (followed !== this.following) return null;
-    }
+  private ended(
+    companyId: string,
+    id: string,
+    followed: number,
+  ): Promise<FollowedJob<ImportJob> | null> {
+    return this.jobs.until(id, () => this.api.job(companyId, id), {
+      still: () => followed === this.following,
+      seen: (status) => this.waitingSignal.set(status),
+      transient: lostConnection,
+    });
   }
 
   /** What the job's report says: kept, then stored or previewed; a stored one toasted when `say`. */
@@ -251,11 +245,21 @@ export class ImportFacade {
     // Its failure is said by a toast, not on the page: the page's error is left as it is.
     return this.state.marked(async () => {
       try {
-        const undone = await this.stepUp.retrying(
-          () => this.api.undo(companyId, runId),
+        // The worker takes it back; a proof that lapsed before it ran is asked again, and the undo sent again.
+        const ended = await this.stepUp.retrying(
+          async () => {
+            const id = await this.api.undo(companyId, runId);
+            const job = await this.jobs.until(id, () => this.api.job(companyId, id), {
+              transient: lostConnection,
+            });
+            return job === null ? null : { first: job.first, job: undoneOf(job.job) };
+          },
           (error) => error instanceof ImportRefused && error.code === 'step_up_required',
           'step_up.intro_change',
         );
+        // A second press waits on the same undo, which the first says.
+        if (ended === null || !ended.first) return ended !== null;
+        const { undone, effects } = ended.job;
         this.reportSignal.set(null);
         this.refusalSignal.set(null);
         this.undoneSignal.set(undone);
@@ -268,18 +272,22 @@ export class ImportFacade {
             key: 'records.undo',
             run: () =>
               void this.records
-                .restore(companyId, { id: removal })
+                .restore(companyId, { id: removal, kind: 'import' })
                 .then((back) => (back ? this.restored(companyId) : undefined)),
           });
         }
+        this.effects.say(effects);
         await this.loadRecent(companyId);
         return true;
       } catch (error) {
         // An answer for a session that moved is not this one's; one an interceptor said is not said again.
         if (sessionLeft(error)) return false;
         if (!saidAlready(error)) {
-          // `import_final` names the time to undo, the operator's.
-          const said = refusalKey('import.errors', codeOf(error));
+          const code = codeOf(error);
+          // The ends any job may meet are worded as an undo's; `import_final` names the time to undo, the operator's.
+          const said = ACTING_ENDS.some((end) => end === code)
+            ? { key: `import.undo.ends.${String(code)}`, params: {} }
+            : refusalKey('import.errors', code);
           this.feedback.failure(said.key, {
             duration: this.durations.recordsUndoable(),
             ...(error instanceof ImportRefused ? error.params : {}),
@@ -296,7 +304,7 @@ export class ImportFacade {
   forget(): void {
     // Whatever was waited on is no longer this screen's: its end, when it comes, is read by nobody.
     this.following += 1;
-    for (const wake of this.wakers.values()) wake();
+    this.jobs.stopAsking();
     this.jobIdSignal.set(null);
     this.waitingSignal.set(null);
     this.reportSignal.set(null);
@@ -311,12 +319,26 @@ export class ImportFacade {
   }
 }
 
-/** The first pause before a job is read again, and the longest it grows to. */
-const FIRST_PAUSE_MS = 1000;
-const LONGEST_PAUSE_MS = 10_000;
-
-function endedJob(job: ImportJob): boolean {
-  return job.status !== 'queued' && job.status !== 'running';
+/**
+ * What an undo's job ended with: what it took back and what that did beyond it, or the refusal its end names, the stock
+ * standing since with where it stands.
+ */
+function undoneOf(job: ImportJob): {
+  readonly undone: ImportUndone;
+  readonly effects: ImportJob['effects'];
+} {
+  if (job.status === 'done' && job.undone !== null)
+    return { undone: job.undone, effects: job.effects };
+  if (job.status === 'step_up_required') {
+    // refusal-answer: none, the job's own end, read from an answer that was no refusal.
+    throw new ImportRefused('step_up_required');
+  }
+  const end = IMPORT_JOB_ENDS.find((known) => known === job.reason);
+  // refusal-answer: none, the job's own end, read from an answer that was no refusal.
+  throw new ImportRefused(
+    end ?? (job.reason === null ? 'failed' : { unknown: job.reason }),
+    job.stands === null ? {} : { places: job.stands },
+  );
 }
 
 /**
@@ -333,6 +355,11 @@ function reportOf(job: ImportJob, asked: 'step_up_required' | 'step_up_resend'):
   const end = IMPORT_JOB_ENDS.find((known) => known === job.reason);
   // refusal-answer: none, the job's own end, read from an answer that was no refusal.
   throw new ImportRefused(end ?? (job.reason === null ? 'failed' : { unknown: job.reason }));
+}
+
+/** A connection lost while a job is waited on only delays the next read; an answer for a session that moved does not. */
+function lostConnection(error: unknown): boolean {
+  return !sessionLeft(error) && error instanceof ImportRefused && error.code === 'network';
 }
 
 function codeOf(error: unknown): ImportError | UnknownRefusal {

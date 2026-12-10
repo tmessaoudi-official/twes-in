@@ -11,6 +11,7 @@ import { StepUp } from '../step-up/step-up';
 import {
   RecordRemovalsApi,
   RemovalRefused,
+  restoredOn,
   type RecordInUse,
   type RecordRemoval,
   type RemovalError,
@@ -21,12 +22,14 @@ import {
 import type { RecordMergeDialog, RecordMergeDialogData } from './record-merge-dialog';
 import { tableCounts } from './record-tables';
 import { RECORDS_TEXTS } from './records-texts';
-import { refusedFor, saidAlready } from '../errors/said-already';
+import { refusedFor, saidAlready, sessionLeft } from '../errors/said-already';
 import { sayRefusal } from '../form/refusal-words';
 import { FileRestoreRefused, RemovedFilesApi, type RemovedFile } from './removed-files-api';
 import { refusalKey } from '../errors/unknown-refusal';
 import { loaded } from '../errors/load-failed';
 import { failureOf } from '../errors/unknown-refusal-api';
+import { ImportJobs } from '../import/import-jobs';
+import { SayEffects } from '../effects/effects-interceptor';
 
 /** The subjects the API lets a person delete, each also the kind its live changes carry. */
 export const DELETABLE_SUBJECTS = [
@@ -87,6 +90,8 @@ export class RecordDeletes {
   private readonly stepUp = inject(StepUp);
   private readonly dialog = inject(MatDialog);
   private readonly texts = inject(TextsParts);
+  private readonly jobs = inject(ImportJobs);
+  private readonly effects = inject(SayEffects);
 
   /** Deletes the records, all of them or none; answers whether they went. */
   async remove(
@@ -210,19 +215,16 @@ export class RecordDeletes {
   }
 
   /**
-   * Puts back what a delete took, as it was, undoes a merge, or stands an import taken back again; answers whether it
-   * came back.
+   * Puts back what a delete took, as it was, undoes a merge, or stands an import taken back again, which the worker
+   * does; answers whether it came back.
    */
-  async restore(companyId: string, removal: Pick<RecordRemoval, 'id'>): Promise<boolean> {
+  async restore(companyId: string, removal: Pick<RecordRemoval, 'id' | 'kind'>): Promise<boolean> {
     try {
       await this.words();
+      if (removal.kind === 'import') return await this.restoreImport(companyId, removal.id);
       const restored = await this.proved(() => this.api.restore(companyId, removal.id));
       if (restored.kind === 'merge') {
         this.feedback.success('records.merge_undone', { kept: restored.kept.label });
-        return true;
-      }
-      if (restored.kind === 'import') {
-        this.feedback.success('records.import_restored');
         return true;
       }
       this.feedback.success(
@@ -244,6 +246,28 @@ export class RecordDeletes {
       this.refused(error, true);
       return false;
     }
+  }
+
+  /**
+   * Stands an import taken back again, on the worker: the restore asked, then its job followed to its end, a proof that
+   * lapsed before it ran asked again and the restore sent again. What it did beyond the records (the changes kept, the
+   * links and places not put back) is said after it. A second press waits on the same job, which the first says.
+   */
+  private async restoreImport(companyId: string, removalId: string): Promise<boolean> {
+    const ended = await this.proved(async () => {
+      const id = await this.api.restoreImport(companyId, removalId);
+      const followed = await this.jobs.until(id, () => this.api.restoreJob(companyId, id), {
+        transient: (error) =>
+          !sessionLeft(error) && error instanceof RemovalRefused && error.code === 'network',
+      });
+      if (followed === null) return null;
+      restoredOn(followed.job);
+      return followed;
+    });
+    if (ended === null || !ended.first) return ended !== null;
+    this.feedback.success('records.import_restored');
+    this.effects.say(ended.job.effects);
+    return true;
   }
 
   /**

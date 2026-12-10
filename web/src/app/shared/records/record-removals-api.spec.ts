@@ -3,7 +3,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { RecordRemovalsApi, RemovalRefused, type RecordRemoval } from './record-removals-api';
+import {
+  RecordRemovalsApi,
+  RemovalRefused,
+  restoredOn,
+  type RecordRemoval,
+} from './record-removals-api';
 
 const REMOVAL: RecordRemoval = {
   id: 'r1',
@@ -49,6 +54,44 @@ describe('RecordRemovalsApi', () => {
     expect(restore.request.method).toBe('POST');
     restore.flush({ ...REMOVAL, state: 'restored' });
     expect((await restored).state).toBe('restored');
+  });
+
+  /** The bin's restore of what an import's undo took runs on the worker: the job is queued, then read as any job is. */
+  it('queues the restore of an import taken back, reads its job, and reads what it put back or why it could not', async () => {
+    const queued = api.restoreImport('c1', 'r/1');
+    const request = http.expectOne('/api/companies/c1/record-removals/r%2F1/restore-job');
+    expect(request.request.method).toBe('POST');
+    request.flush({ id: 'j1' }, { status: 202, statusText: 'Accepted' });
+    expect(await queued).toBe('j1');
+
+    const restored = { ...REMOVAL, kind: 'import', state: 'restored' };
+    const read = api.restoreJob('c1', 'j1');
+    http.expectOne('/api/companies/c1/import-jobs/j1').flush({
+      id: 'j1',
+      kind: 'restore',
+      subject: 'customers',
+      status: 'done',
+      reason: null,
+      report: restored,
+      effects: [],
+    });
+    const job = await read;
+    expect(restoredOn(job)).toEqual(restored);
+
+    expect(() =>
+      restoredOn({ ...job, status: 'refused', reason: 'worker_stopped', report: null }),
+    ).toThrow(new RemovalRefused('worker_stopped'));
+    expect(() =>
+      restoredOn({ ...job, status: 'step_up_required', reason: 'step_up_required', report: null }),
+    ).toThrow(new RemovalRefused('step_up_required'));
+  });
+
+  it('reads a restore the API refuses before queueing it by its code', async () => {
+    const queued = api.restoreImport('c1', 'r1');
+    http
+      .expectOne('/api/companies/c1/record-removals/r1/restore-job')
+      .flush({ error: 'removal_final' }, { status: 409, statusText: 'Conflict' });
+    await expect(queued).rejects.toEqual(new RemovalRefused('removal_final'));
   });
 
   it('reads a record in use with what names it, and every other refusal by its code', async () => {

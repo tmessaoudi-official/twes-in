@@ -46,6 +46,15 @@ export function saidEffects(header: string): SaidEffect[] {
   return parsed;
 }
 
+/** The effects a job kept on the worker, as its answer lists them: none for null, an error for anything else. */
+export function listedEffects(value: unknown): SaidEffect[] {
+  if (value === null) return [];
+  if (!Array.isArray(value) || !value.every(isEffect)) {
+    throw new Error(`A job's effects are not a list of effects: ${JSON.stringify(value)}`);
+  }
+  return value;
+}
+
 function isEffect(value: unknown): value is SaidEffect {
   if (typeof value !== 'object' || value === null) return false;
   const effect = value as Record<string, unknown>;

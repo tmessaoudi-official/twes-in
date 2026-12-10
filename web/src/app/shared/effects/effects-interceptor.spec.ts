@@ -7,7 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import { Feedback } from '../feedback/feedback';
 import { RequestActivity } from '../feedback/request-activity';
 import { EFFECT_SAYERS, EFFECTS_HEADER, type SaidEffect } from './effects';
-import { effectsInterceptor } from './effects-interceptor';
+import { effectsInterceptor, SayEffects } from './effects-interceptor';
 
 describe('effectsInterceptor', () => {
   const prices = vi.fn();
@@ -132,6 +132,18 @@ describe('effectsInterceptor', () => {
 
     closes.shift()?.();
     await vi.waitFor(() => expect(prices).toHaveBeenCalledTimes(2));
+  });
+
+  /** A worker's job carries what its work did, which no answer's header brings: the screen waiting on it hands it over. */
+  it('says what a job kept as any answer’s, through the same sayers in turn', async () => {
+    const counted: SaidEffect = { kind: 'stock.counted', id: 'm1', params: {} };
+
+    TestBed.inject(SayEffects).say([counted]);
+    TestBed.inject(SayEffects).say([]);
+
+    await vi.waitFor(() => expect(counts).toHaveBeenCalledExactlyOnceWith([counted]));
+    expect(prices).not.toHaveBeenCalled();
+    expect(handleError).not.toHaveBeenCalled();
   });
 
   it('says nothing when the answer names no effect', async () => {

@@ -22,6 +22,9 @@ import { of } from 'rxjs';
 import { StepUp } from '../step-up/step-up';
 import { TextsParts } from '../i18n/texts-part';
 import { RecordDeletes } from './record-deletes';
+import { SayEffects } from '../effects/effects-interceptor';
+import type { SaidEffect } from '../effects/effects';
+import type { ImportJobState } from '../import/import-jobs';
 import { RecordRemovalsApi, RemovalRefused, type RecordRemoval } from './record-removals-api';
 import { FileRestoreRefused, RemovedFilesApi, type RemovedFile } from './removed-files-api';
 
@@ -57,7 +60,23 @@ describe('RecordDeletes', () => {
     pending: vi.fn(),
     merge: vi.fn(),
     previewMerge: vi.fn(),
+    restoreImport: vi.fn(),
+    restoreJob: vi.fn(),
   };
+  /** What the work did beyond its subject, as the sayers would hear it. */
+  const effects = { say: vi.fn<(said: readonly SaidEffect[]) => void>() };
+  const margin: SaidEffect = { kind: 'product.margin_moved', id: 'p1', params: {} };
+  /** A job the worker ended, as the API answers it. */
+  const restoreEnded = (id: string, end: Partial<ImportJobState>): ImportJobState => ({
+    id,
+    kind: 'restore',
+    subject: 'product',
+    status: 'done',
+    reason: null,
+    report: { ...REMOVAL, subject: 'product', kind: 'import', state: 'restored' },
+    effects: [],
+    ...end,
+  });
   // The real retry over a faked dialog: what is under test is when the proof is asked, not the dialog.
   const dialog = { open: vi.fn() };
   const stepUp = { request: vi.fn(), retrying: StepUp.prototype.retrying };
@@ -70,6 +89,9 @@ describe('RecordDeletes', () => {
     api.restore.mockReset();
     api.merge.mockReset();
     api.previewMerge.mockReset();
+    api.restoreImport.mockReset();
+    api.restoreJob.mockReset();
+    effects.say.mockReset();
     stepUp.request.mockReset().mockResolvedValue(true);
     texts.open.mockReset().mockResolvedValue(undefined);
     files.restore.mockReset().mockResolvedValue(undefined);
@@ -83,6 +105,7 @@ describe('RecordDeletes', () => {
         { provide: MatDialog, useValue: dialog },
         { provide: TextsParts, useValue: texts },
         { provide: RemovedFilesApi, useValue: files },
+        { provide: SayEffects, useValue: effects },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -111,18 +134,74 @@ describe('RecordDeletes', () => {
     expect(api.restore).toHaveBeenCalledWith('c1', 'r1');
   });
 
-  it('puts an undone import back with its stock', async () => {
-    api.restore.mockResolvedValue({
-      ...REMOVAL,
-      subject: 'product',
-      kind: 'import',
-      state: 'restored',
-    });
+  it('puts an undone import back with its stock on the worker, and says what it did beyond its records', async () => {
+    api.restoreImport.mockResolvedValue('j1');
+    api.restoreJob.mockResolvedValue(restoreEnded('j1', { effects: [margin] }));
 
-    expect(await deletes.restore('c1', { id: 'r1' })).toBe(true);
+    expect(await deletes.restore('c1', { id: 'r1', kind: 'import' })).toBe(true);
 
-    expect(api.restore).toHaveBeenCalledWith('c1', 'r1');
+    expect(api.restoreImport).toHaveBeenCalledWith('c1', 'r1');
+    expect(api.restoreJob).toHaveBeenCalledWith('c1', 'j1');
+    expect(api.restore).not.toHaveBeenCalled();
     expect(successToasts()).toEqual(['records.import_restored']);
+    expect(effects.say).toHaveBeenCalledExactlyOnceWith([margin]);
+  });
+
+  /** A second press waits on the job the first queued, which the API answers again: only the first says its end. */
+  it('says a restore pressed twice once', async () => {
+    api.restoreImport.mockResolvedValue('j1');
+    let finish = (): void => undefined;
+    api.restoreJob.mockImplementation(
+      () =>
+        new Promise<ImportJobState>((resolve) => {
+          finish = () => resolve(restoreEnded('j1', { effects: [margin] }));
+        }),
+    );
+
+    const first = deletes.restore('c1', { id: 'r1', kind: 'import' });
+    const second = deletes.restore('c1', { id: 'r1', kind: 'import' });
+    await vi.waitFor(() => expect(api.restoreImport).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(api.restoreJob).toHaveBeenCalledTimes(1));
+    finish();
+
+    expect(await first).toBe(true);
+    expect(await second).toBe(true);
+    expect(successToasts()).toEqual(['records.import_restored']);
+    expect(effects.say).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the proof a restore job ended on, then queues it again', async () => {
+    api.restoreImport.mockResolvedValueOnce('j1').mockResolvedValueOnce('j2');
+    api.restoreJob.mockImplementation(async (_companyId: string, id: string) =>
+      id === 'j1'
+        ? restoreEnded('j1', {
+            status: 'step_up_required',
+            reason: 'step_up_required',
+            report: null,
+          })
+        : restoreEnded('j2', {}),
+    );
+
+    expect(await deletes.restore('c1', { id: 'r1', kind: 'import' })).toBe(true);
+
+    expect(stepUp.request).toHaveBeenCalledTimes(1);
+    expect(api.restoreImport).toHaveBeenCalledTimes(2);
+    expect(successToasts()).toEqual(['records.import_restored']);
+  });
+
+  it('says a restore the worker refused in its words, and one already back as done', async () => {
+    api.restoreImport.mockResolvedValue('j1');
+    api.restoreJob.mockResolvedValueOnce(
+      restoreEnded('j1', { status: 'refused', reason: 'worker_stopped', report: null }),
+    );
+    expect(await deletes.restore('c1', { id: 'r1', kind: 'import' })).toBe(false);
+    expect(failureToasts()).toEqual(['records.errors.worker_stopped']);
+
+    api.restoreImport.mockResolvedValue('j2');
+    api.restoreJob.mockResolvedValueOnce(
+      restoreEnded('j2', { status: 'refused', reason: 'removal_restored', report: null }),
+    );
+    expect(await deletes.restore('c1', { id: 'r1', kind: 'import' })).toBe(true);
   });
 
   it('opens its own words before it asks the API, so a screen that never opened them says the delete in words', async () => {

@@ -6,6 +6,8 @@ import { firstValueFrom } from 'rxjs';
 import { refusedFor } from '../errors/said-already';
 import { codeText, type UnknownRefusal } from '../errors/unknown-refusal';
 import { failureOf, isUnreachable, unknownRefusal } from '../errors/unknown-refusal-api';
+import type { ImportJobState } from '../import/import-jobs';
+import { ImportJobsApi } from '../import/import-jobs-api';
 
 /** One record a delete took, named as it read when it went: the only thing « Récemment supprimés » shows of it. */
 export interface RemovedItem {
@@ -92,7 +94,15 @@ export type RemovalError =
   | 'merge_mismatch'
   | 'merge_transacted'
   | 'merge_refused'
-  | 'step_up_required';
+  | 'step_up_required'
+  // What a restore run by the worker may end on beyond the bin's own refusals: its person no longer acting there, the
+  // worker stopping, a failure.
+  | 'not_a_member'
+  | 'company_closed'
+  | 'subscription_read_only'
+  | 'subscription_locked'
+  | 'worker_stopped'
+  | 'failed';
 
 /**
  * Thrown when the API refuses. A record in use carries what names each record; a mismatch, the column the records
@@ -119,6 +129,7 @@ export class RemovalRefused extends Error {
 @Injectable({ providedIn: 'root' })
 export class RecordRemovalsApi {
   private readonly http = inject(HttpClient);
+  private readonly jobs = inject(ImportJobsApi);
 
   /** Deletes the records, all of them or none. */
   async remove(companyId: string, subject: string, ids: readonly string[]): Promise<RecordRemoval> {
@@ -160,6 +171,29 @@ export class RecordRemovalsApi {
     return this.call(() => this.http.get<RecordRemoval[]>(`${base(companyId)}/record-removals`));
   }
 
+  /**
+   * Puts back what « Annuler cet import » took, on the worker: answers the job to follow. Refused at once for what the
+   * request can know, as `restore` is.
+   */
+  async restoreImport(companyId: string, removalId: string): Promise<string> {
+    try {
+      return await this.jobs.queue(
+        `${base(companyId)}/record-removals/${encodeURIComponent(removalId)}/restore-job`,
+      );
+    } catch (error) {
+      throw refusal(error);
+    }
+  }
+
+  /** Where an import's restore stands, and once ended what came of it; read as `restoredOn` says it. */
+  async restoreJob(companyId: string, id: string): Promise<ImportJobState> {
+    try {
+      return await this.jobs.read(companyId, id);
+    } catch (error) {
+      throw refusal(error);
+    }
+  }
+
   /** Puts a delete back, or undoes a merge, which also takes a recent proof. */
   async restore(companyId: string, removalId: string): Promise<RecordRemoval> {
     return this.call(() =>
@@ -197,7 +231,28 @@ const CODES: readonly RemovalError[] = [
   'merge_transacted',
   'merge_refused',
   'step_up_required',
+  'not_a_member',
+  'company_closed',
+  'subscription_read_only',
+  'subscription_locked',
+  'worker_stopped',
+  'failed',
 ];
+
+/**
+ * What the bin says of a restore its job ended on: what came back, or why nothing did. The report of a restore done is
+ * the bin's own answer (`RemovalAnswers::described`).
+ */
+export function restoredOn(job: ImportJobState): RecordRemoval {
+  if (job.status === 'done' && job.report !== null) return job.report as unknown as RecordRemoval;
+  if (job.status === 'step_up_required') {
+    // refusal-answer: none, the job's own end, read from an answer that was no refusal.
+    throw new RemovalRefused('step_up_required');
+  }
+  const known = CODES.find((candidate) => candidate === job.reason);
+  // refusal-answer: none, the job's own end, read from an answer that was no refusal.
+  throw new RemovalRefused(known ?? (job.reason === null ? 'failed' : { unknown: job.reason }));
+}
 
 function refusal(error: unknown): RemovalRefused {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {

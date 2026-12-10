@@ -31,42 +31,57 @@ export class EffectsInTurn {
 }
 
 /**
- * Hands what a request did beyond its subject to whoever says it, so the person hears it at once whichever page sent
- * the request: no facade has to remember to ask. A refused answer may name effects too, when the request failed after
- * a unit of work had committed. They are said once the requests the answer set off have answered too (the page reading
- * itself again), so the page's own outcome comes first and does not take their place on screen, one toast showing at a
- * time: each sayer in turn, once the toast before it has closed (`EffectsInTurn`). A sayer's failure is reported, never
- * the request's.
+ * Says what a piece of work did beyond its subject to whoever says each kind, once the requests its answer set off have
+ * answered too (the page reading itself again), so the page's own outcome comes first and does not take their place on
+ * screen, one toast showing at a time: each sayer in turn, once the toast before it has closed (`EffectsInTurn`). An
+ * answer's `X-Effects` comes here through the interceptor; what a job did on the worker, which no answer carries, comes
+ * from whoever followed it to its end. A sayer's failure is reported, never the work's.
  */
-export const effectsInterceptor: HttpInterceptorFn = (request, next) => {
-  const sayers = inject(EFFECT_SAYERS);
-  const errors = inject(ErrorHandler);
-  const activity = inject(RequestActivity);
-  const turns = inject(EffectsInTurn);
-  const say = (effects: readonly SaidEffect[]): void => {
-    for (const sayer of sayers) {
+@Injectable({ providedIn: 'root' })
+export class SayEffects {
+  private readonly sayers = inject(EFFECT_SAYERS);
+  private readonly errors = inject(ErrorHandler);
+  private readonly activity = inject(RequestActivity);
+  private readonly turns = inject(EffectsInTurn);
+
+  say(effects: readonly SaidEffect[]): void {
+    if (effects.length === 0) return;
+    void this.activity.settled().then(() => this.inTurn(effects));
+  }
+
+  private inTurn(effects: readonly SaidEffect[]): void {
+    for (const sayer of this.sayers) {
       const own = effects.filter((effect) => sayer.kinds.includes(effect.kind));
       if (own.length > 0)
-        turns.queue(
+        this.turns.queue(
           () => sayer.say(own),
-          (error: unknown) => errors.handleError(error),
+          (error: unknown) => this.errors.handleError(error),
         );
     }
     const unsaid = effects.filter(
-      (effect) => !sayers.some((sayer) => sayer.kinds.includes(effect.kind)),
+      (effect) => !this.sayers.some((sayer) => sayer.kinds.includes(effect.kind)),
     );
     if (unsaid.length > 0) {
-      errors.handleError(
+      this.errors.handleError(
         new Error(`No screen says ${unsaid.map((effect) => effect.kind).join(', ')}`),
       );
     }
-  };
+  }
+}
+
+/**
+ * Hands what a request did beyond its subject to whoever says it, so the person hears it at once whichever page sent
+ * the request: no facade has to remember to ask. A refused answer may name effects too, when the request failed after
+ * a unit of work had committed.
+ */
+export const effectsInterceptor: HttpInterceptorFn = (request, next) => {
+  const errors = inject(ErrorHandler);
+  const effects = inject(SayEffects);
   const hear = (headers: HttpHeaders): void => {
     const header = headers.get(EFFECTS_HEADER);
     if (header === null) return;
     try {
-      const effects = saidEffects(header);
-      if (effects.length > 0) void activity.settled().then(() => say(effects));
+      effects.say(saidEffects(header));
     } catch (error) {
       errors.handleError(error);
     }

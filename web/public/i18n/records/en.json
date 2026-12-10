@@ -98,7 +98,13 @@
       "merge_transacted": "The merge is no longer undone, because the record kept has been used since.",
       "merge_refused": "Nothing is merged, because part of these records cannot go to the record kept.",
       "merge_alias_undo": "The merge is not undone, because the record kept was merged into another since. Undo that merge first.",
-      "files_full": "This file cannot come back: its record already holds as many files as it may. Remove one first."
+      "files_full": "This file cannot come back: its record already holds as many files as it may. Remove one first.",
+      "not_a_member": "Nothing was put back: since you asked, you may no longer put it back.",
+      "company_closed": "Nothing was put back: the company was closed since you asked.",
+      "subscription_read_only": "Nothing was put back: since you asked, the company’s subscription only allows reading.",
+      "subscription_locked": "Nothing was put back: the company’s subscription has been locked since you asked.",
+      "worker_stopped": "Nothing was put back: the service that handles imports stopped meanwhile. Put it back again.",
+      "failed": "Nothing was put back: putting it back failed. Try again; if it happens again, tell the installation’s administrator."
     },
     "recent": {
       "title": "Recently deleted",

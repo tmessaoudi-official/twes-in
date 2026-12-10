@@ -98,7 +98,13 @@
       "merge_transacted": "La fusion n’est plus annulée, car la fiche gardée a servi depuis.",
       "merge_refused": "Rien n’est fusionné, car une partie de ces fiches ne peut pas passer dans la fiche gardée.",
       "merge_alias_undo": "La fusion n’est pas annulée, car la fiche gardée a été fusionnée depuis dans une autre. Annulez d’abord cette fusion-là.",
-      "files_full": "Ce fichier ne peut pas revenir : sa fiche garde déjà autant de fichiers qu’elle peut. Retirez-en un d’abord."
+      "files_full": "Ce fichier ne peut pas revenir : sa fiche garde déjà autant de fichiers qu’elle peut. Retirez-en un d’abord.",
+      "not_a_member": "Rien n’est remis : vous n’avez plus le droit de le remettre depuis votre demande.",
+      "company_closed": "Rien n’est remis : l’entreprise a été fermée depuis votre demande.",
+      "subscription_read_only": "Rien n’est remis : l’abonnement de l’entreprise ne permet plus que la lecture depuis votre demande.",
+      "subscription_locked": "Rien n’est remis : l’abonnement de l’entreprise est bloqué depuis votre demande.",
+      "worker_stopped": "Rien n’est remis : le service qui traite les imports s’est arrêté pendant la remise. Remettez-le à nouveau.",
+      "failed": "Rien n’est remis : la remise a échoué. Remettez-le à nouveau ; si cela se reproduit, prévenez l’administrateur de l’installation."
     },
     "recent": {
       "title": "Récemment supprimés",

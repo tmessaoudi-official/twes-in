@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { SaidEffect } from '../shared/effects/effects';
+import type { ImportJobEnd, ImportJobKind, ImportJobStatus } from '../shared/import/import-jobs';
+
 /** Why the API refused a request outright, as the import screen translates it under `import.errors.*`. */
 export type ImportError =
   | 'network'
@@ -18,39 +21,32 @@ export type ImportError =
   // A job followed from the address that the API no longer keeps.
   | 'job_forgotten';
 
-/** Why the worker ended a job without its report, as the API names it (`RunImportJob`, `NoLongerActing`). */
-export const IMPORT_JOB_ENDS = [
-  'not_a_member',
-  'company_closed',
-  'subscription_read_only',
-  'subscription_locked',
-  'worker_stopped',
-  'failed',
-  'not_found',
-  'import_undone',
-  'import_final',
-  'import_stock_stands',
-  'removal_restored',
-  'removal_final',
-  'restore_conflict',
-] as const;
-export type ImportJobEnd = (typeof IMPORT_JOB_ENDS)[number];
+export {
+  IMPORT_JOB_ENDS,
+  IMPORT_JOB_KIND,
+  type ImportJobEnd,
+  type ImportJobKind,
+  type ImportJobStatus,
+} from '../shared/import/import-jobs';
 
-/** Where a file sent to the worker stands: waiting for it, running, or one of its four ends. */
-export type ImportJobStatus =
-  'queued' | 'running' | 'done' | 'refused' | 'step_up_required' | 'failed';
-
-/** A file sent to be imported or previewed, as the worker left it. */
+/** A file sent to be imported or previewed, or an import taken back, as the worker left it. */
 export interface ImportJob {
   readonly id: string;
+  readonly kind: ImportJobKind;
   readonly subject: string;
   readonly status: ImportJobStatus;
   /** Why it ended as it did, for an end with no report. */
   readonly reason: string | null;
-  /** What came of the rows, once done. */
+  /** What came of a file's rows, once done. */
   readonly report: ImportReport | null;
   /** Why the file was refused whole, for a refused file. */
   readonly refusal: ImportRefusal | null;
+  /** What an undo did, once done. */
+  readonly undone: ImportUndone | null;
+  /** Where stock others stand on since keeps an undo refused (`import_stock_stands`), each as « reference (place) ». */
+  readonly stands: string | null;
+  /** What the work did beyond its subject, said by whoever saw it end. */
+  readonly effects: readonly SaidEffect[];
 }
 
 /** How a file is read: only new things, or new things and the ones already there. */
@@ -230,9 +226,6 @@ export interface ImportReport {
 
 /** The kind the API says an import kept, taken back or put back as (`RunImport::RUN_KIND`). */
 export const IMPORT_RUN_KIND = 'import_run';
-
-/** The live change the worker stages, to its sender alone, when a file's job ends (`RunImportJob::KIND`). */
-export const IMPORT_JOB_KIND = 'import_job';
 
 /** One import of the last day into a subject the person may write, as « Imports récents » lists it. */
 export interface ImportRunSummary {

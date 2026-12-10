@@ -3,11 +3,9 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import type {
-  ImportGuideImportGuideRead,
-  ImportRunsResponse,
-  UndoImportResponse,
-} from '../api/types.gen';
+import type { ImportGuideImportGuideRead, ImportRunsResponse } from '../api/types.gen';
+import type { ImportJobState } from '../shared/import/import-jobs';
+import { ImportJobsApi } from '../shared/import/import-jobs-api';
 import { stepUpAsked } from '../shared/step-up/step-up-api';
 import {
   DAY_ORDERS,
@@ -16,7 +14,6 @@ import {
   type ImportError,
   type ImportGuide,
   type ImportJob,
-  type ImportJobStatus,
   type ImportMode,
   type ImportNotation,
   type ImportPairing,
@@ -60,6 +57,7 @@ export class ImportNotKept extends Error {
 @Injectable({ providedIn: 'root' })
 export class ImportApi {
   private readonly http = inject(HttpClient);
+  private readonly jobs = inject(ImportJobsApi);
 
   /** What this company's file for this subject holds. 404 for a subject it cannot import, or may not write. */
   async guide(companyId: string, subject: string): Promise<ImportGuide> {
@@ -120,17 +118,12 @@ export class ImportApi {
     });
   }
 
-  /** Where a file sent stands, and once ended what came of it. 404 for a job forgotten, or not this person's. */
+  /**
+   * Where a file sent, or an undo, stands, and once ended what came of it. 404 for a job forgotten, or not this
+   * person's.
+   */
   async job(companyId: string, id: string): Promise<ImportJob> {
-    return this.guard(async () =>
-      toJob(
-        await firstValueFrom(
-          this.http.get<Record<string, unknown>>(
-            `${companyPath(companyId)}/import-jobs/${encodeURIComponent(id)}`,
-          ),
-        ),
-      ),
-    );
+    return this.guard(async () => importJobOf(await this.jobs.read(companyId, id)));
   }
 
   /** « Imports récents »: the imports of the last day into the subjects the person may write, the latest first. */
@@ -154,41 +147,16 @@ export class ImportApi {
   }
 
   /**
-   * « Annuler cet import ». The API holds it back as `step_up_required` until the person proved who they are in the
-   * last few minutes, and refuses one taken back already (`import_undone`) or past its day (`import_final`).
+   * « Annuler cet import », run by the worker: answers the job to follow (`job`). The API holds it back as
+   * `step_up_required` until the person proved who they are in the last few minutes, and refuses at once one taken back
+   * already (`import_undone`), past its day (`import_final`) or standing on stock used since (`import_stock_stands`).
    */
-  async undo(companyId: string, runId: string): Promise<ImportUndone> {
-    return this.guard(async () => {
-      const answer = await firstValueFrom(
-        this.http.post<UndoImportResponse>(
-          `${companyPath(companyId)}/import-runs/${encodeURIComponent(runId)}/undo`,
-          null,
-        ),
-      );
-      return {
-        removal: answer.removal,
-        removed: answer.removed.map((item) => ({ id: item.id, label: item.label })),
-        kept: answer.kept.map((item) => ({ id: item.id, label: item.label, uses: item.uses })),
-        rowsKept: answer.rowsKept.map((row) => ({ label: row.label, reason: row.reason })),
-        stockTakenBack: answer.stockTakenBack.map((stock) => ({
-          reference: stock.reference,
-          location: stock.location,
-          quantity: stock.quantity,
-        })),
-        stockKept: answer.stockKept.map((stock) => ({
-          reference: stock.reference,
-          location: stock.location,
-          reason: stock.reason,
-        })),
-        updated: answer.updated,
-        changesPutBack: [...answer.changesPutBack],
-        changesKept: answer.changesKept.map((change) => ({
-          label: change.label,
-          column: change.column ?? null,
-          reason: change.reason,
-        })),
-      };
-    });
+  async undo(companyId: string, runId: string): Promise<string> {
+    return this.guard(() =>
+      this.jobs.queue(
+        `${companyPath(companyId)}/import-runs/${encodeURIComponent(runId)}/undo-job`,
+      ),
+    );
   }
 
   /** Where the browser opens the empty file to fill in: a same-origin address the session cookie reaches. */
@@ -200,12 +168,12 @@ export class ImportApi {
     try {
       return await call();
     } catch (error) {
-      throw refusalOf(error);
+      throw importRefusalOf(error);
     }
   }
 }
 
-function refusalOf(error: unknown): Error {
+function importRefusalOf(error: unknown): Error {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
     return refusedFor(error, new ImportRefused(failureOf(error)));
   }
@@ -231,13 +199,7 @@ function conflictOf(error: HttpErrorResponse): ImportRefused {
   const answer = error.error as Record<string, unknown> | null;
   const reason = answer?.['error'];
   if (reason === 'import_stock_stands') {
-    const stands = Array.isArray(answer?.['stands'])
-      ? (answer['stands'] as Record<string, unknown>[])
-      : [];
-    const places = stands
-      .map((stand) => `${String(stand['reference'])} (${String(stand['location'])})`)
-      .join(', ');
-    return refusedFor(error, new ImportRefused(reason, { places }));
+    return refusedFor(error, new ImportRefused(reason, { places: placesOf(answer) }));
   }
   return refusedFor(
     error,
@@ -289,29 +251,85 @@ function fileRefusalOf(answer: Record<string, unknown> | null): ImportRefusal | 
   };
 }
 
-const JOB_STATUSES: readonly ImportJobStatus[] = [
-  'queued',
-  'running',
-  'done',
-  'refused',
-  'step_up_required',
-  'failed',
-];
-
 /** A job as the API answers it: its report read as an import's, a file refused whole as an import's refusal. */
-function toJob(answer: Record<string, unknown>): ImportJob {
-  const status = JOB_STATUSES.find((known) => known === answer['status']) ?? 'failed';
-  const kept = answer['report'];
-  const report =
-    kept !== null && typeof kept === 'object' ? (kept as Record<string, unknown>) : null;
-
+/** A job as the import screen reads it, its report read for its kind. */
+function importJobOf(job: ImportJobState): ImportJob {
+  const run = job.kind === 'run';
   return {
-    id: typeof answer['id'] === 'string' ? answer['id'] : '',
-    subject: typeof answer['subject'] === 'string' ? answer['subject'] : '',
-    status,
-    reason: typeof answer['reason'] === 'string' ? answer['reason'] : null,
-    report: status === 'done' && report !== null ? toReport(report) : null,
-    refusal: status === 'refused' ? fileRefusalOf(report) : null,
+    id: job.id,
+    kind: job.kind,
+    subject: job.subject,
+    status: job.status,
+    reason: job.reason,
+    report: run && job.status === 'done' && job.report !== null ? toReport(job.report) : null,
+    refusal: run && job.status === 'refused' ? fileRefusalOf(job.report) : null,
+    undone:
+      job.kind === 'undo' && job.status === 'done' && job.report !== null
+        ? undoneOf(job.report)
+        : null,
+    stands:
+      job.status === 'refused' && job.reason === 'import_stock_stands'
+        ? placesOf(job.report)
+        : null,
+    effects: job.effects,
+  };
+}
+
+/** Where stock others stand on since keeps an undo refused: each product at its place, « reference (place) ». */
+function placesOf(answer: Readonly<Record<string, unknown>> | null): string {
+  const stands = Array.isArray(answer?.['stands'])
+    ? (answer['stands'] as Record<string, unknown>[])
+    : [];
+  return stands
+    .map((stand) => `${String(stand['reference'])} (${String(stand['location'])})`)
+    .join(', ');
+}
+
+/** What an undo took back, kept and left, as its job's report says it (`ImportAnswers::undone`). */
+function undoneOf(answer: Readonly<Record<string, unknown>>): ImportUndone {
+  const rows = (key: string): Record<string, unknown>[] =>
+    Array.isArray(answer[key]) ? (answer[key] as Record<string, unknown>[]) : [];
+  const text = (row: Record<string, unknown>, key: string): string =>
+    typeof row[key] === 'string' ? row[key] : '';
+  return {
+    removal: typeof answer['removal'] === 'string' ? answer['removal'] : null,
+    removed: rows('removed').map((item) => ({ id: text(item, 'id'), label: text(item, 'label') })),
+    kept: rows('kept').map((item) => ({
+      id: text(item, 'id'),
+      label: text(item, 'label'),
+      uses: Array.isArray(item['uses'])
+        ? (item['uses'] as Record<string, unknown>[]).map((use) => ({
+            table: text(use, 'table'),
+            column: text(use, 'column'),
+            count: typeof use['count'] === 'number' ? use['count'] : 0,
+          }))
+        : [],
+    })),
+    rowsKept: rows('rowsKept').map((row) => ({
+      label: text(row, 'label'),
+      reason: text(row, 'reason'),
+    })),
+    stockTakenBack: rows('stockTakenBack').map((stock) => ({
+      reference: text(stock, 'reference'),
+      location: text(stock, 'location'),
+      quantity: text(stock, 'quantity'),
+    })),
+    stockKept: rows('stockKept').map((stock) => ({
+      reference: text(stock, 'reference'),
+      location: text(stock, 'location'),
+      reason: text(stock, 'reason'),
+    })),
+    updated: typeof answer['updated'] === 'number' ? answer['updated'] : 0,
+    changesPutBack: Array.isArray(answer['changesPutBack'])
+      ? (answer['changesPutBack'] as unknown[]).filter(
+          (label): label is string => typeof label === 'string',
+        )
+      : [],
+    changesKept: rows('changesKept').map((change) => ({
+      label: text(change, 'label'),
+      column: typeof change['column'] === 'string' ? change['column'] : null,
+      reason: text(change, 'reason'),
+    })),
   };
 }
 

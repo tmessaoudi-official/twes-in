@@ -240,7 +240,6 @@ describe('ImportPage', () => {
     jobId: jobId.asReadonly(),
     waiting: waiting.asReadonly(),
     follow: vi.fn(async () => undefined),
-    heard: vi.fn(),
     error: error.asReadonly(),
     readFailed: readFailed.asReadonly(),
     recent: recent.asReadonly(),
@@ -304,7 +303,6 @@ describe('ImportPage', () => {
     jobId.set(null);
     waiting.set(null);
     facade.follow.mockClear();
-    facade.heard.mockClear();
     live.on.mockReset();
     guide.set(GUIDE);
     report.set(null);
@@ -1668,18 +1666,6 @@ describe('ImportPage', () => {
       jobId.set(null);
       await settle();
       expect(router.url).toBe('/');
-    });
-
-    it('reads a job again at once when a live change names it', () => {
-      const [kinds, handler] = live.on.mock.calls[0] as [
-        string[],
-        (changes: { id: string | null }[]) => void,
-      ];
-      expect(kinds).toEqual(['import_job']);
-
-      handler([{ id: 'j1' }, { id: null }]);
-
-      expect(facade.heard).toHaveBeenCalledWith(['j1']);
     });
 
     it.each(['queued', 'running'] as const)(

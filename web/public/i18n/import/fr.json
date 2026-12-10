@@ -343,6 +343,15 @@
       "stock_kept": {
         "counted_since": "{{reference}} à {{location}} : compté depuis, le stock reste tel quel.",
         "below_zero": "{{reference}} à {{location}} : des articles sont sortis depuis, le reprendre laisserait moins que rien."
+      },
+      "ends": {
+        "not_a_member": "Rien n’est annulé : vous n’avez plus le droit d’annuler cet import depuis votre demande.",
+        "company_closed": "Rien n’est annulé : l’entreprise a été fermée depuis votre demande.",
+        "subscription_read_only": "Rien n’est annulé : l’abonnement de l’entreprise ne permet plus que la lecture depuis votre demande.",
+        "subscription_locked": "Rien n’est annulé : l’abonnement de l’entreprise est bloqué depuis votre demande.",
+        "worker_stopped": "Rien n’est annulé : le service qui traite les imports s’est arrêté pendant l’annulation. Annulez à nouveau.",
+        "failed": "Rien n’est annulé : l’annulation a échoué. Annulez à nouveau ; si cela se reproduit, prévenez l’administrateur de l’installation.",
+        "not_found": "Rien n’est annulé : cet import n’existe plus, ou vous ne pouvez plus écrire ce qu’il a importé."
       }
     },
     "recent": {

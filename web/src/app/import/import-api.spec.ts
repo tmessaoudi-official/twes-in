@@ -44,6 +44,8 @@ describe('ImportApi', () => {
       status: refused ? 'refused' : 'done',
       reason: refused ? kept['error'] : null,
       report: kept,
+      kind: 'run',
+      effects: [],
       createdAt: '2026-12-09T10:00:00+00:00',
       endedAt: '2026-12-09T10:00:02+00:00',
     });
@@ -536,11 +538,15 @@ describe('ImportApi', () => {
 
     expect(await pending).toEqual({
       id: 'j1',
+      kind: 'run',
       subject: 'vendors',
       status,
       reason,
       report: null,
       refusal: null,
+      undone: null,
+      stands: null,
+      effects: [],
     });
   });
 
@@ -570,11 +576,14 @@ describe('ImportApi', () => {
     expect(await pending).toEqual([run]);
   });
 
-  it('posts « Annuler cet import » and reads what it did', async () => {
+  it('sends « Annuler cet import » to the worker, and reads what its job did', async () => {
     const pending = api.undo('c1', 'r1');
-    const request = http.expectOne('/api/companies/c1/import-runs/r1/undo');
+    const request = http.expectOne('/api/companies/c1/import-runs/r1/undo-job');
     expect(request.request.method).toBe('POST');
-    const answer = {
+    request.flush({ id: 'u1' }, { status: 202, statusText: 'Accepted' });
+    expect(await pending).toBe('u1');
+
+    const undone = {
       removal: 'rm1',
       removed: [{ id: 'x1', label: 'CLI-0001 Carthage' }],
       kept: [],
@@ -588,9 +597,51 @@ describe('ImportApi', () => {
         { label: 'CLI-0004', column: null, reason: 'gone' },
       ],
     };
-    request.flush(answer);
+    const effects = [{ kind: 'product.margin_moved', id: 'p1', params: {} }];
+    const read = api.job('c1', 'u1');
+    http.expectOne('/api/companies/c1/import-jobs/u1').flush({
+      id: 'u1',
+      kind: 'undo',
+      subject: 'customers',
+      status: 'done',
+      reason: null,
+      report: undone,
+      effects,
+    });
 
-    expect(await pending).toEqual(answer);
+    expect(await read).toEqual(
+      expect.objectContaining({
+        kind: 'undo',
+        status: 'done',
+        report: null,
+        refusal: null,
+        undone,
+        stands: null,
+        effects,
+      }),
+    );
+  });
+
+  it('reads an undo the worker refused, with the products and places it met', async () => {
+    const read = api.job('c1', 'u1');
+    http.expectOne('/api/companies/c1/import-jobs/u1').flush({
+      id: 'u1',
+      kind: 'undo',
+      subject: 'opening-stock',
+      status: 'refused',
+      reason: 'import_stock_stands',
+      report: { stands: [{ reference: 'P-OLD', location: '000', reason: 'below_zero' }] },
+      effects: [],
+    });
+
+    expect(await read).toEqual(
+      expect.objectContaining({
+        status: 'refused',
+        reason: 'import_stock_stands',
+        undone: null,
+        stands: 'P-OLD (000)',
+      }),
+    );
   });
 
   it('names why an undo was refused, and asks for the proof the API wants', async () => {
@@ -602,7 +653,7 @@ describe('ImportApi', () => {
     ] as const) {
       const pending = api.undo('c1', 'r1');
       http
-        .expectOne('/api/companies/c1/import-runs/r1/undo')
+        .expectOne('/api/companies/c1/import-runs/r1/undo-job')
         .flush(body, { status, statusText: 'Refused' });
       await expect(pending).rejects.toEqual(new ImportRefused(code));
     }
@@ -610,7 +661,7 @@ describe('ImportApi', () => {
 
   it('names each product and place an undo refused whole met', async () => {
     const pending = api.undo('c1', 'r1');
-    http.expectOne('/api/companies/c1/import-runs/r1/undo').flush(
+    http.expectOne('/api/companies/c1/import-runs/r1/undo-job').flush(
       {
         error: 'import_stock_stands',
         stands: [

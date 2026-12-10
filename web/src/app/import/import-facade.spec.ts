@@ -20,6 +20,9 @@ import { ImportApi, ImportNotKept, ImportRefused } from './import-api';
 import { UNKNOWN_REFUSAL } from '../shared/errors/unknown-refusal';
 import { ImportFacade } from './import-facade';
 import type { ImportJob, ImportReport, ImportUndone } from './import-types';
+import { SayEffects } from '../shared/effects/effects-interceptor';
+import type { SaidEffect } from '../shared/effects/effects';
+import { ImportJobs } from '../shared/import/import-jobs';
 
 // The proof dialog is answered by the test; `retrying` itself is StepUp's own.
 const stepUp = Object.assign(Object.create(StepUp.prototype) as StepUp, {
@@ -40,16 +43,24 @@ describe('ImportFacade', () => {
   let jobs: Map<string, ImportJob>;
   const ended = (id: string, subject: string, end: Partial<ImportJob>): ImportJob => ({
     id,
+    kind: 'run',
     subject,
     status: 'done',
     reason: null,
     report: null,
     refusal: null,
+    undone: null,
+    stands: null,
+    effects: [],
     ...end,
   });
   const records = {
-    restore: vi.fn<(companyId: string, removal: { id: string }) => Promise<boolean>>(),
+    restore:
+      vi.fn<(companyId: string, removal: { id: string; kind: 'import' }) => Promise<boolean>>(),
   };
+  /** What the work did beyond its subject, as the sayers would hear it. */
+  const effects = { say: vi.fn<(said: readonly SaidEffect[]) => void>() };
+  const margin: SaidEffect = { kind: 'product.margin_moved', id: 'p1', params: {} };
   let facade: ImportFacade;
 
   const report = (rejected: ImportReport['rejected']): ImportReport => ({
@@ -107,6 +118,7 @@ describe('ImportFacade', () => {
     api.recent.mockReset().mockResolvedValue([]);
     api.undo.mockReset();
     records.restore.mockReset();
+    effects.say.mockReset();
     TestBed.configureTestingModule({
       providers: [
         ...provideQuietFeedback(),
@@ -114,6 +126,7 @@ describe('ImportFacade', () => {
         { provide: ImportApi, useValue: api },
         { provide: StepUp, useValue: stepUp },
         { provide: RecordDeletes, useValue: records },
+        { provide: SayEffects, useValue: effects },
       ],
     });
     facade = TestBed.inject(ImportFacade);
@@ -238,6 +251,24 @@ describe('ImportFacade', () => {
     expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([
       { kind: 'success', key: 'import.stored', params: { created: 1, updated: 1 } },
     ]);
+  });
+
+  /** What the file did beyond its rows (a margin a new cost moved) is said once the job is done, by the run waiting. */
+  it('says what the import did beyond its subject once, when its job ends', async () => {
+    api.send.mockImplementationOnce(async () => {
+      jobs.set(
+        'j1',
+        ended('j1', 'products', {
+          report: { ...report([]), committed: true, run: 'r1', created: [2] },
+          effects: [margin],
+        }),
+      );
+      return 'j1';
+    });
+
+    await facade.run('c1', 'products', new File(['x'], 'f.csv'), 'create', false);
+
+    expect(effects.say).toHaveBeenCalledExactlyOnceWith([margin]);
   });
 
   it('hands the switches ticked to the API with the run', async () => {
@@ -378,7 +409,7 @@ describe('ImportFacade', () => {
       expect(facade.jobId()).toBe('j1');
       expect(facade.waiting()).toBe('queued');
       expect(facade.busy()).toBe(true);
-      facade.heard(['j0', 'j1']);
+      TestBed.inject(ImportJobs).heard(['j0', 'j1']);
       await running;
 
       expect(facade.report()).toEqual(done);
@@ -411,7 +442,7 @@ describe('ImportFacade', () => {
 
       const running = facade.run('c1', 'customers', file(), 'create', false);
       await vi.waitFor(() => expect(api.job).toHaveBeenCalledTimes(1));
-      facade.heard(['j1']);
+      TestBed.inject(ImportJobs).heard(['j1']);
       await running;
 
       expect(facade.report()).toEqual(done);
@@ -491,10 +522,12 @@ describe('ImportFacade', () => {
     });
 
     describe('a job the address names', () => {
-      it('shows what an ended job kept, without saying again what it stored', async () => {
-        reads({ report: done });
+      it('shows what an ended job kept, without saying again what it stored or did', async () => {
+        reads({ report: done, effects: [margin] });
 
         await facade.follow('c1', 'customers', 'j1');
+
+        expect(effects.say).not.toHaveBeenCalled();
 
         expect(facade.jobId()).toBe('j1');
         expect(facade.report()).toEqual(done);
@@ -503,14 +536,15 @@ describe('ImportFacade', () => {
       });
 
       it('waits for a job still running, and says what it stored when it ends', async () => {
-        reads({ status: 'running' }, { report: done });
+        reads({ status: 'running' }, { report: done, effects: [margin] });
 
         const following = facade.follow('c1', 'customers', 'j1');
         await vi.waitFor(() => expect(api.job).toHaveBeenCalledTimes(2));
-        facade.heard(['j1']);
+        TestBed.inject(ImportJobs).heard(['j1']);
         await following;
 
         expect(facade.report()).toEqual(done);
+        expect(effects.say).toHaveBeenCalledExactlyOnceWith([margin]);
         expect(
           (TestBed.inject(Feedback) as RecordedFeedback).said.map((toast) => toast.key),
         ).toEqual(['import.stored']);
@@ -567,27 +601,34 @@ describe('ImportFacade', () => {
       expect(api.recent).toHaveBeenCalledWith('c1');
     });
 
+    /** The undo is a job: the worker's end is kept under the id the API answered, and read as any job is. */
+    const queued = (end: Partial<ImportJob>): void => {
+      api.undo.mockResolvedValueOnce('u1');
+      jobs.set('u1', ended('u1', 'customers', { kind: 'undo', ...end }));
+    };
+
     /** What went to the bin is put back from the toast, which stands the import again. */
     it('offers « Annuler » on the toast when the undo made a delete, and the toast puts it back', async () => {
-      api.undo.mockResolvedValue(undone('rm1'));
+      queued({ undone: undone('rm1') });
       records.restore.mockResolvedValue(true);
 
       expect(await facade.undo('c1', 'r1')).toBe(true);
 
       expect(api.undo).toHaveBeenCalledWith('c1', 'r1');
+      expect(api.job).toHaveBeenCalledWith('c1', 'u1');
       expect(effectToasts()).toEqual(['import.undo.done:annulable']);
       expect(facade.undone()?.removal).toBe('rm1');
       expect(api.recent).toHaveBeenCalledTimes(1);
 
       offeredNext()?.run();
       await vi.waitFor(() => expect(facade.undone()).toBeNull());
-      expect(records.restore).toHaveBeenCalledWith('c1', { id: 'rm1' });
+      expect(records.restore).toHaveBeenCalledWith('c1', { id: 'rm1', kind: 'import' });
       expect(api.recent).toHaveBeenCalledTimes(2);
     });
 
     /** An opening stock's undo makes no delete: nothing on the toast pretends to put it back. */
     it('offers no « Annuler » when nothing went to the bin, and says it is corrected by importing again', async () => {
-      api.undo.mockResolvedValue(undone(null));
+      queued({ undone: undone(null) });
 
       await facade.undo('c1', 'r1');
 
@@ -595,15 +636,72 @@ describe('ImportFacade', () => {
       expect(offeredNext()).toBeNull();
     });
 
+    it('says what the undo did beyond its import, once it is done', async () => {
+      queued({ undone: undone(null), effects: [margin] });
+
+      await facade.undo('c1', 'r1');
+
+      expect(effects.say).toHaveBeenCalledExactlyOnceWith([margin]);
+    });
+
+    /** A second press waits on the job the first queued, which the API answers again: only the first says its end. */
+    it('says a second press’s undo once, the first press saying it', async () => {
+      api.undo.mockResolvedValue('u1');
+      let finish = (): void => undefined;
+      api.job.mockImplementation(
+        () =>
+          new Promise<ImportJob>((resolve) => {
+            finish = () =>
+              resolve(
+                ended('u1', 'customers', {
+                  kind: 'undo',
+                  undone: undone(null),
+                  effects: [margin],
+                }),
+              );
+          }),
+      );
+
+      const first = facade.undo('c1', 'r1');
+      const second = facade.undo('c1', 'r1');
+      await vi.waitFor(() => expect(api.undo).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(api.job).toHaveBeenCalledTimes(1));
+      finish();
+
+      expect(await first).toBe(true);
+      expect(await second).toBe(true);
+      expect(api.job).toHaveBeenCalledTimes(1);
+      expect(effectToasts()).toEqual(['import.undo.done:corrigeable']);
+      expect(effects.say).toHaveBeenCalledTimes(1);
+    });
+
     it('asks for the proof the API wants, then undoes', async () => {
       stepUp.request.mockReset().mockResolvedValue(true);
-      api.undo
-        .mockRejectedValueOnce(new ImportRefused('step_up_required'))
-        .mockResolvedValueOnce(undone('rm1'));
+      api.undo.mockResolvedValueOnce('u1').mockResolvedValueOnce('u2');
+      jobs.set(
+        'u1',
+        ended('u1', 'customers', {
+          kind: 'undo',
+          status: 'step_up_required',
+          reason: 'step_up_required',
+        }),
+      );
+      jobs.set('u2', ended('u2', 'customers', { kind: 'undo', undone: undone('rm1') }));
 
       expect(await facade.undo('c1', 'r1')).toBe(true);
 
       expect(stepUp.request).toHaveBeenCalledWith('step_up.intro_change');
+      expect(api.undo).toHaveBeenCalledTimes(2);
+      expect(facade.undone()?.removal).toBe('rm1');
+    });
+
+    it('asks for the proof the API wants before it queues the undo, then undoes', async () => {
+      stepUp.request.mockReset().mockResolvedValue(true);
+      api.undo.mockRejectedValueOnce(new ImportRefused('step_up_required'));
+      queued({ undone: undone('rm1') });
+
+      expect(await facade.undo('c1', 'r1')).toBe(true);
+
       expect(api.undo).toHaveBeenCalledTimes(2);
     });
 
@@ -621,7 +719,7 @@ describe('ImportFacade', () => {
     });
 
     it('says why an undo was refused, and reads the list again', async () => {
-      api.undo.mockRejectedValue(new ImportRefused('import_final'));
+      queued({ status: 'refused', reason: 'import_final' });
       // The time an import can be undone is the operator's (app.records.undoable_for): the refusal names it.
       TestBed.inject(TranslateService).setTranslation('fr', {
         duration: { minutes: '{{count}} minutes', hours: '{{count}} heures' },
@@ -644,9 +742,7 @@ describe('ImportFacade', () => {
     });
 
     it('says the products and places an undo refused whole met', async () => {
-      api.undo.mockRejectedValue(
-        new ImportRefused('import_stock_stands', { places: 'P-OLD (000)' }),
-      );
+      queued({ status: 'refused', reason: 'import_stock_stands', stands: 'P-OLD (000)' });
 
       expect(await facade.undo('c1', 'r1')).toBe(false);
 
@@ -654,6 +750,22 @@ describe('ImportFacade', () => {
         (toast) => toast.key === 'import.errors.import_stock_stands',
       );
       expect(said?.params).toEqual(expect.objectContaining({ places: 'P-OLD (000)' }));
+    });
+
+    it('says an undo the worker ended on an end any job may meet in an undo’s words', async () => {
+      queued({ status: 'refused', reason: 'worker_stopped' });
+
+      expect(await facade.undo('c1', 'r1')).toBe(false);
+
+      expect(failureToasts()).toEqual(['import.undo.ends.worker_stopped']);
+    });
+
+    it('says an undo refused before it was queued by its code', async () => {
+      api.undo.mockRejectedValueOnce(new ImportRefused('import_undone'));
+
+      expect(await facade.undo('c1', 'r1')).toBe(false);
+
+      expect(failureToasts()).toEqual(['import.errors.import_undone']);
     });
 
     it('says an undo refused with an answer it has no words for by its code', async () => {

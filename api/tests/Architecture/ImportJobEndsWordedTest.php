@@ -19,7 +19,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Every reason an import job can end with that is not its file's own is worded by the import screen in each language,
- * and listed among the ends the screen reads: a reason it did not know would reach the person as a code.
+ * and listed among the ends the screen reads: a reason it did not know would reach the person as a code. The ends any
+ * job may meet whatever it runs are worded again as an undo's and as the bin's restore's: « nothing was imported »
+ * would misname them.
  */
 final class ImportJobEndsWordedTest extends TestCase
 {
@@ -40,6 +42,19 @@ final class ImportJobEndsWordedTest extends TestCase
         RunImportJob::RESTORE_CONFLICT,
     ];
 
+    /** The ends a job meets before or around its work, whatever it runs: an undo and a restore meet them too. */
+    private const array ACTING = [
+        NoLongerActing::NOT_A_MEMBER,
+        CompanyGuard::COMPANY_CLOSED,
+        CompanyGuard::SUBSCRIPTION_READ_ONLY,
+        CompanyGuard::SUBSCRIPTION_LOCKED,
+        RunImportJob::WORKER_STOPPED,
+        RunImportJob::FAILED,
+        RunImportJob::NOT_FOUND,
+    ];
+
+    private const string JOBS = '/web/src/app/shared/import/import-jobs.ts';
+
     /** @return iterable<string, array{string}> */
     public static function languages(): iterable
     {
@@ -51,26 +66,69 @@ final class ImportJobEndsWordedTest extends TestCase
     #[DataProvider('languages')]
     public function testEveryEndIsWordedIn(string $file): void
     {
-        $texts = json_decode((string) file_get_contents($file), true, 512, \JSON_THROW_ON_ERROR);
-        self::assertIsArray($texts);
-        $import = $texts['import'] ?? null;
-        self::assertIsArray($import);
-        $errors = $import['errors'] ?? null;
-        self::assertIsArray($errors);
+        self::assertSame([], self::unworded(self::ENDS, self::texts($file, 'import', 'errors')));
+    }
 
-        self::assertSame([], array_values(array_filter(
-            self::ENDS,
-            static fn (string $end): bool => !\is_string($errors[$end] ?? null) || '' === $errors[$end],
-        )));
+    #[DataProvider('languages')]
+    public function testEveryEndAnyJobMeetsIsWordedAsAnUndoIn(string $file): void
+    {
+        self::assertSame([], self::unworded(self::ACTING, self::texts($file, 'import', 'undo', 'ends')));
+    }
+
+    #[DataProvider('languages')]
+    public function testEveryEndAnyJobMeetsIsWordedAsTheBinsRestoreIn(string $file): void
+    {
+        $records = \dirname($file, 2).'/records/'.basename($file);
+        self::assertFileExists($records);
+
+        self::assertSame([], self::unworded(self::ACTING, self::texts($records, 'records', 'errors')));
     }
 
     public function testTheScreenReadsEveryEnd(): void
     {
-        $types = (string) file_get_contents(\dirname(__DIR__, 3).'/web/src/app/import/import-types.ts');
-        self::assertSame(1, preg_match('/IMPORT_JOB_ENDS = \[(.*?)\] as const/s', $types, $match));
+        self::assertEqualsCanonicalizing(self::ENDS, self::listed('IMPORT_JOB_ENDS'));
+    }
+
+    public function testTheScreensWordEveryEndAnyJobMeets(): void
+    {
+        self::assertEqualsCanonicalizing(self::ACTING, self::listed('ACTING_ENDS'));
+    }
+
+    /** @return list<string> */
+    private static function listed(string $constant): array
+    {
+        $types = (string) file_get_contents(\dirname(__DIR__, 3).self::JOBS);
+        self::assertSame(1, preg_match('/'.$constant.' = \[(.*?)\] as const/s', $types, $match));
         preg_match_all("/'([a-z_]+)'/", $match[1] ?? '', $listed);
 
-        self::assertEqualsCanonicalizing(self::ENDS, $listed[1]);
+        return $listed[1];
+    }
+
+    /** @return array<mixed> */
+    private static function texts(string $file, string ...$path): array
+    {
+        $texts = json_decode((string) file_get_contents($file), true, 512, \JSON_THROW_ON_ERROR);
+        foreach ($path as $key) {
+            self::assertIsArray($texts);
+            $texts = $texts[$key] ?? null;
+        }
+        self::assertIsArray($texts);
+
+        return $texts;
+    }
+
+    /**
+     * @param list<string> $ends
+     * @param array<mixed> $words
+     *
+     * @return list<string>
+     */
+    private static function unworded(array $ends, array $words): array
+    {
+        return array_values(array_filter(
+            $ends,
+            static fn (string $end): bool => !\is_string($words[$end] ?? null) || '' === $words[$end],
+        ));
     }
 
     /** A moved texts folder would leave the first case with nothing to read. */

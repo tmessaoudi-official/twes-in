@@ -26,7 +26,7 @@ import { ImportApi } from './import-api';
 import { FileDownload } from '../shared/files/file-download';
 import { ImportFacade } from './import-facade';
 import { DurationWords } from '../shared/i18n/duration-pipe';
-import { IMPORT_JOB_KIND, IMPORT_RUN_KIND } from './import-types';
+import { IMPORT_RUN_KIND } from './import-types';
 import {
   DAY_ORDERS,
   DECIMAL_MARKS,
@@ -350,13 +350,6 @@ export class ImportPage {
         });
       });
     });
-    // The worker says a job ended to the tab of whoever sent it, which then reads it at once.
-    this.live.on(
-      [IMPORT_JOB_KIND],
-      (changes) =>
-        this.facade.heard(changes.flatMap((change) => (change.id === null ? [] : [change.id]))),
-      this.destroyRef,
-    );
     // A teammate's import kept, taken back or put back moves « Imports récents », and a kept one the pairing the guide
     // offers next (the company's last), which the guide read again leaves as the person set it while they work.
     this.live.reloadOn(

@@ -343,6 +343,15 @@
       "stock_kept": {
         "counted_since": "{{reference}} at {{location}}: counted since, the stock stays as it is.",
         "below_zero": "{{reference}} at {{location}}: goods went out since, taking it back would leave less than nothing."
+      },
+      "ends": {
+        "not_a_member": "Nothing was undone: since you asked, you may no longer undo this import.",
+        "company_closed": "Nothing was undone: the company was closed since you asked.",
+        "subscription_read_only": "Nothing was undone: since you asked, the company’s subscription only allows reading.",
+        "subscription_locked": "Nothing was undone: the company’s subscription has been locked since you asked.",
+        "worker_stopped": "Nothing was undone: the service that handles imports stopped during the undo. Undo it again.",
+        "failed": "Nothing was undone: the undo failed. Undo it again; if it happens again, tell the installation’s administrator.",
+        "not_found": "Nothing was undone: this import no longer exists, or you may no longer write what it imported."
       }
     },
     "recent": {
