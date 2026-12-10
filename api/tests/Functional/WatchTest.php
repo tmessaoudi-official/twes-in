@@ -343,6 +343,31 @@ final class WatchTest extends ApiTestCase
         self::assertSame([['stock.running_out', 1]], $this->subjects());
     }
 
+    public function testAMovementTakenBackSetsNoPace(): void
+    {
+        $this->signedIn(['company.read', 'product.read', 'stock.read', 'stock.write']);
+        $this->receive('GANT', '1');
+        $this->receive('GANT', '9');
+        // Nine received by mistake and taken back did not leave as a sale: one on hand, and nothing gone at any pace.
+        $this->takeBack($this->lastMovementOf('GANT'));
+        self::assertSame([], $this->rows('stock.running_out'));
+
+        // Seven on hand after 28 gone stays clear of the default seven days' lead over thirty (7 x 30 >= 28 x 7); the three
+        // lost by mistake would tip it (7 x 30 < 31 x 7) if they still counted once taken back.
+        $this->receive('VIS', '35');
+        $this->lose('VIS', '28');
+        $this->lose('VIS', '3');
+        self::assertSame([$this->products['VIS']], array_column($this->rows('stock.running_out'), 1), 'a loss sets the pace');
+        $this->takeBack($this->lastMovementOf('VIS'));
+        self::assertSame([], $this->rows('stock.running_out'), 'a loss taken back never happened');
+    }
+
+    private function lose(string $reference, string $quantity): void
+    {
+        $this->postJson($this->company().'/stock-movements', ['operation' => 'loss', 'productId' => $this->products[$reference], 'locationId' => $this->location()->getId()->toRfc4122(), 'quantity' => $quantity, 'reason' => 'broken']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+    }
+
     public function testTheDaysAChequeOrTraiteIsWatchedAheadOfItsDayAreTheCompanys(): void
     {
         $this->signedIn(['company.read', 'invoice.read', 'invoice.write', 'invoice.issue', 'payment.write', 'product.read']);
@@ -626,6 +651,20 @@ final class WatchTest extends ApiTestCase
         $this->em()->persist(StockMovement::delivery($product, $location, $quantity, Uuid::v7(), self::heldNow()));
         $this->em()->flush();
         self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM stock_movement WHERE product_id = ? AND kind = 'out'", [$this->products[$reference]]), 'the delivery was recorded');
+    }
+
+    private function takeBack(string $movementId): void
+    {
+        $this->postJson($this->company()."/stock-movements/$movementId/reversal", []);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+    }
+
+    private function lastMovementOf(string $reference): string
+    {
+        $id = $this->em()->getConnection()->fetchOne('SELECT id FROM stock_movement WHERE product_id = ? ORDER BY at DESC, id DESC LIMIT 1', [$this->products[$reference]]);
+        self::assertIsString($id);
+
+        return $id;
     }
 
     private function track(string $reference): void

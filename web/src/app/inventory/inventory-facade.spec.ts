@@ -106,6 +106,7 @@ describe('InventoryFacade', () => {
     pickProducts: vi.fn(),
     lossFiles: vi.fn(),
     attachToLoss: vi.fn(),
+    takeBackMovement: vi.fn(),
     restoreToLoss: vi.fn(),
   };
   let facade: InventoryFacade;
@@ -305,6 +306,19 @@ describe('InventoryFacade', () => {
     api.lossFiles.mockRejectedValue(new InventoryRefused('not_found'));
     expect(await facade.lossFiles('c1', 'm1')).toBeNull();
     expect(facade.error()).toBe('not_found');
+  });
+
+  it('takes a movement back and reads the movements again; a refusal is answered for the row, not written on the page', async () => {
+    await facade.loadMovements('c1', MOVEMENTS_SEARCH);
+    api.takeBackMovement.mockResolvedValueOnce({ id: 'm9' });
+
+    expect(await facade.takeBackMovement('c1', 'm2')).toBe(true);
+    expect(api.takeBackMovement).toHaveBeenCalledWith('c1', 'm2');
+    expect(api.movements).toHaveBeenCalledTimes(2);
+
+    api.takeBackMovement.mockRejectedValueOnce(new InventoryRefused('counted_since'));
+    expect(await facade.takeBackMovement('c1', 'm2')).toBe('counted_since');
+    expect(facade.error()).toBeNull();
   });
 
   it("keeps what the API refused of a loss's file for its zone to say, and lets it go once one is kept", async () => {

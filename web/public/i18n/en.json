@@ -2127,7 +2127,14 @@
       "cost_known": "The cost of this receipt is already known.",
       "file_refused": "This file is not kept: check its type, its size and how many files are already attached.",
       "files_full": "This file cannot come back: the loss already holds as many files as it may. Remove one first.",
-      "file_too_large": "This file is too large to be sent."
+      "file_too_large": "This file is too large to be sent.",
+      "reversed": "This movement is already taken back.",
+      "count_again": "A count is not taken back: count again to correct the stock.",
+      "import_undo": "This movement came from an import: undo the import from “Recent imports”.",
+      "not_reversible": "This movement follows a document or an order; it is corrected from that document.",
+      "counted_since": "This place was counted since this movement: the count already set the stock. Count again to correct it.",
+      "below_zero": "Taking this movement back would leave the place below zero: the goods have already left it.",
+      "serial_in_stock": "This serial number is already in stock elsewhere: it cannot come back here."
     },
     "stock": {
       "title": "Stock",
@@ -2223,7 +2230,15 @@
       "lot_search_hint": "Enter to find everything that moved it; a label scanned here does the same.",
       "of_lot": "Movements of lot or serial number {{code}}.",
       "all_lots": "See every movement",
-      "scanned_lot": "Movements of {{code}}."
+      "scanned_lot": "Movements of {{code}}.",
+      "take_back_of": "Take back this movement of {{name}}",
+      "take_back_title": "Take back this movement?",
+      "take_back_message": "An opposite movement is recorded for {{name}}: the stock returns to what it was, and both stay in the history. To correct it, then record the right movement.",
+      "take_back_confirm": "Take back the movement",
+      "take_back_keep": "Keep the movement",
+      "taken_back": "The movement of {{name}} is taken back by an opposite movement.",
+      "taken_back_mark": "Taken back by an opposite movement",
+      "takes_back_mark": "Takes back a movement recorded by mistake"
     },
     "movement_kinds": {
       "in": "In",
@@ -2264,7 +2279,8 @@
       "cost_correction": "Cost of sales correction",
       "merge": "Product merge",
       "import_undo": "Import undone",
-      "import_redo": "Import restored"
+      "import_redo": "Import restored",
+      "reversal": "Reversal of a movement"
     },
     "kinds": {
       "site": "Site",

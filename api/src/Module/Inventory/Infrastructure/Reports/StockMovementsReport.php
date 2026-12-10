@@ -112,20 +112,23 @@ final readonly class StockMovementsReport implements DeclaresReport
             $params['establishment'] = $context->establishmentId;
         }
         $in = 'm.at >= :start';
+        // A counter-movement (« Annuler ce mouvement ») counts in the column of what it took back: a receipt taken back
+        // was not received, a loss taken back was not lost.
+        $source = 'COALESCE(r.source_type, m.source_type)';
         $rows = $this->connection->fetchAllAssociative(
             'SELECT g.product_id, p.name, p.reference, u.code AS unit, g.opening, g.received, g.sold, g.returned, g.lost,
                     g.counted, g.opening + g.moved AS closing
                FROM (
                     SELECT '.KeptRecords::id('mp').' AS product_id,
                            COALESCE(SUM(m.quantity) FILTER (WHERE m.at < :start), 0.000) AS opening,
-                           COALESCE(SUM(m.quantity) FILTER (WHERE '.$in.' AND m.source_type = :receipt), 0.000) AS received,
-                           COALESCE(-SUM(m.quantity) FILTER (WHERE '.$in.' AND m.source_type IN (:invoice, :delivery)), 0.000) AS sold,
-                           COALESCE(SUM(m.quantity) FILTER (WHERE '.$in.' AND m.source_type = :credit), 0.000) AS returned,
-                           COALESCE(-SUM(m.quantity) FILTER (WHERE '.$in.' AND m.source_type = :loss), 0.000) AS lost,
-                           COALESCE(SUM(m.quantity) FILTER (WHERE '.$in.' AND m.source_type = :count), 0.000) AS counted,
+                           COALESCE(SUM(m.quantity) FILTER (WHERE '.$in.' AND '.$source.' = :receipt), 0.000) AS received,
+                           COALESCE(-SUM(m.quantity) FILTER (WHERE '.$in.' AND '.$source.' IN (:invoice, :delivery)), 0.000) AS sold,
+                           COALESCE(SUM(m.quantity) FILTER (WHERE '.$in.' AND '.$source.' = :credit), 0.000) AS returned,
+                           COALESCE(-SUM(m.quantity) FILTER (WHERE '.$in.' AND '.$source.' = :loss), 0.000) AS lost,
+                           COALESCE(SUM(m.quantity) FILTER (WHERE '.$in.' AND '.$source.' = :count), 0.000) AS counted,
                            COALESCE(SUM(m.quantity) FILTER (WHERE '.$in.'), 0.000) AS moved,
                            COUNT(*) FILTER (WHERE '.$in.') AS movements
-                      FROM stock_movement m JOIN product mp ON mp.id = m.product_id '.$join.'
+                      FROM stock_movement m JOIN product mp ON mp.id = m.product_id LEFT JOIN stock_movement r ON r.id = m.reverses_movement_id '.$join.'
                      WHERE '.$where.'
                      GROUP BY '.KeptRecords::id('mp').'
                ) g

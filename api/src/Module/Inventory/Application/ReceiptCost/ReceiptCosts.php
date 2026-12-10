@@ -23,4 +23,12 @@ interface ReceiptCosts
 {
     /** @throws InvalidProduct when the products refuse the cost */
     public function received(Company $company, Product $product, string $cost, Uuid $receiptId, ?Uuid $actorUserId): void;
+
+    /**
+     * What the product costs now, when this receipt once moved its cost; null when it never did. A receipt taken back
+     * leaves the cost where it stands, so whoever takes it back is told the figure it moved to.
+     *
+     * @return numeric-string|null
+     */
+    public function movedBy(Company $company, Product $product, Uuid $receiptId): ?string;
 }

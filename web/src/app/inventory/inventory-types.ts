@@ -12,7 +12,26 @@ export type InventoryError =
   | 'cost_known'
   | 'file_refused'
   | 'files_full'
-  | 'file_too_large';
+  | 'file_too_large'
+  // Why a movement cannot be taken back (`StockMovement::whyNotTakenBack`, `TakeBackStockMovement`).
+  | 'reversed'
+  | 'count_again'
+  | 'import_undo'
+  | 'not_reversible'
+  | 'counted_since'
+  | 'below_zero'
+  | 'serial_in_stock';
+
+/** The reasons the API gives for refusing to take a movement back, each said by the stock screens. */
+export const TAKE_BACK_REFUSALS: readonly InventoryError[] = [
+  'reversed',
+  'count_again',
+  'import_undo',
+  'not_reversible',
+  'counted_since',
+  'below_zero',
+  'serial_in_stock',
+];
 
 /** Where stock is kept, from the whole site down to one bin (docs/SPEC.md § 7, 2026-09-14). */
 export type StockLocationKind =
@@ -54,7 +73,8 @@ export type StockSourceType =
   | 'cost_correction'
   | 'merge'
   | 'import_undo'
-  | 'import_redo';
+  | 'import_redo'
+  | 'reversal';
 export const STOCK_SOURCE_TYPES: readonly StockSourceType[] = [
   'receipt',
   'count',
@@ -67,6 +87,7 @@ export const STOCK_SOURCE_TYPES: readonly StockSourceType[] = [
   'merge',
   'import_undo',
   'import_redo',
+  'reversal',
 ];
 
 /** What a person records: goods received, what a count found on the shelf, goods moved, or goods written off. */
@@ -341,6 +362,12 @@ export interface StockMovementRow {
   withoutStock: boolean;
   /** How many files a loss keeps — a photo of what broke, the complaint for a theft; null on any other movement. */
   attachmentCount: number | null;
+  /** The movement this one takes back (« Annuler ce mouvement »); null on every other movement. */
+  reversesMovementId: string | null;
+  /** The movement that took this one back; null while nothing has. */
+  reversedById: string | null;
+  /** Whether it may still be taken back: not a count, a document's or an import's, and not taken back already. */
+  reversible: boolean;
 }
 
 /** A file a loss keeps, as the API lists it: the name it was sent under and the type read from its bytes. */

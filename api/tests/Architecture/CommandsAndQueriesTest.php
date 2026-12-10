@@ -32,6 +32,7 @@ use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Application\Merge\CarryMergedStock;
 use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
 use App\Module\Inventory\Application\Replay\StockMoveFailures;
+use App\Module\Inventory\Application\Reversal\TakeBackStockMovement;
 use App\Module\Inventory\Application\StockMap\DrawStockMap;
 use App\Module\Invoices\Application\Bulk\CashInvoicesInBulk;
 use App\Module\Invoices\Application\Chain\SealInvoiceChains;
@@ -92,6 +93,7 @@ final class CommandsAndQueriesTest extends TestCase
         KeepAccountLanguage::class => "a copy of the person's own choice of screen language, which their settings keep unaudited as every personal preference",
         DrawStockMap::class => 'it composes the venue and the stock locations, each recording its own entry',
         KeepStock::class => 'the movements are the record, each staged as a live change',
+        TakeBackStockMovement::class => 'the reversal is itself the record, keeping who took back which movement, staged as a live change',
         MoveStockForDeliveryNotes::class => 'a part of validating or cancelling a delivery note, whose use case records it',
         DeliverQuotes::class => 'the draft note goes through ManageDeliveryNotes, which records it with the quote it delivers',
         DeliverInvoices::class => 'the draft note goes through ManageDeliveryNotes, which records it with the invoice it delivers',

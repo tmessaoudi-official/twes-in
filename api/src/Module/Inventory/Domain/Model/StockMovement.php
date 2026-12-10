@@ -11,6 +11,7 @@ namespace App\Module\Inventory\Domain\Model;
 
 use App\Module\Inventory\Domain\Exception\InvalidStockMovement;
 use App\Module\Inventory\Domain\Exception\StockMovementCostKnown;
+use App\Module\Inventory\Domain\Exception\StockMovementNotTakenBack;
 use App\Module\Inventory\Domain\ValueObject\ReceiptDocument;
 use App\Module\Inventory\Domain\ValueObject\RunningValue;
 use App\Module\Inventory\Domain\ValueObject\StockLossReason;
@@ -45,6 +46,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(name: 'idx_stock_movement_reverses', columns: ['reverses_source_id'], options: ['where' => '(reverses_source_id IS NOT NULL)'])]
 #[ORM\Index(name: 'idx_stock_movement_vendor', columns: ['vendor_id'])]
 #[ORM\Index(name: 'idx_stock_movement_import_run', columns: ['import_run_id'], options: ['where' => '(import_run_id IS NOT NULL)'])]
+#[ORM\UniqueConstraint(name: 'uniq_stock_movement_reverses_movement', columns: ['reverses_movement_id'], options: ['where' => '(reverses_movement_id IS NOT NULL)'])]
 #[ORM\UniqueConstraint(name: 'uniq_stock_movement_source', columns: ['source_type', 'source_id', 'product_id', 'location_id', 'kind', 'lot_id'], options: ['where' => '(source_id IS NOT NULL)'])]
 class StockMovement implements CompanyOwned
 {
@@ -63,6 +65,8 @@ class StockMovement implements CompanyOwned
     public const string SOURCE_IMPORT_UNDO = 'import_undo';
     /** What an import's undo took back, given again when « Récemment supprimés » restores it. */
     public const string SOURCE_IMPORT_REDO = 'import_redo';
+    /** A movement a person recorded by mistake, taken back by « Annuler ce mouvement »: it names the one it takes back. */
+    public const string SOURCE_REVERSAL = 'reversal';
     public const int NOTE_MAX = 500;
     public const int QUANTITY_DECIMALS = 3;
     private const string QUANTITY = '/^(-?)(0|[1-9][0-9]{0,10})(?:\.([0-9]{1,3}))?$/';
@@ -169,6 +173,11 @@ class StockMovement implements CompanyOwned
      */
     #[ORM\Column(type: 'uuid', nullable: true)]
     private ?Uuid $importRunId = null;
+
+    /** The movement this one takes back, for « Annuler ce mouvement »; each is taken back once, which the index holds. */
+    #[ORM\ManyToOne(targetEntity: self::class)]
+    #[ORM\JoinColumn(name: 'reverses_movement_id', nullable: true)]
+    private ?self $reverses = null;
 
     /**
      * @param numeric-string $quantity signed, with three decimals
@@ -358,6 +367,57 @@ class StockMovement implements CompanyOwned
         if (!\in_array($sourceType, [self::SOURCE_IMPORT_UNDO, self::SOURCE_IMPORT_REDO], true)) {
             throw new \LogicException(\sprintf('A movement is taken back by an import\'s undo or its restore, not by %s.', $sourceType));
         }
+
+        return self::opposite($movement, $sourceType, $sourceId, $recordedBy, $now);
+    }
+
+    /**
+     * « Annuler ce mouvement »: a receipt, a loss or one half of a move a person recorded by mistake, taken back by the
+     * same goods the other way at what they moved at, naming the movement and who took it back. The movement stays.
+     *
+     * @throws StockMovementNotTakenBack when it is not one a person recorded, or was written to correct another
+     * @throws InvalidStockMovement
+     */
+    public static function takenBack(self $movement, ?Uuid $recordedBy, \DateTimeImmutable $now): self
+    {
+        $refused = $movement->whyNotTakenBack();
+        if (null !== $refused) {
+            throw new StockMovementNotTakenBack($refused, \sprintf('A movement of %s from %s is not taken back here.', $movement->sourceType, $movement->product->getReference()));
+        }
+        $reversal = self::opposite($movement, self::SOURCE_REVERSAL, null, $recordedBy, $now);
+        $reversal->reverses = $movement;
+
+        return $reversal;
+    }
+
+    /**
+     * Why « Annuler ce mouvement » does not take this one back, as the screen words it, or none: a count is put right by
+     * counting again (taking it back would bring back the figure it corrected), a file's movement by « Annuler cet
+     * import », and what a document, a merge or a correction wrote by the document or the act that wrote it.
+     */
+    public function whyNotTakenBack(): ?string
+    {
+        if (null !== $this->importRunId) {
+            return 'import_undo';
+        }
+
+        return match ($this->sourceType) {
+            self::SOURCE_COUNT => 'count_again',
+            self::SOURCE_RECEIPT, self::SOURCE_LOSS => null === $this->sourceId ? null : 'not_reversible',
+            self::SOURCE_MOVE => null,
+            default => 'not_reversible',
+        };
+    }
+
+    /** The movement this one takes back by « Annuler ce mouvement »; none for any other. */
+    public function getReverses(): ?self
+    {
+        return $this->reverses;
+    }
+
+    /** @throws InvalidStockMovement */
+    private static function opposite(self $movement, string $sourceType, ?Uuid $sourceId, ?Uuid $recordedBy, \DateTimeImmutable $now): self
+    {
         $back = new Number($movement->quantity)->mul(-1);
         if (0 === $back->compare(0)) {
             throw new \LogicException('A movement of nothing has nothing to take back.');

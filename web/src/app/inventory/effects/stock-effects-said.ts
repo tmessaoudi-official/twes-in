@@ -13,6 +13,7 @@ import {
   DOCUMENT_NOT_MOVED,
   LATE_COST_ENTERED,
   MERGE_CARRIED,
+  REVERSED_COST_KEPT,
 } from './stock-effects';
 
 type Params = Record<string, string | number>;
@@ -74,6 +75,16 @@ export class StockEffectsSaid {
                   : 'effects.not_moved.left_out',
               params: { number: text(first, 'number') },
             };
+      case REVERSED_COST_KEPT: {
+        // The API names the cost only to a cost reader; anyone else hears that it stayed, not where.
+        const cost = first === undefined || folded ? null : decimal(first, 'cost');
+        return cost === null
+          ? { key: 'effects.reversed_cost.kept_unnamed', params: {} }
+          : {
+              key: 'effects.reversed_cost.kept',
+              params: { cost: this.format.amount(cost, null) },
+            };
+      }
       default:
         throw new Error(`StockEffectsSaid says no ${kind}`);
     }

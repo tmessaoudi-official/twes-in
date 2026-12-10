@@ -30,6 +30,10 @@
     "credit": {
       "given_back": "The credit of {{amount}} goes back to the customer.",
       "given_back_unnamed": "The credit used goes back to the customer."
+    },
+    "reversed_cost": {
+      "kept": "The product’s cost price stays at {{cost}}: this receipt had changed it, and taking it back does not change it.",
+      "kept_unnamed": "The product’s cost price, which this receipt had changed, is not changed by taking it back."
     }
   }
 }

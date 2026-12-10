@@ -136,6 +136,7 @@ final class SubmissionStancesTest extends KernelTestCase
         '/companies/{companyId}/scan-pairings/{id}/photos/{photoId}/take' => self::TRANSITION,
         '/companies/{companyId}/stock-move-failures/{failureId}/replay' => self::TRANSITION,
         '/companies/{companyId}/stock-movements/{movementId}/cost' => self::TRANSITION,
+        '/companies/{companyId}/stock-movements/{movementId}/reversal' => self::TRANSITION,
         '/platform/payment-declarations/{declarationId}/confirm' => self::TRANSITION,
         '/platform/payment-declarations/{declarationId}/reject' => self::TRANSITION,
         '/companies/{companyId}/customer-screen/lock' => self::SETS,

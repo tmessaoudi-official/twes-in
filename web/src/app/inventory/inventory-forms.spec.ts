@@ -126,6 +126,9 @@ function movement(
     costToComplete: false,
     withoutStock: false,
     attachmentCount: null,
+    reversesMovementId: null,
+    reversedById: null,
+    reversible: false,
   };
 }
 

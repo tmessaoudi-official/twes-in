@@ -107,10 +107,20 @@ interface StockMovementRepository
     public function movedSinceLastCount(Uuid $productId, Uuid $locationId, Uuid $companyId): bool;
 
     /**
-     * Whether the place was counted at or after that moment, by a count no import named `$exceptRunId` wrote: what a
-     * count found replaced what was there before it, so nothing written before it is taken back over it.
+     * Whether the place was counted at or after that moment, by a count no import named `$exceptRunId` wrote (any count,
+     * when none is named): what a count found replaced what was there before it, so nothing written before it is taken
+     * back over it.
      */
-    public function countedSince(Uuid $productId, Uuid $locationId, \DateTimeImmutable $since, Uuid $exceptRunId, Uuid $companyId): bool;
+    public function countedSince(Uuid $productId, Uuid $locationId, \DateTimeImmutable $since, ?Uuid $exceptRunId, Uuid $companyId): bool;
+
+    /**
+     * The movements « Annuler ce mouvement » took back among these, each with the id of the movement that took it back.
+     *
+     * @param list<Uuid> $movementIds
+     *
+     * @return array<string, string> the reversal's id by the id of the movement it took back
+     */
+    public function reversalsOf(array $movementIds, Uuid $companyId): array;
 
     /**
      * Holds the stock of a product at a location until the current transaction ends, so a count that reads it and a

@@ -18,7 +18,7 @@ import { ProductScans } from '../products/product-scans';
 import type { ProductScan } from '../products/products-types';
 import { ScanBus } from '../shared/scan/scan-bus';
 import { MatDialog, MatDialogState } from '@angular/material/dialog';
-import { effectToasts, provideQuietFeedback } from '../shared/testing/feedback';
+import { effectToasts, failureToasts, provideQuietFeedback } from '../shared/testing/feedback';
 import { Session } from '../shared/session/session';
 import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';
 import {
@@ -105,6 +105,9 @@ const delivered: StockMovementRow = {
   costToComplete: false,
   withoutStock: false,
   attachmentCount: null,
+  reversesMovementId: null,
+  reversedById: null,
+  reversible: false,
 };
 /** Recorded by someone who could not read costs: valued at the average until a cost reader enters its cost. */
 const uncosted: StockMovementRow = {
@@ -177,6 +180,7 @@ describe('StockMovementsPage', () => {
     receiptCost: vi.fn(),
     receiptToComplete: vi.fn(),
     enterReceiptCost: vi.fn(),
+    takeBackMovement: vi.fn(),
     lossFiles: vi.fn(),
     fileRefusal: lossFileRefusal.asReadonly(),
     attachToLoss: vi.fn(),
@@ -218,6 +222,7 @@ describe('StockMovementsPage', () => {
     }
     facade.receiptCost.mockReset().mockResolvedValue({ mode: 'average' });
     facade.enterReceiptCost.mockReset().mockResolvedValue({ kept: undefined });
+    facade.takeBackMovement.mockReset().mockResolvedValue(true);
     facade.lossFiles.mockReset().mockResolvedValue([photo]);
     facade.attachToLoss.mockReset().mockResolvedValue(true);
     facade.detachFromLoss.mockReset().mockResolvedValue(true);
@@ -459,6 +464,86 @@ describe('StockMovementsPage', () => {
     expect(await entry('row-menu-count-without-stock-m1')).toBe(
       '/stock/locations/l1?product=p1&lot=L-2408',
     );
+  });
+
+  it('takes back a movement recorded by mistake once asked, and says it as corrigeable', async () => {
+    const mistaken: StockMovementRow = { ...uncosted, costToComplete: false, reversible: true };
+    shown.set([mistaken, delivered]);
+    await settle();
+    const ask = async (): Promise<void> => {
+      q('row-more-m2')?.click();
+      await settle();
+      document.body
+        .querySelector<HTMLElement>('.cdk-overlay-container [data-testid="row-menu-take-back-m2"]')
+        ?.click();
+      await settle();
+    };
+
+    // A delivery's movement is the document's: it is corrected from the document, never here.
+    q('row-more-m1')?.click();
+    await settle();
+    expect(
+      document.body.querySelector('.cdk-overlay-container [data-testid="row-menu-take-back-m1"]'),
+    ).toBeNull();
+    document.body.querySelector<HTMLElement>('.cdk-overlay-backdrop')?.click();
+    await settle();
+
+    await ask();
+    const keep = document.querySelectorAll<HTMLElement>('[data-testid="confirm-keep"]');
+    keep[keep.length - 1]?.click();
+    await settle();
+    expect(facade.takeBackMovement).not.toHaveBeenCalled();
+
+    await ask();
+    const run = document.querySelectorAll<HTMLElement>('[data-testid="confirm-run"]');
+    run[run.length - 1]?.click();
+    await settle();
+    expect(facade.takeBackMovement).toHaveBeenCalledWith('c1', 'm2');
+    expect(effectToasts()).toEqual(['inventory.movements.taken_back:corrigeable']);
+
+    // A refusal is announced where the person is, the row may be far below the page's own line.
+    facade.takeBackMovement.mockResolvedValueOnce('counted_since');
+    await ask();
+    const again = document.querySelectorAll<HTMLElement>('[data-testid="confirm-run"]');
+    again[again.length - 1]?.click();
+    await settle();
+    expect(failureToasts()).toEqual(['inventory.errors.counted_since']);
+    expect(effectToasts()).toEqual(['inventory.movements.taken_back:corrigeable']);
+  });
+
+  it('marks a movement taken back and the one taking it back, and offers neither again', async () => {
+    shown.set([
+      { ...uncosted, costToComplete: false, reversedById: 'm9' },
+      {
+        ...uncosted,
+        id: 'm9',
+        costToComplete: false,
+        sourceType: 'reversal',
+        reversesMovementId: 'm2',
+      },
+    ]);
+    await settle();
+
+    expect(
+      q('stock-movement-m2')?.querySelector('[data-testid="movement-taken-back"]'),
+    ).not.toBeNull();
+    expect(
+      q('stock-movement-m9')?.querySelector('[data-testid="movement-takes-back"]'),
+    ).not.toBeNull();
+    expect(q('row-action-take-back-m2')).toBeNull();
+    expect(q('row-action-take-back-m9')).toBeNull();
+  });
+
+  it('offers no take-back to whoever may not change the stock', async () => {
+    writesStock.set(false);
+    shown.set([{ ...uncosted, costToComplete: false, reversible: true }]);
+    await settle();
+
+    q('row-more-m2')?.click();
+    await settle();
+    expect(
+      document.body.querySelector('.cdk-overlay-container [data-testid="row-menu-take-back-m2"]'),
+    ).toBeNull();
   });
 
   it('offers no count to whoever may not change the stock, and still marks the sale', async () => {

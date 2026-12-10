@@ -63,6 +63,9 @@ const received: StockMovementRow = {
   costToComplete: false,
   withoutStock: false,
   attachmentCount: null,
+  reversesMovementId: null,
+  reversedById: null,
+  reversible: false,
 };
 
 describe('InventoryApi', () => {
@@ -769,6 +772,39 @@ describe('InventoryApi', () => {
     expect(again.request.body).toEqual({ unitCost: '1300', applyCost: 'last' });
     again.flush({ detail: 'known' }, { status: 409, statusText: 'Conflict' });
     await expect(known).rejects.toMatchObject({ code: 'cost_known' });
+  });
+
+  it('takes a movement back, and keeps the reason the API refused it for', async () => {
+    const taken = api.takeBackMovement('c1', 'm1');
+    const post = http.expectOne('/api/companies/c1/stock-movements/m1/reversal');
+    expect(post.request.method).toBe('POST');
+    post.flush({ id: 'm9', sourceType: 'reversal', reversesMovementId: 'm1', reversible: false });
+    expect(await taken).toMatchObject({
+      id: 'm9',
+      sourceType: 'reversal',
+      reversesMovementId: 'm1',
+      reversedById: null,
+      reversible: false,
+    });
+
+    const counted = api.takeBackMovement('c1', 'm2');
+    http
+      .expectOne('/api/companies/c1/stock-movements/m2/reversal')
+      .flush(
+        { violations: [{ propertyPath: '', payload: { reason: 'counted_since' } }] },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await expect(counted).rejects.toMatchObject({ code: 'counted_since' });
+
+    // A reason no screen words yet is said as a refusal, never as nothing.
+    const unknown = api.takeBackMovement('c1', 'm3');
+    http
+      .expectOne('/api/companies/c1/stock-movements/m3/reversal')
+      .flush(
+        { violations: [{ propertyPath: '', payload: { reason: 'something_new' } }] },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await expect(unknown).rejects.toMatchObject({ code: 'invalid' });
   });
 
   it('keeps a credit note’s return and a late cost’s correction as what they are, not as receipts', async () => {

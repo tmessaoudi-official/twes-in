@@ -59,6 +59,24 @@ final readonly class DoctrineProductCostChangeRepository implements ProductCostC
         return $changes;
     }
 
+    public function changedBy(CostChangeSource $source, Uuid $sourceId, Uuid $companyId): bool
+    {
+        $found = $this->entityManager->createQueryBuilder()
+            ->select('c.id')
+            ->from(ProductCostChange::class, 'c')
+            ->where('c.source = :source')
+            ->andWhere('c.sourceId = :sourceId')
+            ->andWhere('c.company = :company')
+            ->setParameter('source', $source->value)
+            ->setParameter('sourceId', $sourceId, 'uuid')
+            ->setParameter('company', $companyId, 'uuid')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getArrayResult();
+
+        return [] !== $found;
+    }
+
     public function purchasesFromVendor(Uuid $vendorId, Uuid $companyId, PageRequest $request): Page
     {
         $total = $this->fromVendor($vendorId, $companyId)

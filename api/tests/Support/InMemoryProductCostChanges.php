@@ -34,6 +34,17 @@ final class InMemoryProductCostChanges implements ProductCostChangeRepository
         ))), 0, $limit);
     }
 
+    public function changedBy(CostChangeSource $source, Uuid $sourceId, Uuid $companyId): bool
+    {
+        foreach ($this->changes as $change) {
+            if ($source === $change->getSource() && true === $change->getSourceId()?->equals($sourceId) && $change->getProduct()->getCompany()->getId()->equals($companyId)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function purchasesFromVendor(Uuid $vendorId, Uuid $companyId, PageRequest $request): Page
     {
         $purchases = array_values(array_filter(

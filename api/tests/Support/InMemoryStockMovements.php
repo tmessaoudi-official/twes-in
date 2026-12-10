@@ -143,6 +143,20 @@ final class InMemoryStockMovements implements StockMovementRepository
         ));
     }
 
+    public function reversalsOf(array $movementIds, Uuid $companyId): array
+    {
+        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $movementIds);
+        $reversals = [];
+        foreach ($this->movements as $m) {
+            $reversed = $m->getReverses()?->getId()->toRfc4122();
+            if (null !== $reversed && \in_array($reversed, $wanted, true) && $m->getCompany()->getId()->equals($companyId)) {
+                $reversals[$reversed] = $m->getId()->toRfc4122();
+            }
+        }
+
+        return $reversals;
+    }
+
     public function ofImportRun(Uuid $runId, Uuid $companyId): array
     {
         return array_values(array_filter(
@@ -151,10 +165,10 @@ final class InMemoryStockMovements implements StockMovementRepository
         ));
     }
 
-    public function countedSince(Uuid $productId, Uuid $locationId, \DateTimeImmutable $since, Uuid $exceptRunId, Uuid $companyId): bool
+    public function countedSince(Uuid $productId, Uuid $locationId, \DateTimeImmutable $since, ?Uuid $exceptRunId, Uuid $companyId): bool
     {
         foreach ($this->movements as $m) {
-            if ($m->getCompany()->getId()->equals($companyId) && $m->getProduct()->getId()->equals($productId) && $m->getLocation()->getId()->equals($locationId) && StockMovement::SOURCE_COUNT === $m->getSourceType() && $m->getAt() >= $since && !($m->getImportRunId()?->equals($exceptRunId) ?? false)) {
+            if ($m->getCompany()->getId()->equals($companyId) && $m->getProduct()->getId()->equals($productId) && $m->getLocation()->getId()->equals($locationId) && StockMovement::SOURCE_COUNT === $m->getSourceType() && $m->getAt() >= $since && (null === $exceptRunId || !($m->getImportRunId()?->equals($exceptRunId) ?? false))) {
                 return true;
             }
         }

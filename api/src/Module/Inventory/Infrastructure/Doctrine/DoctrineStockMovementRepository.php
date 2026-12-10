@@ -264,18 +264,43 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
         return true === $moved;
     }
 
-    public function countedSince(Uuid $productId, Uuid $locationId, \DateTimeImmutable $since, Uuid $exceptRunId, Uuid $companyId): bool
+    public function countedSince(Uuid $productId, Uuid $locationId, \DateTimeImmutable $since, ?Uuid $exceptRunId, Uuid $companyId): bool
     {
         // Plain SQL: only the company's own counts answer, as above. `at` keeps the second only, so a count in the same
         // second is taken as after: the safe side of a tie.
+        // A run named leaves its own counts out; with none named, every count stands (`IS DISTINCT FROM NULL` would
+        // leave out every count but the imported ones).
+        $parameters = ['company' => $companyId->toRfc4122(), 'product' => $productId->toRfc4122(), 'location' => $locationId->toRfc4122(), 'count' => StockMovement::SOURCE_COUNT, 'since' => $since];
+        if (null !== $exceptRunId) {
+            $parameters['run'] = $exceptRunId->toRfc4122();
+        }
         $counted = $this->entityManager->getConnection()->fetchOne(
             'SELECT EXISTS (SELECT 1 FROM stock_movement m WHERE m.company_id = :company AND m.product_id = :product AND m.location_id = :location'
-            .' AND m.source_type = :count AND m.at >= :since AND m.import_run_id IS DISTINCT FROM :run)',
-            ['company' => $companyId->toRfc4122(), 'product' => $productId->toRfc4122(), 'location' => $locationId->toRfc4122(), 'count' => StockMovement::SOURCE_COUNT, 'since' => $since, 'run' => $exceptRunId->toRfc4122()],
+            .' AND m.source_type = :count AND m.at >= :since'.(null === $exceptRunId ? '' : ' AND m.import_run_id IS DISTINCT FROM :run').')',
+            $parameters,
             ['since' => Types::DATETIME_IMMUTABLE],
         );
 
         return true === $counted;
+    }
+
+    public function reversalsOf(array $movementIds, Uuid $companyId): array
+    {
+        if ([] === $movementIds) {
+            return [];
+        }
+        // Plain SQL, which the company filter does not reach: only the company's own rows answer.
+        $rows = $this->entityManager->getConnection()->fetchAllAssociative(
+            'SELECT reverses_movement_id AS reversed, id FROM stock_movement WHERE company_id = :company AND reverses_movement_id IN (:ids)',
+            ['company' => $companyId->toRfc4122(), 'ids' => array_map(static fn (Uuid $id): string => $id->toRfc4122(), $movementIds)],
+            ['ids' => ArrayParameterType::STRING],
+        );
+        $reversals = [];
+        foreach ($rows as $row) {
+            $reversals[Rows::text($row['reversed'])] = Rows::text($row['id']);
+        }
+
+        return $reversals;
     }
 
     public function ofReversing(Uuid $invoiceId, Uuid $companyId): array
@@ -311,7 +336,9 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
                 ->setParameter('reasons', array_map(static fn (StockLossReason $each): string => $each->value, $search->reasons), ArrayParameterType::STRING);
         }
         if (null !== $search->costToComplete) {
-            $query->andWhere('m.costToComplete = :costToComplete')->setParameter('costToComplete', $search->costToComplete, ParameterType::BOOLEAN);
+            // A receipt taken back waits for no cost any more, whatever its flag still says.
+            $awaiting = 'm.costToComplete = true AND NOT EXISTS (SELECT r.id FROM '.StockMovement::class.' r WHERE r.reverses = m)';
+            $query->andWhere($search->costToComplete ? $awaiting : 'NOT ('.$awaiting.')');
         }
         if (null !== $search->withoutStock) {
             $this->soldWithoutStock($query->andWhere($search->withoutStock ? self::WITHOUT_STOCK : 'NOT ('.self::WITHOUT_STOCK.')'), $companyId);
@@ -586,7 +613,9 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
     public function awaitsCost(Uuid $companyId, Uuid $productId): bool
     {
         return (bool) $this->entityManager->getConnection()->fetchOne(
-            'SELECT EXISTS (SELECT 1 FROM stock_movement WHERE company_id = ? AND product_id = ? AND cost_to_complete)',
+            // A receipt taken back waits for no cost: its counter-movement took it back at the worth it was given.
+            'SELECT EXISTS (SELECT 1 FROM stock_movement m WHERE m.company_id = ? AND m.product_id = ? AND m.cost_to_complete'
+            .' AND NOT EXISTS (SELECT 1 FROM stock_movement r WHERE r.reverses_movement_id = m.id))',
             [$companyId->toRfc4122(), $productId->toRfc4122()],
         );
     }

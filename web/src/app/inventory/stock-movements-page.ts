@@ -57,6 +57,7 @@ import { LossFilesDialog, type LossFilesDialogData } from './loss-files-dialog';
 import { typedText } from '../shared/form/typed-text';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { refusalKey } from '../shared/errors/unknown-refusal';
 
 /**
  * How stock moved: one product's movements when the address names it, one lot's or serial number's when it names that
@@ -135,6 +136,28 @@ export class StockMovementsPage {
     rare: true,
     shown: (row) => row.withoutStock && this.auth.hasPermission('stock.write'),
   };
+  /**
+   * A movement recorded by mistake taken back by its opposite, both kept in the history: offered to whoever may change
+   * the stock, on a movement the API says can still be taken back (not a count, a document's or an import's).
+   */
+  private readonly takeBackAction: RowAction<StockMovementListRow> = {
+    id: 'take-back',
+    label: 'inventory.movements.take_back_of',
+    labelParams: (row) => ({ name: row.productLabel }),
+    icon: 'undo',
+    run: (row) => void this.takeBack(row),
+    rare: true,
+    shown: (row) => row.reversible && this.auth.hasPermission('stock.write'),
+    disabled: () => this.facade.busy(),
+    confirm: (row) => ({
+      kind: 'corrigeable',
+      title: 'inventory.movements.take_back_title',
+      message: 'inventory.movements.take_back_message',
+      messageParams: { name: row.productLabel },
+      confirmLabel: 'inventory.movements.take_back_confirm',
+      keepLabel: 'inventory.movements.take_back_keep',
+    }),
+  };
   protected readonly list: ListDescriptor<StockMovementListRow> = {
     ...MOVEMENTS_LIST,
     actions: [
@@ -142,6 +165,7 @@ export class StockMovementsPage {
       this.enterCostAction,
       this.lossFilesAction,
       this.countWithoutStockAction,
+      this.takeBackAction,
     ],
   };
   protected readonly rows = computed(() =>
@@ -237,6 +261,23 @@ export class StockMovementsPage {
   private forgetCostOf(): void {
     if (!this.costOf()) return;
     void this.router.navigate([], { queryParams: { costOf: null }, queryParamsHandling: 'merge' });
+  }
+
+  /** Records the opposite of a movement; the list is read again, so both rows say what happened. */
+  private async takeBack(row: StockMovementListRow): Promise<void> {
+    const companyId = this.company()?.id;
+    if (!companyId) return;
+    const answer = await this.facade.takeBackMovement(companyId, row.id);
+    if (answer === true) {
+      this.feedback.effect(
+        'inventory.movements.taken_back',
+        { name: row.productLabel },
+        'corrigeable',
+      );
+    } else if (answer !== null) {
+      const { key, params } = refusalKey('inventory.errors', answer);
+      this.feedback.failure(key, params);
+    }
   }
 
   private openLossFiles(row: StockMovementListRow): void {

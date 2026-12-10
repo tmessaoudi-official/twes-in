@@ -13,6 +13,8 @@ export const AT_REORDER_POINT = 'stock.at_reorder_point';
 export const MERGE_CARRIED = 'stock.merge_carried';
 /** A document whose stock did not all move, or did not move at all (`TellStockKeepers`). */
 export const DOCUMENT_NOT_MOVED = 'stock.document_not_moved';
+/** A receipt taken back had moved the product's cost, which stays where it is (`TakeBackStockMovement`). */
+export const REVERSED_COST_KEPT = 'stock.reversed_cost_kept';
 
 /**
  * Says what a request did to the stock beyond its subject, whichever screen sent it. Provided with the first page, so it
@@ -26,6 +28,7 @@ export class StockEffects implements EffectSayer {
     AT_REORDER_POINT,
     MERGE_CARRIED,
     DOCUMENT_NOT_MOVED,
+    REVERSED_COST_KEPT,
   ] as const;
   private readonly injector = inject(Injector);
 

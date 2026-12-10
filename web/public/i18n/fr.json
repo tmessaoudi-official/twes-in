@@ -2127,7 +2127,14 @@
       "cost_known": "Le coût de cette réception est déjà connu.",
       "file_refused": "Ce fichier n’est pas gardé : vérifiez son type, sa taille et le nombre de fichiers déjà joints.",
       "files_full": "Ce fichier ne peut pas revenir : la perte garde déjà autant de fichiers qu’elle peut. Retirez-en un d’abord.",
-      "file_too_large": "Ce fichier est trop lourd pour être envoyé."
+      "file_too_large": "Ce fichier est trop lourd pour être envoyé.",
+      "reversed": "Ce mouvement est déjà annulé.",
+      "count_again": "Un comptage ne s’annule pas : comptez de nouveau pour corriger le stock.",
+      "import_undo": "Ce mouvement vient d’un import : annulez l’import depuis « Imports récents ».",
+      "not_reversible": "Ce mouvement suit un document ou une commande ; il se corrige depuis ce document.",
+      "counted_since": "Cet emplacement a été compté depuis ce mouvement : le comptage a déjà fixé le stock. Comptez de nouveau pour le corriger.",
+      "below_zero": "Annuler ce mouvement laisserait l’emplacement sous zéro : les articles en sont déjà partis.",
+      "serial_in_stock": "Ce numéro de série est déjà en stock ailleurs : il ne peut pas revenir ici."
     },
     "stock": {
       "title": "Stock",
@@ -2223,7 +2230,15 @@
       "lot_search_hint": "Entrée pour retrouver tout ce qui l’a déplacé ; une étiquette scannée ici fait de même.",
       "of_lot": "Mouvements du lot ou numéro de série {{code}}.",
       "all_lots": "Voir tous les mouvements",
-      "scanned_lot": "Mouvements de {{code}}."
+      "scanned_lot": "Mouvements de {{code}}.",
+      "take_back_of": "Annuler ce mouvement de {{name}}",
+      "take_back_title": "Annuler ce mouvement ?",
+      "take_back_message": "Un mouvement inverse est enregistré pour {{name}} : le stock revient à ce qu’il était, et les deux restent dans l’historique. Pour corriger, enregistrez ensuite le bon mouvement.",
+      "take_back_confirm": "Annuler le mouvement",
+      "take_back_keep": "Garder le mouvement",
+      "taken_back": "Le mouvement de {{name}} est annulé par un mouvement inverse.",
+      "taken_back_mark": "Annulé par un mouvement inverse",
+      "takes_back_mark": "Annule un mouvement enregistré par erreur"
     },
     "movement_kinds": {
       "in": "Entrée",
@@ -2264,7 +2279,8 @@
       "cost_correction": "Correction du coût des ventes",
       "merge": "Fusion d’articles",
       "import_undo": "Import annulé",
-      "import_redo": "Import rétabli"
+      "import_redo": "Import rétabli",
+      "reversal": "Annulation d’un mouvement"
     },
     "kinds": {
       "site": "Site",

@@ -98,6 +98,16 @@
             >{{ 'inventory.sold_without_stock.mark' | translate }}</span
           >
         }
+        @if (row.reversedById) {
+          <span class="block text-sm text-on-surface-variant" data-testid="movement-taken-back">{{
+            'inventory.movements.taken_back_mark' | translate
+          }}</span>
+        }
+        @if (row.reversesMovementId) {
+          <span class="block text-sm text-on-surface-variant" data-testid="movement-takes-back">{{
+            'inventory.movements.takes_back_mark' | translate
+          }}</span>
+        }
       </ng-template>
     </app-data-list>
   </section>

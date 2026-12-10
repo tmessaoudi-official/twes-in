@@ -31,7 +31,8 @@ final readonly class ReceiptCostWatch implements DeclaresWatch
           FROM stock_movement m
           JOIN product p ON p.id = m.product_id
           JOIN stock_location l ON l.id = m.location_id
-         WHERE m.company_id = :company AND m.cost_to_complete';
+         WHERE m.company_id = :company AND m.cost_to_complete
+           AND NOT EXISTS (SELECT 1 FROM stock_movement r WHERE r.reverses_movement_id = m.id)';
 
     public function __construct(private Connection $connection)
     {

@@ -15,6 +15,7 @@ use ApiPlatform\State\ProviderInterface;
 use App\Module\Inventory\Application\KeepLossAttachments;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Domain\Model\StockMovement;
+use App\Module\Inventory\Domain\Repository\StockMovementRepository;
 use App\Module\Inventory\Domain\ValueObject\StockMovementSearch;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Output\MovementVendorNames;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Payload\StockMovementSearchReader;
@@ -35,7 +36,7 @@ use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
  */
 final readonly class StockMovementCollectionProvider implements ProviderInterface
 {
-    public function __construct(private KeepStock $stock, private KeepLossAttachments $attachments, private CompanyGuard $guard, private Paging $paging, private MovementVendorNames $vendorNames)
+    public function __construct(private KeepStock $stock, private KeepLossAttachments $attachments, private CompanyGuard $guard, private Paging $paging, private MovementVendorNames $vendorNames, private StockMovementRepository $movements)
     {
     }
 
@@ -50,13 +51,17 @@ final readonly class StockMovementCollectionProvider implements ProviderInterfac
         $counts = $this->attachments->attachmentCounts($company, $page->items);
         // Which sales of the page left their place short, read once for the page as well.
         $short = array_flip($this->stock->soldWithoutStock($company, $page->items));
+        // And which were taken back, so a row taken back offers no second « Annuler ce mouvement ».
+        $reversedBy = $this->movements->reversalsOf(array_map(static fn (StockMovement $movement) => $movement->getId(), $page->items), $company->getId());
 
         $recorded = $this->vendorNames->asRecorded($company);
 
-        return $this->paging->paginator($page, static function (StockMovement $movement) use ($counts, $short, $recorded): StockMovementResource {
+        return $this->paging->paginator($page, static function (StockMovement $movement) use ($counts, $short, $recorded, $reversedBy): StockMovementResource {
             $resource = StockMovementResource::of($movement, $recorded);
             $resource->attachmentCount = $counts[$movement->getId()->toRfc4122()] ?? $resource->attachmentCount;
             $resource->withoutStock = isset($short[$movement->getId()->toRfc4122()]);
+            $resource->reversedById = $reversedBy[$movement->getId()->toRfc4122()] ?? null;
+            $resource->reversible = $resource->reversible && null === $resource->reversedById;
 
             return $resource;
         });

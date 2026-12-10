@@ -30,6 +30,10 @@
     "credit": {
       "given_back": "Le crédit de {{amount}} revient au client.",
       "given_back_unnamed": "Le crédit utilisé revient au client."
+    },
+    "reversed_cost": {
+      "kept": "Le prix de revient du produit reste à {{cost}} : cette réception l’avait changé, et l’annuler ne le modifie pas.",
+      "kept_unnamed": "Le prix de revient du produit, que cette réception avait changé, n’est pas modifié par son annulation."
     }
   }
 }

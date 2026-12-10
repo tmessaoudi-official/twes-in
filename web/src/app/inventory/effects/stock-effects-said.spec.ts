@@ -19,6 +19,7 @@ import {
   DOCUMENT_NOT_MOVED,
   LATE_COST_ENTERED,
   MERGE_CARRIED,
+  REVERSED_COST_KEPT,
 } from './stock-effects';
 import { StockEffectsSaid } from './stock-effects-said';
 
@@ -166,6 +167,16 @@ describe('StockEffectsSaid', () => {
       { key: 'effects.not_moved.left_out', params: { number: 'FAC-1' } },
       { key: 'effects.not_moved.failed', params: { number: 'BL-2' } },
       { key: 'effects.not_moved.many', params: { count: 2 } },
+    ]);
+  });
+
+  it('says the cost a receipt taken back left, its figure only when the API named it', async () => {
+    await say([effect(REVERSED_COST_KEPT, { cost: '12.5000' })]);
+    await say([effect(REVERSED_COST_KEPT, { cost: null })]);
+
+    expect(said()).toEqual([
+      { key: 'effects.reversed_cost.kept', params: { cost: '12.5000@as-is' } },
+      { key: 'effects.reversed_cost.kept_unnamed', params: {} },
     ]);
   });
 

@@ -40,6 +40,7 @@ import { sessionSignal } from '../shared/session/session-data';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
+import { saidAlready } from '../shared/errors/said-already';
 
 /** How many ids the stock product picker resolves in one question (its `ids` parameter's own bound). */
 const PICK_IDS_MOST = 20;
@@ -346,6 +347,34 @@ export class InventoryFacade {
     );
     if (answer !== null && 'kept' in answer) await this.reloadMovements(companyId);
     return answer;
+  }
+
+  /**
+   * A movement taken back by its opposite, the movements read again so both rows say it; true once recorded. A
+   * refusal is said on the page with the reason the API gave.
+   */
+  /**
+   * Takes a movement back: true when kept, else what it was refused for, for the page to announce where the person is
+   * (the row may be far below the page's own line), or null when an interceptor already said it.
+   */
+  async takeBackMovement(
+    companyId: string,
+    movementId: string,
+  ): Promise<true | InventoryError | UnknownRefusal | null> {
+    let refused: InventoryError | UnknownRefusal | null = null;
+    const kept = await this.state.write(
+      async () => {
+        await this.api.takeBackMovement(companyId, movementId);
+        await this.reloadMovements(companyId);
+      },
+      {
+        code: () => null,
+        failed: (error) => {
+          refused = saidAlready(error) ? null : codeOf(error);
+        },
+      },
+    );
+    return kept ? true : refused;
   }
 
   /** The files a loss keeps, or null when they could not be read (the reason is in `error`). */

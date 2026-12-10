@@ -62,6 +62,7 @@ import {
   STOCK_MOVEMENT_KINDS,
   STOCK_LOSS_REASONS,
   STOCK_SOURCE_TYPES,
+  TAKE_BACK_REFUSALS,
   type StockLevelRow,
   type StockLocationInput,
   type StockLocationRow,
@@ -86,7 +87,7 @@ import { SILENT } from '../shared/feedback/activity-interceptor';
 import { restoreRefusalsIn } from '../shared/files/restore-refusals-api';
 import type { PlanStep } from './stock-plan-draft';
 import { refusedFor } from '../shared/errors/said-already';
-import { type FieldRefusal, refusalsIn } from '../shared/form/field-refusals';
+import { type FieldRefusal, refusalsIn, WHOLE_REQUEST } from '../shared/form/field-refusals';
 import { formRefusalsIn } from '../shared/form/form-refusals-api';
 import { typedText } from '../shared/form/typed-text';
 import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
@@ -743,6 +744,30 @@ export class InventoryApi {
     );
   }
 
+  /**
+   * A movement taken back by its opposite (« Annuler ce mouvement »): the reversal it records. A refusal keeps the
+   * reason the API gave it (`reversed`, `counted_since`, …), which the screen says as it is.
+   */
+  async takeBackMovement(companyId: string, movementId: string): Promise<StockMovementRow> {
+    try {
+      return toMovement(
+        await firstValueFrom(
+          this.http.post<StockMovementStockMovementRead>(
+            `${path(companyId, 'stock-movements', movementId)}/reversal`,
+            null,
+          ),
+        ),
+      );
+    } catch (error) {
+      const reason =
+        error instanceof HttpErrorResponse && error.status === 409
+          ? refusalsIn(error.error).find((refusal) => refusal.field === WHOLE_REQUEST)?.reason
+          : undefined;
+      const code = TAKE_BACK_REFUSALS.find((known) => known === reason) ?? codeOf(error, 'invalid');
+      throw refusedFor(error, new InventoryRefused(code));
+    }
+  }
+
   /** The files a loss keeps; 404 for a movement that is not one of the company's losses. */
   async lossFiles(companyId: string, movementId: string): Promise<StockLossFile[]> {
     return this.guard(async () =>
@@ -1096,5 +1121,8 @@ function toMovement(
     costToComplete: raw.costToComplete ?? false,
     withoutStock: raw.withoutStock ?? false,
     attachmentCount: raw.attachmentCount ?? null,
+    reversesMovementId: raw.reversesMovementId ?? null,
+    reversedById: raw.reversedById ?? null,
+    reversible: raw.reversible ?? false,
   };
 }

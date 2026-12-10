@@ -20,6 +20,7 @@ use App\Module\Inventory\Domain\ValueObject\NamedLot;
 use App\Module\Inventory\Domain\ValueObject\ReceiptDocument;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Payload\StockMovementSearchReader;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\RecordStockMovementProcessor;
+use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\TakeBackStockMovementProcessor;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Provider\StockMovementCollectionProvider;
 use App\Shared\Infrastructure\Submissions\Submissions;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -69,6 +70,18 @@ use Symfony\Component\Validator\Constraints as Assert;
             normalizationContext: ['groups' => [self::READ]],
             denormalizationContext: ['groups' => [self::WRITE]],
             validationContext: ['groups' => [self::WRITE]],
+        ),
+        // « Annuler ce mouvement »: a receipt, a loss or a move taken back by a counter-movement linked to it, with
+        // stock.write; the answer is the counter-movement. A movement nothing takes back here, one taken back already
+        // or one something stands on answers 409 with its reason; one of nobody, 404.
+        new Post(
+            uriTemplate: '/companies/{companyId}/stock-movements/{movementId}/reversal',
+            status: 201,
+            input: false,
+            read: false,
+            processor: TakeBackStockMovementProcessor::class,
+            security: 'is_granted("ROLE_USER")',
+            normalizationContext: ['groups' => [self::READ]],
         ),
     ],
 )]
@@ -231,7 +244,7 @@ final class StockMovementResource
     #[Groups([self::READ, self::WRITE])]
     public string $quantity = '';
 
-    #[ApiProperty(writable: false, schema: ['type' => 'string', 'enum' => [StockMovement::SOURCE_RECEIPT, StockMovement::SOURCE_COUNT, StockMovement::SOURCE_MOVE, StockMovement::SOURCE_LOSS, StockMovement::SOURCE_DELIVERY_NOTE, StockMovement::SOURCE_INVOICE, StockMovement::SOURCE_CREDIT_NOTE, StockMovement::SOURCE_COST_CORRECTION, StockMovement::SOURCE_MERGE, StockMovement::SOURCE_IMPORT_UNDO, StockMovement::SOURCE_IMPORT_REDO]])]
+    #[ApiProperty(writable: false, schema: ['type' => 'string', 'enum' => [StockMovement::SOURCE_RECEIPT, StockMovement::SOURCE_COUNT, StockMovement::SOURCE_MOVE, StockMovement::SOURCE_LOSS, StockMovement::SOURCE_DELIVERY_NOTE, StockMovement::SOURCE_INVOICE, StockMovement::SOURCE_CREDIT_NOTE, StockMovement::SOURCE_COST_CORRECTION, StockMovement::SOURCE_MERGE, StockMovement::SOURCE_IMPORT_UNDO, StockMovement::SOURCE_IMPORT_REDO, StockMovement::SOURCE_REVERSAL]])]
     #[Groups([self::READ])]
     public string $sourceType = '';
 
@@ -276,6 +289,24 @@ final class StockMovementResource
     #[Groups([self::READ])]
     public ?int $attachmentCount = null;
 
+    /** The movement this one takes back, « Annuler ce mouvement »; null for any other. */
+    #[ApiProperty(writable: false)]
+    #[Groups([self::READ])]
+    public ?string $reversesMovementId = null;
+
+    /** The movement that took this one back; null while none has. Said by the list, which reads it once for its page. */
+    #[ApiProperty(writable: false)]
+    #[Groups([self::READ])]
+    public ?string $reversedById = null;
+
+    /**
+     * Whether « Annuler ce mouvement » is offered: a receipt, a loss or a move a person recorded, not taken back yet.
+     * What stands on it since (a count, goods gone) is said when it is asked.
+     */
+    #[ApiProperty(writable: false)]
+    #[Groups([self::READ])]
+    public bool $reversible = false;
+
     /** The lot the write names, or none. */
     public function lot(): ?NamedLot
     {
@@ -313,6 +344,8 @@ final class StockMovementResource
         $resource->costTyped = $movement->isCostTyped();
         $resource->costToComplete = $movement->isCostToComplete();
         $resource->attachmentCount = StockMovement::SOURCE_LOSS === $movement->getSourceType() ? 0 : null;
+        $resource->reversesMovementId = $movement->getReverses()?->getId()->toRfc4122();
+        $resource->reversible = null === $movement->whyNotTakenBack();
 
         return $resource;
     }

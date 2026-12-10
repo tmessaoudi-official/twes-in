@@ -37,6 +37,7 @@ final class StockMovementSearchReader
         StockMovement::SOURCE_MERGE,
         StockMovement::SOURCE_IMPORT_UNDO,
         StockMovement::SOURCE_IMPORT_REDO,
+        StockMovement::SOURCE_REVERSAL,
     ];
 
     /**
