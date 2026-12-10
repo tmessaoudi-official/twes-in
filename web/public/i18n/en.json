@@ -3028,6 +3028,7 @@
       "no_passkey": "No passkey could be used.",
       "network": "The server is not answering: try again.",
       "code_refused": "This code is not the right one: type the one your app shows right now.",
+      "code_owed": "Also type the code from your authenticator app, or a recovery code.",
       "passkey_required": "The password alone is not enough here: confirm with your passkey."
     },
     "intro_erasure": "To open « Erase data », enter your password or use a passkey.",

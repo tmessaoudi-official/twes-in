@@ -551,6 +551,14 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
     return true;
   }
 
+  /**
+   * A sign-in made over the page its session lapsed on (`SignInAgain`): held as any sign-in is, so a page of the same
+   * person and company keeps what it holds, and a page of another sees the session change.
+   */
+  signedInAgain(state: SignedInState): void {
+    this.signedIn(state);
+  }
+
   /** The API no longer knows the session (it expired, or was ended elsewhere): forget it here too, without asking. */
   sessionEnded(): void {
     this.signedOut();
@@ -615,7 +623,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
  * account (WebAuthn's excludeCredentials, reported as InvalidStateError), this page's address cannot use the
  * installation's passkeys (SecurityError: they are bound to another host), or no passkey was used at all.
  */
-async function fromBrowser<T>(ceremony: () => Promise<T>): Promise<T> {
+export async function fromBrowser<T>(ceremony: () => Promise<T>): Promise<T> {
   try {
     return await ceremony();
   } catch (error) {
@@ -649,7 +657,7 @@ function stepUpOutcome(error: unknown): StepUpOutcome {
   }
 }
 
-function codeOf(error: unknown): LoginError | UnknownRefusal {
+export function codeOf(error: unknown): LoginError | UnknownRefusal {
   return error instanceof AuthRefused ? error.code : failureOf(error);
 }
 

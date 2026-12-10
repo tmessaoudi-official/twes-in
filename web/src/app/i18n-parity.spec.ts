@@ -83,6 +83,9 @@ import frEffects from '../../public/i18n/effects/fr.json';
 import arSpentBudget from '../../public/i18n/spent-budget/ar.json';
 import enSpentBudget from '../../public/i18n/spent-budget/en.json';
 import frSpentBudget from '../../public/i18n/spent-budget/fr.json';
+import arSessionAgain from '../../public/i18n/session-again/ar.json';
+import enSessionAgain from '../../public/i18n/session-again/en.json';
+import frSessionAgain from '../../public/i18n/session-again/fr.json';
 import arDeleteGone from '../../public/i18n/delete-gone/ar.json';
 import enDeleteGone from '../../public/i18n/delete-gone/en.json';
 import frDeleteGone from '../../public/i18n/delete-gone/fr.json';
@@ -183,6 +186,7 @@ const parts: Record<string, Record<string, unknown>> = {
   'mfa-lockout': { fr: frMfaLockout, en: enMfaLockout, ar: arMfaLockout },
   'passkeys-moved': { fr: frPasskeysMoved, en: enPasskeysMoved, ar: arPasskeysMoved },
   'spent-budget': { fr: frSpentBudget, en: enSpentBudget, ar: arSpentBudget },
+  'session-again': { fr: frSessionAgain, en: enSessionAgain, ar: arSessionAgain },
   'storage-full': { fr: frStorageFull, en: enStorageFull, ar: arStorageFull },
   'delete-gone': { fr: frDeleteGone, en: enDeleteGone, ar: arDeleteGone },
   effects: { fr: frEffects, en: enEffects, ar: arEffects },

@@ -166,14 +166,16 @@ export class ProofForm {
   protected readonly problem = signal<Exclude<StepUpOutcome, 'confirmed' | 'signed_out'> | null>(
     null,
   );
-  /** The code field, where the API asks it or refused an answer without it. */
-  protected readonly codeAsked = computed(
-    () => this.asked().code || this.problem() === 'code_refused',
-  );
+  /**
+   * Opened by an answer asking more than the session read said, and kept open: the next attempt clears the refusal
+   * before it is sent, and the code typed in a field that closed with it would be sent as none.
+   */
+  private readonly codeOpened = signal(false);
+  private readonly passkeyOpened = signal(false);
+  /** The code field, where the API asks it, refused an answer without it, or owes it to finish a sign-in. */
+  protected readonly codeAsked = computed(() => this.asked().code || this.codeOpened());
   /** The passkey, where the account holds one or the API answered that only it proves the account. */
-  protected readonly passkeyAsked = computed(
-    () => this.asked().passkey || this.problem() === 'passkey_required',
-  );
+  protected readonly passkeyAsked = computed(() => this.asked().passkey || this.passkeyOpened());
 
   protected async confirmPassword(): Promise<void> {
     if (this.password.value === '') {
@@ -189,7 +191,7 @@ export class ProofForm {
     }
     await this.settle(() => this.byPassword()(this.password.value, this.codeAsked() ? code : null));
     if (this.problem() === 'refused') typeAgain(this.passwordInput());
-    if (this.problem() === 'code_refused') {
+    if (this.problem() === 'code_refused' || this.problem() === 'code_owed') {
       const field = this.codeInput();
       // A field the refusal has just opened is drawn on the next render: the cursor goes there once it is.
       if (field) typeAgain(field);
@@ -212,7 +214,11 @@ export class ProofForm {
         // The session is over: what the proof guarded is gone with it, so the sign-in says why.
         this.closed.emit(false);
         void this.router.navigateByUrl(signInAddress(this.router.url, true));
-      } else this.problem.set(outcome);
+      } else {
+        if (outcome === 'code_refused' || outcome === 'code_owed') this.codeOpened.set(true);
+        if (outcome === 'passkey_required') this.passkeyOpened.set(true);
+        this.problem.set(outcome);
+      }
     } finally {
       this.busy.set(false);
     }

@@ -9,6 +9,8 @@ export type StepUpOutcome =
   | 'refused'
   /** The authenticator code asked beside the password is missing or wrong. */
   | 'code_refused'
+  /** The password was right, and the sign-in it starts owes the second factor: its code, or a passkey of the account. */
+  | 'code_owed'
   /** A password was sent where only the account's passkey proves it, the second factor required of it. */
   | 'passkey_required'
   | 'too_many'

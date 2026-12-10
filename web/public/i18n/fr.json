@@ -3028,6 +3028,7 @@
       "no_passkey": "Aucune clé d’accès n’a pu être utilisée.",
       "network": "Le serveur ne répond pas : réessayez.",
       "code_refused": "Ce code n’est pas le bon : tapez celui que votre application affiche en ce moment.",
+      "code_owed": "Saisissez aussi le code de votre application d’authentification, ou un code de secours.",
       "passkey_required": "Le mot de passe seul ne suffit pas ici : confirmez avec votre clé d’accès."
     },
     "intro_erasure": "Pour ouvrir « Effacer des données », saisissez votre mot de passe ou utilisez une clé d’accès.",

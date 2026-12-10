@@ -1,0 +1,13 @@
+{
+  "session_again": {
+    "title": "Votre session a pris fin",
+    "unsaved": "Ce que vous avez saisi sur cette page n’est pas enregistré. Reconnectez-vous ici pour le garder et l’enregistrer, sans quitter la page.",
+    "sign_in": "Me reconnecter ici",
+    "stay": "Rester sur la page",
+    "leave": "Quitter sans enregistrer",
+    "intro": "Reconnectez-vous avec le compte de cette page :",
+    "confirm": "Me reconnecter",
+    "resumed": "Reconnexion faite : ce que vous aviez saisi est toujours là.",
+    "moved": "Vous êtes connecté à un autre compte ou une autre société : la page a été fermée sans ses modifications."
+  }
+}

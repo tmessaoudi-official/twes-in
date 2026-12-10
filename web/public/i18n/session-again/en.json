@@ -1,0 +1,13 @@
+{
+  "session_again": {
+    "title": "Your session has ended",
+    "unsaved": "What you typed on this page is not saved. Sign in again here to keep it and save it, without leaving the page.",
+    "sign_in": "Sign in again here",
+    "stay": "Stay on the page",
+    "leave": "Leave without saving",
+    "intro": "Sign in again with this page’s account:",
+    "confirm": "Sign in again",
+    "resumed": "Signed in again: what you typed is still here.",
+    "moved": "You are signed in to another account or company: the page was closed without its changes."
+  }
+}

@@ -28,6 +28,7 @@ class StaticLoader implements TranslateLoader {
           refused: 'Mauvais mot de passe.',
           no_passkey: 'Aucune clé.',
           code_refused: 'Mauvais code.',
+          code_owed: 'Saisissez aussi le code.',
           passkey_required: 'Clé d’accès demandée.',
         },
       },
@@ -237,6 +238,22 @@ describe('StepUpDialog', () => {
     await settle();
     expect(q('step-up-error')?.textContent).toContain('Clé d’accès demandée.');
     expect(q('step-up-passkey')).not.toBeNull();
+  });
+
+  it('opens the code field when a right password leaves the second factor owed, and sends the code beside it', async () => {
+    proof.withPassword.mockResolvedValueOnce('code_owed');
+    type('le-bon');
+    q('step-up-confirm')!.click();
+    await settle();
+    expect(q('step-up-error')?.textContent).toContain('Saisissez aussi le code.');
+    await vi.waitFor(() => expect(document.activeElement).toBe(q('step-up-code')));
+
+    type('123456', 'step-up-code');
+    q('step-up-confirm')!.click();
+    await settle();
+
+    expect(proof.withPassword).toHaveBeenLastCalledWith('le-bon', '123456');
+    expect(close).toHaveBeenCalledWith(true);
   });
 
   it('closes unconfirmed and goes to the sign-in once the wrong answers ended the session', async () => {
