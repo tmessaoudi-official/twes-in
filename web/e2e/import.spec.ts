@@ -368,7 +368,7 @@ test('an import is undone from its result, and put back from « Récemment suppr
 
   // The bin keeps the delete the undo made, and putting it back stands the import again.
   await page.goto('/company/recently-deleted');
-  const removal = page.locator('li[data-testid^="removal-"]', { hasText: first });
+  const removal = page.locator('[data-testid^="removal-"]', { hasText: first });
   await expect(removal).toContainText('Retirés par l’annulation d’un import');
   await removal.getByRole('button', { name: 'Rétablir l’import' }).click();
   await expect(toast(page)).toContainText('L’import est rétabli');

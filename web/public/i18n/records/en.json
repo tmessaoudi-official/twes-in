@@ -99,16 +99,16 @@
     "recent": {
       "title": "Recently deleted",
       "intro": "What you delete, merge or take away by undoing an import stays here for {{duration}}, and can be put back as it was. After that, it is final.",
-      "empty": "Nothing was deleted in the last {{duration}}.",
+      "none": "Nothing was deleted recently.",
+      "columns": {
+        "what": "What was taken away",
+        "removed_at": "Taken away on",
+        "until": "Can be undone until"
+      },
       "restore": "Put back",
-      "removed_at": "Deleted on {{moment}}",
-      "until": "Can be put back until {{moment}}",
       "merged_into": "Merged into “{{kept}}”:",
-      "merged_at": "Merged on {{moment}}",
-      "merge_until": "Can be undone until {{moment}}",
       "undo_merge": "Undo the merge",
       "import_undone": "Taken away by undoing an import:",
-      "import_undone_at": "Import undone on {{moment}}",
       "redo_import": "Restore the import",
       "subjects": {
         "vendor": "{{count}} {count, plural, one {vendor} other {vendors}}",

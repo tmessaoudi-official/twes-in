@@ -17,6 +17,7 @@ use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Infrastructure\Security\SecurityUser;
+use App\ImportExport\Application\Export\AlsoAsks;
 use App\ImportExport\Application\Export\ExportCatalogue;
 use App\ImportExport\Application\Export\ExportQuery;
 use App\ImportExport\Application\Export\ExportsAPeriod;
@@ -77,6 +78,12 @@ final readonly class ExportController implements BulkFile, DeclaresAuditActions
             $declaration = $this->catalogue->declarationFor($subject, $company);
         } catch (UnknownExportSubject $unknown) {
             throw new NotFoundHttpException($unknown->getMessage(), $unknown);
+        }
+        // Each further permission the list's screen asks is asked here too, refused as that screen refuses it.
+        foreach ($declaration instanceof AlsoAsks ? $declaration->alsoAsks() : [] as $also) {
+            if (!$this->guard->may($company, $also)) {
+                throw new NotFoundHttpException('Not found.');
+            }
         }
 
         $account = $this->security->getUser();

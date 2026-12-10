@@ -222,6 +222,10 @@ export class InventoryFacade {
     return this.api.exportLevelsUrl(companyId, search, format);
   }
 
+  exportValuationUrl(companyId: string, format: ExportFormat): string {
+    return this.api.exportValuationUrl(companyId, format);
+  }
+
   exportMovementsUrl(companyId: string, search: StockMovementSearch, format: ExportFormat): string {
     return this.api.exportMovementsUrl(companyId, search, format);
   }

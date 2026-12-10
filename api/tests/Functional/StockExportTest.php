@@ -44,6 +44,7 @@ final class StockExportTest extends ApiTestCase
         $this->em()->flush();
         $this->createUser('keeper@twes.local', 'password-1234', $this->company, ['stock.read', 'stock.write', 'product.cost.read'], 'keeper');
         $this->createUser('sales@twes.local', 'password-1234', $this->company, ['customer.read'], 'sales');
+        $this->createUser('counter@twes.local', 'password-1234', $this->company, ['stock.read', 'stock.write'], 'counter');
         $this->login('keeper@twes.local', 'password-1234');
         // A file waits for the person to have proved who they are again (docs/SPEC.md § 7, audit H-b2).
         $this->stepUp('password-1234');
@@ -153,10 +154,44 @@ final class StockExportTest extends ApiTestCase
     {
         $this->login('sales@twes.local', 'password-1234');
 
-        foreach (['stock-levels', 'stock-movements'] as $subject) {
+        foreach (['stock-levels', 'stock-movements', 'stock-valuation'] as $subject) {
             $this->client->request('GET', $this->path('/exports/'.$subject.'.csv'));
             self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, $subject);
         }
+    }
+
+    public function testTheValuationFileSaysWhatTheScreenSaysLineByLine(): void
+    {
+        $this->getJson($this->path('/stock-valuation'));
+        self::assertResponseIsSuccessful();
+        $screen = $this->json()['lines'] ?? null;
+        self::assertIsArray($screen);
+
+        $lines = $this->csv('/exports/stock-valuation.csv');
+
+        self::assertSame(['product_reference', 'product', 'unit_code', 'quantity', 'unit_cost', 'value', 'estimated_quantity', 'unvalued_quantity'], $this->header($lines));
+        self::assertCount(1 + \count($screen), $lines);
+        foreach (array_values($screen) as $index => $line) {
+            self::assertIsArray($line);
+            $row = str_getcsv($lines[1 + $index], escape: '');
+            self::assertSame([$line['productReference'], $line['quantity'], $line['unitCost'] ?? '', $line['value'], $line['unvaluedQuantity']], [$row[0], $row[3], $row[4], $row[5], $row[7]], 'row '.$index);
+        }
+        // The laptop came in at a known cost, the mouse at none: the file says which, as the screen does.
+        self::assertStringStartsWith('ART-001,Portable,C62,10.000,555.5555,5555.555,', $lines[1]);
+        self::assertStringStartsWith('ART-002,Souris,C62,7.000,,0.000,', $lines[2]);
+    }
+
+    public function testAStockReaderWhoMayNotReadCostsIsAnsweredAsTheScreenAnswersThem(): void
+    {
+        $this->login('counter@twes.local', 'password-1234');
+
+        $this->getJson($this->path('/stock-valuation'));
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'the screen');
+        $this->client->request('GET', $this->path('/exports/stock-valuation.csv'));
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'its file');
+        // The levels, which carry no cost, are theirs to take out.
+        $this->client->request('GET', $this->path('/exports/stock-levels.csv'));
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN, 'asked to prove who they are, not refused');
     }
 
     private function receive(string $productId, string $quantity, ?string $unitCost): void

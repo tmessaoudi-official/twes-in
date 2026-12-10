@@ -404,6 +404,11 @@ export class InventoryApi {
     return exportAddress(companyId, 'stock-levels', toSearchParams(search), format);
   }
 
+  /** Where what the stock is worth is downloaded as a file, every product's line as the screen shows it. */
+  exportValuationUrl(companyId: string, format: ExportFormat): string {
+    return exportAddress(companyId, 'stock-valuation', new HttpParams(), format);
+  }
+
   /** Where the movements the search finds are downloaded as a file, every page of them. */
   exportMovementsUrl(companyId: string, search: StockMovementSearch, format: ExportFormat): string {
     return exportAddress(companyId, 'stock-movements', toMovementParams(search), format);

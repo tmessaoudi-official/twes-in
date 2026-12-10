@@ -78,6 +78,10 @@ describe('StockValuationPage', () => {
     readFailed: readFailed.asReadonly(),
     busy: signal(false).asReadonly(),
     loadValuation: vi.fn(),
+    exportValuationUrl: vi.fn(
+      (companyId: string, format: string) =>
+        `/api/companies/${companyId}/exports/stock-valuation.${format}`,
+    ),
   };
   let mayRead = true;
   const auth = {
@@ -137,6 +141,9 @@ describe('StockValuationPage', () => {
     expect(q('stock-valuation-total-estimated')).toBeNull();
     expect(q('stock-valuation-estimated-note')).toBeNull();
     expect(q('stock-valuation-estimated-ART-001')).toBeNull();
+    // A table of money is taken out as a file, as every report is, the valuation's own.
+    expect(q('stock-valuation-export')).not.toBeNull();
+    expect(facade.exportValuationUrl).toHaveBeenCalledWith('c1', 'csv');
   });
 
   // C-02: what has no recorded cost is valued at the product's cost price now, and the figure says it is an estimate.

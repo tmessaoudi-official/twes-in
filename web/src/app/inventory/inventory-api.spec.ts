@@ -407,6 +407,15 @@ describe('InventoryApi', () => {
     expect(await named).toEqual([]);
   });
 
+  it('names the valuation’s file in either format, with nothing to search', () => {
+    expect(api.exportValuationUrl('c1', 'csv')).toBe(
+      '/api/companies/c1/exports/stock-valuation.csv',
+    );
+    expect(api.exportValuationUrl('c1', 'xlsx')).toBe(
+      '/api/companies/c1/exports/stock-valuation.xlsx',
+    );
+  });
+
   it('names the files of the stock and of its movements, with their words, choices and order and no page', () => {
     expect(
       api.exportLevelsUrl(

@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { provideRouter } from '@angular/router';
 import {
   provideTranslateLoader,
   provideTranslateService,
@@ -14,6 +18,13 @@ import { LiveChanges } from '../shared/realtime/live-changes';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { RecordRemovalsApi, type RecordRemoval } from '../shared/records/record-removals-api';
 import { Session } from '../shared/session/session';
+import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';
+import {
+  PageMemoryStorage,
+  SETTINGS_STORAGE,
+  SettingsFacade,
+} from '../shared/settings/settings-facade';
+import { provideQuietFeedback } from '../shared/testing/feedback';
 import { RecentlyDeletedPage } from './recently-deleted-page';
 
 class StaticLoader implements TranslateLoader {
@@ -23,13 +34,10 @@ class StaticLoader implements TranslateLoader {
         recent: {
           title: 'Récemment supprimés',
           intro: 'Gardé {{duration}}.',
-          empty: 'Rien de supprimé.',
+          none: 'Rien de supprimé.',
+          columns: { what: 'Retiré', removed_at: 'Retiré le', until: 'Réversible jusqu’au' },
           restore: 'Remettre',
-          removed_at: 'Supprimé le {{moment}}',
-          until: 'Jusqu’au {{moment}}',
           merged_into: 'Fusionnés dans {{kept}} :',
-          merged_at: 'Fusionné le {{moment}}',
-          merge_until: 'Annulable jusqu’au {{moment}}',
           undo_merge: 'Annuler la fusion',
           subjects: {
             vendor: 'Fournisseurs : {{count}}',
@@ -87,6 +95,13 @@ describe('RecentlyDeletedPage', () => {
 
   const q = (testId: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
+  const restoreOf = (id: string): HTMLButtonElement | null =>
+    q(`row-action-restore-${id}`) as HTMLButtonElement | null;
+  /** What a button says, in words or, folded to its icon, in its name. */
+  const said = (button: HTMLElement | null): string =>
+    `${button?.textContent ?? ''} ${button?.getAttribute('aria-label') ?? ''}`;
+  const cell = (row: string, column: string): string =>
+    q(row)?.querySelector(`[data-column="${column}"]`)?.textContent ?? '';
 
   async function settle(): Promise<void> {
     fixture.detectChanges();
@@ -114,6 +129,10 @@ describe('RecentlyDeletedPage', () => {
     TestBed.configureTestingModule({
       imports: [RecentlyDeletedPage],
       providers: [
+        ...provideQuietFeedback(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
         provideTranslateService({
           lang: 'fr',
           fallbackLang: 'fr',
@@ -125,6 +144,9 @@ describe('RecentlyDeletedPage', () => {
         { provide: RecordRemovalsApi, useValue: api },
         { provide: RecordDeletes, useValue: deletes },
         { provide: LiveChanges, useValue: live },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: SettingsFacade, useClass: BrowserStorageSettings },
+        { provide: SETTINGS_STORAGE, useValue: new PageMemoryStorage() },
       ],
     });
   });
@@ -133,17 +155,19 @@ describe('RecentlyDeletedPage', () => {
     await open();
 
     expect(api.pending).toHaveBeenCalledWith('c1');
-    const shown = [...fixture.nativeElement.querySelectorAll('li[data-testid^="removal-r"]')].map(
+    const shown = [...fixture.nativeElement.querySelectorAll('[data-testid^="removal-r"]')].map(
       (each) => (each as HTMLElement).getAttribute('data-testid'),
     );
     expect(shown).toEqual(['removal-r2', 'removal-r1']);
     const first = q('removal-r2')!;
     expect(first.textContent).toContain('Fournisseurs : 2');
     expect(
-      [...first.querySelectorAll('bdi')].map((each) => (each as HTMLElement).textContent),
+      [...first.querySelectorAll('[data-column="what"] li bdi')].map((each) =>
+        (each as HTMLElement).textContent?.trim(),
+      ),
     ).toEqual(['F-002 Visserie', 'F-003 Quincaillerie du Sud']);
-    expect(first.textContent).toContain('Supprimé le 2026-10-20T05:00:00+00:00');
-    expect(first.textContent).toContain('Jusqu’au 2026-10-21T05:00:00+00:00');
+    expect(cell('removal-r2', 'removedAt')).toContain('2026-10-20T05:00:00+00:00');
+    expect(cell('removal-r2', 'until')).toContain('2026-10-21T05:00:00+00:00');
   });
 
   it('says the working company’s own window, which its deletes keep, never the operator’s', async () => {
@@ -162,19 +186,19 @@ describe('RecentlyDeletedPage', () => {
     await open();
     api.pending.mockResolvedValue([two]);
 
-    q('removal-restore-r1')!.click();
+    restoreOf('r1')!.click();
     await settle();
 
     await until(() => {
       expect(q('removal-r1')).toBeNull();
-      expect((q('removal-restore-r2') as HTMLButtonElement).disabled).toBe(false);
+      expect(restoreOf('r2')!.disabled).toBe(false);
     });
     expect(deletes.restore).toHaveBeenCalledWith('c1', one);
 
     // Refused because its day ran out meanwhile: the list read again no longer holds it.
     deletes.restore.mockResolvedValue(false);
     api.pending.mockResolvedValue([]);
-    q('removal-restore-r2')!.click();
+    restoreOf('r2')!.click();
     await until(() => expect(q('removals-empty')).not.toBeNull());
     expect(q('removal-r2')).toBeNull();
   });
@@ -183,8 +207,8 @@ describe('RecentlyDeletedPage', () => {
     deletes.restore.mockResolvedValue(false);
     await open();
 
-    q('removal-restore-r1')!.click();
-    await until(() => expect((q('removal-restore-r1') as HTMLButtonElement).disabled).toBe(false));
+    restoreOf('r1')!.click();
+    await until(() => expect(restoreOf('r1')!.disabled).toBe(false));
     expect(api.pending).toHaveBeenCalledTimes(2);
     expect(q('removal-r1')).not.toBeNull();
   });
@@ -194,14 +218,12 @@ describe('RecentlyDeletedPage', () => {
     deletes.restore.mockReturnValue(new Promise<boolean>((resolve) => (answer = resolve)));
     await open();
 
-    q('removal-restore-r1')!.click();
+    restoreOf('r1')!.click();
     fixture.detectChanges();
-    expect(
-      ['r1', 'r2'].map((id) => (q(`removal-restore-${id}`) as HTMLButtonElement).disabled),
-    ).toEqual([true, true]);
+    expect(['r1', 'r2'].map((id) => restoreOf(id)!.disabled)).toEqual([true, true]);
 
     answer(true);
-    await until(() => expect((q('removal-restore-r2') as HTMLButtonElement).disabled).toBe(false));
+    await until(() => expect(restoreOf('r2')!.disabled).toBe(false));
   });
 
   it('reads the list again when a delete or a restore is made anywhere', async () => {
@@ -237,22 +259,34 @@ describe('RecentlyDeletedPage', () => {
     api.pending.mockRejectedValue(new Error('down'));
     await open();
 
-    expect(q('removals-error')?.getAttribute('role')).toBe('alert');
+    expect(q('list-failed-state')?.getAttribute('role')).toBe('alert');
     expect(q('removals-empty')).toBeNull();
+  });
+
+  it('says a read again that failed in place of the rows it can no longer vouch for', async () => {
+    await open();
+    expect(q('removal-r1')).not.toBeNull();
+
+    api.pending.mockRejectedValue(new Error('down'));
+    await (live.reloadOn.mock.calls[0][1] as () => Promise<void>)();
+    fixture.detectChanges();
+
+    expect(q('list-failed')).not.toBeNull();
+    expect(q('removal-r1')).toBeNull();
   });
 
   it('reads the list again on « Réessayer »', async () => {
     api.pending.mockRejectedValueOnce(new Error('down')).mockResolvedValue([]);
     await open();
-    expect(q('removals-error')).not.toBeNull();
+    expect(q('list-failed')).not.toBeNull();
 
-    q('removals-retry')!.click();
+    q('list-retry')!.click();
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(api.pending).toHaveBeenCalledTimes(2);
-    expect(q('removals-error')).toBeNull();
+    expect(q('list-failed')).toBeNull();
   });
 
   it('shows a merge with the record kept, and undoes it from its own button', async () => {
@@ -262,13 +296,12 @@ describe('RecentlyDeletedPage', () => {
     const shown = q('removal-m1')!;
     expect(shown.textContent).toContain('Catégories : 1');
     expect(shown.textContent).toContain('Fusionnés dans Visserie :');
-    expect(shown.textContent).toContain('Fusionné le 2026-10-20T06:00:00+00:00');
-    expect(shown.textContent).toContain('Annulable jusqu’au 2026-10-21T06:00:00+00:00');
-    expect(shown.textContent).not.toContain('Supprimé le');
-    expect(q('removal-restore-m1')?.textContent).toContain('Annuler la fusion');
-    expect(q('removal-restore-r1')?.textContent).toContain('Remettre');
+    expect(cell('removal-m1', 'removedAt')).toContain('2026-10-20T06:00:00+00:00');
+    expect(cell('removal-m1', 'until')).toContain('2026-10-21T06:00:00+00:00');
+    expect(said(restoreOf('m1'))).toContain('Annuler la fusion');
+    expect(said(restoreOf('r1'))).toContain('Remettre');
 
-    q('removal-restore-m1')!.click();
+    restoreOf('m1')!.click();
     await until(() => expect(deletes.restore).toHaveBeenCalledWith('c1', merge));
   });
 });

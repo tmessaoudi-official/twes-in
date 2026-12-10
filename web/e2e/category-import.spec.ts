@@ -90,7 +90,7 @@ test('a category holding a subcategory goes where the company takes the links of
     await toast(page).getByTestId('toast-close').click();
 
     await page.goto('/company/recently-deleted');
-    const removal = page.locator('li[data-testid^="removal-"]', { hasText: parent });
+    const removal = page.locator('[data-testid^="removal-"]', { hasText: parent });
     await expect(removal).toHaveCount(1);
     await removal.getByRole('button').click();
     await expect(toast(page)).toContainText('remis');

@@ -7,90 +7,41 @@
     }}
   </p>
 
-  @if (failed()) {
-    <app-read-failed testId="removals-error" retryTestId="removals-retry" (retry)="readAgain()">
-      {{ 'records.errors.network' | translate }}
-    </app-read-failed>
-  } @else if (removals(); as list) {
-    @if (list.length === 0) {
-      <p class="flex items-center gap-2" data-testid="removals-empty">
-        <mat-icon aria-hidden="true">history</mat-icon
-        >{{
-          'records.recent.empty'
-            | translate: { duration: durations.recordsUndoableSeconds() | duration }
-        }}
-      </p>
-    } @else {
-      <ul class="m-0 flex list-none flex-col gap-3 p-0">
-        @for (removal of list; track removal.id) {
-          <li
-            class="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-outline-variant p-4"
-            [attr.data-testid]="'removal-' + removal.id"
-          >
-            <div class="flex min-w-0 flex-col gap-1">
-              <span class="font-medium">{{
-                'records.recent.subjects.' + removal.subject
-                  | translate: { count: removal.items.length }
-              }}</span>
-              @if (removal.kind === 'merge') {
-                <span>{{
-                  'records.recent.merged_into' | translate: { kept: removal.kept.label }
-                }}</span>
-              } @else if (removal.kind === 'import') {
-                <span>{{ 'records.recent.import_undone' | translate }}</span>
-              }
-              <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
-                @for (item of removal.items; track item.id) {
-                  <li>
-                    <bdi>{{ item.label }}</bdi>
-                  </li>
-                }
-              </ul>
-              @if (removal.kind === 'merge') {
-                <span class="text-sm text-on-surface-variant">{{
-                  'records.recent.merged_at' | translate: { moment: (removal.removedAt | moment) }
-                }}</span>
-                <span class="text-sm text-on-surface-variant">{{
-                  'records.recent.merge_until'
-                    | translate: { moment: (removal.effectiveAt | moment) }
-                }}</span>
-              } @else if (removal.kind === 'import') {
-                <span class="text-sm text-on-surface-variant">{{
-                  'records.recent.import_undone_at'
-                    | translate: { moment: (removal.removedAt | moment) }
-                }}</span>
-                <span class="text-sm text-on-surface-variant">{{
-                  'records.recent.until' | translate: { moment: (removal.effectiveAt | moment) }
-                }}</span>
-              } @else {
-                <span class="text-sm text-on-surface-variant">{{
-                  'records.recent.removed_at' | translate: { moment: (removal.removedAt | moment) }
-                }}</span>
-                <span class="text-sm text-on-surface-variant">{{
-                  'records.recent.until' | translate: { moment: (removal.effectiveAt | moment) }
-                }}</span>
-              }
-            </div>
-            <button
-              mat-stroked-button
-              type="button"
-              [disabled]="restoring() !== null"
-              (click)="restore(removal)"
-              [attr.data-testid]="'removal-restore-' + removal.id"
-            >
-              <mat-icon aria-hidden="true">undo</mat-icon>
-              {{
-                (removal.kind === 'merge'
-                  ? 'records.recent.undo_merge'
-                  : removal.kind === 'import'
-                    ? 'records.recent.redo_import'
-                    : 'records.recent.restore'
-                ) | translate
-              }}
-            </button>
-          </li>
+  <app-data-list
+    [descriptor]="list"
+    [rows]="failed() ? [] : (removals() ?? [])"
+    [loading]="removals() === null && !failed()"
+    [failed]="failed()"
+    (retry)="readAgain()"
+    testId="removals"
+    [rowTestId]="rowTestId"
+    [empty]="emptyState"
+    emptyTestId="removals-empty"
+  >
+    <ng-template appDataListCell="what" let-removal>
+      <div class="flex min-w-0 flex-col gap-1">
+        <span class="font-medium">{{
+          'records.recent.subjects.' + removal.subject | translate: { count: removal.items.length }
+        }}</span>
+        @if (removal.kind === 'merge') {
+          <span>{{ 'records.recent.merged_into' | translate: { kept: removal.kept?.label } }}</span>
+        } @else if (removal.kind === 'import') {
+          <span>{{ 'records.recent.import_undone' | translate }}</span>
         }
-      </ul>
-    }
-  }
+        <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
+          @for (item of removal.items; track item.id) {
+            <li>
+              <bdi>{{ item.label }}</bdi>
+            </li>
+          }
+        </ul>
+      </div>
+    </ng-template>
+    <ng-template appDataListCell="removedAt" let-removal>
+      <bdi>{{ removal.removedAt | moment }}</bdi>
+    </ng-template>
+    <ng-template appDataListCell="until" let-removal>
+      <bdi>{{ removal.effectiveAt | moment }}</bdi>
+    </ng-template>
+  </app-data-list>
 </section>

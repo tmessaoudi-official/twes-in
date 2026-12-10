@@ -99,16 +99,16 @@
     "recent": {
       "title": "Récemment supprimés",
       "intro": "Ce que vous supprimez, fusionnez ou retirez en annulant un import reste ici {{duration}}, et peut être remis tel qu’il était. Ensuite, c’est définitif.",
-      "empty": "Rien n’a été supprimé depuis {{duration}}.",
+      "none": "Rien n’a été supprimé récemment.",
+      "columns": {
+        "what": "Ce qui a été retiré",
+        "removed_at": "Retiré le",
+        "until": "Réversible jusqu’au"
+      },
       "restore": "Remettre",
-      "removed_at": "Supprimé le {{moment}}",
-      "until": "Peut être remis jusqu’au {{moment}}",
       "merged_into": "Fusionnés dans « {{kept}} » :",
-      "merged_at": "Fusionné le {{moment}}",
-      "merge_until": "Peut être annulé jusqu’au {{moment}}",
       "undo_merge": "Annuler la fusion",
       "import_undone": "Retirés par l’annulation d’un import :",
-      "import_undone_at": "Import annulé le {{moment}}",
       "redo_import": "Rétablir l’import",
       "subjects": {
         "vendor": "{{count}} {count, plural, one {fournisseur} other {fournisseurs}}",

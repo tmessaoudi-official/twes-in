@@ -1,8 +1,11 @@
 <app-page-tabs [tabs]="tabs" label="nav.stock">
   <section class="flex flex-col gap-6">
-    <h1 class="text-title" data-testid="stock-valuation-title">
-      {{ 'inventory.valuation.title' | translate }}
-    </h1>
+    <div class="twes-page-head flex flex-wrap items-center justify-between gap-4">
+      <h1 class="text-title" data-testid="stock-valuation-title">
+        {{ 'inventory.valuation.title' | translate }}
+      </h1>
+      <app-list-export [address]="exporter()" testId="stock-valuation-export" />
+    </div>
 
     @if (!company()) {
       <p data-testid="stock-valuation-no-company">{{ 'inventory.no_company' | translate }}</p>
@@ -13,14 +16,16 @@
       </p>
     }
     @if (error(); as code) {
-      <app-read-failed
-        testId="stock-valuation-error"
-        retryTestId="stock-valuation-retry"
-        [retryable]="readFailed()"
-        (retry)="readAgain()"
-      >
-        {{ code | refusal: 'inventory.errors' }}
-      </app-read-failed>
+      @if (!listSaysFailure()) {
+        <app-read-failed
+          testId="stock-valuation-error"
+          retryTestId="stock-valuation-retry"
+          [retryable]="readFailed()"
+          (retry)="readAgain()"
+        >
+          {{ code | refusal: 'inventory.errors' }}
+        </app-read-failed>
+      }
     }
 
     @if (valuation(); as v) {
@@ -43,90 +48,43 @@
           {{ 'inventory.valuation.unvalued_note' | translate }}
         </p>
       }
-      <div class="relative overflow-x-auto">
-        <table
-          class="twes-stack-table w-full border-collapse text-sm sm:min-w-[40rem]"
-          data-testid="stock-valuation-table"
-        >
-          <thead>
-            <tr>
-              <th scope="col" class="p-2 text-start">
-                {{ 'inventory.stock.fields.product' | translate }}
-              </th>
-              <th scope="col" class="p-2 text-end">
-                {{ 'inventory.stock.fields.quantity' | translate }}
-              </th>
-              <th scope="col" class="p-2 text-end">
-                {{ 'inventory.valuation.unit_cost' | translate }}
-              </th>
-              <th scope="col" class="p-2 text-end">
-                {{ 'inventory.valuation.value' | translate }}
-              </th>
-              <th scope="col" class="p-2 text-end">
-                {{ 'inventory.valuation.unvalued' | translate }}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (line of v.lines; track line.productId) {
-              <tr
-                class="border-t border-outline-variant"
-                [attr.data-testid]="'stock-valuation-' + line.productReference"
-              >
-                <td class="p-2">
-                  <span class="font-medium"
-                    ><bdi>{{ line.productName }}</bdi></span
-                  >
-                  <span class="opacity-80">
-                    · <bdi>{{ line.productReference }}</bdi></span
-                  >
-                </td>
-                <td
-                  class="p-2 text-end tabular-nums"
-                  [attr.data-label]="'inventory.stock.fields.quantity' | translate"
-                >
-                  {{ line.quantity | amount: null }} <bdi>{{ line.unitName }}</bdi>
-                </td>
-                <td
-                  class="p-2 text-end tabular-nums"
-                  [attr.data-label]="'inventory.valuation.unit_cost' | translate"
-                >
-                  @if (line.unitCost !== null) {
-                    {{ line.unitCost | amount: 4 }}
-                  }
-                </td>
-                <td
-                  class="p-2 text-end tabular-nums"
-                  [attr.data-label]="'inventory.valuation.value' | translate"
-                >
-                  {{ line.value | amount: 3 }}
-                  @if (line.estimatedQuantity !== '0.000') {
-                    <span
-                      class="twes-estimated"
-                      [attr.data-testid]="'stock-valuation-estimated-' + line.productReference"
-                      >{{ 'inventory.valuation.estimated' | translate }}</span
-                    >
-                  }
-                </td>
-                <td
-                  class="p-2 text-end tabular-nums"
-                  [attr.data-label]="'inventory.valuation.unvalued' | translate"
-                >
-                  @if (line.unvaluedQuantity !== '0.000') {
-                    {{ line.unvaluedQuantity }}
-                  }
-                </td>
-              </tr>
-            } @empty {
-              <tr data-testid="stock-valuation-empty">
-                <td class="p-2 opacity-80" colspan="5">
-                  {{ 'inventory.valuation.none' | translate }}
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+      <app-data-list
+        [descriptor]="list"
+        [rows]="v.lines"
+        [loading]="busy()"
+        [failed]="readFailed()"
+        (retry)="readAgain()"
+        testId="stock-valuation-table"
+        [rowTestId]="rowTestId"
+        [empty]="emptyState"
+        emptyTestId="stock-valuation-empty"
+      >
+        <ng-template appDataListCell="quantity" let-line>
+          <span class="tabular-nums"
+            >{{ line.quantity | amount: null }} <bdi>{{ line.unitName }}</bdi></span
+          >
+        </ng-template>
+        <ng-template appDataListCell="unitCost" let-line>
+          @if (line.unitCost !== null) {
+            <span class="tabular-nums">{{ line.unitCost | amount: 4 }}</span>
+          }
+        </ng-template>
+        <ng-template appDataListCell="value" let-line>
+          <span class="tabular-nums">{{ line.value | amount: 3 }}</span>
+          @if (line.estimatedQuantity !== '0.000') {
+            <span
+              class="twes-estimated"
+              [attr.data-testid]="'stock-valuation-estimated-' + line.productReference"
+              >{{ 'inventory.valuation.estimated' | translate }}</span
+            >
+          }
+        </ng-template>
+        <ng-template appDataListCell="unvalued" let-line>
+          @if (line.unvaluedQuantity !== '0.000') {
+            <span class="tabular-nums">{{ line.unvaluedQuantity | amount: null }}</span>
+          }
+        </ng-template>
+      </app-data-list>
     }
   </section>
 </app-page-tabs>

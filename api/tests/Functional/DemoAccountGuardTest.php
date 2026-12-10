@@ -22,6 +22,7 @@ use App\Module\DeliveryNotes\Infrastructure\Export\DeliveryNoteExport;
 use App\Module\Expenses\Infrastructure\Export\ExpenseExport;
 use App\Module\Inventory\Infrastructure\Export\StockLevelExport;
 use App\Module\Inventory\Infrastructure\Export\StockMovementExport;
+use App\Module\Inventory\Infrastructure\Export\StockValuationExport;
 use App\Module\Invoices\Infrastructure\Export\InvoiceExport;
 use App\Module\Products\Infrastructure\Export\ProductCategoryExport;
 use App\Module\Products\Infrastructure\Export\ProductExport;
@@ -113,6 +114,7 @@ final class DemoAccountGuardTest extends ApiTestCase
         ProductExport::class,
         StockLevelExport::class,
         StockMovementExport::class,
+        StockValuationExport::class,
         VendorExport::class,
     ];
 

@@ -99,16 +99,16 @@
     "recent": {
       "title": "المحذوفات مؤخرًا",
       "intro": "ما تحذفه أو تدمجه أو تسحبه بإلغاء استيراد يبقى هنا {{duration}}، ويمكن إرجاعه كما كان. بعد ذلك يصبح نهائيًا.",
-      "empty": "لم يُحذف شيء خلال آخر {{duration}}.",
+      "none": "لم يُحذف شيء مؤخرًا.",
+      "columns": {
+        "what": "ما سُحب",
+        "removed_at": "سُحب في",
+        "until": "يمكن التراجع عنه حتى"
+      },
       "restore": "إرجاع",
-      "removed_at": "حُذف في {{moment}}",
-      "until": "يمكن إرجاعه حتى {{moment}}",
       "merged_into": "دُمجت في « {{kept}} »:",
-      "merged_at": "دُمج في {{moment}}",
-      "merge_until": "يمكن إلغاؤه حتى {{moment}}",
       "undo_merge": "إلغاء الدمج",
       "import_undone": "سُحبت بإلغاء استيراد:",
-      "import_undone_at": "أُلغي الاستيراد في {{moment}}",
       "redo_import": "استرجاع الاستيراد",
       "subjects": {
         "vendor": "{count, plural, zero {لا مزوّدين} one {مزوّد واحد} two {مزوّدان} few {{{count}} مزوّدين} many {{{count}} مزوّدًا} other {{{count}} مزوّد}}",

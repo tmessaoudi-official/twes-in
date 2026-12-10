@@ -26,6 +26,7 @@ import {
   type StockSearch,
   type StockSortKey,
   type StockEstablishmentOption,
+  type StockValuationLine,
 } from './inventory-types';
 import { toReceiptParts } from './split-receipt';
 import { typedText } from '../shared/form/typed-text';
@@ -321,6 +322,79 @@ export const stockList = (
       : filter,
   ),
 });
+
+const VALUATION = 'inventory.valuation';
+
+/**
+ * What the stock is worth, one line per product, on the shared list as every table of money is: sorted, searched and
+ * paged by the browser, the whole valuation being one read. The figures sort as numbers; their cells draw them in the
+ * screen's notation, the estimate and the stock with no known cost beside them.
+ */
+export const STOCK_VALUATION_LIST: ListDescriptor<StockValuationLine> = {
+  id: 'stock-valuation',
+  rowId: (row) => row.productId,
+  defaultSort: { column: 'reference', direction: 'asc' },
+  cardTitle: 'product',
+  cardSubtitle: ['reference'],
+  cardAmount: ['value'],
+  columns: [
+    {
+      id: 'reference',
+      label: `${STOCK_FIELDS}.reference`,
+      value: (row) => row.productReference,
+      sortable: true,
+      filterable: true,
+      hideable: false,
+      width: 140,
+    },
+    {
+      id: 'product',
+      label: `${STOCK_FIELDS}.product`,
+      value: (row) => row.productName,
+      sortable: true,
+      filterable: true,
+      hideable: false,
+      wraps: true,
+    },
+    {
+      id: 'quantity',
+      priority: 'high',
+      label: `${STOCK_FIELDS}.quantity`,
+      value: (row) => Number(row.quantity),
+      sortable: true,
+      align: 'end',
+      width: 140,
+    },
+    {
+      id: 'unitCost',
+      label: `${VALUATION}.unit_cost`,
+      value: (row) => (row.unitCost === null ? null : Number(row.unitCost)),
+      shown: (row) => row.unitCost !== null,
+      sortable: true,
+      align: 'end',
+      width: 140,
+    },
+    {
+      id: 'value',
+      priority: 'high',
+      label: `${VALUATION}.value`,
+      value: (row) => Number(row.value),
+      sortable: true,
+      align: 'end',
+      width: 150,
+    },
+    {
+      id: 'unvalued',
+      priority: 'low',
+      label: `${VALUATION}.unvalued`,
+      value: (row) => Number(row.unvaluedQuantity),
+      shown: (row) => Number(row.unvaluedQuantity) !== 0,
+      sortable: true,
+      align: 'end',
+      width: 140,
+    },
+  ],
+};
 
 export const MOVEMENTS_LIST: ListDescriptor<StockMovementListRow> = {
   id: 'stock-movements',

@@ -95,7 +95,7 @@ test('a vendor is deleted, taken back from its toast, and put back from « Réce
 
   await deleteIt();
   await page.goto('/company/recently-deleted');
-  const removal = page.locator('li[data-testid^="removal-"]', { hasText: number });
+  const removal = page.locator('[data-testid^="removal-"]', { hasText: number });
   await expect(removal).toHaveCount(1);
   expect(await wcagViolations(page)).toEqual([]);
   await removal.getByRole('button').click();
@@ -143,7 +143,7 @@ test('a product is deleted with its page, taken back from its toast, and put bac
 
   await deleteIt();
   await page.goto('/company/recently-deleted');
-  const removal = page.locator('li[data-testid^="removal-"]', { hasText: reference });
+  const removal = page.locator('[data-testid^="removal-"]', { hasText: reference });
   await expect(removal).toContainText('1 produit');
   await removal.getByRole('button').click();
   await expect(toast(page)).toContainText('remis');
@@ -225,9 +225,9 @@ test('a category nothing names is deleted from its list and taken back; one a su
   await expect(page.getByTestId(`expense-category-${parent}`)).toHaveCount(0);
 
   await page.goto('/company/recently-deleted');
-  await expect(
-    page.locator('li[data-testid^="removal-"]', { hasText: parent }).last(),
-  ).toContainText('1 catégorie de dépenses');
+  await expect(page.locator('[data-testid^="removal-"]', { hasText: parent }).last()).toContainText(
+    '1 catégorie de dépenses',
+  );
 });
 
 test('an empty product category is deleted from its list without a question', async ({ page }) => {
@@ -291,7 +291,7 @@ test('product categories ticked are merged into the one kept, what they hold mov
   await expect(row(child)).toContainText(`${kept} › ${child}`);
 
   await page.goto('/company/recently-deleted');
-  const removal = page.locator('li[data-testid^="removal-"]', { hasText: merged });
+  const removal = page.locator('[data-testid^="removal-"]', { hasText: merged });
   await expect(removal).toContainText(kept);
   const undone = page.waitForResponse(
     (response) => response.url().endsWith('/restore') && response.request().method() === 'POST',
@@ -357,7 +357,7 @@ test('vendors ticked are merged into the one kept, the other staying as its alia
   await expect(page.getByTestId('vendor-title')).toContainText(kept);
 
   await page.goto('/company/recently-deleted');
-  const removal = page.locator('li[data-testid^="removal-"]', { hasText: merged });
+  const removal = page.locator('[data-testid^="removal-"]', { hasText: merged });
   await expect(removal).toContainText(kept);
   const undone = page.waitForResponse(
     (response) => response.url().endsWith('/restore') && response.request().method() === 'POST',
@@ -421,7 +421,7 @@ test('products ticked are merged into the one kept, the other staying as its ali
   await expect(page.getByTestId('product-title')).toContainText(kept);
 
   await page.goto('/company/recently-deleted');
-  const removal = page.locator('li[data-testid^="removal-"]', { hasText: merged });
+  const removal = page.locator('[data-testid^="removal-"]', { hasText: merged });
   await expect(removal).toContainText(kept);
   const undone = page.waitForResponse(
     (response) => response.url().endsWith('/restore') && response.request().method() === 'POST',
@@ -506,7 +506,7 @@ test('customers ticked are merged into the one kept, its contact moving, the oth
   await expect(page.getByTestId('contacts-table')).toContainText('Leila');
 
   await page.goto('/company/recently-deleted');
-  const removal = page.locator('li[data-testid^="removal-"]', { hasText: merged });
+  const removal = page.locator('[data-testid^="removal-"]', { hasText: merged });
   await expect(removal).toContainText(kept);
   const undone = page.waitForResponse(
     (response) => response.url().endsWith('/restore') && response.request().method() === 'POST',
@@ -584,7 +584,7 @@ test('a draft invoice, quote or delivery note is deleted from its page and put b
 
   await deleteIt('/invoices');
   await page.goto('/company/recently-deleted');
-  const removal = page.locator('li[data-testid^="removal-"]', { hasText: number });
+  const removal = page.locator('[data-testid^="removal-"]', { hasText: number });
   await expect(removal).toHaveCount(1);
   await expect(removal).toContainText('1 brouillon de facture');
   expect(await wcagViolations(page)).toEqual([]);
@@ -652,7 +652,7 @@ test('a draft purchase order is deleted from its page, taken back and put back',
 
   await deleteIt();
   await page.goto('/company/recently-deleted');
-  const removal = page.locator('li[data-testid^="removal-"]', { hasText: number });
+  const removal = page.locator('[data-testid^="removal-"]', { hasText: number });
   await expect(removal).toHaveCount(1);
   await expect(removal).toContainText('1 brouillon de commande fournisseur');
   await removal.getByRole('button').click();
