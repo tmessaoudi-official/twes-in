@@ -170,6 +170,7 @@ final class UnitsTest extends ApiTestCase
         $this->postJson($this->path(), ['code' => 'KGM', 'name' => 'Kilo', 'decimals' => 3]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'code', 'reason' => 'unit_code_taken', 'params' => []]], $this->refusals(), 'said on the code, where the form says it');
     }
 
     public function testAMalformedUnitIsUnprocessable(): void

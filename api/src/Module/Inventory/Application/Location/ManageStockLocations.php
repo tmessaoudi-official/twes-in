@@ -102,7 +102,7 @@ final readonly class ManageStockLocations implements DeclaresAuditActions
                 ?? throw new InvalidStockLocation('establishmentId', 'No establishment of this company has this id.', 'unknown_choice');
             $parent = null === $parentId ? $this->defaultOf($establishment) : $this->parent($company, $parentId);
             if (null !== $this->locations->ofCodeInEstablishment(TypedText::trimmed($code), $establishment->getId())) {
-                throw new StockLocationCodeTaken();
+                throw new StockLocationCodeTaken(TypedText::trimmed($code));
             }
 
             $location = StockLocation::create($establishment, $parent, $kind, $code, $name, $this->clock->now());
@@ -135,7 +135,7 @@ final readonly class ManageStockLocations implements DeclaresAuditActions
             };
             $holder = $this->locations->ofCodeInEstablishment(TypedText::trimmed($code), $location->getEstablishment()->getId());
             if (null !== $holder && !$holder->getId()->equals($location->getId())) {
-                throw new StockLocationCodeTaken();
+                throw new StockLocationCodeTaken(TypedText::trimmed($code));
             }
 
             $changed = $location->revise($parent, $kind, $code, $name, $this->clock->now());

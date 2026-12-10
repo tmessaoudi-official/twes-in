@@ -18,7 +18,6 @@ use App\CustomFields\Infrastructure\ApiPlatform\Resource\CustomFieldResource;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /** @implements ProcessorInterface<CustomFieldResource, CustomFieldResource> */
 final readonly class CreateCustomFieldProcessor implements ProcessorInterface
@@ -34,7 +33,7 @@ final readonly class CreateCustomFieldProcessor implements ProcessorInterface
         try {
             $field = $this->manage->create($company, $data->input(), $this->guard->account()->getId());
         } catch (CustomFieldKeyTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('key', $taken->getMessage(), 'key_taken', [], $taken);
         } catch (InvalidCustomFieldDefinition $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }

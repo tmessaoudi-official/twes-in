@@ -49,6 +49,7 @@ final class StockMapTest extends ApiTestCase
         // One floor per level: a second plan of the same storey is two truths about one place.
         $this->postJson($this->path('stock-floors'), ['establishmentId' => $this->establishmentId, 'name' => 'Doublon', 'level' => 0, 'widthMetres' => '24', 'depthMetres' => '15']);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'level', 'reason' => 'level_taken', 'params' => ['level' => 0]]], $this->refusals(), 'said on the level, where the floor form says it');
 
         $this->postJson($this->path('stock-floors'), ['establishmentId' => $this->establishmentId, 'name' => 'Étage 1', 'level' => 1, 'widthMetres' => '24', 'depthMetres' => '15']);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
@@ -350,7 +351,7 @@ final class StockMapTest extends ApiTestCase
         // A code already taken stops the whole run and says WHICH one, so the person knows what to change.
         $this->postJson($this->path('stock-drawings', $drawing).'/repeat', $this->repeat(['firstCode' => 'R3']));
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
-        self::assertStringContainsString('R3', (string) $this->client->getResponse()->getContent());
+        self::assertSame([['propertyPath' => 'firstCode', 'reason' => 'code_taken', 'params' => ['code' => 'R3']]], $this->refusals());
 
         // A copy stepping off the floor is refused BEFORE anything is written, naming the side it left by.
         $this->postJson($this->path('stock-drawings', $drawing).'/repeat', $this->repeat(['way' => 'up', 'count' => 9, 'firstCode' => 'R9']));
@@ -442,6 +443,7 @@ final class StockMapTest extends ApiTestCase
         // A code already taken is a conflict, and nothing is drawn for it.
         $this->postJson($drawings, $this->drawing($this->newPlace('rack', 'R9', 'Doublon')));
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'newLocationCode', 'reason' => 'code_taken', 'params' => ['code' => 'R9']]], $this->refusals());
         $this->getJson($drawings);
         self::assertCount(1, $this->jsonList());
 

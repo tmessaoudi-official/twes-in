@@ -23,7 +23,6 @@ use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Shared\Infrastructure\ApiPlatform\Output\RecordChangedProblem;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** @implements ProcessorInterface<CustomerResource, CustomerResource> */
@@ -42,7 +41,7 @@ final readonly class ReviseCustomerProcessor implements ProcessorInterface
         } catch (CustomerNotFound $absent) {
             throw new NotFoundHttpException('No such customer.', $absent);
         } catch (CustomerNumberTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('number', $taken->getMessage(), 'number_taken', [], $taken);
         } catch (CustomerMergedAway $merged) {
             // It changed since the form was opened: the screen reads it again and finds it merged away, read-only.
             throw new RecordChangedProblem($merged);

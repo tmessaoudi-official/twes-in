@@ -24,7 +24,6 @@ use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Shared\Infrastructure\ApiPlatform\Output\RecordChangedProblem;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -57,7 +56,7 @@ final readonly class ReviseVendorProcessor implements ProcessorInterface
         } catch (VendorNotFound $absent) {
             throw new NotFoundHttpException('No such vendor.', $absent);
         } catch (VendorNumberTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('number', $taken->getMessage(), 'number_taken', [], $taken);
         } catch (VendorMergedAway $merged) {
             // It changed since the form was opened: the screen reads it again and finds it merged away, read-only.
             throw new RecordChangedProblem($merged);

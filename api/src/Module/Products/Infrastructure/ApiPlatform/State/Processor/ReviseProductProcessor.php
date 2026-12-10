@@ -30,7 +30,6 @@ use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Shared\Infrastructure\ApiPlatform\Output\RecordChangedProblem;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** @implements ProcessorInterface<ProductResource, ProductResource> */
@@ -55,7 +54,7 @@ final readonly class ReviseProductProcessor implements ProcessorInterface
         } catch (ProductBarcodeTaken $taken) {
             throw BarcodeConflict::of($taken);
         } catch (ProductReferenceTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('reference', $taken->getMessage(), 'reference_taken', [], $taken);
         } catch (InvalidProduct $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }

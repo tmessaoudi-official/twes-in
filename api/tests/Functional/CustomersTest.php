@@ -261,7 +261,8 @@ final class CustomersTest extends ApiTestCase
         self::assertSame('invalid_email', $this->refusals()[0]['reason'] ?? null);
     }
 
-    public function testANumberAnotherCustomerHasAnswersConflict(): void
+    /** A number another customer has is refused on the number, where the form says it, on a creation and a revision alike. */
+    public function testANumberAnotherCustomerHasAnswersConflictOnTheNumber(): void
     {
         $this->signedIn(['customer.read', 'customer.write']);
         $this->postJson($this->path(), $this->customer());
@@ -269,6 +270,14 @@ final class CustomersTest extends ApiTestCase
         $this->postJson($this->path(), $this->customer());
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'number', 'reason' => 'number_taken', 'params' => []]], $this->refusals());
+
+        $this->postJson($this->path(), $this->customer(['number' => 'CLI-0002', 'name' => 'Autre']));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $other = $this->stringAt($this->json(), 'id');
+        $this->sendJson('PUT', $this->path($other), $this->customer(['version' => 1, 'name' => 'Autre']));
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'number', 'reason' => 'number_taken', 'params' => []]], $this->refusals());
     }
 
     public function testARevisionIsAuditedWithTheNamesOfTheFieldsItChanged(): void

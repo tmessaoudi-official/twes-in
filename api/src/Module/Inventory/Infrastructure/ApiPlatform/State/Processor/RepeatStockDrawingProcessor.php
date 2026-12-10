@@ -25,7 +25,6 @@ use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use App\Venue\Application\VenueSpotNotFound;
 use App\Venue\Domain\Exception\InvalidVenue;
 use App\Venue\Domain\ValueObject\PlanWay;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -59,7 +58,7 @@ final readonly class RepeatStockDrawingProcessor implements ProcessorInterface
         } catch (VenueSpotNotFound $absent) {
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         } catch (StockLocationCodeTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('firstCode', $taken->getMessage(), 'code_taken', ['code' => (string) $taken->taken], $taken);
         } catch (StockLocationNotFound $unknown) {
             throw DomainRule::refused('drawingId', $unknown->getMessage(), 'drawing_unbound', previous: $unknown);
         } catch (InvalidVenue|InvalidStockLocation $refused) {

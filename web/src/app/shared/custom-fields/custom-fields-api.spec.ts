@@ -123,4 +123,18 @@ describe('CustomFieldsApi', () => {
       await expect(pending).rejects.toEqual(new CustomFieldsRefused(code as never));
     }
   });
+
+  it('keeps the key another field holds as refused on the key, for the form to say it there', async () => {
+    const pending = api.create('c1', sector);
+    http
+      .expectOne('/api/companies/c1/custom-fields')
+      .flush(
+        { violations: [{ propertyPath: 'key', message: 'x', payload: { reason: 'key_taken' } }] },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await expect(pending).rejects.toMatchObject({
+      code: 'key_taken',
+      refusals: [{ field: 'key', reason: 'key_taken', params: {} }],
+    });
+  });
 });

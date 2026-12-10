@@ -69,6 +69,7 @@ final class CustomFieldsTest extends ApiTestCase
 
         $this->sendJson('POST', $this->path(), self::sector());
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'key', 'reason' => 'key_taken', 'params' => []]], $this->refusals(), 'said on the key, where the form says it');
 
         $this->sendJson('POST', $this->path(), [...self::sector(), 'key' => 'segment', 'choices' => []]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);

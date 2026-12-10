@@ -86,7 +86,7 @@ import { SILENT } from '../shared/feedback/activity-interceptor';
 import { restoreRefusalsIn } from '../shared/files/restore-refusals-api';
 import type { PlanStep } from './stock-plan-draft';
 import { refusedFor } from '../shared/errors/said-already';
-import type { FieldRefusal } from '../shared/form/field-refusals';
+import { type FieldRefusal, refusalsIn } from '../shared/form/field-refusals';
 import { formRefusalsIn } from '../shared/form/form-refusals-api';
 import { typedText } from '../shared/form/typed-text';
 import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
@@ -602,7 +602,8 @@ export class InventoryApi {
    * decision. It answers what it created, so the screen never has to read the floor back to learn what it had just
    * asked for — a read that would race anyone else drawing on the same plan.
    *
-   * A code already taken answers 409 naming it; a copy stepping off the floor 422 naming the side it left by.
+   * A code already taken answers 409 naming it on the first code; a copy stepping off the floor 422 naming the side it
+   * left by. Each is said in its own words above the panel.
    */
   async repeatDrawing(
     companyId: string,
@@ -611,7 +612,7 @@ export class InventoryApi {
   ): Promise<StockDrawingRow[]> {
     const body: RepeatStockDrawingRepeatStockDrawingWrite = { ...input };
 
-    return this.guard(
+    return this.saving(
       async () =>
         (
           await firstValueFrom(
@@ -860,7 +861,9 @@ function codeOf(
     case 404:
       return 'not_found';
     case 409:
-      return isRecordChanged(error.error) ? 'record_changed' : conflict;
+      // A value another record holds is refused on its field, said there as any refused value is.
+      if (isRecordChanged(error.error)) return 'record_changed';
+      return refusalsIn(error.error).length > 0 ? 'invalid' : conflict;
     default:
       return unnamedRefusal(error, invalid);
   }

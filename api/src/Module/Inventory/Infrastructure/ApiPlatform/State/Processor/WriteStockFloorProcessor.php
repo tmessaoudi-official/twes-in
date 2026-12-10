@@ -22,7 +22,6 @@ use App\Venue\Application\VenueAreaNotFound;
 use App\Venue\Application\VenueLevelTaken;
 use App\Venue\Domain\Exception\InvalidVenue;
 use App\Venue\Domain\Model\VenueArea;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Uid\Uuid;
 
@@ -51,7 +50,7 @@ final readonly class WriteStockFloorProcessor implements ProcessorInterface
         } catch (VenueAreaNotFound $absent) {
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         } catch (VenueLevelTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('level', $taken->getMessage(), 'level_taken', ['level' => $data->level], $taken);
         } catch (InvalidVenue $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }

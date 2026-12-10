@@ -27,7 +27,6 @@ use App\Venue\Application\VenueAreaNotFound;
 use App\Venue\Application\VenueSpotNotFound;
 use App\Venue\Domain\Exception\InvalidVenue;
 use App\Venue\Domain\ValueObject\PlanRect;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Uid\Uuid;
 
@@ -74,7 +73,7 @@ final readonly class DrawStockDrawingProcessor implements ProcessorInterface
         } catch (VenueAreaNotFound|VenueSpotNotFound $absent) {
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         } catch (StockLocationCodeTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('newLocationCode', $taken->getMessage(), 'code_taken', ['code' => (string) $taken->taken], $taken);
         } catch (StockLocationNotFound $unknown) {
             throw DomainRule::refused('locationId', $unknown->getMessage(), 'location_gone', previous: $unknown);
         } catch (InvalidVenue $refused) {

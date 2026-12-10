@@ -20,7 +20,6 @@ use App\Module\Vendors\Infrastructure\ApiPlatform\Security\VendorPermission;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * A vendor created with an IBAN or a BIC asks who is at the screen again, as the company's own bank details do
@@ -47,7 +46,7 @@ final readonly class CreateVendorProcessor implements ProcessorInterface
             }
             $vendor = $this->manage->create($company, $input, $this->guard->account()->getId());
         } catch (VendorNumberTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('number', $taken->getMessage(), 'number_taken', [], $taken);
         } catch (InvalidVendor $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason, $refused->params, $refused);
         }

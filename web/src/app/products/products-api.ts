@@ -650,7 +650,11 @@ function codeOf(error: unknown, conflict: ProductsError): ProductsError | Unknow
     case 404:
       return 'not_found';
     case 409:
-      return isRecordChanged(error.error) ? 'record_changed' : conflict;
+      if (isRecordChanged(error.error)) return 'record_changed';
+      // A code another product answers to is refused on a save too, and said as the code taken, not the reference.
+      return refusalsIn(error.error).some((refusal) => refusal.reason === 'barcode_taken')
+        ? 'barcode_taken'
+        : conflict;
     default:
       return unnamedRefusal(error);
   }

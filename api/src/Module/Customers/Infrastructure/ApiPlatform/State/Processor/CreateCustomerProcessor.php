@@ -20,7 +20,6 @@ use App\Module\Customers\Infrastructure\ApiPlatform\Security\CustomerPermission;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /** @implements ProcessorInterface<CustomerResource, CustomerResource> */
 final readonly class CreateCustomerProcessor implements ProcessorInterface
@@ -36,7 +35,7 @@ final readonly class CreateCustomerProcessor implements ProcessorInterface
         try {
             $customer = $this->manage->create($company, $data->input($company), $this->guard->account()->getId());
         } catch (CustomerNumberTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('number', $taken->getMessage(), 'number_taken', [], $taken);
         } catch (InvalidCustomer $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason, $refused->params, $refused);
         }

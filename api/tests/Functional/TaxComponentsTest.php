@@ -105,6 +105,7 @@ final class TaxComponentsTest extends ApiTestCase
         $this->postJson($this->path(), ['code' => 'TVA19', 'name' => 'Again', 'family' => 'vat', 'rate' => '19']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'code', 'reason' => 'tax_code_taken', 'params' => []]], $this->refusals(), 'said on the code, where the form says it');
     }
 
     public function testAFiscalRuleTheEntityRefusesIsUnprocessable(): void

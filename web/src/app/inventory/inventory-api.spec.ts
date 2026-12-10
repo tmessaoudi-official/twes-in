@@ -548,6 +548,25 @@ describe('InventoryApi', () => {
     put.flush({ detail: 'taken' }, { status: 409, statusText: 'Conflict' });
     await expect(revised).rejects.toMatchObject({ code: 'code_taken' });
 
+    // The API names the field: the code is said under it, the line above the form saying only what no field took.
+    const named = api.createLocation('c1', input);
+    http.expectOne('/api/companies/c1/stock-locations').flush(
+      {
+        violations: [
+          {
+            propertyPath: 'code',
+            message: 'x',
+            payload: { reason: 'code_taken', params: { code: 'Z1' } },
+          },
+        ],
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await expect(named).rejects.toMatchObject({
+      code: 'invalid',
+      refusals: [{ field: 'code', reason: 'code_taken', params: { code: 'Z1' } }],
+    });
+
     const changed = api.reviseLocation('c1', 'l2', input, 2);
     http
       .expectOne('/api/companies/c1/stock-locations/l2')
@@ -950,7 +969,7 @@ describe('InventoryApi', () => {
   });
 
   it('says the level is taken when another floor of the establishment already has it', async () => {
-    const pending = api.createFloor('c1', {
+    const input = {
       establishmentId: 'e1',
       name: 'Étage 1',
       level: 1,
@@ -959,7 +978,8 @@ describe('InventoryApi', () => {
       imageFileId: null,
       imageMetresWide: null,
       imageOpacity: 35,
-    });
+    };
+    const pending = api.createFloor('c1', input);
     const request = http.expectOne('/api/companies/c1/stock-floors');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({
@@ -975,6 +995,24 @@ describe('InventoryApi', () => {
     request.flush('taken', { status: 409, statusText: 'Conflict' });
 
     await expect(pending).rejects.toMatchObject({ code: 'level_taken' });
+
+    const named = api.createFloor('c1', input);
+    http.expectOne('/api/companies/c1/stock-floors').flush(
+      {
+        violations: [
+          {
+            propertyPath: 'level',
+            message: 'x',
+            payload: { reason: 'level_taken', params: { level: 1 } },
+          },
+        ],
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await expect(named).rejects.toMatchObject({
+      code: 'invalid',
+      refusals: [{ field: 'level', reason: 'level_taken', params: { level: 1 } }],
+    });
   });
 
   it('keeps each field a floor was refused on, with its reason, for the floor form to say it there', async () => {
@@ -1172,18 +1210,30 @@ describe('InventoryApi', () => {
   });
 
   /** A code already taken is the repeat's own refusal, and it names the code so the panel can say which. */
-  it('passes a taken code through as a refusal', async () => {
+  it('passes a taken code through as a refusal naming it', async () => {
     const pending = api.repeatDrawing('c1', 'd1', {
       count: 2,
       spacing: '0.6',
       way: 'down',
       firstCode: 'R2',
     });
-    http
-      .expectOne('/api/companies/c1/stock-drawings/d1/repeat')
-      .flush('the code R3', { status: 409, statusText: 'Conflict' });
+    http.expectOne('/api/companies/c1/stock-drawings/d1/repeat').flush(
+      {
+        violations: [
+          {
+            propertyPath: 'firstCode',
+            message: 'x',
+            payload: { reason: 'code_taken', params: { code: 'R3' } },
+          },
+        ],
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
 
-    await expect(pending).rejects.toBeInstanceOf(Error);
+    await expect(pending).rejects.toMatchObject({
+      code: 'invalid',
+      refusals: [{ field: 'firstCode', reason: 'code_taken', params: { code: 'R3' } }],
+    });
   });
 
   it('releases an expired lot, and says so when the lot is not in date', async () => {

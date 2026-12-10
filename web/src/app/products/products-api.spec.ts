@@ -763,6 +763,41 @@ describe('ProductsApi', () => {
       .flush(null, { status: 409, statusText: 'Conflict' });
     await expect(taken).rejects.toEqual(new ProductsRefused('reference_taken'));
 
+    // The API names the field: the reference is said under it, and above the form in the reader's own words.
+    const named = api.createProduct('c1', laptop);
+    http.expectOne('/api/companies/c1/products').flush(
+      {
+        violations: [
+          {
+            propertyPath: 'reference',
+            message: 'x',
+            payload: { reason: 'reference_taken', params: {} },
+          },
+        ],
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await expect(named).rejects.toMatchObject({
+      code: 'reference_taken',
+      refusals: [{ field: 'reference', reason: 'reference_taken', params: {} }],
+    });
+
+    // A code another product answers to is a 409 too: it is said as the code taken, never as the reference.
+    const coded = api.createProduct('c1', laptop);
+    http.expectOne('/api/companies/c1/products').flush(
+      {
+        violations: [
+          {
+            propertyPath: 'barcodes.0.code',
+            message: 'x',
+            payload: { reason: 'barcode_taken', params: { reference: 'ART-001', code: '123' } },
+          },
+        ],
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await expect(coded).rejects.toMatchObject({ code: 'barcode_taken' });
+
     const invalid = api.reviseProduct('c1', 'p1', laptop, 1);
     http
       .expectOne('/api/companies/c1/products/p1')

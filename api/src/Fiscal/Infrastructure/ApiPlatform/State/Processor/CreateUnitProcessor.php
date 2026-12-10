@@ -20,7 +20,6 @@ use App\Fiscal\Infrastructure\ApiPlatform\Security\FiscalPermission;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /** @implements ProcessorInterface<UnitResource, UnitResource> */
 final readonly class CreateUnitProcessor implements ProcessorInterface
@@ -36,7 +35,7 @@ final readonly class CreateUnitProcessor implements ProcessorInterface
         try {
             $unit = $this->manage->create($company, new UnitDraft($data->code, $data->name, $data->decimals, $data->sortOrder, $data->names ?? []), $this->guard->account()->getId());
         } catch (UnitCodeTaken $taken) {
-            throw new ConflictHttpException($taken->getMessage(), $taken);
+            throw DomainRule::conflict('code', $taken->getMessage(), 'unit_code_taken', [], $taken);
         } catch (InvalidFiscalValue $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }

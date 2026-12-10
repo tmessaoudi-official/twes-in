@@ -44,6 +44,7 @@ class StaticLoader implements TranslateLoader {
         rejections: {
           invalid_text: 'Texte refusé : {{max}} caractères au plus.',
           under_itself: 'Rien ne se range sous lui-même.',
+          name_taken: 'Ce nom est déjà pris ici.',
         },
       },
     });
@@ -314,6 +315,22 @@ describe('ProductCategoriesPage', () => {
     expect(facade.reviseCategory).toHaveBeenCalled();
     expect(q('field-error-name')?.textContent).toContain('Texte refusé : 120 caractères au plus.');
     expect(q('field-error-parentId')?.textContent).toContain('Rien ne se range sous lui-même.');
+  });
+
+  it('says a name already taken under the name', async () => {
+    q('row-action-edit-k1')!.click();
+    await settle();
+    facade.reviseCategory.mockImplementationOnce(async () => {
+      error.set('invalid');
+      refusals.set([{ field: 'name', reason: 'name_taken', params: {} }]);
+      return false;
+    });
+    type('field-name', 'Portables');
+    fixture.detectChanges();
+    q('product-category-save')!.click();
+    await settle();
+
+    expect(q('field-error-name')?.textContent).toContain('Ce nom est déjà pris ici.');
   });
 
   it('after a save refused as made over a version saved since, merges what was saved, says nothing was, and saves on it next', async () => {

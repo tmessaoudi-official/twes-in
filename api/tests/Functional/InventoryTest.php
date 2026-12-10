@@ -132,6 +132,10 @@ final class InventoryTest extends ApiTestCase
 
         $this->postJson($this->path('stock-locations'), $this->location(['kind' => 'zone', 'code' => 'B1', 'name' => 'Doublon']));
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'code', 'reason' => 'code_taken', 'params' => ['code' => 'B1']]], $this->refusals(), 'said on the code, where the form says it');
+        $this->sendJson('PUT', $this->path('stock-locations', $rackId), $this->location(['parentId' => $zoneId, 'kind' => 'rack', 'code' => 'B1', 'name' => 'Rayonnage 1', 'version' => 1]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'code', 'reason' => 'code_taken', 'params' => ['code' => 'B1']]], $this->refusals(), 'and on a revision');
         $this->sendJson('PUT', $this->path('stock-locations', $zoneId), $this->location(['parentId' => $rackId, 'kind' => 'building', 'code' => 'B1', 'name' => 'Bâtiment B', 'version' => 2]));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertStringContainsString('parentId', (string) $this->client->getResponse()->getContent());

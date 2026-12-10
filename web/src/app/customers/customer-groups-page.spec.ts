@@ -37,10 +37,15 @@ class StaticLoader implements TranslateLoader {
     return of({
       customers: {
         groups: {
-          errors: { name_taken: 'Un autre groupe porte déjà ce nom.' },
+          errors: { invalid: 'Le groupe a été refusé. Vérifiez son nom.' },
         },
       },
-      import: { rejections: { invalid_text: 'Texte refusé : {{max}} caractères au plus.' } },
+      import: {
+        rejections: {
+          invalid_text: 'Texte refusé : {{max}} caractères au plus.',
+          name_taken: 'Ce nom est déjà pris ici.',
+        },
+      },
     });
   }
 }
@@ -298,19 +303,29 @@ describe('CustomerGroupsPage', () => {
     expect((q('field-name') as HTMLInputElement).value).toBe('Revendeurs');
   });
 
-  it('says a name already taken', async () => {
-    error.set('name_taken');
+  it('says a name already taken under the name', async () => {
+    q('row-action-edit-g1')!.click();
+    await settle();
+    facade.reviseGroup.mockImplementationOnce(async () => {
+      error.set('invalid');
+      refusals.set([{ field: 'name', reason: 'name_taken', params: {} }]);
+      return false;
+    });
+    type('field-name', 'Revendeurs');
+    fixture.detectChanges();
+    q('customer-group-save')!.click();
     await settle();
 
-    expect(q('customer-groups-error')?.textContent).toContain('porte déjà ce nom');
+    expect(q('field-error-name')?.textContent).toContain('Ce nom est déjà pris ici.');
+    refusals.set([]);
   });
 
   it('says a refused save on an empty list as a refusal, never as a list it could not read', async () => {
     groups.set([]);
-    error.set('name_taken');
+    error.set('invalid');
     await settle();
 
-    expect(q('customer-groups-error')?.textContent).toContain('porte déjà ce nom');
+    expect(q('customer-groups-error')?.textContent).toContain('Vérifiez son nom');
     expect(q('list-failed')).toBeNull();
     expect(q('list-retry')).toBeNull();
   });

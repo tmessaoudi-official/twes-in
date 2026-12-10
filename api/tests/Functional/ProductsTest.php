@@ -345,7 +345,8 @@ final class ProductsTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'products switched off');
     }
 
-    public function testAReferenceAnotherProductHasAnswersConflict(): void
+    /** A reference another product has is refused on the reference, where the form says it, on a creation and a revision alike. */
+    public function testAReferenceAnotherProductHasAnswersConflictOnTheReference(): void
     {
         $this->signedIn(['product.read', 'product.write']);
         $this->postJson($this->path(), $this->product());
@@ -353,6 +354,14 @@ final class ProductsTest extends ApiTestCase
         $this->postJson($this->path(), $this->product(['name' => 'Autre']));
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'reference', 'reason' => 'reference_taken', 'params' => []]], $this->refusals());
+
+        $this->postJson($this->path(), $this->product(['reference' => 'ART-002', 'name' => 'Autre']));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $other = $this->stringAt($this->json(), 'id');
+        $this->sendJson('PUT', $this->path($other), $this->product(['version' => 1, 'name' => 'Autre']));
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'reference', 'reason' => 'reference_taken', 'params' => []]], $this->refusals());
     }
 
     /**

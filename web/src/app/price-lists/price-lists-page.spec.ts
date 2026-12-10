@@ -45,7 +45,7 @@ class StaticLoader implements TranslateLoader {
         always: 'Toujours',
         active: 'Actif',
         inactive: 'Désactivé',
-        errors: { name_taken: 'Un autre tarif porte déjà ce nom.' },
+        errors: { invalid: 'Le tarif est refusé.' },
         prices: {
           figures: 'Prix actuel {{shelf}} · {{change}}',
           figures_cost: 'Prix actuel {{shelf}} · coût {{cost}} · marge {{margin}} · {{change}}',
@@ -59,6 +59,7 @@ class StaticLoader implements TranslateLoader {
           last_day_before_first: 'Le dernier jour vient le premier jour ou après.',
           quantity_priced_twice: 'Ce produit a déjà un prix à partir de cette quantité.',
           invalid_price: 'Prix refusé.',
+          name_taken: 'Ce nom est déjà pris ici.',
         },
       },
     });
@@ -730,21 +731,29 @@ describe('PriceListsPage', () => {
     refusals.set([]);
   });
 
-  it('keeps the form open and names the refusal when the name is taken', async () => {
-    facade.create.mockResolvedValue(false);
-    error.set('name_taken');
+  it('keeps the form open and says a name already taken under the name', async () => {
+    facade.create.mockImplementationOnce(async () => {
+      error.set('invalid');
+      refusals.set([{ field: 'name', reason: 'name_taken', params: {} }]);
+      return false;
+    });
     const { query, settle } = await render();
 
     query<HTMLButtonElement>('price-list-add')!.click();
     await settle();
+    const name = query<HTMLInputElement>('price-list-name')!;
+    name.value = 'Gros';
+    name.dispatchEvent(new Event('input'));
     switchActive(query);
     await settle();
     query<HTMLButtonElement>('price-list-save')!.click();
     await settle();
 
+    expect(facade.create).toHaveBeenCalled();
     expect(query('price-list-form')).not.toBeNull();
-    expect(query('price-lists-error')!.textContent).toContain('Un autre tarif porte déjà ce nom.');
+    expect(query('price-list-name-error')!.textContent).toContain('Ce nom est déjà pris ici.');
     error.set(null);
+    refusals.set([]);
   });
 
   it('shows the customer picker only for a list for one customer', async () => {

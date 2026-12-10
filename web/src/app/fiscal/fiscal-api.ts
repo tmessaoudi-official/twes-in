@@ -22,7 +22,7 @@ import {
   type UnitRow,
 } from './fiscal-types';
 import { refusedFor } from '../shared/errors/said-already';
-import type { FieldRefusal } from '../shared/form/field-refusals';
+import { type FieldRefusal, refusalsIn } from '../shared/form/field-refusals';
 import { formRefusalsIn } from '../shared/form/form-refusals-api';
 import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
@@ -239,7 +239,9 @@ function codeOf(error: unknown): FiscalError | UnknownRefusal {
     case 404:
       return 'not_found';
     case 409:
-      return isRecordChanged(error.error) ? 'record_changed' : 'code_taken';
+      // A code another record holds is refused on its field, said there once as any refused value is.
+      if (isRecordChanged(error.error)) return 'record_changed';
+      return refusalsIn(error.error).length > 0 ? 'invalid' : 'code_taken';
     default:
       return unnamedRefusal(error);
   }

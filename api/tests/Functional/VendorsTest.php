@@ -211,7 +211,8 @@ final class VendorsTest extends ApiTestCase
         }
     }
 
-    public function testANumberAnotherVendorHasAnswersConflict(): void
+    /** A number another vendor has is refused on the number, where the form says it, on a creation and a revision alike. */
+    public function testANumberAnotherVendorHasAnswersConflictOnTheNumber(): void
     {
         $this->signedIn(['vendor.read', 'vendor.write']);
         $this->postJson($this->path(), $this->vendor());
@@ -219,6 +220,14 @@ final class VendorsTest extends ApiTestCase
         $this->postJson($this->path(), $this->vendor(['name' => 'Autre']));
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'number', 'reason' => 'number_taken', 'params' => []]], $this->refusals());
+
+        $this->postJson($this->path(), $this->vendor(['number' => 'FRN-0002', 'name' => 'Autre']));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $other = $this->stringAt($this->json(), 'id');
+        $this->sendJson('PUT', $this->path($other), $this->vendor(['version' => 1, 'name' => 'Autre']));
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame([['propertyPath' => 'number', 'reason' => 'number_taken', 'params' => []]], $this->refusals());
     }
 
     public function testARevisionIsAuditedWithTheNamesOfTheFieldsItChanged(): void

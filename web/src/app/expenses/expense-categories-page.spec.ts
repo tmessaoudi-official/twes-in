@@ -37,10 +37,13 @@ class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
       expenses: {
-        errors: { name_taken: 'Une autre catégorie sous le même parent porte déjà ce nom.' },
+        errors: { invalid: 'La modification a été refusée.' },
       },
       import: {
-        rejections: { under_itself: 'Rien ne se range sous lui-même.' },
+        rejections: {
+          under_itself: 'Rien ne se range sous lui-même.',
+          name_taken: 'Ce nom est déjà pris ici.',
+        },
       },
     });
   }
@@ -248,19 +251,23 @@ describe('ExpenseCategoriesPage', () => {
     expect((q('field-name') as HTMLInputElement).value).toBe('Gazole');
   });
 
-  it('keeps the form open and says why when the name is taken', async () => {
-    facade.createCategory.mockResolvedValue(false);
+  it('keeps the form open and says a name already taken under the name, and nothing more above', async () => {
+    facade.createCategory.mockImplementationOnce(async () => {
+      error.set('invalid');
+      refusals.set([{ field: 'name', reason: 'name_taken', params: {} }]);
+      return false;
+    });
     await create();
     q('expense-category-add')!.click();
     await settle();
     type('field-name', 'Carburant');
-    error.set('name_taken');
     fixture.detectChanges();
     q('expense-category-save')!.click();
     await settle();
 
     expect(q('expense-category-form')).not.toBeNull();
-    expect(q('expense-categories-error')?.textContent).toContain('porte déjà ce nom');
+    expect(q('field-error-name')?.textContent).toContain('Ce nom est déjà pris ici.');
+    expect(q('expense-categories-error')).toBeNull();
   });
 
   it('says under its field what a save was refused for, and nothing more above the form', async () => {

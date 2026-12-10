@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type {
   ApiCompaniesCompanyIdvendorsGetCollectionResponse,
@@ -15,7 +15,8 @@ import type {
 import { type ExportFormat, exportAddress } from '../shared/list/export-address';
 import { apiRangeKey } from '../shared/list/list-filters';
 import type { ListPage } from '../shared/list/list-types';
-import { type FieldRefusal, refusalsIn } from '../shared/form/field-refusals';
+import type { FieldRefusal } from '../shared/form/field-refusals';
+import { formRefusalsIn } from '../shared/form/form-refusals-api';
 import {
   VENDOR_CHECK_REASONS,
   type VendorCheckReason,
@@ -48,6 +49,7 @@ export class VendorsRefused extends Error {
 @Injectable({ providedIn: 'root' })
 export class VendorsApi {
   private readonly http = inject(HttpClient);
+  private readonly injector = inject(Injector);
 
   /** What the vendor form offers: the company's country and its preset's registration numbers. */
   async options(companyId: string): Promise<VendorOptions> {
@@ -156,7 +158,11 @@ export class VendorsApi {
     try {
       return await call();
     } catch (error) {
-      throw refusedFor(error, new VendorsRefused(codeOf(error), refusalsOf(error)));
+      // Each refused field said under it, its words opened first; a number another vendor has is one of them.
+      throw refusedFor(
+        error,
+        new VendorsRefused(codeOf(error), await formRefusalsIn(this.injector, error)),
+      );
     }
   }
 }
@@ -257,6 +263,3 @@ function toOptions(raw: VendorOptionsVendorOptionsRead): VendorOptions {
 }
 
 /** The fields a save was refused on, read from a 422's body only. */
-function refusalsOf(error: unknown): readonly FieldRefusal[] {
-  return error instanceof HttpErrorResponse && error.status === 422 ? refusalsIn(error.error) : [];
-}

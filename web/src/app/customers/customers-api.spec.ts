@@ -173,6 +173,21 @@ describe('CustomersApi', () => {
       .flush({}, { status: 409, statusText: 'Conflict' });
     await expect(taken).rejects.toMatchObject({ code: 'number_taken' });
 
+    // The API names the field: the number is said under it, and above the form in the reader's own words.
+    const named = api.reviseCustomer('c1', 'k1', carthage, 1);
+    http.expectOne('/api/companies/c1/customers/k1').flush(
+      {
+        violations: [
+          { propertyPath: 'number', message: 'x', payload: { reason: 'number_taken', params: {} } },
+        ],
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await expect(named).rejects.toMatchObject({
+      code: 'number_taken',
+      refusals: [{ field: 'number', reason: 'number_taken', params: {} }],
+    });
+
     const refused = api.reviseCustomer('c1', 'k1', carthage, 1);
     const request = http.expectOne('/api/companies/c1/customers/k1');
     expect(request.request.method).toBe('PUT');

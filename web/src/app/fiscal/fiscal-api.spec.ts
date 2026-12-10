@@ -143,6 +143,17 @@ describe('FiscalApi', () => {
     await expect(created).rejects.toEqual(new FiscalRefused(code as FiscalRefused['code']));
   });
 
+  it('says a code another component holds under the code, the line above saying nothing more', async () => {
+    const created = api.createTaxComponent('c1', stamp);
+    const taken = { propertyPath: 'code', message: 'x', payload: { reason: 'tax_code_taken' } };
+    const request = http.expectOne({ method: 'POST', url: '/api/companies/c1/tax-components' });
+    request.flush({ violations: [taken] }, { status: 409, statusText: 'Conflict' });
+    await expect(created).rejects.toMatchObject({
+      code: 'invalid',
+      refusals: [{ field: 'code', reason: 'tax_code_taken', params: {} }],
+    });
+  });
+
   it('keeps the fields a 422 was refused on, each with its reason', async () => {
     const created = api.createTaxComponent('c1', stamp);
     http.expectOne({ method: 'POST', url: '/api/companies/c1/tax-components' }).flush(
