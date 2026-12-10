@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  type TestRequest,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ImportApi, ImportNotKept, ImportRefused } from './import-api';
+import type { ImportJob } from './import-types';
 
 describe('ImportApi', () => {
   let api: ImportApi;
@@ -18,6 +23,31 @@ describe('ImportApi', () => {
   });
 
   afterEach(() => http.verify());
+
+  /** A file sent to the worker, then its job read once: what the screen reads of it. */
+  async function run(...args: Parameters<ImportApi['send']>): Promise<ImportJob> {
+    return api.job('c1', await api.send(...args));
+  }
+
+  /**
+   * The API's two answers to a file sent: its job at once, then that job as the worker ended it, done with what it
+   * kept, or refused with the file's refusal when what it kept names one (`error`).
+   */
+  async function ranAs(sent: TestRequest, kept: Record<string, unknown>): Promise<void> {
+    sent.flush({ id: 'j1' }, { status: 202, statusText: 'Accepted' });
+    const job = await vi.waitFor(() => http.expectOne('/api/companies/c1/import-jobs/j1'));
+    const refused = typeof kept['error'] === 'string';
+    job.flush({
+      id: 'j1',
+      subject: 'customers',
+      fileName: 'f.csv',
+      status: refused ? 'refused' : 'done',
+      reason: refused ? kept['error'] : null,
+      report: kept,
+      createdAt: '2026-12-09T10:00:00+00:00',
+      endedAt: '2026-12-09T10:00:02+00:00',
+    });
+  }
 
   it('reads the guide for one subject of one company', async () => {
     const pending = api.guide('c1', 'opening-stock');
@@ -90,9 +120,9 @@ describe('ImportApi', () => {
 
   it('sends the file as one multipart part named file, beside the mode and the preview flag', async () => {
     const file = new File(['reference,quantity\n'], 'stocks.csv', { type: 'text/csv' });
-    const pending = api.run('c1', 'opening-stock', file, 'upsert', true);
+    const pending = run('c1', 'opening-stock', file, 'upsert', true);
 
-    const request = http.expectOne('/api/companies/c1/imports/opening-stock');
+    const request = http.expectOne('/api/companies/c1/import-jobs/opening-stock');
     expect(request.request.body).toBeInstanceOf(FormData);
     const body = request.request.body as FormData;
     expect((body.get('file') as File).name).toBe('stocks.csv');
@@ -106,7 +136,7 @@ describe('ImportApi', () => {
       params: { reference: 'ART-1' },
     };
     const change = { line: 3, column: 'name', before: 'Carthage', after: 'Carthage Conseil' };
-    request.flush({
+    await ranAs(request, {
       committed: false,
       created: [2],
       updated: [3],
@@ -117,7 +147,7 @@ describe('ImportApi', () => {
       alreadyImportedAt: null,
       encoding: 'utf-8',
     });
-    const report = await pending;
+    const report = (await pending).report;
     expect(report).toEqual({
       committed: false,
       run: null,
@@ -134,14 +164,14 @@ describe('ImportApi', () => {
 
   it('sends each switch ticked as switches[], and reads when the same file was imported', async () => {
     const file = new File(['reference,stock_count\n'], 'stocks.csv', { type: 'text/csv' });
-    const pending = api.run('c1', 'opening-stock', file, 'upsert', true, ['recount'], null, [], {
+    const pending = run('c1', 'opening-stock', file, 'upsert', true, ['recount'], null, [], {
       unreachable_gross: 'above',
     });
 
-    const request = http.expectOne('/api/companies/c1/imports/opening-stock');
+    const request = http.expectOne('/api/companies/c1/import-jobs/opening-stock');
     expect((request.request.body as FormData).getAll('switches[]')).toEqual(['recount']);
     expect((request.request.body as FormData).get('choices[unreachable_gross]')).toBe('above');
-    request.flush({
+    await ranAs(request, {
       committed: false,
       created: [2],
       updated: [],
@@ -150,43 +180,40 @@ describe('ImportApi', () => {
       alreadyImportedAt: '2026-10-08T15:00:00+00:00',
     });
 
-    expect((await pending).alreadyImportedAt).toBe('2026-10-08T15:00:00+00:00');
+    expect((await pending).report?.alreadyImportedAt).toBe('2026-10-08T15:00:00+00:00');
   });
 
-  it('reads a 422 carrying a report as the answer, not as an error', async () => {
+  it('reads a job whose rows were refused as done, its report saying which', async () => {
     const file = new File(['x'], 'stocks.csv');
-    const pending = api.run('c1', 'customers', file, 'create', false);
-    http.expectOne('/api/companies/c1/imports/customers').flush(
-      {
-        committed: false,
-        created: [],
-        updated: [],
-        rejected: [
-          { line: 3, column: 'number', code: 'already_exists', params: {}, message: 'Already.' },
-        ],
-      },
-      { status: 422, statusText: 'Unprocessable Content' },
-    );
+    const pending = run('c1', 'customers', file, 'create', false);
+    await ranAs(http.expectOne('/api/companies/c1/import-jobs/customers'), {
+      committed: false,
+      created: [],
+      updated: [],
+      rejected: [
+        { line: 3, column: 'number', code: 'already_exists', params: {}, message: 'Already.' },
+      ],
+    });
 
-    const refused = await pending.catch((error: unknown) => error);
-    expect(refused).toBeInstanceOf(ImportNotKept);
-    const notKept = refused as ImportNotKept;
-    expect(notKept.refusal).toBeNull();
-    expect(notKept.report?.rejected[0].code).toBe('already_exists');
+    const job = await pending;
+    expect(job.status).toBe('done');
+    expect(job.refusal).toBeNull();
+    expect(job.report?.committed).toBe(false);
+    expect(job.report?.rejected[0].code).toBe('already_exists');
   });
 
-  it('reads a 422 refusing the file whole, with the columns and the cap it names', async () => {
+  it('reads a job refusing the file whole, with the columns and the cap it names', async () => {
     const file = new File(['x'], 'stocks.csv');
-    const pending = api.run('c1', 'customers', file, 'create', false);
-    http
-      .expectOne('/api/companies/c1/imports/customers')
-      .flush(
-        { error: 'unknown_columns', columns: ['nom', 'prenom'], limit: null, encoding: 'ebcdic' },
-        { status: 422, statusText: 'Unprocessable Content' },
-      );
+    const pending = run('c1', 'customers', file, 'create', false);
+    await ranAs(http.expectOne('/api/companies/c1/import-jobs/customers'), {
+      error: 'unknown_columns',
+      columns: ['nom', 'prenom'],
+      limit: null,
+      encoding: 'ebcdic',
+    });
 
-    const refused = (await pending.catch((error: unknown) => error)) as ImportNotKept;
-    expect(refused).toBeInstanceOf(ImportNotKept);
+    const refused = await pending;
+    expect(refused.status).toBe('refused');
     expect(refused.report).toBeNull();
     expect(refused.refusal).toEqual({
       reason: 'unknown_columns',
@@ -205,9 +232,9 @@ describe('ImportApi', () => {
       violations: [{ propertyPath, message: 'Refused.', payload: { reason, params } }],
     });
     const answered = async (body: object): Promise<unknown> => {
-      const pending = api.run('c1', 'customers', new File(['x'], 'clients.csv'), 'create', true);
+      const pending = api.send('c1', 'customers', new File(['x'], 'clients.csv'), 'create', true);
       http
-        .expectOne('/api/companies/c1/imports/customers')
+        .expectOne('/api/companies/c1/import-jobs/customers')
         .flush(body, { status: 422, statusText: 'Unprocessable Content' });
       return pending.catch((error: unknown) => error);
     };
@@ -244,10 +271,10 @@ describe('ImportApi', () => {
 
   it('sends the encoding chosen for a CSV, none when the API is to find it, and reads the one used', async () => {
     const file = new File(['x'], 'clients.csv', { type: 'text/csv' });
-    const chosen = api.run('c1', 'customers', file, 'create', true, [], 'windows-1256');
-    const sent = http.expectOne('/api/companies/c1/imports/customers');
+    const chosen = run('c1', 'customers', file, 'create', true, [], 'windows-1256');
+    const sent = http.expectOne('/api/companies/c1/import-jobs/customers');
     expect((sent.request.body as FormData).get('encoding')).toBe('windows-1256');
-    sent.flush({
+    await ranAs(sent, {
       committed: false,
       created: [2],
       updated: [],
@@ -256,16 +283,18 @@ describe('ImportApi', () => {
       alreadyImportedAt: null,
       encoding: 'windows-1256',
     });
-    expect((await chosen).encoding).toBe('windows-1256');
+    expect((await chosen).report?.encoding).toBe('windows-1256');
 
-    const found = api.run('c1', 'customers', file, 'create', true);
-    const asked = http.expectOne('/api/companies/c1/imports/customers');
+    const found = run('c1', 'customers', file, 'create', true);
+    const asked = http.expectOne('/api/companies/c1/import-jobs/customers');
     expect((asked.request.body as FormData).has('encoding')).toBe(false);
-    asked.flush(
-      { error: 'unreadable_encoding', columns: [], limit: null, encoding: 'utf-8' },
-      { status: 422, statusText: 'Unprocessable Content' },
-    );
-    const refused = (await found.catch((error: unknown) => error)) as ImportNotKept;
+    await ranAs(asked, {
+      error: 'unreadable_encoding',
+      columns: [],
+      limit: null,
+      encoding: 'utf-8',
+    });
+    const refused = await found;
     expect(refused.refusal).toEqual({
       reason: 'unreadable_encoding',
       columns: [],
@@ -275,15 +304,13 @@ describe('ImportApi', () => {
   });
 
   it('keeps the reason a workbook declaring a document type is refused with', async () => {
-    const found = api.run('c1', 'customers', new File(['PK'], 'customers.xlsx'), 'create', true);
-    http
-      .expectOne('/api/companies/c1/imports/customers')
-      .flush(
-        { error: 'xml_doctype', columns: [], encoding: null },
-        { status: 422, statusText: 'Unprocessable Content' },
-      );
-    const refused = (await found.catch((error: unknown) => error)) as ImportNotKept;
-    expect(refused.refusal?.reason).toBe('xml_doctype');
+    const found = run('c1', 'customers', new File(['PK'], 'customers.xlsx'), 'create', true);
+    await ranAs(http.expectOne('/api/companies/c1/import-jobs/customers'), {
+      error: 'xml_doctype',
+      columns: [],
+      encoding: null,
+    });
+    expect((await found).refusal?.reason).toBe('xml_doctype');
   });
 
   it('reads the pairing the last import kept, a heading set aside included', async () => {
@@ -350,7 +377,7 @@ describe('ImportApi', () => {
 
   it('sends the notation chosen for a CSV, and none for a workbook', async () => {
     const file = new File(['x'], 'clients.csv', { type: 'text/csv' });
-    const chosen = api.run(
+    const chosen = run(
       'c1',
       'customers',
       file,
@@ -365,10 +392,10 @@ describe('ImportApi', () => {
         dayOrder: 'month_first',
       },
     );
-    const sent = http.expectOne('/api/companies/c1/imports/customers');
+    const sent = http.expectOne('/api/companies/c1/import-jobs/customers');
     const body = sent.request.body as FormData;
     expect([body.get('decimalMark'), body.get('dayOrder')]).toEqual(['point', 'month_first']);
-    sent.flush({
+    await ranAs(sent, {
       committed: false,
       created: [],
       updated: [],
@@ -378,11 +405,11 @@ describe('ImportApi', () => {
     });
     await chosen;
 
-    const workbook = api.run('c1', 'customers', file, 'create', true);
-    const asked = http.expectOne('/api/companies/c1/imports/customers');
+    const workbook = run('c1', 'customers', file, 'create', true);
+    const asked = http.expectOne('/api/companies/c1/import-jobs/customers');
     const none = asked.request.body as FormData;
     expect([none.has('decimalMark'), none.has('dayOrder')]).toEqual([false, false]);
-    asked.flush({
+    await ranAs(asked, {
       committed: false,
       created: [],
       updated: [],
@@ -410,26 +437,28 @@ describe('ImportApi', () => {
 
   it('sends the pairing as one object of headings to columns, and nothing when there is none', async () => {
     const file = new File(['x'], 'clients.csv', { type: 'text/csv' });
-    const paired = api.run('c1', 'customers', file, 'create', true, [], null, [
+    const paired = run('c1', 'customers', file, 'create', true, [], null, [
       { heading: 'Réf. client', column: 'number' },
       { heading: 'Remarque', column: '' },
     ]);
-    const sent = http.expectOne('/api/companies/c1/imports/customers');
+    const sent = http.expectOne('/api/companies/c1/import-jobs/customers');
     expect(JSON.parse((sent.request.body as FormData).get('pairing') as string)).toEqual({
       'Réf. client': 'number',
       Remarque: '',
     });
-    sent.flush({ committed: false, created: [2], updated: [], rejected: [], notes: [] });
+    await ranAs(sent, { committed: false, created: [2], updated: [], rejected: [], notes: [] });
     await paired;
 
-    const plain = api.run('c1', 'customers', file, 'create', true, [], null, []);
-    const asked = http.expectOne('/api/companies/c1/imports/customers');
+    const plain = run('c1', 'customers', file, 'create', true, [], null, []);
+    const asked = http.expectOne('/api/companies/c1/import-jobs/customers');
     expect((asked.request.body as FormData).has('pairing')).toBe(false);
-    asked.flush(
-      { error: 'invalid_pairing', columns: ['Réf. client'], limit: null, encoding: 'utf-8' },
-      { status: 422, statusText: 'Unprocessable Content' },
-    );
-    const refused = (await plain.catch((error: unknown) => error)) as ImportNotKept;
+    await ranAs(asked, {
+      error: 'invalid_pairing',
+      columns: ['Réf. client'],
+      limit: null,
+      encoding: 'utf-8',
+    });
+    const refused = await plain;
     expect(refused.refusal?.reason).toBe('invalid_pairing');
     expect(refused.refusal?.columns).toEqual(['Réf. client']);
   });
@@ -454,26 +483,74 @@ describe('ImportApi', () => {
 
   // docs/SPEC.md § 7, the step-up list: a file changing a vendor's bank details waits for the proof, and kept nothing.
   it('names the proof the API waits for before it keeps a file', async () => {
-    const pending = api.run('c1', 'vendors', new File(['x'], 'vendors.csv'), 'upsert', false);
+    const pending = api.send('c1', 'vendors', new File(['x'], 'vendors.csv'), 'upsert', false);
     http
-      .expectOne('/api/companies/c1/imports/vendors')
+      .expectOne('/api/companies/c1/import-jobs/vendors')
       .flush({ error: 'step_up_required' }, { status: 403, statusText: 'Forbidden' });
     const refused = await pending.catch((error: unknown) => error);
     expect(refused).toEqual(new ImportRefused('step_up_required'));
   });
 
   it('reads the import kept from a committed run, and none from a preview', async () => {
-    const kept = api.run('c1', 'customers', new File(['x'], 'f.csv'), 'create', false);
-    http
-      .expectOne('/api/companies/c1/imports/customers')
-      .flush({ committed: true, run: 'r1', created: [2], updated: [], rejected: [], notes: [] });
-    expect((await kept).run).toBe('r1');
+    const kept = run('c1', 'customers', new File(['x'], 'f.csv'), 'create', false);
+    await ranAs(http.expectOne('/api/companies/c1/import-jobs/customers'), {
+      committed: true,
+      run: 'r1',
+      created: [2],
+      updated: [],
+      rejected: [],
+      notes: [],
+    });
+    expect((await kept).report?.run).toBe('r1');
 
-    const preview = api.run('c1', 'customers', new File(['x'], 'f.csv'), 'create', true);
+    const preview = run('c1', 'customers', new File(['x'], 'f.csv'), 'create', true);
+    await ranAs(http.expectOne('/api/companies/c1/import-jobs/customers'), {
+      committed: false,
+      run: null,
+      created: [2],
+      updated: [],
+      rejected: [],
+      notes: [],
+    });
+    expect((await preview).report?.run).toBeNull();
+  });
+
+  it.each([
+    ['queued', null],
+    ['running', null],
+    ['step_up_required', 'step_up_required'],
+    ['refused', 'not_a_member'],
+    ['failed', 'worker_stopped'],
+  ] as const)('reads a job %s with its reason, and no report', async (status, reason) => {
+    const pending = api.job('c1', 'j1');
+    http.expectOne('/api/companies/c1/import-jobs/j1').flush({
+      id: 'j1',
+      subject: 'vendors',
+      fileName: 'vendors.csv',
+      status,
+      reason,
+      report: null,
+      createdAt: '2026-12-09T10:00:00+00:00',
+      endedAt: null,
+    });
+
+    expect(await pending).toEqual({
+      id: 'j1',
+      subject: 'vendors',
+      status,
+      reason,
+      report: null,
+      refusal: null,
+    });
+  });
+
+  it('turns a job the API no longer keeps into not_found', async () => {
+    const pending = api.job('c1', 'j1');
     http
-      .expectOne('/api/companies/c1/imports/customers')
-      .flush({ committed: false, run: null, created: [2], updated: [], rejected: [], notes: [] });
-    expect((await preview).run).toBeNull();
+      .expectOne('/api/companies/c1/import-jobs/j1')
+      .flush(null, { status: 404, statusText: 'Not Found' });
+
+    expect(((await pending.catch((e: unknown) => e)) as ImportRefused).code).toBe('not_found');
   });
 
   it('reads « Imports récents » of the company', async () => {

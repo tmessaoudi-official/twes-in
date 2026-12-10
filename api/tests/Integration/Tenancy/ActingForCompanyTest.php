@@ -10,7 +10,9 @@ declare(strict_types=1);
 namespace App\Tests\Integration\Tenancy;
 
 use App\Identity\Domain\Model\User;
+use App\Identity\Domain\Repository\UserRepository;
 use App\Identity\Domain\ValueObject\Email;
+use App\Identity\Infrastructure\Security\SecurityUser;
 use App\Module\Products\Domain\Model\ProductCategory;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Membership;
@@ -23,6 +25,8 @@ use App\Tenancy\Infrastructure\Worker\NoLongerActing;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -33,6 +37,7 @@ use Symfony\Component\Uid\Uuid;
 final class ActingForCompanyTest extends KernelTestCase
 {
     private EntityManagerInterface $em;
+    private TokenStorageInterface $tokens;
     private ActingForCompany $acting;
     private Uuid $mine;
     private Uuid $member;
@@ -44,7 +49,8 @@ final class ActingForCompanyTest extends KernelTestCase
     {
         self::bootKernel();
         $this->em = static::getContainer()->get(EntityManagerInterface::class);
-        $this->acting = new ActingForCompany(static::getContainer()->get(CompanyRepository::class), static::getContainer()->get(CompanyActing::class), $this->em);
+        $this->tokens = static::getContainer()->get(TokenStorageInterface::class);
+        $this->acting = new ActingForCompany(static::getContainer()->get(CompanyRepository::class), static::getContainer()->get(CompanyActing::class), $this->em, static::getContainer()->get(UserRepository::class), $this->tokens);
         $this->now = new \DateTimeImmutable();
 
         $mine = new Company('Mine', 'TN', 'TND', 'fr', 'Africa/Tunis', $this->now);
@@ -119,6 +125,62 @@ final class ActingForCompanyTest extends KernelTestCase
         $this->expectExceptionMessage('The company filter is already on: work for a company never nests.');
 
         $this->acting->run($this->mine, $this->member, 'product.write', fn (Company $company): null => $this->acting->run($this->mine, $this->member, 'product.write', static fn (Company $inner): null => null));
+    }
+
+    /**
+     * What the work reaches may ask who is acting, as an import asks whether its person reads costs: it is answered for
+     * the job's person, as a request of theirs is, and nobody is signed in on the worker before or after.
+     */
+    public function testTheWorkIsDoneAsItsPersonAndNobodyIsSignedInAfterwards(): void
+    {
+        $guard = static::getContainer()->get(CompanyGuard::class);
+        $asked = $this->acting->run($this->mine, $this->member, 'product.write', function (Company $company) use ($guard): array {
+            $account = $this->tokens->getToken()?->getUser();
+
+            return [$account instanceof SecurityUser ? $account->getId()->toRfc4122() : null, $guard->may($company, 'product.cost.read')];
+        });
+
+        self::assertSame([$this->member->toRfc4122(), true], $asked);
+        self::assertNull($this->tokens->getToken());
+    }
+
+    public function testNobodyIsSignedInAgainWhenTheWorkFails(): void
+    {
+        try {
+            $this->acting->run($this->mine, $this->member, 'product.write', static function (Company $company): null {
+                if ('Mine' === $company->getName()) {
+                    throw new \RuntimeException('The file could not be read.');
+                }
+
+                return null;
+            });
+            self::fail('The work\'s failure was not passed on.');
+        } catch (\RuntimeException $failed) {
+            self::assertSame('The file could not be read.', $failed->getMessage());
+        }
+
+        self::assertNull($this->tokens->getToken());
+    }
+
+    public function testWorkForAPersonNeverRunsWhileSomeoneIsSignedIn(): void
+    {
+        $this->tokens->setToken(new UsernamePasswordToken(SecurityUser::of($this->em->find(User::class, $this->stranger) ?? self::fail('No stranger.')), 'main'));
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Someone is signed in already: work for a person never runs as anyone else.');
+
+        $this->acting->run($this->mine, $this->member, 'product.write', static fn (Company $company): null => null);
+    }
+
+    public function testAnAccountDeactivatedSinceIsRefused(): void
+    {
+        $member = $this->em->find(User::class, $this->member) ?? self::fail('No member.');
+        $member->setActive(false, $this->now);
+        $this->em->flush();
+
+        $this->expectExceptionObject(new NoLongerActing(NoLongerActing::NOT_A_MEMBER));
+
+        $this->acting->run($this->mine, $this->member, 'product.write', static fn (Company $company): null => null);
     }
 
     /** @return iterable<string, array{string}> */

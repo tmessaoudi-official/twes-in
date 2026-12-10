@@ -10,7 +10,41 @@ export type ImportError =
   | 'import_undone'
   | 'import_final'
   // Stock others stand on since, where the company refuses such an undo whole (import.undo_stock_conflict).
-  | 'import_stock_stands';
+  | 'import_stock_stands'
+  // A job the worker ended without running the file: the person may no longer import there, or its run broke.
+  | ImportJobEnd
+  // A job followed from the address, its file no longer here: proved, the person sends the file again.
+  | 'step_up_resend'
+  // A job followed from the address that the API no longer keeps.
+  | 'job_forgotten';
+
+/** Why the worker ended a job without its report, as the API names it (`RunImportJob`, `NoLongerActing`). */
+export const IMPORT_JOB_ENDS = [
+  'not_a_member',
+  'company_closed',
+  'subscription_read_only',
+  'subscription_locked',
+  'worker_stopped',
+  'failed',
+] as const;
+export type ImportJobEnd = (typeof IMPORT_JOB_ENDS)[number];
+
+/** Where a file sent to the worker stands: waiting for it, running, or one of its four ends. */
+export type ImportJobStatus =
+  'queued' | 'running' | 'done' | 'refused' | 'step_up_required' | 'failed';
+
+/** A file sent to be imported or previewed, as the worker left it. */
+export interface ImportJob {
+  readonly id: string;
+  readonly subject: string;
+  readonly status: ImportJobStatus;
+  /** Why it ended as it did, for an end with no report. */
+  readonly reason: string | null;
+  /** What came of the rows, once done. */
+  readonly report: ImportReport | null;
+  /** Why the file was refused whole, for a refused file. */
+  readonly refusal: ImportRefusal | null;
+}
 
 /** How a file is read: only new things, or new things and the ones already there. */
 export type ImportMode = 'create' | 'upsert';
@@ -189,6 +223,9 @@ export interface ImportReport {
 
 /** The kind the API says an import kept, taken back or put back as (`RunImport::RUN_KIND`). */
 export const IMPORT_RUN_KIND = 'import_run';
+
+/** The live change the worker stages, to its sender alone, when a file's job ends (`RunImportJob::KIND`). */
+export const IMPORT_JOB_KIND = 'import_job';
 
 /** One import of the last day into a subject the person may write, as « Imports récents » lists it. */
 export interface ImportRunSummary {

@@ -261,7 +261,11 @@
         >
           {{ 'import.store' | translate }}
         </button>
-        @if (!previewed() && file()) {
+        @if (busy() && waiting(); as status) {
+          <span role="status" class="text-sm text-on-surface-variant" data-testid="import-waiting">
+            {{ 'import.waiting.' + status | translate }}
+          </span>
+        } @else if (!previewed() && file()) {
           <span class="text-sm text-on-surface-variant" data-testid="import-preview-first">
             {{ 'import.preview_first' | translate }}
           </span>

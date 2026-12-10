@@ -240,7 +240,15 @@
       "step_up_required": "Nothing changed: confirm it is you to make this change.",
       "import_undone": "This import is undone already.",
       "import_final": "This import can no longer be undone: the time to undo it ({{duration}}) is over.",
-      "import_stock_stands": "Nothing was undone: stock from this import was used since, here: {{places}}. Correct those quantities with a movement, or leave the import as it is."
+      "import_stock_stands": "Nothing was undone: stock from this import was used since, here: {{places}}. Correct those quantities with a movement, or leave the import as it is.",
+      "not_a_member": "Nothing was imported: since the file was sent, you may no longer import here.",
+      "company_closed": "Nothing was imported: the company was closed since the file was sent.",
+      "subscription_read_only": "Nothing was imported: since the file was sent, the company’s subscription only allows reading.",
+      "subscription_locked": "Nothing was imported: the company’s subscription has been locked since the file was sent.",
+      "worker_stopped": "Nothing was imported: the service that handles files stopped during this one. Send it again.",
+      "failed": "Nothing was imported: handling the file failed. Send it again; if it happens again, tell the installation’s administrator.",
+      "step_up_resend": "Nothing changed: this file asks you to confirm it is you. Choose it again and import it; you will be asked to confirm.",
+      "job_forgotten": "This import’s result is no longer kept. « Recent imports » shows what was imported."
     },
     "refusals": {
       "not_received": "The file did not arrive: choose it again.",
@@ -365,6 +373,10 @@
       "skip_zero_lines": "Skip lines whose quantity is 0",
       "skip_zero_lines_note": "For a sheet that writes 0 on lines with no purchase: those lines are not kept, and each says so."
     },
-    "settings_link": "Open “Defaults”"
+    "settings_link": "Open “Defaults”",
+    "waiting": {
+      "queued": "File sent, waiting to be handled…",
+      "running": "Handling the file…"
+    }
   }
 }

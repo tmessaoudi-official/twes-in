@@ -58,6 +58,7 @@ use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use Symfony\Component\Mime\RawMessage;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -952,10 +953,26 @@ abstract class ApiTestCase extends WebTestCase
         return [] === $mails ? null : $mails[\count($mails) - 1];
     }
 
-    /** Hands what is queued to the bus as the worker would, until nothing is left; how many it handed. */
+    /**
+     * Hands what is queued to the bus as the worker would, until nothing is left; how many it handed. A worker has
+     * nobody signed in: the request that queued a message leaves its person in the token storage, which a handler
+     * reading who acts would otherwise find, though the worker never does. The test's own person is back afterwards.
+     */
     protected function deliverQueued(): int
     {
         $bus = static::getContainer()->get(MessageBusInterface::class);
+        $tokens = static::getContainer()->get(TokenStorageInterface::class);
+        $signedIn = $tokens->getToken();
+        $tokens->setToken(null);
+        try {
+            return $this->handOver($bus);
+        } finally {
+            $tokens->setToken($signedIn);
+        }
+    }
+
+    private function handOver(MessageBusInterface $bus): int
+    {
         $handed = 0;
         do {
             $before = $handed;

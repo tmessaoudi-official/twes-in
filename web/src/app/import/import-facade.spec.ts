@@ -19,7 +19,7 @@ import {
 import { ImportApi, ImportNotKept, ImportRefused } from './import-api';
 import { UNKNOWN_REFUSAL } from '../shared/errors/unknown-refusal';
 import { ImportFacade } from './import-facade';
-import type { ImportReport, ImportUndone } from './import-types';
+import type { ImportJob, ImportReport, ImportUndone } from './import-types';
 
 // The proof dialog is answered by the test; `retrying` itself is StepUp's own.
 const stepUp = Object.assign(Object.create(StepUp.prototype) as StepUp, {
@@ -29,11 +29,24 @@ const stepUp = Object.assign(Object.create(StepUp.prototype) as StepUp, {
 describe('ImportFacade', () => {
   const api = {
     guide: vi.fn(),
+    /** The worker, played: what it answers is what the file's job ends with, or the sending's own refusal. */
     run: vi.fn(),
+    send: vi.fn(),
+    job: vi.fn(),
     templateUrl: vi.fn(),
     recent: vi.fn(),
     undo: vi.fn(),
   };
+  let jobs: Map<string, ImportJob>;
+  const ended = (id: string, subject: string, end: Partial<ImportJob>): ImportJob => ({
+    id,
+    subject,
+    status: 'done',
+    reason: null,
+    report: null,
+    refusal: null,
+    ...end,
+  });
   const records = {
     restore: vi.fn<(companyId: string, removal: { id: string }) => Promise<boolean>>(),
   };
@@ -55,6 +68,42 @@ describe('ImportFacade', () => {
   beforeEach(() => {
     api.guide.mockReset();
     api.run.mockReset();
+    jobs = new Map();
+    // A report is a job done; a file refused whole, a job refused; a proof asked, a job ending so; any other refusal
+    // is the sending's, before a job is kept.
+    api.send.mockReset().mockImplementation(async (...args: unknown[]) => {
+      const id = `j${jobs.size + 1}`;
+      const subject = args[1] as string;
+      try {
+        jobs.set(id, ended(id, subject, { report: (await api.run(...args)) as ImportReport }));
+      } catch (error) {
+        if (error instanceof ImportNotKept) {
+          jobs.set(
+            id,
+            ended(
+              id,
+              subject,
+              error.refusal === null
+                ? { report: error.report }
+                : { status: 'refused', refusal: error.refusal },
+            ),
+          );
+        } else if (error instanceof ImportRefused && error.code === 'step_up_required') {
+          jobs.set(
+            id,
+            ended(id, subject, { status: 'step_up_required', reason: 'step_up_required' }),
+          );
+        } else {
+          throw error;
+        }
+      }
+      return id;
+    });
+    api.job.mockReset().mockImplementation(async (_companyId: string, id: string) => {
+      const job = jobs.get(id);
+      if (job === undefined) throw new ImportRefused('not_found');
+      return job;
+    });
     api.recent.mockReset().mockResolvedValue([]);
     api.undo.mockReset();
     records.restore.mockReset();
@@ -303,6 +352,198 @@ describe('ImportFacade', () => {
     expect(facade.error()).toBe('step_up_required');
     expect(facade.report()).toBeNull();
     expect(api.run).toHaveBeenCalledTimes(1);
+  });
+
+  describe('waiting on the worker', () => {
+    const done = { ...report([]), committed: true, run: 'r1', created: [2] };
+    const file = (): File => new File(['x'], 'f.csv');
+    /** Each read of the job answers the next of these, the last one standing. */
+    function reads(...answers: (Partial<ImportJob> | Error)[]): void {
+      api.send.mockReset().mockResolvedValue('j1');
+      let read = 0;
+      api.job.mockReset().mockImplementation(async () => {
+        const answer = answers[Math.min(read++, answers.length - 1)];
+        if (answer instanceof Error) throw answer;
+        return ended('j1', 'customers', answer);
+      });
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('names the job sent and where it stands, and reads it at once when a live change names it', async () => {
+      reads({ status: 'queued' }, { report: done });
+
+      const running = facade.run('c1', 'customers', file(), 'create', false);
+      await vi.waitFor(() => expect(api.job).toHaveBeenCalledTimes(1));
+      expect(facade.jobId()).toBe('j1');
+      expect(facade.waiting()).toBe('queued');
+      expect(facade.busy()).toBe(true);
+      facade.heard(['j0', 'j1']);
+      await running;
+
+      expect(facade.report()).toEqual(done);
+      expect(facade.busy()).toBe(false);
+      expect((TestBed.inject(Feedback) as RecordedFeedback).said.map((toast) => toast.key)).toEqual(
+        ['import.stored'],
+      );
+    });
+
+    it('reads the job again on its own when no live change comes, the pause growing', async () => {
+      vi.useFakeTimers();
+      reads({ status: 'queued' }, { status: 'running' }, { report: done });
+
+      const running = facade.run('c1', 'customers', file(), 'create', false);
+      await vi.advanceTimersByTimeAsync(999);
+      expect(api.job).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(api.job).toHaveBeenCalledTimes(2);
+      expect(facade.waiting()).toBe('running');
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(api.job).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      await running;
+
+      expect(facade.report()).toEqual(done);
+    });
+
+    it('goes on waiting through a connection lost, the job running on without the screen', async () => {
+      reads(new ImportRefused('network'), { report: done });
+
+      const running = facade.run('c1', 'customers', file(), 'create', false);
+      await vi.waitFor(() => expect(api.job).toHaveBeenCalledTimes(1));
+      facade.heard(['j1']);
+      await running;
+
+      expect(facade.report()).toEqual(done);
+      expect(facade.error()).toBeNull();
+    });
+
+    it('stops waiting on an answer for a session that moved, saying nothing', async () => {
+      reads(
+        refusedFor(
+          new SessionLeft('/api/companies/c1/import-jobs/j1'),
+          new ImportRefused('network'),
+        ),
+      );
+
+      await facade.run('c1', 'customers', file(), 'create', false);
+
+      expect(api.job).toHaveBeenCalledTimes(1);
+      expect(facade.error()).toBeNull();
+      expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([]);
+    });
+
+    it.each([
+      ['not_a_member', 'not_a_member'],
+      ['company_closed', 'company_closed'],
+      ['subscription_locked', 'subscription_locked'],
+      ['worker_stopped', 'worker_stopped'],
+      ['failed', 'failed'],
+    ] as const)('says a job the worker ended as %s', async (reason, said) => {
+      reads({
+        status: reason === 'worker_stopped' || reason === 'failed' ? 'failed' : 'refused',
+        reason,
+      });
+
+      await facade.run('c1', 'customers', file(), 'create', false);
+
+      expect(facade.error()).toBe(said);
+      expect(facade.report()).toBeNull();
+    });
+
+    it('says an end it has no words for by its code', async () => {
+      reads({ status: 'refused', reason: 'a_later_reason' });
+
+      await facade.run('c1', 'customers', file(), 'create', false);
+
+      expect(facade.error()).toEqual({ unknown: 'a_later_reason' });
+    });
+
+    it('lets go of a job once another file is chosen: its end is said nowhere', async () => {
+      reads({ status: 'running' }, { report: done });
+      const running = facade.run('c1', 'customers', file(), 'create', false);
+      await vi.waitFor(() => expect(api.job).toHaveBeenCalledTimes(1));
+
+      facade.forget();
+      await running;
+
+      expect(api.job).toHaveBeenCalledTimes(1);
+      expect(facade.jobId()).toBeNull();
+      expect(facade.report()).toBeNull();
+      expect(facade.busy()).toBe(false);
+      expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([]);
+    });
+
+    it('sends the file again as a new job once proved, for a job that asked the proof', async () => {
+      stepUp.request.mockReset().mockResolvedValue(true);
+      api.send.mockReset().mockResolvedValueOnce('j1').mockResolvedValueOnce('j2');
+      api.job
+        .mockReset()
+        .mockImplementation(async (_companyId: string, id: string) =>
+          ended(id, 'vendors', id === 'j1' ? { status: 'step_up_required' } : { report: done }),
+        );
+
+      await facade.run('c1', 'vendors', new File(['x'], 'vendors.csv'), 'upsert', false);
+
+      expect(api.send).toHaveBeenCalledTimes(2);
+      expect(facade.jobId()).toBe('j2');
+      expect(facade.report()).toEqual(done);
+    });
+
+    describe('a job the address names', () => {
+      it('shows what an ended job kept, without saying again what it stored', async () => {
+        reads({ report: done });
+
+        await facade.follow('c1', 'customers', 'j1');
+
+        expect(facade.jobId()).toBe('j1');
+        expect(facade.report()).toEqual(done);
+        expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([]);
+        expect(api.recent).toHaveBeenCalledWith('c1');
+      });
+
+      it('waits for a job still running, and says what it stored when it ends', async () => {
+        reads({ status: 'running' }, { report: done });
+
+        const following = facade.follow('c1', 'customers', 'j1');
+        await vi.waitFor(() => expect(api.job).toHaveBeenCalledTimes(2));
+        facade.heard(['j1']);
+        await following;
+
+        expect(facade.report()).toEqual(done);
+        expect(
+          (TestBed.inject(Feedback) as RecordedFeedback).said.map((toast) => toast.key),
+        ).toEqual(['import.stored']);
+      });
+
+      it('asks to send the file again for a job that asked a proof, its file no longer here', async () => {
+        stepUp.request.mockReset();
+        reads({ status: 'step_up_required', reason: 'step_up_required' });
+
+        await facade.follow('c1', 'customers', 'j1');
+
+        expect(facade.error()).toBe('step_up_resend');
+        expect(stepUp.request).not.toHaveBeenCalled();
+      });
+
+      it('says a job the API no longer keeps is forgotten', async () => {
+        reads(new ImportRefused('not_found'));
+
+        await facade.follow('c1', 'customers', 'j1');
+
+        expect(facade.error()).toBe('job_forgotten');
+      });
+
+      it('leaves a job of another subject alone, and the address with it', async () => {
+        reads({ report: done });
+
+        await facade.follow('c1', 'products', 'j1');
+
+        expect(facade.jobId()).toBeNull();
+        expect(facade.report()).toBeNull();
+        expect(facade.error()).toBeNull();
+      });
+    });
   });
 
   describe('« Annuler cet import »', () => {

@@ -6,7 +6,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import {
   provideTranslateLoader,
   provideTranslateService,
@@ -28,6 +28,7 @@ import type {
   ImportReport,
   ImportRunSummary,
   ImportUndone,
+  ImportJobStatus,
 } from './import-types';
 import { WINDOW_CLASS, type WindowClass } from '../shared/ui/window-class';
 import { FormatFacade } from '../shared/i18n/format-facade';
@@ -220,7 +221,7 @@ const REJECTED: ImportReport = {
 };
 
 describe('ImportPage', () => {
-  const live = { reloadOn: vi.fn() };
+  const live = { reloadOn: vi.fn(), on: vi.fn() };
   const guide = signal<ImportGuide | null>(GUIDE);
   const report = signal<ImportReport | null>(null);
   const refusal = signal<ImportRefusal | null>(null);
@@ -228,11 +229,18 @@ describe('ImportPage', () => {
   const recent = signal<readonly ImportRunSummary[]>([]);
   const undone = signal<ImportUndone | null>(null);
   const readFailed = signal(false);
+  const busy = signal(false);
+  const jobId = signal<string | null>(null);
+  const waiting = signal<ImportJobStatus | null>(null);
   const facade = {
     guide: guide.asReadonly(),
     report: report.asReadonly(),
     refusal: refusal.asReadonly(),
-    busy: signal(false).asReadonly(),
+    busy: busy.asReadonly(),
+    jobId: jobId.asReadonly(),
+    waiting: waiting.asReadonly(),
+    follow: vi.fn(async () => undefined),
+    heard: vi.fn(),
     error: error.asReadonly(),
     readFailed: readFailed.asReadonly(),
     recent: recent.asReadonly(),
@@ -292,6 +300,12 @@ describe('ImportPage', () => {
   beforeEach(async () => {
     savedFiles = [];
     readFailed.set(false);
+    busy.set(false);
+    jobId.set(null);
+    waiting.set(null);
+    facade.follow.mockClear();
+    facade.heard.mockClear();
+    live.on.mockReset();
     guide.set(GUIDE);
     report.set(null);
     refusal.set(null);
@@ -1625,5 +1639,67 @@ describe('ImportPage', () => {
     q('import-retry')!.click();
 
     expect(facade.load).toHaveBeenCalledTimes(before + 1);
+  });
+
+  describe('a file sent to the worker', () => {
+    it('follows the job the address names once it opens', async () => {
+      // two-pages: the address is read as the page opens, so the page is opened again with it.
+      fixture.destroy();
+      fixture = TestBed.createComponent(ImportPage);
+      fixture.componentRef.setInput('subject', 'customers');
+      fixture.componentRef.setInput('job', 'j9');
+      await settle();
+
+      expect(facade.follow).toHaveBeenCalledWith('c1', 'customers', 'j9');
+    });
+
+    it('follows nothing when the address names no job', () => {
+      expect(facade.follow).not.toHaveBeenCalled();
+    });
+
+    it('names the job sent in the address, and takes it out once forgotten', async () => {
+      const router = TestBed.inject(Router);
+
+      jobId.set('j1');
+      await settle();
+      expect(router.url).toBe('/?job=j1');
+
+      fixture.componentRef.setInput('job', 'j1');
+      jobId.set(null);
+      await settle();
+      expect(router.url).toBe('/');
+    });
+
+    it('reads a job again at once when a live change names it', () => {
+      const [kinds, handler] = live.on.mock.calls[0] as [
+        string[],
+        (changes: { id: string | null }[]) => void,
+      ];
+      expect(kinds).toEqual(['import_job']);
+
+      handler([{ id: 'j1' }, { id: null }]);
+
+      expect(facade.heard).toHaveBeenCalledWith(['j1']);
+    });
+
+    it.each(['queued', 'running'] as const)(
+      'says where a file %s stands while it is waited on',
+      async (status) => {
+        busy.set(true);
+        waiting.set(status);
+        await settle();
+
+        expect(q('import-waiting')?.getAttribute('role')).toBe('status');
+        expect(q('import-waiting')?.textContent).toContain(`import.waiting.${status}`);
+      },
+    );
+
+    it('says nothing of a job that has ended', async () => {
+      busy.set(true);
+      waiting.set('done');
+      await settle();
+
+      expect(q('import-waiting')).toBeNull();
+    });
   });
 });

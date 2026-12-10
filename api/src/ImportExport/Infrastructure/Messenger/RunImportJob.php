@@ -19,6 +19,8 @@ use App\ImportExport\Domain\Repository\ImportJobRepository;
 use App\ImportExport\Domain\ValueObject\ImportJobStatus;
 use App\ImportExport\Infrastructure\Http\ImportAnswers;
 use App\ImportExport\Infrastructure\Http\ImportOrder;
+use App\Shared\Application\LiveChange;
+use App\Shared\Application\LiveChanges;
 use App\Shared\Application\Spreadsheet\SpreadsheetReader;
 use App\Shared\Application\Spreadsheet\UnreadableSpreadsheet;
 use App\Shared\Application\Transactions;
@@ -27,8 +29,10 @@ use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\Worker\ActingForCompany;
 use App\Tenancy\Infrastructure\Worker\NoLongerActing;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\Persistence\ManagerRegistry;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Uid\Uuid;
 
@@ -51,6 +55,9 @@ final readonly class RunImportJob
     /** A job whose run broke on something it did not expect; the log says what. */
     public const string FAILED = 'failed';
     public const string STEP_UP_REQUIRED = 'step_up_required';
+    /** The live change a job's end is said as, to whoever sent it: the screen waiting on it reads it again. */
+    public const string KIND = 'import_job';
+    public const string ENDED = 'import_job.ended';
 
     public function __construct(
         private ImportJobRepository $jobs,
@@ -64,6 +71,8 @@ final readonly class RunImportJob
         private ScratchFiles $scratch,
         private ClockInterface $clock,
         private LoggerInterface $logger,
+        private LiveChanges $liveChanges,
+        #[Autowire(service: 'doctrine')] private ManagerRegistry $registry,
     ) {
     }
 
@@ -75,7 +84,7 @@ final readonly class RunImportJob
             return;
         }
         if (!$this->jobs->claim($job->getId())) {
-            $this->jobs->end($job->getId(), ImportJobStatus::Failed, self::WORKER_STOPPED, null, $this->clock->now());
+            $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Failed, self::WORKER_STOPPED, null);
 
             return;
         }
@@ -83,10 +92,15 @@ final readonly class RunImportJob
         try {
             $this->run($job);
         } catch (NoLongerActing $refused) {
-            $this->jobs->end($job->getId(), ImportJobStatus::Refused, $refused->reason, null, $this->clock->now());
+            $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Refused, $refused->reason, null);
         } catch (\Throwable $failure) {
             $this->logger->error('The import job {job} failed: {message}', ['job' => $job->getId()->toRfc4122(), 'message' => $failure->getMessage(), 'exception' => $failure]);
-            $this->jobs->end($job->getId(), ImportJobStatus::Failed, self::FAILED, null, $this->clock->now());
+            // A flush that failed closed the entity manager, through which the end is written: it is opened again,
+            // in place, so every service holding it writes through the new one.
+            if (!$this->entityManager->isOpen()) {
+                $this->registry->resetManager();
+            }
+            $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Failed, self::FAILED, null);
         }
     }
 
@@ -116,12 +130,25 @@ final readonly class RunImportJob
                         // still holds what it read and wrote as if kept. It is let go here, so that nothing a use case
                         // left unflushed can reach the end's flush.
                         $this->entityManager->clear();
-                        $this->jobs->end($id, $status, $reason, $report, $this->clock->now());
+                        $this->ended($id, $accountId, $status, $reason, $report);
                     });
                 });
             } finally {
                 @unlink($path);
             }
+        });
+    }
+
+    /**
+     * Ends the job and says so to whoever sent it, in one unit, whichever way it ended: their screen waits on it.
+     *
+     * @param array<string, mixed>|null $report
+     */
+    private function ended(Uuid $id, Uuid $accountId, ImportJobStatus $status, ?string $reason, ?array $report): void
+    {
+        $this->transactions->run(function () use ($id, $accountId, $status, $reason, $report): void {
+            $this->jobs->end($id, $status, $reason, $report, $this->clock->now());
+            $this->liveChanges->stage(new LiveChange(self::KIND, $id, self::ENDED, null, null, forUserId: $accountId));
         });
     }
 

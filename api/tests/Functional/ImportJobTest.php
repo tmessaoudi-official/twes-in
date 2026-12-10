@@ -13,8 +13,16 @@ use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Identity\Domain\Model\User;
 use App\ImportExport\Infrastructure\Messenger\ImportToRun;
+use App\Module\Inventory\Application\Location\ManageStockLocations;
 use App\Module\Products\Domain\Model\ProductCategory;
+use App\Settings\Domain\Model\Setting;
+use App\Settings\Domain\ValueObject\SettingAddress;
+use App\Shared\Application\RealtimePublisher;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Repository\EstablishmentRepository;
+use App\Tests\Support\RecordingRealtimePublisher;
+use Doctrine\ORM\Event\PostPersistEventArgs;
+use Doctrine\ORM\Events;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
@@ -30,10 +38,14 @@ final class ImportJobTest extends ApiTestCase
 
     private Company $company;
     private User $buyer;
+    /** What the worker says live, heard by a case that keeps one kernel from its sending to the run. */
+    private RecordingRealtimePublisher $publisher;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->publisher = new RecordingRealtimePublisher();
+        static::getContainer()->set(RealtimePublisher::class, $this->publisher);
         $this->company = $this->createCompany('Quincaillerie');
         static::getContainer()->get(ProvisionCompany::class)->handle($this->company);
         $this->em()->persist(ProductCategory::create($this->company, 'Outillage', null, self::heldNow()));
@@ -60,6 +72,26 @@ final class ImportJobTest extends ApiTestCase
         self::assertSame([true, [2, 3, 4], []], [$report['committed'] ?? null, $report['created'] ?? null, $report['rejected'] ?? null]);
         self::assertIsString($report['run'] ?? null);
         self::assertSame(['Outillage' => null, 'Perceuses' => 'Outillage', 'Quincaillerie' => null, 'Visserie' => 'Quincaillerie'], $this->tree());
+    }
+
+    /** The screen waiting on a job hears it end, whichever way it ends, and nobody else's screen hears of it. */
+    public function testAJobsEndIsSaidToWhoeverSentItHoweverItEnds(): void
+    {
+        // One kernel from the sending to the run, whose live changes the recorder hears.
+        $this->client->disableReboot();
+
+        $done = $this->send('product-categories', "name,parent\nQuincaillerie,\n");
+        $this->deliverQueued();
+        $refused = $this->send('product-categories', "name,parent\nVisserie,\n");
+        $this->em()->getConnection()->executeStatement('DELETE FROM membership WHERE user_id = :user', ['user' => $this->buyer->getId()->toRfc4122()]);
+        $this->deliverQueued();
+
+        self::assertSame(['done', 'refused'], [$this->stored($done)['status'], $this->stored($refused)['status']]);
+        $ended = array_values(array_filter($this->publisher->pushed, static fn (array $push): bool => 'import_job' === ($push['data']['kind'] ?? null)));
+        self::assertSame(
+            [['user:'.$this->buyer->getId()->toRfc4122(), $done, 'import_job.ended'], ['user:'.$this->buyer->getId()->toRfc4122(), $refused, 'import_job.ended']],
+            array_map(static fn (array $push): array => [$push['channel'], $push['data']['id'] ?? null, $push['data']['action'] ?? null], $ended),
+        );
     }
 
     public function testAPreviewRunByTheWorkerKeepsNothingAndTheImportAfterItKeepsItOnce(): void
@@ -178,6 +210,68 @@ final class ImportJobTest extends ApiTestCase
 
         $row = $this->stored($job);
         self::assertSame(['failed', 'failed'], [$row['status'], $row['reason']]);
+    }
+
+    public function testAJobWhoseWriteTheDatabaseRefusesEndsAsFailedAndIsSaid(): void
+    {
+        $this->client->disableReboot();
+        $job = $this->send('product-categories', "name,parent\nRefusée,\n");
+        // A write refused in the middle of the flush, which closes the entity manager the end is then written through.
+        $this->em()->getEventManager()->addEventListener(Events::postPersist, new class {
+            public function postPersist(PostPersistEventArgs $args): void
+            {
+                if ($args->getObject() instanceof ProductCategory) {
+                    throw new \RuntimeException('Refused by the database.');
+                }
+            }
+        });
+
+        $this->deliverQueued();
+
+        $row = $this->stored($job);
+        self::assertSame(['failed', 'failed'], [$row['status'], $row['reason']]);
+        self::assertSame([$job], array_values(array_map(
+            static fn (array $push): mixed => $push['data']['id'] ?? null,
+            array_filter($this->publisher->pushed, static fn (array $push): bool => 'import_job' === ($push['data']['kind'] ?? null)),
+        )));
+    }
+
+    /**
+     * Every file the screen sends runs on the worker, where nobody is signed in: what an import asks of the person
+     * (whether they read costs, which a products file, a product's vendors, a purchase history and an opening stock ask)
+     * is answered for whoever sent it, as their own request would.
+     */
+    public function testEverySubjectIsImportedByTheWorkerAsItsSender(): void
+    {
+        // A customer takes the preset's default regime, which the platform keeps as a row of its own.
+        static::getContainer()->get(SyncCustomerTaxRegimes::class)->handle();
+        $this->em()->persist(new Setting(SettingAddress::company($this->company), 'article.stock_tracking', true, self::heldNow()));
+        $this->em()->flush();
+        // The establishment's own place, « 000 », which the stock file names.
+        static::getContainer()->get(ManageStockLocations::class)->defaultOf(static::getContainer()->get(EstablishmentRepository::class)->ofCompany($this->company->getId())[0]);
+        $this->em()->flush();
+        $this->createUser('keeper@twes.local', self::PASSWORD, $this->company, ['customer.read', 'customer.write', 'vendor.read', 'vendor.write', 'product.read', 'product.write', 'product.cost.read', 'stock.read', 'stock.write'], 'keeper');
+        $this->login('keeper@twes.local', self::PASSWORD);
+        self::assertResponseIsSuccessful();
+
+        $ended = [];
+        foreach ([
+            'customers' => "number,name,kind\nCLI-0001,Carthage Conseil,individual\n",
+            'vendors' => "number,name\nF-001,Sotumag\n",
+            'product-categories' => "name,parent\nVisserie,\n",
+            'products' => "reference,name,unit_code,unit_price_net,cost_price\nP-1,Vis 6x40,H87,1.000,0.400\n",
+            'product-vendors' => "product_reference,vendor_number,vendor_code\nP-1,F-001,SOT-1\n",
+            'purchase-history' => "product_reference,vendor_number,date,invoice_number,quantity,unit_cost\nP-1,F-001,2025-06-10,FA-12,72,0.410\n",
+            'opening-stock' => "reference,location_code,stock_add\nP-1,000,10\n",
+        ] as $subject => $file) {
+            $job = $this->send($subject, $file);
+            $this->deliverQueued();
+            $read = $this->job($job);
+            $report = $read['report'] ?? null;
+            $ended[$subject] = [$read['status'] ?? null, $read['reason'] ?? null, \is_array($report) ? ($report['rejected'] ?? null) : null];
+        }
+
+        self::assertSame(array_fill_keys(['customers', 'vendors', 'product-categories', 'products', 'product-vendors', 'purchase-history', 'opening-stock'], ['done', null, []]), $ended);
     }
 
     public function testAJobAlreadyEndedIsNotRunAgainWhenItsMessageComesBack(): void

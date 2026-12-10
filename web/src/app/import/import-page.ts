@@ -26,7 +26,7 @@ import { ImportApi } from './import-api';
 import { FileDownload } from '../shared/files/file-download';
 import { ImportFacade } from './import-facade';
 import { DurationWords } from '../shared/i18n/duration-pipe';
-import { IMPORT_RUN_KIND } from './import-types';
+import { IMPORT_JOB_KIND, IMPORT_RUN_KIND } from './import-types';
 import {
   DAY_ORDERS,
   DECIMAL_MARKS,
@@ -52,7 +52,7 @@ import { MomentPipe } from '../shared/i18n/format-pipes';
 import { deadlineClock } from '../shared/time/deadline-clock';
 import type { ActionConfirm } from '../shared/actions/screen-action';
 import { ConfirmDialog } from '../shared/ui/confirm-dialog';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { tableCounts } from '../shared/records/record-tables';
 import { refusalParams } from '../shared/form/refusal-words';
@@ -133,6 +133,8 @@ export class ImportPage {
   protected readonly maxBytes = IMPORT_MAX_BYTES;
   /** Bound from the route parameter by withComponentInputBinding(): `customers`, `products`, `opening-stock`… */
   readonly subject = input.required<string>();
+  /** The job sent from this screen, named in the address so that a reload finds what came of it. */
+  readonly job = input<string>();
 
   private readonly facade = inject(ImportFacade);
   private readonly api = inject(ImportApi);
@@ -152,6 +154,14 @@ export class ImportPage {
   }
   private readonly live = inject(LiveChanges);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+  /** The company's id, which a session read again with the same company leaves as it was: no file is dropped for it. */
+  private readonly companyId = computed(() => this.company()?.id);
+  /** Where the file sent stands while the worker has it, said beside the buttons. */
+  protected readonly waiting = computed(() => {
+    const status = this.facade.waiting();
+    return status === 'queued' || status === 'running' ? status : null;
+  });
 
   protected readonly guide = this.facade.guide;
   protected readonly report = this.facade.report;
@@ -313,7 +323,7 @@ export class ImportPage {
 
   constructor() {
     effect(() => {
-      const companyId = this.company()?.id;
+      const companyId = this.companyId();
       const subject = this.subject();
       if (companyId === undefined) return;
       this.file.set(null);
@@ -323,7 +333,30 @@ export class ImportPage {
       this.switchesSet = false;
       void this.facade.load(companyId, subject);
       void this.facade.loadRecent(companyId);
+      // A job the address names is followed once the guide is asked for, which forgets what came before.
+      const job = untracked(() => this.job());
+      if (job !== undefined) void this.facade.follow(companyId, subject, job);
     });
+    // The address names the job sent or followed, and no longer one forgotten for another file.
+    effect(() => {
+      const id = this.facade.jobId();
+      if (this.companyId() === undefined) return;
+      untracked(() => {
+        if (id === (this.job() ?? null)) return;
+        void this.router.navigate([], {
+          queryParams: { job: id },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+      });
+    });
+    // The worker says a job ended to the tab of whoever sent it, which then reads it at once.
+    this.live.on(
+      [IMPORT_JOB_KIND],
+      (changes) =>
+        this.facade.heard(changes.flatMap((change) => (change.id === null ? [] : [change.id]))),
+      this.destroyRef,
+    );
     // A teammate's import kept, taken back or put back moves « Imports récents », and a kept one the pairing the guide
     // offers next (the company's last), which the guide read again leaves as the person set it while they work.
     this.live.reloadOn(

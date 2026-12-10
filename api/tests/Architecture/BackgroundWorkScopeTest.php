@@ -78,7 +78,7 @@ final class BackgroundWorkScopeTest extends TestCase
         PurgeSubmissionsEveryHour::class => 'every company at once, on purpose: a write\'s key is forgotten by its age alone',
         ForgetImportChangesEveryHour::class => 'every company at once, on purpose: what an import changed is forgotten by its run\'s window alone',
         ForgetImportJobsEveryHour::class => 'every company at once, on purpose: a job sent to be imported is forgotten by its age alone',
-        RunImportJob::class => 'the job by its id, and the company that job names, acted for through ActingForCompany with the sender judged again',
+        RunImportJob::class => 'the job by its id, and the company that job names, acted for through ActingForCompany with the sender judged again and signed in while it runs, as their own request would be',
         RemoveClosedCompaniesEveryNight::class => 'each closed company whose retention has ended, by its own id, removed whole in its own transaction',
         MarkKeptCustomerContactsEveryNight::class => 'each customer keeping a refused value, of an active company with the customers module on, handed to the use case with its company',
         MarkKeptVendorContactsEveryNight::class => 'each vendor keeping a refused value, of an active company with the vendors module on, handed to the use case with its company',

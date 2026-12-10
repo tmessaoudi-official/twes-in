@@ -15,6 +15,8 @@ import {
   TEXT_ENCODINGS,
   type ImportError,
   type ImportGuide,
+  type ImportJob,
+  type ImportJobStatus,
   type ImportMode,
   type ImportNotation,
   type ImportPairing,
@@ -71,12 +73,12 @@ export class ImportApi {
   }
 
   /**
-   * Runs the file, or previews it. A preview is the same run rolled back, so what it reports is exactly what an
-   * import would do, rejections included.
+   * Sends the file to be imported, or previewed, by the worker: answers the job to follow (`job`). A preview is the
+   * same run rolled back, so what it reports is exactly what an import would do, rejections included.
    *
-   * @throws ImportNotKept when the file was refused whole, or a row was rejected and the run was rolled back
+   * @throws ImportNotKept when a value sent was refused before the file was kept
    */
-  async run(
+  async send(
     companyId: string,
     subject: string,
     file: File,
@@ -87,7 +89,7 @@ export class ImportApi {
     pairing: readonly ImportPairing[] = [],
     choices: Readonly<Record<string, string>> = {},
     notation: ImportNotation | null = null,
-  ): Promise<ImportReport> {
+  ): Promise<string> {
     const body = new FormData();
     body.append('file', file, file.name);
     body.append('mode', mode);
@@ -110,9 +112,23 @@ export class ImportApi {
       );
     }
 
+    return this.guard(async () => {
+      const answer = await firstValueFrom(
+        this.http.post<{ id: string }>(path(companyId, 'import-jobs', subject), body),
+      );
+      return answer.id;
+    });
+  }
+
+  /** Where a file sent stands, and once ended what came of it. 404 for a job forgotten, or not this person's. */
+  async job(companyId: string, id: string): Promise<ImportJob> {
     return this.guard(async () =>
-      toReport(
-        await firstValueFrom(this.http.post<unknown>(path(companyId, 'imports', subject), body)),
+      toJob(
+        await firstValueFrom(
+          this.http.get<Record<string, unknown>>(
+            `${companyPath(companyId)}/import-jobs/${encodeURIComponent(id)}`,
+          ),
+        ),
       ),
     );
   }
@@ -252,17 +268,51 @@ function notKept(error: HttpErrorResponse): Error {
       encoding: null,
     });
   }
-  const reason = answer?.['error'];
-  if (typeof reason !== 'string') {
+  const refusal = fileRefusalOf(answer);
+  if (refusal === null) {
     return refusedFor(error, new ImportRefused('invalid'));
   }
 
-  return new ImportNotKept(null, {
+  return new ImportNotKept(null, refusal);
+}
+
+/** Why a file was refused whole, as the API answers it at once or keeps it on its job; null for anything else. */
+function fileRefusalOf(answer: Record<string, unknown> | null): ImportRefusal | null {
+  const reason = answer?.['error'];
+  if (typeof reason !== 'string') return null;
+
+  return {
     reason: reason as ImportRefusal['reason'],
     columns: Array.isArray(answer?.['columns']) ? (answer['columns'] as string[]) : [],
     limit: typeof answer?.['limit'] === 'number' ? answer['limit'] : null,
     encoding: encodingOf(answer?.['encoding']),
-  });
+  };
+}
+
+const JOB_STATUSES: readonly ImportJobStatus[] = [
+  'queued',
+  'running',
+  'done',
+  'refused',
+  'step_up_required',
+  'failed',
+];
+
+/** A job as the API answers it: its report read as an import's, a file refused whole as an import's refusal. */
+function toJob(answer: Record<string, unknown>): ImportJob {
+  const status = JOB_STATUSES.find((known) => known === answer['status']) ?? 'failed';
+  const kept = answer['report'];
+  const report =
+    kept !== null && typeof kept === 'object' ? (kept as Record<string, unknown>) : null;
+
+  return {
+    id: typeof answer['id'] === 'string' ? answer['id'] : '',
+    subject: typeof answer['subject'] === 'string' ? answer['subject'] : '',
+    status,
+    reason: typeof answer['reason'] === 'string' ? answer['reason'] : null,
+    report: status === 'done' && report !== null ? toReport(report) : null,
+    refusal: status === 'refused' ? fileRefusalOf(report) : null,
+  };
 }
 
 /**

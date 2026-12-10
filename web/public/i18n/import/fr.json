@@ -240,7 +240,15 @@
       "step_up_required": "Rien n’a changé : confirmez que c’est bien vous pour faire ce changement.",
       "import_undone": "Cet import est déjà annulé.",
       "import_final": "Cet import ne s’annule plus : le délai de {{duration}} pour l’annuler est passé.",
-      "import_stock_stands": "Rien n’est annulé : du stock de cet import a servi depuis, ici : {{places}}. Corrigez ces quantités par un mouvement, ou laissez l’import tel quel."
+      "import_stock_stands": "Rien n’est annulé : du stock de cet import a servi depuis, ici : {{places}}. Corrigez ces quantités par un mouvement, ou laissez l’import tel quel.",
+      "not_a_member": "Rien n’est importé : vous n’avez plus le droit d’importer ici depuis l’envoi du fichier.",
+      "company_closed": "Rien n’est importé : l’entreprise a été fermée depuis l’envoi du fichier.",
+      "subscription_read_only": "Rien n’est importé : l’abonnement de l’entreprise ne permet plus que la lecture depuis l’envoi du fichier.",
+      "subscription_locked": "Rien n’est importé : l’abonnement de l’entreprise est bloqué depuis l’envoi du fichier.",
+      "worker_stopped": "Rien n’est importé : le service qui traite les fichiers s’est arrêté pendant ce fichier. Envoyez-le à nouveau.",
+      "failed": "Rien n’est importé : le traitement du fichier a échoué. Envoyez-le à nouveau ; si cela se reproduit, prévenez l’administrateur de l’installation.",
+      "step_up_resend": "Rien n’a changé : ce fichier demande de confirmer que c’est bien vous. Choisissez-le à nouveau et importez-le, la confirmation vous sera demandée.",
+      "job_forgotten": "Le résultat de cet import n’est plus conservé. « Imports récents » montre ce qui a été importé."
     },
     "refusals": {
       "not_received": "Le fichier n’est pas arrivé : choisissez-le de nouveau.",
@@ -365,6 +373,10 @@
       "skip_zero_lines": "Ignorer les lignes de quantité 0",
       "skip_zero_lines_note": "Pour une feuille qui écrit 0 sur les lignes sans achat : ces lignes ne sont pas gardées, et chacune le dit."
     },
-    "settings_link": "Ouvrir « Valeurs par défaut »"
+    "settings_link": "Ouvrir « Valeurs par défaut »",
+    "waiting": {
+      "queued": "Fichier envoyé, en attente de traitement…",
+      "running": "Fichier en cours de traitement…"
+    }
   }
 }
