@@ -24,9 +24,9 @@ const REMOVAL_KIND = 'record_removal';
 
 /**
  * What a file is taken off and put back as, beyond the deletable subjects: a loss's proofs are said as its stock
- * movement.
+ * movement, a logo as its company.
  */
-const FILE_KINDS = ['stock_movement'] as const;
+const FILE_KINDS = ['stock_movement', 'company'] as const;
 
 /** A row of the bin: records deleted, merged or taken by an import undone, or a file taken off a record. */
 export type BinRow =

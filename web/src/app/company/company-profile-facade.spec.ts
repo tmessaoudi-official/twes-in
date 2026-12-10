@@ -51,7 +51,7 @@ describe('CompanyProfileFacade', () => {
     reviseProfile: vi.fn(),
     uploadLogo: vi.fn(),
     removeLogo: vi.fn(),
-    logoFile: vi.fn(),
+    restoreLogo: vi.fn(),
   };
   let facade: CompanyProfileFacade;
 
@@ -111,30 +111,27 @@ describe('CompanyProfileFacade', () => {
     api.profile.mockResolvedValue(saved);
     await facade.load('c1');
     api.uploadLogo.mockResolvedValue('v2');
-    api.removeLogo.mockResolvedValue(undefined);
+    api.removeLogo.mockResolvedValue({ id: 'a1', name: 'logo.png' });
+    api.restoreLogo.mockResolvedValue('v1');
 
     expect(await facade.uploadLogo('c1', new File(['x'], 'logo.png'))).toBe(true);
     expect(facade.profile()?.logoVersion).toBe('v2');
 
-    expect(await facade.removeLogo('c1')).toBe(true);
+    expect(await facade.removeLogo('c1')).toEqual({ id: 'a1', name: 'logo.png' });
     expect(facade.profile()?.logoVersion).toBeNull();
+
+    expect(await facade.restoreLogo('c1', 'a1')).toBe(true);
+    expect(api.restoreLogo).toHaveBeenCalledWith('c1', 'a1');
+    expect(facade.profile()?.logoVersion).toBe('v1');
   });
 
-  it('reads the logo shown before a removal, and nothing when there is none or it cannot be read', async () => {
+  it('says a removal that failed apart from one that found no logo', async () => {
     api.profile.mockResolvedValue(saved);
     await facade.load('c1');
-    expect(await facade.currentLogo('c1')).toBeNull();
-    expect(api.logoFile).not.toHaveBeenCalled();
-
-    api.profile.mockResolvedValue({ ...saved, logoVersion: 'v1' });
-    await facade.load('c1');
-    const shown = new File(['x'], 'logo.png', { type: 'image/png' });
-    api.logoFile.mockResolvedValueOnce(shown);
-    expect(await facade.currentLogo('c1')).toBe(shown);
-    expect(api.logoFile).toHaveBeenCalledWith('c1', 'v1');
-
-    api.logoFile.mockRejectedValueOnce(new CompanyRefused('network'));
-    expect(await facade.currentLogo('c1')).toBeNull();
+    api.removeLogo.mockResolvedValueOnce(null);
+    expect(await facade.removeLogo('c1')).toBeNull();
+    api.removeLogo.mockRejectedValueOnce(new CompanyRefused('network'));
+    expect(await facade.removeLogo('c1')).toBe(false);
   });
 
   it('keeps the logo it had when the picture is refused, and says why', async () => {

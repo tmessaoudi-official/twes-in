@@ -27,6 +27,7 @@ import type { FormValues } from '../shared/form/form-types';
 import { profileChanges, profileForm, profileValues } from './company-profile-form';
 import { CompanyProfileFacade } from './company-profile-facade';
 import { Feedback } from '../shared/feedback/feedback';
+import { FileRemovals } from '../shared/records/file-removals';
 import { revertToSaved, unsavedChanges } from '../shared/form/dirty-count';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import type { ScreenAction } from '../shared/actions/screen-action';
@@ -69,6 +70,7 @@ export class CompanyProfilePage implements OnInit {
     return refusal === null ? null : this.words.wordsOf(refusal);
   });
   private readonly feedback = inject(Feedback);
+  private readonly fileRemovals = inject(FileRemovals);
   private readonly auth = inject(AuthFacade);
 
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
@@ -222,23 +224,24 @@ export class CompanyProfilePage implements OnInit {
       this.feedback.success('company.profile.logo.saved');
   }
 
-  /** Undo first: nothing asks before the logo goes, and « Annuler » uploads the picture it showed again. */
+  /**
+   * Undo first: nothing asks before the logo goes. It is said as every file taken off a record is, with « Annuler »,
+   * and waits in « Récemment supprimés » meanwhile; one already gone elsewhere is said as gone.
+   */
   protected async removeLogo(): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId || this.busy()) return;
-    const held = await this.facade.currentLogo(companyId);
-    if (!(await this.facade.removeLogo(companyId))) return;
-    this.feedback.success(
-      'company.profile.logo.removed',
-      {},
-      held === null
-        ? undefined
-        : { key: 'company.profile.logo.undo', run: () => void this.putLogoBack(companyId, held) },
-    );
+    const removed = await this.facade.removeLogo(companyId);
+    if (removed === false) return;
+    if (removed === null) {
+      this.feedback.success('company.profile.logo.removed');
+      return;
+    }
+    await this.fileRemovals.said(removed.name, () => void this.putLogoBack(companyId, removed.id));
   }
 
-  private async putLogoBack(companyId: string, picture: File): Promise<void> {
-    if (await this.facade.uploadLogo(companyId, picture))
+  private async putLogoBack(companyId: string, logoId: string): Promise<void> {
+    if (await this.facade.restoreLogo(companyId, logoId))
       this.feedback.success('company.profile.logo.put_back');
   }
 

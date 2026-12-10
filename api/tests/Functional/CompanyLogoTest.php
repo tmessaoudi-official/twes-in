@@ -14,6 +14,7 @@ use App\Tenancy\Application\Company\CompanyLogo;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\MakesPictures;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Uid\Uuid;
 
 /** docs/SPEC.md § 7, 2026-09-26 22:24: each company uploads its logo, which its documents and its switcher show. */
 final class CompanyLogoTest extends ApiTestCase
@@ -82,25 +83,79 @@ final class CompanyLogoTest extends ApiTestCase
         self::assertSame($this->json()['logoVersion'], $byName['Acme']['logoVersion'], 'the list and the profile name the same version');
     }
 
-    public function testUploadingAgainReplacesTheLogoRatherThanAddingOne(): void
+    public function testUploadingAgainReplacesTheLogoAndTheOldOneWaitsInTheBin(): void
     {
         $this->signedIn(['company.read', 'company.settings']);
         $this->uploadFile($this->path(), 'one.png', $this->png());
-        $this->uploadFile($this->path(), 'two.png', $this->png());
+        $this->uploadFile($this->path(), 'two.png', self::transparentPng(2, 2));
 
-        self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM attachment WHERE entity_type = 'company_logo'"));
+        self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM attachment WHERE entity_type = 'company_logo' AND removed_at IS NULL"));
+        $this->getJson($this->path());
+        self::assertSame(self::transparentPng(2, 2), $this->client->getResponse()->getContent(), 'the logo is the new one');
+        self::assertSame(['one.png'], array_column($this->bin(), 'name'), 'the one it replaced waits to be put back');
     }
 
-    public function testAnAdministratorRemovesTheLogo(): void
+    public function testAnAdministratorRemovesTheLogoAndPutsItBack(): void
     {
         $this->signedIn(['company.read', 'company.settings']);
         $this->uploadFile($this->path(), 'logo.png', $this->png());
 
         $this->sendJson('DELETE', $this->path());
-        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
-
+        self::assertResponseIsSuccessful();
+        $removed = $this->json();
+        self::assertSame('logo.png', $removed['name'] ?? null, 'the removal names what it took off, for « Annuler »');
         $this->getJson($this->path());
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+
+        $restorePath = $this->path().'/'.$this->stringAt($removed, 'id').'/restore';
+        self::assertSame(
+            [['id' => $removed['id'], 'kind' => 'company_logo', 'name' => 'logo.png', 'parentId' => $this->company->getId()->toRfc4122(), 'parentLabel' => 'Acme', 'restorePath' => $restorePath]],
+            array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['id', 'kind', 'name', 'parentId', 'parentLabel', 'restorePath'])), $this->bin()),
+        );
+        $this->postJson($restorePath, null);
+        self::assertResponseIsSuccessful();
+        $this->getJson($this->path());
+        self::assertSame($this->png(), $this->client->getResponse()->getContent(), 'the picture itself is back');
+        self::assertSame([], $this->bin(), 'back, it no longer waits');
+        self::assertSame(['company.logo_changed', 'company.logo_removed', 'company.logo_restored'], $this->audited());
+
+        $this->sendJson('DELETE', $this->path());
+        $this->sendJson('DELETE', $this->path());
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT, 'with no logo there is nothing to take off');
+    }
+
+    public function testPuttingALogoBackSendsTheOneInPlaceToTheBin(): void
+    {
+        $this->signedIn(['company.read', 'company.settings']);
+        $this->uploadFile($this->path(), 'old.png', $this->png());
+        $this->sendJson('DELETE', $this->path());
+        $old = $this->stringAt($this->json(), 'id');
+        $this->uploadFile($this->path(), 'new.png', self::transparentPng(2, 2));
+
+        $this->postJson($this->path().'/'.$old.'/restore', null);
+        self::assertResponseIsSuccessful();
+        $this->getJson($this->path());
+        self::assertSame($this->png(), $this->client->getResponse()->getContent());
+        self::assertSame(['new.png'], array_column($this->bin(), 'name'), 'the one in place waits in its turn, nothing lost');
+        self::assertEquals(1, $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM attachment WHERE entity_type = 'company_logo' AND removed_at IS NULL"));
+
+        $this->postJson($this->path().'/'.$old.'/restore', null);
+        self::assertResponseIsSuccessful('the logo in place, put back again, stays as it is');
+        $this->postJson($this->path().'/'.Uuid::v7()->toRfc4122().'/restore', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'a logo the company never had');
+    }
+
+    public function testAnotherCompanysLogoIsNotPutBackHere(): void
+    {
+        $this->signedIn(['company.read', 'company.settings']);
+        $other = $this->createCompany('Other');
+        $attachment = static::getContainer()->get(CompanyLogo::class)->set($other, 'theirs.png', $this->png(), null);
+        static::getContainer()->get(CompanyLogo::class)->remove($other, null);
+
+        $this->postJson($this->path().'/'.$attachment->getId()->toRfc4122().'/restore', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->getJson($this->path());
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'this company still has no logo');
     }
 
     public function testAMemberWithoutTheSettingsPermissionCannotChangeTheLogo(): void
@@ -111,6 +166,9 @@ final class CompanyLogoTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
 
         $this->sendJson('DELETE', $this->path());
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+
+        $this->postJson($this->path().'/'.Uuid::v7()->toRfc4122().'/restore', null);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
@@ -172,6 +230,23 @@ final class CompanyLogoTest extends ApiTestCase
         $this->createUser('admin@twes.local', 'password-1234', $this->company, $permissions, 'admin');
         $this->login('admin@twes.local', 'password-1234');
         self::assertResponseIsSuccessful();
+    }
+
+    /** @return list<array<string, mixed>> what « Récemment supprimés » offers the person signed in */
+    private function bin(): array
+    {
+        $this->getJson('/api/companies/'.$this->company->getId()->toRfc4122().'/removed-files');
+        self::assertResponseIsSuccessful();
+
+        return $this->jsonList();
+    }
+
+    /** @return list<string> the logo's audit actions, as a set: several written within one second tie on their moment */
+    private function audited(): array
+    {
+        $actions = $this->em()->getConnection()->fetchFirstColumn("SELECT action FROM audit_log WHERE action LIKE 'company.logo%' AND company_id = :company ORDER BY action", ['company' => $this->company->getId()->toRfc4122()]);
+
+        return array_map(static fn (mixed $action): string => \is_string($action) ? $action : self::fail('an action is a string'), $actions);
     }
 
     private function path(): string

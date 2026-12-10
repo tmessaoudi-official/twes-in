@@ -24,6 +24,7 @@ import {
   successToasts,
 } from '../shared/testing/feedback';
 import { Feedback } from '../shared/feedback/feedback';
+import { TextsParts } from '../shared/i18n/texts-part';
 import { announcePlatformSettingMoved, announceSaved } from '../shared/testing/live';
 
 class StaticLoader implements TranslateLoader {
@@ -99,7 +100,7 @@ describe('CompanyProfilePage', () => {
     clearError: vi.fn(),
     uploadLogo: vi.fn(),
     removeLogo: vi.fn(),
-    currentLogo: vi.fn(),
+    restoreLogo: vi.fn(),
   };
   const auth = {
     me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Demo' } }),
@@ -113,6 +114,8 @@ describe('CompanyProfilePage', () => {
   async function settle(): Promise<void> {
     fixture.detectChanges();
     await fixture.whenStable();
+    // The removal's toast waits for its texts to open, a promise whenStable does not wait for.
+    await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
   }
 
@@ -132,6 +135,7 @@ describe('CompanyProfilePage', () => {
         }),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: CompanyProfileFacade, useValue: facade },
+        { provide: TextsParts, useValue: { open: async () => undefined } },
         { provide: AuthFacade, useValue: auth },
         { provide: Session, useExisting: AuthFacade },
       ],
@@ -149,8 +153,8 @@ describe('CompanyProfilePage', () => {
     facade.save.mockReset().mockResolvedValue(true);
     facade.clearError.mockReset();
     facade.uploadLogo.mockReset().mockResolvedValue(true);
-    facade.removeLogo.mockReset().mockResolvedValue(true);
-    facade.currentLogo.mockReset().mockResolvedValue(null);
+    facade.removeLogo.mockReset().mockResolvedValue({ id: 'a1', name: 'logo.png' });
+    facade.restoreLogo.mockReset().mockResolvedValue(true);
     auth.hasPermission.mockReset().mockReturnValue(true);
   });
 
@@ -265,28 +269,27 @@ describe('CompanyProfilePage', () => {
     expect(successToasts()).not.toContain('company.profile.logo.saved');
   });
 
-  it('removes the logo asking nothing, and « Annuler » uploads the picture it showed again', async () => {
-    const shown = new File(['png'], 'logo.png', { type: 'image/png' });
-    facade.currentLogo.mockResolvedValue(shown);
+  it('removes the logo asking nothing, said as a file taken off, and « Annuler » puts that very logo back', async () => {
     profileSignal.set({ ...profile, logoVersion: 'v1' });
     await open();
     q('profile-logo-remove')!.click();
     await settle();
 
-    expect(facade.currentLogo).toHaveBeenCalledWith('c1');
     expect(facade.removeLogo).toHaveBeenCalledWith('c1');
     const said = (TestBed.inject(Feedback) as RecordedFeedback).said;
-    const removed = said.find((toast) => toast.key === 'company.profile.logo.removed');
-    expect(removed?.action?.key).toBe('company.profile.logo.undo');
+    const removed = said.find((toast) => toast.key === 'records.file_removed');
+    expect(removed?.params?.['name']).toBe('logo.png');
+    expect(removed?.action?.key).toBe('records.undo');
 
     removed!.action!.run();
     await settle();
-    expect(facade.uploadLogo).toHaveBeenCalledWith('c1', shown);
+    expect(facade.restoreLogo).toHaveBeenCalledWith('c1', 'a1');
+    expect(facade.uploadLogo).not.toHaveBeenCalled();
     expect(successToasts()).toContain('company.profile.logo.put_back');
   });
 
-  it('offers no way back when the picture shown could not be read', async () => {
-    facade.currentLogo.mockResolvedValue(null);
+  it('says a logo already gone as gone, with nothing to put back', async () => {
+    facade.removeLogo.mockResolvedValue(null);
     profileSignal.set({ ...profile, logoVersion: 'v1' });
     await open();
     q('profile-logo-remove')!.click();
@@ -296,6 +299,7 @@ describe('CompanyProfilePage', () => {
     expect(
       said.find((toast) => toast.key === 'company.profile.logo.removed')?.action,
     ).toBeUndefined();
+    expect(said.find((toast) => toast.key === 'records.file_removed')).toBeUndefined();
   });
 
   it('puts the person on the first field in error when the bar saves a form that cannot be sent', async () => {

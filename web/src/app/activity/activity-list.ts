@@ -70,6 +70,7 @@ export const ACTIVITY_ACTIONS: readonly string[] = [
   'company.profile_revised',
   'company.logo_changed',
   'company.logo_removed',
+  'company.logo_restored',
   'company.mfa_required_changed',
   'company.closed_down',
   'company.reopened',

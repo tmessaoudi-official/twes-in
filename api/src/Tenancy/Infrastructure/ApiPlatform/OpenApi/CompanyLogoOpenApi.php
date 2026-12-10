@@ -66,12 +66,26 @@ final readonly class CompanyLogoOpenApi implements OpenApiFactoryInterface
                 operationId: 'removeCompanyLogo',
                 tags: ['CompanyProfile'],
                 responses: [
-                    '204' => new Response('The company has no logo (also when it had none)'),
+                    '200' => new Response('The logo taken off, which waits in « Récemment supprimés » to be put back', new \ArrayObject(['application/json' => new MediaType(new \ArrayObject(['type' => 'object', 'required' => ['id', 'name'], 'properties' => ['id' => ['type' => 'string', 'format' => 'uuid'], 'name' => ['type' => 'string']]]))])),
+                    '204' => new Response('The company had no logo'),
                     '401' => new Response('Not signed in'),
                     '404' => new Response('No such company, or no company.settings'),
                 ],
                 summary: 'Removes the company\'s logo',
                 parameters: [$company],
+            ),
+        ));
+        $openApi->getPaths()->addPath('/api/companies/{companyId}/logo/{attachmentId}/restore', new PathItem(
+            post: new Operation(
+                operationId: 'restoreCompanyLogo',
+                tags: ['CompanyProfile'],
+                responses: [
+                    '200' => new Response('The logo is this one again; the one in place, if any, waits in its turn', new \ArrayObject(['application/json' => new MediaType(new \ArrayObject(['type' => 'object', 'required' => ['logoVersion'], 'properties' => ['logoVersion' => ['type' => 'string', 'format' => 'uuid']]]))])),
+                    '401' => new Response('Not signed in'),
+                    '404' => new Response('No such company, no company.settings, or a logo the company never had'),
+                ],
+                summary: 'Makes a logo taken off the company\'s logo again',
+                parameters: [$company, new Parameter('attachmentId', 'path', 'The logo taken off, as its removal named it', true, schema: ['type' => 'string', 'format' => 'uuid'])],
             ),
         ));
 

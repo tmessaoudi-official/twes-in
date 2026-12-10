@@ -198,3 +198,10 @@ export interface NumberingChanges {
   readonly nextNumber: number;
   readonly resetPeriod: ResetPeriod;
 }
+
+/** A logo taken off, which waits in « Récemment supprimés » until « Annuler » or the bin puts it back. */
+export interface RemovedLogo {
+  readonly id: string;
+  /** The file's name as it was sent. */
+  readonly name: string;
+}

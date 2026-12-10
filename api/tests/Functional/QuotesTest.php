@@ -701,6 +701,23 @@ final class QuotesTest extends ApiTestCase
         );
     }
 
+    public function testAFileTakenOffADraftWaitsInTheBinWithNoNumberToNameIt(): void
+    {
+        $this->signedIn(['company.read', ...self::WRITER]);
+        $id = $this->draft();
+        $this->uploadFile($this->path($id).'/attachments', 'devis.pdf', "%PDF-1.4\n%âãÏÓ\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
+        $file = $this->stringAt($this->json(), 'id');
+        $this->sendJson('DELETE', $this->path($id).'/attachments/'.$file);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        $this->getJson($this->companyPath().'/removed-files');
+        self::assertSame(
+            [['id' => $file, 'parentId' => $id, 'parentLabel' => null]],
+            array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['id', 'parentId', 'parentLabel'])), $this->jsonList()),
+            'a draft has no number yet, so the screen names it by its kind',
+        );
+    }
+
     public function testASignedCopyIsNotPutBackOnAQuoteAlreadyHoldingAsManyAsItMay(): void
     {
         $this->signedIn(self::WRITER);

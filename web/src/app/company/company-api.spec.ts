@@ -436,13 +436,32 @@ describe('CompanyApi, the logo', () => {
     await expect(down).rejects.toEqual(new CompanyRefused('network'));
   });
 
-  it('reads the logo shown as a file the upload takes again, named by its kind', async () => {
-    const reading = api.logoFile('c1', 'v1');
+  it('names the logo taken off, and none when the company had none', async () => {
+    const removing = api.removeLogo('c1');
     http
-      .expectOne({ method: 'GET', url: '/api/companies/c1/logo?v=v1' })
-      .flush(new Blob(['jpg'], { type: 'image/jpeg' }));
-    const file = await reading;
-    expect([file.name, file.type]).toEqual(['logo.jpg', 'image/jpeg']);
+      .expectOne({ method: 'DELETE', url: '/api/companies/c1/logo' })
+      .flush({ id: 'a1', name: 'logo.png' });
+    expect(await removing).toEqual({ id: 'a1', name: 'logo.png' });
+
+    const nothing = api.removeLogo('c1');
+    http
+      .expectOne({ method: 'DELETE', url: '/api/companies/c1/logo' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    expect(await nothing).toBeNull();
+  });
+
+  it('puts a logo taken off back through its own address, answering its version', async () => {
+    const putting = api.restoreLogo('c1', 'a 1');
+    http
+      .expectOne({ method: 'POST', url: '/api/companies/c1/logo/a%201/restore' })
+      .flush({ logoVersion: 'v3' });
+    expect(await putting).toBe('v3');
+
+    const gone = api.restoreLogo('c1', 'a1');
+    http
+      .expectOne({ method: 'POST', url: '/api/companies/c1/logo/a1/restore' })
+      .flush('', { status: 404, statusText: 'Not Found' });
+    await expect(gone).rejects.toEqual(new CompanyRefused('not_found'));
   });
 
   it('names the logo by its version, so a changed one is a new address', () => {

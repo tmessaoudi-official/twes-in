@@ -29,6 +29,9 @@ interface DeclaresRemovedFiles
     /** The module the records belong to; null for a core context. */
     public function module(): ?string;
 
+    /** The name of the route putting one back, the record's own restore, which every file's `restorePath` is made from. */
+    public function restoreRoute(): string;
+
     /**
      * The files taken off a record still there since the moment given: a file whose record was deleted goes back with its
      * record, never on its own.

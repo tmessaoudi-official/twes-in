@@ -13,6 +13,7 @@
         "profile_revised": "changed the company profile",
         "logo_changed": "changed the logo",
         "logo_removed": "removed the logo",
+        "logo_restored": "put the logo back",
         "mfa_required_changed": "changed the two-step requirement",
         "closed_down": "closed the company",
         "reopened": "reopened the company",

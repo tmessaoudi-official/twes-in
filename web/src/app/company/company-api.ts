@@ -7,6 +7,8 @@ import { firstValueFrom } from 'rxjs';
 import type {
   CompanyProfileCompanyProfileRead,
   UploadCompanyLogoResponse,
+  RemoveCompanyLogoResponses,
+  RestoreCompanyLogoResponse,
   CompanyProfileCompanyProfileWriteRecordReviseValidationCompanyProfileWriteRecordRevise as CompanyProfileReviseBody,
   EstablishmentEstablishmentRead,
   EstablishmentEstablishmentWriteRecordReviseValidationEstablishmentWriteRecordRevise as EstablishmentRevise,
@@ -29,6 +31,7 @@ import {
   type MemberRole,
   type MemberRow,
   type NumberingChanges,
+  type RemovedLogo,
   type NumberingSeriesRow,
 } from './company-types';
 import { type FieldRefusal, refusalsIn } from '../shared/form/field-refusals';
@@ -201,24 +204,33 @@ export class CompanyApi {
   }
 
   /**
-   * The picture the company shows now, as a file the upload takes again: what « Annuler » puts back after a removal.
-   * The API sniffs what it is, so the name only carries its kind.
+   * The company has no logo afterwards: answers the one taken off, which waits in « Récemment supprimés » for
+   * « Annuler », or null when it had none.
    */
-  async logoFile(companyId: string, version: string): Promise<File> {
+  async removeLogo(companyId: string): Promise<RemovedLogo | null> {
     return this.guard(async () => {
-      const picture = await firstValueFrom(
-        this.http.get(companyLogoUrl(companyId, version), { responseType: 'blob' }),
+      const removed = await firstValueFrom(
+        this.http.delete<RemoveCompanyLogoResponses[200] | null>(companyLogoPath(companyId)),
       );
-      const kind = picture.type.startsWith('image/') ? picture.type.slice('image/'.length) : 'png';
-      return new File([picture], `logo.${kind === 'jpeg' ? 'jpg' : kind}`, { type: picture.type });
+      return removed ?? null;
     }, logoCodeOf);
   }
 
-  /** The company has no logo afterwards, whether or not it had one. */
-  async removeLogo(companyId: string): Promise<void> {
-    await this.guard(async () => {
-      await firstValueFrom(this.http.delete(companyLogoPath(companyId)));
-    }, logoCodeOf);
+  /** Makes a logo taken off the logo again, the one in place then waiting in its turn; answers its version. */
+  async restoreLogo(companyId: string, logoId: string): Promise<string> {
+    return this.guard(
+      async () =>
+        (
+          await firstValueFrom(
+            this.http.post<RestoreCompanyLogoResponse>(
+              // restore-refusals: a logo is one picture, so nothing fills it; a logo no longer kept answers 404, the profile's not_found.
+              `${companyLogoPath(companyId)}/${encodeURIComponent(logoId)}/restore`,
+              null,
+            ),
+          )
+        ).logoVersion,
+      logoCodeOf,
+    );
   }
 
   /** Answers the profile as the API kept it, normalised; 422 when the preset refuses a value. */

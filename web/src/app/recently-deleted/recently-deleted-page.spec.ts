@@ -270,6 +270,7 @@ describe('RecentlyDeletedPage', () => {
       'customer_group',
       'stock_location',
       'stock_movement',
+      'company',
     ]);
 
     api.pending.mockResolvedValue([]);

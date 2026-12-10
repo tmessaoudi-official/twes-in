@@ -133,7 +133,8 @@
         "expense_attachment": "An expense’s file",
         "quote_attachment": "A quote’s file",
         "stock_loss_attachment": "A loss’s proof",
-        "product_photo": "A product’s photo"
+        "product_photo": "A product’s photo",
+        "company_logo": "The company’s logo"
       },
       "file_restored": "“{{name}}” is back in its place."
     },

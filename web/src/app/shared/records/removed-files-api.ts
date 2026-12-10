@@ -11,7 +11,11 @@ import { restoreRefusalsIn } from '../files/restore-refusals-api';
 
 /** The records whose files « Récemment supprimés » lists when taken off. */
 export type RemovedFileKind =
-  'expense_attachment' | 'quote_attachment' | 'stock_loss_attachment' | 'product_photo';
+  | 'expense_attachment'
+  | 'quote_attachment'
+  | 'stock_loss_attachment'
+  | 'product_photo'
+  | 'company_logo';
 
 /** A file taken off a record, put back by its record's own restore until `effectiveAt`. */
 export interface RemovedFile {

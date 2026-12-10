@@ -25,7 +25,7 @@ use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * A company's logo, sent as a multipart part named `file` (company.settings), given back as its bytes to any member
- * (company.read) and removed (company.settings). Plain controllers rather than resources: bytes, not JSON. Documented
+ * (company.read), removed and put back (company.settings). Plain controllers rather than resources: bytes, not JSON. Documented
  * in CompanyLogoOpenApi.
  */
 #[AsController]
@@ -77,8 +77,31 @@ final readonly class CompanyLogoController
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier(['companyId' => $companyId], 'companyId'), CompanyProfileResource::WRITE_PERMISSION);
 
-        $this->logo->remove($company, $this->guard->account()->getId());
+        $removed = $this->logo->remove($company, $this->guard->account()->getId());
 
-        return new Response(status: Response::HTTP_NO_CONTENT);
+        // What was taken off, so that « Annuler » puts this very picture back.
+        return null === $removed
+            ? new Response(status: Response::HTTP_NO_CONTENT)
+            : new JsonResponse(['id' => $removed->getId()->toRfc4122(), 'name' => $removed->getFile()->getOriginalName()]);
+    }
+
+    /** Makes a logo taken off the logo again: what « Annuler » and « Récemment supprimés » send. */
+    #[Route('/api/companies/{companyId}/logo/{attachmentId}/restore', name: 'api_company_logo_restore', methods: ['POST'], defaults: ['_api_respond' => true])]
+    public function restore(string $companyId, string $attachmentId): JsonResponse
+    {
+        $ids = ['companyId' => $companyId, 'attachmentId' => $attachmentId];
+        $company = $this->guard->companyForActing(CompanyPath::identifier($ids, 'companyId'), CompanyProfileResource::WRITE_PERMISSION);
+
+        try {
+            $restored = $this->logo->restore($company, CompanyPath::identifier($ids, 'attachmentId'), $this->guard->account()->getId());
+        } catch (AttachmentRefused $refused) {
+            // Said on the whole request: a restore sends no file.
+            throw DomainRule::refused(DomainRule::WHOLE_REQUEST, $refused->getMessage(), $refused->reason, $refused->params, $refused);
+        }
+        if (null === $restored) {
+            throw new NotFoundHttpException('This company never had that logo.');
+        }
+
+        return new JsonResponse(['logoVersion' => $restored->getFile()->getId()->toRfc4122()]);
     }
 }

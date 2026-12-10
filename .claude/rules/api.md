@@ -100,7 +100,10 @@ the end of § Lessons here; one about writing a test goes to
   `Installation` (what a shop's installation script, `scripts/onprem/twes`, tells through `app:installation:tell`: a release
   out to each company's owners, a failed or rolled-back update, a failing health check or backup to the operators; a line
   it refuses exits 2, which the script drops),
-  `Records` (deleting what nothing names, and « Récemment supprimés »: a context declares what names its records with
+  `Records` (deleting what nothing names, and « Récemment supprimés », which also lists the files taken off a record (a
+  receipt, a signed copy, a loss's proof, a photo, the logo): their context declares them with `DeclaresRemovedFiles` in
+  its own `Infrastructure/Records/`, naming the record's own restore route, which `RemovedFileRoutesTest` holds every file's
+  `*_restore` route to, and `GET …/removed-files` lists them for the window; a context declares what names its records with
   `DeclaresRecordReferences` in its own `Infrastructure/Records/`, which `RecordReferenceCoverage` holds to every column
   that names one; `RemoveRecords` refuses a record in use, takes the rows a reference says belong to it (`owned`: a
   product's codes, photos, places, settings; a row owned through such a row, a line's tax, is declared `below` it and goes

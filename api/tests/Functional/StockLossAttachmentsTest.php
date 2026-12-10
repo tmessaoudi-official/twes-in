@@ -118,6 +118,28 @@ final class StockLossAttachmentsTest extends ApiTestCase
         self::assertSame(['stock_movement.attachment_added', 'stock_movement.attachment_added', 'stock_movement.attachment_removed', 'stock_movement.attachment_restored'], array_column($this->audited(), 0));
     }
 
+    public function testAFileTakenOffALossWaitsInTheBinWithNoNumberToNameIt(): void
+    {
+        $this->signedIn('binner@twes.local', ['stock.read', 'stock.write', 'company.read']);
+        [, $loss] = $this->receivedThenLost();
+        $this->uploadFile($this->path($loss), 'casse.jpg', self::jpeg(4, 4));
+        $photo = $this->stringAt($this->json(), 'id');
+        $this->sendJson('DELETE', $this->path($loss).'/'.$photo);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        $this->getJson('/api/companies/'.$this->company->getId()->toRfc4122().'/removed-files');
+        self::assertResponseIsSuccessful();
+        self::assertSame(
+            [['id' => $photo, 'kind' => 'stock_loss_attachment', 'name' => 'casse.jpg', 'parentId' => $loss, 'parentLabel' => null, 'restorePath' => $this->path($loss).'/'.$photo.'/restore']],
+            array_map(static fn (array $row): array => array_intersect_key($row, array_flip(['id', 'kind', 'name', 'parentId', 'parentLabel', 'restorePath'])), $this->jsonList()),
+            'a loss has no number, so the bin names it by its kind alone',
+        );
+        $this->postJson($this->stringAt($this->jsonList()[0], 'restorePath'), null);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->getJson($this->path($loss));
+        self::assertSame([$photo], array_column($this->jsonList(), 'id'), 'the bin’s own address puts it back');
+    }
+
     public function testAFileIsNotPutBackOnALossAlreadyHoldingTen(): void
     {
         $this->signedIn('writer@twes.local', ['stock.read', 'stock.write']);

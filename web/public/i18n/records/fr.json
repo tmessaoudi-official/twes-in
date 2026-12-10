@@ -133,7 +133,8 @@
         "expense_attachment": "Fichier d’une dépense",
         "quote_attachment": "Fichier d’un devis",
         "stock_loss_attachment": "Preuve d’une perte",
-        "product_photo": "Photo d’un produit"
+        "product_photo": "Photo d’un produit",
+        "company_logo": "Logo de l’entreprise"
       },
       "file_restored": "« {{name}} » est remis à sa place."
     },

@@ -41,6 +41,11 @@ final readonly class ProductPhotoRemovedFiles implements DeclaresRemovedFiles
         return ProductsModule::KEY;
     }
 
+    public function restoreRoute(): string
+    {
+        return 'api_product_photo_restore';
+    }
+
     public function removedSince(Company $company, \DateTimeImmutable $since): array
     {
         return array_values(array_filter(array_map(function (ProductPhoto $photo) use ($company): ?RemovedFile {
@@ -50,7 +55,7 @@ final readonly class ProductPhotoRemovedFiles implements DeclaresRemovedFiles
             }
             $product = $photo->getProduct();
 
-            return new RemovedFile($photo->getId(), $this->kind(), $photo->file(PhotoSize::Original)->getOriginalName(), $product->getId(), $product->getDetails()->name, $removedAt, $this->urls->generate('api_product_photo_restore', [
+            return new RemovedFile($photo->getId(), $this->kind(), $photo->file(PhotoSize::Original)->getOriginalName(), $product->getId(), $product->getDetails()->name, $removedAt, $this->urls->generate($this->restoreRoute(), [
                 'companyId' => $company->getId()->toRfc4122(),
                 'productId' => $product->getId()->toRfc4122(),
                 'photoId' => $photo->getId()->toRfc4122(),

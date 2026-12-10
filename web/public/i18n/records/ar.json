@@ -133,7 +133,8 @@
         "expense_attachment": "ملف مصروف",
         "quote_attachment": "ملف عرض سعر",
         "stock_loss_attachment": "إثبات خسارة",
-        "product_photo": "صورة منتج"
+        "product_photo": "صورة منتج",
+        "company_logo": "شعار الشركة"
       },
       "file_restored": "أُعيد «{{name}}» إلى مكانه."
     },

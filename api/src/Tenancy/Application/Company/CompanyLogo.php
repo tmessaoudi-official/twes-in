@@ -29,14 +29,17 @@ use Symfony\Component\Uid\Uuid;
 /**
  * The mark a company prints on its documents and shows in its switcher: one picture, kept as an attachment of the
  * company so it lives in the same storage as every other file. Only a raster picture is kept, read from its bytes:
- * a vector file can carry a script, and a logo is shown on pages and rendered by a browser engine. Replacing it
- * detaches the old one, whose stored file stays under the retention rules of every file.
+ * a vector file can carry a script, and a logo is shown on pages and rendered by a browser engine. Replacing or
+ * removing it takes the old one off rather than deleting it: it waits in « Récemment supprimés » for the company's
+ * window, as every file taken off a record does, and putting it back makes it the logo again, the one in place then
+ * waiting in its turn, so no step loses a picture the company may not have kept elsewhere.
  */
 final readonly class CompanyLogo implements DeclaresAuditActions
 {
     public const string SUBJECT = 'company_logo';
     public const string CHANGED = 'company.logo_changed';
     public const string REMOVED = 'company.logo_removed';
+    public const string RESTORED = 'company.logo_restored';
     public const int MAX_BYTES = 2 * 1024 * 1024;
     /** A picture beyond this is not a logo, and a renderer asked to scale one this large is a cost nobody chose. */
     public const int MAX_SIDE = 4000;
@@ -56,7 +59,7 @@ final readonly class CompanyLogo implements DeclaresAuditActions
         self::check($contents);
 
         return $this->transactions->run(function () use ($company, $originalName, $contents, $actorUserId): Attachment {
-            $this->attachments->detachAll($company, self::SUBJECT, $company->getId());
+            $this->takeOff($company);
             $attachment = $this->attachments->attach($company, self::SUBJECT, $company->getId(), $originalName, $contents, $actorUserId);
             $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::CHANGED, $actorUserId, [], $company->getId()));
 
@@ -131,15 +134,57 @@ final readonly class CompanyLogo implements DeclaresAuditActions
         return null === $current || null === $contents ? null : \sprintf('data:%s;base64,%s', $current->getFile()->getMime(), base64_encode($contents));
     }
 
-    public function remove(Company $company, ?Uuid $actorUserId): void
+    /** The logo taken off, which waits to be put back; null when the company had none. */
+    public function remove(Company $company, ?Uuid $actorUserId): ?Attachment
     {
-        $this->transactions->run(function () use ($company, $actorUserId): void {
-            if ([] === $this->attachments->of($company, self::SUBJECT, $company->getId())) {
-                return;
+        return $this->transactions->run(function () use ($company, $actorUserId): ?Attachment {
+            $removed = $this->takeOff($company);
+            if (null !== $removed) {
+                $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::REMOVED, $actorUserId, [], $company->getId()));
             }
-            $this->attachments->detachAll($company, self::SUBJECT, $company->getId());
-            $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::REMOVED, $actorUserId, [], $company->getId()));
+
+            return $removed;
         });
+    }
+
+    /**
+     * Makes a logo taken off the company's logo again; the one in place, if any, is taken off and waits in its turn.
+     * Null when the company never had that logo.
+     *
+     * @throws AttachmentRefused
+     */
+    public function restore(Company $company, Uuid $id, ?Uuid $actorUserId): ?Attachment
+    {
+        return $this->transactions->run(function () use ($company, $id, $actorUserId): ?Attachment {
+            $current = $this->current($company);
+            if (null !== $current && $current->getId()->equals($id)) {
+                return $current;
+            }
+            $restored = $this->attachments->restore($company, self::SUBJECT, $company->getId(), $id);
+            if (null === $restored) {
+                return null;
+            }
+            foreach ($this->attachments->of($company, self::SUBJECT, $company->getId()) as $other) {
+                if (!$other->getId()->equals($id)) {
+                    $this->attachments->detach($other);
+                }
+            }
+            $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::RESTORED, $actorUserId, [], $company->getId()));
+
+            return $restored;
+        });
+    }
+
+    /** Takes the logo in place off, kept so that it can be put back; null when there was none. */
+    private function takeOff(Company $company): ?Attachment
+    {
+        $taken = null;
+        foreach ($this->attachments->of($company, self::SUBJECT, $company->getId()) as $attachment) {
+            $this->attachments->detach($attachment);
+            $taken ??= $attachment;
+        }
+
+        return $taken;
     }
 
     /** @throws AttachmentRefused */
@@ -166,6 +211,7 @@ final readonly class CompanyLogo implements DeclaresAuditActions
         return [
             self::CHANGED => new Recorded(CreateCompany::ENTITY_TYPE, AuditScope::Company),
             self::REMOVED => new Recorded(CreateCompany::ENTITY_TYPE, AuditScope::Company),
+            self::RESTORED => new Recorded(CreateCompany::ENTITY_TYPE, AuditScope::Company),
         ];
     }
 }
