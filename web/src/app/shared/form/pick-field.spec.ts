@@ -24,6 +24,7 @@ const BOLT: PickOption = { id: 'p2', code: 'BOU-001', name: 'Boulon inox' };
       [explainNone]="explain"
       [inputId]="outside() ? 'expense-form-vendorId' : ''"
       [labelInside]="!outside()"
+      [readsScan]="pageReads() ? read : null"
       (picked)="taken.set($event)"
       (scanned)="scans.push($event)"
     />
@@ -35,6 +36,12 @@ class Host {
   readonly taken = signal<PickOption | null | undefined>(undefined);
   readonly asked: string[] = [];
   readonly scans: string[] = [];
+  /** Whether the page reads scans itself, and what it was handed. */
+  readonly pageReads = signal(false);
+  readonly handed: string[] = [];
+  readonly read = (code: string): void => {
+    this.handed.push(code);
+  };
   answer: readonly PickOption[] = [SCREW, BOLT];
   /** The words the field asked why it found nothing for. */
   readonly explainedFor: string[] = [];
@@ -333,6 +340,28 @@ describe('PickField', () => {
    * A scanner types faster than any hand and presses Enter itself. The 300 ms pause the field waits for never
    * elapses, so without this the search is never asked and the Enter submits the form around it.
    */
+  it('hands a scan whole to a page that reads scans itself, and keeps its own words', async () => {
+    host.pageReads.set(true);
+    host.chosen.set(BOLT);
+    await settle();
+    host.answer = [SCREW];
+    host.asked.length = 0;
+
+    const stopped = scan(']C1010619123456789710L-42');
+    await settle();
+    await Promise.resolve();
+    await settle();
+
+    // The page reads a label's lot and use-by, a location's label, what a search of the words would drop.
+    expect(host.handed).toEqual([']C1010619123456789710L-42']);
+    expect(stopped).toBe(true);
+    expect(host.asked).not.toContain(']C1010619123456789710L-42');
+    expect(host.taken()).toBeUndefined();
+    expect(host.scans).toEqual([]);
+    const input = fixture.nativeElement.querySelector('[data-testid="pick"]') as HTMLInputElement;
+    expect(input.value).toBe('BOU-001 · Boulon inox');
+  });
+
   it('reads a scanner burst and takes the one match on its Enter', async () => {
     host.answer = [SCREW];
 

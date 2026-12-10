@@ -60,9 +60,10 @@ test('a product kept by lot asks its lot on receipt, a GS1 label fills it, and t
 
     // The form stays open for the next receipt, and the buttons that open one are not on screen until « Fermer » closes it.
     await page.getByTestId('stock-movement-cancel').click();
-    // A GS1 label scanned on an open receipt fills the product, its lot and the day it is used by.
+    // A GS1 label scanned on an open receipt fills the product, its lot and the day it is used by, read whole though
+    // the press left the cursor in the product picker.
     await page.getByTestId('stock-receive').click();
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await expect(page.getByTestId('field-productId')).toBeFocused();
     await scan(page, `]C1010${code}1727053110${scannedLot}`);
     await expect(page.getByTestId('field-lotCode')).toHaveValue(scannedLot);
     await expect(page.getByTestId('field-lotExpiresOn')).toHaveValue('31/05/2027');

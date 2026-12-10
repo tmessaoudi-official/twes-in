@@ -832,6 +832,33 @@ describe('StockPage', () => {
       expect(values()).toMatchObject({ lotCode: 'L-09', quantity: '24' });
     });
 
+    it('reads a label scanned into the product picker as the screen does, its lot and use-by kept', async () => {
+      q('stock-receive')!.click();
+      await settle();
+      scans.named.mockResolvedValue(glue);
+      // A press on « Réceptionner » puts the cursor in the picker, where the scanner then types the label.
+      const box = q('field-productId') as HTMLInputElement;
+      for (let at = 1; at <= glue.code.length; at += 1) {
+        box.value = glue.code.slice(0, at);
+        box.dispatchEvent(new Event('input'));
+      }
+      box.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          keyCode: 13,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      await vi.waitFor(() => expect(values()['lotCode']).toBe('L-09'));
+
+      expect(values()).toMatchObject({
+        productId: 'p3',
+        lotExpiresOn: '2027-05-31',
+        quantity: '12',
+      });
+    });
+
     it('takes a serial number as the lot of a product kept by serial', async () => {
       q('stock-receive')!.click();
       await settle();

@@ -67,6 +67,8 @@ export interface PickSource {
   values?: readonly PickOption[];
   /** Why the search found nothing, where the screen can tell (a product selector, `UnofferedProducts`). */
   explainNone?: ExplainNone;
+  /** The page's own reader of scans, which takes a scan typed into this field whole (`PickField.readsScan`). */
+  readsScan?: (code: string) => void;
 }
 
 /**

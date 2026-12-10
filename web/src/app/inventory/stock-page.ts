@@ -315,6 +315,15 @@ export class StockPage implements OnInit {
     () => this.company()?.id,
     'stock-options',
   );
+  private readonly scans = inject(ScanBus);
+  /**
+   * A label scanned while the cursor sits in a picker, where a press on « Réceptionner » puts it, is read as one
+   * scanned with no field focused: its lot, use-by and location fill the movement too.
+   */
+  protected readonly readScan = (code: string): void => {
+    void this.scans.receive(code, 'wedge');
+  };
+
   protected readonly searchProducts = async (words: string): Promise<readonly PickOption[]> => {
     const companyId = this.company()?.id;
     if (!companyId) return [];
@@ -397,7 +406,7 @@ export class StockPage implements OnInit {
   constructor() {
     unsavedChanges(this.form, this.started);
     inject(UnsavedChanges).declare(this.partsTyped);
-    inject(ScanBus).handle((scan) => this.scanned(scan));
+    this.scans.handle((scan) => this.scanned(scan));
     // The address opens a movement once the places are read, which its form offers.
     effect(() => {
       const { operation: asked, product: productId, location: locationId } = this.asked();

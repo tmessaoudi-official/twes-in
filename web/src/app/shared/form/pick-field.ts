@@ -197,6 +197,12 @@ export class PickField {
   readonly inputId = input('');
   /** Whether the box empties once a row is taken, ready for the next: a field holding several records adds each. */
   readonly clearsAfterPick = input(false);
+  /**
+   * The page's own reader of scans, where the page reads them itself (a stock movement fills its product, lot, use-by
+   * and location from one label): a scan typed into this box is handed to it whole, as one typed with no field focused
+   * is, and the box keeps its words. Searching the code instead would take the product and drop the rest of the label.
+   */
+  readonly readsScan = input<((code: string) => void) | null>(null);
 
   readonly picked = output<PickOption | null>();
   /**
@@ -302,6 +308,13 @@ export class PickField {
 
     event.preventDefault();
     this.scanning.set(false);
+    const reads = this.readsScan();
+    if (reads !== null) {
+      this.asking += 1;
+      this.typed.setValue(this.pick() ?? '', { emitEvent: false });
+      reads(words);
+      return;
+    }
     const turn = ++this.asking;
     this.noneFound.set(null);
     const found = await this.search()(words);

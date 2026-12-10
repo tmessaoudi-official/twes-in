@@ -59,8 +59,9 @@
                   search: searchProducts,
                   explainNone: explainProducts,
                   value: productShown(),
+                  readsScan: readScan,
                 },
-                vendorId: { search: searchVendors, value: vendorShown() },
+                vendorId: { search: searchVendors, value: vendorShown(), readsScan: readScan },
               }"
               testId="stock-movement-form"
               (submitted)="save($event)"
