@@ -15,6 +15,7 @@ use App\ImportExport\Application\UnknownImportSubject;
 use App\Shared\Application\Spreadsheet\SpreadsheetFormat;
 use App\Shared\Application\Spreadsheet\SpreadsheetWriter;
 use App\Shared\Application\Spreadsheet\UnwritableSpreadsheet;
+use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Shared\Infrastructure\Storage\ScratchFiles;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
@@ -22,7 +23,6 @@ use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -72,7 +72,8 @@ final readonly class ImportTemplateController
         }
 
         if (false === $contents) {
-            throw new ServiceUnavailableHttpException(30, 'The template could not be read back; try again shortly.');
+            // unavailable-link: a link the browser follows, which shows the error page as it is, the Retry-After with it
+            throw new Unavailable('The template could not be read back; try again shortly.', Unavailable::FILE);
         }
 
         return new Response($contents, Response::HTTP_OK, [

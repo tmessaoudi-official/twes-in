@@ -7,6 +7,7 @@ import { DEMO_REFUSED, isDemoRefused } from '../demo/demo-refused-interceptor';
 import type { FieldRefusal } from '../form/field-refusals';
 import { formRefusalsIn } from '../form/form-refusals-api';
 import { saidAlready } from '../errors/said-already';
+import { withJsonBody } from '../errors/unknown-refusal-api';
 
 /** What the API refused the file for (a filter it cannot be made under), which fetching it again would meet again. */
 export interface ExportRefused {
@@ -39,24 +40,6 @@ export class ExportApi {
       const refusals = await formRefusalsIn(this.injector, await withJsonBody(error));
       return refusals.length > 0 ? { refusals } : 'failed';
     }
-  }
-}
-
-/** A refusal's answer with its body read: a file is asked for as bytes, so its 422 arrives as a Blob of JSON. */
-async function withJsonBody(error: unknown): Promise<unknown> {
-  if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) return error;
-  try {
-    const body: unknown = JSON.parse(await error.error.text());
-    return new HttpErrorResponse({
-      error: body,
-      headers: error.headers,
-      status: error.status,
-      statusText: error.statusText,
-      url: error.url ?? undefined,
-    });
-  } catch {
-    // A body that is not JSON names no refusal: the answer is a failure, said as one.
-    return error;
   }
 }
 

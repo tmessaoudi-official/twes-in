@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideRouter, Router } from '@angular/router';
@@ -7,6 +8,7 @@ import { TextsParts } from '../../shared/i18n/texts-part';
 import { COMPANY_CLOSING_TEXTS } from './company-closing-texts';
 import { of } from 'rxjs';
 import { AuthFacade } from '../../auth/auth-facade';
+import { refusedFor } from '../../shared/errors/said-already';
 import { Feedback } from '../../shared/feedback/feedback';
 import { FormatFacade } from '../../shared/i18n/format-facade';
 import { StepUp } from '../../shared/step-up/step-up';
@@ -145,17 +147,32 @@ describe('CompanyClosingActions', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['owner_only', 'company.closing.owner_only'],
-    ['refused', 'company.closing.failed'],
-  ] as const)('says why it was kept open (%s)', async (code, key) => {
-    api.closeDown.mockRejectedValue(new CompanyClosingRefused(code));
+  it.each([['owner_only', 'company.closing.owner_only']] as const)(
+    'says why it was kept open (%s)',
+    async (code, key) => {
+      api.closeDown.mockRejectedValue(new CompanyClosingRefused(code));
+
+      expect(await actions.close(company)).toBe(false);
+
+      expect(
+        feedback.said.filter((each) => each.kind === 'failure').map((each) => each.key),
+      ).toEqual([key]);
+    },
+  );
+
+  it('names an answer it has no words for by its code, and says a lost connection as the closing failing', async () => {
+    const refused = (status: number) =>
+      refusedFor(new HttpErrorResponse({ status }), new CompanyClosingRefused('refused'));
+    api.closeDown.mockRejectedValueOnce(refused(500)).mockRejectedValueOnce(refused(0));
 
     expect(await actions.close(company)).toBe(false);
+    expect(await actions.close(company)).toBe(false);
 
-    expect(feedback.said.filter((each) => each.kind === 'failure').map((each) => each.key)).toEqual(
-      [key],
-    );
+    const failures = feedback.said.filter((each) => each.kind === 'failure');
+    expect(failures.map((each) => [each.key, each.params])).toEqual([
+      ['feedback.unknown_refusal', { code: '500' }],
+      ['company.closing.failed', undefined],
+    ]);
   });
 
   it('reopens, reads the session again and says so; a reopening too late says the closing is final', async () => {

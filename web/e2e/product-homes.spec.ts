@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { wcagViolations } from './axe';
 import { aProduct, forget } from './catalogue';
 import { inACompany, signIn } from './session';
+import { runToken } from './run';
 
 // A product keeps several homes in an establishment, in an order, the first the main one: two places are added, the
 // second is moved above the first and becomes the main one, and a place taken away leaves the other. The run's own
@@ -46,7 +47,7 @@ async function putAway(page: Page, productId: string, shelfCode: string): Promis
 test('a product keeps several homes in an establishment, the first the main one', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const shelfCode = `E2E-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);

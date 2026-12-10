@@ -15,6 +15,7 @@ use App\Module\Invoices\Application\Print\NoCopyOfADraft;
 use App\Module\Invoices\Application\Print\PrintInvoice;
 use App\Module\Invoices\Infrastructure\ApiPlatform\Security\InvoicePermission;
 use App\Shared\Application\PdfRenderingFailed;
+use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -22,7 +23,6 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -50,7 +50,8 @@ final readonly class InvoicePdfCopyController
         } catch (NoCopyOfADraft $draft) {
             throw new ConflictHttpException('Only an issued invoice has a copy.', $draft);
         } catch (PdfRenderingFailed $failure) {
-            throw new ServiceUnavailableHttpException(30, 'The PDF could not be rendered; try again shortly.', $failure);
+            // unavailable-link: a link the browser follows, which shows the error page as it is, the Retry-After with it
+            throw new Unavailable('The PDF could not be rendered; try again shortly.', Unavailable::RENDERER, previous: $failure);
         }
 
         return new Response($printed->contents, Response::HTTP_OK, [

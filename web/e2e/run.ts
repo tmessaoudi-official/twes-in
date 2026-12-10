@@ -8,3 +8,11 @@
 export function runDigits(): string {
   return String(Date.now() % 1_000_000).padStart(6, '0');
 }
+
+/**
+ * The run's digits behind a letter, for a name a product search may read: digits alone are read there as a barcode.
+ * The same width every run, as `runDigits`; never `Date.now().toString(36)`, whose letters change a name's width.
+ */
+export function runToken(): string {
+  return `R${runDigits()}`;
+}

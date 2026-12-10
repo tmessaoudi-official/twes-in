@@ -41,7 +41,7 @@ final readonly class PurchasesOpenApi implements OpenApiFactoryInterface
                 ),
                 '401' => new Response('Not signed in'),
                 '404' => new Response('No such order in this company, no purchase.read, no product.cost.read where the company does not let others print it without its prices, or the module is switched off'),
-                '503' => new Response('The renderer could not produce the PDF'),
+                '503' => new Response('The renderer could not produce the PDF (renderer_unavailable); try again after Retry-After'),
             ],
             summary: 'An order to a vendor as a PDF',
             parameters: [$uuid('companyId', 'The company'), $uuid('purchaseOrderId', 'The order')],

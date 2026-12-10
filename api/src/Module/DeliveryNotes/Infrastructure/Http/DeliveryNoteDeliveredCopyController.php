@@ -14,6 +14,7 @@ use App\Module\DeliveryNotes\Application\NotDeliveredYet;
 use App\Module\DeliveryNotes\Application\PrintDeliveryNote;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Security\DeliveryNotePermission;
 use App\Shared\Application\PdfRenderingFailed;
+use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -21,7 +22,6 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -48,7 +48,8 @@ final readonly class DeliveryNoteDeliveredCopyController
         } catch (NotDeliveredYet $notYet) {
             throw new ConflictHttpException($notYet->getMessage(), $notYet);
         } catch (PdfRenderingFailed $failure) {
-            throw new ServiceUnavailableHttpException(30, 'The PDF could not be rendered; try again shortly.', $failure);
+            // unavailable-link: a link the browser follows, which shows the error page as it is, the Retry-After with it
+            throw new Unavailable('The PDF could not be rendered; try again shortly.', Unavailable::RENDERER, previous: $failure);
         }
 
         return new Response($printed->contents, Response::HTTP_OK, [

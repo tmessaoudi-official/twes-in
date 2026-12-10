@@ -11,6 +11,7 @@ import {
   loaded,
   unknownRefusal,
   unnamedRefusal,
+  unreachableAnswer,
 } from './unknown-refusal-api';
 
 const answer = (status: number, body: unknown) =>
@@ -41,6 +42,29 @@ describe('an answer a reader does not know', () => {
     for (const status of [400, 403, 409, 422, 500]) {
       expect(isUnreachable(answer(status, null))).toBe(false);
     }
+  });
+
+  it('is the API answering when its 503 names a reason: a part of the installation that did not do its work, said in its words', async () => {
+    const renderer = {
+      violations: [
+        {
+          propertyPath: '',
+          message: 'The PDF could not be rendered.',
+          payload: { reason: 'renderer_unavailable' },
+        },
+      ],
+    };
+    expect(isUnreachable(answer(503, renderer))).toBe(false);
+    expect(isUnreachable(answer(503, { error: 'demo_busy' }))).toBe(false);
+    expect(unknownRefusal(answer(503, renderer))).toEqual({ unknown: 'renderer_unavailable' });
+    // The database out of reach names a problem type, no reason: the server out of reach, said as such.
+    expect(isUnreachable(answer(503, { type: '/problems/database-unreachable' }))).toBe(true);
+    // A file asked for as bytes brings its answer as a Blob, read before the rule.
+    const blob = (body: unknown) => new Blob([JSON.stringify(body)], { type: 'application/json' });
+    expect(await unreachableAnswer(answer(503, blob(renderer)))).toBe(false);
+    expect(await unreachableAnswer(answer(503, new Blob(['<html>Bad gateway</html>'])))).toBe(true);
+    expect(await unreachableAnswer(answer(502, blob(renderer)))).toBe(true);
+    expect(await unreachableAnswer(answer(422, blob(renderer)))).toBe(false);
   });
 
   it("is said in the one sentence naming its code; a known code in the screen's own words", () => {

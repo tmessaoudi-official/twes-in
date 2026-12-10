@@ -67,6 +67,7 @@ final readonly class DemoEntryController
             return new JsonResponse(['error' => self::UNKNOWN_COUNTRY], Response::HTTP_BAD_REQUEST);
         }
         if (null === $claimed) {
+            // unavailable: the demo names its own code, demo_busy, which the sign-in page reads before the network rule
             return new JsonResponse(['error' => self::BUSY], Response::HTTP_SERVICE_UNAVAILABLE, ['Retry-After' => (string) self::TRY_AGAIN_AFTER]);
         }
         $owner = $this->users->ofId($claimed->ownerId) ?? throw new \LogicException('A claimed sandbox has its owner.');

@@ -66,6 +66,12 @@ describe('PlatformLegalFacade', () => {
     api.draft.mockRejectedValueOnce(demoAnswer());
     expect(await facade.shippedDraft()).toBeNull();
     expect(said()).toEqual(['platform.legal.shipped_failed']);
+
+    // An answer the API gave is named by its code, never said as a read to try again.
+    api.draft.mockRejectedValueOnce(new HttpErrorResponse({ status: 500 }));
+    expect(await facade.shippedDraft()).toBeNull();
+    const last = (TestBed.inject(Feedback) as RecordedFeedback).said.at(-1);
+    expect(last).toMatchObject({ key: 'feedback.unknown_refusal', params: { code: '500' } });
   });
 
   it('asks the operator for the proof the platform wants, then publishes the version', async () => {

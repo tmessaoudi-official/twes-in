@@ -17,6 +17,7 @@ use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
  * and the same request goes through once it answers again, a few seconds later after a restart. 503 with a Retry-After,
  * which a screen says as the server out of reach (`isUnreachable`), and a type of its own for whoever reads more.
  */
+// unavailable: the database out of reach is the server out of reach, which a screen rightly says as such
 final class DatabaseUnreachableProblem extends ServiceUnavailableHttpException implements ProblemExceptionInterface
 {
     public const string TYPE = '/problems/database-unreachable';

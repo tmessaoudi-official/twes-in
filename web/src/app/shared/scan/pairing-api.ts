@@ -13,17 +13,27 @@ import type {
 import { CSRF_HEADER, csrfToken } from '../session/csrf-token';
 import { SILENT } from '../feedback/activity-interceptor';
 import { refusedFor } from '../errors/said-already';
-import { isUnreachable, reportedFault } from '../errors/unknown-refusal-api';
+import { codeText, type UnknownRefusal } from '../errors/unknown-refusal';
+import { isUnreachable, reportedFault, unknownRefusal } from '../errors/unknown-refusal-api';
 
 export type PairingEcho = ScanPairingEcho;
 
 /** Why the API turned a pairing request away, or `network` when it could not be asked. */
 /** `too_fast`: the API asks for fewer sends a minute, which ends nothing: what it held back is sent again. */
-export type PairingRefusal = ScanPairingRefusal['error'] | 'too_fast' | 'network';
+/** An answer of the API's that is none of these, a server error, is named by its code (`UnknownRefusal`). */
+export type PairingRefusal = ScanPairingRefusal['error'] | 'too_fast' | 'network' | UnknownRefusal;
+
+const PAIRING_REFUSALS: readonly ScanPairingRefusal['error'][] = [
+  'unknown',
+  'claimed',
+  'expired',
+  'ended',
+  'invalid',
+];
 
 export class PairingRefused extends Error {
   constructor(readonly reason: PairingRefusal) {
-    super(`pairing refused: ${reason}`);
+    super(`pairing refused: ${codeText(reason)}`);
   }
 }
 
@@ -151,7 +161,12 @@ function refusalOf(error: unknown): PairingRefusal {
     return 'network';
   }
   if (error.status === 429) return 'too_fast';
-  const reason = (error.error as Partial<ScanPairingRefusal> | null)?.error;
-  if (reason !== undefined) return reason;
+  const reason: unknown = (error.error as Partial<ScanPairingRefusal> | null)?.error;
+  const known = PAIRING_REFUSALS.find((each) => each === reason);
+  if (known !== undefined) return known;
+  // A code this page has no words for is named as the API wrote it.
+  if (typeof reason === 'string' && reason !== '') return { unknown: reason };
+  // A server error is the API's answer, named by its code rather than read as a request it found invalid.
+  if (error.status >= 500) return unknownRefusal(error);
   return error.status === 404 ? 'unknown' : 'invalid';
 }

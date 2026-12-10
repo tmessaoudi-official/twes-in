@@ -30,13 +30,14 @@ class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
       import: { rejections: { on_or_after: 'Fin le {{day}} au plus tôt.' } },
+      feedback: { unknown_refusal: 'Refusé (code : {{code}}).' },
       reports: {
         total: 'Total',
         previous: 'Période comparée',
         unnamed: 'Non renseigné',
         empty: 'Rien sur cette période.',
         period: { this_month: 'Ce mois-ci', last_month: 'Le mois dernier' },
-        errors: { gone: 'Pas pour vous.', refused: 'Refusé.' },
+        errors: { gone: 'Pas pour vous.', refused: 'Refusé.', unavailable: 'Réessayez.' },
         columns: {
           category: 'Catégorie',
           gross: 'TTC',
@@ -211,7 +212,7 @@ describe('ReportPage', () => {
   });
 
   it('offers to read the report again when it could not be read', async () => {
-    report.set({ status: 'unavailable' });
+    report.set({ status: 'unavailable', failure: 'network' });
     const { el, harness } = await open('/reports/expenses-by-category');
     expect(el.querySelector('[data-testid="report-unavailable"]')).not.toBeNull();
     const asked = facade.loadReport.mock.calls.length;
@@ -221,6 +222,14 @@ describe('ReportPage', () => {
 
     expect(facade.loadReport).toHaveBeenCalledTimes(asked + 1);
     expect(lastAsked().from).toBe('2026-10-01');
+  });
+
+  it('says an answer it has no words for by its code, never as the connection', async () => {
+    report.set({ status: 'unavailable', failure: { unknown: '500' } });
+    const { el } = await open('/reports/expenses-by-category');
+    const said = el.querySelector('[data-testid="report-unavailable"]')?.textContent ?? '';
+    expect(said).toContain('Refusé (code : 500).');
+    expect(said).not.toContain('Réessayez.');
   });
 
   it('offers to read the catalogue again when it could not be read', async () => {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { SessionLeft } from '../shared/session/session-left';
 import { FORM_REFUSAL_TEXTS } from '../shared/form/form-refusal-texts';
@@ -74,9 +75,14 @@ describe('ReportsFacade', () => {
     expect(facade.report()).toEqual({ status: 'refused', refusal });
     expect(TestBed.inject(TextsParts).open).toHaveBeenCalledWith(FORM_REFUSAL_TEXTS);
 
-    report.mockRejectedValueOnce(new Error('offline'));
+    report.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
     await facade.loadReport('k1', 'takings', QUERY);
-    expect(facade.report().status).toBe('unavailable');
+    expect(facade.report()).toEqual({ status: 'unavailable', failure: 'network' });
+
+    // An answer the API gave is not the connection: the page names it by its code.
+    report.mockRejectedValueOnce(new HttpErrorResponse({ status: 500 }));
+    await facade.loadReport('k1', 'takings', QUERY);
+    expect(facade.report()).toEqual({ status: 'unavailable', failure: { unknown: '500' } });
   });
 
   it('never shows an earlier question’s answer over a later one’s', async () => {

@@ -14,6 +14,7 @@ use App\Module\Invoices\Application\FacturX\FacturXRefused;
 use App\Settings\Application\Rules\GovernsSetting;
 use App\Settings\Application\SettingCatalog;
 use App\Settings\Domain\ValueObject\SettingChain;
+use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Shared\Infrastructure\Validation\ContactRule;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Validator\Constraint;
@@ -451,6 +452,27 @@ final class RefusalReasonsTest extends KernelTestCase
         }
 
         self::assertContains(FacturXRefused::PDF_NOT_CONFORMANT, FacturXRefused::REASONS);
+        self::assertSame([], $unworded);
+    }
+
+    /**
+     * A part of the installation that did not do its work (the PDF renderer, a file to prepare) is said in its own words
+     * in every language, never as the server out of reach: the screen tells the two apart by this reason alone.
+     */
+    public function testEveryReasonAnUnavailablePartGivesIsWordedInEachLanguage(): void
+    {
+        $reasons = array_values((new \ReflectionClass(Unavailable::class))->getConstants());
+        self::assertContains(Unavailable::RENDERER, $reasons);
+        $unworded = [];
+        foreach (['fr', 'en', 'ar'] as $language) {
+            $translated = self::translated($language, self::FORM_REFUSALS);
+            foreach ($reasons as $reason) {
+                self::assertIsString($reason);
+                if (!\is_string($translated[$reason] ?? null) || '' === trim($translated[$reason])) {
+                    $unworded[] = "$language: $reason";
+                }
+            }
+        }
         self::assertSame([], $unworded);
     }
 

@@ -14,6 +14,7 @@ use App\Module\Invoices\Application\FacturX\FacturXRefused;
 use App\Module\Invoices\Application\InvoiceNotFound;
 use App\Module\Invoices\Infrastructure\ApiPlatform\Security\InvoicePermission;
 use App\Shared\Application\PdfRenderingFailed;
+use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
@@ -22,7 +23,6 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Uid\Uuid;
 
@@ -39,7 +39,7 @@ final readonly class FacturXController
     {
     }
 
-    #[Route('/api/companies/{companyId}/invoices/{invoiceId}/factur-x.xml', name: 'api_invoice_factur_x_xml', methods: ['GET'])]
+    #[Route('/api/companies/{companyId}/invoices/{invoiceId}/factur-x.xml', name: 'api_invoice_factur_x_xml', defaults: ['_api_respond' => true], methods: ['GET'])]
     public function xml(string $companyId, string $invoiceId): Response
     {
         [$company, $id] = $this->acting($companyId, $invoiceId);
@@ -59,7 +59,7 @@ final readonly class FacturXController
         ]);
     }
 
-    #[Route('/api/companies/{companyId}/invoices/{invoiceId}/factur-x.pdf', name: 'api_invoice_factur_x_pdf', methods: ['GET'])]
+    #[Route('/api/companies/{companyId}/invoices/{invoiceId}/factur-x.pdf', name: 'api_invoice_factur_x_pdf', defaults: ['_api_respond' => true], methods: ['GET'])]
     public function pdf(string $companyId, string $invoiceId): Response
     {
         [$company, $id] = $this->acting($companyId, $invoiceId);
@@ -70,7 +70,7 @@ final readonly class FacturXController
         } catch (FacturXRefused $refused) {
             return self::refusal($refused);
         } catch (PdfRenderingFailed $failure) {
-            throw new ServiceUnavailableHttpException(30, 'The Factur-X PDF could not be written; try again shortly.', $failure);
+            throw new Unavailable('The Factur-X PDF could not be written; try again shortly.', Unavailable::RENDERER, previous: $failure);
         }
 
         return new Response($file->contents, Response::HTTP_OK, [

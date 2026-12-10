@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { aProduct, forget, gtin, withCodes } from './catalogue';
 import { inACompany, signIn } from './session';
+import { runToken } from './run';
 
 // A wedge scanner's burst is told from a hand by the time between its keys. A page busy while the keys arrive handles
 // them late and far apart, so the shell must time each key by when it arrived (`KeyboardEvent.timeStamp`, which
@@ -20,7 +21,7 @@ test('a scan read while the page is busy and the processor slow still reads as o
     browserName !== 'chromium',
     'the processor is slowed and the keys sent through Chromium alone',
   );
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   await signIn(page);
   await inACompany(page, CSRF);
   const ids: string[] = [];

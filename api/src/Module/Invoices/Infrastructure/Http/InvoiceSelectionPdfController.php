@@ -23,6 +23,7 @@ use App\Module\Invoices\Domain\Exception\InvalidInvoice;
 use App\Module\Invoices\Infrastructure\ApiPlatform\Security\InvoicePermission;
 use App\Shared\Application\PdfRenderingFailed;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
+use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Shared\Infrastructure\Http\BulkFile;
 use App\Shared\Infrastructure\Http\LongRequest;
 use App\Shared\Infrastructure\Storage\ScratchFiles;
@@ -35,7 +36,6 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
-use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Uid\Uuid;
 
@@ -98,7 +98,7 @@ final readonly class InvoiceSelectionPdfController implements BulkFile, Declares
         } catch (NothingToPrint $refused) {
             throw DomainRule::refused(DomainRule::WHOLE_REQUEST, $refused->getMessage(), 'nothing_to_print', previous: $refused);
         } catch (PdfRenderingFailed $failure) {
-            throw new ServiceUnavailableHttpException(30, 'The PDF could not be rendered; try again shortly.', $failure);
+            throw new Unavailable('The PDF could not be rendered; try again shortly.', Unavailable::RENDERER, previous: $failure);
         }
 
         $this->audit->record(new AuditEntry('export', $company->getId(), 'export.downloaded', $account->getId(), ['subject' => 'invoices', 'format' => $format, 'filters' => array_keys($request->query->all())], $company->getId()));

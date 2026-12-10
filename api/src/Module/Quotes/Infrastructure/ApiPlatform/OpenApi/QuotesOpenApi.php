@@ -44,7 +44,7 @@ final readonly class QuotesOpenApi implements OpenApiFactoryInterface
                 '200' => new Response('The quote as a PDF', new \ArrayObject(['application/pdf' => new MediaType(new \ArrayObject(['type' => 'string', 'format' => 'binary']))])),
                 '401' => new Response('Not signed in'),
                 '404' => new Response('No such quote in this company, no quote.read, or the module is switched off'),
-                '503' => new Response('The PDF could not be rendered; try again shortly'),
+                '503' => new Response('The PDF could not be rendered (renderer_unavailable); try again after Retry-After'),
             ],
             summary: 'A quote as a PDF',
             description: 'A sent quote prints what sending kept; a draft prints across « BROUILLON », a cancelled one across « ANNULÉ ». Rendered on request, never stored.',

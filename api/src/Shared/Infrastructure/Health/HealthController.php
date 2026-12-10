@@ -98,6 +98,7 @@ final readonly class HealthController
                     'attachmentsPerSubject' => $this->attachmentsPerSubject,
                 ],
             ],
+            // unavailable: the health check's verdict is the status itself, read by the monitor and the health client
             $reachable ? Response::HTTP_OK : Response::HTTP_SERVICE_UNAVAILABLE,
         );
     }

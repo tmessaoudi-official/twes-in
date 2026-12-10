@@ -15,6 +15,7 @@ class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
       form: { errors: { max_length: 'Au plus {{max}} caractères.' } },
+      feedback: { unknown_refusal: 'Refusé (code : {{code}}).' },
       texts: {
         dialog: { marks: 'Gardez : {{marks}}', forms: 'Deux formes séparées par « | ».' },
         refusals: {
@@ -126,6 +127,16 @@ describe('TextDialog', () => {
     expect((q('text-dialog-value') as HTMLTextAreaElement).value).toBe('Facture');
     type('Facture %number%');
     expect(q('text-dialog-refusal')).toBeNull();
+  });
+
+  it('says an answer it has no words for by its code under the field', async () => {
+    await open();
+    save.mockResolvedValue({ kept: false, refusal: { unknown: 'brand_new' } });
+    type('Facture');
+
+    await press('text-dialog-save');
+
+    expect(q('text-dialog-refusal')?.textContent?.trim()).toBe('Refusé (code : brand_new).');
   });
 
   it('says beside a text its code counts with how its forms are written, and says nothing of them elsewhere', async () => {

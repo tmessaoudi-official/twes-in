@@ -143,7 +143,7 @@ scale-data:    ## SIZE=100k|1m|5m|10m: a large company (the demo's Carthage Cons
 	printf '%s\n' 'VACUUM (ANALYZE)' | docker compose exec -T postgres psql -U twes -d twes_scale
 
 operator-code: ## the seeded operator's authenticator code, with how long it lives (a wrong, reused or EXPIRED one spends the 5-per-5-minutes budget e2e also spends)
-	docker compose exec -T api php -r 'require "vendor/autoload.php"; $$left = 30 - (time() % 30); if ($$left < 12) { fwrite(STDERR, "waiting {$$left}s: the code now would expire while you type it\n"); sleep($$left); $$left = 30; } echo (new App\Identity\Infrastructure\Mfa\OtphpTotpCodes())->codeAt("JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", new DateTimeImmutable()), "  (valid {$$left}s)", PHP_EOL;'
+	docker compose exec -T api bin/console app:mfa:code JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP --min-left=12 --say-left --no-ansi
 
 api-openapi:   ## export the OpenAPI document the TypeScript types are generated from
 api-openapi: tools-image

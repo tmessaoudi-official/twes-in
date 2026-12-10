@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { wcagViolations } from './axe';
 import { aProduct, forget, gtin, withCodes } from './catalogue';
 import { inACompany, signIn } from './session';
+import { runToken } from './run';
 
 // A phone lent to a computer tab as a scanner. The phone is another
 // browser with no session at all; it claims the link the computer shows, and each code it sends acts once on the
@@ -14,7 +15,7 @@ test(
   'a phone scans for the computer with no sign-in, sees what it did, and its taps act there',
   { tag: '@phone' },
   async ({ page, browser }) => {
-    const run = Date.now().toString(36).toUpperCase();
+    const run = runToken();
     const code = gtin(`201${String(Date.now() % 1_000_000_000).padStart(9, '0')}`);
     await signIn(page);
     await inACompany(page, CSRF);
@@ -130,7 +131,7 @@ test(
   'a photo the phone takes lands in the gallery of the product open on the computer',
   { tag: '@phone' },
   async ({ page, browser }) => {
-    const reference = `PHP-${Date.now().toString(36).toUpperCase()}`;
+    const reference = `PHP-${runToken()}`;
     await signIn(page);
     await inACompany(page, CSRF);
     const phone = await browser.newContext({ ignoreHTTPSErrors: true });

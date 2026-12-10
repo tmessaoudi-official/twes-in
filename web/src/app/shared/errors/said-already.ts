@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { isDemoRefused } from '../demo/demo-refused-interceptor';
+import { sessionLapsed } from '../session/session-lapsed';
 import { SessionLeft } from '../session/session-left';
 import { nothingFoundSaid } from '../submissions/found-nothing-api';
 import { submissionProblemOf } from '../submissions/submission-interceptor';
@@ -26,7 +27,8 @@ export function refusedFor<R extends Error>(answer: unknown, refusal: R): R {
 
 /**
  * Whether an interceptor has already said this failure in words, wherever it was asked from: the demo's refusal, a
- * write still being made or made with its answer lost, a delete that found nothing there, a full disk, and an answer
+ * write still being made or made with its answer lost, a delete that found nothing there, a full disk, a session that
+ * ended while the page was open (said by the sign-in page the shell goes to), and an answer
  * dropped because the session moved while it was on its way (`SessionLeft`, said by nobody). A screen then shows no
  * error of its own, which would say it a second time or, worse, say something else (a 409 read as « someone changed
  * this », a 404 as the whole invoice lost). Read through the answers a refusal was built from.
@@ -40,6 +42,7 @@ export function saidAlready(error: unknown): boolean {
       isNumberingRefused(seen) ||
       isStorageFull(seen) ||
       nothingFoundSaid(seen) ||
+      sessionLapsed(seen) ||
       seen instanceof SessionLeft,
   );
 }

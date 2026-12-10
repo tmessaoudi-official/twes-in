@@ -6,7 +6,12 @@ import { firstValueFrom } from 'rxjs';
 import type { DocumentDesign, PreviewState } from './document-design-types';
 import { refusedFor } from '../shared/errors/said-already';
 import { codeText } from '../shared/errors/unknown-refusal';
-import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
+import {
+  failureOf,
+  isUnreachable,
+  unnamedRefusal,
+  withJsonBody,
+} from '../shared/errors/unknown-refusal-api';
 
 /** Why the API gave no picture, as the preview names it. */
 export class PreviewRefused extends Error {
@@ -43,7 +48,7 @@ export class DocumentDesignApi {
       );
       return await dataAddressOf(picture);
     } catch (error) {
-      throw refusedFor(error, new PreviewRefused(stateOf(error)));
+      throw refusedFor(error, new PreviewRefused(stateOf(await withJsonBody(error))));
     }
   }
 
@@ -77,6 +82,8 @@ function stateOf(error: unknown): Exclude<PreviewState, 'loading' | 'ready'> {
   // The company is the one the page is open on: its 404 is that it has no invoice yet (`nothing_to_preview`).
   if (error.status === 404) return 'nothing';
   if (error.status === 403) return 'forbidden';
+  // The renderer did not answer, the API saying so: the preview could not be prepared, to be tried again.
+  if (error.status === 503) return 'failed';
   return unnamedRefusal(error, 'failed');
 }
 

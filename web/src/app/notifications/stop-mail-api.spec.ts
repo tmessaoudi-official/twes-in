@@ -33,7 +33,8 @@ describe('StopMailApi', () => {
       [404, 'link_not_usable'],
       [429, 'too_many_attempts'],
       [500, { unknown: 'whatever' }],
-      [503, 'network'],
+      // A 503 naming its reason is the API answering that a part of it did not do its work.
+      [503, { unknown: 'whatever' }],
     ] as const) {
       const stopped = api.stop('the-token');
       http
@@ -42,5 +43,14 @@ describe('StopMailApi', () => {
 
       await expect(stopped).rejects.toEqual(new StopMailRefused(code));
     }
+  });
+
+  it('says a gateway answering for the API, naming nothing, as the connection', async () => {
+    const stopped = api.stop('the-token');
+    http
+      .expectOne('/api/notification-preferences/stop')
+      .flush(null, { status: 503, statusText: 'Service Unavailable' });
+
+    await expect(stopped).rejects.toEqual(new StopMailRefused('network'));
   });
 });

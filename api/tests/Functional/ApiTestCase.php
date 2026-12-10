@@ -691,6 +691,19 @@ abstract class ApiTestCase extends WebTestCase
     }
 
     /**
+     * A part of the installation the request needed did not do its work, answered as the screen tells it from a server
+     * out of reach: 503 with its Retry-After, and the reason as a refusal of the whole request.
+     */
+    protected function assertUnavailable(string $reason): void
+    {
+        self::assertResponseStatusCodeSame(Response::HTTP_SERVICE_UNAVAILABLE);
+        self::assertResponseHeaderSame('retry-after', '30');
+        $response = $this->client->getResponse();
+        self::assertJson((string) $response->getContent(), \sprintf('a refusal the screen reads, whatever was asked; got %s: %s', $response->headers->get('content-type'), substr((string) $response->getContent(), 0, 300)));
+        self::assertSame([$reason, []], $this->refusedWholeAs());
+    }
+
+    /**
      * Scalars out of a JSON body, asserted to be what they are. PHPStan runs at max here, so a test that
      * indexes straight into a decoded body is indexing into `mixed`.
      *

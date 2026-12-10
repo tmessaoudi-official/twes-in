@@ -2,6 +2,8 @@
 
 import { computed, inject, Injectable } from '@angular/core';
 import { saidAlready } from '../shared/errors/said-already';
+import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 import { keptAs } from '../shared/form/form-merge';
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import { sessionSignal } from '../shared/session/session-data';
@@ -21,7 +23,7 @@ import {
 /** A write's outcome: what was kept, why it was not, or nothing to say when an interceptor has said it already. */
 export type TextOutcome<T> =
   | { readonly kept: true; readonly answer: T }
-  | { readonly kept: false; readonly refusal: TextRefusalCode | null };
+  | { readonly kept: false; readonly refusal: TextRefusalCode | UnknownRefusal | null };
 
 /**
  * « Textes »: a page of the texts a level may word otherwise, read again as the words, the place or the language
@@ -130,7 +132,10 @@ export class TextsFacade {
       return { kept: true, answer };
     } catch (error) {
       if (saidAlready(error)) return { kept: false, refusal: null };
-      return { kept: false, refusal: error instanceof TextRefused ? error.code : 'unavailable' };
+      if (error instanceof TextRefused) return { kept: false, refusal: error.code };
+      // Only the connection is « try again in a moment »; an answer the API gave is named by its code.
+      const failure = failureOf(error);
+      return { kept: false, refusal: failure === 'network' ? 'unavailable' : failure };
     }
   }
 }

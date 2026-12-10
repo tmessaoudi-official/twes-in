@@ -4,7 +4,7 @@ import { inACompany, signIn } from './session';
 import { toast } from './toast';
 import { wcagViolations } from './axe';
 import { rowAction } from './rows';
-import { runDigits } from './run';
+import { runDigits, runToken } from './run';
 
 // G4 through the real stack: in the seeded Tunisian company, the owner creates a customer group, gives it its own
 // payment terms, files a business customer in it and finds the terms inherited on the customer, then adds a contact.
@@ -125,7 +125,7 @@ test("a customer in a group inherits the group's payment terms and gets a contac
 test('an e-mail the browser takes and the API refuses is said under the field, in the words a file is refused with', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const number = `E2E-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
@@ -154,7 +154,7 @@ test('an e-mail the browser takes and the API refuses is said under the field, i
 test('« Facturer ce client » from a customer just created opens a new invoice for them', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const number = `E2E-${run}`;
   const name = `Tunis Conseil ${run}`;
   await signIn(page);

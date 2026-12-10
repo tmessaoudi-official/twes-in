@@ -16,13 +16,13 @@ use App\Module\Purchases\Application\PurchaseOrderNotFound;
 use App\Module\Purchases\Infrastructure\ApiPlatform\Security\PurchaseOrderPermission;
 use App\Settings\Application\ReadSetting;
 use App\Shared\Application\PdfRenderingFailed;
+use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -54,7 +54,8 @@ final readonly class PurchaseOrderPdfController
         } catch (PurchaseOrderNotFound $absent) {
             throw new NotFoundHttpException('No such purchase order.', $absent);
         } catch (PdfRenderingFailed $failure) {
-            throw new ServiceUnavailableHttpException(30, 'The PDF could not be rendered; try again shortly.', $failure);
+            // unavailable-link: a link the browser follows, which shows the error page as it is, the Retry-After with it
+            throw new Unavailable('The PDF could not be rendered; try again shortly.', Unavailable::RENDERER, previous: $failure);
         }
 
         return new Response($printed->contents, Response::HTTP_OK, [

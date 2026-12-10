@@ -2,6 +2,8 @@
 
 import { inject, Injectable, Injector } from '@angular/core';
 import { sessionLeft } from '../shared/errors/said-already';
+import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { FORM_REFUSAL_TEXTS } from '../shared/form/form-refusal-texts';
 import { TextsParts } from '../shared/i18n/texts-part';
@@ -20,14 +22,15 @@ import { sessionSignal } from '../shared/session/session-data';
 /**
  * A report being read. `gone` is a report nobody here may read, of a module switched off, or that does not exist;
  * `refused` a question the API cannot answer, such as a period of more than a year, with the reason it gave, which tells
- * what to change.
+ * what to change; `unavailable` a report that could not be read, through the connection or by an answer the page has
+ * no words for, which it then names by its code rather than as the connection.
  */
 export type ReportState =
   | { readonly status: 'loading' }
   | { readonly status: 'ready'; readonly result: ReportResult }
   | { readonly status: 'gone' }
   | { readonly status: 'refused'; readonly refusal: FieldRefusal | null }
-  | { readonly status: 'unavailable' };
+  | { readonly status: 'unavailable'; readonly failure: 'network' | UnknownRefusal };
 
 /** The reports as signals: the catalogue the area offers, and the report on screen. */
 @Injectable({ providedIn: 'root' })
@@ -68,7 +71,7 @@ export class ReportsFacade {
           ? { status: 'gone' }
           : error instanceof ReportRefused
             ? { status: 'refused', refusal: await this.worded(error) }
-            : { status: 'unavailable' };
+            : { status: 'unavailable', failure: failureOf(error) };
     }
     if (mine === this.asked) this.reportSignal.set(state);
   }

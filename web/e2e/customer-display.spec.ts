@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { wcagViolations } from './axe';
 import { aCustomer, aProduct, forget, gtin, withCodes } from './catalogue';
 import { inACompany, signIn } from './session';
+import { runToken } from './run';
 
 // docs/SPEC.md § 7, 2026-09-23 slice 6: the customer display, a second window of the same browser, shows the line the
 // counter's scan went onto, priced taxes included, and waits again once the sale leaves the screen. It must be a page
@@ -13,7 +14,7 @@ test(
   'the customer display shows what the counter scans onto a sale, and waits again once it leaves',
   { tag: '@phone' },
   async ({ page }) => {
-    const run = Date.now().toString(36).toUpperCase();
+    const run = runToken();
     const code = gtin(`202${String(Date.now() % 1_000_000_000).padStart(9, '0')}`);
     await signIn(page);
     await inACompany(page, CSRF);

@@ -4,6 +4,8 @@ import { computed, inject, Injectable } from '@angular/core';
 import { Feedback } from '../shared/feedback/feedback';
 import { requestState } from '../shared/feedback/request-state';
 import { saidAlready, sessionLeft } from '../shared/errors/said-already';
+import { refusalKey } from '../shared/errors/unknown-refusal';
+import { failureOf } from '../shared/errors/unknown-refusal-api';
 import type { LegalLanguage } from '../shared/legal/legal-api';
 import type { LegalPage } from '../shared/legal/legal-pages';
 import { StepUp } from '../shared/step-up/step-up';
@@ -153,7 +155,13 @@ export class PlatformLegalFacade {
       return await this.api.draft(opened.page, opened.language);
     } catch (error) {
       if (!sessionLeft(error) && !saidAlready(error)) {
-        this.feedback.failure('platform.legal.shipped_failed');
+        // Only the connection is a read to try again; an answer the API gave is named by its code.
+        const failure = failureOf(error);
+        const { key, params } = refusalKey(
+          'platform.legal',
+          failure === 'network' ? 'shipped_failed' : failure,
+        );
+        this.feedback.failure(key, params);
       }
       return null;
     }

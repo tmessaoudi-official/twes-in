@@ -4,7 +4,7 @@ import { inACompany, signIn } from './session';
 import { toast } from './toast';
 import { wcagViolations } from './axe';
 import { rowAction } from './rows';
-import { runDigits } from './run';
+import { runDigits, runToken } from './run';
 
 // G10 inventory through the real stack: in the seeded company, a product made for the run keeps stock; the owner
 // files a location under the default one of the company's default establishment, receives ten pieces there, a
@@ -275,7 +275,7 @@ async function retire(
 const quantity = (row: Locator): Locator => row.locator('[data-column="quantity"]');
 
 test('a delivery shared over two places lands whole at both', async ({ page }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const reference = `E2E-SPL-${run}`;
   const customerNumber = `E2E-SPL-${run}`;
   const locationCode = `E2E-${run}`;

@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { wcagViolations } from './axe';
 import { aProduct, forget } from './catalogue';
 import { inACompany, signIn } from './session';
+import { runToken } from './run';
 
 // docs/SPEC.md § 7, 2026-09-26 23:04: « Journal d'activité », in Paramètres › Équipe, says who did what to which record
 // and opens the record from its line.
@@ -11,7 +12,7 @@ const CSRF = '0123456789abcdef0123456789abcdef';
 test('a product just created is in the activity journal, said in words, and opens from its line', async ({
   page,
 }) => {
-  const reference = `JOURNAL-${Date.now().toString(36).toUpperCase()}`;
+  const reference = `JOURNAL-${runToken()}`;
   await signIn(page);
   await inACompany(page, CSRF);
   const ids: string[] = [];

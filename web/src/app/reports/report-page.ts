@@ -57,6 +57,7 @@ import {
   type ReportRow,
 } from './reports-types';
 import { ReadFailed } from '../shared/feedback/read-failed';
+import { RefusalPipe } from '../shared/errors/refusal-pipe';
 
 /** What a change may move in a report: the documents, the stock, the expenses and who may read what. */
 export const REPORT_KINDS = [
@@ -85,6 +86,7 @@ const NO_OPTIONS = { options: [] } as const;
   selector: 'app-report-page',
   imports: [
     ReadFailed,
+    RefusalPipe,
     AmountPipe,
     DayCalendarButton,
     DayInput,
@@ -168,6 +170,11 @@ export class ReportPage implements OnInit {
     return state.status === 'refused' && state.refusal !== null
       ? refusedError(this.translate, state.refusal, state.refusal.params, this.figures)
       : null;
+  });
+  /** An answer the API gave that the page has no words for, said by its code; null for the connection. */
+  protected readonly unreadAnswer = computed(() => {
+    const state = this.state();
+    return state.status === 'unavailable' && state.failure !== 'network' ? state.failure : null;
   });
   protected readonly compared = computed(() => this.result()?.comparisonFrom != null);
   protected readonly headings = computed(() =>

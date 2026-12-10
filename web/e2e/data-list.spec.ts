@@ -6,6 +6,7 @@ import { choiceSaved, forgetPresentationChoices } from './presentation';
 import { OPERATOR_EMAIL as EMAIL, inACompany, signIn as logIn } from './session';
 import { sidewaysOverflow } from './overflow';
 import { expectHolds, pickOption } from './select';
+import { runToken } from './run';
 
 // G2b and G3b: presentation preferences survive a reload, and a fresh browser, through the API's presentation
 // chain, and the list chrome every screen shares stays accessible with its column chooser open, at desktop and
@@ -324,7 +325,7 @@ test('on a laptop the stock list shows each row’s quantity clear of the row ac
   await logIn(page);
   await inACompany(page, '0123456789abcdef0123456789abcdef');
   // The seeded company holds no stock, so the run receives its own, and the list is searched for it.
-  const reference = `E2E-QTY-${Date.now().toString(36).toUpperCase()}`;
+  const reference = `E2E-QTY-${runToken()}`;
   const productId = await aProduct(page, reference);
   try {
     await stockKept(page, productId, true);

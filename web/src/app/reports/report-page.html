@@ -164,7 +164,11 @@
           retryTestId="report-retry"
           (retry)="readAgain()"
         >
-          {{ 'reports.errors.unavailable' | translate }}
+          @if (unreadAnswer(); as answer) {
+            {{ answer | refusal: 'reports.errors' }}
+          } @else {
+            {{ 'reports.errors.unavailable' | translate }}
+          }
         </app-read-failed>
       }
     }

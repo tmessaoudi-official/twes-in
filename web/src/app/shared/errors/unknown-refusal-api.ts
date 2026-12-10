@@ -9,9 +9,10 @@ import { PAGE_FAULT, type UnknownRefusal } from './unknown-refusal';
 
 /**
  * No answer at all, or a gateway answering for an API that is restarting: a lost connection, never a refusal, which
- * every reader of an unknown answer and the phone's pairing read alike.
+ * every reader of an unknown answer, the activity bar and the phone's pairing read alike. A 503 the API gave naming
+ * its reason (the PDF renderer that did not answer, a file it could not prepare) is the API answering, not one of them.
  */
-const UNREACHABLE: ReadonlySet<number> = new Set([0, 502, 503, 504]);
+export const UNREACHABLE_STATUSES: ReadonlySet<number> = new Set([0, 502, 503, 504]);
 
 export { LoadFailed, loaded } from './load-failed';
 
@@ -19,8 +20,48 @@ export { LoadFailed, loaded } from './load-failed';
 export function isUnreachable(error: unknown): boolean {
   return (
     error instanceof LoadFailed ||
-    (error instanceof HttpErrorResponse && UNREACHABLE.has(error.status))
+    (error instanceof HttpErrorResponse &&
+      UNREACHABLE_STATUSES.has(error.status) &&
+      // A 502 or 504 is the gateway's own; only the API answers 503 naming why.
+      !(error.status === 503 && namesItsReason(error.error)))
   );
+}
+
+/**
+ * The same rule for an answer whose body may still be bytes: a file asked for as a Blob brings its JSON as one, read
+ * before the rule, so a renderer that did not answer is never said as the server out of reach.
+ */
+export async function unreachableAnswer(error: unknown): Promise<boolean> {
+  return isUnreachable(await withJsonBody(error));
+}
+
+/**
+ * An answer with its body read: a file is asked for as bytes, so its refusal arrives as a Blob of JSON. A body that
+ * is not JSON (a gateway's page) is left as it came, and names nothing.
+ */
+export async function withJsonBody(error: unknown): Promise<unknown> {
+  if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) return error;
+  try {
+    const body: unknown = JSON.parse(await error.error.text());
+    return new HttpErrorResponse({
+      error: body,
+      headers: error.headers,
+      status: error.status,
+      statusText: error.statusText,
+      url: error.url ?? undefined,
+    });
+  } catch {
+    // failure-kept: a body that is not JSON names no refusal; the answer stays as it came, said by its status.
+    return error;
+  }
+}
+
+/** Whether a body is the API's own answer naming why: an `{error}` code, or a refusal carrying its reason. */
+function namesItsReason(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) return false;
+  const code = (body as Record<string, unknown>)['error'];
+  if (typeof code === 'string' && code !== '') return true;
+  return refusalsIn(body).some((refusal) => refusal.reason !== null);
 }
 
 /**

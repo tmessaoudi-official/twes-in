@@ -2,6 +2,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { signIn } from './session';
 import { toast } from './toast';
+import { runToken } from './run';
 
 // Live data (docs/SPEC.md § 7, 2026-09-17), through the real stack and Centrifugo: two tabs of the same company, one
 // adds a customer group and the other shows it without being reloaded, then sees it go when it is deleted.
@@ -10,7 +11,7 @@ const CSRF = '0123456789abcdef0123456789abcdef';
 test('a change made in one tab reaches a list open in another without a reload', async ({
   browser,
 }) => {
-  const name = `LIVE ${Date.now().toString(36).toUpperCase()}`;
+  const name = `LIVE ${runToken()}`;
   const writer = await (await browser.newContext()).newPage();
   const watcher = await (await browser.newContext()).newPage();
   await signIn(writer);
@@ -135,7 +136,7 @@ async function reviseCustomer(
 test('an open customer takes what another person saved, and keeps what is being typed', async ({
   browser,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const number = `LIVE-${run}`;
   const writer = await (await browser.newContext()).newPage();
   const watcher = await (await browser.newContext()).newPage();

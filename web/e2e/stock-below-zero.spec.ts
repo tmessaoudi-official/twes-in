@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { wcagViolations } from './axe';
 import { aProduct, forget, stockKept } from './catalogue';
 import { inACompany, signIn } from './session';
+import { runToken } from './run';
 
 // Decisions Log 2026-10-28 00:13: « À surveiller › Sous zéro » holds every product a sale took below zero at a place,
 // reorder point or not, with « Compter » beside it opening the count there; a count takes it off.
@@ -128,7 +129,7 @@ async function countedAt(
 test('a sale without stock puts the product « Sous zéro », and counting it there takes it off', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const reference = `ZERO-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);

@@ -5,7 +5,7 @@ import { aCustomer, aProduct, aVendor, forget, retireVendor } from './catalogue'
 import { forgetPresentationChoices } from './presentation';
 import { sidewaysOverflow } from './overflow';
 import { inACompany, signIn } from './session';
-import { runDigits } from './run';
+import { runDigits, runToken } from './run';
 import { chooseLanguage } from './language';
 
 // A list hides its lowest columns when they do not fit and names them in the chooser. On the widest page every
@@ -177,7 +177,7 @@ async function noValueCut(page: Page, paths: readonly string[]): Promise<number>
 test.describe('no list cuts a value', () => {
   // The run's own records, each as long as its fields allow, so a code and a name wider than their columns declare are
   // read whatever else the company holds: CI's seed gives the operator a company and no row.
-  const code = `F${Date.now().toString(36)}-QUINCAILLERIE-GENERALE`.slice(0, 32);
+  const code = `F${runToken()}-QUINCAILLERIE-GENERALE`.slice(0, 32);
   let customer = '';
   let product = '';
   let vendor = '';

@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { aCustomer, aProduct, aVendor, forget, retireVendor } from './catalogue';
 import { inACompany, signIn } from './session';
+import { runToken } from './run';
 
 // « Ajouter à… »: products chosen on the list go onto an open draft, which its editor shows on its lines, unsaved.
 const CSRF = '0123456789abcdef0123456789abcdef';
@@ -45,7 +46,7 @@ async function cancelled(page: Page, invoiceId: string): Promise<void> {
 test('products chosen on the list go onto an open draft invoice, unsaved until it is saved', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const reference = `ADD-${run}`;
   const customer = `E2E-ADD-${run}`;
   await signIn(page);
@@ -129,7 +130,7 @@ async function orderCancelled(page: Page, orderId: string): Promise<void> {
 test('products chosen on the list go onto an open order to a vendor, found by that vendor', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const reference = `ADDPO-${run}`;
   const vendorNumber = `E2E-ADDPO-${run}`;
   await signIn(page);

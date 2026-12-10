@@ -30,6 +30,8 @@ test long bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/secrets-o
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/action-pins.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/release-lane.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/e2e-environment.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/e2e-run-tokens.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/php-snippets.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/release-overlay.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/release/tests/publish.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/release/tests/tag-release.test.sh
@@ -81,6 +83,7 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/icons
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/npm-install-scripts.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/float-casts.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/taken-conflicts.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/unavailable-answers.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/git-pipe-readers.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/fiscal-test-door.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/build-extra-ca.test.sh
@@ -168,6 +171,8 @@ gate parallel bash scripts/gates/secrets-overlay.sh
 gate parallel bash scripts/gates/action-pins.sh
 gate parallel bash scripts/gates/release-lane.sh
 gate parallel bash scripts/gates/e2e-environment.sh
+gate parallel bash scripts/gates/e2e-run-tokens.sh
+gate parallel bash scripts/gates/php-snippets.sh
 gate parallel bash scripts/gates/release-overlay.sh
 gate parallel bash scripts/gates/monitor-config.sh
 gate parallel bash scripts/gates/version-pins.sh
@@ -211,6 +216,7 @@ gate parallel bash scripts/gates/icons-declared.sh
 gate parallel bash scripts/gates/npm-install-scripts.sh
 gate parallel bash scripts/gates/float-casts.sh
 gate parallel bash scripts/gates/taken-conflicts.sh
+gate parallel bash scripts/gates/unavailable-answers.sh
 gate parallel bash scripts/gates/git-pipe-readers.sh
 gate long bash scripts/gates/fiscal-test-door.sh
 gate parallel bash scripts/gates/build-extra-ca.sh

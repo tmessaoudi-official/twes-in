@@ -4,6 +4,7 @@ import { wcagViolations } from './axe';
 import { aProduct, forget, gtin, withCodes } from './catalogue';
 import { fakeCameraShowing } from './fake-camera';
 import { inACompany, signIn } from './session';
+import { runToken } from './run';
 
 // docs/SPEC.md § 7, 2026-09-23 09:45, slice 3: the device's camera scans like a handheld scanner, continuously, and
 // what it reads goes where a scanner's keystrokes go. Chrome's fake camera plays a picture of a real EAN-13, so the
@@ -25,7 +26,7 @@ test.use({
 test('the camera puts a product in view on the draft invoice once, as a till counts one item', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   await signIn(page);
   await inACompany(page, CSRF);
   const ids: string[] = [];

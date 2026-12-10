@@ -70,7 +70,22 @@ describe('TextsFacade', () => {
     const outcome = await facade.reset(company, 'fr', title);
 
     expect(proof.request).not.toHaveBeenCalled();
-    expect(outcome).toEqual({ kept: false, refusal: 'unavailable' });
+    // An answer the API gave is named by its code, never said as « try again in a moment ».
+    expect(outcome).toEqual({ kept: false, refusal: { unknown: 'step_up_required' } });
+  });
+
+  it('says only a lost connection as unavailable, and an answer it has no words for by its code', async () => {
+    api.write.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
+    expect(await facade.write(company, 'fr', title, 'x', 1)).toEqual({
+      kept: false,
+      refusal: 'unavailable',
+    });
+
+    api.write.mockRejectedValueOnce(new HttpErrorResponse({ status: 500 }));
+    expect(await facade.write(company, 'fr', title, 'x', 1)).toEqual({
+      kept: false,
+      refusal: { unknown: '500' },
+    });
   });
 
   it('answers a refusal’s reason, and nothing to say for what an interceptor has said', async () => {

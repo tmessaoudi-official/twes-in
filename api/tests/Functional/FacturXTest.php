@@ -23,6 +23,7 @@ use App\Settings\Application\ChangeSettings;
 use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Domain\Model\PostalAddress;
+use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Shared\Infrastructure\Pdf\GotenbergFacturXPdf;
 use App\Shared\Infrastructure\Pdf\GotenbergPdfRenderer;
 use App\Tenancy\Domain\Model\Company;
@@ -297,8 +298,9 @@ final class FacturXTest extends ApiTestCase
         // Kept for the next request: a reboot would hand it a fresh fake that does not fail.
         $this->client->disableReboot();
         static::getContainer()->get(FakeFacturXPdf::class)->failing = true;
-        $this->client->request('GET', $this->path($id).'/factur-x.pdf');
-        self::assertResponseStatusCodeSame(Response::HTTP_SERVICE_UNAVAILABLE);
+        // Asked as the screen's HttpClient asks, which reads the refusal from the answer.
+        $this->getJson($this->path($id).'/factur-x.pdf');
+        $this->assertUnavailable(Unavailable::RENDERER);
     }
 
     /**

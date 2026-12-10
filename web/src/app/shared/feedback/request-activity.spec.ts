@@ -194,11 +194,12 @@ describe('RequestActivity', () => {
   });
 
   it('notices a session that ended while the page was open, but not a refused sign-in', () => {
-    activity().failed(401, '/api/auth/login');
-    activity().failed(401, '/api/auth/me');
+    expect(activity().failed(401, '/api/auth/login')).toBe(false);
+    expect(activity().failed(401, '/api/auth/me')).toBe(false);
     expect(activity().sessionExpired()).toBe(false);
 
-    activity().failed(401, '/api/companies/c1/customers');
+    // Taken for the session's end, which the sign-in page says: the request's own reader says nothing more.
+    expect(activity().failed(401, '/api/companies/c1/customers')).toBe(true);
     expect(activity().sessionExpired()).toBe(true);
     activity().acknowledgeExpiry();
     expect(activity().sessionExpired()).toBe(false);
@@ -219,7 +220,7 @@ describe('RequestActivity', () => {
   it('takes a refusal that arrives once nobody is signed in for the sign-out it follows, not for a session that ended', () => {
     me.set(null);
 
-    activity().failed(401, '/api/me/notifications');
+    expect(activity().failed(401, '/api/me/notifications')).toBe(false);
 
     expect(activity().sessionExpired()).toBe(false);
   });

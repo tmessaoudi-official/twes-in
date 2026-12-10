@@ -251,7 +251,9 @@
       "field_shape_kept": "La fiche, la clé et le type d’un champ ne changent plus : déclarez un autre champ.",
       "invalid_establishment_code": "Le code compte 1 à 16 lettres sans accent ou chiffres, sans espace ni autre signe.",
       "invalid_tax_code": "Le code commence par une majuscule sans accent, puis jusqu’à 31 majuscules, chiffres ou soulignés (exemple : TVA19).",
-      "no_purchase_attestation": "Le régime de ce client ne demande pas d’attestation d’achat : videz ces champs."
+      "no_purchase_attestation": "Le régime de ce client ne demande pas d’attestation d’achat : videz ces champs.",
+      "renderer_unavailable": "Le document n’a pas pu être produit : le moteur PDF n’a pas répondu. Réessayez dans un instant.",
+      "file_unprepared": "Le fichier n’a pas pu être préparé sur le serveur. Réessayez dans un instant."
     }
   }
 }

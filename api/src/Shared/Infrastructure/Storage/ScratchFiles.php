@@ -10,8 +10,8 @@ declare(strict_types=1);
 namespace App\Shared\Infrastructure\Storage;
 
 use App\Shared\Application\Storage\StorageFull;
+use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 /**
  * A file a request prepares on the server's own disk and hands over or reads (a download being written, an import's
@@ -34,8 +34,8 @@ final readonly class ScratchFiles
      *
      * @param string $folder where it is made; empty for the system's temporary directory
      *
-     * @throws StorageFull                     when the disk has no room left for it
-     * @throws ServiceUnavailableHttpException when it could not be made otherwise
+     * @throws StorageFull when the disk has no room left for it
+     * @throws Unavailable when it could not be made otherwise
      */
     public function path(string $prefix, string $folder = ''): string
     {
@@ -48,14 +48,14 @@ final readonly class ScratchFiles
     }
 
     /** What a file that could not be written answers: the disk out of room in words, else a moment to wait. */
-    public function unprepared(?\Throwable $failure, string $folder = ''): StorageFull|ServiceUnavailableHttpException
+    public function unprepared(?\Throwable $failure, string $folder = ''): StorageFull|Unavailable
     {
         $free = @disk_free_space(self::folder($folder));
         if (\is_float($free) && $free < $this->roomMinimum) {
             return new StorageFull(\sprintf('The disk under %s has no room left to prepare a file.', self::folder($folder)), 0, $failure);
         }
 
-        return new ServiceUnavailableHttpException(30, self::UNPREPARED, $failure);
+        return new Unavailable(self::UNPREPARED, Unavailable::FILE, previous: $failure);
     }
 
     private static function folder(string $folder): string

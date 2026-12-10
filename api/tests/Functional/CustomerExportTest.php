@@ -18,6 +18,7 @@ use App\Module\Customers\Domain\Model\CustomerGroup;
 use App\Shared\Application\Spreadsheet\SpreadsheetFormat;
 use App\Shared\Application\Spreadsheet\SpreadsheetWriter;
 use App\Shared\Application\Spreadsheet\UnwritableSpreadsheet;
+use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Shared\Infrastructure\Storage\ScratchFiles;
 use App\Tenancy\Domain\Model\Company;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -144,7 +145,7 @@ final class CustomerExportTest extends ApiTestCase
         self::assertResponseStatusCodeSame($status);
         self::assertSame(507 === $status ? '/problems/storage-full' : null, 507 === $status ? ($this->json()['type'] ?? null) : null);
         if (503 === $status) {
-            self::assertResponseHeaderSame('retry-after', '30');
+            $this->assertUnavailable(Unavailable::FILE);
         }
     }
 

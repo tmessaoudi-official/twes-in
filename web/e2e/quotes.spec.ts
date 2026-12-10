@@ -4,6 +4,7 @@ import { inACompany, signIn } from './session';
 import { wcagViolations } from './axe';
 import { choose, expectFacetCount } from './select';
 import { toast } from './toast';
+import { runToken } from './run';
 
 // Quotes through the real stack: in the seeded Tunisian company, the owner drafts a quote for a customer made for the
 // run, previews its PDF, marks it sent and finds it numbered from its own series, records the customer's yes, then
@@ -176,7 +177,7 @@ async function acceptedQuote(
 test('a quote is drafted, sent, accepted and invoiced into a draft invoice', async ({ page }) => {
   // The quote through every screen, then a second one added to the invoice the first became.
   test.setTimeout(90_000);
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const customerNumber = `E2E-DV-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
@@ -275,7 +276,7 @@ test('an accepted quote takes a deposit invoice, which its final invoice gives b
 }) => {
   // The quote, its deposit, the final invoice and a credit note of part of it, each issued through the screens.
   test.setTimeout(90_000);
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const customerNumber = `E2E-AC-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
@@ -391,7 +392,7 @@ test('an accepted quote is delivered by a note, which names it, and is no longer
   // « Livrer » on an accepted quote: the draft note it opens names the quote, and once validated the quote reads
   // « Livré », lists the note and offers its whole invoice no more, which would bill the goods twice.
   test.setTimeout(90_000);
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const customerNumber = `E2E-DL-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
@@ -438,7 +439,7 @@ test('who answered a quote is named at the answer, put right, taken back and sea
 }) => {
   // A quote drafted, sent and answered through the screens, a correction scanned for accessibility, and its undo.
   test.setTimeout(60_000);
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   // Digits only: a name of letters changes its width from run to run, which moves the list's columns.
   const named = `Sami ${Date.now().toString().slice(-8)}`;
   const customerNumber = `E2E-QRCV-${run}`;

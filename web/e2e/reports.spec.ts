@@ -4,6 +4,7 @@ import { wcagViolations } from './axe';
 import { choose } from './select';
 import { inACompany, OPERATOR_PASSWORD, signIn } from './session';
 import { answerStepUp } from './step-up';
+import { runToken } from './run';
 
 // « Rapports » through the real stack (docs/SPEC.md § 7, 2026-09-24 12:05): an expense recorded under this run's own
 // category is counted in « Dépenses par catégorie » for this month, its row opens the expenses list narrowed to it, and
@@ -60,7 +61,7 @@ test('a recorded expense is counted by category, opens its list, and the report 
 }) => {
   // An expense filed and recorded, the report read twice, a list and a download: more than the default 30 s.
   test.setTimeout(90_000);
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const category = `Rapport ${run}`;
   const description = `Fournitures ${run}`;
   await signIn(page);

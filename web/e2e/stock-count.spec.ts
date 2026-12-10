@@ -5,6 +5,7 @@ import { aProduct, forget, gtin, stockKept, withCodes } from './catalogue';
 import { scan } from './scan';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
+import { runToken } from './run';
 
 // docs/SPEC.md § 7, 2026-09-23 slice 8: count mode. What is scanned at a location is tallied there, and recording sets
 // that location's stock of it to what was counted.
@@ -13,7 +14,7 @@ const CSRF = '0123456789abcdef0123456789abcdef';
 test('count mode tallies what is scanned at a location and records it as the stock there', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const reference = `CNT-${run}`;
   const code = gtin(`204${String(Date.now() % 1_000_000_000).padStart(9, '0')}`);
   await signIn(page);
@@ -75,7 +76,7 @@ test('count mode tallies what is scanned at a location and records it as the sto
 // A line keeps the location it was scanned at: the same product counted on two shelves is two lines, shown under each
 // shelf. Nothing is recorded, so the shelf the run made has seen no movement and is deleted afterwards.
 test('a product counted on two shelves is a line under each', async ({ page }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const shelfCode = `CNT-${run}`;
   const code = gtin(`205${String(Date.now() % 1_000_000_000).padStart(9, '0')}`);
   await signIn(page);

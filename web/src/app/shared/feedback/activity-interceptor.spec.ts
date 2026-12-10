@@ -3,6 +3,7 @@
 import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { saidAlready } from '../errors/said-already';
 import { activityInterceptor, SILENT } from './activity-interceptor';
 import { RequestActivity } from './request-activity';
 
@@ -59,6 +60,56 @@ describe('activityInterceptor', () => {
     backend().expectOne('/api/customers').flush({}, { status: 422, statusText: 'Unprocessable' });
 
     expect(activity.failed).toHaveBeenCalledWith(422, '/api/customers');
+  });
+
+  it('counts a 503 naming its reason as the API answering, never as the server out of reach', async () => {
+    http()
+      .get('/api/invoices/1/pdf', { responseType: 'blob' })
+      .subscribe({ error: () => undefined });
+    const body = {
+      violations: [{ propertyPath: '', message: 'm', payload: { reason: 'renderer_unavailable' } }],
+    };
+    backend()
+      .expectOne('/api/invoices/1/pdf')
+      .flush(new Blob([JSON.stringify(body)], { type: 'application/json' }), {
+        status: 503,
+        statusText: 'Service Unavailable',
+      });
+    await vi.waitFor(() => expect(activity.reached).toHaveBeenCalledOnce());
+    expect(activity.failed).not.toHaveBeenCalled();
+  });
+
+  it('still reports a 503 naming nothing, a gateway answering for a restarting API', async () => {
+    http()
+      .get('/api/customers')
+      .subscribe({ error: () => undefined });
+    backend()
+      .expectOne('/api/customers')
+      .flush('Bad gateway', { status: 503, statusText: 'Service Unavailable' });
+    await vi.waitFor(() => expect(activity.failed).toHaveBeenCalledWith(503, '/api/customers'));
+    expect(activity.reached).not.toHaveBeenCalled();
+  });
+
+  it('marks a refusal taken for the session ending as said, so the screen asking says nothing more', () => {
+    activity.failed.mockReturnValueOnce(true);
+    let caught: unknown = null;
+    http()
+      .get('/api/companies/c1/customers')
+      .subscribe({ error: (error: unknown) => (caught = error) });
+    backend()
+      .expectOne('/api/companies/c1/customers')
+      .flush({}, { status: 401, statusText: 'Unauthorized' });
+    expect(activity.failed).toHaveBeenCalledWith(401, '/api/companies/c1/customers');
+    expect(saidAlready(caught)).toBe(true);
+  });
+
+  it('leaves a refusal not taken for the session ending to the screen asking', () => {
+    let caught: unknown = null;
+    http()
+      .post('/api/auth/login', {})
+      .subscribe({ error: (error: unknown) => (caught = error) });
+    backend().expectOne('/api/auth/login').flush({}, { status: 401, statusText: 'Unauthorized' });
+    expect(saidAlready(caught)).toBe(false);
   });
 
   it('leaves a silent request out of the activity shown, while still watching its failures', () => {

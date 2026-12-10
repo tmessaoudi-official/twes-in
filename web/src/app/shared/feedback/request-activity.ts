@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { type Subscription, take } from 'rxjs';
+import { UNREACHABLE_STATUSES } from '../errors/unknown-refusal-api';
 import { HealthApi } from '../health/health-api';
 import { Session } from '../session/session';
 import { Feedback } from './feedback';
@@ -22,8 +23,6 @@ export const SLOW_AFTER_MS = 8_000;
 /** How long to wait before each new health check while the API cannot be reached, the last one repeating. */
 export const RETRY_DELAYS_S = [2, 4, 8, 16, 30] as const;
 
-/** A status that means the API itself did not answer: no response at all, or a gateway answering for it. */
-const UNREACHABLE = new Set([0, 502, 503, 504]);
 /** A 401 here is a refused sign-in or nobody signed in yet, not a session that ended. */
 const AUTH_PATHS = /^\/api\/auth\//;
 
@@ -129,17 +128,23 @@ export class RequestActivity {
     if (this.unavailable()) this.recovered();
   }
 
-  failed(status: number, url: string): void {
-    if (UNREACHABLE.has(status)) {
+  /**
+   * A request failed with this status: the API out of reach starts the health checks, anything else proves it is
+   * there. Says whether the failure was taken for the session ending, which the sign-in page then says.
+   */
+  failed(status: number, url: string): boolean {
+    // The interceptor has read the body: a 503 naming its reason reached here as `reached()`.
+    if (UNREACHABLE_STATUSES.has(status)) {
       if (!this.unavailable()) {
         this.attempt = 0;
         this.waitForNextCheck();
       }
-      return;
+      return false;
     }
     this.reached();
-    if (status === 401 && !AUTH_PATHS.test(url) && this.signedIn())
-      this.sessionExpiredSignal.set(true);
+    if (status !== 401 || AUTH_PATHS.test(url) || !this.signedIn()) return false;
+    this.sessionExpiredSignal.set(true);
+    return true;
   }
 
   retryNow(): void {

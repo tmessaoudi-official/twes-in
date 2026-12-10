@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { aCustomer, aProduct, forget, removed } from './catalogue';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
+import { runToken } from './run';
 
 // A part another feature reads for a screen, refused, is said as that part not read with the code the API answered,
 // never as a lost connection nor in the screen's own words about its record. The API is made to refuse the part here:
@@ -99,7 +100,7 @@ test('a new customer is not created while its custom fields could not be read, a
 test('a new product is not created while its article defaults could not be read, and the toast says to reload', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   await signIn(page);
   await inACompany(page, CSRF);
   await refuse(page, /\/api\/companies\/[^/]+\/settings\?(.*&)?chain=articles(&|$)/);
@@ -123,7 +124,7 @@ test('a new product is not created while its article defaults could not be read,
 });
 
 test('a product shows with its custom fields said unread in their place', async ({ page }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   await signIn(page);
   await inACompany(page, CSRF);
   const productId = await aProduct(page, `UNR-${run}`);
@@ -159,7 +160,7 @@ test('the price lists stay listed and name the customer groups they could not re
 test("a product's homes stay listed and name the stock locations they could not read", async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   await signIn(page);
   await inACompany(page, CSRF);
   const productId = await aProduct(page, `UNR-${run}`);

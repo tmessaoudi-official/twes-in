@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type Page } from '@playwright/test';
 import { inACompany, signIn } from './session';
+import { runToken } from './run';
 
 // A page's « Bientôt » actions are dashed in its bar where they fit and in « ⋮ » where they would not: shown, they
 // must never add a row to the header. Each width is judged by the header itself, with and without them, so the test
@@ -165,7 +166,7 @@ test('a page bar shows what is coming dashed only where the header keeps its row
   await signIn(page);
   await inACompany(page, CSRF);
 
-  const number = `E2E-SOON-${Date.now().toString(36).toUpperCase()}`;
+  const number = `E2E-SOON-${runToken()}`;
   const found: Record<string, Rows> = {};
   let made: { customer: string; invoice: string } | null = null;
   try {

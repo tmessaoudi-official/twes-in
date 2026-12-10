@@ -6,6 +6,8 @@ import { firstValueFrom } from 'rxjs';
 import { AuthFacade } from '../../auth/auth-facade';
 import type { ActionConfirm } from '../../shared/actions/screen-action';
 import { saidAlready } from '../../shared/errors/said-already';
+import { refusalKey } from '../../shared/errors/unknown-refusal';
+import { failureOf } from '../../shared/errors/unknown-refusal-api';
 import { Feedback } from '../../shared/feedback/feedback';
 import { FormatFacade } from '../../shared/i18n/format-facade';
 import { TextsParts } from '../../shared/i18n/texts-part';
@@ -87,6 +89,16 @@ export class CompanyClosingActions {
     const code = error instanceof CompanyClosingRefused ? error.code : 'refused';
     if (code === 'owner_only' || code === 'reopen_period_over') {
       this.feedback.failure(`company.closing.${code}`);
+    } else if (code === 'refused') {
+      // An answer with no words of its own is named by its code; a lost connection, said by the activity bar, is the
+      // closing failing.
+      const failure = failureOf(error);
+      if (failure === 'network') {
+        this.feedback.failure(otherwise);
+      } else {
+        const { key, params } = refusalKey('company.closing', failure);
+        this.feedback.failure(key, params);
+      }
     } else if (code !== 'step_up_required') {
       // A proof refused is said by its own dialog: the person gave it up.
       this.feedback.failure(otherwise);

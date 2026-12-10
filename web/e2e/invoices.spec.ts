@@ -7,6 +7,7 @@ import { toast } from './toast';
 import { wcagViolations } from './axe';
 import { choose, expectFacetCount } from './select';
 import { aProduct, forget, stockKept } from './catalogue';
+import { runToken } from './run';
 
 // G7 invoices through the real stack (docs/SPEC.md § 8 row 10): in the seeded Tunisian company, the owner drafts an
 // invoice for a customer made for the run, two days of consulting at 500 under the 19 % VAT, issues it and finds it
@@ -120,7 +121,7 @@ async function retire(page: Page, number: string): Promise<void> {
 test('a line is discounted by an amount, worked out as it is typed and kept as an amount', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const customerNumber = `E2E-INVA-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
@@ -160,7 +161,7 @@ test('a line is discounted by an amount, worked out as it is typed and kept as a
 test('a credit note gives back its share of a line discount, shown and not typed, and takes no discount of its own', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const customerNumber = `E2E-INVC-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
@@ -249,7 +250,7 @@ test('a credit note gives back its share of a line discount, shown and not typed
 test('a line says what is on hand where the invoice is made, and what the invoice would leave', async ({
   page,
 }) => {
-  const reference = `E2E-STK-${Date.now().toString(36).toUpperCase()}`;
+  const reference = `E2E-STK-${runToken()}`;
   await signIn(page);
   await inACompany(page, CSRF);
   const productId = await aProduct(page, reference);
@@ -308,7 +309,7 @@ test('an invoice is drafted, issued, printed, paid, and corrected by a credit no
   page,
 }) => {
   test.setTimeout(90_000);
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const customerNumber = `E2E-INV-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
@@ -988,7 +989,7 @@ test('an issued invoice is delivered by a note, which names it, moves no stock a
   // and once validated the invoice reads « Livrée » and lists it, while the note offers no invoice of its own: the
   // invoice billed the goods and took them out of stock when it was issued.
   test.setTimeout(90_000);
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const customerNumber = `E2E-INVDL-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
@@ -1065,7 +1066,7 @@ test('an issued invoice is delivered by a note, which names it, moves no stock a
 test('an invoice of goods names who received them, kept as it was issued', async ({ page }) => {
   // A draft, its issue, an accessibility scan and a PDF rendered.
   test.setTimeout(60_000);
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const customerNumber = `E2E-IRCV-${run}`;
   const reference = `E2E-IRCV-${run}`;
   await signIn(page);

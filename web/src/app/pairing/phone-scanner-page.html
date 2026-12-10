@@ -14,7 +14,7 @@
     </p>
   } @else if (refusal(); as reason) {
     <p class="m-0 text-error" role="alert" data-testid="phone-refused">
-      {{ 'scan.phone.refused.' + reason | translate }}
+      {{ reason | refusal: 'scan.phone.refused' }}
     </p>
   } @else {
     @if (cameraAvailable) {

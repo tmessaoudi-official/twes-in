@@ -203,6 +203,7 @@ final class ImportTemplatesTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame($status);
         if (503 === $status) {
+            // A link the browser follows shows Symfony's page, which names the moment to wait.
             self::assertResponseHeaderSame('retry-after', '30');
         }
     }

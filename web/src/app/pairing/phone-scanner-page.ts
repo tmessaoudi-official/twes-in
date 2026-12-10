@@ -31,6 +31,7 @@ import { PageMemoryStorage, type SettingsStorage } from '../shared/settings/sett
 import { PhotoShrinker } from '../shared/scan/photo-shrinker';
 import { Feedback } from '../shared/feedback/feedback';
 import { typedText } from '../shared/form/typed-text';
+import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { reportedFault } from '../shared/errors/unknown-refusal-api';
 
 /** Where this phone keeps its pairing for a reload of this tab: the tab's own session storage, never shared. */
@@ -108,6 +109,7 @@ interface Outgoing {
     MatIconModule,
     MatInputModule,
     TranslatePipe,
+    RefusalPipe,
     CameraView,
   ],
   templateUrl: './phone-scanner-page.html',
@@ -272,7 +274,14 @@ export class PhoneScannerPage implements OnInit {
         this.refused(error);
       } else {
         this.photo.set('refused');
-        if (error instanceof PairingRefused && error.reason !== 'invalid') this.refused(error);
+        // A photo the API found invalid, or failed on, leaves the pairing as it was.
+        if (
+          error instanceof PairingRefused &&
+          error.reason !== 'invalid' &&
+          typeof error.reason === 'string'
+        ) {
+          this.refused(error);
+        }
       }
       return true;
     }

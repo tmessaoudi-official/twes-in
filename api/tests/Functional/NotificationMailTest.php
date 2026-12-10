@@ -22,6 +22,9 @@ use App\Shared\Application\Notifications;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Model\Role;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\Email as MimeEmail;
 use Symfony\Component\Uid\Uuid;
@@ -418,6 +421,41 @@ final class NotificationMailTest extends ApiTestCase
         $this->client->request('GET', self::STOP.'?token='.$token);
         self::assertResponseStatusCodeSame(Response::HTTP_METHOD_NOT_ALLOWED, 'a mail client opening a link must change nothing');
         self::assertEquals(0, $this->em()->getConnection()->fetchOne('SELECT COUNT(*) FROM notification_preference'));
+    }
+
+    public function testTheConsolesTokenIsTheOneTheMailCarriesAndAMalformedAskIsRefused(): void
+    {
+        $this->tellStockLow();
+        $this->deliverQueued();
+        $mail = self::getMailerMessage();
+        self::assertInstanceOf(MimeEmail::class, $mail);
+        $token = self::tokenIn((string) $mail->getHtmlBody());
+
+        // The staging check makes a link with it to prove a key rotation: it signs with the keys the API holds now.
+        $issued = $this->mailStopToken([
+            'account' => $this->keeper->getId()->toRfc4122(),
+            'kind' => 'stock.low',
+            '--company' => $this->acme->getId()->toRfc4122(),
+        ]);
+        self::assertSame(Command::SUCCESS, $issued->getStatusCode(), $issued->getDisplay());
+        self::assertSame($token, trim($issued->getDisplay()));
+
+        foreach ([
+            'an account that is no id' => ['account' => 'keeper', 'kind' => 'stock.low'],
+            'no kind' => ['account' => $this->keeper->getId()->toRfc4122(), 'kind' => ''],
+            'a company that is no id' => ['account' => $this->keeper->getId()->toRfc4122(), 'kind' => 'stock.low', '--company' => 'Acme'],
+        ] as $case => $arguments) {
+            self::assertSame(Command::INVALID, $this->mailStopToken($arguments)->getStatusCode(), $case);
+        }
+    }
+
+    /** @param array<string, string> $arguments */
+    private function mailStopToken(array $arguments): CommandTester
+    {
+        $tester = new CommandTester(new Application(static::$kernel ?? throw new \LogicException('kernel not booted'))->find('app:mail-stop:token'));
+        $tester->execute($arguments);
+
+        return $tester;
     }
 
     private function tellStockLow(): void

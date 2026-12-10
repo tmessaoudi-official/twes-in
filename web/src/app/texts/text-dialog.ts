@@ -7,6 +7,8 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
+import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import type { TextOutcome } from './texts-facade';
 import type { SavedText, TextRefusalCode } from './texts-types';
 import { typedText } from '../shared/form/typed-text';
@@ -34,6 +36,7 @@ export interface TextDialogData {
 @Component({
   selector: 'app-text-dialog',
   imports: [
+    RefusalPipe,
     MatButtonModule,
     MatDialogModule,
     MatFormFieldModule,
@@ -95,7 +98,7 @@ export interface TextDialogData {
             >
           } @else {
             <mat-error data-testid="text-dialog-refusal">{{
-              'texts.refusals.' + refusalShown() | translate
+              refusalShown() | refusal: 'texts.refusals'
             }}</mat-error>
           }
         </mat-form-field>
@@ -138,10 +141,10 @@ export class TextDialog {
    */
   protected readonly hasForms = this.data.counted;
   /** What the API refused the text for; typing again clears it with the control's errors. */
-  private readonly refusal = signal<TextRefusalCode | null>(null);
+  private readonly refusal = signal<TextRefusalCode | UnknownRefusal | null>(null);
 
   /** The refusal under the field: the API's, else a text left empty. */
-  protected refusalShown(): TextRefusalCode {
+  protected refusalShown(): TextRefusalCode | UnknownRefusal {
     return this.value.hasError('refused') ? (this.refusal() ?? 'empty') : 'empty';
   }
 

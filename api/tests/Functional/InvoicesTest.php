@@ -39,6 +39,7 @@ use App\Shared\Domain\ValueObject\DocumentLayout;
 use App\Shared\Domain\ValueObject\DocumentWatermark;
 use App\Shared\Domain\ValueObject\WatermarkIntensity;
 use App\Shared\Domain\ValueObject\WatermarkSpread;
+use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Tenancy\Application\Company\CompanyLogo;
 use App\Tenancy\Application\Seed\SeedPlatform;
 use App\Tenancy\Domain\Model\Company;
@@ -2085,7 +2086,7 @@ final class InvoicesTest extends ApiTestCase
         static::getContainer()->get(FakePdfRenderer::class)->failing = true;
         $this->client->request('GET', $pdf.'?id[]='.$draft.'&drafts=1');
         static::getContainer()->get(FakePdfRenderer::class)->failing = false;
-        self::assertResponseStatusCodeSame(Response::HTTP_SERVICE_UNAVAILABLE);
+        $this->assertUnavailable(Unavailable::RENDERER);
 
         $this->sendJson('POST', '/api/auth/logout');
         $this->login('nobody@twes.local', 'password-1234');

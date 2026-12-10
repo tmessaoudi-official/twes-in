@@ -4,12 +4,13 @@ import { aProduct, forget, stockKept } from './catalogue';
 import { inACompany, OPERATOR_PASSWORD, signIn } from './session';
 import { proveIfHeldBack } from './step-up';
 import { toast } from './toast';
+import { runToken } from './run';
 
 // Row 59 through the real stack: the owner opens the import screen for customers, takes the empty file, previews a
 // file the rules refuse and reads why, then previews and imports a clean one. One database is shared by the whole
 // suite, so the numbers are unique to the run and the customer it creates is deactivated at the end.
 const CSRF = '0123456789abcdef0123456789abcdef';
-const RUN = Date.now().toString(36).toUpperCase();
+const RUN = runToken();
 const NUMBER = `IMP-${RUN}`;
 
 /** Deactivates the customer the run imported, so the shared company does not grow a row per run. */

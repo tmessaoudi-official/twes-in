@@ -137,7 +137,7 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                 ])),
                 '401' => new Response('Not signed in'),
                 '404' => new Response('No such subject, its module switched off, or no permission to write it'),
-                '503' => new Response('The file could not be prepared'),
+                '503' => new Response('The file could not be prepared (file_unprepared); try again after Retry-After'),
             ],
             summary: 'The empty file to fill in',
             parameters: [$company, $subject, new Parameter('format', 'path', 'The file format', true, schema: ['type' => 'string', 'enum' => ['csv', 'xlsx']])],

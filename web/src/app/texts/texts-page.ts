@@ -19,6 +19,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import { Feedback } from '../shared/feedback/feedback';
+import { refusalKey, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { Select } from '../shared/form/select';
 import { languageChoices } from '../shared/i18n/language-options';
 import { DEFAULT_LANGUAGE, INTERFACE_LANGUAGES } from '../shared/i18n/languages';
@@ -28,7 +29,14 @@ import { LiveChanges } from '../shared/realtime/live-changes';
 import { TextDialog, type TextDialogData } from './text-dialog';
 import { TextsFacade } from './texts-facade';
 import { textSearch, textsListOf, type TextView } from './texts-list';
-import { marksOf, placeOf, type SavedText, type TextLevel, type TextRow } from './texts-types';
+import {
+  marksOf,
+  placeOf,
+  type SavedText,
+  type TextLevel,
+  type TextRefusalCode,
+  type TextRow,
+} from './texts-types';
 
 /** The kind of live change a text worded otherwise is told by (the API's `OverrideText::ENTITY_TYPE`). */
 const TEXT_CHANGES = ['text'];
@@ -227,7 +235,9 @@ export class TextsPage implements OnInit {
     else this.refused(outcome.refusal);
   }
 
-  private refused(refusal: string | null): void {
-    if (refusal !== null) this.feedback.failure(`texts.refusals.${refusal}`);
+  private refused(refusal: TextRefusalCode | UnknownRefusal | null): void {
+    if (refusal === null) return;
+    const { key, params } = refusalKey('texts.refusals', refusal);
+    this.feedback.failure(key, params);
   }
 }

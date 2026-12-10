@@ -23,6 +23,7 @@ use App\Shared\Domain\ValueObject\DocumentWatermark;
 use App\Shared\Domain\ValueObject\WatermarkIntensity;
 use App\Shared\Domain\ValueObject\WatermarkSpread;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
+use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Symfony\Component\HttpFoundation\Request;
@@ -30,7 +31,6 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -80,7 +80,7 @@ final readonly class InvoiceDesignPreviewController
         } catch (NothingToPreview $none) {
             throw new NotFoundHttpException(self::NOTHING_TO_PREVIEW, $none);
         } catch (PdfRenderingFailed $failure) {
-            throw new ServiceUnavailableHttpException(30, 'The preview could not be rendered; try again shortly.', $failure);
+            throw new Unavailable('The preview could not be rendered; try again shortly.', Unavailable::RENDERER, previous: $failure);
         }
 
         return new Response($picture, Response::HTTP_OK, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store']);

@@ -5,6 +5,7 @@ import { proveIfHeldBack } from './step-up';
 import { choose, expectFacetCount } from './select';
 import { wcagViolations } from './axe';
 import { toast } from './toast';
+import { runToken } from './run';
 
 // G9 through the real stack: in the seeded Tunisian company, the owner files a category, adds an expense under it with
 // VAT at 19 %, attaches a receipt and reads it back, records the expense and pays it. One database is shared by the
@@ -66,7 +67,7 @@ async function removeExpense(page: Page, id: string): Promise<void> {
 test('an expense is filed with its VAT and receipt, recorded, then paid', async ({ page }) => {
   // The whole life of an expense, three accessibility scans and the list's filters: more than the default 30 s.
   test.setTimeout(60_000);
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const category = `Carburant ${run}`;
   const description = `Gasoil ${run}`;
   await signIn(page);
@@ -184,7 +185,7 @@ test('a bill at 19 % with FODEC and at 7 %, with the stamp, is entered as it is 
   page,
 }) => {
   test.setTimeout(60_000);
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   await signIn(page);
   await inACompany(page, CSRF);
   await page.goto('/expenses/new');
@@ -238,7 +239,7 @@ test('a bill at 19 % with FODEC and at 7 %, with the stamp, is entered as it is 
 test('a receipt is entered by its total, the stamp in it, and its net worked out', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   await signIn(page);
   await inACompany(page, CSRF);
   await page.goto('/expenses/new');
@@ -268,7 +269,7 @@ test('a receipt is entered by its total, the stamp in it, and its net worked out
 // A refused recording is said on the field it was refused on: a draft is saved without a category, and recorded
 // only under one, which the form cannot know before the API answers.
 test('a draft recorded without a category says so on its category', async ({ page }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   await signIn(page);
   await inACompany(page, CSRF);
   await page.goto('/expenses/new');

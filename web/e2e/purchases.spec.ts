@@ -4,6 +4,7 @@ import { wcagViolations } from './axe';
 import { aProduct, aVendor, forget, retireVendor, stockKept } from './catalogue';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
+import { runToken } from './run';
 
 // An order to a vendor through the real stack: a draft started from the vendor, sent, its goods received in two parts,
 // and the stock list showing what came. One database is shared by the whole suite, so every name is unique to the run;
@@ -15,7 +16,7 @@ test('an order is started from its vendor, sent, received in two parts, and its 
 }) => {
   // Two products' worth of set-up, five screens, four accessibility scans and the clean-up.
   test.setTimeout(120_000);
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const reference = `ACH-${run}`;
   const vendorNumber = `ACH-${run}`;
   await signIn(page);

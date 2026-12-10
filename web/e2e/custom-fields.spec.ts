@@ -2,6 +2,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { inACompany, signIn } from './session';
 import { wcagViolations } from './axe';
+import { runToken } from './run';
 
 // G4 custom fields through the real stack: in the seeded Tunisian company, the owner declares a choice field for
 // customers, files a customer with a value for it, and finds the value again. One database is shared by the whole
@@ -62,10 +63,10 @@ async function retire(page: Page, key: string, number: string): Promise<void> {
 test('a custom field declared for customers is filled in on a customer and kept', async ({
   page,
 }) => {
-  const run = Date.now().toString(36);
-  const key = `e2e_${run}`;
+  const run = runToken();
+  const key = `e2e_${run.toLowerCase()}`;
   const label = `Secteur ${run}`;
-  const number = `CF-${run.toUpperCase()}`;
+  const number = `CF-${run}`;
   const field = `field-custom__${key}`;
   await signIn(page);
   await inACompany(page, CSRF);

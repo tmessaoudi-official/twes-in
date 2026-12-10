@@ -4,6 +4,7 @@ import { inACompany, leaveWhenAsked, signIn } from './session';
 import { chooseLanguage } from './language';
 import { choose } from './select';
 import { sidewaysOverflow } from './overflow';
+import { runToken } from './run';
 
 // A record page's two tracks (design proposal § 5, § 7.3 step 8): the page box decides, in rem, whether the summary
 // stands at the inline end beside the main track, stuck under the header while it scrolls, or first in one column. A
@@ -129,7 +130,7 @@ test.describe('a record page decides its tracks on its own box', () => {
   let customer = '';
 
   test.beforeEach(async ({ page }) => {
-    customer = `E2E-TRK-${Date.now().toString(36).toUpperCase()}`;
+    customer = `E2E-TRK-${runToken()}`;
     leaveWhenAsked(page);
     await signIn(page);
     await inACompany(page, CSRF);

@@ -92,6 +92,21 @@ describe('PairingApi photos', () => {
     await expect(refused).rejects.toEqual(new PairingRefused('unknown'));
   });
 
+  it('names a server error by its code, and a codeless refusal of the request as invalid', async () => {
+    const failed = api.scan('p-1', 'k'.repeat(64), '111', SCAN_ID);
+    http
+      .expectOne('/api/scan-pairings/p-1/scans')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    const error = await failed.catch((caught: unknown) => caught);
+    expect((error as PairingRefused).reason).toEqual({ unknown: '500' });
+
+    const turned = api.scan('p-1', 'k'.repeat(64), '111', SCAN_ID);
+    http
+      .expectOne('/api/scan-pairings/p-1/scans')
+      .flush({}, { status: 400, statusText: 'Bad Request' });
+    await expect(turned).rejects.toEqual(new PairingRefused('invalid'));
+  });
+
   it('takes an answer to send more slowly as such, never as a refusal that ends the pairing', async () => {
     const scanned = api.scan('p-1', 'k'.repeat(64), '111', SCAN_ID);
     http

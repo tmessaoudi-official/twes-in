@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { wcagViolations } from './axe';
 import { aProduct, forget, gtin, withCodes } from './catalogue';
 import { inACompany, signIn } from './session';
+import { runToken } from './run';
 
 // Printed product labels. Each label carries the product's name, reference,
 // price and its code as a barcode a scanner reads back: EAN-13 for a GTIN, Code 128 for anything else. The proof
@@ -29,7 +30,7 @@ async function decoded(page: Page): Promise<{ format: string; text: string }[]> 
 }
 
 test('a product label prints its code as a barcode a scanner reads back', async ({ page }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const reference = `LBL-${run}`;
   const code = gtin(`205${String(Date.now() % 1_000_000_000).padStart(9, '0')}`);
   await signIn(page);
@@ -79,7 +80,7 @@ test('a product label prints its code as a barcode a scanner reads back', async 
 test('the products selected on the list print on one sheet, the one without a code under its reference', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const reference = `LBLS-${run}`;
   const code = `REF-${run}`;
   await signIn(page);

@@ -261,6 +261,15 @@ describe('PhoneScannerPage', () => {
     expect(opened).toHaveLength(0);
   });
 
+  it('names a server error on the claim by its code, never as a link found invalid', async () => {
+    api.claim.mockRejectedValue(new PairingRefused({ unknown: '500' }));
+
+    await open();
+
+    expect(q('phone-refused')?.textContent).toContain('feedback.unknown_refusal');
+    expect(q('phone-refused')?.textContent).not.toContain('scan.phone.refused.invalid');
+  });
+
   it('picks the pairing up again after a reload, without spending a link', async () => {
     storage.setItem(PAIRING_STORAGE_KEY, JSON.stringify({ id: 'p-1', key: 'k'.repeat(64) }));
     link = null;

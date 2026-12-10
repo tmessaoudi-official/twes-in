@@ -7,6 +7,7 @@ import { rowAction } from './rows';
 import { choose } from './select';
 import { aProduct, forget, gtin, stockKept } from './catalogue';
 import { cardHasFocus, scan as scanned } from './scan';
+import { runToken } from './run';
 
 // G5 products through the real stack: in the seeded Tunisian company, the owner files a category, creates a service
 // in it in hours with the 19 % VAT by default, finds its price at the currency's three decimals, revises it, and
@@ -54,7 +55,7 @@ async function retire(page: Page, reference: string, categoryName: string): Prom
 test('a product is filed in a category, priced at the currency scale and revised', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const categoryName = `E2E ${run}`;
   const reference = `E2E-${run}`;
   await signIn(page);
@@ -139,7 +140,7 @@ test('a product is filed in a category, priced at the currency scale and revised
 // docs/SPEC.md § 7, 2026-09-17 (3): a product left at the reference its form proposes is given it, in its category's
 // own format; the number comes from the company's one counter, which other runs move, so it is read, not guessed.
 test('a new product keeps the reference its category proposes', async ({ page }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const categoryName = `E2E ref ${run}`;
   const prefix = `R${run}`;
   let given = '';
@@ -180,7 +181,7 @@ test('a new product keeps the reference its category proposes', async ({ page })
 // docs/SPEC.md § 7, 2026-09-22 11:05 and 22:26: a product answers to several codes, scanned in one after another;
 // a code is one product's only, and a code spelled whole finds its product.
 test('a product is given its codes by scanning them, and a code finds it', async ({ page }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const unit = gtin(`200${String(Date.now() % 1_000_000_000).padStart(9, '0')}`);
   const pack = gtin(`1${unit.slice(0, 12)}`);
   await signIn(page);
@@ -331,7 +332,7 @@ test('a product is given its codes by scanning them, and a code finds it', async
 test('a product whose stock has moved says on its tracking that it keeps it', async ({ page }) => {
   await signIn(page);
   await inACompany(page, CSRF);
-  const reference = `KEPT-${Date.now().toString(36).toUpperCase()}`;
+  const reference = `KEPT-${runToken()}`;
   const productId = await aProduct(page, reference);
   try {
     await stockKept(page, productId, true);

@@ -4,6 +4,7 @@ import { inACompany, signIn } from './session';
 import { wcagViolations } from './axe';
 import { choose, expectFacetCount } from './select';
 import { aProduct, forget, stockKept } from './catalogue';
+import { runToken } from './run';
 
 // G6 delivery notes through the real stack: in the seeded Tunisian company, the owner drafts a note for a customer
 // made for the run, two laptops at 1250 under the 19 % VAT, validates it and finds it numbered, downloads its PDF
@@ -111,7 +112,7 @@ async function retire(page: Page, number: string): Promise<void> {
 test('a delivery note is drafted, numbered at validation, printed and delivered', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const customerNumber = `E2E-DN-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
@@ -218,7 +219,7 @@ async function validatedNote(
 
 // One action numbers the draft and delivers it today, beside the two steps.
 test('a draft is validated and delivered in one step', async ({ page }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const customerNumber = `E2E-DNB-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
@@ -258,7 +259,7 @@ test('who received is named on the draft, kept with the note issued, then put ri
 }) => {
   // A draft, its issue, a correction through a dialog scanned for accessibility, and two PDFs rendered.
   test.setTimeout(60_000);
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const customerNumber = `E2E-RCV-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
@@ -314,7 +315,7 @@ test('who received is named on the draft, kept with the note issued, then put ri
 test('a note takes the customer’s address with one press, then one part of it is corrected', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const customerNumber = `E2E-DNA-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
@@ -347,7 +348,7 @@ test('a note takes the customer’s address with one press, then one part of it 
 });
 
 test('the lines say what they carry in each unit as they are typed', async ({ page }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const customerNumber = `E2E-DNQ-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
@@ -379,7 +380,7 @@ test('the lines say what they carry in each unit as they are typed', async ({ pa
 test('a new note is worked out as it is typed, line by line and in its totals', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const customerNumber = `E2E-DNF-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
@@ -407,7 +408,7 @@ test('a new note is worked out as it is typed, line by line and in its totals', 
 test('a line says what is on hand where the note is made, and what the note would leave', async ({
   page,
 }) => {
-  const reference = `E2E-DNS-${Date.now().toString(36).toUpperCase()}`;
+  const reference = `E2E-DNS-${runToken()}`;
   await signIn(page);
   await inACompany(page, CSRF);
   const productId = await aProduct(page, reference);
@@ -463,7 +464,7 @@ test('a line says what is on hand where the note is made, and what the note woul
 });
 
 test('a second note is added to the draft invoice the first one started', async ({ page }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const customerNumber = `E2E-DA-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);
@@ -510,7 +511,7 @@ test('a second note is added to the draft invoice the first one started', async 
 test('several notes are invoiced at once from the list, another customer’s named and left out', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const first = `E2E-DM-${run}-A`;
   const other = `E2E-DM-${run}-B`;
   await signIn(page);

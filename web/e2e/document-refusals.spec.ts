@@ -2,6 +2,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { aCustomer, aProduct, aVendor, forget, removed, retireVendor } from './catalogue';
 import { inACompany, signIn } from './session';
+import { runToken } from './run';
 
 // What the API refuses on a document's save is said under the field it names, in its own words, on every document's
 // editor: a line's under the line. The product is retired between choosing it and saving, which the form cannot see,
@@ -20,7 +21,7 @@ for (const kind of ['invoices', 'quotes', 'delivery-notes'] as const) {
   test(`${named[kind]}'s line whose product was retired since it was chosen is refused under its product`, async ({
     page,
   }) => {
-    const run = Date.now().toString(36).toUpperCase();
+    const run = runToken();
     const reference = `REF-${run}`;
     const customerNumber = `E2E-REF-${run}`;
     await signIn(page);
@@ -64,7 +65,7 @@ for (const kind of ['invoices', 'quotes', 'delivery-notes'] as const) {
 test('an order line whose product was retired since it was chosen is refused under its product', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const reference = `REF-${run}`;
   const vendorNumber = `REF-${run}`;
   await signIn(page);
@@ -96,7 +97,7 @@ test('an order line whose product was retired since it was chosen is refused und
 test('a quote answered on a day after today keeps the answer asked, saying why under the day', async ({
   page,
 }) => {
-  const run = Date.now().toString(36).toUpperCase();
+  const run = runToken();
   const customerNumber = `E2E-ANS-${run}`;
   await signIn(page);
   await inACompany(page, CSRF);

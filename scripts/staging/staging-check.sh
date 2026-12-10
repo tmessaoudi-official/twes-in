@@ -176,12 +176,8 @@ redeploy() {
     || { cat "$WORK/redeploy.log" >&2; fail "redeploying after $1 failed"; }
   through_the_edge
 }
-php_in_api() { dc exec -T api php -r "require 'vendor/autoload.php'; $1" -- "${@:2}"; }
 # A code the authenticator would show now, from a step no code was taken in yet: a code is spent once per 30 seconds.
-code_now() {
-  local left=$((30 - $(date +%s) % 30)); sleep "$((left + 1))"
-  php_in_api 'echo (new App\Identity\Infrastructure\Mfa\OtphpTotpCodes())->codeAt($argv[1], new DateTimeImmutable());' "$1"
-}
+code_now() { dc exec -T api bin/console app:mfa:code "$1" --next-step --no-ansi; }
 post() { # path, JSON body: the status, with the session cookie
   ask -b /tmp/jar -c /tmp/jar -o /dev/null -w '%{http_code}' -H "Origin: https://$HOST" -H "csrf-token: $csrf" \
     -H 'Content-Type: application/json' --data "$2" "https://$HOST$1"
@@ -221,7 +217,7 @@ step "MFA key rotated: unreadable alone, resealed by app:keys:rotate-mfa"
 user=$(get /api/auth/me | jq -r '.user.id // empty')
 kind=$(get /api/me/notification-preferences | jq -r '[.preferences[] | select(.companyId == null) | .type][0] // empty')
 [[ -n "$user" && -n "$kind" ]] || fail "found no operator id ($user) or kind of mail told without a company ($kind)"
-stop_link() { php_in_api 'echo (new App\Inbox\Infrastructure\Mail\HmacMailStopTokens([getenv("APP_SECRET")]))->issue(new App\Inbox\Application\MailStop(Symfony\Component\Uid\Uuid::fromString($argv[1]), null, $argv[2]));' "$user" "$kind"; }
+stop_link() { dc exec -T api bin/console app:mail-stop:token "$user" "$kind" --no-ansi; }
 before=$(stop_link)
 [[ "$(post /api/notification-preferences/stop "{\"token\":\"$before\"}")" == 204 ]] || fail "a stop link made under the current APP_SECRET was refused"
 fact APP_SECRET "$(head -c 36 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 48)"

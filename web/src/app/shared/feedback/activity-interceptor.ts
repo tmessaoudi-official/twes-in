@@ -8,6 +8,8 @@ import {
 } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { finalize, tap } from 'rxjs';
+import { unreachableAnswer } from '../errors/unknown-refusal-api';
+import { markLapsed } from '../session/session-lapsed';
 import { RequestActivity } from './request-activity';
 
 /**
@@ -28,7 +30,17 @@ export const activityInterceptor: HttpInterceptorFn = (request, next) => {
         if (event instanceof HttpResponse) activity.reached();
       },
       error: (error: unknown) => {
-        if (error instanceof HttpErrorResponse) activity.failed(error.status, request.url);
+        if (!(error instanceof HttpErrorResponse)) return;
+        if (error.status !== 503) {
+          if (activity.failed(error.status, request.url)) markLapsed(error);
+          return;
+        }
+        // Only a 503 may be the API naming a part that did not do its work, its body read first (a file's is bytes):
+        // no answer, a 502 or a 504 is said at once.
+        void unreachableAnswer(error).then((unreachable) => {
+          if (unreachable) activity.failed(error.status, request.url);
+          else activity.reached();
+        });
       },
     }),
     finalize(done),

@@ -51,15 +51,22 @@ describe('DocumentDesignApi', () => {
   });
 
   it('names why there is no picture: no invoice yet, invoices not readable, an answer by its code, no server', async () => {
-    for (const [status, state] of [
+    const cases: readonly (readonly [number, PreviewRefused['state'], unknown?])[] = [
       [404, 'nothing'],
       [403, 'forbidden'],
       [422, 'failed'],
       [500, { unknown: '500' }],
-      // A 503 names nothing the preview can say apart from a gateway's for an API restarting: the network's rule.
+      // A 503 naming nothing is a gateway's for an API restarting: the network's rule.
       [503, 'network'],
       [0, 'network'],
-    ] as const) {
+      // The API's own 503 naming its renderer: the preview could not be prepared, never the server out of reach.
+      [
+        503,
+        'failed',
+        { violations: [{ propertyPath: '', payload: { reason: 'renderer_unavailable' } }] },
+      ],
+    ];
+    for (const [status, state, body] of cases) {
       const pending = api.preview('c1', {
         layout: 'classic',
         accent: '#1f2328',
@@ -78,7 +85,10 @@ describe('DocumentDesignApi', () => {
             !req.params.has('logoWidth') &&
             !req.params.has('logoHeight'),
         )
-        .flush(new Blob([]), { status, statusText: 'Refused' });
+        .flush(new Blob(body === undefined ? [] : [JSON.stringify(body)]), {
+          status,
+          statusText: 'Refused',
+        });
       await expect(pending).rejects.toEqual(new PreviewRefused(state));
     }
   });

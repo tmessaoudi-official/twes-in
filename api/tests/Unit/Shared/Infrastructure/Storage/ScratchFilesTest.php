@@ -10,9 +10,10 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Shared\Infrastructure\Storage;
 
 use App\Shared\Application\Storage\StorageFull;
+use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
+use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Shared\Infrastructure\Storage\ScratchFiles;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 /**
  * A file a request prepares and hands over (a download, an import's working copy) that could not be written says why:
@@ -51,9 +52,15 @@ final class ScratchFilesTest extends TestCase
 
         $answer = (new ScratchFiles(0))->unprepared($why);
 
-        self::assertInstanceOf(ServiceUnavailableHttpException::class, $answer);
+        self::assertInstanceOf(Unavailable::class, $answer);
         self::assertSame(503, $answer->getStatusCode());
-        self::assertSame(30, $answer->getHeaders()['Retry-After'] ?? null);
+        self::assertSame('30', $answer->getHeaders()['Retry-After'] ?? null);
         self::assertSame($why, $answer->getPrevious());
+        // Named, so a screen says the file could not be prepared rather than the server out of reach.
+        $violations = $answer->getConstraintViolationList();
+        self::assertCount(1, $violations);
+        $violation = $violations->get(0);
+        self::assertSame(DomainRule::WHOLE_REQUEST, $violation->getPropertyPath());
+        self::assertSame(Unavailable::FILE, $violation->getCode());
     }
 }

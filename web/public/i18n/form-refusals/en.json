@@ -251,7 +251,9 @@
       "field_shape_kept": "A field’s kind of record, key and type never change: declare another field.",
       "invalid_establishment_code": "The code has 1 to 16 unaccented letters or digits, with no space or other sign.",
       "invalid_tax_code": "The code starts with an unaccented capital letter, then up to 31 capitals, digits or underscores (example: VAT19).",
-      "no_purchase_attestation": "This customer’s regime asks for no purchase attestation: empty these fields."
+      "no_purchase_attestation": "This customer’s regime asks for no purchase attestation: empty these fields.",
+      "renderer_unavailable": "The document could not be produced: the PDF engine did not answer. Try again in a moment.",
+      "file_unprepared": "The file could not be prepared on the server. Try again in a moment."
     }
   }
 }

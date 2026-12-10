@@ -35,6 +35,7 @@ import { RecurringExpensesApi } from './recurring-expenses/recurring-expenses-ap
 import { RecurringApi } from './recurring/recurring-api';
 import { CustomFieldsApi } from './shared/custom-fields/custom-fields-api';
 import { RecordRemovalsApi } from './shared/records/record-removals-api';
+import { PairingApi } from './shared/scan/pairing-api';
 import { SettingsApi } from './shared/settings/settings-api';
 import { TextsParts } from './shared/i18n/texts-part';
 import { PAGE_FAULT } from './shared/errors/unknown-refusal';
@@ -226,6 +227,17 @@ const NETWORK_READERS: readonly NetworkReader[] = [
     at: inRefusal,
   },
   { name: 'the purchases', call: () => TestBed.inject(PurchasesApi).order('c1', 'o1') },
+  {
+    name: 'the scanner pairing',
+    call: () =>
+      TestBed.inject(PairingApi).scan(
+        'p-1',
+        'k'.repeat(64),
+        '111',
+        '0199aaaa-0000-4000-8000-000000000001',
+      ),
+    at: (said: unknown) => ({ reason: said }),
+  },
   { name: 'the quotes', call: () => TestBed.inject(QuotesApi).quote('c1', 'q1') },
   {
     name: 'the recurring expenses',

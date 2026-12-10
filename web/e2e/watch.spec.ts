@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { wcagViolations } from './axe';
 import { aProduct, forget, stockKept } from './catalogue';
 import { inACompany, signIn } from './session';
+import { runToken } from './run';
 
 // docs/SPEC.md § 7, 2026-09-24 12:10: « À surveiller », an overview of subjects and one paged table per subject, and its count on the home.
 const CSRF = '0123456789abcdef0123456789abcdef';
@@ -38,7 +39,7 @@ async function reorderPoint(page: Page, productId: string, quantity: string | nu
 test('a product at its reorder point shows on « À surveiller », counted on the home, and leaves once cleared', async ({
   page,
 }) => {
-  const reference = `WATCH-${Date.now().toString(36).toUpperCase()}`;
+  const reference = `WATCH-${runToken()}`;
   await signIn(page);
   await inACompany(page, CSRF);
   const ids: string[] = [];

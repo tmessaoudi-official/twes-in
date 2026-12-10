@@ -43,6 +43,7 @@ final readonly class DeepHealthController
 
         return new JsonResponse(
             ['status' => $verdict['ok'] ? 'ok' : 'failing', 'failing' => $verdict['failing'], 'readings' => $verdict['readings']],
+            // unavailable: the health check's verdict is the status itself, read by the monitor
             $verdict['ok'] ? Response::HTTP_OK : Response::HTTP_SERVICE_UNAVAILABLE,
         );
     }
