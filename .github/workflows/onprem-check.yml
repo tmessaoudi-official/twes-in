@@ -1,0 +1,49 @@
+# The on-premises check (scripts/onprem/onprem-check.sh, docs/START.md § 16): a shop's installation from release tags
+# in a local registry, run by scripts/onprem/twes, rolled back, restored, and an unsigned release refused. Weekly, so
+# drift in an image, a package or the scripts a shop's computer runs shows within a week; by hand; and on any push that
+# changes what a shop runs. Before a tag the developer still runs it on the tagged tree, where it writes the proof
+# tag-release.sh asks for, which a runner's result does not. Not one of ci.yml's required checks.
+name: onprem-check
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+  push:
+    # A cloud session's branch too (`claude/...`, `ccr-...`, `cloud/...`, as ci.yml), so its change to these paths is
+    # checked before the developer lands it; nothing here needs a secret.
+    branches: [master, 'claude/**', 'ccr-*', 'cloud/**', 'release/**']
+    paths:
+      - compose.yaml
+      - compose.prod.yaml
+      - compose.backup.yaml
+      - compose.backup-local.yaml
+      - compose.backup-offsite.yaml
+      - compose.deploy.yaml
+      - compose.onprem.yaml
+      - compose.release.yaml
+      - infra/onprem/**
+      - infra/postgres/**
+      - scripts/onprem/**
+      - scripts/release/**
+      - scripts/deploy/**
+      - .github/workflows/onprem-check.yml
+
+# Every job reads the checkout and nothing more (security map F9: the default token's rights depend on a repository setting).
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # The check commits the tree on top of HEAD and publishes it as a release, built as the version git says it is.
+        with:
+          fetch-depth: 0
+      - run: make onprem-check

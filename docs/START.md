@@ -1187,7 +1187,8 @@ deploy it, read it unhealthy and start the first again on the new schema, the op
 `twes restore-commands`, run as written, must take the database back to the backup made before it. Both releases are
 signed by `tag-release.sh` with a key made for the check, which the shop pins; a newer tag nobody signed must then be
 refused with the release unchanged and the operator told. It runs as the compose project `twes-onprem-check`, needs
-ports 80 and 443 free, and takes about ten minutes.
+ports 80 and 443 free, and takes about ten minutes. CI's `onprem-check` workflow runs it weekly and on any push changing
+what a shop runs; the proof `make release-tag` asks for is still written only by a run on the tagged tree.
 
 **The update rehearsal.** `make update-rehearsal FILES=<directory of a shop's five import files> [FROM=<release tag>]
 [TO=<commit>]` takes, before a tag, the update that shop will take: it installs the release out (the newest tag by

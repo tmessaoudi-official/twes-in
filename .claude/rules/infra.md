@@ -65,7 +65,8 @@ the end of § Lessons here.
   `make gate-powershell`, part of `make gate-licences`, parses it, runs PSScriptAnalyzer and its `.wslconfig` editing in
   `infra/powershell/`'s image, the .NET SDK's, which is where Microsoft ships PowerShell now; built once per Dockerfile,
   `make ps-tools-tag` its name, and kept in CI's cache, since PowerShell Gallery fails now and then). `make onprem-check`
-  (`scripts/onprem/onprem-check.sh`, compose project `twes-onprem-check`, ports 80 and 443, about ten minutes) installs,
+  (`scripts/onprem/onprem-check.sh`, compose project `twes-onprem-check`, ports 80 and 443, about ten minutes; CI's
+  `onprem-check` workflow, weekly and on a shop's paths) installs,
   rolls back, restores and refuses an unsigned tag for real; the restore steps are docs/RUNBOOK.md « Restore a shop »,
   releasing to shops « Release to the shops ». `make update-rehearsal FILES=<a shop's five import files> [FROM=<tag>]
   [TO=<commit>]` (`scripts/onprem/update-rehearsal.sh`, compose project `twes-update-rehearsal`, 80 and 443, about
