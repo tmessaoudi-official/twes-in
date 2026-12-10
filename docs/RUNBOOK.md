@@ -104,8 +104,9 @@ Untried end to end; `tag-release.sh`, `point-master.sh` and `deploy.sh --release
 
 ## Point :master
 
-`:master` is what staging follows; shops never read it. CI's publish job moves it only forward, so after a history
-rewrite (the re-signing of 2026-10-24 left it on 19f0ee08) or to put staging back on an older commit, move it by hand,
+`:master` is what staging follows; shops never read it. CI's publish job moves it only forward, and once it stands on a
+commit master no longer follows the job goes red (« :master kept behind »), its commit's own images pushed all the same.
+So after a history rewrite (the re-signing of 2026-10-24 left it on 19f0ee08) or to put staging back on an older commit, move it by hand,
 logged in to GHCR with `write:packages`: `make point-master COMMIT=<commit>` (`scripts/release/point-master.sh`). It
 refuses a commit master does not hold and one whose three images are missing or built from another commit, moves none
 unless all three can, copies the per-commit images in the registry (nothing is built or pushed from your machine), and

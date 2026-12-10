@@ -70,16 +70,20 @@ d=$(fixture); git -C "$d/repo" checkout -q HEAD~1; newer=$(git -C "$d/repo" rev-
 out=$(publish "$d" MASTER_REV="$newer"); code=$?
 check "an older commit is published but leaves :master where it is" "$code" 0 "$out" "kept :master at $newer"
 ! grep -q ":master$" <(grep "push" "$d/calls"); check "  and pushes no :master" "$?" 0 "$(cat "$d/calls")" ""
-[[ "$out" != *"::warning"* ]]; check "  and warns of nothing: a late run is no fault" "$?" 0 "$out" ""
+[[ "$out" != *"::"* ]]; check "  and says nothing on the run's page: a late run is no fault" "$?" 0 "$out" ""
 
 # A rewritten history (the re-signing of 2026-10-24) leaves :master on a commit master no longer follows; it is kept,
-# and the run says so where it is seen, with the way to move it, rather than a green job no one reads.
+# and the run goes red, with the way to move it, rather than a green job whose warning no one read for three weeks.
+# The commit's own images are published and written down first, so its release can still be tagged.
 d=$(fixture); old=$(git -C "$d/repo" rev-parse HEAD)
 git -C "$d/repo" -c user.name=t -c user.email=t@t commit -q --amend --allow-empty -m "two, written again"
+head=$(git -C "$d/repo" rev-parse HEAD)
 out=$(publish "$d" MASTER_REV="$old"); code=$?
-check "a :master on a commit master no longer follows is kept" "$code" 0 "$out" "kept :master at $old"
-check "  and the run warns of it, naming the way to move it" "$code" 0 "$out" "::warning title="
-check "  with make point-master" "$code" 0 "$out" "make point-master COMMIT="
+check "a :master on a commit master no longer follows is kept, and the run is refused" "$code" 1 "$out" "kept :master at $old"
+check "  as an error on the run's page" "$code" 1 "$out" "::error title=:master kept behind::"
+check "  naming the way to move it" "$code" 1 "$out" "make point-master COMMIT="
+check "  its own images still written down" 0 0 "$(cat "$d/release.env" 2>/dev/null)" "TWES_REVISION=$head"
+! grep -q ":master$" <(grep "push" "$d/calls"); check "  and no :master pushed" "$?" 0 "$(cat "$d/calls")" ""
 
 # The maintenance lane: a patch on release/<date> is published by its sha for its tag to name, and never moves :master,
 # which staging follows.

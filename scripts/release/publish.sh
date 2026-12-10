@@ -76,9 +76,11 @@ fi
 if [[ -n "$current" && "$current" != "$revision" ]] && ! git -C "$root" merge-base --is-ancestor "$current" "$revision"; then
   echo "publish: kept :master at $current, which $revision does not follow"
   # A late run for an older commit is no fault. Anything else holds staging and the weekly image scan on images master
-  # left behind, run after run, so the run says it where it is seen, with the way to move it (docs/RUNBOOK.md).
+  # left behind, run after run: a warning said so for three weeks unread, so the run is refused, with the way to move it
+  # (docs/RUNBOOK.md). This commit's own images are already pushed and written down, so its release can still be tagged.
   if ! git -C "$root" merge-base --is-ancestor "$revision" "$current"; then
-    echo "::warning title=:master kept behind:::master stays on $current, which master no longer follows: staging and the weekly image scan read its images. Move it by hand: make point-master COMMIT=<commit> (docs/RUNBOOK.md « Point :master »)."
+    echo "::error title=:master kept behind:::master stays on $current, which master no longer follows: staging and the weekly image scan read its images. Move it by hand: make point-master COMMIT=<commit> (docs/RUNBOOK.md « Point :master »)."
+    exit 1
   fi
   exit 0
 fi

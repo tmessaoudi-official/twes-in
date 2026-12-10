@@ -200,8 +200,10 @@ jobs:
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       # A release's branch publishes its patch by its sha alone: :master is what staging follows.
       - run: bash scripts/release/publish.sh ${{ startsWith(github.ref, 'refs/heads/release/') && '--no-master' || '' }} "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" release.env
-      # What staging follows and a release tag records: the three images by their digests.
+      # What staging follows and a release tag records: the three images by their digests. Kept also when publish.sh
+      # refused for a :master left behind, as its images were pushed and written down before.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && hashFiles('release.env') != '' }}
         with:
           name: release-${{ github.sha }}
           path: release.env
