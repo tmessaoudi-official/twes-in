@@ -19,7 +19,7 @@ use App\Records\Application\RecordSubject;
 use App\Records\Application\RemoveRecords;
 use App\Records\Application\RestoreRecords;
 use App\Records\Application\UnknownRecords;
-use App\Shared\Infrastructure\Http\LongRequest;
+use App\Records\Domain\ValueObject\RemovalKind;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
@@ -51,7 +51,6 @@ final readonly class RecordRemovalController
         private RestoreRecords $restore,
         private ReadRemovals $read,
         private PreviewMerge $preview,
-        private LongRequest $time,
     ) {
     }
 
@@ -126,12 +125,12 @@ final readonly class RecordRemovalController
         $writes = array_values(array_unique(array_map(static fn (RecordSubject $subject): string => $subject->writePermission, array_values($this->catalogue->subjects()))));
         $company = $this->guard->companyForActingUnderAny(CompanyPath::identifier(['companyId' => $companyId], 'companyId'), $writes);
         $id = CompanyPath::identifier(['removalId' => $removalId], 'removalId');
-        // What an import's undo took is put back whole, in this request.
-        $this->time->lift();
 
         return RemovalAnswers::answer(function () use ($company, $id): Response {
-            $subject = $this->catalogue->subject($this->read->one($company, $id)->getSubject());
-            if (!$this->mayWrite($company, $subject)) {
+            $removal = $this->read->one($company, $id);
+            $subject = $this->catalogue->subject($removal->getSubject());
+            // What an import's undo took is put back on the import worker, `…/restore-job`, as the whole file it was.
+            if (RemovalKind::Import === $removal->getKind() || !$this->mayWrite($company, $subject)) {
                 throw new UnknownRecords('The person may not write what this delete took.');
             }
 

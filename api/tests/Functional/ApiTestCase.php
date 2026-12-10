@@ -26,6 +26,7 @@ use App\Settings\Application\ChangeSettings;
 use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Domain\Model\PostalAddress;
+use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Shared\Infrastructure\Effects\EffectsAnswer;
 use App\Shared\Infrastructure\Submissions\Submissions;
 use App\Tenancy\Application\Company\CompanyLogo;
@@ -88,6 +89,12 @@ abstract class ApiTestCase extends WebTestCase
     /** The instant setUp held the clock at, from which moveClock() counts. */
     private \DateTimeImmutable $heldSince;
 
+    /** The 202 that queued the last job followed (an import, its undo, a restore), while it is the client's answer. */
+    private static ?Response $jobAnswer = null;
+
+    /** @var array{status: string, reason: ?string, report: ?array<string, mixed>, preview: bool, effects: list<mixed>}|null that job, ended */
+    private ?array $endedJob = null;
+
     protected function setUp(): void
     {
         // The clock the API reads stands still for the case, on a whole second: a day the test reads and the request
@@ -96,6 +103,7 @@ abstract class ApiTestCase extends WebTestCase
         // test-clock: the wall's now, which the case's clock is held at
         $this->heldSince = new \DateTimeImmutable('@'.new \DateTimeImmutable()->getTimestamp());
         self::mockTime($this->heldSince);
+        self::$jobAnswer = null;
         $this->client = static::createClient();
         // Every request from a browser tab carries the site's origin; the CSRF manager checks it.
         $this->client->setServerParameter('HTTP_ORIGIN', 'http://localhost');
@@ -354,6 +362,118 @@ abstract class ApiTestCase extends WebTestCase
     }
 
     /**
+     * A file sent to be imported or previewed as the screen sends it, `POST …/import-jobs/{subject}`, and run at once as
+     * the import worker would: a request between the two would boot the kernel again, and the queue held in memory
+     * with it. The client's answer stays the request's own, a 202 once queued, and json() reads the ended job's report
+     * while it stands, as the screen reads it once the job ended; a file the request refused leaves its answer to read.
+     * Assert what came of it with assertImportStands(), assertImportStopped() or assertJobAsksProof().
+     *
+     * @param array<string, string|array<array-key, string|list<string>>> $parameters as uploadFile() sends them
+     * @param array<string, string>                                       $server
+     */
+    protected function importFile(string $path, string $name, string $contents, array $parameters = [], array $server = [], string $field = 'file'): void
+    {
+        $this->uploadFile($path, $name, $contents, $field, $parameters, $server);
+        $this->followJob();
+    }
+
+    /** An undo (`…/undo-job`) or a restore (`…/restore-job`) queued as the screen queues it, and run at once, as importFile() runs a file. */
+    protected function queueJob(string $path): void
+    {
+        $this->postJson($path, null);
+        $this->followJob();
+    }
+
+    /** The job's work stood: a file imported, or previewed, an undo or a restore made. */
+    protected function assertImportStands(string $message = ''): void
+    {
+        $job = $this->endedJob();
+        $report = $job['report'] ?? [];
+        self::assertSame('done', $job['status'], $message.' '.json_encode($job));
+        if (\array_key_exists('committed', $report)) {
+            self::assertTrue($job['preview'] || true === $report['committed'], $message.' '.json_encode($job));
+        }
+    }
+
+    /**
+     * The work did not stand: a value sent refused before anything was queued (422), or a job that ended with a file
+     * refused whole, rejected rows that stopped it, an undo or a restore refused.
+     */
+    protected function assertImportStopped(string $message = ''): void
+    {
+        if (null === self::$jobAnswer) {
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $message);
+
+            return;
+        }
+        $job = $this->endedJob();
+        $report = $job['report'] ?? [];
+        $stopped = 'refused' === $job['status'] || ('done' === $job['status'] && !$job['preview'] && false === ($report['committed'] ?? null));
+        self::assertTrue($stopped, $message.' '.json_encode($job));
+    }
+
+    /** The job ended asking who is at the screen to prove it, its work not done. */
+    protected function assertJobAsksProof(string $message = ''): void
+    {
+        self::assertSame('step_up_required', $this->endedJob()['status'], $message);
+    }
+
+    /**
+     * A job's answer is the job: a 202 is a success whatever came of it, so this assertion refuses to read one
+     * importFile() or queueJob() followed and names the assertions that read what came of it.
+     */
+    public static function assertResponseIsSuccessful(string $message = '', ?bool $verbose = null): void
+    {
+        if (null !== self::$jobAnswer && self::getClient()?->getResponse() === self::$jobAnswer) {
+            self::fail('The answer is a queued job\'s: assert what came of it with assertImportStands(), assertImportStopped() or assertJobAsksProof().');
+        }
+        parent::assertResponseIsSuccessful($message, $verbose);
+    }
+
+    /**
+     * The job importFile() or queueJob() followed, as it ended, for a case that reads every way it can end.
+     *
+     * @return array{status: string, reason: ?string, report: ?array<string, mixed>, preview: bool, effects: list<mixed>}
+     */
+    protected function endedJob(): array
+    {
+        self::assertNotNull(self::$jobAnswer, 'no job was queued: '.$this->client->getResponse()->getStatusCode().' '.$this->client->getResponse()->getContent());
+        self::assertSame(self::$jobAnswer, $this->client->getResponse(), 'a request since the job replaced its answer');
+        self::assertNotNull($this->endedJob);
+
+        return $this->endedJob;
+    }
+
+    private function followJob(): void
+    {
+        $answer = $this->client->getResponse();
+        self::$jobAnswer = null;
+        $this->endedJob = null;
+        if (Response::HTTP_ACCEPTED !== $answer->getStatusCode()) {
+            return;
+        }
+        $queued = json_decode((string) $answer->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($queued);
+        $id = $queued['id'] ?? null;
+        self::assertIsString($id);
+        $this->deliverQueued();
+        // Read without a request, which would replace the answer the case reads next.
+        $row = $this->em()->getConnection()->fetchAssociative('SELECT status, reason, report, options, effects FROM import_job WHERE id = :id', ['id' => $id]);
+        self::assertIsArray($row);
+        $report = null === $row['report'] ? null : json_decode(Rows::text($row['report']), true, 512, \JSON_THROW_ON_ERROR);
+        $options = json_decode(Rows::text($row['options']), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertTrue(null === $report || \is_array($report));
+        self::assertIsArray($options);
+        $status = Rows::text($row['status']);
+        self::assertNotContains($status, ['queued', 'running'], 'the job did not end: '.$status);
+        $reason = null === $row['reason'] ? null : Rows::text($row['reason']);
+        $effects = null === $row['effects'] ? [] : json_decode(Rows::text($row['effects']), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsList($effects);
+        $this->endedJob = ['status' => $status, 'reason' => $reason, 'report' => null === $report ? null : self::stringKeyed($report), 'preview' => true === ($options['dryRun'] ?? null), 'effects' => $effects];
+        self::$jobAnswer = $answer;
+    }
+
+    /**
      * @param array<string, mixed>|null $body
      * @param array<string, string>     $server more headers, as server parameters, such as `HTTP_X_TAB`
      */
@@ -575,12 +695,17 @@ abstract class ApiTestCase extends WebTestCase
      */
     protected function effects(?string $kind = null): array
     {
-        $header = $this->client->getResponse()->headers->get(EffectsAnswer::HEADER);
-        if (null === $header) {
-            return [];
+        if (null !== self::$jobAnswer && $this->client->getResponse() === self::$jobAnswer) {
+            // A job's effects are kept on it, as X-Effects says them, since no answer carries them from the worker.
+            $effects = $this->endedJob()['effects'];
+        } else {
+            $header = $this->client->getResponse()->headers->get(EffectsAnswer::HEADER);
+            if (null === $header) {
+                return [];
+            }
+            $effects = json_decode($header, true, flags: \JSON_THROW_ON_ERROR);
+            self::assertIsList($effects);
         }
-        $effects = json_decode($header, true, flags: \JSON_THROW_ON_ERROR);
-        self::assertIsList($effects);
 
         return null === $kind ? $effects : array_values(array_filter($effects, static fn (mixed $effect): bool => \is_array($effect) && $kind === ($effect['kind'] ?? null)));
     }
@@ -588,6 +713,12 @@ abstract class ApiTestCase extends WebTestCase
     /** @return array<string, mixed> */
     protected function json(): array
     {
+        if (null !== self::$jobAnswer && $this->client->getResponse() === self::$jobAnswer) {
+            // What came of a job the case followed: its report, with what stopped it, as a refusal's answer names it.
+            $job = $this->endedJob();
+
+            return ($job['report'] ?? []) + (null === $job['reason'] ? [] : ['error' => $job['reason']]);
+        }
         $body = json_decode((string) $this->client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         self::assertIsArray($body);
 

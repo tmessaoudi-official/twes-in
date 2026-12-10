@@ -59,7 +59,7 @@ final class ProductVendorImportTest extends ApiTestCase
 
         $this->import(self::HEADER."P-1,F-001,\nP-1,F-002,QS-12\nP-2,F-002,\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2, 3, 4], []], [$this->json()['created'], $this->json()['rejected']], json_encode($this->json()['rejected']) ?: '');
         $this->em()->clear();
         self::assertSame(['F-001', 'F-002'], $this->vendorsOf('P-1'));
@@ -74,7 +74,7 @@ final class ProductVendorImportTest extends ApiTestCase
 
         $this->import(self::HEADER."P-1,F-001,SF-1\n", dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->json()['created']);
         $this->em()->clear();
         self::assertSame([[], []], [$this->vendorsOf('P-1'), $this->codesOf('P-1')]);
@@ -92,7 +92,7 @@ final class ProductVendorImportTest extends ApiTestCase
 
         $this->import($file, mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[3, 4], [2], [], []], [$this->json()['created'], $this->json()['updated'], $this->json()['unchanged'], $this->json()['rejected']], json_encode($this->json()) ?: '');
         $this->em()->clear();
         self::assertSame(['F-001', 'F-002'], $this->vendorsOf('P-1'));
@@ -118,14 +118,14 @@ final class ProductVendorImportTest extends ApiTestCase
         $file = self::HEADER."P-1,F-002,\n";
 
         $this->import($file, mode: 'upsert', dryRun: true, choices: ['mode' => 'replace']);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $said = [[2, 'vendor_dropped', ['number' => 'F-001', 'codes' => 1]], [2, 'vendor_dropped', ['number' => 'F-003', 'codes' => 0]]];
         self::assertSame($said, $this->dropped());
         $this->em()->clear();
         self::assertSame(['F-001', 'F-002', 'F-003'], $this->vendorsOf('P-1'), 'a preview writes nothing');
 
         $this->import($file, mode: 'upsert', choices: ['mode' => 'replace']);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame($said, $this->dropped());
         $this->em()->clear();
         self::assertSame([['F-002'], []], [$this->vendorsOf('P-1'), $this->codesOf('P-1')]);
@@ -145,7 +145,7 @@ final class ProductVendorImportTest extends ApiTestCase
 
         $this->import(self::HEADER."P-1,F-003,\n", mode: 'upsert', choices: ['mode' => 'replace']);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([], $this->dropped());
         $this->em()->clear();
         self::assertSame([['F-002'], [['supplier', 'SF-2', 1, 'F-002']]], [$this->vendorsOf('P-1'), $this->codesOf('P-1')]);
@@ -163,7 +163,7 @@ final class ProductVendorImportTest extends ApiTestCase
 
         $this->import(self::HEADER."P-1,F-001,\n", mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $this->em()->clear();
         self::assertSame(['F-001'], $this->vendorsOf('P-1'));
     }
@@ -175,7 +175,7 @@ final class ProductVendorImportTest extends ApiTestCase
 
         $this->import(self::HEADER."P-1,F-002,\n", choices: ['mode' => 'replace']);
 
-        self::assertResponseStatusCodeSame(422);
+        $this->assertImportStopped();
         self::assertSame([[2, 'vendor_number', 'replace_needs_upsert']], array_map(static fn (mixed $row): array => \is_array($row) ? [$row['line'], $row['column'], $row['code']] : [], $this->arrayAt($this->json(), 'rejected')));
     }
 
@@ -189,7 +189,7 @@ final class ProductVendorImportTest extends ApiTestCase
 
         $this->import("product_reference,vendor_number\nP-1,F-001\n", mode: 'upsert', choices: ['mode' => 'replace']);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $this->em()->clear();
         self::assertSame(['F-001', 'F-003'], $this->vendorsOf('P-1'), 'an answer to a switch not offered is never read');
     }
@@ -228,7 +228,7 @@ final class ProductVendorImportTest extends ApiTestCase
 
         $this->import(self::HEADER.$row."\n", dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $rejected = $this->arrayAt($this->json(), 'rejected');
         self::assertIsArray($rejected[0] ?? null);
         self::assertSame([$column, $code, $params], [$rejected[0]['column'] ?? null, $rejected[0]['code'] ?? null, $rejected[0]['params'] ?? null]);
@@ -252,7 +252,7 @@ final class ProductVendorImportTest extends ApiTestCase
         self::assertSame(['F-001'], $this->vendorsOf('P-1'));
 
         $this->import(self::HEADER."P-2,F-001,SF-1\n");
-        self::assertResponseStatusCodeSame(422);
+        $this->assertImportStopped();
         self::assertSame(['unknown_columns', ['vendor_code']], [$this->json()['error'] ?? null, $this->json()['columns'] ?? null]);
     }
 
@@ -334,7 +334,7 @@ final class ProductVendorImportTest extends ApiTestCase
     /** @param array<string, string> $choices */
     private function import(string $contents, string $mode = 'create', bool $dryRun = false, array $choices = []): void
     {
-        $this->uploadFile($this->companyPath().'/imports/product-vendors', 'product-vendors.csv', $contents, 'file', ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0', 'choices' => $choices]);
+        $this->importFile($this->companyPath().'/import-jobs/product-vendors', 'product-vendors.csv', $contents, ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0', 'choices' => $choices]);
     }
 
     /** @param list<string> $permissions */

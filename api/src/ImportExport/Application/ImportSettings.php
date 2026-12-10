@@ -17,8 +17,9 @@ use App\Settings\Domain\ValueObject\SettingType;
 
 /**
  * How many rows one imported file may hold, header excluded, which the platform's operators set: they know what their
- * machine bears, a shop does not. A file is one unit of work run inside its request, so the ceiling is what one request
- * was measured to bear within app.long_request.max_seconds: 5,000 product rows took 35 s on a developer's machine.
+ * machine bears, a shop does not. A file is one unit of work, run by the import worker; the ceiling is still what one
+ * request was measured to bear within app.long_request.max_seconds, 5,000 product rows in 35 s on a developer's
+ * machine, until the worker's own is measured.
  *
  * A company's own two, each read by the import guide and changeable for one file on the screen: the encoding a CSV is
  * read in first (« auto » finds it on the file, as before), for a shop whose Excel always writes the same one; and

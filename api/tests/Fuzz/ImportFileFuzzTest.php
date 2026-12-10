@@ -31,6 +31,8 @@ final class ImportFileFuzzTest extends ApiTestCase
 {
     /** The subject the files broken below the row are sent to: no header saves them, so one subject reads them all. */
     private const string FILE_LEVEL_SUBJECT = 'customers';
+    /** The sending's own bookkeeping, the job and the key it was sent with, which no import writes. */
+    private const array SENDING = ['import_job', 'import_job_file', 'submission_claim'];
 
     private Company $company;
 
@@ -113,7 +115,7 @@ final class ImportFileFuzzTest extends ApiTestCase
 
     private function send(string $subject, string $mode, FuzzFile $file, bool $dryRun): void
     {
-        $this->uploadFile('/api/companies/'.$this->company->getId()->toRfc4122().'/imports/'.$subject, $file->filename, $file->bytes, 'file', ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0']);
+        $this->importFile('/api/companies/'.$this->company->getId()->toRfc4122().'/import-jobs/'.$subject, $file->filename, $file->bytes, ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0']);
     }
 
     /** @return array{status: int, body: array<array-key, mixed>} */
@@ -121,6 +123,19 @@ final class ImportFileFuzzTest extends ApiTestCase
     {
         $response = $this->client->getResponse();
         $status = $response->getStatusCode();
+        if (Response::HTTP_ACCEPTED === $status) {
+            // The file was taken and run by the import worker: what came of it is the job, read as the request once answered.
+            $job = $this->endedJob();
+            self::assertNotSame('failed', $job['status'], \sprintf('%s failed on the worker: %s', $named, json_encode($job)));
+            $stopped = 'refused' === $job['status'] || ('done' === $job['status'] && !$job['preview'] && false === ($job['report']['committed'] ?? null));
+            $status = match (true) {
+                'step_up_required' === $job['status'] => Response::HTTP_FORBIDDEN,
+                $stopped => Response::HTTP_UNPROCESSABLE_ENTITY,
+                default => Response::HTTP_OK,
+            };
+
+            return ['status' => $status, 'body' => $this->json()];
+        }
         self::assertContains($status, [Response::HTTP_OK, Response::HTTP_FORBIDDEN, Response::HTTP_UNPROCESSABLE_ENTITY], \sprintf('%s answered %d: %s', $named, $status, substr((string) $response->getContent(), 0, 600)));
         $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         self::assertIsArray($body, $named);
@@ -140,7 +155,9 @@ final class ImportFileFuzzTest extends ApiTestCase
         $select = implode(', ', array_map(static fn (string $table): string => \sprintf('(SELECT count(*) FROM %1$s) AS %1$s', $connection->quoteSingleIdentifier($table)), $tables));
         $counts = [];
         foreach (Rows::row($connection->fetchAssociative('SELECT '.$select)) as $table => $count) {
-            $counts[(string) $table] = Rows::int($count);
+            if (!\in_array($table, self::SENDING, true)) {
+                $counts[(string) $table] = Rows::int($count);
+            }
         }
 
         return $counts;

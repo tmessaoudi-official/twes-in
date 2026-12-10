@@ -138,13 +138,13 @@ final class VendorBankDetailsStepUpTest extends ApiTestCase
         $file = self::HEADER."\nFRN-0001,Aciers du Sud,".self::IBAN.",BIATTNTT\nFRN-0002,Outillage Pro,,\n";
 
         $this->import($file);
-        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        $this->assertJobAsksProof();
         self::assertSame('step_up_required', $this->json()['error'] ?? null);
         self::assertSame(0, $this->vendors(), 'the whole file waits, not only the row with bank details');
 
         $this->stepUp(self::PASSWORD);
         $this->import($file);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(2, $this->vendors());
     }
 
@@ -159,7 +159,7 @@ final class VendorBankDetailsStepUpTest extends ApiTestCase
         $this->import(self::HEADER."\nFRN-0001,Aciers du Sud,".self::IBAN.",BIATTNTT\n,Sans numéro,,\n");
 
         // Its report, as for any file stopped on its rows, never the proof.
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertImportStopped();
         $rejected = $this->json()['rejected'];
         self::assertIsArray($rejected);
         self::assertSame([3], array_column($rejected, 'line'));
@@ -173,27 +173,27 @@ final class VendorBankDetailsStepUpTest extends ApiTestCase
 
         $this->import(self::HEADER."\nFRN-0001,Sotumag,TN7004018104003691000188,\n", 'upsert');
 
-        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        $this->assertJobAsksProof();
         self::assertSame('step_up_required', $this->json()['error'] ?? null);
     }
 
     public function testThePreviewAndAFileWithoutBankDetailsAskNothing(): void
     {
         $this->import(self::HEADER."\nFRN-0001,Aciers du Sud,".self::IBAN.",BIATTNTT\n", dryRun: true);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->json()['created']);
 
         $this->import(self::HEADER."\nFRN-0001,Aciers du Sud,,\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(1, $this->vendors());
 
         // A vendor's bank details written again as they are held change nothing, so ask nothing.
         $this->stepUp(self::PASSWORD);
         $this->import(self::HEADER."\nFRN-0001,Aciers du Sud,".self::IBAN.",BIATTNTT\n", 'upsert');
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $this->forgetTheProof();
         $this->import(self::HEADER."\nFRN-0001,Aciers du Sud,tn59 1000 6035 1835 9847 8831,biattntt\n", 'upsert');
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
     }
 
     /** Created with a proof, which then lapses: what follows starts without one. */
@@ -231,7 +231,7 @@ final class VendorBankDetailsStepUpTest extends ApiTestCase
 
     private function import(string $contents, string $mode = 'create', bool $dryRun = false): void
     {
-        $this->uploadFile('/api/companies/'.$this->company->getId()->toRfc4122().'/imports/vendors', 'vendors.csv', $contents, 'file', ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0']);
+        $this->importFile('/api/companies/'.$this->company->getId()->toRfc4122().'/import-jobs/vendors', 'vendors.csv', $contents, ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0']);
     }
 
     /**

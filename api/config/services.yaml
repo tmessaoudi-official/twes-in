@@ -111,10 +111,9 @@ parameters:
     # turning that kind's mail off.
     app.notification.open_url: '%env(DEFAULT_URI)%/'
     app.notification.stop_url: '%env(DEFAULT_URI)%/notifications/stop/{token}'
-    # The seconds a request whose work grows with what a person handed in or chose is given (LongRequest): an import,
-    # its undo, the restore of what the undo took, a printed selection. The rows a file may hold are the platform's setting
-    # (ImportSettings), whose ceiling is the largest file one request bears: 5,000 product rows took 35 s on a developer's
-    # machine, release kernel, and 100 drafts printed 37 s; a shop's small computer may take several times that. PHP's own
+    # The seconds a request whose work grows with what a person chose is given (LongRequest): a printed selection, of
+    # which 100 drafts printed 37 s on a developer's machine, release kernel; a shop's small computer may take several
+    # times that. An import, its undo and the restore of what one took run on the import worker instead. PHP's own
     # limit is lifted to it on those routes alone, never shortened, and infra/web/nginx.conf waits as long for the answer
     # (LongRequestRoutesTest). Checked when the container is built (LongRequestBounds): 60 to 900.
     app.long_request.max_seconds: 240

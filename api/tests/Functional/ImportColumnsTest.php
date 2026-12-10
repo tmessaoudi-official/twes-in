@@ -139,12 +139,12 @@ final class ImportColumnsTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertSame(3, $this->json()['maxRows'] ?? null);
 
-        $this->uploadFile($this->path('customers'), 'customers.csv', "number,name,custom.employees\nC-1,a,1\nC-2,b,1\nC-3,c,1\nC-4,d,1\n", 'file', ['mode' => 'create', 'dryRun' => '1']);
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->importFile($this->jobPath('customers'), 'customers.csv', "number,name,custom.employees\nC-1,a,1\nC-2,b,1\nC-3,c,1\nC-4,d,1\n", ['mode' => 'create', 'dryRun' => '1']);
+        $this->assertImportStopped();
         self::assertSame(['too_many_rows', 3], [$this->json()['error'] ?? null, $this->json()['limit'] ?? null]);
 
-        $this->uploadFile($this->path('customers'), 'customers.csv', "number,name,custom.employees\nC-1,a,1\nC-2,b,1\nC-3,c,1\n", 'file', ['mode' => 'create', 'dryRun' => '1']);
-        self::assertResponseIsSuccessful();
+        $this->importFile($this->jobPath('customers'), 'customers.csv', "number,name,custom.employees\nC-1,a,1\nC-2,b,1\nC-3,c,1\n", ['mode' => 'create', 'dryRun' => '1']);
+        $this->assertImportStands();
     }
 
     public function testSomebodyWhoCannotWriteCustomersIsAnsweredAsAStranger(): void
@@ -176,6 +176,11 @@ final class ImportColumnsTest extends ApiTestCase
     private function path(string $subject): string
     {
         return '/api/companies/'.$this->company->getId()->toRfc4122().'/imports/'.$subject;
+    }
+
+    private function jobPath(string $subject): string
+    {
+        return '/api/companies/'.$this->company->getId()->toRfc4122().'/import-jobs/'.$subject;
     }
 
     /**

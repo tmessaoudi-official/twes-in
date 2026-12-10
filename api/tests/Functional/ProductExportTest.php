@@ -188,9 +188,9 @@ final class ProductExportTest extends ApiTestCase
         $this->client->request('GET', $this->path().'/exports/products.csv');
         $exported = $this->content();
 
-        $this->uploadFile($this->path().'/imports/products', 'products.csv', $exported, 'file', ['mode' => 'upsert', 'dryRun' => '1']);
+        $this->importFile($this->path().'/import-jobs/products', 'products.csv', $exported, ['mode' => 'upsert', 'dryRun' => '1']);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $report = $this->json();
         self::assertSame([[], [2, 3], [], []], [$report['updated'] ?? null, $report['unchanged'] ?? null, $report['changes'] ?? null, $report['rejected'] ?? null]);
     }
@@ -211,8 +211,8 @@ final class ProductExportTest extends ApiTestCase
         $rows = array_column(array_map(static fn (string $line): array => array_combine($header, str_getcsv($line, escape: '')), \array_slice($lines, 1)), null, 'reference');
         self::assertSame(['F-001', ''], [$rows['SRV-001']['supplier_number'] ?? null, $rows['SRV-001']['supplier_code'] ?? null]);
 
-        $this->uploadFile($this->path().'/imports/products', 'products.csv', implode("\n", $lines)."\n", 'file', ['mode' => 'upsert', 'dryRun' => '1']);
-        self::assertResponseIsSuccessful();
+        $this->importFile($this->path().'/import-jobs/products', 'products.csv', implode("\n", $lines)."\n", ['mode' => 'upsert', 'dryRun' => '1']);
+        $this->assertImportStands();
         self::assertSame([[], [2, 3], []], [$this->json()['updated'] ?? null, $this->json()['unchanged'] ?? null, $this->json()['rejected'] ?? null]);
     }
 

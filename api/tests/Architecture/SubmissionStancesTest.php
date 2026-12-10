@@ -49,7 +49,6 @@ final class SubmissionStancesTest extends KernelTestCase
 
     /** Each POST by its path under /api, with what a second sending of it does. */
     private const array STANCES = [
-        '/companies/{companyId}/imports/{subject}' => self::ADDITIVE,
         '/companies/{companyId}/import-jobs/{subject}' => self::ADDITIVE,
         '/companies/{companyId}/invoices/from-delivery-notes' => self::ADDITIVE,
         '/companies/{companyId}/invoices/from-delivery-notes/each' => self::ADDITIVE,
@@ -113,7 +112,6 @@ final class SubmissionStancesTest extends KernelTestCase
         '/companies/{companyId}/delivery-notes/{deliveryNoteId}/validate-and-deliver' => self::TRANSITION,
         '/companies/{companyId}/expenses/{expenseId}/pay' => self::TRANSITION,
         '/companies/{companyId}/expenses/{expenseId}/record' => self::TRANSITION,
-        '/companies/{companyId}/import-runs/{runId}/undo' => self::TRANSITION,
         // A second sending answers the job queued or running; once it ran, the undo or the restore is refused as done.
         '/companies/{companyId}/import-runs/{runId}/undo-job' => self::TRANSITION,
         '/companies/{companyId}/invoices/bulk-payments' => self::TRANSITION,

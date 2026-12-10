@@ -49,7 +49,7 @@ final class VendorImportTest extends ApiTestCase
 
         $this->import($this->twoVendors());
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['committed' => true, 'created' => [2, 3], 'updated' => [], 'unchanged' => [], 'rejected' => [], 'changes' => [], 'notes' => [], 'alreadyImportedAt' => null, 'encoding' => 'utf-8'], $this->importReport());
         $supplier = $this->vendor('FRN-0001');
         self::assertSame('Aciers du Sud', $supplier->getProfile()->name);
@@ -79,7 +79,7 @@ final class VendorImportTest extends ApiTestCase
             dryRun: true,
         );
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $rejected = array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
@@ -100,7 +100,7 @@ final class VendorImportTest extends ApiTestCase
 
         $this->import("number,name,email,iban,payment_terms_days,expense_category,active\nFRN-0020,Tout faux,pas-un-courriel,TN00 1234,bientôt,Inconnue,peut-être\n", dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $rejected = array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
@@ -119,11 +119,11 @@ final class VendorImportTest extends ApiTestCase
     {
         $this->signedIn(['vendor.read', 'vendor.write']);
         $this->import("number,name,email,payment_terms_days\nFRN-0001,Aciers du Sud,compta@aciers.tn,30\nFRN-0002,Sotumag,,\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->import("number,name,email,payment_terms_days\nFRN-0001,Aciers du Sud,achats@aciers.tn,60\nFRN-0002,Sotumag,,\n", 'upsert', dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2], [3]], [$this->json()['updated'], $this->json()['unchanged']]);
         self::assertSame([
             ['line' => 2, 'column' => 'email', 'before' => 'compta@aciers.tn', 'after' => 'achats@aciers.tn'],
@@ -155,7 +155,7 @@ final class VendorImportTest extends ApiTestCase
             dryRun: true,
         );
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $rejected = array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
@@ -186,7 +186,7 @@ final class VendorImportTest extends ApiTestCase
 FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le comptable
 ');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->arrayAt($this->json(), 'created'));
         $vendor = $this->vendor('FRN-0020');
         self::assertNull($vendor->getProfile()->iban, 'nothing invalid is stored');
@@ -202,7 +202,7 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
 
         $this->import("number,name,iban\nFRN-0021,Banque du coin,10 006 035 1835984788 31\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->arrayAt($this->json(), 'created'));
         self::assertSame([], $this->json()['notes']);
         $vendor = $this->vendor('FRN-0021');
@@ -215,11 +215,11 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
     {
         $this->signedIn(['vendor.read', 'vendor.write']);
         $this->import("number,name,email,to_check\nFRN-0022,Aciers,compta@aciers.tn,Vérifier l'adresse\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->import("number,name,email\nFRN-0022,Aciers,compta(at)aciers.tn\n", mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([], $this->arrayAt($this->json(), 'rejected'));
         $this->em()->clear();
         $vendor = $this->vendor('FRN-0022');
@@ -239,7 +239,7 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
 
         $this->import("number,name,matricule_fiscal\nFRN-0006,Sans matricule,\nFRN-0007,Matricule tordu,pas-un-matricule\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2, 3], $this->arrayAt($this->json(), 'created'), 'a vendor without one is accepted');
         self::assertSame([], $this->arrayAt($this->json(), 'rejected'));
         self::assertSame(
@@ -266,7 +266,7 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
         static::getContainer()->set(FiscalPresets::class, MarkingFiscalPresets::of(['vat_code']));
 
         $this->import("number,name,matricule_fiscal\nFRN-0050,Atelier Marqué,1234567A/F/M/000\nFRN-0051,Atelier Juste,1234567A/A/M/000\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([
             ['line' => 2, 'column' => 'matricule_fiscal', 'code' => 'identifier_kept_to_check', 'params' => ['value' => '1234567A/F/M/000']],
         ], $this->json()['notes']);
@@ -274,7 +274,7 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
         self::assertFalse($this->vendor('FRN-0051')->getCheckMark()->marked, 'a letter of its set marks nothing');
 
         $this->import("number,name,matricule_fiscal\nFRN-0050,Atelier Marqué,1234567A/F/M/000\nFRN-0051,Atelier Juste,7654321A/F/M/000\n", mode: 'upsert');
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([
             ['line' => 3, 'column' => 'matricule_fiscal', 'code' => 'identifier_kept_to_check', 'params' => ['value' => '7654321A/F/M/000']],
         ], $this->json()['notes'], 'only the number that changed is said');
@@ -286,7 +286,7 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
     {
         $this->signedIn(['vendor.read', 'vendor.write']);
         $this->import($this->twoVendors());
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $second = "number,name,email\nFRN-0001,Aciers du Sud SA,\n";
 
         $this->import($second, dryRun: true);
@@ -296,7 +296,7 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
 
         $this->import($second, mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['committed' => true, 'created' => [], 'updated' => [2], 'unchanged' => [], 'rejected' => [], 'changes' => [['line' => 2, 'column' => 'name', 'before' => 'Aciers du Sud', 'after' => 'Aciers du Sud SA']], 'notes' => [], 'alreadyImportedAt' => null, 'encoding' => 'utf-8'], $this->importReport());
         $this->em()->clear();
         $updated = $this->vendor('FRN-0001');
@@ -310,7 +310,7 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
     {
         $this->signedIn(['vendor.read', 'vendor.write', 'expense.read']);
         $this->import($this->twoVendors());
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $category = $this->em()->getRepository(ExpenseCategory::class)->findOneBy(['name' => 'Fournitures']);
         self::assertInstanceOf(ExpenseCategory::class, $category);
         $category->revise('Fournitures', null, false, self::heldNow());
@@ -326,7 +326,7 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
 
         // The vendor's own category is kept under its name though it is archived now, as the vendor form keeps it.
         $this->import($exported, mode: 'upsert');
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([], $this->json()['rejected'] ?? null);
         $this->em()->clear();
         self::assertSame('Fournitures', $this->categoryName($this->vendor('FRN-0001')));
@@ -342,7 +342,7 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
     {
         $this->signedIn(['vendor.read', 'vendor.write']);
         $this->import($this->twoVendors());
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->client->request('GET', $this->companyPath().'/exports/vendors.csv');
         self::assertResponseIsSuccessful();
@@ -351,7 +351,7 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
 
         // The empty cell keeps what the vendor has, so the file still comes back whole.
         $this->import($exported, mode: 'upsert');
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $this->em()->clear();
         self::assertSame('Fournitures', $this->categoryName($this->vendor('FRN-0001')));
     }
@@ -380,12 +380,12 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
     {
         $this->signedIn(['vendor.read', 'vendor.write']);
         $this->import("number,name,email\nFRN-0100,Sotumag,achats@sotumag.tn\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $this->em()->getConnection()->executeStatement("UPDATE vendor SET email = 'achats@' WHERE number = 'FRN-0100'");
 
         $this->import("number,name\nFRN-0100,Sotumag Group\n", mode: 'upsert', dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[], [2]], [$this->arrayAt($this->json(), 'rejected'), $this->arrayAt($this->json(), 'updated')]);
     }
 
@@ -404,7 +404,7 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
         self::assertSame([[2, 'to_check', 'invalid_text', ['max' => CheckMark::NOTE_MAX]]], array_map(static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [], $rejected));
 
         $this->import("number,name,to_check,name_doubtful\nFRN-0009,Sotupa,RIB à demander,oui\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $vendor = $this->vendor('FRN-0009');
         self::assertEquals([new CheckMark(true, 'RIB à demander'), true], [$vendor->getCheckMark(), $vendor->isNameDoubtful()]);
 
@@ -425,7 +425,7 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
 
         $this->import("number,name,phone\nFRN-0030,Aciers du Sud,11 111 112\nFRN-0031,Aciers du Nord,71 900 868\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([
             ['line' => 2, 'column' => 'phone', 'code' => 'phone_kept_to_check', 'params' => ['value' => '11 111 112']],
         ], $this->json()['notes']);
@@ -435,7 +435,7 @@ FRN-0020,Quincaillerie Ben Salah,TN59 1000 6035 1835 9847 8832,Rappeler le compt
 
     private function import(string $contents, string $mode = 'create', bool $dryRun = false, string $name = 'vendors.csv'): void
     {
-        $this->uploadFile($this->companyPath().'/imports/vendors', $name, $contents, 'file', ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0']);
+        $this->importFile($this->companyPath().'/import-jobs/vendors', $name, $contents, ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0']);
     }
 
     /** @param list<string> $permissions */

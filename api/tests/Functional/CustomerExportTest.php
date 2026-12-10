@@ -45,10 +45,10 @@ final class CustomerExportTest extends ApiTestCase
         $this->login('sales@twes.local', 'password-1234');
         // A file waits for the person to have proved who they are again (docs/SPEC.md § 7, audit H-b2).
         $this->stepUp('password-1234');
-        $this->uploadFile($this->path().'/imports/customers', 'customers.csv', self::HEADER
+        $this->importFile($this->path().'/import-jobs/customers', 'customers.csv', self::HEADER
             ."\nCLI-0001,Carthage Conseil,company,1234567A/B/M/000,Grossistes,TVA19,\"5,5\",non,compta@carthage.tn,12"
-            ."\nCLI-0002,Sonia Ben Ali,individual,,,,,,,\n", 'file', ['mode' => 'create', 'dryRun' => '0']);
-        self::assertResponseIsSuccessful();
+            ."\nCLI-0002,Sonia Ben Ali,individual,,,,,,,\n", ['mode' => 'create', 'dryRun' => '0']);
+        $this->assertImportStands();
     }
 
     public function testAllTheCustomersAreWrittenUnderTheColumnsAnImportTakes(): void
@@ -82,8 +82,8 @@ final class CustomerExportTest extends ApiTestCase
      */
     public function testACustomersOwnSettingsAreWrittenAndAnInheritedOneLeftBlank(): void
     {
-        $this->uploadFile($this->path().'/imports/customers', 'settings.csv', "number,name,payment_terms_days,credit_limit,document_language,exemption_reference\nCLI-0001,Carthage Conseil,45,\"12 500,5\",anglais,Article 13\n", 'file', ['mode' => 'upsert', 'dryRun' => '0']);
-        self::assertResponseIsSuccessful();
+        $this->importFile($this->path().'/import-jobs/customers', 'settings.csv', "number,name,payment_terms_days,credit_limit,document_language,exemption_reference\nCLI-0001,Carthage Conseil,45,\"12 500,5\",anglais,Article 13\n", ['mode' => 'upsert', 'dryRun' => '0']);
+        $this->assertImportStands();
 
         $lines = $this->csv('/exports/customers.csv');
 
@@ -102,14 +102,14 @@ final class CustomerExportTest extends ApiTestCase
      */
     public function testAnExportBroughtBackChangesNothing(): void
     {
-        $this->uploadFile($this->path().'/imports/customers', 'settings.csv', "number,name,payment_terms_days,credit_limit,document_language,exemption_reference\nCLI-0001,Carthage Conseil,45,\"12 500,5\",anglais,Article 13\n", 'file', ['mode' => 'upsert', 'dryRun' => '0']);
-        self::assertResponseIsSuccessful();
+        $this->importFile($this->path().'/import-jobs/customers', 'settings.csv', "number,name,payment_terms_days,credit_limit,document_language,exemption_reference\nCLI-0001,Carthage Conseil,45,\"12 500,5\",anglais,Article 13\n", ['mode' => 'upsert', 'dryRun' => '0']);
+        $this->assertImportStands();
         $this->client->request('GET', $this->path().'/exports/customers.csv');
         $exported = $this->content();
 
-        $this->uploadFile($this->path().'/imports/customers', 'customers.csv', $exported, 'file', ['mode' => 'upsert', 'dryRun' => '1']);
+        $this->importFile($this->path().'/import-jobs/customers', 'customers.csv', $exported, ['mode' => 'upsert', 'dryRun' => '1']);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $report = $this->json();
         self::assertSame([[], [2, 3], [], []], [$report['updated'] ?? null, $report['unchanged'] ?? null, $report['changes'] ?? null, $report['rejected'] ?? null]);
     }

@@ -513,19 +513,19 @@ final class VendorMergeTest extends ApiTestCase
         $this->merged($kept, [$merged]);
         $followed = ['number' => 'F-002', 'kept' => 'F-001'];
 
-        $this->uploadFile($this->path('imports/product-vendors'), 'product-vendors.csv', "product_reference,vendor_number,vendor_code\nVIS-6,F-002,SFX-6\n", 'file', ['mode' => 'create', 'dryRun' => '0']);
-        self::assertResponseIsSuccessful();
+        $this->importFile($this->path('import-jobs/product-vendors'), 'product-vendors.csv', "product_reference,vendor_number,vendor_code\nVIS-6,F-002,SFX-6\n", ['mode' => 'create', 'dryRun' => '0']);
+        $this->assertImportStands();
         self::assertSame([[2], [['line' => 2, 'column' => 'vendor_number', 'code' => 'vendor_followed', 'params' => $followed]]], [$this->json()['created'], $this->json()['notes']]);
 
-        $this->uploadFile($this->path('imports/products'), 'products.csv', "reference,name,unit_code,unit_price_net,supplier_number,supplier_code\nBOU-8,BOU-8,C62,1,F-002,SFX-8\n", 'file', ['mode' => 'upsert', 'dryRun' => '0']);
-        self::assertResponseIsSuccessful();
+        $this->importFile($this->path('import-jobs/products'), 'products.csv', "reference,name,unit_code,unit_price_net,supplier_number,supplier_code\nBOU-8,BOU-8,C62,1,F-002,SFX-8\n", ['mode' => 'upsert', 'dryRun' => '0']);
+        $this->assertImportStands();
         self::assertSame([[2], [['line' => 2, 'column' => 'supplier_number', 'code' => 'vendor_followed', 'params' => $followed]]], [$this->json()['updated'], $this->json()['notes']]);
 
         self::assertEqualsCanonicalizing([[$this->products['BOU-8'], $kept], [$this->products['VIS-6'], $kept]], $this->supplied());
         self::assertSame([$kept, $kept], $this->em()->getConnection()->fetchFirstColumn('SELECT supplier_id::text FROM product_barcode WHERE company_id = ? ORDER BY code', [$this->companyId()]));
 
-        $this->uploadFile($this->path('imports/vendors'), 'vendors.csv', "number,name\nF-002,Sotumag Sfax II\n", 'file', ['mode' => 'upsert', 'dryRun' => '0']);
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->importFile($this->path('import-jobs/vendors'), 'vendors.csv', "number,name\nF-002,Sotumag Sfax II\n", ['mode' => 'upsert', 'dryRun' => '0']);
+        $this->assertImportStopped();
         $rejected = $this->arrayAt($this->json(), 'rejected');
         self::assertIsArray($rejected[0] ?? null);
         self::assertSame([2, 'number', 'vendor_merged', $followed], [$rejected[0]['line'] ?? null, $rejected[0]['column'] ?? null, $rejected[0]['code'] ?? null, $rejected[0]['params'] ?? null]);

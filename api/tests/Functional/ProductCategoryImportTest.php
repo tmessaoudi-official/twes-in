@@ -36,7 +36,7 @@ final class ProductCategoryImportTest extends ApiTestCase
 
         $this->import("name,parent\nQuincaillerie,\nVisserie,Quincaillerie\nPerceuses,Outillage\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['committed' => true, 'created' => [2, 3, 4], 'updated' => [], 'unchanged' => [], 'rejected' => [], 'changes' => [], 'notes' => [], 'alreadyImportedAt' => null, 'encoding' => 'utf-8'], $this->importReport());
         self::assertSame(['Outillage' => null, 'Perceuses' => 'Outillage', 'Quincaillerie' => null, 'Visserie' => 'Quincaillerie'], $this->tree());
     }
@@ -45,10 +45,10 @@ final class ProductCategoryImportTest extends ApiTestCase
     {
         $this->signedIn(['product.read', 'product.write']);
         $this->import("name,parent\nQuincaillerie,\nVisserie,Quincaillerie\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         // Held before the two others, and now under the last of them: the file still names a category's parent first.
         $this->import("name,parent\nOutillage,Visserie\n", 'upsert');
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $this->stepUp('password-1234');
 
         $this->client->request('GET', $this->companyPath().'/exports/product-categories.csv');
@@ -76,7 +76,7 @@ final class ProductCategoryImportTest extends ApiTestCase
             dryRun: true,
         );
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $rejected = array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
@@ -96,11 +96,11 @@ final class ProductCategoryImportTest extends ApiTestCase
     {
         $this->signedIn(['product.read', 'product.write']);
         $this->import("name,parent\nQuincaillerie,\nVisserie,\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->import("name,parent\nVisserie,Quincaillerie\nQuincaillerie,\nOutillage,\n", 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $report = $this->importReport();
         self::assertSame([[2], [3, 4]], [$report['updated'], $report['unchanged']]);
         self::assertSame('Quincaillerie', $this->tree()['Visserie']);
@@ -117,13 +117,13 @@ final class ProductCategoryImportTest extends ApiTestCase
     {
         $this->signedIn(['company.read', 'product.read', 'product.write']);
         $this->import("name,parent\nQuincaillerie,\nVisserie,Quincaillerie\nPerceuses,Outillage\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $run = $this->stringAt($this->json(), 'run');
 
         $this->stepUp('password-1234');
-        $this->postJson($this->companyPath().'/import-runs/'.$run.'/undo', null);
+        $this->queueJob($this->companyPath().'/import-runs/'.$run.'/undo-job');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['Outillage' => null], $this->tree(), 'what the file created goes, a category under another of its own included');
     }
 
@@ -131,16 +131,16 @@ final class ProductCategoryImportTest extends ApiTestCase
     {
         $this->signedIn(['company.read', 'product.read', 'product.write']);
         $this->import("name,parent\nQuincaillerie,\nVisserie,Quincaillerie\nPerceuses,Outillage\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $run = $this->stringAt($this->json(), 'run');
         $this->postJson($this->companyPath().'/product-categories', ['name' => 'Vis à bois', 'parentId' => $this->idOf('Visserie')]);
         self::assertResponseStatusCodeSame(201);
 
         $this->stepUp('password-1234');
-        $this->postJson($this->companyPath().'/import-runs/'.$run.'/undo', null);
+        $this->queueJob($this->companyPath().'/import-runs/'.$run.'/undo-job');
 
         // Visserie holds a category made by hand, so it stays, and the category it sits under with it.
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $answer = $this->json();
         self::assertSame(['Perceuses'], array_column($this->arrayAt($answer, 'removed'), 'label'));
         $kept = array_column($this->arrayAt($answer, 'kept'), 'label');
@@ -173,7 +173,7 @@ final class ProductCategoryImportTest extends ApiTestCase
 
     private function import(string $contents, string $mode = 'create', bool $dryRun = false): void
     {
-        $this->uploadFile($this->companyPath().'/imports/product-categories', 'categories.csv', $contents, 'file', ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0']);
+        $this->importFile($this->companyPath().'/import-jobs/product-categories', 'categories.csv', $contents, ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0']);
     }
 
     /** @param list<string> $permissions */

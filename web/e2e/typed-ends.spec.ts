@@ -22,8 +22,8 @@ test('a value pasted with invisible ends is taken and kept without them', async 
         response.request().method() === 'PUT',
     );
     await page.getByTestId('platform-support-save').click();
-    await proveIfHeldBack(page, OPERATOR_PASSWORD, saved);
-    expect((await saved).ok()).toBe(true);
+    // The save held back for a proof is answered again once proved: read that answer, not the one that asked.
+    expect((await proveIfHeldBack(page, OPERATOR_PASSWORD, saved)).ok()).toBe(true);
     await expect(toast(page)).toBeVisible();
     expect(await readPhone(page)).toBe('+216 71 000 001');
   } finally {

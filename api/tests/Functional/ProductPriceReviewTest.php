@@ -340,8 +340,8 @@ final class ProductPriceReviewTest extends ApiTestCase
     /** Updates the products a file names, committed. */
     private function importCosts(string $contents): void
     {
-        $this->uploadFile($this->path('imports/products'), 'products.csv', $contents, 'file', ['mode' => 'upsert', 'dryRun' => '0', 'switches' => [], 'choices' => []]);
-        self::assertResponseIsSuccessful();
+        $this->importFile($this->path('import-jobs/products'), 'products.csv', $contents, ['mode' => 'upsert', 'dryRun' => '0', 'switches' => [], 'choices' => []]);
+        $this->assertImportStands();
         self::assertSame([], $this->json()['rejected'] ?? null);
     }
 

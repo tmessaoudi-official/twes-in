@@ -141,9 +141,9 @@ final class ProductCostTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertNotContains('cost_price', array_column($this->listAt($this->json(), 'columns'), 'key'));
 
-        $this->uploadFile($this->companyPath().'/imports/products', 'products.csv', "reference,name,kind,unit_code,unit_price_net,cost_price\nVIS-8X60,Vis 8x60,goods,C62,0.60,0.30\n", 'file', ['mode' => 'create', 'dryRun' => '0']);
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertStringContainsString('cost_price', (string) $this->client->getResponse()->getContent());
+        $this->importFile($this->companyPath().'/import-jobs/products', 'products.csv', "reference,name,kind,unit_code,unit_price_net,cost_price\nVIS-8X60,Vis 8x60,goods,C62,0.60,0.30\n", ['mode' => 'create', 'dryRun' => '0']);
+        $this->assertImportStopped();
+        self::assertStringContainsString('cost_price', json_encode($this->json(), \JSON_THROW_ON_ERROR));
     }
 
     public function testTheImportGuideOffersTheCostColumnWithThePermission(): void

@@ -22,15 +22,18 @@ use App\ImportExport\Application\Notation\DecimalMark;
 use App\ImportExport\Application\Undo\ImportNotUndoable;
 use App\ImportExport\Application\Undo\PutBackImportChanges;
 use App\ImportExport\Application\UnreadableImport;
-use App\ImportExport\Infrastructure\Http\ImportController;
+use App\ImportExport\Domain\ValueObject\ImportJobKind;
+use App\ImportExport\Domain\ValueObject\ImportJobStatus;
+use App\ImportExport\Infrastructure\Http\ImportRequests;
+use App\ImportExport\Infrastructure\Messenger\RunImportJob;
 use App\Shared\Application\Spreadsheet\SpreadsheetFormat;
 use App\Shared\Application\Spreadsheet\UnreadableSpreadsheet;
 use App\Shared\Infrastructure\Http\ReceivedFile;
 use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
 
 /**
- * Documents the import, its template and « Annuler cet import », plain controllers API Platform does not describe
- * (ImportController, which reads a multipart upload, ImportTemplateController, which answers bytes, and
+ * Documents the import jobs, the template and « Annuler cet import », plain controllers API Platform does not describe
+ * (ImportJobController, which reads a multipart upload, ImportTemplateController, which answers bytes, and
  * ImportRunController). The guide beside them is a resource.
  */
 #[AsDecorator('api_platform.openapi.factory')]
@@ -87,7 +90,7 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                     ],
                 ]],
                 'alreadyImportedAt' => ['type' => ['string', 'null'], 'format' => 'date-time', 'description' => 'When this very file (the same bytes) was last imported into this subject, committed; null when it never was.'],
-                'run' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'The import kept, which `POST …/import-runs/{id}/undo` takes back within its day; null for a preview or a file stopped on rejected rows.'],
+                'run' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'The import kept, which `POST …/import-runs/{id}/undo-job` takes back within its day; null for a preview or a file stopped on rejected rows.'],
             ],
         ];
         $refused = [
@@ -100,18 +103,52 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
             ],
         ];
 
-        $import = $openApi->getPaths()->getPath('/api/companies/{companyId}/imports/{subject}') ?? new PathItem();
-        $openApi->getPaths()->addPath('/api/companies/{companyId}/imports/{subject}', $import->withPost(new Operation(
+        $kept = ['type' => 'object', 'required' => ['reference', 'location', 'reason'], 'properties' => [
+            'reference' => ['type' => 'string'],
+            'location' => ['type' => 'string', 'description' => 'The stock location\'s code.'],
+            'reason' => ['type' => 'string', 'enum' => ['counted_since', 'below_zero'], 'description' => 'Counted there since, or goods gone out since so that taking it back would leave less than nothing.'],
+        ]];
+        $undone = [
+            'type' => 'object',
+            'required' => ['removal', 'removed', 'kept', 'rowsKept', 'stockTakenBack', 'stockKept', 'updated', 'changesPutBack', 'changesKept'],
+            'properties' => [
+                'removal' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'The delete « Récemment supprimés » restores whole; null when no record went.'],
+                'removed' => ['type' => 'array', 'items' => ['type' => 'object', 'required' => ['id', 'label'], 'properties' => ['id' => ['type' => 'string', 'format' => 'uuid'], 'label' => ['type' => 'string']]]],
+                'kept' => ['type' => 'array', 'description' => 'The records created that something uses since, which stay.', 'items' => ['type' => 'object', 'required' => ['id', 'label', 'uses'], 'properties' => [
+                    'id' => ['type' => 'string', 'format' => 'uuid'],
+                    'label' => ['type' => 'string'],
+                    'uses' => ['type' => 'array', 'items' => ['type' => 'object', 'required' => ['table', 'column', 'count'], 'properties' => ['table' => ['type' => 'string'], 'column' => ['type' => 'string'], 'count' => ['type' => 'integer']]]],
+                ]]],
+                'rowsKept' => ['type' => 'array', 'description' => 'The links the file added that stay, such as a vendor still holding a code of the product, and what a file replacing a list dropped that cannot come back, such as a code another product holds since.', 'items' => ['type' => 'object', 'required' => ['label', 'reason'], 'properties' => [
+                    'label' => ['type' => 'string'],
+                    'reason' => ['type' => 'string', 'enum' => ['vendor_has_code', 'product_merged', 'barcode_taken', 'product_gone', 'vendor_gone', 'vendor_merged']],
+                ]]],
+                'stockTakenBack' => ['type' => 'array', 'items' => ['type' => 'object', 'required' => ['reference', 'location', 'quantity'], 'properties' => [
+                    'reference' => ['type' => 'string'],
+                    'location' => ['type' => 'string'],
+                    'quantity' => ['type' => 'string', 'description' => 'What the file had brought, signed, in the unit\'s own decimals.'],
+                ]]],
+                'stockKept' => ['type' => 'array', 'items' => $kept],
+                'updated' => ['type' => 'integer', 'description' => 'The records the file changed; for a run kept before its changes were, they stay as changed.'],
+                'changesPutBack' => ['type' => 'array', 'description' => 'The records the file changed that were written back as they were, by their label.', 'items' => ['type' => 'string']],
+                'changesKept' => ['type' => 'array', 'description' => 'What the file changed that stays: a cell someone changed since, a record gone since (no column), a value refused today, a column the undo does not put back (a product\'s home or reorder point).', 'items' => ['type' => 'object', 'required' => ['label', 'column', 'reason'], 'properties' => [
+                    'label' => ['type' => 'string'],
+                    'column' => ['type' => ['string', 'null']],
+                    'reason' => ['type' => 'string', 'enum' => [PutBackImportChanges::CHANGED_SINCE, PutBackImportChanges::GONE, PutBackImportChanges::REFUSED, PutBackImportChanges::NOT_PUT_BACK]],
+                ]]],
+            ],
+        ];
+        $queued = $json(['type' => 'object', 'required' => ['id'], 'properties' => ['id' => ['type' => 'string', 'format' => 'uuid', 'description' => 'The job, read at `GET …/import-jobs/{id}` until it ends.']]]);
+        $openApi->getPaths()->addPath('/api/companies/{companyId}/import-jobs/{subject}', new PathItem(post: new Operation(
             operationId: 'importFile',
             tags: ['ImportGuide'],
             responses: [
-                '200' => new Response('A preview, or a file stored whole', $json($report)),
+                '202' => new Response('The file is kept as a job the import worker runs; what came of it is the job\'s report once it ends', $queued),
                 '401' => new Response('Not signed in'),
-                '403' => new Response('`step_up_required`: the file sets or changes what asks who is at the screen (a vendor\'s IBAN or BIC) and the proof is not recent; nothing was stored. A preview never asks', $json(['type' => 'object', 'properties' => ['error' => ['type' => 'string', 'enum' => ['step_up_required']]]])),
                 '404' => new Response('No such subject, its module switched off, or no permission to write it'),
-                '422' => new Response(\sprintf('A value sent refused: a violation on file (its reason one of %s; file_too_large with bytes), or on mode, encoding, decimalMark, dayOrder, switches, choices or pairing (%s); a file refused whole; or an import stopped by rejected rows. Nothing was stored', implode(', ', [...ReceivedFile::REASONS, ImportController::FILE_FORMAT]), ImportController::NOT_OFFERED), $json(['oneOf' => [$report, $refused]])),
+                '422' => new Response(\sprintf('A value sent refused: a violation on file (its reason one of %s; file_too_large with bytes), or on mode, encoding, decimalMark, dayOrder, switches, choices or pairing (%s). Nothing was kept', implode(', ', [...ReceivedFile::REASONS, ImportRequests::FILE_FORMAT]), ImportRequests::NOT_OFFERED)),
             ],
-            summary: 'Import a CSV or .xlsx file, or preview what it would do',
+            summary: 'Import a CSV or .xlsx file, or preview what it would do, on the import worker',
             parameters: [$company, $subject],
             requestBody: new RequestBody('The file and how to read it', new \ArrayObject(['multipart/form-data' => new MediaType(new \ArrayObject([
                 'type' => 'object',
@@ -126,6 +163,33 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                     'dayOrder' => ['type' => 'string', 'enum' => array_map(static fn (DayOrder $order): string => $order->value, DayOrder::cases()), 'description' => 'The order this CSV writes a day\'s parts in; the company\'s (the guide\'s `dayOrder`) when none is sent.'],
                 ],
             ]))]), true),
+        )));
+
+        $openApi->getPaths()->addPath('/api/companies/{companyId}/import-jobs/{id}', new PathItem(get: new Operation(
+            operationId: 'importJob',
+            tags: ['ImportGuide'],
+            responses: [
+                '200' => new Response('Where the job stands and, once ended, what came of it', $json([
+                    'type' => 'object',
+                    'required' => ['id', 'kind', 'subject', 'fileName', 'status', 'reason', 'report', 'effects', 'createdAt', 'endedAt'],
+                    'properties' => [
+                        'id' => ['type' => 'string', 'format' => 'uuid'],
+                        'kind' => ['type' => 'string', 'enum' => array_map(static fn (ImportJobKind $kind): string => $kind->value, ImportJobKind::cases()), 'description' => 'A file, an import\'s undo, or the bin\'s restore of what an undo took.'],
+                        'subject' => ['type' => 'string', 'description' => 'What is imported, such as `customers`.'],
+                        'fileName' => ['type' => ['string', 'null'], 'description' => 'The file\'s name as sent; null for an undo or a restore.'],
+                        'status' => ['type' => 'string', 'enum' => array_map(static fn (ImportJobStatus $status): string => $status->value, ImportJobStatus::cases())],
+                        'reason' => ['type' => ['string', 'null'], 'description' => \sprintf('Why the job did not end done: the file\'s refusal, `%s`, `%s`, `%s`, `%s`, an undo\'s `%s` or `%s`, a restore\'s refusal, or the person no longer acting for the company.', RunImportJob::STEP_UP_REQUIRED, RunImportJob::NOT_FOUND, RunImportJob::WORKER_STOPPED, RunImportJob::FAILED, ImportNotUndoable::UNDONE, ImportNotUndoable::FINAL)],
+                        'report' => ['description' => 'What the work did: a file\'s report or its refusal, an undo\'s answer, a restore\'s; null while it runs or where it ended with nothing to say.', 'oneOf' => [$report, $refused, $undone, ['type' => 'object'], ['type' => 'null']]],
+                        'effects' => ['type' => 'array', 'description' => 'What the work did beyond its subject, as `X-Effects` says it.', 'items' => ['type' => 'object']],
+                        'createdAt' => ['type' => 'string', 'format' => 'date-time'],
+                        'endedAt' => ['type' => ['string', 'null'], 'format' => 'date-time'],
+                    ],
+                ])),
+                '401' => new Response('Not signed in'),
+                '404' => new Response('No such job sent by this person, or no permission to write its subject any more'),
+            ],
+            summary: 'An import, its undo or a restore, as the worker runs it',
+            parameters: [$company, new Parameter('id', 'path', 'The job', true, schema: ['type' => 'string', 'format' => 'uuid'])],
         )));
 
         $openApi->getPaths()->addPath('/api/companies/{companyId}/import-templates/{subject}.{format}', new PathItem(get: new Operation(
@@ -169,52 +233,33 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
             parameters: [$company],
         )));
 
-        $kept = ['type' => 'object', 'required' => ['reference', 'location', 'reason'], 'properties' => [
-            'reference' => ['type' => 'string'],
-            'location' => ['type' => 'string', 'description' => 'The stock location\'s code.'],
-            'reason' => ['type' => 'string', 'enum' => ['counted_since', 'below_zero'], 'description' => 'Counted there since, or goods gone out since so that taking it back would leave less than nothing.'],
-        ]];
-        $openApi->getPaths()->addPath('/api/companies/{companyId}/import-runs/{runId}/undo', new PathItem(post: new Operation(
+        $refusedUndo = $json(['type' => 'object', 'required' => ['error'], 'properties' => ['error' => ['type' => 'string', 'enum' => [ImportNotUndoable::UNDONE, ImportNotUndoable::FINAL]], 'stands' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'What stands on the import, where that is why.']]]);
+        $openApi->getPaths()->addPath('/api/companies/{companyId}/import-runs/{runId}/undo-job', new PathItem(post: new Operation(
             operationId: 'undoImport',
             tags: ['ImportGuide'],
             responses: [
-                '200' => new Response('What the undo took back and what it kept', $json([
-                    'type' => 'object',
-                    'required' => ['removal', 'removed', 'kept', 'rowsKept', 'stockTakenBack', 'stockKept', 'updated', 'changesPutBack', 'changesKept'],
-                    'properties' => [
-                        'removal' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'The delete « Récemment supprimés » restores whole; null when no record went.'],
-                        'removed' => ['type' => 'array', 'items' => ['type' => 'object', 'required' => ['id', 'label'], 'properties' => ['id' => ['type' => 'string', 'format' => 'uuid'], 'label' => ['type' => 'string']]]],
-                        'kept' => ['type' => 'array', 'description' => 'The records created that something uses since, which stay.', 'items' => ['type' => 'object', 'required' => ['id', 'label', 'uses'], 'properties' => [
-                            'id' => ['type' => 'string', 'format' => 'uuid'],
-                            'label' => ['type' => 'string'],
-                            'uses' => ['type' => 'array', 'items' => ['type' => 'object', 'required' => ['table', 'column', 'count'], 'properties' => ['table' => ['type' => 'string'], 'column' => ['type' => 'string'], 'count' => ['type' => 'integer']]]],
-                        ]]],
-                        'rowsKept' => ['type' => 'array', 'description' => 'The links the file added that stay, such as a vendor still holding a code of the product, and what a file replacing a list dropped that cannot come back, such as a code another product holds since.', 'items' => ['type' => 'object', 'required' => ['label', 'reason'], 'properties' => [
-                            'label' => ['type' => 'string'],
-                            'reason' => ['type' => 'string', 'enum' => ['vendor_has_code', 'product_merged', 'barcode_taken', 'product_gone', 'vendor_gone', 'vendor_merged']],
-                        ]]],
-                        'stockTakenBack' => ['type' => 'array', 'items' => ['type' => 'object', 'required' => ['reference', 'location', 'quantity'], 'properties' => [
-                            'reference' => ['type' => 'string'],
-                            'location' => ['type' => 'string'],
-                            'quantity' => ['type' => 'string', 'description' => 'What the file had brought, signed, in the unit\'s own decimals.'],
-                        ]]],
-                        'stockKept' => ['type' => 'array', 'items' => $kept],
-                        'updated' => ['type' => 'integer', 'description' => 'The records the file changed; for a run kept before its changes were, they stay as changed.'],
-                        'changesPutBack' => ['type' => 'array', 'description' => 'The records the file changed that were written back as they were, by their label.', 'items' => ['type' => 'string']],
-                        'changesKept' => ['type' => 'array', 'description' => 'What the file changed that stays: a cell someone changed since, a record gone since (no column), a value refused today, a column the undo does not put back (a product\'s home or reorder point).', 'items' => ['type' => 'object', 'required' => ['label', 'column', 'reason'], 'properties' => [
-                            'label' => ['type' => 'string'],
-                            'column' => ['type' => ['string', 'null']],
-                            'reason' => ['type' => 'string', 'enum' => [PutBackImportChanges::CHANGED_SINCE, PutBackImportChanges::GONE, PutBackImportChanges::REFUSED, PutBackImportChanges::NOT_PUT_BACK]],
-                        ]]],
-                    ],
-                ])),
+                '202' => new Response('The undo is a job the import worker runs, the same one answered while it waits; what it took back and kept is its report once it ends', $queued),
                 '401' => new Response('Not signed in'),
-                '403' => new Response('`step_up_required`: the proof given again is not recent; nothing was taken back', $json(['type' => 'object', 'properties' => ['error' => ['type' => 'string', 'enum' => ['step_up_required']]]])),
+                '403' => new Response('`step_up_required`: the proof given again is not recent; nothing was queued', $json(['type' => 'object', 'properties' => ['error' => ['type' => 'string', 'enum' => ['step_up_required']]]])),
                 '404' => new Response('No such import, its module switched off, or no permission to write its subject'),
-                '409' => new Response('`import_undone` once taken back, `import_final` once its day is over', $json(['type' => 'object', 'required' => ['error'], 'properties' => ['error' => ['type' => 'string', 'enum' => [ImportNotUndoable::UNDONE, ImportNotUndoable::FINAL]]]])),
+                '409' => new Response('`import_undone` once taken back, `import_final` once its day is over', $refusedUndo),
             ],
-            summary: '« Annuler cet import »',
+            summary: '« Annuler cet import », on the import worker',
             parameters: [$company, new Parameter('runId', 'path', 'The import', true, schema: ['type' => 'string', 'format' => 'uuid'])],
+        )));
+
+        $openApi->getPaths()->addPath('/api/companies/{companyId}/record-removals/{removalId}/restore-job', new PathItem(post: new Operation(
+            operationId: 'restoreUndoneImport',
+            tags: ['ImportGuide'],
+            responses: [
+                '202' => new Response('The restore of what an import\'s undo took is a job the import worker runs, the same one answered while it waits', $queued),
+                '401' => new Response('Not signed in'),
+                '403' => new Response('`step_up_required`: the proof given again is not recent; nothing was queued', $json(['type' => 'object', 'properties' => ['error' => ['type' => 'string', 'enum' => ['step_up_required']]]])),
+                '404' => new Response('No delete an import\'s undo made, its module switched off, or no permission to write its subject'),
+                '409' => new Response('The delete is final, or came back already', $json(['type' => 'object', 'required' => ['error'], 'properties' => ['error' => ['type' => 'string']]])),
+            ],
+            summary: 'Put back what « Annuler cet import » took, on the import worker',
+            parameters: [$company, new Parameter('removalId', 'path', 'The delete the undo made', true, schema: ['type' => 'string', 'format' => 'uuid'])],
         )));
 
         return $openApi;

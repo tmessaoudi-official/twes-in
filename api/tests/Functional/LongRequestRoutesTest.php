@@ -21,10 +21,7 @@ use Symfony\Component\Routing\RouterInterface;
 final class LongRequestRoutesTest extends KernelTestCase
 {
     private const array LONG_ROUTES = [
-        'api_import',
-        'api_import_run_undo',
         'api_invoice_selection_pdf',
-        'api_record_removal_restore',
     ];
 
     /** Values a path's variables are tried with: each one its requirement accepts, so every format is tried. */

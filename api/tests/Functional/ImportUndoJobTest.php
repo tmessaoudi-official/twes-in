@@ -269,8 +269,8 @@ final class ImportUndoJobTest extends ApiTestCase
     /** Imports the file at once, committed, and answers the import's id. */
     private function imported(string $subject, string $contents, string $mode = 'create'): string
     {
-        $this->uploadFile($this->path('imports/'.$subject), $subject.'.csv', $contents, 'file', ['mode' => $mode, 'dryRun' => '0']);
-        self::assertResponseIsSuccessful();
+        $this->importFile($this->path('import-jobs/'.$subject), $subject.'.csv', $contents, ['mode' => $mode, 'dryRun' => '0']);
+        $this->assertImportStands();
         $this->getJson($this->path('import-runs'));
 
         return $this->stringAt($this->jsonList()[0], 'id');

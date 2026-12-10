@@ -30,7 +30,6 @@ use App\Records\Application\UnknownRecords;
 use App\Records\Domain\ValueObject\RemovalKind;
 use App\Records\Infrastructure\Http\RemovalAnswers;
 use App\Shared\Application\Transactions;
-use App\Shared\Infrastructure\Http\LongRequest;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
@@ -47,12 +46,11 @@ use Symfony\Component\Uid\Uuid;
  * « Imports récents » and « Annuler cet import ». An import into a subject the person may not write, or whose module
  * the company switched off, answers the 404 a stranger meets, as each subject's own resources and deletes do.
  *
- * The undo answers 200 with what it did; 409 `import_undone` once taken back, `import_final` once its day is over;
- * 403 `step_up_required` without a proof given again a few minutes ago.
- *
- * The undo, and the bin's restore of what an undo took, are also sent to the import worker as a job (`ImportJob`): the
- * request refuses at once what it can know (the same answers), then answers 202 with the job's id, the same job while
- * it is queued or running; the job keeps what the undo or the restore answers, or its refusal, once it ends.
+ * The undo, and the bin's restore of what an undo took, are sent to the import worker as a job (`ImportJob`), since
+ * taking back a whole file outlasts a request: the request refuses at once what it can know (409 `import_undone` once
+ * taken back, `import_final` once its day is over; 403 `step_up_required` without a proof given again a few minutes
+ * ago), then answers 202 with the job's id, the same job while it is queued or running; the job keeps what the undo or
+ * the restore answers, or its refusal, once it ends.
  */
 #[AsController]
 final readonly class ImportRunController
@@ -66,7 +64,6 @@ final readonly class ImportRunController
         private ReadImportRuns $read,
         private UndoImport $undo,
         private ModuleStates $modules,
-        private LongRequest $time,
         private RestoreRecords $restore,
         private ReadRemovals $removals,
         private RecordCatalogue $records,
@@ -95,21 +92,6 @@ final readonly class ImportRunController
             'undoableUntil' => $recent['undoableUntil']->format(\DATE_ATOM),
             'undoneAt' => $recent['run']->getUndoneAt()?->format(\DATE_ATOM),
         ], $this->read->recent($company, $subjects)));
-    }
-
-    #[Route('/api/companies/{companyId}/import-runs/{runId}/undo', name: 'api_import_run_undo', methods: ['POST'])]
-    public function undo(string $companyId, string $runId): Response
-    {
-        $company = $this->company($companyId);
-        $id = CompanyPath::identifier(['runId' => $runId], 'runId');
-        // The undo takes back every row the file wrote, in this request.
-        $this->time->lift();
-
-        return $this->undoAnswer(function () use ($company, $id): Response {
-            $this->mayUndo($company, $id);
-
-            return new JsonResponse(ImportAnswers::undone($this->undo->handle($company, $id, $this->guard->account()->getId())));
-        });
     }
 
     #[Route('/api/companies/{companyId}/import-runs/{runId}/undo-job', name: 'api_import_run_undo_job', methods: ['POST'])]

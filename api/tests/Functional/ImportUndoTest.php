@@ -72,7 +72,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $answer = $this->json();
         self::assertSame(['CLI-0001 Carthage Conseil', 'CLI-0003 Atlas Bois'], array_column($this->arrayAt($answer, 'removed'), 'label'));
         self::assertSame([['label' => 'CLI-0002 Sonia Ben Ali', 'uses' => [['table' => 'quote', 'column' => 'customer_id', 'count' => 1]]]], $this->fields($this->arrayAt($answer, 'kept'), 'label', 'uses'));
@@ -93,8 +93,8 @@ final class ImportUndoTest extends ApiTestCase
         self::assertSame('import_undone', $this->json()['error']);
 
         // « Récemment supprimés » puts it back, and the import reads as never undone.
-        $this->postJson($this->path('record-removals/'.$this->stringAt($answer, 'removal').'/restore'), null);
-        self::assertResponseIsSuccessful();
+        $this->queueJob($this->path('record-removals/'.$this->stringAt($answer, 'removal').'/restore-job'));
+        $this->assertImportStands();
         self::assertSame(['CLI-0001', 'CLI-0002', 'CLI-0003'], $this->customerNumbers());
         $this->getJson($this->path('import-runs'));
         self::assertNull($this->jsonList()[0]['undoneAt']);
@@ -105,7 +105,7 @@ final class ImportUndoTest extends ApiTestCase
         $this->signedIn(['customer.read', 'customer.write'], prove: false);
         $run = $this->imported('customers', "number,name\nCLI-0001,Carthage Conseil\n");
 
-        $this->postJson($this->path('import-runs/'.$run.'/undo'), null);
+        $this->queueJob($this->path('import-runs/'.$run.'/undo-job'));
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertSame('step_up_required', $this->json()['error']);
         self::assertSame(['CLI-0001'], $this->customerNumbers());
@@ -116,7 +116,7 @@ final class ImportUndoTest extends ApiTestCase
         $this->login('reader@twes.local', self::PASSWORD);
         $this->stepUp(self::PASSWORD);
         // Whoever may not write the subject meets the 404 a stranger does, as every delete answers.
-        $this->postJson($this->path('import-runs/'.$run.'/undo'), null);
+        $this->queueJob($this->path('import-runs/'.$run.'/undo-job'));
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
         $this->getJson($this->path('import-runs'));
         self::assertSame([], $this->jsonList(), 'an import into a subject the person may not write is not listed');
@@ -124,30 +124,26 @@ final class ImportUndoTest extends ApiTestCase
     }
 
     /**
-     * An undo and the restore of what it took write every row the file wrote, inside their request: each is given what an
-     * import is (app.long_request.max_seconds), past PHP's 30; LongRequestRoutesTest holds nginx's wait on their routes.
+     * What an import's undo took comes back whole on the import worker, never inside the bin's own restore request, which
+     * answers it as a stranger's delete and puts nothing back.
      */
-    public function testAnUndoAndItsRestoreAreGivenAnImportsTime(): void
+    public function testTheBinsOwnRestoreLeavesAnImportsUndoToTheWorker(): void
     {
         $this->signedIn(['customer.read', 'customer.write']);
         $run = $this->imported('customers', "number,name\nCLI-0001,Carthage Conseil\n");
-        $allowed = (string) static::getContainer()->getParameter('app.long_request.max_seconds');
+        $this->undo($run);
+        $this->assertImportStands();
+        $removal = $this->stringAt($this->json(), 'removal');
 
-        set_time_limit(30);
-        try {
-            $this->undo($run);
-            $givenUndo = \ini_get('max_execution_time');
-            self::assertResponseIsSuccessful();
-            $removal = $this->stringAt($this->json(), 'removal');
-            set_time_limit(30);
-            $this->postJson($this->path('record-removals/'.$removal.'/restore'), null);
-            $givenRestore = \ini_get('max_execution_time');
-        } finally {
-            set_time_limit(0);
-        }
+        $this->postJson($this->path('record-removals/'.$removal.'/restore'), null);
 
-        self::assertResponseIsSuccessful();
-        self::assertSame([$allowed, $allowed], [$givenUndo, $givenRestore]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        self::assertSame([], $this->customerNumbers());
+
+        $this->queueJob($this->path('record-removals/'.$removal.'/restore-job'));
+
+        $this->assertImportStands();
+        self::assertSame(['CLI-0001'], $this->customerNumbers());
     }
 
     #[DataProvider('proofOrNone')]
@@ -226,7 +222,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $answer = $this->json();
         self::assertSame(['VIS-NEW Vis neuve'], array_column($this->arrayAt($answer, 'removed'), 'label'));
         self::assertSame([], $this->arrayAt($answer, 'kept'));
@@ -239,9 +235,9 @@ final class ImportUndoTest extends ApiTestCase
         self::assertSame('0.0000000', $this->value('P-OLD'), 'what came in leaves at what it came in at');
         self::assertSame(['4.0000000'], $this->em()->getConnection()->fetchFirstColumn('SELECT DISTINCT m.unit_cost::numeric(20,7)::text FROM stock_movement m JOIN product p ON p.id = m.product_id WHERE p.reference = ?', ['P-OLD']), 'the reversal leaves at the cost the goods came in at');
 
-        $this->postJson($this->path('record-removals/'.$this->stringAt($answer, 'removal').'/restore'), null);
+        $this->queueJob($this->path('record-removals/'.$this->stringAt($answer, 'removal').'/restore-job'));
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['P-OLD', 'VIS-NEW'], $this->productReferences());
         self::assertSame(['3.000', '5.000'], [$this->onHand('P-OLD'), $this->onHand('VIS-NEW')]);
     }
@@ -252,7 +248,7 @@ final class ImportUndoTest extends ApiTestCase
         $this->signedIn(['product.read', 'product.write', 'product.cost.read', 'stock.read', 'stock.write']);
         $run = $this->imported('products', "reference,name,unit_code,unit_price_net,cost_price,stock_add\nVIS-NEW,Vis neuve,H87,1,0.2,5\nP-OLD,Marteau,H87,12,4,3\n", 'upsert');
         $this->undo($run);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $removal = $this->stringAt($this->json(), 'removal');
         $place = $this->em()->getConnection()->fetchOne('SELECT m.location_id FROM stock_movement m JOIN product p ON p.id = m.product_id WHERE p.reference = ? LIMIT 1', ['P-OLD']);
         self::assertIsString($place);
@@ -260,9 +256,9 @@ final class ImportUndoTest extends ApiTestCase
         self::assertNotNull($company);
         static::getContainer()->get(KeepStock::class)->count($company, Uuid::fromString($this->productId), Uuid::fromString($place), '2', null);
 
-        $this->postJson($this->path('record-removals/'.$removal.'/restore'), null);
+        $this->queueJob($this->path('record-removals/'.$removal.'/restore-job'));
 
-        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        $this->assertImportStopped();
         self::assertSame(['restore_conflict', 'stock_movement'], [$this->json()['error'], $this->json()['table']]);
         self::assertSame(['P-OLD'], $this->productReferences());
         self::assertSame('2.000', $this->onHand('P-OLD'));
@@ -287,7 +283,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame('2.000', $this->onHand('P-OLD'));
         self::assertSame('20.0000000', $this->value('P-OLD'), 'the goods received since stay at their own cost');
     }
@@ -305,7 +301,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $answer = $this->json();
         self::assertNull($answer['removal'], 'an opening stock creates no record: nothing goes to the bin');
         self::assertSame([], $this->arrayAt($answer, 'stockTakenBack'));
@@ -331,7 +327,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseStatusCodeSame(409);
+        $this->assertImportStopped();
         self::assertSame('import_stock_stands', $this->json()['error'] ?? null);
         self::assertSame([['reference' => 'P-OLD', 'reason' => 'below_zero']], $this->fields($this->arrayAt($this->json(), 'stands'), 'reference', 'reason'));
         self::assertSame('1.000', $this->onHand('P-OLD'));
@@ -345,7 +341,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['P-OLD'], array_column($this->arrayAt($this->json(), 'stockTakenBack'), 'reference'));
         self::assertSame('0.000', $this->onHand('P-OLD'));
 
@@ -363,7 +359,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([], $this->vendorsOf('P-OLD'));
         self::assertSame(0, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM product_barcode WHERE code = 'QS-12'"));
     }
@@ -381,7 +377,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([['label' => 'P-OLD F-001', 'reason' => 'vendor_has_code']], $this->fields($this->arrayAt($this->json(), 'rowsKept'), 'label', 'reason'));
         self::assertSame(['F-001'], $this->vendorsOf('P-OLD'), 'the link the code stands on stays, the other goes');
         self::assertSame(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM product_barcode WHERE code = 'SOT-77'"));
@@ -401,7 +397,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([], $this->arrayAt($this->json(), 'rowsKept'));
         self::assertSame(['F-001'], $this->vendorsOf('P-OLD'));
         self::assertSame(['F-001'], self::strings($this->em()->getConnection()->fetchFirstColumn("SELECT v.number FROM product_barcode b JOIN vendor v ON v.id = b.supplier_id WHERE b.code = 'SF-1'")));
@@ -418,7 +414,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([['label' => 'P-OLD F-001 SF-1', 'reason' => 'barcode_taken']], $this->fields($this->arrayAt($this->json(), 'rowsKept'), 'label', 'reason'));
         self::assertSame(['F-001'], $this->vendorsOf('P-OLD'));
         self::assertSame(['P-NEW'], self::strings($this->em()->getConnection()->fetchFirstColumn("SELECT p.reference FROM product_barcode b JOIN product p ON p.id = b.product_id WHERE b.code = 'SF-1'")));
@@ -434,7 +430,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([], $this->arrayAt($this->json(), 'rowsKept'));
         self::assertSame(['F-001'], $this->vendorsOf('P-OLD'));
         self::assertSame(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM product_barcode WHERE code = 'SF-1'"));
@@ -450,7 +446,7 @@ final class ImportUndoTest extends ApiTestCase
         $this->imported('product-vendors', "product_reference,vendor_number,vendor_code\nP-OLD,F-001,SF-1\n");
         $run = $this->imported('product-vendors', "product_reference,vendor_number,vendor_code\nP-OLD,F-002,\n", 'upsert', ['mode' => 'replace']);
         $this->undo($run);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertNull($this->json()['removal'] ?? null);
 
         // Said before any proof: a new sign-in carries none, and nobody proves who they are only to be told no.
@@ -472,7 +468,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $answer = $this->json();
         self::assertSame(['CLI-0001 Carthage Conseil'], $this->arrayAt($answer, 'changesPutBack'));
         self::assertSame([], $this->arrayAt($answer, 'changesKept'));
@@ -489,7 +485,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $answer = $this->json();
         self::assertSame(['CLI-0001 Carthage SARL'], $this->arrayAt($answer, 'changesPutBack'));
         self::assertSame([['label' => 'CLI-0001 Carthage SARL', 'column' => 'name', 'reason' => 'changed_since']], $this->fields($this->arrayAt($answer, 'changesKept'), 'label', 'column', 'reason'));
@@ -506,7 +502,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $answer = $this->json();
         self::assertSame([], $this->arrayAt($answer, 'changesPutBack'));
         self::assertSame([['label' => 'CLI-0001', 'column' => null, 'reason' => 'gone']], $this->fields($this->arrayAt($answer, 'changesKept'), 'label', 'column', 'reason'));
@@ -519,12 +515,12 @@ final class ImportUndoTest extends ApiTestCase
         $this->imported('customers', "number,name\nCLI-0001,Carthage\n");
         $run = $this->imported('customers', "number,name,website\nCLI-0001,Carthage Conseil,https://carthage.tn\nCLI-0002,Atlas Bois,\n", 'upsert');
         $this->undo($run);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['Carthage', null], $this->customerCells('CLI-0001', 'name', 'website'));
 
-        $this->postJson($this->path('record-removals/'.$this->stringAt($this->json(), 'removal').'/restore'), null);
+        $this->queueJob($this->path('record-removals/'.$this->stringAt($this->json(), 'removal').'/restore-job'));
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['CLI-0001', 'CLI-0002'], $this->customerNumbers());
         self::assertSame(['Carthage Conseil', 'https://carthage.tn'], $this->customerCells('CLI-0001', 'name', 'website'));
         self::assertSame([], $this->effects(RestoreUndoneImport::CHANGES_KEPT));
@@ -537,13 +533,13 @@ final class ImportUndoTest extends ApiTestCase
         $this->imported('customers', "number,name\nCLI-0001,Carthage\n");
         $run = $this->imported('customers', "number,name,website\nCLI-0001,Carthage Conseil,https://carthage.tn\nCLI-0002,Atlas Bois,\n", 'upsert');
         $this->undo($run);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $removal = $this->stringAt($this->json(), 'removal');
         $this->em()->getConnection()->executeStatement("UPDATE customer SET name = 'Carthage Export' WHERE number = 'CLI-0001'");
 
-        $this->postJson($this->path('record-removals/'.$removal.'/restore'), null);
+        $this->queueJob($this->path('record-removals/'.$removal.'/restore-job'));
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['Carthage Export', 'https://carthage.tn'], $this->customerCells('CLI-0001', 'name', 'website'));
         self::assertSame([['kind' => RestoreUndoneImport::CHANGES_KEPT, 'id' => $run, 'params' => ['count' => 1]]], $this->effects(RestoreUndoneImport::CHANGES_KEPT));
     }
@@ -556,7 +552,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['FRN-0001 Aciers du Sud SARL'], $this->arrayAt($this->json(), 'changesPutBack'));
         self::assertSame([], $this->arrayAt($this->json(), 'changesKept'));
         $row = $this->em()->getConnection()->fetchAssociative("SELECT name, iban, payment_terms_days, address_city AS city FROM vendor WHERE number = 'FRN-0001'");
@@ -571,7 +567,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['Visserie'], $this->arrayAt($this->json(), 'changesPutBack'));
         self::assertNull($this->em()->getConnection()->fetchOne("SELECT parent_id FROM product_category WHERE name = 'Visserie'"));
     }
@@ -583,7 +579,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['P-OLD Marteau XL'], $this->arrayAt($this->json(), 'changesPutBack'));
         self::assertSame([], $this->arrayAt($this->json(), 'changesKept'));
         $row = $this->em()->getConnection()->fetchAssociative('SELECT name, unit_price_net, cost_price, description FROM product WHERE id = ?', [$this->productId]);
@@ -602,7 +598,7 @@ final class ImportUndoTest extends ApiTestCase
 
         $this->undo($run);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['P-OLD Marteau XL'], $this->arrayAt($this->json(), 'changesPutBack'));
         self::assertSame([['label' => 'P-OLD Marteau XL', 'column' => 'home_location', 'reason' => 'not_put_back']], $this->fields($this->arrayAt($this->json(), 'changesKept'), 'label', 'column', 'reason'));
         self::assertSame('1.000', $this->onHand('P-OLD'));
@@ -666,7 +662,7 @@ final class ImportUndoTest extends ApiTestCase
     private function imported(string $subject, string $contents, string $mode = 'create', array $choices = []): string
     {
         $this->import($subject, $contents, $mode, choices: $choices);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $report = $this->json();
         self::assertSame([true, []], [$report['committed'], $report['rejected']], json_encode($report['rejected']) ?: '');
 
@@ -676,12 +672,12 @@ final class ImportUndoTest extends ApiTestCase
     /** @param array<string, string> $choices */
     private function import(string $subject, string $contents, string $mode, bool $dryRun = false, array $choices = []): void
     {
-        $this->uploadFile($this->path('imports/'.$subject), $subject.'.csv', $contents, 'file', ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0', 'choices' => $choices]);
+        $this->importFile($this->path('import-jobs/'.$subject), $subject.'.csv', $contents, ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0', 'choices' => $choices]);
     }
 
     private function undo(string $run): void
     {
-        $this->postJson($this->path('import-runs/'.$run.'/undo'), null);
+        $this->queueJob($this->path('import-runs/'.$run.'/undo-job'));
     }
 
     /**

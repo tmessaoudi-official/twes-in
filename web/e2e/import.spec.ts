@@ -356,7 +356,7 @@ test('an import is undone from its result, and put back from « Récemment suppr
   await page.getByTestId('import-undo').click();
   await expect(page.getByTestId('confirm-message')).toContainText('Récemment supprimés');
   const undone = page.waitForResponse(
-    (response) => response.url().endsWith('/undo') && response.request().method() === 'POST',
+    (response) => response.url().endsWith('/undo-job') && response.request().method() === 'POST',
   );
   await page.getByTestId('confirm-run').click();
   expect((await proveIfHeldBack(page, OPERATOR_PASSWORD, undone)).ok()).toBe(true);

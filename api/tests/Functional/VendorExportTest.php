@@ -77,9 +77,9 @@ final class VendorExportTest extends ApiTestCase
         $this->client->request('GET', $this->path().'/exports/vendors.csv');
         $exported = $this->content();
 
-        $this->uploadFile($this->path().'/imports/vendors', 'vendors.csv', $exported, 'file', ['mode' => 'upsert', 'dryRun' => '1']);
+        $this->importFile($this->path().'/import-jobs/vendors', 'vendors.csv', $exported, ['mode' => 'upsert', 'dryRun' => '1']);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $report = $this->json();
         self::assertSame([[], [2, 3], [], []], [$report['updated'] ?? null, $report['unchanged'] ?? null, $report['changes'] ?? null, $report['rejected'] ?? null]);
     }

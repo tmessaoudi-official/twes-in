@@ -188,8 +188,8 @@ final class LockSitesRaceTest extends SaleRaceTestCase
     {
         $owner = $this->owner();
         $this->regimes();
-        $this->uploadFile($this->path('imports/customers'), 'customers.csv', "number,name\nCLI-0100,Atlas Bois\nCLI-0101,Sonia Ben Ali\n", 'file', ['mode' => 'create', 'dryRun' => '0']);
-        self::assertResponseIsSuccessful();
+        $this->importFile($this->path('import-jobs/customers'), 'customers.csv', "number,name\nCLI-0100,Atlas Bois\nCLI-0101,Sonia Ben Ali\n", ['mode' => 'create', 'dryRun' => '0']);
+        $this->assertImportStands();
         $run = $this->stringAt($this->json(), 'run');
 
         $outcomes = Race::run(UndoImportRun::class, 2, ['company' => $this->companyId(), 'run' => $run, 'actor' => $owner]);

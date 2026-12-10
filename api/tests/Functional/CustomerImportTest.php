@@ -66,7 +66,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import($this->twoCustomers(), dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['committed' => false, 'created' => [2, 3], 'updated' => [], 'unchanged' => [], 'rejected' => [], 'changes' => [], 'notes' => [], 'alreadyImportedAt' => null, 'encoding' => 'utf-8'], $this->importReport());
         self::assertSame(0, $this->customers());
         self::assertSame(0, $this->numberOf("SELECT COUNT(*) FROM audit_log WHERE action = 'customer.created'"));
@@ -80,7 +80,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import($this->twoCustomers());
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['committed' => true, 'created' => [2, 3], 'updated' => [], 'unchanged' => [], 'rejected' => [], 'changes' => [], 'notes' => [], 'alreadyImportedAt' => null, 'encoding' => 'utf-8'], $this->importReport());
         $business = $this->customer('CLI-0001');
         self::assertSame('Carthage Conseil', $business->getProfile()->name);
@@ -108,20 +108,8 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import($this->twoCustomers());
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $this->assertNothingImportedIsManaged();
-    }
-
-    /** A profiled import of 2000 rows keeps every query and ran out of memory saving the profile after its answer. */
-    public function testAnImportIsNeverProfiled(): void
-    {
-        $this->signedIn(['customer.read', 'customer.write']);
-        $this->client->enableProfiler();
-
-        $this->import($this->twoCustomers(), dryRun: true);
-
-        self::assertResponseIsSuccessful();
-        self::assertNull($this->client->getProfile(), 'no profile was stored');
     }
 
     public function testOneRejectedRowStoresNothingAndNamesItsLineAndColumn(): void
@@ -130,7 +118,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import(self::HEADER."\nCLI-0001,Carthage Conseil,company,".self::MATRICULE.",,,,,,\n\nCLI-0002,Sonia Ben Ali,individual,,Inconnus,,,,,\n");
 
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertImportStopped();
         $report = $this->json();
         self::assertFalse($report['committed']);
         self::assertSame([2], $report['created'], 'what the valid rows would have done');
@@ -153,7 +141,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import(self::HEADER."\nCLI-0001,Carthage Conseil,company,,,,,,,\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->json()['created'] ?? null);
         self::assertSame([], $this->json()['rejected'] ?? null);
         self::assertSame(
@@ -174,7 +162,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import("number,name,kind,matricule_fiscal,custom.since\nCLI-0001,Carthage Conseil,Société,".self::MATRICULE.",15/03/2026\nCLI-0002,Amel Ben Ali,Particulier,,\nCLI-0003,Sfax Outillage,entreprise,".self::MATRICULE.",\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2, 3, 4], $this->json()['created'] ?? null);
         self::assertSame(['company', 'individual', 'company'], [
             $this->customer('CLI-0001')->getProfile()->kind->value,
@@ -191,7 +179,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import(self::HEADER."\nCLI-0001,Carthage Conseil,,".self::MATRICULE.",,,,,,\nCLI-0002,Amel Ben Ali,,,,,,,,\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2, 3], $this->json()['created'] ?? null);
         self::assertSame([], $this->json()['notes'] ?? null, 'a person is asked for no identifier');
         self::assertSame('company', $this->customer('CLI-0001')->getProfile()->kind->value);
@@ -205,7 +193,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import(self::HEADER."\nCLI-0001,Carthage Conseil,company,\"1234567 a / b / m / 000\",,,,,,\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->json()['created'] ?? null);
         self::assertSame(['matricule_fiscal' => self::MATRICULE], $this->customer('CLI-0001')->getProfile()->identifiers);
     }
@@ -232,7 +220,7 @@ final class CustomerImportTest extends ApiTestCase
             dryRun: true,
         );
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $rejected = array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
@@ -270,7 +258,7 @@ final class CustomerImportTest extends ApiTestCase
             dryRun: true,
         );
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $rejected = array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
@@ -299,7 +287,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import("number,name,matricule_fiscal,phone\nCLI-0030,Quincaillerie du Port,pas-un-matricule,le standard\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->arrayAt($this->json(), 'created'));
         self::assertSame([
             ['line' => 2, 'column' => 'phone', 'code' => 'set_aside', 'params' => ['value' => 'le standard', 'reason' => 'invalid_phone']],
@@ -323,7 +311,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import("number,name,phone,billing_country_code\nCLI-0040,Atelier Ben Ali,71 900 868,\nCLI-0041,Atelier Mercier,01 23 45 67 89,FR\nCLI-0042,Atelier Court,71 900,\nCLI-0043,Atelier Hors Plan,11 111 111,\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2, 3, 4, 5], $this->arrayAt($this->json(), 'created'));
         // Outside the numbers handed out, under the platform's « Refuser » (its default, ruled 2026-10-29): set aside.
         self::assertSame([
@@ -338,14 +326,14 @@ final class CustomerImportTest extends ApiTestCase
         $this->em()->persist(new Setting(SettingAddress::platform(), PhoneSettings::OUTSIDE_RANGES, PhoneSettings::KEEP, self::heldNow()));
         $this->em()->flush();
         $this->import("number,name,phone\nCLI-0044,Atelier Gardé,11 111 112\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([
             ['line' => 2, 'column' => 'phone', 'code' => 'phone_kept_to_check', 'params' => ['value' => '11 111 112']],
         ], $this->json()['notes'], 'the report says the number was kept to be checked, on its cell');
         self::assertSame('+21611111112', $this->customer('CLI-0044')->getProfile()->phone);
         self::assertTrue($this->customer('CLI-0044')->getCheckMark()->marked, 'a number outside the plan is « À vérifier »');
         $this->import("number,name,phone\nCLI-0044,Atelier Gardé,+216 11 111 112\n", mode: 'upsert');
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([], $this->json()['notes'], 'the number the customer already holds is not said again');
     }
 
@@ -359,7 +347,7 @@ final class CustomerImportTest extends ApiTestCase
     {
         $this->signedIn(['customer.read', 'customer.write']);
         $this->import("number,name,kind,matricule_fiscal\nCLI-0050,Atelier Refusé,company,1234567A/F/M/000\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([
             ['line' => 2, 'column' => 'matricule_fiscal', 'code' => 'set_aside', 'params' => ['value' => '1234567A/F/M/000', 'reason' => 'identifier_part', 'identifier' => 'matricule_fiscal', 'example' => '1234567A/B/M/000', 'part' => 'vat_code']],
             ['line' => 2, 'column' => 'matricule_fiscal', 'code' => 'identifier_missing', 'params' => ['identifier' => 'matricule_fiscal']],
@@ -372,7 +360,7 @@ final class CustomerImportTest extends ApiTestCase
         static::getContainer()->set(FiscalPresets::class, MarkingFiscalPresets::of(['vat_code']));
 
         $this->import("number,name,kind,matricule_fiscal\nCLI-0051,Atelier Marqué,company,1234567 a f m 000\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([
             ['line' => 2, 'column' => 'matricule_fiscal', 'code' => 'identifier_kept_to_check', 'params' => ['value' => '1234567 a f m 000']],
         ], $this->json()['notes']);
@@ -383,7 +371,7 @@ final class CustomerImportTest extends ApiTestCase
         self::assertStringNotContainsString('doubt.', (string) $kept->getCheckMark()->note, 'in words, never a key');
 
         $this->import("number,name,kind,matricule_fiscal\nCLI-0051,Atelier Marqué,company,1234567A/F/M/000\n", mode: 'upsert');
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([], $this->json()['notes'], 'the number the customer already holds is not said again');
     }
 
@@ -395,12 +383,12 @@ final class CustomerImportTest extends ApiTestCase
     {
         $this->signedIn(['customer.read', 'customer.write']);
         $this->import("number,name,kind,email\nCLI-0001,Carthage Conseil,individual,compta@carthage.tn\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $this->em()->getConnection()->executeStatement("UPDATE customer SET email = 'compta@' WHERE number = 'CLI-0001'");
 
         $this->import("number,name\nCLI-0001,Carthage Conseil Group\n", mode: 'upsert', dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[], [2]], [$this->arrayAt($this->json(), 'rejected'), $this->arrayAt($this->json(), 'updated')]);
     }
 
@@ -408,7 +396,7 @@ final class CustomerImportTest extends ApiTestCase
     {
         $this->signedIn(['customer.read', 'customer.write']);
         $this->import(self::HEADER."\nCLI-0001,Carthage Conseil,company,".self::MATRICULE.",Grossistes,,,,compta@carthage.tn,12\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $second = "number,name,email,custom.employees\nCLI-0001,Carthage Conseil Group,,\n";
 
         $this->import($second, dryRun: true);
@@ -416,7 +404,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import($second, mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['committed' => true, 'created' => [], 'updated' => [2], 'unchanged' => [], 'rejected' => [], 'changes' => [['line' => 2, 'column' => 'name', 'before' => 'Carthage Conseil', 'after' => 'Carthage Conseil Group']], 'notes' => [], 'alreadyImportedAt' => null, 'encoding' => 'utf-8'], $this->importReport());
         $this->assertNothingImportedIsManaged();
         $this->em()->clear();
@@ -434,7 +422,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import("number,name,colour\nCLI-0001,Carthage Conseil,red\n");
 
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertImportStopped();
         self::assertSame(['error' => 'unknown_columns', 'columns' => ['colour'], 'limit' => null, 'encoding' => 'utf-8'], $this->json());
     }
 
@@ -446,7 +434,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import("Réf. client,Raison sociale [FR],Remarque\nCLI-0001,Carthage Conseil,à rappeler\n", pairing: $pairing);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->json()['created'] ?? null);
         self::assertSame(1, $this->customers());
         $this->getJson($this->companyPath().'/imports/customers');
@@ -458,7 +446,7 @@ final class CustomerImportTest extends ApiTestCase
 
         // A file in the subject's own words pairs nothing, and the shop's own way of writing is still the one offered.
         $this->import("number,name\nCLI-0002,Sousse Bois\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $this->getJson($this->companyPath().'/imports/customers');
         self::assertSame(
             [['heading' => 'Réf. client', 'column' => 'number'], ['heading' => 'Raison sociale [FR]', 'column' => 'name'], ['heading' => 'Remarque', 'column' => '']],
@@ -475,16 +463,16 @@ final class CustomerImportTest extends ApiTestCase
     {
         $this->signedIn(['customer.read', 'customer.write']);
         $this->import($this->twoCustomers());
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->import($this->twoCustomers(), mode: 'upsert', dryRun: true);
-        self::assertResponseIsSuccessful('told, and kept as asked by default');
+        $this->assertImportStands('told, and kept as asked by default');
         self::assertNotNull($this->json()['alreadyImportedAt'] ?? null);
 
         static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($this->found()), ImportSettings::REPEAT_FILE, SettingLevel::Company, 'refuse', null);
         foreach ([true, false] as $dryRun) {
             $this->import($this->twoCustomers(), mode: 'upsert', dryRun: $dryRun);
-            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+            $this->assertImportStopped();
             self::assertSame(['error' => 'already_imported', 'columns' => [], 'limit' => null, 'encoding' => 'utf-8'], $this->json());
         }
         self::assertSame(2, $this->customers());
@@ -496,7 +484,7 @@ final class CustomerImportTest extends ApiTestCase
     {
         $this->signedIn(['customer.read', 'customer.write']);
         $this->import("Réf. client,Raison sociale [FR]\nCLI-0001,Carthage Conseil\n", pairing: ['Réf. client' => 'number', 'Raison sociale [FR]' => 'name']);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $changes = static::getContainer()->get(ChangeSettings::class);
 
         $changes->change(new SettingContext($this->found()), ImportSettings::REUSE_LAST_PAIRING, SettingLevel::Company, false, null);
@@ -550,10 +538,10 @@ final class CustomerImportTest extends ApiTestCase
         static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($this->found()), ImportSettings::DECIMAL_MARK, SettingLevel::Company, 'comma', null);
 
         $this->import("number,name,kind,default_discount_rate\nCLI-0001,Carthage Conseil,company,2.5\n", notation: ['decimalMark' => 'point', 'dayOrder' => 'day_first']);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->import("number,name,kind,default_discount_rate\nCLI-0003,Atlas Négoce,company,2.5\n");
-        self::assertResponseStatusCodeSame(422);
+        $this->assertImportStopped();
         self::assertSame(['decimal_mark'], array_map(static fn (mixed $rejection): mixed => \is_array($rejection) ? $rejection['code'] : null, $this->arrayAt($this->json(), 'rejected')), 'the company\'s notation reads the next file');
 
         $path = (string) tempnam(sys_get_temp_dir(), 'import-test-');
@@ -561,7 +549,7 @@ final class CustomerImportTest extends ApiTestCase
         $contents = (string) file_get_contents($path);
         unlink($path);
         $this->import($contents, name: 'customers.xlsx', notation: ['decimalMark' => 'comma']);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->em()->clear();
         self::assertSame(['2.500', '2.500'], [
@@ -594,7 +582,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import("Réf. client,name\nCLI-0001,Carthage Conseil\n", pairing: ['Réf. client' => 'reference']);
 
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertImportStopped();
         self::assertSame(['error' => 'invalid_pairing', 'columns' => ['Réf. client'], 'limit' => null, 'encoding' => 'utf-8'], $this->json());
     }
 
@@ -603,7 +591,7 @@ final class CustomerImportTest extends ApiTestCase
         $this->signedIn(['customer.read', 'customer.write']);
 
         foreach (['not json', '["number"]', '{"Réf": 1}', '"number"'] as $pairing) {
-            $this->uploadFile($this->companyPath().'/imports/customers', 'customers.csv', "number,name\nCLI-0001,Carthage Conseil\n", 'file', ['mode' => 'create', 'dryRun' => '1', 'pairing' => $pairing]);
+            $this->importFile($this->companyPath().'/import-jobs/customers', 'customers.csv', "number,name\nCLI-0001,Carthage Conseil\n", ['mode' => 'create', 'dryRun' => '1', 'pairing' => $pairing]);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $pairing);
             self::assertSame(['unknown_choice', []], $this->refusalOf('pairing'), $pairing);
         }
@@ -626,7 +614,7 @@ final class CustomerImportTest extends ApiTestCase
             'a day order no file writes' => ['file', ['mode' => 'create', 'dayOrder' => 'week_first'], 'dayOrder', 'unknown_choice'],
         ];
         foreach ($sent as $what => [$part, $parameters, $field, $reason]) {
-            $this->uploadFile($this->companyPath().'/imports/customers', 'customers.csv', $csv, $part, $parameters);
+            $this->importFile($this->companyPath().'/import-jobs/customers', 'customers.csv', $csv, $parameters, field: $part);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $what);
             self::assertSame([$reason, []], $this->refusalOf($field), $what);
             self::assertCount(1, $this->refusals(), $what);
@@ -653,7 +641,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import($contents, name: 'customers.xlsx');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->json()['created']);
         self::assertSame('Sonia Ben Ali', $this->customer('CLI-0009')->getProfile()->name);
     }
@@ -670,20 +658,20 @@ final class CustomerImportTest extends ApiTestCase
         // A point in a comma file is refused, never read as thousands set apart: the second row's e-mail is set aside,
         // and the row read without it keeps the file's notation.
         $this->import("number,name,kind,default_discount_rate,email\nCLI-0001,Carthage Conseil,company,\"12,5\",\nCLI-0003,Atlas Négoce,company,2.5,atlas@\n");
-        self::assertResponseStatusCodeSame(422);
+        $this->assertImportStopped();
         self::assertSame([[3, 'email', 'invalid_email', []], [3, 'default_discount_rate', 'decimal_mark', ['mark' => ',']]], array_map(
             static fn (mixed $rejection): array => !\is_array($rejection) ? [] : [$rejection['line'], $rejection['column'], $rejection['code'], $rejection['params']],
             $this->arrayAt($this->json(), 'rejected'),
         ));
 
         $this->import("number,name,kind,default_discount_rate\nCLI-0001,Carthage Conseil,company,\"12,5\"\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $path = (string) tempnam(sys_get_temp_dir(), 'import-test-');
         (new OpenSpoutWriter())->write($path, SpreadsheetFormat::Xlsx, [['number', 'name', 'kind', 'default_discount_rate'], ['CLI-0002', 'Sonia Ben Ali', 'individual', '2.5']]);
         $contents = (string) file_get_contents($path);
         unlink($path);
         $this->import($contents, name: 'customers.xlsx');
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->em()->clear();
         self::assertSame(['12.500', '2.500'], [
@@ -707,7 +695,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import($contents, name: 'customers.xlsx');
 
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertImportStopped();
         self::assertSame('xml_doctype', $this->json()['error']);
         self::assertSame(0, $this->customers());
     }
@@ -730,7 +718,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import($contents, dryRun: true, name: 'customers.xlsx');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([['line' => 2, 'column' => 'default_discount_rate', 'code' => 'percent_sign', 'params' => [], 'message' => 'Write 5 for 5 %.']], $this->json()['rejected']);
     }
 
@@ -744,7 +732,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import("number,name,kind,payment_terms_days,credit_limit,document_language,exemption_reference\nCLI-0001,Carthage Conseil,individual,45,\"12 500,500\",Anglais,Article 13 du Code de la TVA\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->json()['created']);
         self::assertSame(
             ['document.payment_terms_days' => 45, 'credit.limit' => '12500.500', 'document.language' => 'en', 'document.exemption_reference' => 'Article 13 du Code de la TVA'],
@@ -753,7 +741,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import("number,name,payment_terms_days,credit_limit,document_language,exemption_reference\nCLI-0001,Carthage Conseil,60,,,\n", 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->json()['updated']);
         self::assertSame(
             ['document.payment_terms_days' => 60, 'credit.limit' => '12500.500', 'document.language' => 'en', 'document.exemption_reference' => 'Article 13 du Code de la TVA'],
@@ -771,11 +759,11 @@ final class CustomerImportTest extends ApiTestCase
     {
         $this->signedIn(['customer.read', 'customer.write']);
         $this->import($this->twoCustomers());
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->import("number,name,default_discount_rate,payment_terms_days\nCLI-0001,Carthage Conseil SA,7,45\nCLI-0002,Sonia Ben Ali,,\n", 'upsert', dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->json()['updated']);
         self::assertSame([3], $this->json()['unchanged']);
         self::assertSame([
@@ -786,7 +774,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $journal = $this->numberOf("SELECT COUNT(*) FROM audit_log WHERE action LIKE 'customer.%'");
         $this->import("number,name\nCLI-0002,Sonia Ben Ali\n", 'upsert');
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->json()['unchanged']);
         self::assertSame($journal, $this->numberOf("SELECT COUNT(*) FROM audit_log WHERE action LIKE 'customer.%'"), 'a row that changes nothing records nothing');
     }
@@ -815,7 +803,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import("number,name,kind,$column\nCLI-0001,Carthage Conseil,individual,\"$cell\"\n", dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $rejected = $this->json()['rejected'];
         self::assertIsArray($rejected);
         self::assertSame([[2, $column, $code, $params]], array_map(static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [], $rejected));
@@ -831,7 +819,7 @@ final class CustomerImportTest extends ApiTestCase
 
         $this->import("number,name,kind,email,website,customer_group,default_discount_rate,payment_terms_days,active\nCLI-0001,Carthage Conseil,cooperative,not-an-email,not a website,Nowhere,5%,366,peut-être\n", dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(
             [[2, 'kind', 'not_one_of'], [2, 'email', 'invalid_email'], [2, 'website', 'invalid_website'], [2, 'customer_group', 'unknown_group'], [2, 'default_discount_rate', 'percent_sign'], [2, 'payment_terms_days', 'invalid_payment_terms'], [2, 'active', 'not_yes_or_no']],
             $this->rejectedCells(),
@@ -845,11 +833,11 @@ final class CustomerImportTest extends ApiTestCase
         $this->signedIn(['customer.read', 'customer.write']);
 
         $this->import('%PDF-1.7', name: 'customers.pdf');
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertImportStopped();
         self::assertSame(['file_format', []], $this->refusalOf('file'));
 
         $this->import('not a zip archive', name: 'customers.xlsx');
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertImportStopped();
         self::assertSame('unreadable', $this->json()['error']);
     }
 
@@ -903,7 +891,7 @@ final class CustomerImportTest extends ApiTestCase
         $this->signedIn(['customer.read', 'customer.write']);
 
         $this->import("number,name,kind,to_check\nCLI-0009,Sonia Ben Ali,individual,adresse à confirmer\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertEquals(new CheckMark(true, 'adresse à confirmer'), $this->customer('CLI-0009')->getCheckMark());
 
         $this->import("number,name,to_check\nCLI-0009,Sonia Ben Ali,\n", mode: 'upsert');
@@ -920,7 +908,7 @@ final class CustomerImportTest extends ApiTestCase
         if (null !== $pairing) {
             $parameters['pairing'] = json_encode($pairing, \JSON_THROW_ON_ERROR);
         }
-        $this->uploadFile($this->companyPath().'/imports/customers', $name, $contents, 'file', $parameters);
+        $this->importFile($this->companyPath().'/import-jobs/customers', $name, $contents, $parameters);
     }
 
     /** @param list<string> $permissions */

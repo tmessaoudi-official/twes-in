@@ -58,7 +58,7 @@ final class PurchaseHistoryImportTest extends ApiTestCase
             ."P-1,F-001,,,3,1.9\n"
             ."P-2,F-002,2026-02-17,DV000210,-1,116.3102\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2, 3, 4, 5], []], [$this->json()['created'], $this->json()['rejected']], json_encode($this->json()['rejected']) ?: '');
         $history = $this->historyOf('P-1');
         self::assertSame([
@@ -83,7 +83,7 @@ final class PurchaseHistoryImportTest extends ApiTestCase
 
         $this->import(self::HEADER."P-1,F-001,0202-09-30,3,1,4.137\nP-1,F-001,2025-13-45,3,1,4.137\nP-1,F-001,{$future},3,1,4.137\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2, 3, 4], []], [$this->json()['created'], $this->json()['rejected']], json_encode($this->json()['rejected']) ?: '');
         $notes = array_map(static fn (mixed $note): array => \is_array($note) ? [$note['line'] ?? null, $note['column'] ?? null, $note['code'] ?? null, $note['params'] ?? null] : [], $this->arrayAt($this->json(), 'notes'));
         self::assertSame([
@@ -101,7 +101,7 @@ final class PurchaseHistoryImportTest extends ApiTestCase
 
         $this->import(self::HEADER."P-1,F-001,,,0,1.5\nP-1,F-001,,,2,1.6\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2, 3], [], []], [$this->json()['created'], $this->json()['unchanged'], $this->json()['rejected']]);
         $quantities = array_column($this->historyOf('P-1'), 6);
         sort($quantities);
@@ -118,7 +118,7 @@ final class PurchaseHistoryImportTest extends ApiTestCase
 
         $this->import(self::HEADER."P-1,F-001,,,0,1.5\nP-1,F-001,,,0.000,1.5\nP-1,F-001,,,-0,1.5\nP-1,F-001,,,2,1.6\nP-1,F-001,,,,1.7\n", switches: ['skip_zero_lines']);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[5, 6], [2, 3, 4], []], [$this->json()['created'], $this->json()['unchanged'], $this->json()['rejected']], json_encode($this->json()['rejected']) ?: '');
         $notes = array_map(static fn (mixed $note): array => \is_array($note) ? [$note['line'] ?? null, $note['column'] ?? null, $note['code'] ?? null] : [], $this->arrayAt($this->json(), 'notes'));
         self::assertSame([[2, 'quantity', 'zero_line_skipped'], [3, 'quantity', 'zero_line_skipped'], [4, 'quantity', 'zero_line_skipped']], $notes);
@@ -165,9 +165,9 @@ final class PurchaseHistoryImportTest extends ApiTestCase
         self::assertCount(1, $this->historyOf('P-1'));
 
         $this->stepUp('password-1234');
-        $this->postJson($this->companyPath().'/import-runs/'.$run.'/undo', null);
+        $this->queueJob($this->companyPath().'/import-runs/'.$run.'/undo-job');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[], []], [$this->historyOf('P-1'), $this->historyOf('P-2')]);
     }
 
@@ -289,8 +289,8 @@ final class PurchaseHistoryImportTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertFalse($this->json()['updates'] ?? null);
 
-        $this->uploadFile($this->companyPath().'/imports/purchase-history', 'achats.csv', "product_reference;vendor_number;unit_cost\nART-1;FRN-0001;10\n", 'file', ['mode' => 'upsert', 'dryRun' => '1']);
-        self::assertResponseStatusCodeSame(422);
+        $this->importFile($this->companyPath().'/import-jobs/purchase-history', 'achats.csv', "product_reference;vendor_number;unit_cost\nART-1;FRN-0001;10\n", ['mode' => 'upsert', 'dryRun' => '1']);
+        $this->assertImportStopped();
         $violation = $this->arrayAt($this->json(), 'violations')[0] ?? null;
         self::assertIsArray($violation);
         self::assertSame('mode', $violation['propertyPath'] ?? null);
@@ -333,7 +333,7 @@ final class PurchaseHistoryImportTest extends ApiTestCase
     /** @param list<string> $switches */
     private function import(string $contents, bool $dryRun = false, array $switches = []): void
     {
-        $this->uploadFile($this->companyPath().'/imports/purchase-history', 'achats.csv', $contents, 'file', ['mode' => 'create', 'dryRun' => $dryRun ? '1' : '0', 'switches' => $switches]);
+        $this->importFile($this->companyPath().'/import-jobs/purchase-history', 'achats.csv', $contents, ['mode' => 'create', 'dryRun' => $dryRun ? '1' : '0', 'switches' => $switches]);
     }
 
     /** @param list<string> $permissions */

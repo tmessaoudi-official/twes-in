@@ -81,7 +81,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import($this->twoCounts(), dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['committed' => false, 'created' => [2, 3], 'updated' => [], 'unchanged' => [], 'rejected' => [], 'changes' => [], 'notes' => [
             ['line' => 2, 'column' => 'stock_count', 'code' => 'stock_change', 'params' => ['location' => '000', 'before' => '0', 'after' => '120']],
             ['line' => 3, 'column' => 'stock_count', 'code' => 'stock_change', 'params' => ['location' => 'Z1', 'before' => '0.000', 'after' => '7.500']],
@@ -96,7 +96,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import($this->twoCounts());
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([true, [2, 3]], [$this->json()['committed'] ?? null, $this->json()['created'] ?? null]);
         self::assertSame('120.000', $this->onHand('VIS-6X40', '000'));
         self::assertSame('7.500', $this->onHand('FIL-2', 'Z1'), 'a decimal comma is read as a point, and a kilo counts with decimals');
@@ -115,7 +115,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import($this->twoCounts(), mode: 'upsert', dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertIsString($this->json()['alreadyImportedAt'] ?? null);
         $this->import(self::HEADER."\nVIS-6X40,,000,,121\n", mode: 'upsert', dryRun: true);
         self::assertArrayHasKey('alreadyImportedAt', $this->json());
@@ -126,11 +126,11 @@ final class OpeningStockImportTest extends ApiTestCase
     {
         $this->signedIn(['stock.read', 'stock.write']);
         $this->import(self::HEADER."\nVIS-6X40,,000,,100\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->import(self::HEADER."\n,6191234567897,000,24,\n", mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[], [2]], [$this->json()['created'] ?? null, $this->json()['updated'] ?? null]);
         self::assertSame([['line' => 2, 'column' => 'stock_add', 'code' => 'stock_change', 'params' => ['location' => '000', 'before' => '100', 'after' => '124']]], $this->json()['notes'] ?? null);
         self::assertSame('124.000', $this->onHand('VIS-6X40', '000'));
@@ -144,7 +144,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import("reference,location_code,stock_add,unit_cost\nVIS-6X40,000,10,\"0,2575\"\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame('0.2575', $this->em()->getConnection()->fetchOne("SELECT unit_cost FROM stock_movement WHERE source_type = 'receipt'"), 'a cost to the four decimals a price holds');
     }
 
@@ -153,7 +153,7 @@ final class OpeningStockImportTest extends ApiTestCase
     {
         $this->signedIn(['stock.read', 'stock.write', 'product.cost.read']);
         $this->import("reference,location_code,stock_add,unit_cost\nVIS-6X40,000,10,\"0,5\"\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         // The client reboots the kernel between requests: the company is read again before a setting names it.
         $company = $this->em()->find(Company::class, $this->company->getId());
         self::assertNotNull($company);
@@ -162,7 +162,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import("reference,location_code,stock_add\nVIS-6X40,000,10\n", mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([['unit_cost' => '0.5000', 'cost_typed' => true], ['unit_cost' => '0.5000', 'cost_typed' => false]], $this->em()->getConnection()->fetchAllAssociative("SELECT unit_cost, cost_typed FROM stock_movement WHERE source_type = 'receipt' ORDER BY at, id"), 'the average, not the product’s 0.2000, and no price anybody typed');
     }
 
@@ -172,7 +172,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import("reference,location_code,stock_add,unit_cost\nVIS-6X40,000,10,0.25\n", dryRun: true);
 
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertImportStopped();
         self::assertSame(['unit_cost'], $this->json()['columns'] ?? null);
     }
 
@@ -183,7 +183,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import(self::HEADER."\nVIS-6X40,,000,,1\nVIS-6X40,,Z1,,2\n,6191234567897,000,3,\n", dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2, 3], $this->json()['created'] ?? null);
         self::assertSame([[4, 'barcode', 'duplicate_in_file', ['line' => 2]]], $this->rejected());
     }
@@ -197,7 +197,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import(self::HEADER."\nVIS-6X40,,,,5\nFIL-2,,,,2\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['5.000', '2.000'], [$this->onHand('VIS-6X40', 'Z1'), $this->onHand('FIL-2', '000')]);
     }
 
@@ -208,7 +208,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import(self::HEADER."\nFIL-2,,,,2\n", dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2, 'location_code', 'location_needed', []]], $this->rejected());
     }
 
@@ -232,7 +232,7 @@ final class OpeningStockImportTest extends ApiTestCase
             dryRun: true,
         );
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([
             [2, 'reference', 'value_required', []],
             [3, 'stock_count', 'quantity_required', []],
@@ -260,7 +260,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import(self::HEADER."\nFIL-2,,000,,4\n", dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2, 'reference', 'product_merged', ['reference' => 'FIL-2', 'kept' => 'VIS-6X40']]], $this->rejected());
     }
 
@@ -275,7 +275,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import(self::HEADER."\nMO-TOUR,,ZZZ,1,1\nINCONNU,,ZZZ,5%,\n", dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([
             [2, 'reference', 'not_stocked'],
             [2, 'location_code', 'unknown_location'],
@@ -292,7 +292,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import(self::HEADER."\nVIS-6X40,,000,,1.5\nFIL-2,,000,,-2\nFIL-2,,Z1,0,\n", dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([
             [2, 'stock_count', 'quantity_decimals', ['unit' => 'Unité', 'decimals' => 0]],
             [3, 'stock_count', 'count_negative', []],
@@ -311,7 +311,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import(self::HEADER."\nVIS-6X40,,Z1,,1\n", dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2, 'location_code', 'ambiguous_location', ['code' => 'Z1']]], $this->rejected());
     }
 
@@ -319,7 +319,7 @@ final class OpeningStockImportTest extends ApiTestCase
     {
         $this->signedIn(['stock.read', 'stock.write']);
         $this->import($this->twoCounts());
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->import($this->twoCounts(), dryRun: true);
         self::assertSame([[2, 'reference', 'already_counted', []], [3, 'reference', 'already_counted', []]], $this->rejected());
@@ -328,7 +328,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import($this->twoCounts(), mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[], [2, 3]], [$this->json()['created'] ?? null, $this->json()['updated'] ?? null]);
         self::assertSame(['120.000', '7.500'], [$this->onHand('VIS-6X40', '000'), $this->onHand('FIL-2', 'Z1')], 'a count says what is there, so the same file twice leaves the same stock');
     }
@@ -345,7 +345,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import(self::HEADER."\nVIS-6X40,,000,5,\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $place = $this->em()->getConnection()->fetchOne('SELECT id FROM stock_location WHERE code = ? AND company_id = ?', ['000', $this->company->getId()->toRfc4122()]);
         self::assertIsString($place);
         self::assertSame(1, $this->number(
@@ -365,12 +365,12 @@ final class OpeningStockImportTest extends ApiTestCase
         $this->signedIn(['stock.read', 'stock.write']);
         $key = [Submissions::KEY_SERVER => Uuid::v4()->toRfc4122()];
         $this->import(self::HEADER."\nVIS-6X40,,000,5,\n", server: $key);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $first = $this->json();
 
         $this->import(self::HEADER."\nVIS-6X40,,000,5,\n", server: $key);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertResponseHeaderSame(Submissions::REPLAYED_HEADER, 'true');
         self::assertSame($first, $this->json());
         self::assertSame('5.000', $this->onHand('VIS-6X40', '000'), 'added once');
@@ -378,7 +378,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import(self::HEADER."\nVIS-6X40,,000,6,\n", server: $key);
 
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertImportStopped();
         self::assertSame(Submissions::KEY_REUSED, $this->json()['type'] ?? null);
         self::assertSame('5.000', $this->onHand('VIS-6X40', '000'));
     }
@@ -396,7 +396,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import(self::HEADER."\nVIS-6X40,,000,,118\nFIL-2,,Z1,,7\n", mode: 'upsert', switches: ['recount']);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['118.000', '7.000'], [$this->onHand('VIS-6X40', '000'), $this->onHand('FIL-2', 'Z1')]);
     }
 
@@ -418,7 +418,7 @@ final class OpeningStockImportTest extends ApiTestCase
 
         $this->import($this->twoCounts());
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(0, $this->number("SELECT COUNT(*) FROM inbox_item WHERE type = 'stock.count_difference'"));
         $told = $this->em()->getConnection()->fetchAllAssociative("SELECT payload FROM inbox_item WHERE type = 'stock.imported'");
         self::assertCount(1, $told, 'the keeper, once; not the person who imported');
@@ -443,7 +443,7 @@ final class OpeningStockImportTest extends ApiTestCase
         $other = $this->createCompany('Ailleurs');
         $this->signedIn(['stock.read', 'stock.write']);
 
-        $this->uploadFile('/api/companies/'.$other->getId()->toRfc4122().'/imports/opening-stock', 'stock.csv', $this->twoCounts(), 'file', ['mode' => 'create', 'dryRun' => '1']);
+        $this->importFile('/api/companies/'.$other->getId()->toRfc4122().'/import-jobs/opening-stock', 'stock.csv', $this->twoCounts(), ['mode' => 'create', 'dryRun' => '1']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
@@ -459,11 +459,10 @@ final class OpeningStockImportTest extends ApiTestCase
      */
     private function import(string $contents, string $mode = 'create', bool $dryRun = false, array $switches = [], array $server = []): void
     {
-        $this->uploadFile(
-            '/api/companies/'.$this->company->getId()->toRfc4122().'/imports/opening-stock',
+        $this->importFile(
+            '/api/companies/'.$this->company->getId()->toRfc4122().'/import-jobs/opening-stock',
             'stock.csv',
             $contents,
-            'file',
             ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0', 'switches' => $switches],
             $server,
         );

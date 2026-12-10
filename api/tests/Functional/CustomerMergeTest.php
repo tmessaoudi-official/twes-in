@@ -399,8 +399,8 @@ final class CustomerMergeTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame(RecordChangedProblem::TYPE, $this->json()['type'] ?? null);
 
-        $this->uploadFile($this->path('imports/customers'), 'customers.csv', "number,name,kind\nC-002,Carthage Conseil Sfax II,company\n", 'file', ['mode' => 'upsert', 'dryRun' => '0']);
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->importFile($this->path('import-jobs/customers'), 'customers.csv', "number,name,kind\nC-002,Carthage Conseil Sfax II,company\n", ['mode' => 'upsert', 'dryRun' => '0']);
+        $this->assertImportStopped();
         $rejected = $this->arrayAt($this->json(), 'rejected');
         self::assertIsArray($rejected[0] ?? null);
         self::assertSame([2, 'number', 'customer_merged', ['number' => 'C-002', 'kept' => 'C-001']], [$rejected[0]['line'] ?? null, $rejected[0]['column'] ?? null, $rejected[0]['code'] ?? null, $rejected[0]['params'] ?? null]);

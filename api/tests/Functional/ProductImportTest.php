@@ -75,7 +75,7 @@ final class ProductImportTest extends ApiTestCase
 
         $this->import($this->twoProducts(), dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['committed' => false, 'created' => [2, 3], 'updated' => [], 'unchanged' => [], 'rejected' => [], 'changes' => [], 'notes' => [self::untaxed(3)], 'alreadyImportedAt' => null, 'encoding' => 'utf-8'], $this->importReport());
         self::assertSame(0, $this->products());
     }
@@ -86,7 +86,7 @@ final class ProductImportTest extends ApiTestCase
 
         $this->import($this->twoProducts());
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['committed' => true, 'created' => [2, 3], 'updated' => [], 'unchanged' => [], 'rejected' => [], 'changes' => [], 'notes' => [self::untaxed(3)], 'alreadyImportedAt' => null, 'encoding' => 'utf-8'], $this->importReport());
         $screw = $this->product('VIS-6X40');
         self::assertSame('Vis 6x40 zinguée', $screw->getDetails()->name);
@@ -121,10 +121,10 @@ final class ProductImportTest extends ApiTestCase
         ))."\n";
 
         $this->import($rows(2), dryRun: true);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $few = $this->tablesRead();
         $this->import($rows(12), dryRun: true);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $many = $this->tablesRead();
 
         // The custom fields are read once by the import; the product form's use case reads their rules again for each
@@ -137,28 +137,6 @@ final class ProductImportTest extends ApiTestCase
         );
     }
 
-    /**
-     * The largest file allowed takes about 35 seconds on a developer's machine and may take several times that on a
-     * shop's small computer, past PHP's 30: an import is given app.long_request.max_seconds, as its undo and restore are
-     * (ImportUndoTest); LongRequestRoutesTest holds the web server in front to wait as long for its answer.
-     */
-    public function testAnImportIsGivenTheTimeTheLargestFileTakes(): void
-    {
-        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
-        $allowed = static::getContainer()->getParameter('app.long_request.max_seconds');
-
-        set_time_limit(30);
-        try {
-            $this->import($this->twoProducts(), dryRun: true);
-            $given = \ini_get('max_execution_time');
-        } finally {
-            set_time_limit(0);
-        }
-
-        self::assertResponseIsSuccessful();
-        self::assertSame((string) $allowed, $given);
-    }
-
     /** Every flush walks every managed entity, so a written row must leave the unit of work (row 59, customers). */
     public function testWhatARowWroteIsNoLongerManagedOnceItIsWritten(): void
     {
@@ -166,7 +144,7 @@ final class ProductImportTest extends ApiTestCase
 
         $this->import($this->twoProducts());
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $managed = $this->em()->getUnitOfWork()->getIdentityMap();
         self::assertSame([], $managed[Product::class] ?? [], 'no product a row wrote is still managed');
         self::assertSame([], $managed[AuditLog::class] ?? [], 'no audit row is still managed');
@@ -189,7 +167,7 @@ final class ProductImportTest extends ApiTestCase
             dryRun: true,
         );
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $rejected = array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
@@ -222,13 +200,13 @@ final class ProductImportTest extends ApiTestCase
             dryRun: true,
         );
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2, 3], $this->arrayAt($this->json(), 'created'));
         self::assertSame([[4, 'unit_price_net', 'too_many_decimals', ['max' => 4]]], $this->rejections());
 
         $this->import("reference,name,kind,unit_code,unit_price_net,custom.checked\nART-1,Perceuse,Bien,H87,\"1\u{00A0}234,5\",15/03/2026\nART-2,Pose,Service,H87,14.875000000000002,\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['goods', '1234.5000'], [$this->product('ART-1')->getDetails()->kind->value, $this->product('ART-1')->getDetails()->unitPriceNet]);
         self::assertSame(['service', '14.8750'], [$this->product('ART-2')->getDetails()->kind->value, $this->product('ART-2')->getDetails()->unitPriceNet]);
         self::assertSame('2026-03-15', $this->product('ART-1')->getCustomFields()['checked'] ?? null, 'a day as people here write it');
@@ -241,7 +219,7 @@ final class ProductImportTest extends ApiTestCase
 
         $this->import("reference,name,unit_code,unit_price_net\nART-1,".str_repeat('a', ProductDetails::NAME_MAX + 1).",H87,1.000\n", dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $rejected = $this->arrayAt($this->json(), 'rejected');
         self::assertIsArray($rejected[0] ?? null);
         self::assertSame(['name', 'invalid_text', ['min' => 1, 'max' => ProductDetails::NAME_MAX]], [$rejected[0]['column'] ?? null, $rejected[0]['code'] ?? null, $rejected[0]['params'] ?? null]);
@@ -254,7 +232,7 @@ final class ProductImportTest extends ApiTestCase
         $file = "name,unit_code,unit_price_net,barcode\nCheville 8,H87,0.1,6191234567880\nCheville 10,H87,0.12,\n";
 
         $this->import($file, dryRun: true);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $given = [
             ['line' => 2, 'column' => 'reference', 'code' => 'reference_given', 'params' => ['reference' => 'ART-00001']],
             self::untaxed(2),
@@ -281,7 +259,7 @@ final class ProductImportTest extends ApiTestCase
         $file = "reference,name,unit_code,unit_price_net,default_tax_codes\nVIS-1,Vis 1,H87,1,\nVIS-2,Vis 2,H87,1,TVA19\n";
 
         $this->import($file, dryRun: true);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $untaxed = [self::untaxed(2)];
         self::assertSame($untaxed, $this->json()['notes']);
 
@@ -298,7 +276,7 @@ final class ProductImportTest extends ApiTestCase
     {
         $this->signedIn(['product.read', 'product.write']);
         $this->import("name,unit_code,unit_price_net,barcode\nCheville 8,H87,0.1,6191234567880\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $again = "name,unit_price_net,barcode\nCheville 8 mm,0.15,6191234567880\n";
 
         $this->import($again, dryRun: true);
@@ -329,7 +307,7 @@ final class ProductImportTest extends ApiTestCase
 
         $this->import("reference,name,unit_code,unit_price_net,stock_count\nVIS-6X40,Vis,H87,1,5\n", dryRun: true);
 
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertImportStopped();
         self::assertSame(['stock_count'], $this->json()['columns'] ?? null);
     }
 
@@ -341,7 +319,7 @@ final class ProductImportTest extends ApiTestCase
 
         $this->import("reference,name,unit_code,unit_price_net,cost_price,stock_add,stock_count,location\nVIS-6X40,Vis,H87,1,0.2,,120,\nVIS-8X60,Vis 8,H87,2,0.3,,7,Z1\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([
             self::untaxed(2),
             ['line' => 2, 'column' => 'stock_count', 'code' => 'stock_change', 'params' => ['location' => '000', 'before' => '0', 'after' => '120']],
@@ -352,7 +330,7 @@ final class ProductImportTest extends ApiTestCase
 
         $this->import("reference,name,cost_price,stock_add\nVIS-6X40,Vis,0.25,24\n", mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame('144.000', $this->onHand('VIS-6X40', '000'));
         self::assertSame('0.2500', $this->em()->getConnection()->fetchOne("SELECT unit_cost FROM stock_movement WHERE source_type = 'receipt'"), 'at the cost the row gives');
         self::assertSame(3, $this->numberOf('SELECT COUNT(*) FROM stock_movement WHERE import_run_id IS NOT NULL'), 'two counts and a receipt, each the import’s');
@@ -368,7 +346,7 @@ final class ProductImportTest extends ApiTestCase
 
         $this->import($file, dryRun: true, switches: ['ignore_quantities']);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2, 3], [], [self::untaxed(2), self::untaxed(3)]], [$this->json()['created'] ?? null, $this->json()['rejected'] ?? null, $this->json()['notes'] ?? null], 'no quantity read, so none refused and no stock noted');
     }
 
@@ -394,7 +372,7 @@ final class ProductImportTest extends ApiTestCase
         self::assertSame([[2, 'stock_count', 'moved_since_count', ['location' => '000']]], $this->rejections());
 
         $this->import("reference,name,stock_count\nVIS-6X40,Vis,12\n", mode: 'upsert', switches: ['recount']);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame('12.000', $this->onHand('VIS-6X40', '000'));
     }
 
@@ -409,14 +387,14 @@ final class ProductImportTest extends ApiTestCase
 Cheville 8,H87,0.1,6191234567880
 Cheville 10,H87,0.2,6191234567897
 ');
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->import('name,barcode
 Cheville 8 mm,6191234567880
 Cheville 10 mm,6191234567897
 ', mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[], [2, 3]], [$this->json()['created'] ?? null, $this->json()['updated'] ?? null]);
     }
 
@@ -425,7 +403,7 @@ Cheville 10 mm,6191234567897
     {
         $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
         $this->import($this->twoProducts());
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->import("reference,name,unit_code,unit_price_net\nVIS-NEUVE,Vis 6x40 zinguée,H87,0.5\n", dryRun: true);
 
@@ -437,7 +415,7 @@ Cheville 10 mm,6191234567897
     {
         $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
         $this->import($this->twoProducts());
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->import("name,unit_code,unit_price_net\nvis 6X40 zinguée,H87,0.5\nÉcrou M6,H87,0.2\n", mode: 'upsert', dryRun: true);
 
@@ -458,7 +436,7 @@ Cheville 10 mm,6191234567897
     {
         $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
         $this->import($this->twoProducts());
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $long = str_repeat('a', 2001);
 
         $this->import("reference,name,unit_code,unit_price_net,barcode,custom.shelf\nART-7,Clou,H87,0.1,6191234567897,\nART-8,Clou 2,H87,0.1,,$long\n", dryRun: true);
@@ -487,7 +465,7 @@ Cheville 10 mm,6191234567897
         $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
 
         $this->import("reference,name,kind,unit_price_net\nART-9,Sans unité,goods,1.000\nSRV-9,Pose,service,5.000\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2, 3], []], [$this->json()['created'] ?? null, $this->json()['rejected'] ?? null]);
         self::assertContains(['line' => 2, 'column' => 'unit_code', 'code' => 'unit_to_confirm', 'params' => ['code' => 'C62']], $this->arrayAt($this->json(), 'notes'));
         $goods = $this->productOf('ART-9');
@@ -498,7 +476,7 @@ Cheville 10 mm,6191234567897
         self::assertContains(ProductCheckReason::UnitToConfirm, $this->productOf('ART-9')->checkReasons(self::everything()), 'a row that names no unit confirms none');
 
         $this->import("reference,name,unit_code\nART-9,Sans unité encore,H87\n", mode: 'upsert');
-        self::assertSame([[2], []], [$this->json()['updated'] ?? null, $this->json()['rejected'] ?? null], (string) $this->client->getResponse()->getContent());
+        self::assertSame([[2], []], [$this->json()['updated'] ?? null, $this->json()['rejected'] ?? null], json_encode($this->json(), \JSON_THROW_ON_ERROR));
         $confirmed = $this->productOf('ART-9');
         self::assertSame(['H87', false, true], [$confirmed->getUnit()->getCode(), \in_array(ProductCheckReason::UnitToConfirm, $confirmed->checkReasons(self::everything()), true), $confirmed->awaitsCount()]);
     }
@@ -511,7 +489,7 @@ Cheville 10 mm,6191234567897
         $this->import("reference,name,unit_code,unit_price_net,to_check\nART-2,Écrou,H87,1,".str_repeat('a', CheckMark::NOTE_MAX + 1)."\n", dryRun: true);
         self::assertSame([[2, 'to_check', 'invalid_text', ['max' => CheckMark::NOTE_MAX]]], $this->rejections());
         $this->import("reference,name,unit_code,unit_price_net,to_check\nART-1,Vis,H87,1,prix fournisseur à relire\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertEquals(new CheckMark(true, 'prix fournisseur à relire'), $this->productOf('ART-1')->getCheckMark());
 
         $this->import("reference,name,to_check\nART-1,Vis zinguée,\n", mode: 'upsert');
@@ -524,7 +502,7 @@ Cheville 10 mm,6191234567897
     {
         $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
         $this->import($this->twoProducts());
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $second = "reference,name,unit_price_net\nVIS-6X40,Vis 6x40 inox,\n";
 
         $this->import($second, dryRun: true);
@@ -534,7 +512,7 @@ Cheville 10 mm,6191234567897
 
         $this->import($second, mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['committed' => true, 'created' => [], 'updated' => [2], 'unchanged' => [], 'rejected' => [], 'changes' => [['line' => 2, 'column' => 'name', 'before' => 'Vis 6x40 zinguée', 'after' => 'Vis 6x40 inox']], 'notes' => [], 'alreadyImportedAt' => null, 'encoding' => 'utf-8'], $this->importReport());
         $this->em()->clear();
         $updated = $this->product('VIS-6X40');
@@ -554,12 +532,12 @@ Cheville 10 mm,6191234567897
     {
         $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
         $this->import($this->twoProducts());
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $before = $this->products();
 
         $this->import("reference,name\n\u{00A0}VIS-6X40\u{202F},\u{200B}Vis 6x40 inox\u{00A0}\n", mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[], [2]], [$this->importReport()['created'], $this->importReport()['updated']]);
         self::assertSame($before, $this->products());
         $this->em()->clear();
@@ -574,7 +552,7 @@ Cheville 10 mm,6191234567897
     {
         $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
         $this->import($this->twoProducts());
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $screw = $this->product('VIS-6X40');
         $held = $screw->getDetails();
         $screw->revise($screw->getReference(), new ProductDetails($held->name, $held->description, $held->kind, $held->unitPriceNet, $held->costPrice, 'Vis de 6'), $screw->getUnit(), $screw->getCategory(), array_map(\Symfony\Component\Uid\Uuid::fromString(...), $screw->getDefaultTaxComponentIds()), $screw->isActive(), self::heldNow());
@@ -583,7 +561,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name\nVIS-6X40,Vis 6x40 zinguée\n", mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[], [2]], [$this->json()['updated'], $this->json()['unchanged']]);
         $this->em()->clear();
         self::assertSame('Vis de 6', $this->product('VIS-6X40')->getDetails()->substitutionGroup);
@@ -599,7 +577,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name,unit_code,unit_price_net,substitution_group,tracking\nVIS-1,Vis 1,H87,1,Vis de 6,lot\nVIS-2,Vis 2,H87,1,,Par numéro de série\nVIS-3,Vis 3,H87,1,,\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2, 3, 4], $this->json()['created'], json_encode($this->json()['rejected']) ?: '');
         $this->em()->clear();
         $of = fn (string $reference): array => [$this->product($reference)->getDetails()->substitutionGroup, $this->product($reference)->getTracking()];
@@ -607,7 +585,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name,substitution_group,tracking\nVIS-1,Vis 1,,\nVIS-2,Vis 2,Vis de 6,\n", mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[3], [2]], [$this->json()['updated'], $this->json()['unchanged']], 'a blank cell keeps what is set');
         self::assertSame([['line' => 3, 'column' => 'substitution_group', 'before' => '', 'after' => 'Vis de 6']], $this->json()['changes']);
         $this->em()->clear();
@@ -634,7 +612,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name,kind,unit_code,unit_price_net,$column\nVIS-1,Vis 1,$kind,H87,1,$cell\n", dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2, $column, $code, $params]], $this->rejections());
     }
 
@@ -644,7 +622,7 @@ Cheville 10 mm,6191234567897
         $this->stockKept();
         $this->signedIn(['product.read', 'product.write', 'stock.write']);
         $this->import("reference,name,unit_code,unit_price_net,stock_add\nVIS-1,Vis 1,H87,1,5\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->import("reference,name,tracking\nVIS-1,Vis 1,lot\n", mode: 'upsert', dryRun: true);
 
@@ -661,7 +639,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name,unit_code,unit_price_gross,default_tax_codes\nVIS-1,Vis 1,H87,\"1,190\",TVA19\nVIS-2,Vis 2,H87,12.019,FODEC TVA19\nVIS-3,Vis 3,H87,10,TVA19\nVIS-4,Vis 4,H87,5,\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2, 3, 4, 5], $this->json()['created'], json_encode($this->json()['rejected']) ?: '');
         $this->em()->clear();
         $net = fn (string $reference): string => $this->product($reference)->getDetails()->unitPriceNet;
@@ -673,7 +651,7 @@ Cheville 10 mm,6191234567897
         // A product the row names no tax for is counted over its own; the change is its net price, the one it keeps.
         $this->import("reference,name,unit_price_gross\nVIS-3,Vis 3,\"11,900\"\nVIS-1,Vis 1,1.19\n", mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2], [3]], [$this->json()['updated'], $this->json()['unchanged']]);
         self::assertSame([['line' => 2, 'column' => 'unit_price_net', 'before' => '8.4034', 'after' => '10.0000']], $this->json()['changes']);
         $this->em()->clear();
@@ -691,7 +669,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name,unit_code,unit_price_net,unit_price_gross,default_tax_codes\nVIS-1,Vis 1,H87,,9.999,TVA19\nVIS-2,Vis 2,H87,1,1.19,TVA19\nVIS-3,Vis 3,H87,,1.1901,TVA19\nVIS-4,Vis 4,H87,,cher,TVA19\nVIS-5,Vis 5,H87,,-1,TVA19\nVIS-6,Vis 6,H87,,9.999,NOPE\nVIS-7,Vis 7,H87,,9.999,TIMBRE\n", dryRun: true, choices: ['unreachable_gross' => 'refuse']);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $rejections = $this->rejections();
         self::assertSame([
             [2, 'unit_price_gross', 'gross_unreachable'],
@@ -716,7 +694,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name,unit_code,unit_price_net,cost_price_gross,default_tax_codes\nVIS-1,Vis 1,H87,2,1.19,TVA19\nVIS-2,Vis 2,H87,2,\"1,212\",FODEC TVA19\nVIS-3,Vis 3,H87,2,1.07,TVA7\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2, 3, 4], $this->json()['created'], json_encode($this->json()['rejected']) ?: '');
         $this->em()->clear();
         $cost = fn (string $reference): ?string => $this->product($reference)->getDetails()->costPrice;
@@ -764,7 +742,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name,unit_code,unit_price_net,cost_price,cost_price_gross,default_tax_codes\nVIS-1,Vis 1,H87,2,1,1.19,TVA19\nVIS-2,Vis 2,H87,2,,1.19,\nVIS-3,Vis 3,H87,2,,cher,TVA19\n", dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([
             [2, 'cost_price_gross', 'cost_net_and_gross'],
             [3, 'cost_price_gross', 'cost_gross_without_vat'],
@@ -785,7 +763,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name,unit_code,unit_price_net,cost_price_gross\nVIS-1,Vis 1,H87,2,1.19\nVIS-0,Vis zéro,H87,2,\n", mode: 'upsert', switches: ['default_taxes']);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2], [3]], [$this->json()['created'], $this->json()['updated']], json_encode($this->json()['rejected']) ?: '');
         self::assertSame([['line' => 2, 'column' => 'default_tax_codes', 'code' => 'default_taxes_given', 'params' => ['codes' => 'TVA19']]], $this->json()['notes']);
         $this->em()->clear();
@@ -812,7 +790,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name,unit_code,default_tax_codes\nVIS-1,Vis 1,H87,TVA19\n", switches: ['unpriced_inactive']);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2], [['line' => 2, 'column' => 'unit_price_net', 'code' => 'price_to_enter', 'params' => []]]], [$this->json()['created'], $this->json()['notes']]);
         $this->em()->clear();
         self::assertSame(['0.0000', false], [$this->product('VIS-1')->getDetails()->unitPriceNet, $this->product('VIS-1')->isActive()]);
@@ -859,7 +837,7 @@ Cheville 10 mm,6191234567897
 
         // Someone who may not read costs is told nothing of one, so a price they write is never refused for it.
         $this->import("reference,name,unit_code,unit_price_net,cost_price,default_tax_codes\nVIS-1,Vis 1,H87,1,1,TVA19\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $this->company = $this->found();
         $this->createUser('writer@twes.local', 'password-1234', $this->company, ['product.read', 'product.write'], 'writer');
         $this->login('writer@twes.local', 'password-1234');
@@ -880,7 +858,7 @@ Cheville 10 mm,6191234567897
 
         $this->import($file, choices: ['excess_decimals' => 'round']);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([
             ['line' => 2, 'column' => 'unit_price_net', 'code' => 'decimals_rounded', 'params' => ['written' => '1.23456', 'kept' => '1.2346']],
             ['line' => 2, 'column' => 'cost_price', 'code' => 'decimals_rounded', 'params' => ['written' => '0.12345', 'kept' => '0.1235']],
@@ -900,7 +878,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name,unit_code,unit_price_gross,default_tax_codes\nA-1,Pièce 1,H87,\"12,00\",TVA20\nA-2,Pièce 2,H87,9.99,TVA20\nA-3,Pièce 3,H87,9.999,TVA20\n", dryRun: true, choices: ['unreachable_gross' => 'refuse']);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([
             [3, 'unit_price_gross', 'gross_unreachable', ['gross' => '9.99', 'below' => '9.98', 'above' => '10.00']],
             [4, 'unit_price_gross', 'too_many_decimals', ['max' => 2]],
@@ -940,13 +918,13 @@ Cheville 10 mm,6191234567897
         self::assertSame([[2, 'unit_price_gross', 'gross_unreachable', ['gross' => '9.99', 'below' => '9.98', 'above' => '10.00']]], $this->rejections());
 
         $this->import($file, dryRun: true, choices: ['unreachable_gross' => 'sideways']);
-        self::assertResponseStatusCodeSame(422);
+        $this->assertImportStopped();
 
         $this->import($file, dryRun: true, choices: ['unreachable_gross' => 'above']);
         self::assertSame([[2], [], [['line' => 2, 'column' => 'unit_price_gross', 'code' => 'gross_reached', 'params' => ['gross' => '9.99', 'reached' => '10.00']]]], [$this->json()['created'], $this->json()['rejected'], $this->json()['notes']]);
 
         $this->import($file);
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2], [['line' => 2, 'column' => 'unit_price_gross', 'code' => 'gross_reached', 'params' => ['gross' => '9.99', 'reached' => '9.98']]]], [$this->json()['created'], $this->json()['notes']], 'the nearest under it when nothing is chosen');
         $this->em()->clear();
         self::assertSame('8.3167', $this->product('A-2')->getDetails()->unitPriceNet, 'the net price nearest the price reached');
@@ -972,7 +950,7 @@ Cheville 10 mm,6191234567897
         };
 
         $this->import("reference,name,unit_code,unit_price_gross,default_tax_codes\nA-2,Pièce 2,H87,9.99,TVA20\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertContains('price_not_reached', $reasons());
 
         $this->import("reference,name\nA-2,Pièce deux\n", mode: 'upsert');
@@ -1005,14 +983,14 @@ Cheville 10 mm,6191234567897
 
         $this->import("$header\nVIS-1,Vis 1,H87,1,6191234567897,16191234567894,12,F-001,SF-883\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->json()['created'], json_encode($this->json()['rejected']) ?: '');
         $this->em()->clear();
         self::assertSame([['unit', '6191234567897', 1, null], ['pack', '16191234567894', 12, null], ['supplier', 'SF-883', 1, 'F-001']], self::codesAndSuppliers($this->product('VIS-1')));
 
         $this->import("reference,name,pack_barcode,pack_quantity,supplier_number,supplier_code\nVIS-1,Vis 1,16191234567894,24,F-002,SF-990\n", mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->json()['updated']);
         self::assertSame([
             ['line' => 2, 'column' => 'pack_quantity', 'before' => '12', 'after' => '24'],
@@ -1038,7 +1016,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name,unit_code,unit_price_net,supplier_number\nVIS-1,Vis 1,H87,1,F-001\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->json()['created'], json_encode($this->json()['rejected']) ?: '');
         $this->em()->clear();
         self::assertSame(['F-001'], self::vendorNumbers($this->product('VIS-1')));
@@ -1066,7 +1044,7 @@ Cheville 10 mm,6191234567897
         self::assertSame(['F-001'], self::vendorNumbers($this->product('VIS-1')));
 
         $this->import("reference,name,supplier_number,supplier_code\nVIS-1,Vis 1,F-001,SF-1\n", mode: 'upsert');
-        self::assertResponseStatusCodeSame(422);
+        $this->assertImportStopped();
         self::assertSame(['unknown_columns', ['supplier_code']], [$this->json()['error'] ?? null, $this->json()['columns'] ?? null], 'the code is not theirs to fill');
     }
 
@@ -1099,7 +1077,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name,unit_code,unit_price_net,supplier_number,supplier_code\nVIS-9,Vis 9,H87,1,F-001,6190000000018\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertContains(['line' => 2, 'column' => 'supplier_code', 'code' => 'set_aside', 'params' => ['value' => '6190000000018', 'reason' => 'invalid_barcode']], $this->arrayAt($this->json(), 'notes'));
         $this->em()->clear();
         $note = (string) $this->product('VIS-9')->getCheckMark()->note;
@@ -1117,7 +1095,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name,unit_code,unit_price_net,barcode\nVIS-9,Vis 9,H87,1,6190000000018\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->json()['created'] ?? null);
         self::assertSame([], $this->rejections());
         self::assertContains(['line' => 2, 'column' => 'barcode', 'code' => 'set_aside', 'params' => ['value' => '6190000000018', 'reason' => 'invalid_barcode']], $this->arrayAt($this->json(), 'notes'));
@@ -1140,7 +1118,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name,unit_code,unit_price_net,pack_barcode,pack_quantity,supplier_number,supplier_code\nVIS-1,Vis 1,H87,1,$cells\n", dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2, $column, $code, $params]], $this->rejections());
     }
 
@@ -1153,7 +1131,7 @@ Cheville 10 mm,6191234567897
         $this->aVendor('F-001', 'Sotumag');
         $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
         $this->import("reference,name,unit_code,unit_price_net,cost_price,supplier_number,supplier_code\nVIS-1,Vis 1,H87,1,0.4,F-001,SF-883\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertContains('supplier_code', $this->guide());
 
         $this->company = $this->em()->find(Company::class, $this->company->getId()) ?? self::fail('the company is there');
@@ -1162,7 +1140,7 @@ Cheville 10 mm,6191234567897
         self::assertNotContains('supplier_code', $this->guide());
         $this->import("reference,name,pack_barcode,pack_quantity\nVIS-1,Vis 1 inox,16191234567894,6\n", mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([2], $this->json()['updated'], json_encode($this->json()['rejected']) ?: '');
         $this->em()->clear();
         $screw = $this->product('VIS-1');
@@ -1196,7 +1174,7 @@ Cheville 10 mm,6191234567897
     {
         $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
         $this->import($this->twoProducts());
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $screw = $this->product('VIS-6X40');
         $screw->replaceBarcodes([new BarcodeLine(BarcodeRole::Unit, new Barcode('6191234567897'), 1), new BarcodeLine(BarcodeRole::Pack, new Barcode('16191234567894'), 100)], self::heldNow());
         $this->em()->flush();
@@ -1204,7 +1182,7 @@ Cheville 10 mm,6191234567897
 
         $this->import("reference,name,barcode\nVIS-6X40,,036000291452\n", mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $this->em()->clear();
         self::assertSame([['unit', '036000291452', 1], ['pack', '16191234567894', 100]], self::codes($this->product('VIS-6X40')));
     }
@@ -1216,7 +1194,7 @@ Cheville 10 mm,6191234567897
 
         $this->import(self::HEADER.",home_location\nVIS-6X40,Vis 6x40 zinguée,goods,H87,,1.000,,,,,,Z1\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['committed' => true, 'created' => [2], 'updated' => [], 'unchanged' => [], 'rejected' => [], 'changes' => [], 'notes' => [self::untaxed(2)], 'alreadyImportedAt' => null, 'encoding' => 'utf-8'], $this->importReport());
         self::assertSame(1, $this->numberOf(
             'SELECT COUNT(*) FROM product_home_location h JOIN product p ON p.id = h.product_id'
@@ -1243,7 +1221,7 @@ Cheville 10 mm,6191234567897
             ."ECR-M8,Écrou M8,goods,H87,,0.300,,,,,,Z1\n",
         );
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['committed' => true, 'created' => [2, 3, 4], 'updated' => [], 'unchanged' => [], 'rejected' => [], 'changes' => [], 'notes' => [self::untaxed(2), self::untaxed(3), self::untaxed(4)], 'alreadyImportedAt' => null, 'encoding' => 'utf-8'], $this->importReport());
         self::assertSame(3, $this->numberOf(
             'SELECT COUNT(*) FROM product_home_location h JOIN stock_location l ON l.id = h.location_id'
@@ -1262,7 +1240,7 @@ Cheville 10 mm,6191234567897
 
         $this->import(self::HEADER.",reorder_point\nVIS-6X40,Vis 6x40 zinguée,goods,H87,,1.000,,,,,,12\n");
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['committed' => true, 'created' => [2], 'updated' => [], 'unchanged' => [], 'rejected' => [], 'changes' => [], 'notes' => [self::untaxed(2)], 'alreadyImportedAt' => null, 'encoding' => 'utf-8'], $this->importReport());
         self::assertSame(['12.000'], $this->pointsOf('VIS-6X40'), 'the company has one establishment, so the row needs no home to say which');
 
@@ -1271,32 +1249,32 @@ Cheville 10 mm,6191234567897
         $this->em()->persist(Establishment::create($company, 'SFAX', 'Sfax', false, self::heldNow()));
         $this->em()->flush();
         $this->import("reference,name,reorder_point\nVIS-6X40,Vis 6x40 zinguée,5\n", mode: 'upsert');
-        self::assertResponseStatusCodeSame(422);
+        $this->assertImportStopped();
         $rejected = $this->arrayAt($this->json(), 'rejected');
         self::assertIsArray($rejected[0] ?? null);
         self::assertSame(['reorder_point', 'ambiguous_establishment'], [$rejected[0]['column'] ?? null, $rejected[0]['code'] ?? null], 'two establishments and no home: the file cannot say which');
 
         $this->import("reference,name,home_location,reorder_point\nVIS-6X40,Vis 6x40 zinguée,Z1,5\n", mode: 'upsert');
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['committed' => true, 'created' => [], 'updated' => [2], 'unchanged' => [], 'rejected' => [], 'changes' => [['line' => 2, 'column' => 'home_location', 'before' => '', 'after' => 'Z1'], ['line' => 2, 'column' => 'reorder_point', 'before' => '12.000', 'after' => '5.000']], 'notes' => [], 'alreadyImportedAt' => null, 'encoding' => 'utf-8'], $this->importReport());
         self::assertSame(['5.000'], $this->pointsOf('VIS-6X40'), 'the home names the establishment');
 
         $this->import("reference,name,home_location,reorder_point\nVIS-6X40,Vis 6x40 zinguée,Z1,-1\n", mode: 'upsert');
-        self::assertResponseStatusCodeSame(422);
+        $this->assertImportStopped();
         $rejected = $this->arrayAt($this->json(), 'rejected');
         self::assertIsArray($rejected[0] ?? null);
         self::assertSame(['reorder_point', 'invalid_quantity'], [$rejected[0]['column'] ?? null, $rejected[0]['code'] ?? null]);
 
         // A point its unit cannot count is the inventory's refusal, said as a stock quantity's is, with the unit.
         $this->import("reference,name,home_location,reorder_point\nVIS-6X40,Vis 6x40 zinguée,Z1,2.5\n", mode: 'upsert');
-        self::assertResponseStatusCodeSame(422);
+        $this->assertImportStopped();
         $rejected = $this->arrayAt($this->json(), 'rejected');
         self::assertIsArray($rejected[0] ?? null);
         self::assertIsArray($rejected[0]['params'] ?? null);
         self::assertSame(['reorder_point', 'quantity_decimals', 0], [$rejected[0]['column'] ?? null, $rejected[0]['code'] ?? null, $rejected[0]['params']['decimals'] ?? null]);
 
         $this->import("reference,name,home_location,reorder_point\nVIS-6X40,Vis 6x40 zinguée,Z1,\n", mode: 'upsert');
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['5.000'], $this->pointsOf('VIS-6X40'), 'a blank cell keeps what is there');
     }
 
@@ -1322,11 +1300,11 @@ Cheville 10 mm,6191234567897
         $this->aZoneCoded('Z2');
         $this->signedIn(['product.read', 'product.write', 'product.cost.read', 'stock.write']);
         $this->import("reference,name,unit_code,unit_price_net,cost_price,home_location,reorder_point,stock_count\nVIS-6X40,Vis,H87,1,0.2,Z1,5,10\nVIS-8X60,Vis 8,H87,2,,,,\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->import("reference,name,unit_price_net,cost_price,home_location,reorder_point,stock_count\nVIS-6X40,Vis,1.25,0.2,Z2,7,12\nVIS-8X60,Vis 8,2,,,,\n", mode: 'upsert', dryRun: true);
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([[2], [3]], [$this->json()['updated'], $this->json()['unchanged']]);
         self::assertSame([
             ['line' => 2, 'column' => 'unit_price_net', 'before' => '1.0000', 'after' => '1.2500'],
@@ -1343,11 +1321,11 @@ Cheville 10 mm,6191234567897
         $this->aZoneCoded('Z1');
         $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
         $this->import(self::HEADER.",home_location\nVIS-6X40,Vis 6x40 zinguée,goods,H87,,1.000,,,,,,Z1\n");
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
 
         $this->import("reference,name,home_location\nVIS-6X40,Vis 6x40 inox,\n", mode: 'upsert');
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame(['committed' => true, 'created' => [], 'updated' => [2], 'unchanged' => [], 'rejected' => [], 'changes' => [['line' => 2, 'column' => 'name', 'before' => 'Vis 6x40 zinguée', 'after' => 'Vis 6x40 inox']], 'notes' => [], 'alreadyImportedAt' => null, 'encoding' => 'utf-8'], $this->importReport());
         self::assertSame(1, $this->numberOf(
             'SELECT COUNT(*) FROM product_home_location h JOIN stock_location l ON l.id = h.location_id'
@@ -1375,7 +1353,7 @@ Cheville 10 mm,6191234567897
             dryRun: true,
         );
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         self::assertSame([
             [2, 'kind', 'not_one_of'],
             [2, 'unit_code', 'unknown_unit'],
@@ -1409,7 +1387,7 @@ Cheville 10 mm,6191234567897
             dryRun: true,
         );
 
-        self::assertResponseIsSuccessful();
+        $this->assertImportStands();
         $rejected = array_map(
             static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['column'] ?? null, $row['code'] ?? null, $row['params'] ?? null] : [],
             $this->arrayAt($this->json(), 'rejected'),
@@ -1426,7 +1404,7 @@ Cheville 10 mm,6191234567897
         );
 
         // A real import that rejects a row answers 422, where a preview of the same file answers 200.
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertImportStopped();
         self::assertFalse($this->json()['committed'] ?? null);
         self::assertSame(0, $this->products());
     }
@@ -1453,8 +1431,8 @@ Cheville 10 mm,6191234567897
 
         $this->import(self::HEADER.",home_location\nVIS-6X40,Vis,goods,H87,,1.000,,,,,,Z1\n", dryRun: true);
 
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertStringContainsString('home_location', (string) $this->client->getResponse()->getContent());
+        $this->assertImportStopped();
+        self::assertStringContainsString('home_location', json_encode($this->json(), \JSON_THROW_ON_ERROR));
     }
 
     private function aZoneCoded(string $code): void
@@ -1523,7 +1501,7 @@ Cheville 10 mm,6191234567897
      */
     private function import(string $contents, string $mode = 'create', bool $dryRun = false, string $name = 'products.csv', array $switches = [], array $choices = []): void
     {
-        $this->uploadFile($this->companyPath().'/imports/products', $name, $contents, 'file', ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0', 'switches' => $switches, 'choices' => $choices]);
+        $this->importFile($this->companyPath().'/import-jobs/products', $name, $contents, ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0', 'switches' => $switches, 'choices' => $choices]);
     }
 
     /** The company keeps stock of its goods. */
