@@ -110,7 +110,7 @@ final readonly class DocumentDesign
         return new self($this->layout, $this->accent, $this->logoWidthMm, $this->logoHeightMm, $this->logoKeepsProportions, $this->watermark, $this->logo, $wording);
     }
 
-    /** @return array{layout: string, accent: string, logoWidthMm: int, logoHeightMm: int, logoKeepsProportions: bool, watermark: array{intensity: string, copies: int, spread: string}} */
+    /** @return array{layout: string, accent: string, logoWidthMm: int, logoHeightMm: int, logoKeepsProportions: bool, watermark: array{intensity: string, copies: int, spread: string, turn: int}} */
     public function toArray(): array
     {
         return ['layout' => $this->layout->value, 'accent' => $this->accent, 'logoWidthMm' => $this->logoWidthMm, 'logoHeightMm' => $this->logoHeightMm, 'logoKeepsProportions' => $this->logoKeepsProportions, 'watermark' => $this->watermark->toArray()];

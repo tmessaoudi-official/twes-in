@@ -47,9 +47,11 @@ import {
   WATERMARK_COPIES,
   WATERMARK_INTENSITIES,
   WATERMARK_SPREADS,
+  WATERMARK_TURNS,
   type WatermarkCopies,
   type WatermarkIntensity,
   type WatermarkSpread,
+  type WatermarkTurn,
 } from './document-design-types';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
@@ -98,6 +100,7 @@ export class DocumentDesignPage implements OnInit {
   protected readonly intensities = WATERMARK_INTENSITIES;
   protected readonly copies = WATERMARK_COPIES;
   protected readonly spreads = WATERMARK_SPREADS;
+  protected readonly turns = WATERMARK_TURNS;
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
   protected readonly mayManage = computed(() => this.auth.hasPermission('company.settings'));
   protected readonly busy = this.settings.busy;
@@ -133,6 +136,9 @@ export class DocumentDesignPage implements OnInit {
       nonNullable: true,
     }),
     watermarkSpread: new FormControl<WatermarkSpread>(DEFAULT_DESIGN.watermarkSpread, {
+      nonNullable: true,
+    }),
+    watermarkTurn: new FormControl<WatermarkTurn>(DEFAULT_DESIGN.watermarkTurn, {
       nonNullable: true,
     }),
   });

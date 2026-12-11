@@ -339,12 +339,14 @@ final class InvoiceWorkflowTest extends TestCase
         $this->change->change(new SettingContext($this->company), 'document.watermark_intensity', SettingLevel::Company, 'marked', null);
         $this->change->change(new SettingContext($this->company), 'document.watermark_copies', SettingLevel::Company, '6', null);
         $this->change->change(new SettingContext($this->company), 'document.watermark_spread', SettingLevel::Company, 'spread', null);
+        $this->change->change(new SettingContext($this->company), 'document.watermark_turn', SettingLevel::Company, '45', null);
 
         $invoice = $this->workflow->issue($this->company, $this->draft($customer)->getId(), null);
         $this->change->change(new SettingContext($this->company), 'document.layout', SettingLevel::Company, 'compact', null);
         $this->change->change(new SettingContext($this->company), 'document.watermark_copies', SettingLevel::Company, '12', null);
+        $this->change->change(new SettingContext($this->company), 'document.watermark_turn', SettingLevel::Company, '0', null);
 
-        $watermark = new DocumentWatermark(WatermarkIntensity::Marked, 6, WatermarkSpread::Spread);
+        $watermark = new DocumentWatermark(WatermarkIntensity::Marked, 6, WatermarkSpread::Spread, 45);
         self::assertEquals(new PrintSettings('Virement à 30 jours.', 'ymd', 'auto', true, true, new DocumentDesign(DocumentLayout::Modern, '#1f6feb', watermark: $watermark, logo: new KeptLogo(null), wording: new KeptWording())), $invoice->getPrintSettings(), 'the words and how to pay are on by default, and the design is frozen with the rest, with no logo that day and every label as shipped');
     }
 

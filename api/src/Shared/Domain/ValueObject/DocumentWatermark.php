@@ -11,7 +11,8 @@ namespace App\Shared\Domain\ValueObject;
 
 /**
  * How a document's state (« BROUILLON », « DUPLICATA ») prints across its pages, as the company sets it in its design:
- * how strongly, how many times a page, and how the copies sit. The default is the look documents always printed in.
+ * how strongly, how many times a page, how the copies sit and how far the word turns. The default is the look documents
+ * always printed in.
  * The word shrinks as it is repeated, so that no copy runs into another in any language.
  */
 final readonly class DocumentWatermark
@@ -36,16 +37,29 @@ final readonly class DocumentWatermark
     public const float LETTER_EM = 0.82;
     public const float LINE_EM = 1.2;
 
-    /** The word is turned this many degrees, so it crosses its page or its cell on the diagonal. */
-    public const int TURN_DEGREES = 30;
+    /**
+     * How many degrees the word may turn: level, or rising across its page or its cell. The word's fit below holds from
+     * level to upright; a steeper turn than these makes a long word taller than it is wide, which the one copy, set a
+     * little above the page's middle, could carry past the page's foot.
+     *
+     * @var list<int>
+     */
+    public const array TURNS = [0, 30, 45];
+
+    /** The turn documents always printed in. */
+    public const int USUAL_TURN = 30;
 
     public function __construct(
         public WatermarkIntensity $intensity = WatermarkIntensity::Normal,
         public int $copies = 1,
         public WatermarkSpread $spread = WatermarkSpread::Grouped,
+        public int $turn = self::USUAL_TURN,
     ) {
         if (!\in_array($copies, self::COPIES, true)) {
             throw new \InvalidArgumentException(\sprintf('A watermark prints %s times a page, not %d.', implode(', ', self::COPIES), $copies));
+        }
+        if (!\in_array($turn, self::TURNS, true)) {
+            throw new \InvalidArgumentException(\sprintf('A watermark turns %s degrees, not %d.', implode(', ', self::TURNS), $turn));
         }
     }
 
@@ -71,7 +85,7 @@ final readonly class DocumentWatermark
         [$columns, $rows] = WatermarkSpread::Spread === $this->spread ? $this->grid() : [1, 1];
         $letters = max(1, mb_strlen($word));
         $high = WatermarkSpread::Grouped === $this->spread && $this->copies > 1 ? $this->copies * self::GROUPED_LINE_HEIGHT : self::LINE_EM;
-        [$cos, $sin] = [cos(deg2rad(self::TURN_DEGREES)), sin(deg2rad(self::TURN_DEGREES))];
+        [$cos, $sin] = [cos(deg2rad($this->turn)), sin(deg2rad($this->turn))];
         $across = (self::PAGE_WIDTH_PT / $columns) / ($letters * self::LETTER_EM * $cos + $high * $sin);
         $down = (self::PAGE_HEIGHT_PT / $rows) / ($letters * self::LETTER_EM * $sin + $high * $cos);
 
@@ -84,10 +98,10 @@ final readonly class DocumentWatermark
         return self::GRID[$this->copies];
     }
 
-    /** @return array{intensity: string, copies: int, spread: string} */
+    /** @return array{intensity: string, copies: int, spread: string, turn: int} */
     public function toArray(): array
     {
-        return ['intensity' => $this->intensity->value, 'copies' => $this->copies, 'spread' => $this->spread->value];
+        return ['intensity' => $this->intensity->value, 'copies' => $this->copies, 'spread' => $this->spread->value, 'turn' => $this->turn];
     }
 
     /**
@@ -100,11 +114,13 @@ final readonly class DocumentWatermark
         $intensity = $data['intensity'] ?? null;
         $copies = $data['copies'] ?? null;
         $spread = $data['spread'] ?? null;
+        $turn = $data['turn'] ?? null;
 
         return new self(
             WatermarkIntensity::tryFrom(\is_string($intensity) ? $intensity : '') ?? WatermarkIntensity::Normal,
             \is_int($copies) && \in_array($copies, self::COPIES, true) ? $copies : 1,
             WatermarkSpread::tryFrom(\is_string($spread) ? $spread : '') ?? WatermarkSpread::Grouped,
+            \is_int($turn) && \in_array($turn, self::TURNS, true) ? $turn : self::USUAL_TURN,
         );
     }
 }

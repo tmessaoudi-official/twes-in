@@ -36,7 +36,7 @@ use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
             normalizationContext: ['groups' => [self::READ], AbstractObjectNormalizer::SKIP_NULL_VALUES => false],
             parameters: [
                 'from' => new QueryParameter(schema: ['type' => 'string', 'format' => 'date'], description: 'The first day read, in the company\'s own calendar: required by a report of a period, refused by a report of today (the catalogue\'s `periodic`).'),
-                'to' => new QueryParameter(schema: ['type' => 'string', 'format' => 'date'], description: 'The last day read, included; at most 366 days after the first. Required and refused as `from` is.'),
+                'to' => new QueryParameter(schema: ['type' => 'string', 'format' => 'date'], description: 'The last day read, included; the period spans at most the operator\'s days (app.reports.longest_days, both ends included), refused beyond as `period_longest` with that number. Required and refused as `from` is.'),
                 'compare' => new QueryParameter(schema: ['type' => 'string', 'enum' => ['none', 'previous', 'year']], description: 'What the period is read against: nothing (the default), the period before (whole months from the first against as many months before, any other span against as many days just before), or the same days a year earlier.'),
                 'establishment' => new QueryParameter(schema: ['type' => 'string', 'format' => 'uuid'], description: 'One of the company\'s establishments. Refused (422) by a report that cannot be narrowed to one; the catalogue says which can.'),
             ],

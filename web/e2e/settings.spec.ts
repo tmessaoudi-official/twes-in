@@ -163,10 +163,13 @@ test('the fields of one row line up, whatever the length of their labels', async
   expect(await top('field-document__how_to_pay', '.mdc-checkbox__background')).toBe(
     await top('field-document__amount_in_words', '.mdc-checkbox__background'),
   );
-  // The watermark's strength and copies share a row; its spread takes the next one whole, which keeps the logo's two
-  // sizes side by side after it.
+  // The watermark's strength and copies share a row, its spread and turn the next, which keeps the logo's two sizes
+  // side by side after them.
   expect(await top('field-document__watermark_intensity', self)).toBe(
     await top('field-document__watermark_copies', self),
+  );
+  expect(await top('field-document__watermark_spread', self)).toBe(
+    await top('field-document__watermark_turn', self),
   );
   expect(await top('field-document__logo_width', self)).toBe(
     await top('field-document__logo_height', self),

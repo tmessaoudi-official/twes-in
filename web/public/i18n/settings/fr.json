@@ -61,6 +61,8 @@
       "watermark_copies_hint": "Combien de fois le mot (« BROUILLON », « DUPLICATA »…) s’imprime sur chaque page ; plus il est répété, plus il est petit.",
       "watermark_spread": "Répartition du filigrane",
       "watermark_spread_hint": "Sans effet quand il est imprimé une seule fois.",
+      "watermark_turn": "Inclinaison du filigrane",
+      "watermark_turn_hint": "L’angle du mot (« BROUILLON », « DUPLICATA »…) en travers de chaque page.",
       "inactive_party_at_issue": "Client ou fournisseur désactivé depuis le brouillon",
       "inactive_party_at_issue_hint": "Un avoir est toujours émis ; un client ou un fournisseur fusionné est toujours refusé.",
       "drafts_offer_cancel": "Proposer d’abandonner un brouillon",
@@ -290,6 +292,11 @@
         "watermark_spread": {
           "grouped": "Groupé sur la diagonale",
           "spread": "Réparti sur toute la page"
+        },
+        "watermark_turn": {
+          "0": "À plat",
+          "30": "Incliné à 30°",
+          "45": "Incliné à 45°"
         },
         "inactive_party_at_issue": {
           "allowed": "Émettre quand même",

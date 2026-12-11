@@ -39,7 +39,7 @@ final class DocumentWatermarkTest extends TestCase
     {
         $watermark = new DocumentWatermark();
 
-        self::assertSame([WatermarkIntensity::Normal, 1, WatermarkSpread::Grouped, '.14', 96], [$watermark->intensity, $watermark->copies, $watermark->spread, $watermark->opacity(), $watermark->wordSizePt()]);
+        self::assertSame([WatermarkIntensity::Normal, 1, WatermarkSpread::Grouped, '.14', 96, 30], [$watermark->intensity, $watermark->copies, $watermark->spread, $watermark->opacity(), $watermark->wordSizePt(), $watermark->turn]);
         self::assertEquals($watermark, new DocumentDesign()->watermark);
     }
 
@@ -68,6 +68,21 @@ final class DocumentWatermarkTest extends TestCase
         }
     }
 
+    public function testItTurnsLevelOrThirtyOrFortyFiveDegrees(): void
+    {
+        self::assertSame([0, 30, 45], DocumentWatermark::TURNS);
+        foreach (DocumentWatermark::TURNS as $turn) {
+            self::assertSame($turn, new DocumentWatermark(turn: $turn)->turn);
+        }
+        foreach ([-30, 15, 60, 90, 360] as $turn) {
+            try {
+                new DocumentWatermark(turn: $turn);
+                self::fail("a turn of $turn degrees is refused");
+            } catch (\InvalidArgumentException) {
+            }
+        }
+    }
+
     public function testTheWordGrowsSmallerAsItIsRepeated(): void
     {
         $sizes = array_map(static fn (int $copies): int => new DocumentWatermark(WatermarkIntensity::Normal, $copies)->wordSizePt(), DocumentWatermark::COPIES);
@@ -86,7 +101,8 @@ final class DocumentWatermarkTest extends TestCase
 
     /**
      * Each spread copy, turned as it prints, stays inside its own cell of the page, and grouped copies stack as lines no
-     * longer than the page: measured on the longest word any language prints, so no state in any language overlaps.
+     * longer than the page: measured on the longest word any language prints, at every turn a company may give it, so no
+     * state in any language overlaps.
      */
     public function testNoCopyRunsIntoAnotherWhateverTheLanguage(): void
     {
@@ -95,31 +111,50 @@ final class DocumentWatermarkTest extends TestCase
         // A company's own wording (« Textes ») is measured the same way, however long.
         $words[] = 'DOCUMENT NON CONTRACTUEL';
         $words[] = 'COPIE CONFORME À ORIGINAL';
-        [$cos, $sin] = [cos(deg2rad(30)), sin(deg2rad(30))];
 
         foreach ($words as $text) {
-            foreach (DocumentWatermark::COPIES as $copies) {
-                foreach (WatermarkSpread::cases() as $spread) {
-                    $look = new DocumentWatermark(WatermarkIntensity::Normal, $copies, $spread);
-                    $size = $look->wordSizePtFor($text) * self::POINT_MM;
-                    [$word, $line] = [mb_strlen($text) * self::LETTER_EM * $size, self::LINE_EM * $size];
-                    $label = "« $text » $copies {$spread->value}";
-                    self::assertLessThanOrEqual($look->wordSizePt(), $look->wordSizePtFor($text), "$label: never larger than its count's size");
+            foreach (DocumentWatermark::TURNS as $turn) {
+                [$cos, $sin] = [cos(deg2rad($turn)), sin(deg2rad($turn))];
+                foreach (DocumentWatermark::COPIES as $copies) {
+                    foreach (WatermarkSpread::cases() as $spread) {
+                        $look = new DocumentWatermark(WatermarkIntensity::Normal, $copies, $spread, $turn);
+                        $size = $look->wordSizePtFor($text) * self::POINT_MM;
+                        [$word, $line] = [mb_strlen($text) * self::LETTER_EM * $size, self::LINE_EM * $size];
+                        $label = "« $text » $copies {$spread->value} {$turn}°";
+                        self::assertLessThanOrEqual($look->wordSizePt(), $look->wordSizePtFor($text), "$label: never larger than its count's size");
 
-                    // Each copy, turned as it prints, stays across and down its page, or its own cell when spread.
-                    [$columns, $rows] = WatermarkSpread::Spread === $spread ? $look->grid() : [1, 1];
-                    self::assertLessThanOrEqual(self::PAGE_WIDTH_MM / $columns, $word * $cos + $line * $sin, "$label: across");
-                    self::assertLessThanOrEqual(self::PAGE_HEIGHT_MM / $rows, $word * $sin + $line * $cos, "$label: down");
+                        // Each copy, turned as it prints, stays across and down its page, or its own cell when spread.
+                        [$columns, $rows] = WatermarkSpread::Spread === $spread ? $look->grid() : [1, 1];
+                        self::assertLessThanOrEqual(self::PAGE_WIDTH_MM / $columns, $word * $cos + $line * $sin, "$label: across");
+                        self::assertLessThanOrEqual(self::PAGE_HEIGHT_MM / $rows, $word * $sin + $line * $cos, "$label: down");
 
-                    // Grouped, the copies are lines of one block turned on the diagonal: as wide as the word, as high as its
-                    // lines, which are GROUPED_LINE_HEIGHT apart; the whole block, turned, stays across and down the page.
-                    self::assertGreaterThan($line, DocumentWatermark::GROUPED_LINE_HEIGHT * $size, 'grouped lines leave room between them');
-                    if (WatermarkSpread::Grouped === $spread && $copies > 1) {
-                        $block = $copies * DocumentWatermark::GROUPED_LINE_HEIGHT * $size;
-                        self::assertLessThanOrEqual(self::PAGE_WIDTH_MM, $word * $cos + $block * $sin, "$label: the block across");
-                        self::assertLessThanOrEqual(self::PAGE_HEIGHT_MM, $word * $sin + $block * $cos, "$label: the block down");
+                        // Grouped, the copies are lines of one block turned on the diagonal: as wide as the word, as high as its
+                        // lines, which are GROUPED_LINE_HEIGHT apart; the whole block, turned, stays across and down the page.
+                        self::assertGreaterThan($line, DocumentWatermark::GROUPED_LINE_HEIGHT * $size, 'grouped lines leave room between them');
+                        if (WatermarkSpread::Grouped === $spread && $copies > 1) {
+                            $block = $copies * DocumentWatermark::GROUPED_LINE_HEIGHT * $size;
+                            self::assertLessThanOrEqual(self::PAGE_WIDTH_MM, $word * $cos + $block * $sin, "$label: the block across");
+                            self::assertLessThanOrEqual(self::PAGE_HEIGHT_MM, $word * $sin + $block * $cos, "$label: the block down");
+                        }
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * The one copy is set a little above the page's middle (`top: 45%` in _document.css.twig, which the page then turns
+     * about its centre), so it keeps on the page only while, turned, it is no taller than it is wide: the width binds it
+     * first and leaves it room above and below. No turn offered makes a long word taller than wide.
+     */
+    public function testNoTurnMakesTheOneCopyTallerThanItIsWide(): void
+    {
+        foreach (DocumentWatermark::TURNS as $turn) {
+            [$cos, $sin] = [cos(deg2rad($turn)), sin(deg2rad($turn))];
+            foreach ([...$this->words(), 'DOCUMENT NON CONTRACTUEL'] as $text) {
+                $size = new DocumentWatermark(turn: $turn)->wordSizePtFor($text);
+                [$word, $line] = [mb_strlen($text) * self::LETTER_EM * $size, self::LINE_EM * $size];
+                self::assertLessThanOrEqual($word * $cos + $line * $sin + 0.001, $word * $sin + $line * $cos, "« $text » at {$turn}°");
             }
         }
     }
@@ -143,18 +178,22 @@ final class DocumentWatermarkTest extends TestCase
         self::assertSame([PrintedPage::CONTENT_WIDTH_PT, PrintedPage::CONTENT_HEIGHT_PT], [DocumentWatermark::PAGE_WIDTH_PT, DocumentWatermark::PAGE_HEIGHT_PT]);
         self::assertEqualsWithDelta(self::PAGE_WIDTH_MM / self::POINT_MM, DocumentWatermark::PAGE_WIDTH_PT, 0.001);
         self::assertEqualsWithDelta(self::PAGE_HEIGHT_MM / self::POINT_MM, DocumentWatermark::PAGE_HEIGHT_PT, 0.001);
-        self::assertSame([self::LETTER_EM, self::LINE_EM, 30], [DocumentWatermark::LETTER_EM, DocumentWatermark::LINE_EM, DocumentWatermark::TURN_DEGREES]);
+        self::assertSame([self::LETTER_EM, self::LINE_EM, 30], [DocumentWatermark::LETTER_EM, DocumentWatermark::LINE_EM, DocumentWatermark::USUAL_TURN]);
     }
 
     public function testWhatADocumentKeptIsReadBackAndAnOlderOneReadsAsTheLookItPrintedIn(): void
     {
-        $chosen = new DocumentDesign(DocumentLayout::Modern, '#2da44e', 60, 25, true, new DocumentWatermark(WatermarkIntensity::Marked, 6, WatermarkSpread::Spread));
+        $chosen = new DocumentDesign(DocumentLayout::Modern, '#2da44e', 60, 25, true, new DocumentWatermark(WatermarkIntensity::Marked, 6, WatermarkSpread::Spread, 45));
 
         self::assertEquals($chosen, DocumentDesign::fromArray($chosen->toArray()));
-        self::assertSame(['intensity' => 'marked', 'copies' => 6, 'spread' => 'spread'], $chosen->toArray()['watermark']);
+        self::assertSame(['intensity' => 'marked', 'copies' => 6, 'spread' => 'spread', 'turn' => 45], $chosen->toArray()['watermark']);
+        // Kept before the turn was a setting: the turn every document then printed at, the rest as kept.
+        self::assertEquals(new DocumentWatermark(WatermarkIntensity::Marked, 6, WatermarkSpread::Spread, 30), DocumentDesign::fromArray(['watermark' => ['intensity' => 'marked', 'copies' => 6, 'spread' => 'spread']])->watermark);
+        self::assertEquals(new DocumentWatermark(turn: 0), DocumentDesign::fromArray(['watermark' => ['turn' => 0]])->watermark);
         // Kept before the watermark was a setting, or bent: the look every document then printed in.
         self::assertEquals(new DocumentWatermark(), DocumentDesign::fromArray(['layout' => 'modern'])->watermark);
-        self::assertEquals(new DocumentWatermark(), DocumentDesign::fromArray(['watermark' => ['intensity' => 'loud', 'copies' => 5, 'spread' => 7]])->watermark);
+        self::assertEquals(new DocumentWatermark(), DocumentDesign::fromArray(['watermark' => ['intensity' => 'loud', 'copies' => 5, 'spread' => 7, 'turn' => 60]])->watermark);
+        self::assertEquals(new DocumentWatermark(), DocumentDesign::fromArray(['watermark' => ['turn' => '45']])->watermark);
     }
 
     /**

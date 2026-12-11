@@ -8,6 +8,7 @@ const CHOICES: Readonly<Record<string, readonly string[]>> = {
   'document.watermark_intensity': ['discreet', 'normal', 'marked'],
   'document.watermark_copies': ['1', '3', '6', '12'],
   'document.watermark_spread': ['grouped', 'spread'],
+  'document.watermark_turn': ['0', '30', '45'],
 };
 
 function designRow(
@@ -56,6 +57,7 @@ describe('document design forms', () => {
         designRow('document.watermark_intensity', 'normal', 'marked'),
         designRow('document.watermark_copies', '1', '6'),
         designRow('document.watermark_spread', 'grouped', 'spread'),
+        designRow('document.watermark_turn', '30', '45'),
       ]),
     ).toEqual({
       layout: 'modern',
@@ -66,6 +68,7 @@ describe('document design forms', () => {
       watermarkIntensity: 'marked',
       watermarkCopies: '6',
       watermarkSpread: 'spread',
+      watermarkTurn: '45',
     });
     expect(
       savedDesign([
@@ -77,6 +80,7 @@ describe('document design forms', () => {
         designRow('document.watermark_intensity', 'normal'),
         designRow('document.watermark_copies', '1'),
         designRow('document.watermark_spread', 'grouped'),
+        designRow('document.watermark_turn', '30'),
       ]),
     ).toEqual({
       layout: 'classic',
@@ -87,10 +91,14 @@ describe('document design forms', () => {
       watermarkIntensity: 'normal',
       watermarkCopies: '1',
       watermarkSpread: 'grouped',
+      watermarkTurn: '30',
     });
     // A value the page does not know is read as the look documents always printed in.
     expect(savedDesign([designRow('document.watermark_copies', '1', '5')]).watermarkCopies).toBe(
       '1',
+    );
+    expect(savedDesign([designRow('document.watermark_turn', '30', '60')]).watermarkTurn).toBe(
+      '30',
     );
     expect(savedDesign([])).toEqual(DEFAULT_DESIGN);
   });
@@ -105,6 +113,7 @@ describe('document design forms', () => {
       watermarkIntensity: 'normal',
       watermarkCopies: '1',
       watermarkSpread: 'grouped',
+      watermarkTurn: '30',
     } as const;
 
     expect(designChanges(saved, { ...saved, accent: '#1F6FEB' })).toEqual([]);
@@ -118,6 +127,7 @@ describe('document design forms', () => {
         watermarkIntensity: 'discreet',
         watermarkCopies: '12',
         watermarkSpread: 'spread',
+        watermarkTurn: '0',
       }),
     ).toEqual([
       { key: 'document.layout', value: 'compact' },
@@ -127,6 +137,7 @@ describe('document design forms', () => {
       { key: 'document.watermark_intensity', value: 'discreet' },
       { key: 'document.watermark_copies', value: '12' },
       { key: 'document.watermark_spread', value: 'spread' },
+      { key: 'document.watermark_turn', value: '0' },
     ]);
   });
 

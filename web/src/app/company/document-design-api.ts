@@ -42,6 +42,7 @@ export class DocumentDesignApi {
             watermarkIntensity: design.watermarkIntensity,
             watermarkCopies: design.watermarkCopies,
             watermarkSpread: design.watermarkSpread,
+            watermarkTurn: design.watermarkTurn,
           },
           responseType: 'blob',
         }),

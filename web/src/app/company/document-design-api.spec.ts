@@ -29,6 +29,7 @@ describe('DocumentDesignApi', () => {
       watermarkIntensity: 'marked',
       watermarkCopies: '6',
       watermarkSpread: 'spread',
+      watermarkTurn: '45',
     });
     const request = http.expectOne((req) => req.url === '/api/companies/c1/invoice-design-preview');
     const params = request.request.params;
@@ -42,8 +43,9 @@ describe('DocumentDesignApi', () => {
         'watermarkIntensity',
         'watermarkCopies',
         'watermarkSpread',
+        'watermarkTurn',
       ].map((name) => params.get(name)),
-    ).toEqual(['modern', '#1f6feb', '60', '25', 'free', 'marked', '6', 'spread']);
+    ).toEqual(['modern', '#1f6feb', '60', '25', 'free', 'marked', '6', 'spread', '45']);
     expect(request.request.responseType).toBe('blob');
     request.flush(new Blob(['PNG'], { type: 'image/png' }));
 
@@ -76,6 +78,7 @@ describe('DocumentDesignApi', () => {
         watermarkIntensity: 'normal',
         watermarkCopies: '1',
         watermarkSpread: 'grouped',
+        watermarkTurn: '30',
       });
       http
         // A room not read yet is left to the API, which takes the company's own.

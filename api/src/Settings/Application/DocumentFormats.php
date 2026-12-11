@@ -70,6 +70,7 @@ final readonly class DocumentFormats
         $intensity = $settings->value($context, 'document.watermark_intensity');
         $copies = $settings->value($context, 'document.watermark_copies');
         $spread = $settings->value($context, 'document.watermark_spread');
+        $turn = $settings->value($context, 'document.watermark_turn');
 
         return new DocumentDesign(
             DocumentLayout::tryFrom(\is_string($layout) ? $layout : '') ?? DocumentLayout::Classic,
@@ -81,6 +82,7 @@ final readonly class DocumentFormats
                 WatermarkIntensity::tryFrom(\is_string($intensity) ? $intensity : '') ?? WatermarkIntensity::Normal,
                 \is_string($copies) && \in_array((int) $copies, DocumentWatermark::COPIES, true) ? (int) $copies : 1,
                 WatermarkSpread::tryFrom(\is_string($spread) ? $spread : '') ?? WatermarkSpread::Grouped,
+                \is_string($turn) && \in_array((int) $turn, DocumentWatermark::TURNS, true) ? (int) $turn : DocumentWatermark::USUAL_TURN,
             ),
         );
     }

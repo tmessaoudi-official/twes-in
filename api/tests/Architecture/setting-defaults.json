@@ -37,6 +37,7 @@
         "document.watermark_copies": "1",
         "document.watermark_intensity": "normal",
         "document.watermark_spread": "grouped",
+        "document.watermark_turn": "30",
         "identity.passkey_entry": true,
         "identity.passkey_sign_in": true,
         "import.max_rows": 5000,

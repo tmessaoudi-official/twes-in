@@ -39,18 +39,20 @@
     .muted { color: #57606a; }
 {# The watermark's share of red, its size and its grid come from DocumentWatermark's fixed cases alone: escaped, `.14`
    would print as `\2E 14`, which is no number. Several copies are smaller: grouped, lines of one block on the
-   diagonal; spread, one to a cell of a grid over the page. #}
+   diagonal; spread, one to a cell of a grid over the page, its tracks never widened by a word (a turned word keeps its
+   flat width in layout, so a long one pushed the last column off the page). Each turns as far as the company chose,
+   one of DocumentWatermark::TURNS. #}
 {% autoescape false %}
-    .watermark { position: fixed; top: 45%; inset-inline: 0; text-align: center; transform: rotate(-30deg); font-size: 96pt; font-weight: 800; color: rgba(207, 34, 46, {{ design.watermark.opacity }}); letter-spacing: .1em; }
+    .watermark { position: fixed; top: 45%; inset-inline: 0; text-align: center; transform: rotate(-{{ design.watermark.turn }}deg); font-size: 96pt; font-weight: 800; color: rgba(207, 34, 46, {{ design.watermark.opacity }}); letter-spacing: .1em; }
 {% if design.watermark.copies > 1 %}
     .watermark-many { font-size: {{ design.watermark.wordSizePt }}pt; }
     .watermark-many span { display: block; white-space: nowrap; }
 {% if design.watermark.spread.value == 'spread' %}
 {% set grid = design.watermark.grid %}
-    .watermark-spread { top: 0; bottom: 0; transform: none; display: grid; grid-template-columns: repeat({{ grid[0] }}, 1fr); grid-template-rows: repeat({{ grid[1] }}, 1fr); }
-    .watermark-spread span { display: flex; align-items: center; justify-content: center; transform: rotate(-30deg); }
+    .watermark-spread { top: 0; bottom: 0; transform: none; display: grid; grid-template-columns: repeat({{ grid[0] }}, minmax(0, 1fr)); grid-template-rows: repeat({{ grid[1] }}, minmax(0, 1fr)); }
+    .watermark-spread span { display: flex; align-items: center; justify-content: center; transform: rotate(-{{ design.watermark.turn }}deg); }
 {% else %}
-    .watermark-grouped { top: 50%; line-height: {{ constant('App\\Shared\\Domain\\ValueObject\\DocumentWatermark::GROUPED_LINE_HEIGHT') }}; transform: translateY(-50%) rotate(-30deg); }
+    .watermark-grouped { top: 50%; line-height: {{ constant('App\\Shared\\Domain\\ValueObject\\DocumentWatermark::GROUPED_LINE_HEIGHT') }}; transform: translateY(-50%) rotate(-{{ design.watermark.turn }}deg); }
 {% endif %}
 {% endif %}
 {% endautoescape %}

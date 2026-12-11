@@ -15,10 +15,9 @@ SummarizeInvoices::CHASE_SHOWN moving a parameter or a setting, the home's invoi
 SummarizeInvoices::CHASE_AHEAD_DAYS moving a setting, how far ahead the home chases an invoice
 SummarizeInvoices::MONTHS moving a parameter or a setting, the home's months of sales
 
-# Moving: the worker, pictures, periods and terms, the documents' look
+# Moving: payment terms
 InvoiceHeader::TERMS_MAX moving a parameter, the longest payment terms an invoice takes
 VendorProfile::PAYMENT_TERMS_MAX moving a parameter, the longest payment terms a vendor takes
-DocumentWatermark::TURN_DEGREES moving a document design value: the watermark's look is a setting, its presence code
 
 # Kept: a setting's own range or default (the value itself is the setting)
 AccountDeletionSettings::DEFAULT_DAYS kept the setting's default
@@ -36,6 +35,7 @@ DocumentDesign::LOGO_WIDTH_MM_MIN kept the design setting's range, what an A4 pa
 DocumentDesign::LOGO_WIDTH_MM_MAX kept the design setting's range, what an A4 page holds
 DocumentDesign::LOGO_HEIGHT_MM_MIN kept the design setting's range, what an A4 page holds
 DocumentDesign::LOGO_HEIGHT_MM_MAX kept the design setting's range, what an A4 page holds
+DocumentWatermark::USUAL_TURN kept the design setting's default
 ImportSettings::CEILING kept the platform setting's range
 LicensingDefaults::DEFAULT_HOLD_DAYS kept the platform setting's default
 QuoteSettings::DEFAULT_VALIDITY_DAYS kept the setting's default

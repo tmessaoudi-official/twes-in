@@ -11,6 +11,7 @@ import {
   WATERMARK_COPIES,
   WATERMARK_INTENSITIES,
   WATERMARK_SPREADS,
+  WATERMARK_TURNS,
 } from './document-design-types';
 
 /**
@@ -26,6 +27,7 @@ export const DEFAULT_DESIGN: DocumentDesign = {
   watermarkIntensity: 'normal',
   watermarkCopies: '1',
   watermarkSpread: 'grouped',
+  watermarkTurn: '30',
 };
 
 /** The design the company's documents print in now: its own values, else the platform's default. */
@@ -39,6 +41,7 @@ export function savedDesign(rows: readonly SettingRow[]): DocumentDesign {
   const intensity = values[fieldIdOf(DESIGN_SETTINGS.watermarkIntensity)];
   const copies = values[fieldIdOf(DESIGN_SETTINGS.watermarkCopies)];
   const spread = values[fieldIdOf(DESIGN_SETTINGS.watermarkSpread)];
+  const turn = values[fieldIdOf(DESIGN_SETTINGS.watermarkTurn)];
   return {
     layout: DOCUMENT_LAYOUTS.includes(layout as DocumentLayout)
       ? (layout as DocumentLayout)
@@ -51,6 +54,7 @@ export function savedDesign(rows: readonly SettingRow[]): DocumentDesign {
     watermarkIntensity: oneOf(WATERMARK_INTENSITIES, intensity, DEFAULT_DESIGN.watermarkIntensity),
     watermarkCopies: oneOf(WATERMARK_COPIES, copies, DEFAULT_DESIGN.watermarkCopies),
     watermarkSpread: oneOf(WATERMARK_SPREADS, spread, DEFAULT_DESIGN.watermarkSpread),
+    watermarkTurn: oneOf(WATERMARK_TURNS, turn, DEFAULT_DESIGN.watermarkTurn),
   };
 }
 
@@ -97,6 +101,9 @@ export function designChanges(saved: DocumentDesign, chosen: DocumentDesign): Se
   }
   if (chosen.watermarkSpread !== saved.watermarkSpread) {
     changes.push({ key: DESIGN_SETTINGS.watermarkSpread, value: chosen.watermarkSpread });
+  }
+  if (chosen.watermarkTurn !== saved.watermarkTurn) {
+    changes.push({ key: DESIGN_SETTINGS.watermarkTurn, value: chosen.watermarkTurn });
   }
   return changes;
 }

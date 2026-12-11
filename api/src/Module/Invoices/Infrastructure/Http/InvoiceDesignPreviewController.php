@@ -36,7 +36,7 @@ use Symfony\Component\Routing\Attribute\Route;
 /**
  * The company's latest invoice in a design, its first page as a PNG picture (docs/SPEC.md § 7, 2026-10-06 10:19), for
  * the screen where the design is chosen: `layout`, `accent`, `logoWidth` and `logoHeight` (millimetres) and
- * `logoProportions` (keep or free) and the watermark's `watermarkIntensity`, `watermarkCopies` and `watermarkSpread` in
+ * `logoProportions` (keep or free) and the watermark's `watermarkIntensity`, `watermarkCopies`, `watermarkSpread` and `watermarkTurn` in
  * the query try a design before it is saved, and the company's own design stands for
  * what is left out. It is the settings page's, so it asks company.settings, and it
  * shows an invoice, so it asks invoice.read as well. Documented in InvoicesOpenApi.
@@ -92,12 +92,15 @@ final readonly class InvoiceDesignPreviewController
         $intensity = $request->query->get('watermarkIntensity');
         $copies = $request->query->get('watermarkCopies');
         $spread = $request->query->get('watermarkSpread');
+        $turn = $request->query->get('watermarkTurn');
         $counts = array_map(strval(...), DocumentWatermark::COPIES);
+        $turns = array_map(strval(...), DocumentWatermark::TURNS);
 
         return new DocumentWatermark(
             null === $intensity ? $saved->intensity : (WatermarkIntensity::tryFrom($intensity) ?? throw self::notOneOf('watermarkIntensity', array_map(static fn (WatermarkIntensity $each): string => $each->value, WatermarkIntensity::cases()))),
             null === $copies ? $saved->copies : (\in_array($copies, $counts, true) ? (int) $copies : throw self::notOneOf('watermarkCopies', $counts)),
             null === $spread ? $saved->spread : (WatermarkSpread::tryFrom($spread) ?? throw self::notOneOf('watermarkSpread', array_map(static fn (WatermarkSpread $each): string => $each->value, WatermarkSpread::cases()))),
+            null === $turn ? $saved->turn : (\in_array($turn, $turns, true) ? (int) $turn : throw self::notOneOf('watermarkTurn', $turns)),
         );
     }
 

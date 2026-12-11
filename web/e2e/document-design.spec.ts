@@ -18,6 +18,7 @@ const DESIGN = [
   'document.watermark_intensity',
   'document.watermark_copies',
   'document.watermark_spread',
+  'document.watermark_turn',
 ] as const;
 
 interface Held {

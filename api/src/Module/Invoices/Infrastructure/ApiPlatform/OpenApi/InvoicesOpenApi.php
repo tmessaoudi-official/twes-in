@@ -60,6 +60,7 @@ final readonly class InvoicesOpenApi implements OpenApiFactoryInterface
                 new Parameter('watermarkIntensity', 'query', 'How strongly the state prints across the page; the company\'s own when left out', false, schema: ['type' => 'string', 'enum' => array_map(static fn (WatermarkIntensity $each): string => $each->value, WatermarkIntensity::cases())]),
                 new Parameter('watermarkCopies', 'query', 'How many times a page the state prints; the company\'s own when left out', false, schema: ['type' => 'string', 'enum' => array_map(strval(...), DocumentWatermark::COPIES)]),
                 new Parameter('watermarkSpread', 'query', 'Whether several copies are grouped on the diagonal or spread over the page; the company\'s own when left out', false, schema: ['type' => 'string', 'enum' => array_map(static fn (WatermarkSpread $each): string => $each->value, WatermarkSpread::cases())]),
+                new Parameter('watermarkTurn', 'query', 'How many degrees the state turns across the page; the company\'s own when left out', false, schema: ['type' => 'string', 'enum' => array_map(strval(...), DocumentWatermark::TURNS)]),
                 new Parameter('logoProportions', 'query', 'keep: the logo fits that size in its own proportions; free: it is stretched to it; the company\'s own when left out', false, schema: ['type' => 'string', 'enum' => ['keep', 'free']]),
             ],
         )));

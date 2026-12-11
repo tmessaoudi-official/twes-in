@@ -572,6 +572,28 @@ final class InvoicesTest extends ApiTestCase
         self::assertStringContainsString(self::RED_LOGO, $copy('duplicate'), 'a removed logo still prints on what kept it');
     }
 
+    /** The watermark's turn is part of the look a duplicate keeps, as its logo is: the company's change reaches it only in today's look. */
+    public function testADuplicateKeepsTheTurnItsWatermarkWasIssuedWith(): void
+    {
+        $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
+        $this->give('document.watermark_turn', '45');
+        $this->postJson($this->path(), $this->invoice(['lines' => [['productId' => $this->productId, 'quantity' => '1']]]));
+        $id = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path($id).'/issue', null);
+        self::assertResponseIsSuccessful();
+        $this->give('document.watermark_turn', '0');
+        $duplicate = function () use ($id): string {
+            $this->client->request('GET', $this->path($id).'/pdf/duplicate');
+            self::assertResponseIsSuccessful();
+
+            return (string) $this->client->getResponse()->getContent();
+        };
+
+        self::assertStringContainsString('transform: rotate(-45deg); font-size: 96pt;', $duplicate(), 'a duplicate turns its word as it was issued');
+        $this->give('document.look_as_issued', false);
+        self::assertStringContainsString('transform: rotate(-0deg); font-size: 96pt;', $duplicate(), 'in today\'s look it turns as the company says today');
+    }
+
     public function testACopyOfAnIssuedInvoiceKeepsTheWordingOfItsLabels(): void
     {
         $this->signedIn(['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
@@ -793,15 +815,18 @@ final class InvoicesTest extends ApiTestCase
         $this->client->request('GET', $preview.'?logoHeight=25');
         self::assertStringContainsString('width: 70mm; height: 25mm; object-fit: contain;', (string) $this->client->getResponse()->getContent());
 
-        // So is the watermark: how strongly, how many times and how its copies sit.
-        $this->client->request('GET', $preview.'?watermarkIntensity=marked&watermarkCopies=6&watermarkSpread=spread');
+        // So is the watermark: how strongly, how many times, how its copies sit and how far it turns.
+        $this->client->request('GET', $preview.'?watermarkIntensity=marked&watermarkCopies=6&watermarkSpread=spread&watermarkTurn=45');
         $tried = (string) $this->client->getResponse()->getContent();
         self::assertStringContainsString('color: rgba(207, 34, 46, .22);', $tried);
+        self::assertStringContainsString('justify-content: center; transform: rotate(-45deg); }', $tried);
         self::assertStringContainsString('<div class="watermark watermark-many watermark-spread" style="font-size: 32pt">'.str_repeat('<span>APERÇU</span>', 6).'</div>', $tried);
         $this->sendJson('PUT', $this->companyPath().'/settings/document.watermark_copies', ['level' => 'company', 'value' => '3']);
         self::assertResponseIsSuccessful();
         $this->client->request('GET', $preview);
-        self::assertStringContainsString('<div class="watermark watermark-many watermark-grouped" style="font-size: 48pt">'.str_repeat('<span>APERÇU</span>', 3).'</div>', (string) $this->client->getResponse()->getContent());
+        $saved = (string) $this->client->getResponse()->getContent();
+        self::assertStringContainsString('<div class="watermark watermark-many watermark-grouped" style="font-size: 48pt">'.str_repeat('<span>APERÇU</span>', 3).'</div>', $saved);
+        self::assertStringContainsString('translateY(-50%) rotate(-30deg); }', $saved, 'the turn the company has where the query leaves it out');
 
         $width = ['whole_number_between', ['min' => DocumentDesign::LOGO_WIDTH_MM_MIN, 'max' => DocumentDesign::LOGO_WIDTH_MM_MAX]];
         $height = ['whole_number_between', ['min' => DocumentDesign::LOGO_HEIGHT_MM_MIN, 'max' => DocumentDesign::LOGO_HEIGHT_MM_MAX]];
@@ -819,6 +844,8 @@ final class InvoicesTest extends ApiTestCase
             '?watermarkCopies=2' => ['watermarkCopies', ['not_one_of', ['choices' => implode(', ', DocumentWatermark::COPIES)]]],
             '?watermarkCopies=three' => ['watermarkCopies', ['not_one_of', ['choices' => implode(', ', DocumentWatermark::COPIES)]]],
             '?watermarkSpread=everywhere' => ['watermarkSpread', ['not_one_of', ['choices' => self::choicesOf(WatermarkSpread::cases())]]],
+            '?watermarkTurn=60' => ['watermarkTurn', ['not_one_of', ['choices' => implode(', ', DocumentWatermark::TURNS)]]],
+            '?watermarkTurn=thirty' => ['watermarkTurn', ['not_one_of', ['choices' => implode(', ', DocumentWatermark::TURNS)]]],
         ];
         foreach ($refusedAs as $refused => [$field, $refusal]) {
             $this->client->request('GET', $preview.$refused);

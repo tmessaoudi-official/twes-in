@@ -47,6 +47,7 @@ const CHOICES: Readonly<Record<string, readonly string[]>> = {
   'document.watermark_intensity': ['discreet', 'normal', 'marked'],
   'document.watermark_copies': ['1', '3', '6', '12'],
   'document.watermark_spread': ['grouped', 'spread'],
+  'document.watermark_turn': ['0', '30', '45'],
 };
 
 /** The watermark as documents always printed it, which every design here keeps unless a case changes it. */
@@ -54,6 +55,7 @@ const LOOK = {
   watermarkIntensity: 'normal',
   watermarkCopies: '1',
   watermarkSpread: 'grouped',
+  watermarkTurn: '30',
 } as const;
 
 function row(
@@ -97,6 +99,7 @@ const LOOK_ROWS = [
   row('document.watermark_intensity', 'normal'),
   row('document.watermark_copies', '1'),
   row('document.watermark_spread', 'grouped'),
+  row('document.watermark_turn', '30'),
 ];
 
 describe('DocumentDesignPage', () => {
@@ -387,6 +390,7 @@ describe('DocumentDesignPage', () => {
     (q('documents-watermark-copies-6')?.querySelector('input') as HTMLInputElement).click();
     await settle();
     (q('documents-watermark-spread-spread')?.querySelector('input') as HTMLInputElement).click();
+    (q('documents-watermark-turn-45')?.querySelector('input') as HTMLInputElement).click();
     await settle(PREVIEW_DELAY_MS + 50);
 
     expect(design.preview).toHaveBeenLastCalledWith('c1', {
@@ -398,6 +402,7 @@ describe('DocumentDesignPage', () => {
       watermarkIntensity: 'marked',
       watermarkCopies: '6',
       watermarkSpread: 'spread',
+      watermarkTurn: '45',
     });
     expect(layoutChecked()).toBe('documents-layout-modern');
     button('record-save').click();
@@ -406,6 +411,7 @@ describe('DocumentDesignPage', () => {
       { key: 'document.watermark_intensity', value: 'marked', version: 0 },
       { key: 'document.watermark_copies', value: '6', version: 0 },
       { key: 'document.watermark_spread', value: 'spread', version: 0 },
+      { key: 'document.watermark_turn', value: '45', version: 0 },
     ]);
   });
 

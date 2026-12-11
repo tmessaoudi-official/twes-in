@@ -22,6 +22,10 @@ export const WATERMARK_COPIES: readonly WatermarkCopies[] = ['1', '3', '6', '12'
 export type WatermarkSpread = 'grouped' | 'spread';
 export const WATERMARK_SPREADS: readonly WatermarkSpread[] = ['grouped', 'spread'];
 
+/** How many degrees the word turns across the page, as the setting writes it: level, or rising. */
+export type WatermarkTurn = '0' | '30' | '45';
+export const WATERMARK_TURNS: readonly WatermarkTurn[] = ['0', '30', '45'];
+
 /**
  * How the company's documents print: a layout, an accent written `#rrggbb`, the logo's printed size in whole
  * millimetres (null until the settings are read, which leaves the form invalid), whether the logo keeps its own
@@ -36,6 +40,7 @@ export interface DocumentDesign {
   readonly watermarkIntensity: WatermarkIntensity;
   readonly watermarkCopies: WatermarkCopies;
   readonly watermarkSpread: WatermarkSpread;
+  readonly watermarkTurn: WatermarkTurn;
 }
 
 /** The settings a design is kept in, at the company's level. */
@@ -48,6 +53,7 @@ export const DESIGN_SETTINGS = {
   watermarkIntensity: 'document.watermark_intensity',
   watermarkCopies: 'document.watermark_copies',
   watermarkSpread: 'document.watermark_spread',
+  watermarkTurn: 'document.watermark_turn',
 } as const;
 
 /** The whole millimetres a logo's width and height may each be, as the API declares them. */

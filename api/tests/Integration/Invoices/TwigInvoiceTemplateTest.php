@@ -108,7 +108,8 @@ final class TwigInvoiceTemplateTest extends KernelTestCase
 
     /**
      * Every look the company may give the watermark: one copy keeps the markup documents always printed, several are
-     * one word each, grouped on the diagonal or one to a cell of a grid over the page, the word smaller as they grow.
+     * one word each, grouped on the diagonal or one to a cell of a grid over the page, the word smaller as they grow,
+     * each turned as far as the company chose and no other way.
      */
     public function testTheWatermarkPrintsInEachLookTheCompanyMayGiveIt(): void
     {
@@ -117,31 +118,39 @@ final class TwigInvoiceTemplateTest extends KernelTestCase
         foreach (WatermarkIntensity::cases() as $intensity) {
             foreach (DocumentWatermark::COPIES as $copies) {
                 foreach (WatermarkSpread::cases() as $spread) {
-                    $look = new DocumentWatermark($intensity, $copies, $spread);
-                    $html = $this->html(new DocumentDesign(watermark: $look), [], []);
-                    $label = "$intensity->value $copies $spread->value";
-                    ++$looks;
+                    foreach (DocumentWatermark::TURNS as $turn) {
+                        $look = new DocumentWatermark($intensity, $copies, $spread, $turn);
+                        $html = $this->html(new DocumentDesign(watermark: $look), [], []);
+                        $label = "$intensity->value $copies $spread->value {$turn}°";
+                        ++$looks;
 
-                    self::assertStringContainsString('font-size: 96pt; font-weight: 800; color: rgba(207, 34, 46, '.$look->opacity().'); letter-spacing: .1em; }', $html, $label);
-                    if (1 === $copies) {
-                        self::assertStringContainsString('<div class="watermark" style="font-size: '.$look->wordSizePtFor('BROUILLON').'pt">BROUILLON</div>', $html, $label);
-                        self::assertStringNotContainsString('watermark-many', $html, $label);
-                        continue;
-                    }
-                    self::assertStringContainsString('<div class="watermark watermark-many watermark-'.$spread->value.'" style="font-size: '.$look->wordSizePtFor('BROUILLON').'pt">'.str_repeat('<span>BROUILLON</span>', $copies).'</div>', $html, $label);
-                    self::assertStringContainsString('.watermark-many { font-size: '.$look->wordSizePt().'pt; }', $html, $label);
-                    [$columns, $rows] = $look->grid();
-                    if (WatermarkSpread::Spread === $spread) {
-                        self::assertStringContainsString(".watermark-spread { top: 0; bottom: 0; transform: none; display: grid; grid-template-columns: repeat($columns, 1fr); grid-template-rows: repeat($rows, 1fr); }", $html, $label);
-                        self::assertStringNotContainsString('.watermark-grouped', $html, $label);
-                    } else {
-                        self::assertStringContainsString('.watermark-grouped { top: 50%; line-height: 1.4;', $html, $label);
-                        self::assertStringNotContainsString('.watermark-spread', $html, $label);
+                        self::assertStringContainsString("text-align: center; transform: rotate(-{$turn}deg); font-size: 96pt; font-weight: 800; color: rgba(207, 34, 46, ".$look->opacity().'); letter-spacing: .1em; }', $html, $label);
+                        // Every rule of the watermark that turns it turns it the company's way (the paid stamp's own tilt is not its).
+                        preg_match_all('/\.watermark[^{]*\{[^}]*\}/', $html, $rules);
+                        $turns = implode(' ', array_filter($rules[0], static fn (string $rule): bool => str_contains($rule, 'rotate(')));
+                        self::assertSame(1 === $copies ? 1 : 2, preg_match_all('/rotate\(/', $turns), $label);
+                        self::assertSame(preg_match_all('/rotate\(/', $turns), substr_count($turns, "rotate(-{$turn}deg)"), "$label: every turn is the company's");
+                        if (1 === $copies) {
+                            self::assertStringContainsString('<div class="watermark" style="font-size: '.$look->wordSizePtFor('BROUILLON').'pt">BROUILLON</div>', $html, $label);
+                            self::assertStringNotContainsString('watermark-many', $html, $label);
+                            continue;
+                        }
+                        self::assertStringContainsString('<div class="watermark watermark-many watermark-'.$spread->value.'" style="font-size: '.$look->wordSizePtFor('BROUILLON').'pt">'.str_repeat('<span>BROUILLON</span>', $copies).'</div>', $html, $label);
+                        self::assertStringContainsString('.watermark-many { font-size: '.$look->wordSizePt().'pt; }', $html, $label);
+                        [$columns, $rows] = $look->grid();
+                        if (WatermarkSpread::Spread === $spread) {
+                            self::assertStringContainsString(".watermark-spread { top: 0; bottom: 0; transform: none; display: grid; grid-template-columns: repeat($columns, minmax(0, 1fr)); grid-template-rows: repeat($rows, minmax(0, 1fr)); }", $html, $label);
+                            self::assertStringContainsString(".watermark-spread span { display: flex; align-items: center; justify-content: center; transform: rotate(-{$turn}deg); }", $html, $label);
+                            self::assertStringNotContainsString('.watermark-grouped', $html, $label);
+                        } else {
+                            self::assertStringContainsString(".watermark-grouped { top: 50%; line-height: 1.4; transform: translateY(-50%) rotate(-{$turn}deg); }", $html, $label);
+                            self::assertStringNotContainsString('.watermark-spread', $html, $label);
+                        }
                     }
                 }
             }
         }
-        self::assertSame(24, $looks);
+        self::assertSame(72, $looks);
     }
 
     /** One partial draws every document's watermark, so no document can print it otherwise than the company set it. */
