@@ -342,7 +342,7 @@ final readonly class RunImportJob
         try {
             $this->files->write($declaration, $subject, $company, $query, $format, $path);
         } catch (InvalidFilter $refused) {
-            return [ImportJobStatus::Refused, self::FILTER_REFUSED, ['filter' => $refused->filter, 'message' => $refused->getMessage()]];
+            return [ImportJobStatus::Refused, self::FILTER_REFUSED, $refused->report()];
         }
 
         return null;

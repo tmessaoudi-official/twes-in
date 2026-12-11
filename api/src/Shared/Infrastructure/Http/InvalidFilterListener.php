@@ -22,7 +22,8 @@ use Symfony\Component\Validator\ConstraintViolationList;
 /**
  * A list asked to narrow itself by a value its filter has not (an address kept from before, or typed by hand: the
  * screens check their own filters first) is answered here, once for every list, as the export answers it: a 422 with
- * a violation on that filter, its reason `filter_refused`. Asking again would meet the same refusal, so the list says
+ * a violation on that filter, its reason `filter_refused` unless the refusal names its own (a period longer than the
+ * operator lets one file cover, with its days). Asking again would meet the same refusal, so the list says
  * to clear its filters rather than to try again. The refusal comes two ways: our own `InvalidFilter`, from a list's
  * search reader, and API Platform's check of a query parameter against its declared schema (a `withheld` neither yes
  * nor no, an `amount[min]` not a number), whose violations carry no reason. That one is taken only on a list's read, and
@@ -47,7 +48,7 @@ final class InvalidFilterListener
         }
         for ($seen = $thrown; null !== $seen; $seen = $seen->getPrevious()) {
             if ($seen instanceof InvalidFilter) {
-                $event->setThrowable(DomainRule::refused($seen->filter, $seen->getMessage(), 'filter_refused', previous: $seen));
+                $event->setThrowable(DomainRule::refused($seen->filter, $seen->getMessage(), $seen->refusal, $seen->params, $seen));
 
                 return;
             }

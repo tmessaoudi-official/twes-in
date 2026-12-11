@@ -46,6 +46,21 @@ final class InvalidFilterListenerTest extends TestCase
         self::assertInstanceOf(InvalidFilter::class, $answer->getPrevious());
     }
 
+    /** A filter refused with a reason of its own keeps it and its numbers, as the export says a period too long. */
+    public function testAFilterRefusedWithItsOwnReasonKeepsItAndItsNumbers(): void
+    {
+        $event = self::event(new InvalidFilter('to', 'A file covers 367 days at most.', 'period_longest', ['days' => 367]));
+        (new InvalidFilterListener())($event);
+
+        $answer = $event->getThrowable();
+        self::assertInstanceOf(ValidationException::class, $answer);
+        $violation = $answer->getConstraintViolationList()->get(0);
+        self::assertSame(['to', 'period_longest'], [$violation->getPropertyPath(), $violation->getCode()]);
+        $rule = $violation->getConstraint();
+        self::assertInstanceOf(DomainRule::class, $rule);
+        self::assertSame(['reason' => 'period_longest', 'params' => ['days' => 367]], $rule->payload);
+    }
+
     public function testAQueryParameterItsSchemaRefusedIsAnsweredOnThatFilterWithItsReason(): void
     {
         $refused = self::parameterRefused(['amount[min]' => 'This value should be of type number.']);

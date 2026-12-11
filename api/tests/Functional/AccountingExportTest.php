@@ -186,6 +186,38 @@ final class AccountingExportTest extends ApiTestCase
         self::assertResponseIsSuccessful('the longest period the operator lets a file cover');
     }
 
+    /**
+     * A file asked before the operator shortened the longest period meets that refusal in the worker, and its fetch says
+     * it as the ask itself does: on the same filter, for the same reason, with its days, in the same words.
+     */
+    public function testALongerPeriodTheWorkerMeetsIsSaidAsTheAskSaysIt(): void
+    {
+        $longest = static::getContainer()->getParameter('app.accounting_export.longest_days');
+        $from = new \DateTimeImmutable('2025-01-01');
+        $last = $from->modify(\sprintf('+%d days', $longest - 1))->format('Y-m-d');
+        $past = $from->modify(\sprintf('+%d days', $longest))->format('Y-m-d');
+        $this->postJson($this->path().'/exports/sales-journal.csv?from=2025-01-01&to='.$past, null);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $asked = $this->arrayAt($this->json(), 'violations');
+
+        $this->postJson($this->path().'/exports/sales-journal.csv?from=2025-01-01&to='.$last, null);
+        self::assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+        $id = $this->stringAt($this->json(), 'id');
+        $file = $this->stringAt($this->json(), 'file');
+        // As if the operator shortened the longest period once it was asked: the job's period now runs past it.
+        $this->em()->getConnection()->executeStatement('UPDATE import_job SET options = :options WHERE id = :id', [
+            'options' => json_encode(['format' => 'csv', 'query' => ['from' => '2025-01-01', 'to' => $past]], \JSON_THROW_ON_ERROR),
+            'id' => $id,
+        ]);
+        // The worker reads the job afresh, as its own process does, not the one the ask left in memory.
+        $this->em()->clear();
+        $this->deliverQueued();
+        $this->client->request('GET', $file);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame($asked, $this->arrayAt($this->json(), 'violations'));
+    }
+
     public function testTheFilesAreTheAccountantsPermission(): void
     {
         $this->login('reader@twes.local', 'password-1234');

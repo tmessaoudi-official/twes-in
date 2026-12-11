@@ -83,9 +83,7 @@ final readonly class ExportFileController implements BulkFile, DeclaresAuditActi
 
         $report = $job->getReport() ?? [];
         if (ImportJobStatus::Refused === $job->getStatus() && RunImportJob::FILTER_REFUSED === $job->getReason()) {
-            $filter = $report['filter'] ?? null;
-            $message = $report['message'] ?? null;
-            throw ExportController::refused(new InvalidFilter(\is_string($filter) ? $filter : '', \is_string($message) ? $message : ''));
+            throw ExportController::refused(InvalidFilter::fromReport($report));
         }
         if (ImportJobStatus::Refused === $job->getStatus() && RunImportJob::FILE_REFUSED === $job->getReason()) {
             return ExportController::madeRefusal(ExportRefused::fromReport($report));
