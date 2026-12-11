@@ -9,11 +9,15 @@ declare(strict_types=1);
 
 namespace App\Module\Invoices\Infrastructure\Recurring;
 
+use App\Fiscal\Application\TaxUse\TaxUses;
+use App\Fiscal\Infrastructure\TaxUse\TaxUseSql;
 use App\Module\Invoices\Domain\Model\Invoice;
 use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
+use App\Module\Invoices\Infrastructure\Fiscal\InvoiceTaxUses;
 use App\Module\Recurring\Application\RecurringModel;
 use App\Module\Recurring\Application\RecurringModels;
+use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tenancy\Domain\Model\Company;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
@@ -60,5 +64,33 @@ final readonly class InvoiceRecurringModels implements RecurringModels
         }
 
         return $models;
+    }
+
+    public function reaching(Company $company, array $invoiceIds, TaxUses $uses): array
+    {
+        if ([] === $invoiceIds || $uses->isEmpty()) {
+            return [];
+        }
+        $connection = $this->entityManager->getConnection();
+        $found = $connection->fetchFirstColumn(
+            'SELECT i.id FROM invoice i WHERE i.company_id = :company AND i.id = ANY(CAST(:ids AS uuid[])) AND '.InvoiceTaxUses::carries('i').' ORDER BY i.id',
+            ['company' => $company->getId()->toRfc4122(), 'ids' => '{'.implode(',', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $invoiceIds)).'}', ...TaxUseSql::parameters($uses)],
+        );
+        $ids = array_map(static fn (mixed $id): string => Rows::text($id), $found);
+        if (null === $uses->customerId || [] === $ids) {
+            return $ids;
+        }
+        // A copy is drafted for the customer the model's stands for now, so a customer's change reaches the models of
+        // the customers merged into it.
+        $for = $uses->customerId->toRfc4122();
+        $reached = [];
+        foreach ($this->entityManager->getRepository(Invoice::class)->findBy(['id' => $ids]) as $invoice) {
+            if ($invoice->getCustomer()->standingFor()->getId()->toRfc4122() === $for) {
+                $reached[] = $invoice->getId()->toRfc4122();
+            }
+        }
+        sort($reached);
+
+        return $reached;
     }
 }

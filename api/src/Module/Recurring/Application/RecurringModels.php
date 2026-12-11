@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Recurring\Application;
 
+use App\Fiscal\Application\TaxUse\TaxUses;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\Uid\Uuid;
 
@@ -26,4 +27,14 @@ interface RecurringModels
      * @return array<string, RecurringModel>
      */
     public function describeAll(Company $company, array $invoiceIds): array;
+
+    /**
+     * The ids among these whose invoice carries a tax the change reaches, on a line or on the document, and, when the
+     * change names a customer, whose copies are drafted for that customer.
+     *
+     * @param list<Uuid> $invoiceIds
+     *
+     * @return list<string>
+     */
+    public function reaching(Company $company, array $invoiceIds, TaxUses $uses): array;
 }

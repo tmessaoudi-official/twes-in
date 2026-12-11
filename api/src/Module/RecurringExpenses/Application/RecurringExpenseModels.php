@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\RecurringExpenses\Application;
 
+use App\Fiscal\Application\TaxUse\TaxUses;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\Uid\Uuid;
 
@@ -26,4 +27,13 @@ interface RecurringExpenseModels
      * @return array<string, RecurringExpenseModel>
      */
     public function describeAll(Company $company, array $expenseIds): array;
+
+    /**
+     * The ids among these whose expense carries one of the components, on a line or on the document.
+     *
+     * @param list<Uuid> $expenseIds
+     *
+     * @return list<string>
+     */
+    public function carrying(Company $company, array $expenseIds, TaxUses $uses): array;
 }

@@ -1,0 +1,385 @@
+<?php
+
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * SPDX-FileCopyrightText: Takieddine MESSAOUDI
+ */
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional;
+
+use App\Fiscal\Application\Company\ProvisionCompany;
+use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
+use App\Fiscal\Domain\Repository\CustomerTaxRegimeRepository;
+use App\Fiscal\Domain\Repository\TaxComponentRepository;
+use App\Fiscal\Domain\Repository\UnitRepository;
+use App\Module\Customers\Domain\Model\Customer;
+use App\ModuleRegistry\Domain\Model\ModuleState;
+use App\Tenancy\Domain\Model\Company;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * What a change to a tax touches before it is saved (FC#32): the documents still to be issued that carry it, each kind
+ * counted by the module that owns it, among the modules switched on and the kinds the reader may read.
+ */
+final class TaxUsesTest extends ApiTestCase
+{
+    private Company $company;
+    private string $customerId;
+    private string $otherCustomerId;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->company = $this->createCompany('Acme');
+        static::getContainer()->get(ProvisionCompany::class)->handle($this->company);
+        static::getContainer()->get(SyncCustomerTaxRegimes::class)->handle();
+        $this->customerId = $this->customer($this->company, 'CLI-0001')->getId()->toRfc4122();
+        $this->otherCustomerId = $this->customer($this->company, 'CLI-0002')->getId()->toRfc4122();
+    }
+
+    /**
+     * A rate change reaches every draft note carrying the tax, on a line or on two, of any customer; a validated or
+     * cancelled one, a note carrying only other taxes and another company's note are not counted.
+     */
+    public function testTheDraftNotesCarryingATaxAreCountedBeforeItChanges(): void
+    {
+        $this->signedIn([...self::FISCAL, 'delivery_note.read', 'delivery_note.write', 'delivery_note.validate']);
+        $this->note($this->customerId, [['FODEC', 'TVA19'], ['FODEC', 'TVA19']]);
+        $this->note($this->otherCustomerId, [['FODEC']]);
+        $this->note($this->customerId, [['TVA19']]);
+        $validated = $this->note($this->customerId, [['FODEC']]);
+        $this->postJson($this->notes().'/'.$validated.'/validate', null);
+        self::assertResponseIsSuccessful();
+        $cancelled = $this->note($this->customerId, [['FODEC']]);
+        $this->postJson($this->notes().'/'.$cancelled.'/cancel', null);
+        self::assertResponseIsSuccessful();
+
+        self::assertSame([['kind' => 'delivery_note.draft', 'count' => 2]], $this->uses($this->taxId('FODEC')));
+        self::assertSame([['kind' => 'delivery_note.draft', 'count' => 2]], $this->uses($this->taxId('TVA19')));
+        self::assertSame([], $this->uses($this->taxId('TVA7')), 'a tax no draft carries touches nothing');
+    }
+
+    /**
+     * A draft invoice is reached by a tax on a line or on the document, a draft quote by one on a line; a draft credit
+     * note keeps the taxes of the invoice it corrects, and an issued invoice or a sent quote keeps its own.
+     */
+    public function testDraftInvoicesAndQuotesAreCountedNotACreditNote(): void
+    {
+        $this->signedIn([...self::FISCAL, 'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit', 'quote.read', 'quote.write']);
+        $this->document('invoices', [['TVA19']], []);
+        $this->document('invoices', [['TVA7']], ['TIMBRE']);
+        $issued = $this->issuedInvoice([['TVA19']], []);
+        $this->postJson($this->companyPath().'/invoices/'.$issued.'/credit-notes', ['creditNoteReason' => 'Retour']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->document('quotes', [['TVA19'], ['TVA19']], null);
+        $sent = $this->document('quotes', [['TVA19']], null);
+        $this->postJson($this->companyPath().'/quotes/'.$sent.'/send', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+
+        self::assertSame([['kind' => 'invoice.draft', 'count' => 1], ['kind' => 'quote.draft', 'count' => 1]], $this->uses($this->taxId('TVA19')));
+        self::assertSame([['kind' => 'invoice.draft', 'count' => 1]], $this->uses($this->taxId('TIMBRE')), 'a document tax reaches its draft');
+    }
+
+    /**
+     * A recurring invoice drafts its copies with its model's taxes taken anew, on the lines and on the document, until
+     * it has drafted its last.
+     */
+    public function testARecurringInvoiceIsReachedThroughItsModel(): void
+    {
+        $this->signedIn([...self::FISCAL, 'invoice.read', 'invoice.write', 'invoice.issue']);
+        $standard = $this->issuedInvoice([['TVA19']], []);
+        $stamped = $this->issuedInvoice([['TVA7']], ['TIMBRE']);
+        foreach ([$standard, $stamped, $standard] as $model) {
+            $this->postJson($this->companyPath().'/recurring-invoices', ['modelInvoiceId' => $model, 'unit' => 'week', 'every' => 1, 'startsOn' => self::dayOf($this->company), 'endsOn' => null]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        }
+        // The run that drafts a recurring invoice's last occurrence is RecurringInvoicesTest's; here one is simply past it.
+        $this->em()->getConnection()->executeStatement(
+            'UPDATE recurring_invoice SET next_on = NULL WHERE id = (SELECT id FROM recurring_invoice WHERE model_invoice_id = :model ORDER BY id DESC LIMIT 1)',
+            ['model' => $standard],
+        );
+
+        self::assertSame([['kind' => 'recurring_invoice.model', 'count' => 1]], $this->uses($this->taxId('TVA19')));
+        self::assertSame([['kind' => 'recurring_invoice.model', 'count' => 1]], $this->uses($this->taxId('TIMBRE')), 'a document tax reaches its copies');
+        self::assertSame([], $this->uses($this->taxId('FODEC')));
+    }
+
+    /** A recurring expense drafts its copies at the rates of their day; a draft expense keeps the rates it was saved with. */
+    public function testARecurringExpenseIsReachedThroughItsModel(): void
+    {
+        $this->signedIn([...self::FISCAL, 'expense.read', 'expense.write']);
+        $this->postJson($this->companyPath().'/expense-categories', ['name' => 'Énergie', 'parentId' => null, 'isActive' => true]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $category = $this->stringAt($this->json(), 'id');
+        foreach (['TVA19', 'TVA7'] as $code) {
+            $this->postJson($this->companyPath().'/expenses', [
+                'date' => self::dayOf($this->company, '-20 days'),
+                'reference' => 'F-'.$code,
+                'description' => 'Électricité du local',
+                'vendorId' => null,
+                'categoryId' => $category,
+                'lines' => [['amountNet' => '100', 'taxComponentIds' => [$this->taxId($code)]]],
+                'notes' => null,
+            ]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED, $code);
+            $this->postJson($this->companyPath().'/recurring-expenses', ['modelExpenseId' => $this->stringAt($this->json(), 'id'), 'unit' => 'week', 'every' => 1, 'anchor' => null, 'monthDay' => null, 'ordinal' => null, 'weekday' => null, 'startsOn' => self::dayOf($this->company), 'endsOn' => null, 'variableAmount' => false]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED, $code);
+        }
+
+        self::assertSame([['kind' => 'recurring_expense.model', 'count' => 1]], $this->uses($this->taxId('TVA19')), 'the draft model itself is not counted');
+    }
+
+    /**
+     * The company's VAT regime becoming « forfaitaire » leaves VAT out, so the drafts carrying VAT are refused at issue
+     * until changed; a regime leaving out nothing new reaches nothing, and only who may change the profile asks.
+     */
+    public function testAVatRegimeReachesTheDraftsCarryingAFamilyItLeavesOut(): void
+    {
+        $this->createUser('fiscal@twes.local', 'password-1234', $this->company, [...self::FISCAL, 'invoice.read'], 'fiscal');
+        $this->signedIn([...self::FISCAL, 'company.settings', 'invoice.read', 'invoice.write']);
+        $this->document('invoices', [['TVA19']], []);
+        $this->document('invoices', [['FODEC']], ['TIMBRE']);
+
+        self::assertSame([['kind' => 'invoice.draft', 'count' => 1]], $this->usesAt($this->regimePath('forfaitaire')));
+        self::assertSame([], $this->usesAt($this->regimePath('standard')), 'the regime in force leaves out nothing new');
+        // The profile's own revision is CompanyProfileTest's; here the company has simply taken « forfaitaire » already.
+        $this->em()->getConnection()->executeStatement("UPDATE company SET vat_regime = 'forfaitaire' WHERE id = :id", ['id' => $this->company->getId()->toRfc4122()]);
+        self::assertSame([], $this->usesAt($this->regimePath('forfaitaire')), 'a family already left out is no change');
+        $this->getJson($this->regimePath('nope'));
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'a regime the preset does not offer');
+
+        $this->login('fiscal@twes.local', 'password-1234');
+        $this->getJson($this->regimePath('forfaitaire'));
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'changing the profile is not changing taxes');
+    }
+
+    /**
+     * A customer becoming VAT-exempt reaches their drafts and recurring invoices carrying VAT, not another customer's,
+     * and only who may change customers asks.
+     */
+    public function testACustomerRegimeReachesTheirOwnDocumentsCarryingAFamilyItLeavesOut(): void
+    {
+        $this->createUser('fiscal@twes.local', 'password-1234', $this->company, [...self::FISCAL, 'invoice.read', 'customer.read'], 'fiscal');
+        $this->signedIn(['customer.read', 'customer.write', 'invoice.read', 'invoice.write', 'invoice.issue', 'delivery_note.read', 'delivery_note.write', 'quote.read', 'quote.write']);
+        $this->document('invoices', [['TVA19']], []);
+        $this->document('invoices', [['FODEC']], ['TIMBRE']);
+        $this->document('invoices', [['TVA19']], [], $this->otherCustomerId);
+        $this->note($this->customerId, [['TVA19', 'FODEC']]);
+        $this->note($this->otherCustomerId, [['TVA19']]);
+        $this->document('quotes', [['TVA19']], null, $this->otherCustomerId);
+        $this->postJson($this->companyPath().'/recurring-invoices', ['modelInvoiceId' => $this->issuedInvoice([['TVA19']], []), 'unit' => 'week', 'every' => 1, 'startsOn' => self::dayOf($this->company), 'endsOn' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->companyPath().'/recurring-invoices', ['modelInvoiceId' => $this->issuedInvoice([['TVA19']], [], $this->otherCustomerId), 'unit' => 'week', 'every' => 1, 'startsOn' => self::dayOf($this->company), 'endsOn' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        self::assertSame(
+            [['kind' => 'delivery_note.draft', 'count' => 1], ['kind' => 'invoice.draft', 'count' => 1], ['kind' => 'recurring_invoice.model', 'count' => 1]],
+            $this->usesAt($this->customerRegimePath($this->customerId, 'exempt')),
+        );
+        self::assertSame([], $this->usesAt($this->customerRegimePath($this->customerId, 'standard')), 'the regime in force leaves out nothing new');
+        $this->getJson($this->customerRegimePath($this->customerId, 'nope'));
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'a regime the preset does not offer');
+
+        $this->login('fiscal@twes.local', 'password-1234');
+        $this->getJson($this->customerRegimePath($this->customerId, 'exempt'));
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'changing taxes is not changing customers');
+    }
+
+    /** Another company's notes are its own, a module switched off counts nothing, and a reader who may not read notes is told nothing of them. */
+    public function testOnlyTheCompanysNotesAreCountedWhileTheModuleIsOnAndReadable(): void
+    {
+        $other = $this->createCompany('Other', named: false);
+        static::getContainer()->get(ProvisionCompany::class)->handle($other);
+        $this->signedIn([...self::FISCAL, 'delivery_note.read', 'delivery_note.write']);
+        $this->note($this->customerId, [['FODEC']]);
+        self::assertSame([['kind' => 'delivery_note.draft', 'count' => 1]], $this->uses($this->taxId('FODEC')));
+
+        $this->getJson($this->taxPath($this->taxId('FODEC', $other)));
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'another company\'s tax is no one\'s here');
+
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $this->em()->persist(ModuleState::of($company, 'delivery_notes', false, self::heldNow()));
+        $this->em()->flush();
+        self::assertSame([], $this->uses($this->taxId('FODEC')), 'a module switched off counts nothing');
+    }
+
+    public function testAReaderWhoMayNotReadNotesIsToldNothingOfThem(): void
+    {
+        $this->createUser('writer@twes.local', 'password-1234', $this->company, ['delivery_note.read', 'delivery_note.write'], 'writer');
+        $this->createUser('fiscal@twes.local', 'password-1234', $this->company, self::FISCAL, 'fiscal');
+        $this->login('writer@twes.local', 'password-1234');
+        $this->note($this->customerId, [['FODEC']]);
+        $this->login('fiscal@twes.local', 'password-1234');
+        self::assertResponseIsSuccessful();
+
+        self::assertSame([], $this->uses($this->taxId('FODEC')));
+    }
+
+    /** As for every company action, a member whose role may not change taxes is answered as a stranger. */
+    public function testOnlyWhoMayChangeATaxAsksWhatItTouches(): void
+    {
+        $this->signedIn(['fiscal.read', 'delivery_note.read']);
+        $this->getJson($this->taxPath($this->taxId('FODEC')));
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
+    private const array FISCAL = ['fiscal.read', 'fiscal.write'];
+
+    /** @return list<array{kind: string, count: int}> */
+    private function uses(string $taxId): array
+    {
+        return $this->usesAt($this->taxPath($taxId));
+    }
+
+    /** @return list<array{kind: string, count: int}> */
+    private function usesAt(string $path): array
+    {
+        $this->getJson($path);
+        self::assertResponseIsSuccessful();
+        $uses = $this->json()['uses'] ?? null;
+        self::assertIsArray($uses);
+
+        /** @var list<array{kind: string, count: int}> $read */
+        $read = $uses;
+
+        return $read;
+    }
+
+    /** @param list<list<string>> $lineTaxes each line's tax codes */
+    private function note(string $customerId, array $lineTaxes): string
+    {
+        $lines = array_map(fn (array $codes): array => [
+            'description' => 'Pose',
+            'quantity' => '1',
+            'unitId' => $this->unitId('C62'),
+            'unitPriceNet' => '100',
+            'taxComponentIds' => array_map(fn (string $code): string => $this->taxId($code), $codes),
+        ], $lineTaxes);
+        $this->postJson($this->notes(), [
+            'customerId' => $customerId,
+            'establishmentId' => null,
+            'deliveryDate' => null,
+            'deliveryAddressLine1' => null,
+            'deliveryAddressLine2' => null,
+            'deliveryPostalCode' => null,
+            'deliveryCity' => null,
+            'deliveryCountryCode' => null,
+            'customerReference' => null,
+            'remarksPrinted' => null,
+            'notesInternal' => null,
+            'lines' => $lines,
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        return $this->stringAt($this->json(), 'id');
+    }
+
+    /**
+     * A draft of the company's invoices or quotes for the first customer; its id.
+     *
+     * @param list<list<string>> $lineTaxes     each line's tax codes
+     * @param list<string>|null  $documentTaxes an invoice's document taxes; null for a quote, which has none
+     * @param string|null        $customerId    the first customer when null
+     */
+    private function document(string $collection, array $lineTaxes, ?array $documentTaxes, ?string $customerId = null): string
+    {
+        $body = [
+            'customerId' => $customerId ?? $this->customerId,
+            'establishmentId' => null,
+            'customerReference' => null,
+            'notesPrinted' => null,
+            'notesInternal' => null,
+            'discountAmount' => null,
+            'lines' => array_map(fn (array $codes): array => [
+                'description' => 'Pose',
+                'quantity' => '1',
+                'unitId' => $this->unitId('C62'),
+                'unitPriceNet' => '100',
+                'taxComponentIds' => array_map(fn (string $code): string => $this->taxId($code), $codes),
+            ], $lineTaxes),
+        ];
+        if (null !== $documentTaxes) {
+            $body += ['supplyDate' => null, 'paymentTermsDays' => null, 'documentTaxComponentIds' => array_map(fn (string $code): string => $this->taxId($code), $documentTaxes)];
+        }
+        $this->postJson($this->companyPath().'/'.$collection, $body);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, $collection);
+
+        return $this->stringAt($this->json(), 'id');
+    }
+
+    /**
+     * @param list<list<string>> $lineTaxes
+     * @param list<string>       $documentTaxes
+     */
+    private function issuedInvoice(array $lineTaxes, array $documentTaxes, ?string $customerId = null): string
+    {
+        $id = $this->document('invoices', $lineTaxes, $documentTaxes, $customerId);
+        $this->postJson($this->companyPath().'/invoices/'.$id.'/issue', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+
+        return $id;
+    }
+
+    private function customer(Company $company, string $number): Customer
+    {
+        $regime = static::getContainer()->get(CustomerTaxRegimeRepository::class)->ofPresetAndCode('TN', 'standard');
+        self::assertNotNull($regime);
+        $customer = Customer::create($company, $number, self::aTunisianBusiness('Carthage Conseil'), null, $regime, [], self::heldNow());
+        $this->em()->persist($customer);
+        $this->em()->flush();
+
+        return $customer;
+    }
+
+    private function unitId(string $code): string
+    {
+        $unit = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany($code, $this->company->getId());
+        self::assertNotNull($unit);
+
+        return $unit->getId()->toRfc4122();
+    }
+
+    private function taxId(string $code, ?Company $company = null): string
+    {
+        $tax = static::getContainer()->get(TaxComponentRepository::class)->ofCodeInCompany($code, ($company ?? $this->company)->getId());
+        self::assertNotNull($tax, $code);
+
+        return $tax->getId()->toRfc4122();
+    }
+
+    /** @param list<string> $permissions */
+    private function signedIn(array $permissions): void
+    {
+        $this->createUser('sales@twes.local', 'password-1234', $this->company, $permissions, 'member');
+        $this->login('sales@twes.local', 'password-1234');
+        self::assertResponseIsSuccessful();
+    }
+
+    private function notes(): string
+    {
+        return $this->companyPath().'/delivery-notes';
+    }
+
+    private function companyPath(): string
+    {
+        return '/api/companies/'.$this->company->getId()->toRfc4122();
+    }
+
+    private function customerRegimePath(string $customerId, string $code): string
+    {
+        return $this->companyPath().'/customers/'.$customerId.'/tax-regimes/'.$code.'/uses';
+    }
+
+    private function regimePath(string $code): string
+    {
+        return $this->companyPath().'/vat-regimes/'.$code.'/uses';
+    }
+
+    private function taxPath(string $taxId): string
+    {
+        return $this->companyPath().'/tax-components/'.$taxId.'/uses';
+    }
+}
