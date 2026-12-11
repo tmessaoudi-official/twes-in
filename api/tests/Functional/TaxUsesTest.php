@@ -200,6 +200,8 @@ final class TaxUsesTest extends ApiTestCase
         $this->document('invoices', [['FODEC']], ['TIMBRE']);
         $this->document('invoices', [['TVA19']], []);
         $this->document('invoices', [[]], [], $this->otherCustomerId);
+        // Two bare notes against one carrying VAT, so a member counting what carries the family reads 1, not 2.
+        $this->note($this->customerId, [[]]);
         $this->note($this->customerId, [[]]);
         $this->note($this->customerId, [['TVA19']]);
         $this->document('quotes', [[]], null);
@@ -227,7 +229,7 @@ final class TaxUsesTest extends ApiTestCase
         );
 
         self::assertSame(
-            [['kind' => 'delivery_note.draft', 'count' => 1], ['kind' => 'invoice.draft', 'count' => 2], ['kind' => 'quote.draft', 'count' => 1], ['kind' => 'recurring_invoice.model', 'count' => 1]],
+            [['kind' => 'delivery_note.draft', 'count' => 2], ['kind' => 'invoice.draft', 'count' => 2], ['kind' => 'quote.draft', 'count' => 1], ['kind' => 'recurring_invoice.model', 'count' => 1]],
             $this->usesAt($this->customerRegimePath($this->customerId, 'standard'), 'lacking'),
         );
         self::assertSame([], $this->usesAt($this->customerRegimePath($this->customerId, 'standard')), 'allowing VAT refuses nothing');
@@ -237,7 +239,7 @@ final class TaxUsesTest extends ApiTestCase
 
         $this->em()->getConnection()->executeStatement("UPDATE company SET vat_regime = 'forfaitaire' WHERE id = :id", ['id' => $this->company->getId()->toRfc4122()]);
         self::assertSame(
-            [['kind' => 'delivery_note.draft', 'count' => 1], ['kind' => 'invoice.draft', 'count' => 3], ['kind' => 'quote.draft', 'count' => 1], ['kind' => 'recurring_invoice.model', 'count' => 1]],
+            [['kind' => 'delivery_note.draft', 'count' => 2], ['kind' => 'invoice.draft', 'count' => 3], ['kind' => 'quote.draft', 'count' => 1], ['kind' => 'recurring_invoice.model', 'count' => 1]],
             $this->usesAt($this->regimePath('standard'), 'lacking'),
             'every customer\'s, the expense model never',
         );
