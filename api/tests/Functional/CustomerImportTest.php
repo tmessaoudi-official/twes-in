@@ -17,6 +17,7 @@ use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
 use App\Fiscal\Domain\Repository\TaxComponentRepository;
+use App\Fiscal\Domain\Repository\UnitRepository;
 use App\ImportExport\Application\ImportSettings;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\Model\CustomerGroup;
@@ -335,6 +336,45 @@ final class CustomerImportTest extends ApiTestCase
         $this->import("number,name,phone\nCLI-0044,Atelier Gardé,+216 11 111 112\n", mode: 'upsert');
         $this->assertImportStands();
         self::assertSame([], $this->json()['notes'], 'the number the customer already holds is not said again');
+    }
+
+    /**
+     * A file changing regimes moves many customers at once: the preview and the report say, on each row whose regime
+     * changes, the drafts the new regime refuses a tax of or leaves bare, as the customer's screen asks before one. Nothing
+     * is refused for it (the regime is the customer's, the drafts are corrected after), and a person who may not read the
+     * invoices is told no count of them.
+     */
+    public function testAFileChangingRegimesSaysTheDraftsEachReaches(): void
+    {
+        $this->signedIn(['customer.read', 'customer.write', 'invoice.read', 'invoice.write']);
+        $this->import("number,name,tax_regime_code\nCLI-0050,Atelier Taxé,standard\nCLI-0051,Atelier Exonéré,exempt\nCLI-0052,Atelier Sans Brouillon,standard\nCLI-0053,Atelier Tel Quel,standard\n");
+        $this->assertImportStands();
+        $this->draftInvoice('CLI-0050', ['TVA19']);
+        $this->draftInvoice('CLI-0051', []);
+        $this->draftInvoice('CLI-0053', ['TVA19']);
+        $file = "number,name,tax_regime_code\nCLI-0050,Atelier Taxé,exempt\nCLI-0051,Atelier Exonéré,standard\nCLI-0052,Atelier Sans Brouillon,exempt\nCLI-0053,Atelier Tel Quel,standard\n";
+
+        $this->createUser('clerk@twes.local', 'password-1234', $this->found(), ['customer.read', 'customer.write'], 'clerk');
+        $this->login('clerk@twes.local', 'password-1234');
+        self::assertResponseIsSuccessful();
+        $this->import($file, mode: 'upsert', dryRun: true);
+        $this->assertImportStands();
+        self::assertSame([], $this->json()['notes'], 'no count of invoices to a person who may not read them');
+
+        $this->login('sales@twes.local', 'password-1234');
+        self::assertResponseIsSuccessful();
+        $said = [
+            ['line' => 2, 'column' => 'tax_regime_code', 'code' => 'regime_refuses_drafts', 'params' => ['regime' => 'exempt', 'count' => 1]],
+            ['line' => 3, 'column' => 'tax_regime_code', 'code' => 'regime_leaves_drafts_bare', 'params' => ['regime' => 'standard', 'count' => 1]],
+        ];
+        $this->import($file, mode: 'upsert', dryRun: true);
+        $this->assertImportStands();
+        self::assertSame($said, $this->json()['notes'], 'the preview says the drafts each change reaches, and only those');
+        $this->import($file, mode: 'upsert');
+        $this->assertImportStands();
+        self::assertSame([2, 3, 4], $this->arrayAt($this->json(), 'updated'), 'nothing is refused for the drafts it reaches');
+        self::assertSame($said, $this->json()['notes'], 'the report says it again');
+        self::assertSame(['exempt', 'standard'], [$this->customer('CLI-0050')->getTaxRegime()->getCode(), $this->customer('CLI-0051')->getTaxRegime()->getCode()]);
     }
 
     /**
@@ -952,6 +992,26 @@ final class CustomerImportTest extends ApiTestCase
         self::assertInstanceOf(Customer::class, $customer);
 
         return $customer;
+    }
+
+    /** @param list<string> $taxCodes the one line's taxes */
+    private function draftInvoice(string $customerNumber, array $taxCodes): void
+    {
+        $unit = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany('C62', $this->company->getId());
+        self::assertNotNull($unit);
+        $this->postJson($this->companyPath().'/invoices', [
+            'customerId' => $this->customer($customerNumber)->getId()->toRfc4122(),
+            'establishmentId' => null,
+            'customerReference' => null,
+            'notesPrinted' => null,
+            'notesInternal' => null,
+            'discountAmount' => null,
+            'supplyDate' => null,
+            'paymentTermsDays' => null,
+            'documentTaxComponentIds' => [],
+            'lines' => [['description' => 'Pose', 'quantity' => '1', 'unitId' => $unit->getId()->toRfc4122(), 'unitPriceNet' => '100', 'taxComponentIds' => array_map(fn (string $code): string => $this->taxId($code), $taxCodes)]],
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
     }
 
     private function taxId(string $code): string

@@ -288,7 +288,9 @@
       "identifier_kept_to_check": "« {{value}} » gardé tel quel : une de ses lettres n’est pas parmi les valeurs connues. La fiche est marquée « À vérifier » : vérifiez-le.",
       "date_kept_unknown": "Date « {{date}} » impossible : la ligne est gardée en « date inconnue ».",
       "zero_line_skipped": "Quantité 0 : ligne ignorée, comme demandé.",
-      "vendor_dropped": "Fournisseur « {{number}} » retiré{codes, plural, =0 {, sans code} one {, avec son code} other {, avec ses {{codes}} codes}}."
+      "vendor_dropped": "Fournisseur « {{number}} » retiré{codes, plural, =0 {, sans code} one {, avec son code} other {, avec ses {{codes}} codes}}.",
+      "regime_refuses_drafts": "Régime « {{regime}} » : {{count}} {count, plural, one {document en cours porte} other {documents en cours portent}} une taxe qu’il exclut pour ce client. Ils seront refusés à l’émission tant qu’elle y reste ; « À surveiller » les liste.",
+      "regime_leaves_drafts_bare": "Régime « {{regime}} » : {{count}} {count, plural, one {document en cours ne porte} other {documents en cours ne portent}} aucune des taxes qu’il permet désormais. Ils seront émis tels quels, sans elles, tant que vous ne les modifiez pas."
     },
     "stock": {
       "stock_add": "Quantité à ajouter",

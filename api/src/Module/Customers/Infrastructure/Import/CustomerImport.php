@@ -14,6 +14,9 @@ use App\CustomFields\Domain\Repository\CustomFieldDefinitionRepository;
 use App\CustomFields\Domain\ValueObject\CustomFieldEntity;
 use App\CustomFields\Domain\ValueObject\CustomFieldType;
 use App\Fiscal\Application\Preset\FiscalPresets;
+use App\Fiscal\Application\TaxUse\RegimeChangeUses;
+use App\Fiscal\Application\TaxUse\TaxUseCatalogue;
+use App\Fiscal\Application\TaxUse\TaxUses;
 use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\ImportExport\Application\DeclaresImport;
 use App\ImportExport\Application\ImportCells;
@@ -50,6 +53,7 @@ use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\CheckMark;
 use App\Shared\Domain\ValueObject\PhoneKept;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -128,6 +132,9 @@ final readonly class CustomerImport implements DeclaresImport, ReadsImportedCell
         private ResourceRules $rules,
         private CustomerSettingCells $settingCells,
         private SetAsideMarks $marks,
+        private RegimeChangeUses $regimes,
+        private TaxUseCatalogue $taxUses,
+        private CompanyGuard $guard,
     ) {
     }
 
@@ -220,6 +227,8 @@ final readonly class CustomerImport implements DeclaresImport, ReadsImportedCell
             // Judged and rendered before the write, which changes the customer in place.
             $phone = $this->manage->phoneKept($company, $input, $existing);
             $numbers = $this->manage->numbersDoubted($company, $input, $existing);
+            $regime = TypedText::trimmed($input->taxRegimeCode);
+            $reach = $this->regimeReach($company, $existing, $regime, $context);
             $codes = null === $existing ? [] : $this->taxCodes($company);
             $before = null === $existing ? [] : $this->inFile($company, $existing, $context, $codes);
             $written = null === $existing
@@ -230,6 +239,7 @@ final readonly class CustomerImport implements DeclaresImport, ReadsImportedCell
             self::noteDoubtedNumbers($numbers, $record, $notes);
             $aside->noteOn($notes);
             $this->noteMissingIdentifiers($company, $written, $notes);
+            self::noteRegimeReach($reach, $regime, $notes);
             if (null === $existing) {
                 $context->created('customer', $written->getId());
 
@@ -347,6 +357,44 @@ final readonly class CustomerImport implements DeclaresImport, ReadsImportedCell
         }
 
         return $labels;
+    }
+
+    /**
+     * The drafts a row's new regime reaches, counted before the write as the customer's screen counts them before it
+     * asks: those carrying a tax it refuses, and those carrying none of the taxes it now allows. Only what the importer
+     * may read is counted, as on the screen; a new customer has no drafts, and an unknown regime is the write's refusal.
+     *
+     * @return array{refused: int, lacking: int}|null
+     */
+    private function regimeReach(Company $company, ?Customer $current, string $code, ImportContext $context): ?array
+    {
+        if (null === $current || $current->getTaxRegime()->getCode() === $code) {
+            return null;
+        }
+        $change = $this->regimes->ofCustomerRegime($company, $current->getTaxRegime(), $code, $current->getId());
+        if (null === $change) {
+            return null;
+        }
+        $may = fn (string $permission): bool => $context->once('may '.$permission, fn (): bool => $this->guard->may($company, $permission));
+        $total = fn (TaxUses $uses): int => array_sum(array_column($this->taxUses->counts($company, $uses, $may), 'count'));
+
+        return ['refused' => $total($change->refused), 'lacking' => $total($change->lacking)];
+    }
+
+    /**
+     * What a row's regime change reaches is said on its cell, as the customer's screen says it before the change: the
+     * import refuses nothing for it, since the regime is the customer's and the drafts are corrected after.
+     *
+     * @param array{refused: int, lacking: int}|null $reach
+     */
+    private static function noteRegimeReach(?array $reach, string $code, RowNotes $notes): void
+    {
+        if (null !== $reach && $reach['refused'] > 0) {
+            $notes->note('tax_regime_code', 'regime_refuses_drafts', ['regime' => $code, 'count' => $reach['refused']]);
+        }
+        if (null !== $reach && $reach['lacking'] > 0) {
+            $notes->note('tax_regime_code', 'regime_leaves_drafts_bare', ['regime' => $code, 'count' => $reach['lacking']]);
+        }
     }
 
     /**
