@@ -41,7 +41,7 @@ import { isRecordChanged } from '../shared/errors/record-changed';
 import { type ExportFormat, exportAddress } from '../shared/list/export-address';
 import { type FieldRefusal, refusalsIn } from '../shared/form/field-refusals';
 import { formRefusalsIn } from '../shared/form/form-refusals-api';
-import { type PickAsked, pickParams } from '../shared/form/pick-api';
+import { type PickAsked, pickRows } from '../shared/form/pick-api';
 import { apiRangeKey } from '../shared/list/list-filters';
 import type { ListPage } from '../shared/list/list-types';
 import {
@@ -120,11 +120,10 @@ export class ProductsApi {
    */
   async pickVendors(companyId: string, asked: PickAsked): Promise<ProductVendor[]> {
     return this.guard(async () => {
-      const rows = await firstValueFrom(
-        this.http.get<ProductVendorPickProductVendorPickRead[]>(
-          `${path(companyId, 'product-options')}/vendors`,
-          { params: pickParams(asked) },
-        ),
+      const rows = await pickRows<ProductVendorPickProductVendorPickRead>(
+        this.http,
+        `${path(companyId, 'product-options')}/vendors`,
+        asked,
       );
       return rows.map((vendor) => ({
         id: vendor.id ?? '',

@@ -40,8 +40,8 @@ use Symfony\Component\Serializer\Attribute\Groups;
                     description: 'Words found in the reference or name, or one of its codes spelled whole, whatever their case and accents. Left out, the first few by reference. Only goods are offered.',
                 ),
                 'ids' => new QueryParameter(
-                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid'], 'maxItems' => 20],
-                    description: 'Resolves products an order already names, retired ones too. Given, `q` is ignored.',
+                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid']],
+                    description: 'Resolves products an order already names, retired ones too. Given, `q` is ignored. Each is answered; more than the operator\'s `lookup.ids` list limit is refused (`selection_count`).',
                 ),
             ],
         ),

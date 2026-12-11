@@ -32,7 +32,7 @@ import type { ListPage } from '../shared/list/list-types';
 import { stepUpAsked } from '../shared/list/export-api';
 import { ImportJobs } from '../shared/import/import-jobs';
 import { ImportJobsApi } from '../shared/import/import-jobs-api';
-import { type PickAsked, pickParams } from '../shared/form/pick-api';
+import { type PickAsked, pickRows } from '../shared/form/pick-api';
 import type {
   ExpenseAttachment,
   ExpenseCategoryInput,
@@ -99,11 +99,10 @@ export class ExpensesApi {
    */
   async pickVendors(companyId: string, asked: PickAsked): Promise<ExpenseVendorOption[]> {
     return this.guard(EXPENSE, async () => {
-      const rows = await firstValueFrom(
-        this.http.get<ExpenseVendorPickExpenseVendorPickRead[]>(
-          `${path(companyId, 'expense-options')}/vendors`,
-          { params: pickParams(asked) },
-        ),
+      const rows = await pickRows<ExpenseVendorPickExpenseVendorPickRead>(
+        this.http,
+        `${path(companyId, 'expense-options')}/vendors`,
+        asked,
       );
       return rows.map((vendor) => ({
         id: vendor.id ?? '',

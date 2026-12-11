@@ -42,9 +42,6 @@ import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
 import { saidAlready } from '../shared/errors/said-already';
 
-/** How many ids the stock product picker resolves in one question (its `ids` parameter's own bound). */
-const PICK_IDS_MOST = 20;
-
 /** The stock of the company being worked in: what is on hand, how it moved, where it is kept, and the forms' options. */
 @Injectable({ providedIn: 'root' })
 export class InventoryFacade {
@@ -587,14 +584,8 @@ export class InventoryFacade {
     await this.read(async () => {
       const found = await this.api.whereabouts(companyId, productIds);
       const missing = productIds.filter((id) => !found.some((one) => one.productId === id));
-      const named: StockProductOption[] = [];
-      for (let at = 0; at < missing.length; at += PICK_IDS_MOST) {
-        named.push(
-          ...(await this.api.pickProducts(companyId, {
-            ids: missing.slice(at, at + PICK_IDS_MOST),
-          })),
-        );
-      }
+      const named =
+        missing.length === 0 ? [] : await this.api.pickProducts(companyId, { ids: missing });
       if (!current()) return;
       this.whereaboutsSignal.set({
         productIds,

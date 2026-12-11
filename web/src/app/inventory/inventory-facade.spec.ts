@@ -183,14 +183,14 @@ describe('InventoryFacade', () => {
     expect(facade.whereabouts()).toBeNull();
   });
 
-  /** The picker resolves twenty ids at a time, so a long note's missing lines are asked for in several questions. */
-  it('asks the words of many products found nowhere twenty at a time', async () => {
+  /** A long note's missing lines are all asked for; the API's client splits them into questions (`pickRows`). */
+  it('asks the words of every product found nowhere, in one call', async () => {
     api.whereabouts.mockResolvedValue([]);
     const ids = Array.from({ length: 45 }, (_, at) => `p${at}`);
 
     await facade.loadWhereabouts('c1', ids);
 
-    expect(api.pickProducts.mock.calls.map(([, asked]) => asked.ids.length)).toEqual([20, 20, 5]);
+    expect(api.pickProducts.mock.calls.map(([, asked]) => asked.ids.length)).toEqual([45]);
     expect(facade.whereabouts()?.products).toHaveLength(45);
   });
 

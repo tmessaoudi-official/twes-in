@@ -24,7 +24,7 @@ import type {
 } from '../api/types.gen';
 import type { ReceiverChoice, ReceiverContact, ReceiverRule } from '../shared/receivers/receiver';
 import { isRecordChanged } from '../shared/errors/record-changed';
-import { type PickAsked, pickParams } from '../shared/form/pick-api';
+import { type PickAsked, pickRows } from '../shared/form/pick-api';
 import { apiRangeKey } from '../shared/list/list-filters';
 import type { ListPage } from '../shared/list/list-types';
 import { refusedField } from '../invoices/invoices-api';
@@ -110,11 +110,10 @@ export class PurchasesApi {
    */
   async pickVendors(companyId: string, asked: PickAsked): Promise<VendorOption[]> {
     return this.guard(async () => {
-      const rows = await firstValueFrom(
-        this.http.get<PurchaseOrderVendorPickPurchaseOrderVendorPickRead[]>(
-          `${companyPath(companyId)}/purchase-order-options/vendors`,
-          { params: pickParams(asked) },
-        ),
+      const rows = await pickRows<PurchaseOrderVendorPickPurchaseOrderVendorPickRead>(
+        this.http,
+        `${companyPath(companyId)}/purchase-order-options/vendors`,
+        asked,
       );
       return rows.map((vendor) => ({
         id: vendor.id ?? '',
@@ -127,11 +126,10 @@ export class PurchasesApi {
 
   async pickProducts(companyId: string, asked: PickAsked): Promise<ProductOption[]> {
     return this.guard(async () => {
-      const rows = await firstValueFrom(
-        this.http.get<PurchaseOrderProductPickPurchaseOrderProductPickRead[]>(
-          `${companyPath(companyId)}/purchase-order-options/products`,
-          { params: pickParams(asked) },
-        ),
+      const rows = await pickRows<PurchaseOrderProductPickPurchaseOrderProductPickRead>(
+        this.http,
+        `${companyPath(companyId)}/purchase-order-options/products`,
+        asked,
       );
       return rows.map((product) => ({
         id: product.id ?? '',

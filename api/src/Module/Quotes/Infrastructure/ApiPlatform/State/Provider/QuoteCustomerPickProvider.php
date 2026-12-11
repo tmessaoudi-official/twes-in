@@ -14,6 +14,7 @@ use ApiPlatform\State\ProviderInterface;
 use App\Module\Quotes\Application\QuoteCustomers;
 use App\Module\Quotes\Infrastructure\ApiPlatform\Resource\QuoteCustomerPickResource;
 use App\Module\Quotes\Infrastructure\ApiPlatform\Security\QuotePermission;
+use App\Shared\Infrastructure\ApiPlatform\Payload\AskedIds;
 use App\Shared\Infrastructure\ApiPlatform\Payload\Paging;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
@@ -25,7 +26,7 @@ use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
  */
 final readonly class QuoteCustomerPickProvider implements ProviderInterface
 {
-    public function __construct(private CompanyGuard $guard, private QuoteCustomers $customers)
+    public function __construct(private CompanyGuard $guard, private QuoteCustomers $customers, private AskedIds $asked)
     {
     }
 
@@ -34,7 +35,7 @@ final readonly class QuoteCustomerPickProvider implements ProviderInterface
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), QuotePermission::READ);
 
-        $ids = Paging::uuids($operation, 'ids');
+        $ids = $this->asked->of($operation);
 
         return array_map(QuoteCustomerPickResource::of(...), [] === $ids
             ? $this->customers->matching($company, Paging::text($operation) ?? '')

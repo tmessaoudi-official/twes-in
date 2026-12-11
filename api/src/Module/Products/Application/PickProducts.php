@@ -63,6 +63,8 @@ final readonly class PickProducts
      * The same rows, for products a document already names — what a form opening one needs to show each line without
      * the catalogue. A RETIRED product is answered here and left out of `matching`: a line written last year still
      * names what was sold, but nobody puts it on a new one.
+     * Every id is answered, never a picker's first few; how many one question may name is bounded where it is read
+     * (`AskedIds`).
      *
      * @param list<Uuid> $ids
      *
@@ -70,7 +72,7 @@ final readonly class PickProducts
      */
     public function byIds(Company $company, array $ids): array
     {
-        return $this->rows($company, $this->products->ofIdsInCompany(\array_slice($ids, 0, self::SHOWN), $company->getId()));
+        return $this->rows($company, $this->products->ofIdsInCompany($ids, $company->getId()));
     }
 
     /**

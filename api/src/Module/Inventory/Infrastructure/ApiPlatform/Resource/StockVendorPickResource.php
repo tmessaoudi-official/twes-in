@@ -38,8 +38,8 @@ use Symfony\Component\Serializer\Attribute\Groups;
                     description: 'Words found in the number, name, email, address or registration numbers, whatever their case and accents; under three characters, the exact number only. Left out, the first few by number.',
                 ),
                 'ids' => new QueryParameter(
-                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid'], 'maxItems' => 20],
-                    description: 'Resolves vendors a receipt already names, retired or not, rather than searching. Given, `q` is ignored.',
+                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid']],
+                    description: 'Resolves vendors a receipt already names, retired or not, rather than searching. Given, `q` is ignored. Each is answered; more than the operator\'s `lookup.ids` list limit is refused (`selection_count`).',
                 ),
             ],
         ),

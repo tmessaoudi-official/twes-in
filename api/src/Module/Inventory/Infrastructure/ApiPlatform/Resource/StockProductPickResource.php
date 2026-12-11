@@ -45,8 +45,8 @@ use Symfony\Component\Uid\Uuid;
                     description: 'Words found in the reference or name, or one of its codes spelled whole (which is then offered first), whatever their case and accents; under three characters, the exact reference only. Left out, the first few by reference.',
                 ),
                 'ids' => new QueryParameter(
-                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid'], 'maxItems' => 20],
-                    description: 'Resolves records a movement already names, rather than searching: what a screen needs to show what it holds. Unlike a search, this answers a product no stock is kept of any more, because the movements that were made of it are still there. Given, `q` is ignored.',
+                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid']],
+                    description: 'Resolves records a movement already names, rather than searching: what a screen needs to show what it holds. Unlike a search, this answers a product no stock is kept of any more, because the movements that were made of it are still there. Given, `q` is ignored. Each is answered; more than the operator\'s `lookup.ids` list limit is refused (`selection_count`).',
                 ),
             ],
         ),

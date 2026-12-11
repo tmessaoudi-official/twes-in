@@ -36,7 +36,7 @@ import type {
   ProductOption,
   ResolvedPrice,
 } from '../invoices/invoices-types';
-import { type PickAsked, pickParams } from '../shared/form/pick-api';
+import { type PickAsked, pickRows } from '../shared/form/pick-api';
 import { apiRangeKey } from '../shared/list/list-filters';
 import type { ListPage } from '../shared/list/list-types';
 import { trackingOf } from '../products/products-types';
@@ -106,11 +106,10 @@ export class QuotesApi {
 
   async pickCustomers(companyId: string, asked: PickAsked): Promise<CustomerOption[]> {
     return this.guard(async () => {
-      const rows = await firstValueFrom(
-        this.http.get<QuoteCustomerPickQuoteCustomerPickRead[]>(
-          `${companyPath(companyId)}/quote-options/customers`,
-          { params: pickParams(asked) },
-        ),
+      const rows = await pickRows<QuoteCustomerPickQuoteCustomerPickRead>(
+        this.http,
+        `${companyPath(companyId)}/quote-options/customers`,
+        asked,
       );
       return rows.map((customer) => ({
         id: customer.id ?? '',
@@ -126,11 +125,10 @@ export class QuotesApi {
   /** None while the company has products off: every line is then written by hand. */
   async pickProducts(companyId: string, asked: PickAsked): Promise<ProductOption[]> {
     return this.guard(async () => {
-      const rows = await firstValueFrom(
-        this.http.get<QuoteProductPickQuoteProductPickRead[]>(
-          `${companyPath(companyId)}/quote-options/products`,
-          { params: pickParams(asked) },
-        ),
+      const rows = await pickRows<QuoteProductPickQuoteProductPickRead>(
+        this.http,
+        `${companyPath(companyId)}/quote-options/products`,
+        asked,
       );
       return rows.map((product) => ({
         id: product.id ?? '',

@@ -14,6 +14,7 @@ use ApiPlatform\State\ProviderInterface;
 use App\Module\Inventory\Application\ReadOnHand;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Resource\StockOnHandResource;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Security\StockPermission;
+use App\Shared\Infrastructure\ApiPlatform\Payload\AskedIds;
 use App\Shared\Infrastructure\ApiPlatform\Payload\Paging;
 use App\Tenancy\Application\Establishment\EstablishmentNotFound;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
@@ -23,7 +24,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /** @implements ProviderInterface<StockOnHandResource> */
 final readonly class StockOnHandProvider implements ProviderInterface
 {
-    public function __construct(private ReadOnHand $onHand, private CompanyGuard $guard)
+    public function __construct(private ReadOnHand $onHand, private CompanyGuard $guard, private AskedIds $asked)
     {
     }
 
@@ -41,7 +42,7 @@ final readonly class StockOnHandProvider implements ProviderInterface
             'productId' => $row['product']->getId()->toRfc4122(),
             'unitId' => $row['product']->getUnit()->getId()->toRfc4122(),
             'onHand' => $row['onHand'],
-        ], $this->onHand->at($company, $establishment, \array_slice(Paging::uuids($operation, 'ids'), 0, StockOnHandResource::MOST)));
+        ], $this->onHand->at($company, $establishment, $this->asked->of($operation)));
 
         return $resource;
     }

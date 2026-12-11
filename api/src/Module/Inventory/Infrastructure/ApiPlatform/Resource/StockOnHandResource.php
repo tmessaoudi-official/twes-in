@@ -31,8 +31,8 @@ use Symfony\Component\Serializer\Attribute\Groups;
             normalizationContext: ['groups' => [self::READ], 'skip_null_values' => false],
             parameters: [
                 'ids' => new QueryParameter(
-                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid'], 'maxItems' => self::MOST],
-                    description: 'The products the lines name. Left out, nothing is answered.',
+                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid']],
+                    description: 'The products the lines name, each answered; more than the operator\'s `lookup.ids` list limit is refused (`selection_count`). Left out, nothing is answered.',
                 ),
                 'establishmentId' => new QueryParameter(
                     schema: ['type' => 'string', 'format' => 'uuid'],
@@ -45,8 +45,6 @@ use Symfony\Component\Serializer\Attribute\Groups;
 final class StockOnHandResource
 {
     public const string READ = 'stock_on_hand:read';
-    /** As many products as a long document names, each asked once. */
-    public const int MOST = 100;
 
     /** @var list<array{productId: string, unitId: string, onHand: string}> */
     #[ApiProperty(identifier: false, required: true, schema: [

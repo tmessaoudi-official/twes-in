@@ -59,9 +59,31 @@ final class ListLimitTest extends TestCase
     public function testALimitBelowOneIsRefusedAtStart(): void
     {
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('app.list_limits gives document.lines a limit of 0: a list holds at least one entry.');
+        $this->expectExceptionMessage('app.list_limits gives document.lines a limit of 0: it holds at least 1.');
 
         new ParameterListLimits(['document.lines' => 0]);
+    }
+
+    /** The web asks for records by id in questions of a hundred, so the operator cannot set the limit below them. */
+    public function testTheLookupLimitIsRefusedBelowTheWebsQuestionsAtStart(): void
+    {
+        self::assertSame(100, (new ParameterListLimits([ListLimits::LOOKUP_IDS => 100]))->most(ListLimits::LOOKUP_IDS));
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('app.list_limits gives lookup.ids a limit of 99: it holds at least 100.');
+
+        new ParameterListLimits([ListLimits::LOOKUP_IDS => 99]);
+    }
+
+    /** The floor is the size of the web's questions, which it splits every lookup by id into. */
+    public function testTheFloorIsTheWebsQuestionSize(): void
+    {
+        $file = (string) file_get_contents(\dirname(__DIR__, 6).'/web/src/app/shared/form/pick-api.ts');
+        if (1 !== preg_match('/^export const IDS_PER_QUESTION = (\d+);$/m', $file, $found)) {
+            self::fail('pick-api.ts declares no IDS_PER_QUESTION.');
+        }
+
+        self::assertSame(ParameterListLimits::FLOORS[ListLimits::LOOKUP_IDS], (int) $found[1]);
     }
 
     /** Every list family the code names is one the operator's `app.list_limits` ships a limit for, and no other. */
@@ -80,7 +102,7 @@ final class ListLimitTest extends TestCase
         self::assertSame($families, $names);
         foreach ($shipped as $list => $most) {
             self::assertIsInt($most, $list);
-            self::assertGreaterThanOrEqual(1, $most, $list);
+            self::assertGreaterThanOrEqual(ParameterListLimits::FLOORS[$list] ?? 1, $most, $list);
         }
     }
 

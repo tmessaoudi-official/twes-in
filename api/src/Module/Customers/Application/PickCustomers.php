@@ -43,6 +43,8 @@ final readonly class PickCustomers
      * The same rows, for customers already named — what a form opening a document needs to show who it is for and
      * which taxes that customer's regime allows. A DEACTIVATED customer is answered here and left out of `matching`:
      * a document written last year still names who it was for, but nobody starts a new one for them.
+     * Every id is answered, never a picker's first few; how many one question may name is bounded where it is read
+     * (`AskedIds`).
      *
      * @param list<Uuid> $ids
      *
@@ -50,7 +52,7 @@ final readonly class PickCustomers
      */
     public function byIds(Company $company, array $ids): array
     {
-        return array_map(fn (Customer $customer): array => $this->row($company, $customer), $this->customers->ofIdsInCompany(\array_slice($ids, 0, self::SHOWN), $company->getId()));
+        return array_map(fn (Customer $customer): array => $this->row($company, $customer), $this->customers->ofIdsInCompany($ids, $company->getId()));
     }
 
     /**

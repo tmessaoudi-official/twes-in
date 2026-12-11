@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { typedText } from './typed-text';
 
 /**
@@ -13,6 +14,21 @@ import { typedText } from './typed-text';
  */
 export type PickAsked = { words: string } | { ids: readonly string[] };
 
+/**
+ * How many ids one question names. The API answers every id it is given and refuses more than its `lookup.ids` list
+ * limit, which it never lets go below this (`ParameterListLimits::FLOORS`, held equal by `ListLimitTest`), so a longer
+ * list is asked in several questions rather than refused or cut.
+ */
+export const IDS_PER_QUESTION = 100;
+
+/** The ids, in questions of at most `IDS_PER_QUESTION`, in their order. */
+export function idQuestions(ids: readonly string[]): string[][] {
+  const questions: string[][] = [];
+  for (let at = 0; at < ids.length; at += IDS_PER_QUESTION)
+    questions.push(ids.slice(at, at + IDS_PER_QUESTION));
+  return questions;
+}
+
 /** The query a picker sends. Asked on no words at all, it sends nothing, so the API answers its own first few. */
 export function pickParams(asked: PickAsked): HttpParams {
   if ('ids' in asked) {
@@ -22,4 +38,17 @@ export function pickParams(asked: PickAsked): HttpParams {
   }
   const words = typedText(asked.words);
   return words === '' ? new HttpParams() : new HttpParams().set('q', words);
+}
+
+/**
+ * What a picker's API answers: for words, one question; for ids, every record they name, asked in as many questions as
+ * `IDS_PER_QUESTION` makes, one after the other.
+ */
+export async function pickRows<T>(http: HttpClient, url: string, asked: PickAsked): Promise<T[]> {
+  if (!('ids' in asked)) return firstValueFrom(http.get<T[]>(url, { params: pickParams(asked) }));
+  const rows: T[] = [];
+  for (const ids of idQuestions(asked.ids)) {
+    rows.push(...(await firstValueFrom(http.get<T[]>(url, { params: pickParams({ ids }) }))));
+  }
+  return rows;
 }

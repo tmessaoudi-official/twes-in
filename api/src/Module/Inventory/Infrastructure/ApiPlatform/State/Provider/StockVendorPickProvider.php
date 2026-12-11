@@ -16,6 +16,7 @@ use App\Module\Inventory\Infrastructure\ApiPlatform\Resource\StockVendorPickReso
 use App\Module\Inventory\Infrastructure\ApiPlatform\Security\StockPermission;
 use App\Module\Vendors\Application\PickVendors;
 use App\ModuleRegistry\Application\ModuleStates;
+use App\Shared\Infrastructure\ApiPlatform\Payload\AskedIds;
 use App\Shared\Infrastructure\ApiPlatform\Payload\Paging;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
@@ -28,7 +29,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final readonly class StockVendorPickProvider implements ProviderInterface
 {
-    public function __construct(private CompanyGuard $guard, private PickVendors $vendors, private ModuleStates $modules)
+    public function __construct(private CompanyGuard $guard, private PickVendors $vendors, private ModuleStates $modules, private AskedIds $asked)
     {
     }
 
@@ -41,7 +42,7 @@ final readonly class StockVendorPickProvider implements ProviderInterface
             throw new NotFoundHttpException('No such company.');
         }
 
-        $ids = Paging::uuids($operation, 'ids');
+        $ids = $this->asked->of($operation);
 
         return array_map(StockVendorPickResource::of(...), [] === $ids
             ? $this->vendors->matching($company, Paging::text($operation) ?? '')

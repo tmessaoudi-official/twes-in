@@ -36,7 +36,7 @@ import { SILENT } from '../shared/feedback/activity-interceptor';
 import { type ExportFormat, exportAddress } from '../shared/list/export-address';
 import { apiRangeKey } from '../shared/list/list-filters';
 import type { ListPage } from '../shared/list/list-types';
-import { type PickAsked, pickParams } from '../shared/form/pick-api';
+import { type PickAsked, pickRows } from '../shared/form/pick-api';
 import {
   DELIVERY_NOTE_STATUSES,
   type DeliveryNoteInput,
@@ -119,11 +119,10 @@ export class DeliveryNotesApi {
    */
   async pickCustomers(companyId: string, asked: PickAsked): Promise<CustomerOption[]> {
     return this.guard(async () => {
-      const rows = await firstValueFrom(
-        this.http.get<DeliveryNoteCustomerPickDeliveryNoteCustomerPickRead[]>(
-          `${companyPath(companyId)}/delivery-note-options/customers`,
-          { params: pickParams(asked) },
-        ),
+      const rows = await pickRows<DeliveryNoteCustomerPickDeliveryNoteCustomerPickRead>(
+        this.http,
+        `${companyPath(companyId)}/delivery-note-options/customers`,
+        asked,
       );
       return rows.map((customer) => ({
         id: customer.id ?? '',
@@ -137,11 +136,10 @@ export class DeliveryNotesApi {
 
   async pickProducts(companyId: string, asked: PickAsked): Promise<ProductOption[]> {
     return this.guard(async () => {
-      const rows = await firstValueFrom(
-        this.http.get<DeliveryNoteProductPickDeliveryNoteProductPickRead[]>(
-          `${companyPath(companyId)}/delivery-note-options/products`,
-          { params: pickParams(asked) },
-        ),
+      const rows = await pickRows<DeliveryNoteProductPickDeliveryNoteProductPickRead>(
+        this.http,
+        `${companyPath(companyId)}/delivery-note-options/products`,
+        asked,
       );
       return rows.map((product) => ({
         id: product.id ?? '',

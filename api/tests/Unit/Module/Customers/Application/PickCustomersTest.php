@@ -57,4 +57,21 @@ final class PickCustomersTest extends TestCase
 
         self::assertSame([true, false], array_column($pick->byIds($company, [$suspended->getId(), $standard->getId()]), 'asksPurchaseAttestation'));
     }
+
+    /** A form names every customer its documents hold: the lookup by id answers each one, never a picker's worth. */
+    public function testEveryNamedCustomerIsResolvedByIdNotOnlyAPickersWorth(): void
+    {
+        $company = new Company('Atelier', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
+        $customers = new InMemoryCustomers();
+        $now = new \DateTimeImmutable('2026-12-03');
+        $ids = [];
+        for ($n = 1; $n <= 25; ++$n) {
+            $customer = Customer::create($company, \sprintf('CLI-%04d', $n), new CustomerProfile(CustomerKind::Company, 'Client '.$n), null, new CustomerTaxRegime('TN', 'standard', 'fiscal.regime.standard', [], null, 0, $now), [], $now);
+            $customers->save($customer);
+            $ids[] = $customer->getId();
+        }
+        $pick = new PickCustomers($customers, new ExcludedTaxFamilies(ShippedFiscalPresets::presets()), ShippedFiscalPresets::presets());
+
+        self::assertCount(25, $pick->byIds($company, $ids));
+    }
 }

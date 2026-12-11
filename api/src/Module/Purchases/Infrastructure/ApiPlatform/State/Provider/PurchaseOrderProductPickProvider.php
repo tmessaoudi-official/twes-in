@@ -16,6 +16,7 @@ use App\Module\Purchases\Application\OrderProduct;
 use App\Module\Purchases\Application\OrderProducts;
 use App\Module\Purchases\Infrastructure\ApiPlatform\Resource\PurchaseOrderProductPickResource;
 use App\Module\Purchases\Infrastructure\ApiPlatform\Security\PurchaseOrderPermission;
+use App\Shared\Infrastructure\ApiPlatform\Payload\AskedIds;
 use App\Shared\Infrastructure\ApiPlatform\Payload\Paging;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
@@ -23,7 +24,7 @@ use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 /** @implements ProviderInterface<PurchaseOrderProductPickResource> */
 final readonly class PurchaseOrderProductPickProvider implements ProviderInterface
 {
-    public function __construct(private CompanyGuard $guard, private OrderProducts $products)
+    public function __construct(private CompanyGuard $guard, private OrderProducts $products, private AskedIds $asked)
     {
     }
 
@@ -32,7 +33,7 @@ final readonly class PurchaseOrderProductPickProvider implements ProviderInterfa
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), PurchaseOrderPermission::READ);
         $seesCost = $this->guard->may($company, ProductPermission::COST_READ);
-        $ids = Paging::uuids($operation, 'ids');
+        $ids = $this->asked->of($operation);
 
         return array_map(
             static fn (OrderProduct $product): PurchaseOrderProductPickResource => PurchaseOrderProductPickResource::of($product, $seesCost),

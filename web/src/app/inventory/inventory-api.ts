@@ -44,7 +44,7 @@ import type {
 import { type ExportFormat, exportAddress } from '../shared/list/export-address';
 import { apiRangeKey } from '../shared/list/list-filters';
 import type { ListPage } from '../shared/list/list-types';
-import { type PickAsked, pickParams } from '../shared/form/pick-api';
+import { type PickAsked, pickRows, idQuestions } from '../shared/form/pick-api';
 import {
   type CostBasis,
   type CountContext,
@@ -93,8 +93,6 @@ import { typedText } from '../shared/form/typed-text';
 import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
-/** How many products one question about stock on hand may name (`StockOnHandResource::MOST`). */
-const ON_HAND_MOST = 100;
 /** How many products one question about a count may name (`ReadCountContext::MOST`). */
 const COUNT_CONTEXT_MOST = 100;
 
@@ -135,11 +133,10 @@ export class InventoryApi {
    */
   async pickProducts(companyId: string, asked: PickAsked): Promise<StockProductOption[]> {
     return this.guard(async () => {
-      const rows = await firstValueFrom(
-        this.http.get<StockProductPickStockProductPickRead[]>(
-          `${path(companyId, 'stock-options')}/products`,
-          { params: pickParams(asked) },
-        ),
+      const rows = await pickRows<StockProductPickStockProductPickRead>(
+        this.http,
+        `${path(companyId, 'stock-options')}/products`,
+        asked,
       );
       return rows.map((product) => ({
         id: product.id ?? '',
@@ -164,17 +161,21 @@ export class InventoryApi {
   ): Promise<StockOnHand[]> {
     if (productIds.length === 0) return [];
     return this.guard(async () => {
-      let params = new HttpParams();
-      // The API takes at most this many at once: a longer document is told of its first hundred.
-      for (const id of productIds.slice(0, ON_HAND_MOST)) params = params.append('ids[]', id);
-      if (establishmentId !== null) params = params.set('establishmentId', establishmentId);
-      const answer = await firstValueFrom(
-        this.http.get<StockOnHandStockOnHandRead>(`${path(companyId, 'stock-options')}/on-hand`, {
-          params,
-          context: new HttpContext().set(SILENT, true),
-        }),
-      );
-      return (answer.items ?? []).map((item) => ({
+      // Every product the lines name is answered: a longer document is asked in several questions.
+      const answers = [];
+      for (const ids of idQuestions(productIds)) {
+        let params = new HttpParams();
+        for (const id of ids) params = params.append('ids[]', id);
+        if (establishmentId !== null) params = params.set('establishmentId', establishmentId);
+        const answer = await firstValueFrom(
+          this.http.get<StockOnHandStockOnHandRead>(`${path(companyId, 'stock-options')}/on-hand`, {
+            params,
+            context: new HttpContext().set(SILENT, true),
+          }),
+        );
+        answers.push(answer.items ?? []);
+      }
+      return answers.flat().map((item) => ({
         productId: item.productId,
         unitId: item.unitId,
         onHand: item.onHand,
@@ -223,11 +224,10 @@ export class InventoryApi {
    */
   async pickVendors(companyId: string, asked: PickAsked): Promise<StockVendorOption[]> {
     return this.guard(async () => {
-      const rows = await firstValueFrom(
-        this.http.get<StockVendorPickStockVendorPickRead[]>(
-          `${path(companyId, 'stock-options')}/vendors`,
-          { params: pickParams(asked) },
-        ),
+      const rows = await pickRows<StockVendorPickStockVendorPickRead>(
+        this.http,
+        `${path(companyId, 'stock-options')}/vendors`,
+        asked,
       );
       return rows.map((vendor) => ({
         id: vendor.id ?? '',

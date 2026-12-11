@@ -14,6 +14,7 @@ use ApiPlatform\State\ProviderInterface;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Resource\DeliveryNoteProductPickResource;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Security\DeliveryNotePermission;
 use App\Module\Products\Application\PickProducts;
+use App\Shared\Infrastructure\ApiPlatform\Payload\AskedIds;
 use App\Shared\Infrastructure\ApiPlatform\Payload\Paging;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
@@ -26,7 +27,7 @@ use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
  */
 final readonly class DeliveryNoteProductPickProvider implements ProviderInterface
 {
-    public function __construct(private CompanyGuard $guard, private PickProducts $products)
+    public function __construct(private CompanyGuard $guard, private PickProducts $products, private AskedIds $asked)
     {
     }
 
@@ -35,7 +36,7 @@ final readonly class DeliveryNoteProductPickProvider implements ProviderInterfac
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), DeliveryNotePermission::READ);
 
-        $ids = Paging::uuids($operation, 'ids');
+        $ids = $this->asked->of($operation);
 
         return array_map(DeliveryNoteProductPickResource::of(...), [] === $ids
             ? $this->products->matching($company, Paging::text($operation) ?? '')

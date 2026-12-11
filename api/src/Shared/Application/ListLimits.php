@@ -42,6 +42,13 @@ interface ListLimits
     /** The permissions a role holds. */
     public const string ROLE_PERMISSIONS = 'role.permissions';
 
+    /**
+     * The records one question names by id: a form opening a document asks for every product and customer its lines and
+     * header name, a stock column for every product shown. The web asks in questions of `ParameterListLimits::FLOORS`
+     * ids at most, so the limit never goes below that.
+     */
+    public const string LOOKUP_IDS = 'lookup.ids';
+
     /** At least 1. */
     public function most(string $list): int;
 }

@@ -31,8 +31,8 @@ use Symfony\Component\Serializer\Attribute\Groups;
             normalizationContext: ['groups' => [self::READ], 'skip_null_values' => false],
             parameters: [
                 'ids' => new QueryParameter(
-                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid'], 'maxItems' => 20],
-                    description: 'The products the screen lists. Left out, nothing is answered.',
+                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid']],
+                    description: 'The products the screen lists. Left out, nothing is answered. Each is answered; more than the operator\'s `lookup.ids` list limit is refused (`selection_count`).',
                 ),
             ],
         ),

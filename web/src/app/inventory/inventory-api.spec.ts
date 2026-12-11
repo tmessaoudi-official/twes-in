@@ -263,12 +263,21 @@ describe('InventoryApi', () => {
     unnamed.flush({});
     expect(await main).toEqual([]);
 
+    // A longer document is asked in questions of a hundred, every product answered, never its first hundred alone.
     const many = Array.from({ length: 101 }, (_, at) => `p${at}`);
-    const first = api.onHand('c1', 'e1', many);
-    const capped = http.expectOne((each) => each.url === '/api/companies/c1/stock-options/on-hand');
-    expect(capped.request.params.getAll('ids[]')).toEqual(many.slice(0, 100));
-    capped.flush({ items: [] });
-    await first;
+    const all = api.onHand('c1', 'e1', many);
+    const firstQuestion = http.expectOne(
+      (each) => each.url === '/api/companies/c1/stock-options/on-hand',
+    );
+    expect(firstQuestion.request.params.getAll('ids[]')).toEqual(many.slice(0, 100));
+    firstQuestion.flush({ items: [{ productId: 'p0', unitId: 'u1', onHand: '1.000' }] });
+    const secondQuestion = await vi.waitFor(() =>
+      http.expectOne((each) => each.url === '/api/companies/c1/stock-options/on-hand'),
+    );
+    expect(secondQuestion.request.params.getAll('ids[]')).toEqual(['p100']);
+    expect(secondQuestion.request.params.get('establishmentId')).toBe('e1');
+    secondQuestion.flush({ items: [{ productId: 'p100', unitId: 'u1', onHand: '2.000' }] });
+    expect((await all).map((item) => item.productId)).toEqual(['p0', 'p100']);
 
     expect(await api.onHand('c1', 'e1', [])).toEqual([]);
     http.verify();

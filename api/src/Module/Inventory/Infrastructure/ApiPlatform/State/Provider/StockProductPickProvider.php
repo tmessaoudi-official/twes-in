@@ -19,6 +19,7 @@ use App\Module\Products\Application\PickProducts;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\Repository\ProductRepository;
 use App\Module\Products\Domain\ValueObject\ProductKind;
+use App\Shared\Infrastructure\ApiPlatform\Payload\AskedIds;
 use App\Shared\Infrastructure\ApiPlatform\Payload\Paging;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
@@ -46,6 +47,7 @@ final readonly class StockProductPickProvider implements ProviderInterface
     public const int SCANNED = 200;
 
     public function __construct(
+        private AskedIds $asked,
         private CompanyGuard $guard,
         private ProductRepository $products,
         private KeepStock $stock,
@@ -58,7 +60,7 @@ final readonly class StockProductPickProvider implements ProviderInterface
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), StockPermission::READ);
 
-        $ids = Paging::uuids($operation, 'ids');
+        $ids = $this->asked->of($operation);
         if ([] !== $ids) {
             // What a movement names is answered whether or not stock is still kept of it: the movement happened.
             return $this->picks($company, $this->products->ofIdsInCompany($ids, $company->getId()));

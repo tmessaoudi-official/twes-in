@@ -15,12 +15,20 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 /** The limits as `app.list_limits` writes them, each checked at start. */
 final readonly class ParameterListLimits implements ListLimits
 {
+    /**
+     * The lowest limit a list may be given where the web relies on it: the web asks for records by id a hundred at a
+     * time (`IDS_PER_QUESTION`, web/src/app/shared/form/pick-api.ts, held equal by `ListLimitsTest`), so a lower limit
+     * would refuse the screens' own questions.
+     */
+    public const array FLOORS = [ListLimits::LOOKUP_IDS => 100];
+
     /** @param array<string, int> $limits */
     public function __construct(#[Autowire(param: 'app.list_limits')] private array $limits)
     {
         foreach ($limits as $list => $most) {
-            if ($most < 1) {
-                throw new \LogicException(\sprintf('app.list_limits gives %s a limit of %d: a list holds at least one entry.', $list, $most));
+            $floor = self::FLOORS[$list] ?? 1;
+            if ($most < $floor) {
+                throw new \LogicException(\sprintf('app.list_limits gives %s a limit of %d: it holds at least %d.', $list, $most, $floor));
             }
         }
     }

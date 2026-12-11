@@ -14,6 +14,7 @@ use ApiPlatform\State\ProviderInterface;
 use App\Module\Invoices\Infrastructure\ApiPlatform\Resource\InvoiceProductPickResource;
 use App\Module\Invoices\Infrastructure\ApiPlatform\Security\InvoicePermission;
 use App\Module\Products\Application\PickProducts;
+use App\Shared\Infrastructure\ApiPlatform\Payload\AskedIds;
 use App\Shared\Infrastructure\ApiPlatform\Payload\Paging;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
@@ -25,7 +26,7 @@ use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
  */
 final readonly class InvoiceProductPickProvider implements ProviderInterface
 {
-    public function __construct(private CompanyGuard $guard, private PickProducts $products)
+    public function __construct(private CompanyGuard $guard, private PickProducts $products, private AskedIds $asked)
     {
     }
 
@@ -34,7 +35,7 @@ final readonly class InvoiceProductPickProvider implements ProviderInterface
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), InvoicePermission::READ);
 
-        $ids = Paging::uuids($operation, 'ids');
+        $ids = $this->asked->of($operation);
 
         return array_map(InvoiceProductPickResource::of(...), [] === $ids
             ? $this->products->matching($company, Paging::text($operation) ?? '')

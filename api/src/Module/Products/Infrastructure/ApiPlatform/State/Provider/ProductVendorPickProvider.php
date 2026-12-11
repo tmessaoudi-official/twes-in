@@ -14,6 +14,7 @@ use ApiPlatform\State\ProviderInterface;
 use App\Module\Products\Application\Vendors\ProductVendorPicks;
 use App\Module\Products\Infrastructure\ApiPlatform\Resource\ProductVendorPickResource;
 use App\Module\Products\Infrastructure\ApiPlatform\Security\ProductPermission;
+use App\Shared\Infrastructure\ApiPlatform\Payload\AskedIds;
 use App\Shared\Infrastructure\ApiPlatform\Payload\Paging;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
@@ -27,7 +28,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final readonly class ProductVendorPickProvider implements ProviderInterface
 {
-    public function __construct(private CompanyGuard $guard, private ProductVendorPicks $vendors)
+    public function __construct(private CompanyGuard $guard, private ProductVendorPicks $vendors, private AskedIds $asked)
     {
     }
 
@@ -40,7 +41,7 @@ final readonly class ProductVendorPickProvider implements ProviderInterface
             throw new NotFoundHttpException('No such company.');
         }
 
-        $ids = Paging::uuids($operation, 'ids');
+        $ids = $this->asked->of($operation);
 
         return array_map(ProductVendorPickResource::of(...), [] === $ids
             ? $this->vendors->matching($company, Paging::text($operation) ?? '')

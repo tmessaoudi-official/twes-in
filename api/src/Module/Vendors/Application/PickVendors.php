@@ -39,6 +39,8 @@ final readonly class PickVendors
     /**
      * The same rows for vendors already named. A RETIRED vendor is answered here and left out of `matching`: an
      * expense recorded last year still names who it was paid to, but nobody records a new one against them.
+     * Every id is answered, never a picker's first few; how many one question may name is bounded where it is read
+     * (`AskedIds`).
      *
      * @param list<Uuid> $ids
      *
@@ -46,7 +48,7 @@ final readonly class PickVendors
      */
     public function byIds(Company $company, array $ids): array
     {
-        return array_map(self::row(...), $this->vendors->ofIdsInCompany(\array_slice($ids, 0, self::SHOWN), $company->getId()));
+        return array_map(self::row(...), $this->vendors->ofIdsInCompany($ids, $company->getId()));
     }
 
     /** @return array{id: string, number: string, name: string, paymentTermsDays: int|null, defaultExpenseCategoryId: string|null} */

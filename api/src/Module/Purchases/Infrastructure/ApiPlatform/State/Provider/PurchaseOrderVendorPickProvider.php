@@ -14,6 +14,7 @@ use ApiPlatform\State\ProviderInterface;
 use App\Module\Purchases\Application\OrderVendors;
 use App\Module\Purchases\Infrastructure\ApiPlatform\Resource\PurchaseOrderVendorPickResource;
 use App\Module\Purchases\Infrastructure\ApiPlatform\Security\PurchaseOrderPermission;
+use App\Shared\Infrastructure\ApiPlatform\Payload\AskedIds;
 use App\Shared\Infrastructure\ApiPlatform\Payload\Paging;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
@@ -21,7 +22,7 @@ use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 /** @implements ProviderInterface<PurchaseOrderVendorPickResource> */
 final readonly class PurchaseOrderVendorPickProvider implements ProviderInterface
 {
-    public function __construct(private CompanyGuard $guard, private OrderVendors $vendors)
+    public function __construct(private CompanyGuard $guard, private OrderVendors $vendors, private AskedIds $asked)
     {
     }
 
@@ -29,7 +30,7 @@ final readonly class PurchaseOrderVendorPickProvider implements ProviderInterfac
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), PurchaseOrderPermission::READ);
-        $ids = Paging::uuids($operation, 'ids');
+        $ids = $this->asked->of($operation);
 
         return array_map(PurchaseOrderVendorPickResource::of(...), [] === $ids
             ? $this->vendors->matching($company, Paging::text($operation) ?? '')

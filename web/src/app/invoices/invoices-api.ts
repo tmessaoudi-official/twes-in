@@ -38,7 +38,7 @@ import type {
 import type { ListPage } from '../shared/list/list-types';
 import type { ReceiverChoice, ReceiverContact } from '../shared/receivers/receiver';
 import { trackingOf } from '../products/products-types';
-import { type PickAsked, pickParams } from '../shared/form/pick-api';
+import { type PickAsked, pickRows } from '../shared/form/pick-api';
 import { apiRangeKey } from '../shared/list/list-filters';
 import {
   AGING_BUCKETS,
@@ -132,11 +132,10 @@ export class InvoicesApi {
    */
   async pickCustomers(companyId: string, asked: PickAsked): Promise<CustomerOption[]> {
     return this.guard(async () => {
-      const rows = await firstValueFrom(
-        this.http.get<InvoiceCustomerPickInvoiceCustomerPickRead[]>(
-          `${companyPath(companyId)}/invoice-options/customers`,
-          { params: pickParams(asked) },
-        ),
+      const rows = await pickRows<InvoiceCustomerPickInvoiceCustomerPickRead>(
+        this.http,
+        `${companyPath(companyId)}/invoice-options/customers`,
+        asked,
       );
       return rows.map((customer) => ({
         id: customer.id ?? '',
@@ -164,11 +163,10 @@ export class InvoicesApi {
 
   async pickProducts(companyId: string, asked: PickAsked): Promise<ProductOption[]> {
     return this.guard(async () => {
-      const rows = await firstValueFrom(
-        this.http.get<InvoiceProductPickInvoiceProductPickRead[]>(
-          `${companyPath(companyId)}/invoice-options/products`,
-          { params: pickParams(asked) },
-        ),
+      const rows = await pickRows<InvoiceProductPickInvoiceProductPickRead>(
+        this.http,
+        `${companyPath(companyId)}/invoice-options/products`,
+        asked,
       );
       return rows.map((product) => ({
         id: product.id ?? '',

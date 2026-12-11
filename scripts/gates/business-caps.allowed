@@ -13,7 +13,6 @@ ProductLabels::MOST moving the page maximum, one parameter with api_platform.yam
 
 # Moving: lists a request hands in (app.list_limits)
 ReadCountContext::MOST moving app.list_limits, the products one stock question names
-StockOnHandResource::MOST moving app.list_limits, the products one stock question names
 StockWhereaboutResource::MOST moving app.list_limits, the products one stock question names
 PriceList::ITEMS_MAX moving app.list_limits, a price list's entries
 ExpenseAmounts::LINES_MAX moving app.list_limits, the lines of a supplier's bill as it prints them
