@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Every `const int` of api/src that business-caps.sh reads, one a line: <Class::NAME> kept|moving <why, or where it goes>.
+# `kept`: no business wants it otherwise: a standard or a format fixes it, a technical chunk or protocol step, a typo
+# guard far above any deliberate value, a setting's own range or default (the value is the setting), the demo's data.
+# `moving`: a business could want it otherwise; it becomes a parameter or a setting with docs/plans/stable-release.plan.md
+# row S6.7 and leaves this list when it does, the ceiling in business-caps.sh coming down with it. A new cap is a
+# parameter from the start, never a new `moving` line.
+
+# Moving: one list page, the selection a bulk act takes (API Platform's page maximum)
+CheckInvoicesInBulk::MOST moving the page maximum, one parameter with api_platform.yaml's
+InvoiceDeliveryNotes::MOST moving the page maximum, one parameter with api_platform.yaml's
+ProductLabels::MOST moving the page maximum, one parameter with api_platform.yaml's
+
+# Moving: lists a request hands in (app.list_limits)
+ReadCountContext::MOST moving app.list_limits, the products one stock question names
+StockOnHandResource::MOST moving app.list_limits, the products one stock question names
+StockWhereaboutResource::MOST moving app.list_limits, the products one stock question names
+PriceList::ITEMS_MAX moving app.list_limits, a price list's entries
+ExpenseAmounts::LINES_MAX moving app.list_limits, the lines of a supplier's bill as it prints them
+CustomFieldDefinition::CHOICES_MAX moving app.list_limits, a custom field's choices
+
+# Moving: what a screen shows at once
+PickCustomers::SHOWN moving a parameter, what a picker shows at once
+PickProducts::SHOWN moving a parameter, what a picker shows at once
+PickVendors::SHOWN moving a parameter, what a picker shows at once
+ProductsForOrders::SHOWN moving a parameter, what a picker shows at once
+VendorsForOrders::SHOWN moving a parameter, what a picker shows at once
+VendorsForProducts::SHOWN moving a parameter, what a picker shows at once
+CustomerScreenProducts::SHOWN moving a parameter, what the customer screen lists at once
+ManageProducts::COST_HISTORY_LIMIT moving a parameter, a product's cost changes read at once
+CompanySubscriptionResource::HISTORY moving a parameter, a subscription's past periods shown
+DeclaresReport::DOCUMENTS_SHOWN moving a parameter, a report row's documents listed
+ManageRoles::NAMED_HOLDERS moving a parameter, the holders a role names before « and N more »
+SummarizeInvoices::CHASE_SHOWN moving a parameter or a setting, the home's invoices to chase
+SummarizeInvoices::CHASE_AHEAD_DAYS moving a setting, how far ahead the home chases an invoice
+SummarizeInvoices::MONTHS moving a parameter or a setting, the home's months of sales
+ListCompaniesOfUser::LIMIT moving a parameter, the companies one person belongs to
+PinCompanyAtSignIn::LIMIT moving a parameter, the companies one person belongs to
+NotificationPreferences::COMPANIES moving a parameter, the companies one person belongs to
+
+# Moving: the worker, pictures, periods and terms, the documents' look
+RunRecurringInvoices::MOST_PER_PASS moving a parameter, what one pass drafts for one schedule
+RunRecurringExpenses::MOST_PER_PASS moving a parameter, what one pass drafts for one schedule
+GdPictures::QUALITY moving a parameter, a photo thumbnail's quality
+JournalPeriod::LONGEST moving a parameter, the longest period an accountant's file covers
+ReportPeriod::LONGEST_DAYS moving a parameter, the longest period a report reads
+InvoiceHeader::TERMS_MAX moving a parameter, the longest payment terms an invoice takes
+VendorProfile::PAYMENT_TERMS_MAX moving a parameter, the longest payment terms a vendor takes
+DocumentWatermark::TURN_DEGREES moving a document design value: the watermark's look is a setting, its presence code
+
+# Kept: a setting's own range or default (the value itself is the setting)
+AccountDeletionSettings::DEFAULT_DAYS kept the setting's default
+AccountDeletionSettings::MAX_DAYS kept the setting's range
+ActivitySettings::DEFAULT_RETENTION_MONTHS kept the setting's default
+ActivitySettings::MAX_RETENTION_MONTHS kept the setting's range: personal data kept no longer than needed
+CompanyClosingSettings::DEFAULT_DAYS kept the setting's default
+CompanyClosingSettings::MAX_DAYS kept the setting's range
+DemoSettings::DEFAULT_MOST kept the platform setting's default
+DemoSettings::MIN_MOST kept the platform setting's range
+DemoSettings::MAX_MOST kept the platform setting's range
+DocumentDesign::DEFAULT_LOGO_WIDTH_MM kept the design setting's default
+DocumentDesign::DEFAULT_LOGO_HEIGHT_MM kept the design setting's default
+DocumentDesign::LOGO_WIDTH_MM_MIN kept the design setting's range, what an A4 page holds
+DocumentDesign::LOGO_WIDTH_MM_MAX kept the design setting's range, what an A4 page holds
+DocumentDesign::LOGO_HEIGHT_MM_MIN kept the design setting's range, what an A4 page holds
+DocumentDesign::LOGO_HEIGHT_MM_MAX kept the design setting's range, what an A4 page holds
+ImportSettings::CEILING kept the platform setting's range
+LicensingDefaults::DEFAULT_HOLD_DAYS kept the platform setting's default
+QuoteSettings::DEFAULT_VALIDITY_DAYS kept the setting's default
+QuoteSettings::MAX_VALIDITY_DAYS kept the setting's range
+RateLimitBounds::FEWEST kept the boot-checked range of the rate limit parameters
+RateLimitBounds::MOST kept the boot-checked range of the rate limit parameters
+RetentionSettings::MAX_EXTRA_YEARS kept the setting's range
+StepUpBounds::SHORTEST_SECONDS kept the boot-checked range of the step-up parameters
+StepUpBounds::LONGEST_SECONDS kept the boot-checked range of the step-up parameters
+StepUpBounds::FEWEST_ATTEMPTS kept the boot-checked range of the step-up parameters
+StepUpBounds::MOST_ATTEMPTS kept the boot-checked range of the step-up parameters
+SubscriptionTerms::MAX_GRACE_DAYS kept the subscription terms' range
+WatermarkIntensity::FLOOR_PERCENT kept the intensity setting's floor: the watermark the law asks for stays legible
+
+# Kept: a typo guard, far above any deliberate value
+BarcodeLine::QUANTITY_MAX kept a typo guard on a quantity typed beside a scan
+BillingPeriod::MAX_COUNT kept a typo guard: a hundred years of months
+DrawStockMap::REPEAT_LIMIT kept a typo guard: fifty racks in one gesture, never a rule about warehouses
+PaymentDeclarationResource::MAX_PERIODS kept a typo guard: a decision is not a decade of free service
+Schedule::MOST_APART kept a schedule's interval as typed: a longer span takes the larger unit
+VenueArea::LEVEL_MIN kept a building's levels as typed
+VenueArea::LEVEL_MAX kept a building's levels as typed
+
+# Kept: a standard, a format or a protocol
+CentrifugoPublisher::SESSION_ENDED kept the realtime connection's close code the web reads
+CompanyLogo::MAX_SIDE kept a picture's decoding bound: what a logo's pixels may cost in memory
+GotenbergPdfRenderer::DOTS kept CSS pixels per inch
+MailStopKeysBounds::SHORTEST_WRITTEN kept a signing key's shortest length
+NumberFormat::MAX_PADDING kept a number's digits as a format writes them
+OtphpTotpCodes::LEEWAY_STEPS kept the authenticator codes' clock leeway, RFC 6238
+PairingEcho::CHOICES_MAX kept the shape of the scanner's echo message
+PictureBlocks::WEBP_METADATA_FLAGS kept WebP's own header bits
+RecoveryCode::GROUP kept a recovery code's printed grouping
+RecordsUndoSettings::HOUR kept seconds in an hour
+SearchText::SHORTEST kept the trigram index's grain: three letters
+ShowAuthenticatorCodeCommand::STEP kept the authenticator code's period, RFC 6238
+WebauthnPasskeyCeremonies::ES256 kept a COSE algorithm identifier
+WebauthnPasskeyCeremonies::RS256 kept a COSE algorithm identifier
+WebauthnPasskeyCeremonies::TIMEOUT_MS kept the passkey ceremony's timeout, as WebAuthn recommends
+XlsxPercentCells::COLUMNS kept a workbook's own sheet size
+XlsxPercentCells::LAST_LINE kept a workbook's own sheet size
+FiscalInventoryCommand::FISCAL kept an exit code
+ExpenseAmountLine::STORED kept the stored decimals of an amount
+CustomerPrice::UNIT kept arithmetic: ten thousand parts of a price
+CustomerPrice::LARGE kept arithmetic: the largest stored price
+
+# Kept: a technical chunk, a pass or a protocol's timing
+ActivityExport::BATCH kept a file's rows read at once
+CustomerExport::BATCH kept a file's rows read at once
+DeliveryNoteExport::BATCH kept a file's rows read at once
+ExpenseExport::BATCH kept a file's rows read at once
+ExpensePurchaseEntries::BATCH kept a file's rows read at once
+InvoiceExport::BATCH kept a file's rows read at once
+InvoicePaymentEntries::BATCH kept a file's rows read at once
+InvoiceSalesDocuments::BATCH kept a file's rows read at once
+ProductExport::BATCH kept a file's rows read at once
+StockLevelExport::BATCH kept a file's rows read at once
+StockMovementExport::BATCH kept a file's rows read at once
+VendorExport::BATCH kept a file's rows read at once
+LetRemovedPhotosGo::BATCH kept the rows one pass lets go
+TellRunOutInvitations::BATCH kept the rows one pass reads
+SealInvoiceChains::SLICE kept the invoices one pass seals
+VerifyInvoiceChains::SLICE kept the invoices one pass verifies
+LetGo::COLLECTED_PAST_ROOTS kept when the worker collects memory
+StagedLiveChanges::ONE_BY_ONE kept when live changes are told as one
+StockProductPickProvider::SCANNED kept the goods a search walks before it cuts its answer
+SubmissionClaims::TURNS kept the tries to claim a submission
+FormatterCountedForms::STRETCH kept the counts a plural rule is tried over
+OpenSpoutReader::SCAN_CHUNK kept the bytes a workbook is scanned in
+ClientErrorController::MAX_FIELD kept a reported browser error's field, cut for the log
+DbalRecordStore::RECORD_STEP kept the order rows are removed in
+DbalRecordStore::OWNED_STEP kept the order rows are removed in
+DbalRecordStore::BELOW_STEP kept the order rows are removed in
+DbalRecordStore::CLEARED_STEP kept the order rows are removed in
+PostgresSessionHandler::REFRESH_AFTER kept when a session's row is written again
+PostgresSessionHandler::CONNECTION_IDLE_TTL kept when an idle database connection is dropped
+DemoEntryController::TRY_AGAIN_AFTER kept the seconds a busy demo pool says to wait
+ScanPairing::CLAIM_WITHIN_SECONDS kept a pairing code's life, a security window
+ScanPairing::ALIVE_SECONDS kept the scanner's heartbeat
+ScanPhoto::WAITS_SECONDS kept how long a phone's photo waits for its tab
+PhonePhotos::HELD_MAX kept the photos one pairing holds between phone and tab
+
+# Kept: development and the demo's data
+DemoDataset::FIRST_DAY kept the demo's data
+DemoDataset::INVOICES kept the demo's data
+DemoDepot::MOST_RACKS kept the demo's data
+ScaleGenerator::CUSTOMER_SET kept the development data generator
+ScaleGenerator::NUMBERING_CHUNK kept the development data generator

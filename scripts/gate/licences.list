@@ -95,6 +95,7 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/folde
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/first-page-imports.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/domain-refusals.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/list-limits.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/business-caps.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/typed-trims.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/typed-emails.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/refusal-answers.test.sh
@@ -230,6 +231,7 @@ gate parallel bash scripts/gates/folder-cap.sh
 gate parallel bash scripts/gates/first-page-imports.sh
 gate parallel bash scripts/gates/domain-refusals.sh
 gate parallel bash scripts/gates/list-limits.sh
+gate parallel bash scripts/gates/business-caps.sh
 gate parallel bash scripts/gates/typed-trims.sh
 gate parallel bash scripts/gates/typed-emails.sh
 gate parallel bash scripts/gates/refusal-answers.sh
