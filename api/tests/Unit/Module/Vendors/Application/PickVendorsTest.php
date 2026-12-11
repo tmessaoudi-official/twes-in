@@ -32,6 +32,20 @@ final class PickVendorsTest extends TestCase
             $ids[] = $vendor->getId();
         }
 
-        self::assertCount(25, new PickVendors($vendors)->byIds($company, $ids));
+        self::assertCount(25, new PickVendors($vendors, 20)->byIds($company, $ids));
+    }
+
+    /** What a picker shows at once is the operator's `app.pickers.shown`, below the old twenty or above it. */
+    public function testAPickerShowsAsManyAsTheOperatorSays(): void
+    {
+        $company = new Company('Atelier', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
+        $vendors = new InMemoryVendors();
+        $now = new \DateTimeImmutable('2026-12-03');
+        for ($n = 1; $n <= 30; ++$n) {
+            $vendors->save(Vendor::create($company, \sprintf('FRN-%04d', $n), new VendorProfile('Fournisseur '.$n), $now));
+        }
+
+        self::assertCount(7, new PickVendors($vendors, 7)->matching($company, 'Fournisseur'));
+        self::assertCount(25, new PickVendors($vendors, 25)->matching($company, 'Fournisseur'));
     }
 }

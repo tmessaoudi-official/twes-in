@@ -174,6 +174,13 @@ parameters:
     # How many of a role's holders a refusal to delete it names, the rest counted (ManageRoles). Checked when the
     # container is built (RoleHoldersBounds): 1 to 50.
     app.roles.named_holders: 5
+    # How many records a picker shows at once while a person types: every form's product, customer and vendor
+    # pickers, the order's and the product's own, and the stock screens' (PickProducts, PickCustomers, PickVendors).
+    # Checked when the container is built (PickerBounds): 5 to 100.
+    app.pickers.shown: 20
+    # How many products the customer screen lists at once (CustomerScreenProducts). Checked when the container is
+    # built (CustomerScreenBounds): 1 to 100, what one lookup by id may always name.
+    app.customer_screen.shown: 8
     # How many past payment declarations a company's subscription page shows, the latest first
     # (CompanySubscriptionProvider). Checked when the container is built (SubscriptionHistoryBounds): 1 to 120.
     app.subscription.history_shown: 10
@@ -393,6 +400,18 @@ services:
     App\Module\Products\Application\ManageProducts:
         arguments:
             $costHistoryShown: '%app.products.cost_history_shown%'
+    App\Module\Products\Application\PickProducts:
+        arguments:
+            $shown: '%app.pickers.shown%'
+    App\Module\Customers\Application\PickCustomers:
+        arguments:
+            $shown: '%app.pickers.shown%'
+    App\Module\Vendors\Application\PickVendors:
+        arguments:
+            $shown: '%app.pickers.shown%'
+    App\Module\Products\Application\CustomerScreenProducts:
+        arguments:
+            $shown: '%app.customer_screen.shown%'
     App\Tenancy\Application\Role\ManageRoles:
         arguments:
             $namedHolders: '%app.roles.named_holders%'

@@ -19,13 +19,6 @@ ExpenseAmounts::LINES_MAX moving app.list_limits, the lines of a supplier's bill
 CustomFieldDefinition::CHOICES_MAX moving app.list_limits, a custom field's choices
 
 # Moving: what a screen shows at once
-PickCustomers::SHOWN moving a parameter, what a picker shows at once
-PickProducts::SHOWN moving a parameter, what a picker shows at once
-PickVendors::SHOWN moving a parameter, what a picker shows at once
-ProductsForOrders::SHOWN moving a parameter, what a picker shows at once
-VendorsForOrders::SHOWN moving a parameter, what a picker shows at once
-VendorsForProducts::SHOWN moving a parameter, what a picker shows at once
-CustomerScreenProducts::SHOWN moving a parameter, what the customer screen lists at once
 SummarizeInvoices::CHASE_SHOWN moving a parameter or a setting, the home's invoices to chase
 SummarizeInvoices::CHASE_AHEAD_DAYS moving a setting, how far ahead the home chases an invoice
 SummarizeInvoices::MONTHS moving a parameter or a setting, the home's months of sales

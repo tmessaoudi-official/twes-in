@@ -24,19 +24,17 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class PickCustomers
 {
-    /** What a picker shows at once: enough to recognise the right one, few enough to read (§ 7, 2026-09-17). */
-    public const int SHOWN = 20;
-
-    public function __construct(private CustomerRepository $customers, private ExcludedTaxFamilies $excluded, private FiscalPresets $presets)
+    /** @param int $shown what a picker shows at once, the operator's `app.pickers.shown` */
+    public function __construct(private CustomerRepository $customers, private ExcludedTaxFamilies $excluded, private FiscalPresets $presets, private int $shown)
     {
     }
 
     /**
      * @return list<array{id: string, number: string, name: string, excludedFamilies: list<string>, defaultDiscountRate: string|null, defaultTaxComponentIds: list<string>, deliveryAddress: array{line1: string|null, line2: string|null, postalCode: string|null, city: string|null, countryCode: string|null}, asksPurchaseAttestation: bool}>
      */
-    public function matching(Company $company, string $words, int $limit = self::SHOWN): array
+    public function matching(Company $company, string $words): array
     {
-        return array_map(fn (Customer $customer): array => $this->row($company, $customer), $this->customers->pick($company->getId(), $words, max(1, min($limit, self::SHOWN))));
+        return array_map(fn (Customer $customer): array => $this->row($company, $customer), $this->customers->pick($company->getId(), $words, $this->shown));
     }
 
     /**

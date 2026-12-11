@@ -13,17 +13,20 @@ use App\Module\Purchases\Application\OrderVendor;
 use App\Module\Purchases\Application\OrderVendors;
 use App\Module\Vendors\Domain\Model\Vendor;
 use App\Module\Vendors\Domain\Repository\VendorRepository;
+use App\Shared\Infrastructure\Http\PickerBounds;
 use App\Tenancy\Domain\Model\Company;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Uid\Uuid;
 
 /** Answers the purchases module's `OrderVendors` port out of this module. */
 final readonly class VendorsForOrders implements OrderVendors
 {
-    /** As many as a picker shows, the same as every other picker. */
-    private const int SHOWN = 20;
-
-    public function __construct(private VendorRepository $vendors)
-    {
+    public function __construct(
+        private VendorRepository $vendors,
+        /** As many as a picker shows, the same as every other picker. */
+        #[Autowire(param: PickerBounds::SHOWN)]
+        private int $shown,
+    ) {
     }
 
     public function ofId(Company $company, Uuid $id): ?OrderVendor
@@ -35,7 +38,7 @@ final readonly class VendorsForOrders implements OrderVendors
 
     public function matching(Company $company, string $words): array
     {
-        return array_map(self::vendor(...), $this->vendors->pick($company->getId(), $words, self::SHOWN));
+        return array_map(self::vendor(...), $this->vendors->pick($company->getId(), $words, $this->shown));
     }
 
     public function named(Company $company, string $words): array

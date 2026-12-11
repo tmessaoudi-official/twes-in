@@ -15,16 +15,20 @@ use App\Module\Vendors\Domain\Model\Vendor;
 use App\Module\Vendors\Domain\Repository\VendorRepository;
 use App\Module\Vendors\Infrastructure\Module\VendorsModule;
 use App\ModuleRegistry\Application\ModuleStates;
+use App\Shared\Infrastructure\Http\PickerBounds;
 use App\Tenancy\Domain\Model\Company;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /** Answers the products module's `ProductVendorPicks` port out of this module. */
 final readonly class VendorsForProducts implements ProductVendorPicks
 {
-    /** As many as a picker shows, the same as every other picker. */
-    private const int SHOWN = 20;
-
-    public function __construct(private VendorRepository $vendors, private ModuleStates $modules)
-    {
+    public function __construct(
+        private VendorRepository $vendors,
+        private ModuleStates $modules,
+        /** As many as a picker shows, the same as every other picker. */
+        #[Autowire(param: PickerBounds::SHOWN)]
+        private int $shown,
+    ) {
     }
 
     public function available(Company $company): bool
@@ -34,7 +38,7 @@ final readonly class VendorsForProducts implements ProductVendorPicks
 
     public function matching(Company $company, string $words): array
     {
-        return array_map(self::pick(...), $this->vendors->pick($company->getId(), $words, self::SHOWN));
+        return array_map(self::pick(...), $this->vendors->pick($company->getId(), $words, $this->shown));
     }
 
     public function ofIds(Company $company, array $ids): array

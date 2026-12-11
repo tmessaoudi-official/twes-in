@@ -34,7 +34,7 @@ final class PickCustomersTest extends TestCase
         $now = new \DateTimeImmutable('2026-09-25');
         $customer = Customer::create($company, 'CLI-0001', new CustomerProfile(CustomerKind::Company, 'Maison Durand'), null, new CustomerTaxRegime('FR', 'standard', 'fiscal.regime.standard', [], null, 0, $now), [], $now);
         $customers->save($customer);
-        $pick = new PickCustomers($customers, new ExcludedTaxFamilies(ShippedFiscalPresets::presets()), ShippedFiscalPresets::presets());
+        $pick = new PickCustomers($customers, new ExcludedTaxFamilies(ShippedFiscalPresets::presets()), ShippedFiscalPresets::presets(), 20);
 
         self::assertSame([], $pick->byIds($company, [$customer->getId()])[0]['excludedFamilies']);
 
@@ -53,7 +53,7 @@ final class PickCustomersTest extends TestCase
         $standard = Customer::create($company, 'CLI-0002', new CustomerProfile(CustomerKind::Company, 'Maison Ben Ali'), null, new CustomerTaxRegime('TN', 'standard', 'fiscal.regime.standard', [], null, 0, $now), [], $now);
         $customers->save($suspended);
         $customers->save($standard);
-        $pick = new PickCustomers($customers, new ExcludedTaxFamilies(ShippedFiscalPresets::presets()), ShippedFiscalPresets::presets());
+        $pick = new PickCustomers($customers, new ExcludedTaxFamilies(ShippedFiscalPresets::presets()), ShippedFiscalPresets::presets(), 20);
 
         self::assertSame([true, false], array_column($pick->byIds($company, [$suspended->getId(), $standard->getId()]), 'asksPurchaseAttestation'));
     }
@@ -70,7 +70,7 @@ final class PickCustomersTest extends TestCase
             $customers->save($customer);
             $ids[] = $customer->getId();
         }
-        $pick = new PickCustomers($customers, new ExcludedTaxFamilies(ShippedFiscalPresets::presets()), ShippedFiscalPresets::presets());
+        $pick = new PickCustomers($customers, new ExcludedTaxFamilies(ShippedFiscalPresets::presets()), ShippedFiscalPresets::presets(), 20);
 
         self::assertCount(25, $pick->byIds($company, $ids));
     }

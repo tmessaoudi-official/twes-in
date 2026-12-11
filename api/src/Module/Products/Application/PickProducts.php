@@ -27,19 +27,17 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class PickProducts
 {
-    /** What a picker shows at once: enough to recognise the right one, few enough to read. */
-    public const int SHOWN = 20;
-
-    public function __construct(private ProductRepository $products, private ProductPhotoRepository $photos)
+    /** @param int $shown what a picker shows at once, the operator's `app.pickers.shown` */
+    public function __construct(private ProductRepository $products, private ProductPhotoRepository $photos, private int $shown)
     {
     }
 
     /**
      * @return list<array{id: string, reference: string, name: string, unitId: string, unitPriceNet: string, defaultTaxComponentIds: list<string>, tracking: string, mainPhotoId: string|null}>
      */
-    public function matching(Company $company, string $words, int $limit = self::SHOWN): array
+    public function matching(Company $company, string $words): array
     {
-        return $this->rows($company, $this->products->pick($company->getId(), $words, max(1, min($limit, self::SHOWN))));
+        return $this->rows($company, $this->products->pick($company->getId(), $words, $this->shown));
     }
 
     /**

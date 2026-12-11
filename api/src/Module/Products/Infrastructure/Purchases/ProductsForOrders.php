@@ -17,22 +17,26 @@ use App\Module\Products\Domain\ValueObject\BarcodeRole;
 use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Module\Purchases\Application\OrderProduct;
 use App\Module\Purchases\Application\OrderProducts;
+use App\Shared\Infrastructure\Http\PickerBounds;
 use App\Tenancy\Domain\Model\Company;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Uid\Uuid;
 
 /** Answers the purchases module's `OrderProducts` port out of this module: only goods are offered to order. */
 final readonly class ProductsForOrders implements OrderProducts
 {
-    /** As many as a picker shows, the same as every other picker. */
-    private const int SHOWN = 20;
-
-    public function __construct(private ProductRepository $products, private PickProducts $picks)
-    {
+    public function __construct(
+        private ProductRepository $products,
+        private PickProducts $picks,
+        /** As many as a picker shows, the same as every other picker. */
+        #[Autowire(param: PickerBounds::SHOWN)]
+        private int $shown,
+    ) {
     }
 
     public function matching(Company $company, string $words): array
     {
-        return array_map(self::product(...), $this->products->pick($company->getId(), $words, self::SHOWN, ProductKind::Goods));
+        return array_map(self::product(...), $this->products->pick($company->getId(), $words, $this->shown, ProductKind::Goods));
     }
 
     public function unoffered(Company $company, string $words): array

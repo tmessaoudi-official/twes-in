@@ -21,19 +21,17 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class PickVendors
 {
-    /** What a picker shows at once: enough to recognise the right one, few enough to read (§ 7, 2026-09-17). */
-    public const int SHOWN = 20;
-
-    public function __construct(private VendorRepository $vendors)
+    /** @param int $shown what a picker shows at once, the operator's `app.pickers.shown` */
+    public function __construct(private VendorRepository $vendors, private int $shown)
     {
     }
 
     /**
      * @return list<array{id: string, number: string, name: string, paymentTermsDays: int|null, defaultExpenseCategoryId: string|null}>
      */
-    public function matching(Company $company, string $words, int $limit = self::SHOWN): array
+    public function matching(Company $company, string $words): array
     {
-        return array_map(self::row(...), $this->vendors->pick($company->getId(), $words, max(1, min($limit, self::SHOWN))));
+        return array_map(self::row(...), $this->vendors->pick($company->getId(), $words, $this->shown));
     }
 
     /**

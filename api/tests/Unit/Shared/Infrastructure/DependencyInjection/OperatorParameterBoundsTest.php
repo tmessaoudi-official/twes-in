@@ -26,6 +26,7 @@ use App\Licensing\Infrastructure\Http\SubscriptionHistoryBounds;
 use App\Licensing\Infrastructure\Scheduler\LapseNoticeBounds;
 use App\Module\DeliveryNotes\Infrastructure\Watch\DraftWatchBounds;
 use App\Module\Products\Infrastructure\Http\CostHistoryBounds;
+use App\Module\Products\Infrastructure\Http\CustomerScreenBounds;
 use App\Module\Products\Infrastructure\Http\PhotoCacheBounds;
 use App\Module\Products\Infrastructure\Scheduler\RemovedPhotosBounds;
 use App\Module\Recurring\Infrastructure\Scheduler\RecurringPassBounds;
@@ -37,6 +38,7 @@ use App\Shared\Infrastructure\ErrorReporting\ClientErrorBounds;
 use App\Shared\Infrastructure\ErrorReporting\ErrorReportingMasksBounds;
 use App\Shared\Infrastructure\Health\HealthBounds;
 use App\Shared\Infrastructure\Http\LongRequestBounds;
+use App\Shared\Infrastructure\Http\PickerBounds;
 use App\Shared\Infrastructure\Http\RateLimitBounds;
 use App\Shared\Infrastructure\Realtime\RealtimeTokenBounds;
 use App\Shared\Infrastructure\Submissions\SubmissionRetryBounds;
@@ -130,6 +132,9 @@ final class OperatorParameterBoundsTest extends TestCase
         self::assertSame(200, $parameters['app.products.cost_history_shown']);
         self::assertSame(200, $parameters['app.reports.documents_shown']);
         self::assertSame(5, $parameters['app.roles.named_holders']);
+        // PickProducts, PickCustomers and PickVendors::SHOWN, and CustomerScreenProducts::SHOWN, before they were parameters.
+        self::assertSame(20, $parameters['app.pickers.shown']);
+        self::assertSame(8, $parameters['app.customer_screen.shown']);
         self::assertSame(10, $parameters['app.subscription.history_shown']);
         self::assertSame(200, $parameters['app.companies.per_person']);
         self::assertSame(30, $parameters['app.company.removal_notice_days']);
@@ -251,6 +256,10 @@ final class OperatorParameterBoundsTest extends TestCase
         yield 'a thousand documents a report row lists' => ['app.reports.documents_shown', 1_000];
         yield 'one holder a role refusal names' => ['app.roles.named_holders', 1];
         yield 'fifty holders a role refusal names' => ['app.roles.named_holders', 50];
+        yield 'five records a picker shows' => ['app.pickers.shown', 5];
+        yield 'a hundred records a picker shows' => ['app.pickers.shown', 100];
+        yield 'one product the customer screen lists' => ['app.customer_screen.shown', 1];
+        yield 'as many products as one lookup names' => ['app.customer_screen.shown', 100];
         yield 'one past payment shown' => ['app.subscription.history_shown', 1];
         yield 'ten years of monthly payments shown' => ['app.subscription.history_shown', 120];
         yield 'ten companies a person is read in' => ['app.companies.per_person', 10];
@@ -430,6 +439,12 @@ final class OperatorParameterBoundsTest extends TestCase
         yield 'a role refusal naming nobody' => ['app.roles.named_holders', 0];
         yield 'a role refusal naming a directory' => ['app.roles.named_holders', 51];
         yield 'a role refusal\'s holders as text' => ['app.roles.named_holders', '5'];
+        yield 'a picker too short to tell neighbours apart' => ['app.pickers.shown', 4];
+        yield 'a picker answering a list' => ['app.pickers.shown', 101];
+        yield 'a picker\'s count as text' => ['app.pickers.shown', '20'];
+        yield 'a customer screen listing nothing' => ['app.customer_screen.shown', 0];
+        yield 'a customer screen listing more than one lookup names' => ['app.customer_screen.shown', 101];
+        yield 'a customer screen\'s count as text' => ['app.customer_screen.shown', '8'];
         yield 'no past payment shown' => ['app.subscription.history_shown', 0];
         yield 'more past payments than ten years of months' => ['app.subscription.history_shown', 121];
         yield 'a payment history as text' => ['app.subscription.history_shown', '10'];
@@ -519,7 +534,7 @@ final class OperatorParameterBoundsTest extends TestCase
     /** @return list<CompilerPassInterface> */
     private static function passes(): array
     {
-        return [new SessionBounds(), new SupportVisitBounds(), new RecoveryCodeBounds(), new PasswordResetBounds(), new PasswordLengthBounds(), new MailStopKeysBounds(), new SupportWindowBounds(), new InvitationBounds(), new ErrorReportingMasksBounds(), new RestoreStepUpBounds(), new ClientErrorBounds(), new SubmissionRetryBounds(), new SignupBounds(), new RecordUndoBounds(), new ErasureUndoBounds(), new LockoutBounds(), new PendingSecondFactorBounds(), new CompanyProofBounds(), new RealtimeTokenBounds(), new DemoBounds(), new LongRequestBounds(), new HealthBounds(), new DraftWatchBounds(), new RecurringPassBounds(), new RecurringExpensePassBounds(), new PhotoQualityBounds(), new CostHistoryBounds(), new ReportDocumentsBounds(), new RoleHoldersBounds(), new SubscriptionHistoryBounds(), new CompaniesPerPersonBounds(), new RemovalNoticeBounds(), new LapseNoticeBounds(), new UnnamedBytesBounds(), new ImportJobBounds(), new RemovedPhotosBounds(), new PhotoCacheBounds(), new EarlierNumberingDaysBounds(), new RateLimitBounds()];
+        return [new SessionBounds(), new SupportVisitBounds(), new RecoveryCodeBounds(), new PasswordResetBounds(), new PasswordLengthBounds(), new MailStopKeysBounds(), new SupportWindowBounds(), new InvitationBounds(), new ErrorReportingMasksBounds(), new RestoreStepUpBounds(), new ClientErrorBounds(), new SubmissionRetryBounds(), new SignupBounds(), new RecordUndoBounds(), new ErasureUndoBounds(), new LockoutBounds(), new PendingSecondFactorBounds(), new CompanyProofBounds(), new RealtimeTokenBounds(), new DemoBounds(), new LongRequestBounds(), new HealthBounds(), new DraftWatchBounds(), new RecurringPassBounds(), new RecurringExpensePassBounds(), new PhotoQualityBounds(), new CostHistoryBounds(), new ReportDocumentsBounds(), new RoleHoldersBounds(), new PickerBounds(), new CustomerScreenBounds(), new SubscriptionHistoryBounds(), new CompaniesPerPersonBounds(), new RemovalNoticeBounds(), new LapseNoticeBounds(), new UnnamedBytesBounds(), new ImportJobBounds(), new RemovedPhotosBounds(), new PhotoCacheBounds(), new EarlierNumberingDaysBounds(), new RateLimitBounds()];
     }
 
     /**
@@ -546,7 +561,7 @@ final class OperatorParameterBoundsTest extends TestCase
         $file = Yaml::parseFile(__DIR__.'/../../../../../config/services.yaml', Yaml::PARSE_CONSTANT | Yaml::PARSE_CUSTOM_TAGS);
         self::assertIsArray($file);
         self::assertIsArray($file['parameters'] ?? null);
-        $names = ['app.session.touch_every', 'app.support.read_recorded_every', 'app.recovery_codes.per_set', 'app.password_reset.valid_for', 'app.password.min_length', 'app.notification.stop_keys', 'app.support.windows_hours', 'app.support.default_window_hours', 'app.health.public_build', 'app.products.removed_photos_kept_for', 'app.products.photo_cache_max_age', 'app.error_reporting.extra_masks', 'app.step_up.on_restore', 'app.client_errors.max_body', 'app.client_errors.max_message', 'app.client_errors.max_stack', 'app.client_errors.per_page', 'app.submissions.retry_minutes', 'app.submissions.kept_hours', 'app.signup.valid_for', 'app.records.undoable_for', 'app.erasure.undoable_for', 'app.session.idle_ttl', 'app.session.absolute_ttl', 'app.auth.lock_duration', 'app.mfa.pending_ttl', 'app.company_proof.idle', 'app.company_proof.lifetime', 'app.realtime.token_lifetime', 'app.invitation.expired_shown_for', 'app.demo.idle_ttl', 'app.demo.build_gives_up_after', 'app.long_request.max_seconds', 'app.health.oldest_waiting_seconds', 'app.watch.drafts_to_validate_after_hours', 'app.recurring.invoices_per_pass', 'app.recurring.expenses_per_pass', 'app.files.photo_quality', 'app.products.cost_history_shown', 'app.company.removal_notice_days', 'app.reports.documents_shown', 'app.roles.named_holders', 'app.subscription.history_shown', 'app.companies.per_person', 'app.subscription.lapse_notice_days', 'app.numbering.earlier_days_hours_max', 'app.auth.lock_after_failures', 'app.auth.account_lock_after_failures', 'app.files.unnamed_removed_after', 'app.imports.jobs_kept_for'];
+        $names = ['app.session.touch_every', 'app.support.read_recorded_every', 'app.recovery_codes.per_set', 'app.password_reset.valid_for', 'app.password.min_length', 'app.notification.stop_keys', 'app.support.windows_hours', 'app.support.default_window_hours', 'app.health.public_build', 'app.products.removed_photos_kept_for', 'app.products.photo_cache_max_age', 'app.error_reporting.extra_masks', 'app.step_up.on_restore', 'app.client_errors.max_body', 'app.client_errors.max_message', 'app.client_errors.max_stack', 'app.client_errors.per_page', 'app.submissions.retry_minutes', 'app.submissions.kept_hours', 'app.signup.valid_for', 'app.records.undoable_for', 'app.erasure.undoable_for', 'app.session.idle_ttl', 'app.session.absolute_ttl', 'app.auth.lock_duration', 'app.mfa.pending_ttl', 'app.company_proof.idle', 'app.company_proof.lifetime', 'app.realtime.token_lifetime', 'app.invitation.expired_shown_for', 'app.demo.idle_ttl', 'app.demo.build_gives_up_after', 'app.long_request.max_seconds', 'app.health.oldest_waiting_seconds', 'app.watch.drafts_to_validate_after_hours', 'app.recurring.invoices_per_pass', 'app.recurring.expenses_per_pass', 'app.files.photo_quality', 'app.products.cost_history_shown', 'app.company.removal_notice_days', 'app.reports.documents_shown', 'app.roles.named_holders', 'app.pickers.shown', 'app.customer_screen.shown', 'app.subscription.history_shown', 'app.companies.per_person', 'app.subscription.lapse_notice_days', 'app.numbering.earlier_days_hours_max', 'app.auth.lock_after_failures', 'app.auth.account_lock_after_failures', 'app.files.unnamed_removed_after', 'app.imports.jobs_kept_for'];
         $names = [...$names, ...array_values(array_filter(array_map('strval', array_keys($file['parameters'])), static fn (string $name): bool => str_starts_with($name, 'app.rate_limit.')))];
         $shipped = [];
         foreach ($names as $name) {

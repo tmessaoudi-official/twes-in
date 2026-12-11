@@ -24,17 +24,15 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class CustomerScreenProducts
 {
-    /** What the screen lists at once: a customer reads a few, not a catalogue. */
-    public const int SHOWN = 8;
-
-    public function __construct(private ProductRepository $products, private CustomerPrice $prices, private ProductPhotoRepository $photos)
+    /** @param int $shown what the screen lists at once, a few for a customer to read, the operator's `app.customer_screen.shown` */
+    public function __construct(private ProductRepository $products, private CustomerPrice $prices, private ProductPhotoRepository $photos, private int $shown)
     {
     }
 
     /** @return list<array{id: string, name: string, reference: string, barcode: string|null, finalPrice: string, photoId: string|null}> */
     public function matching(Company $company, string $words): array
     {
-        $products = $this->products->pick($company->getId(), $words, self::SHOWN);
+        $products = $this->products->pick($company->getId(), $words, $this->shown);
         $photos = [] === $products ? [] : $this->photos->mainPhotoIdsOf(
             $company->getId(),
             array_map(static fn (Product $product): Uuid => $product->getId(), $products),
