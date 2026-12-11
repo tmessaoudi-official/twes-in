@@ -467,6 +467,16 @@ final class QuoteDeliveriesTest extends ApiTestCase
         self::assertSame('1249.667', $this->stringAt($this->json(), 'subtotalNet'));
         $this->getJson($this->path('delivery-notes', $notes['second']));
         self::assertSame('1249.666', $this->stringAt($this->json(), 'subtotalNet'), 'revising another note moves nothing');
+
+        // Invoiced in their order, each note's invoice comes to what the note reads. Out of their order an invoice shares
+        // by the invoices before it, and the two differ by a millime (plan row 293).
+        foreach (['first' => '1249.667', 'second' => '1249.666'] as $name => $net) {
+            $this->postJson($this->path('delivery-notes', $notes[$name]).'/validate', null);
+            self::assertResponseIsSuccessful();
+            $this->postJson($this->path('invoices').'/from-delivery-notes', ['deliveryNoteIds' => [$notes[$name]]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            self::assertSame($net, $this->stringAt($this->json(), 'subtotalNet'), $name.' invoiced');
+        }
     }
 
     /** The credit check counts what is left to invoice of a note, an amount off its line taken in proportion. */
@@ -487,6 +497,7 @@ final class QuoteDeliveriesTest extends ApiTestCase
         self::assertIsString($noteLine);
         $this->postJson($this->path('invoices').'/from-delivery-notes', ['deliveryNoteIds' => [$noteId], 'quantities' => [$noteLine => '0.5']]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame('19.500', $this->stringAt($this->json(), 'subtotalNet'), 'half an hour takes half of the 1 off it');
         $this->postJson($this->path('invoices', $this->stringAt($this->json(), 'id')).'/issue', null);
         self::assertResponseIsSuccessful();
 
