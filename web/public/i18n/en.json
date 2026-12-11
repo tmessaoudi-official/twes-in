@@ -961,6 +961,7 @@
     }
   },
   "customers": {
+    "main_contact_kept": "{count, plural, one {The contact put back comes back beside the main contact chosen since.} other {The {{count}} contacts put back come back beside the main contact chosen since.}}",
     "tabs": {
       "record": "Record",
       "defaults": "Defaults",
@@ -1079,11 +1080,7 @@
         "email": "Email",
         "phone": "Phone",
         "isPrimary": "Primary contact"
-      },
-      "remove_title": "Remove this contact?",
-      "remove_message": "{{name}} will be removed from this customer.",
-      "remove_confirm": "Remove",
-      "keep": "Keep"
+      }
     },
     "defaults": {
       "title": "Defaults",

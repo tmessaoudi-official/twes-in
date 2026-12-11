@@ -253,20 +253,11 @@ export class CustomerPage {
         label: 'customers.contacts.remove',
         icon: 'delete',
         destructive: true,
+        // Asks nothing: the toast offers « Annuler », and « Récemment supprimés » keeps it a day.
+        undoable: true,
         run: (row) => void this.removeContact(row),
         disabled: () => this.busy(),
-        shown: () => this.mayWrite(),
-        confirm: (row) => ({
-          kind: 'definitif',
-          title: 'customers.contacts.remove_title',
-          message: 'customers.contacts.remove_message',
-          // The same name the list's own column shows, so the question and the row read alike.
-          messageParams: {
-            name: [row.firstName, row.lastName].filter((part) => part !== null).join(' '),
-          },
-          confirmLabel: 'customers.contacts.remove_confirm',
-          keepLabel: 'customers.contacts.keep',
-        }),
+        shown: () => this.auth.hasPermission('customer.remove'),
       },
     ],
   }));
@@ -541,7 +532,13 @@ export class CustomerPage {
     const companyId = this.company()?.id;
     const id = this.id();
     if (!companyId || id === null || this.busy()) return;
-    await this.facade.removeContact(companyId, id, row.id);
+    // The list follows through `reloadOn(['contact'])`, which hears this tab's own delete and its « Annuler ».
+    await this.deletes.remove(companyId, 'contact', [
+      {
+        id: row.id,
+        label: [row.firstName, row.lastName].filter((part) => part !== null).join(' '),
+      },
+    ]);
   }
 
   /** « Réessayer », offered only after a read failed: read again as on opening. */

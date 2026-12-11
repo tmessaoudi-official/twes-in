@@ -259,6 +259,7 @@ describe('RecentlyDeletedPage', () => {
       'expense_category',
       'expense',
       'customer',
+      'contact',
       'invoice',
       'quote',
       'delivery_note',

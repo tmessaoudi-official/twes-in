@@ -16,6 +16,7 @@ use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Application\StepUp\StepUpRequired;
+use App\Records\Application\Merge\HolderMergedSince;
 use App\Records\Application\Merge\MergeAlias;
 use App\Records\Application\Merge\MergeEffects;
 use App\Records\Application\Merge\MergeRefused;
@@ -81,6 +82,7 @@ final readonly class RestoreRecords implements DeclaresAuditActions
      * @throws MergeAlias             when the record a merge kept was merged into another since
      * @throws MergeTransacted        when the record a merge kept traded since
      * @throws MergeRefused           when a module refuses to undo what it did for the merge
+     * @throws HolderMergedSince      when what it puts back belongs to a record merged into another since
      */
     public function handle(Company $company, Uuid $removalId, ?Uuid $actorUserId): RecordRemoval
     {
@@ -107,6 +109,10 @@ final readonly class RestoreRecords implements DeclaresAuditActions
             }
             foreach ($this->restored as $restored) {
                 $restored->restored($company, $removal, $actorUserId);
+            }
+            // What a delete noted beyond its records has been read back by now; a merge's notes went with its rows.
+            if (!$merge) {
+                $this->store->forgetChanges($company->getId(), $removal->getId());
             }
             $removal->restore($now);
             $this->removals->save($removal);

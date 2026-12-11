@@ -21,6 +21,4 @@ interface ContactRepository
     public function ofIdForCustomer(Uuid $id, Uuid $customerId): ?Contact;
 
     public function save(Contact $contact): void;
-
-    public function remove(Contact $contact): void;
 }

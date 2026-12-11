@@ -356,6 +356,24 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
         );
     }
 
+    public function noted(Uuid $companyId, Uuid $removalId, string $table, string $column): array
+    {
+        $noted = [];
+        foreach ($this->connection->fetchAllAssociative(
+            'SELECT row_id::text AS row_id, from_value, to_value FROM record_merge_move WHERE removal_id = :removal AND company_id = :company AND table_name = :table AND column_name = :column ORDER BY row_id',
+            ['company' => $companyId->toRfc4122(), 'removal' => $removalId->toRfc4122(), 'table' => $table, 'column' => $column],
+        ) as $row) {
+            $noted[self::text($row['row_id'])] = ['from' => null === $row['from_value'] ? null : self::text($row['from_value']), 'to' => self::text($row['to_value'])];
+        }
+
+        return $noted;
+    }
+
+    public function forgetChanges(Uuid $companyId, Uuid $removalId): void
+    {
+        $this->connection->executeStatement('DELETE FROM record_merge_move WHERE removal_id = :removal AND company_id = :company', ['company' => $companyId->toRfc4122(), 'removal' => $removalId->toRfc4122()]);
+    }
+
     public function tradedSince(Uuid $companyId, Uuid $keptId, array $transacting, \DateTimeImmutable $since): array
     {
         $traded = [];

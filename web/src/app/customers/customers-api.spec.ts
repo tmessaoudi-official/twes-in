@@ -328,7 +328,7 @@ describe('CustomersApi', () => {
     });
   });
 
-  it('adds a contact under its customer and removes one', async () => {
+  it('adds a contact under its customer', async () => {
     const contact = {
       firstName: 'Leila',
       lastName: null,
@@ -342,12 +342,6 @@ describe('CustomersApi', () => {
     expect(post.request.body).toEqual(contact);
     post.flush({ id: 'p1', ...contact });
     expect((await added).id).toBe('p1');
-
-    const removed = api.removeContact('c1', 'k1', 'p1');
-    const request = http.expectOne('/api/companies/c1/customers/k1/contacts/p1');
-    expect(request.request.method).toBe('DELETE');
-    request.flush(null, { status: 204, statusText: 'No Content' });
-    await expect(removed).resolves.toBeUndefined();
   });
 
   it('revises a contact on the version it was opened at, and reads the version saved', async () => {

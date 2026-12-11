@@ -39,6 +39,7 @@ export const DELETABLE_SUBJECTS = [
   'expense_category',
   'expense',
   'customer',
+  'contact',
   'invoice',
   'quote',
   'delivery_note',

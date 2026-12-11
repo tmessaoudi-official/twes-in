@@ -11,7 +11,6 @@ namespace App\Module\Customers\Infrastructure\ApiPlatform\Resource;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
-use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\Put;
@@ -19,7 +18,6 @@ use App\Module\Customers\Domain\Exception\InvalidContact;
 use App\Module\Customers\Domain\Model\Contact;
 use App\Module\Customers\Domain\ValueObject\ContactDetails;
 use App\Module\Customers\Infrastructure\ApiPlatform\State\Processor\AddContactProcessor;
-use App\Module\Customers\Infrastructure\ApiPlatform\State\Processor\RemoveContactProcessor;
 use App\Module\Customers\Infrastructure\ApiPlatform\State\Processor\ReviseContactProcessor;
 use App\Module\Customers\Infrastructure\ApiPlatform\State\Provider\ContactCollectionProvider;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
@@ -57,12 +55,6 @@ use Symfony\Component\Validator\Constraints as Assert;
             normalizationContext: ['groups' => [self::READ]],
             denormalizationContext: ['groups' => [self::WRITE, RecordVersion::REVISE]],
             validationContext: ['groups' => [self::WRITE, RecordVersion::REVISE]],
-        ),
-        new Delete(
-            uriTemplate: '/companies/{companyId}/customers/{customerId}/contacts/{contactId}',
-            processor: RemoveContactProcessor::class,
-            security: 'is_granted("ROLE_USER")',
-            read: false,
         ),
     ],
 )]

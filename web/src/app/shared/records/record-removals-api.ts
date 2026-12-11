@@ -84,6 +84,7 @@ export type RemovalError =
   | 'no_record'
   | 'record_used'
   | 'restore_conflict'
+  | 'restore_merged_holder'
   | 'removal_final'
   | 'removal_restored'
   | 'merge_undone'
@@ -220,6 +221,7 @@ const CODES: readonly RemovalError[] = [
   'no_record',
   'record_used',
   'restore_conflict',
+  'restore_merged_holder',
   'removal_final',
   'removal_restored',
   'merge_undone',

@@ -43,9 +43,4 @@ final class InMemoryContacts implements ContactRepository
             $this->contacts[] = $contact;
         }
     }
-
-    public function remove(Contact $contact): void
-    {
-        $this->contacts = array_values(array_filter($this->contacts, static fn (Contact $c) => $c !== $contact));
-    }
 }

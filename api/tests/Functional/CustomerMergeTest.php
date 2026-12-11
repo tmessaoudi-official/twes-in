@@ -683,8 +683,8 @@ final class CustomerMergeTest extends ApiTestCase
         self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
         $primary = fn (): array => $this->em()->getConnection()->fetchFirstColumn('SELECT id::text FROM contact WHERE customer_id = ? AND is_primary', [$kept]);
         self::assertSame([$added], $primary(), 'the contact made the main one takes over from the customer kept\'s');
-        $this->sendJson('DELETE', $this->path("customers/$merged/contacts/$added"));
-        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->postJson($this->path('record-removals'), ['subject' => 'contact', 'ids' => [$added]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
         self::assertSame([$movedContact], $primary(), 'and hands it back when removed');
 
         $this->postJson($this->path('price-lists'), ['name' => 'Sfax 2', 'customerId' => $merged, 'items' => []]);
@@ -796,6 +796,24 @@ final class CustomerMergeTest extends ApiTestCase
             static fn (array $row): array => [\is_string($row['key']) ? $row['key'] : '', trim(\is_string($row['value']) ? $row['value'] : '', '"')],
             $this->em()->getConnection()->fetchAllAssociative("SELECT key, value::text AS value FROM setting WHERE level = 'customer' AND level_id = ? ORDER BY key", [$this->companyId().'/'.$customer]),
         );
+    }
+
+    public function testAContactWhoseCustomerWasMergedSinceIsNotPutBack(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->customerId('C-001'), $this->customerId('C-002')];
+        $this->aContact($kept, 'Amel', primary: true);
+        $karim = $this->aContact($merged, 'Karim', primary: true);
+        $this->postJson($this->path('record-removals'), ['subject' => 'contact', 'ids' => [$karim]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+        $removal = $this->stringAt($this->json(), 'id');
+        $this->merged($kept, [$merged]);
+
+        $this->postJson($this->path("record-removals/$removal/restore"), null);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['error' => 'restore_merged_holder'], $this->json());
+        self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM contact WHERE id = ?', [$karim]));
     }
 
     /**

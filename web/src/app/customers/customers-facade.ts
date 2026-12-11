@@ -182,13 +182,6 @@ export class CustomersFacade {
     );
   }
 
-  async removeContact(companyId: string, customerId: string, id: string): Promise<boolean> {
-    return this.write(
-      () => this.api.removeContact(companyId, customerId, id),
-      () => this.reloadContacts(companyId, customerId),
-    );
-  }
-
   clearError(): void {
     this.state.clearError();
   }

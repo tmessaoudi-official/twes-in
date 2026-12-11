@@ -38,7 +38,6 @@ final class RemovalStepUpTest extends KernelTestCase
      * @var array<string, array{string, string}>
      */
     private const array REMOVALS = [
-        '_api_/companies/{companyId}/customers/{customerId}/contacts/{contactId}_delete' => ['kept', 'a contact, final behind a dialog until it goes to the bin'],
         '_api_/companies/{companyId}/expenses/{expenseId}/attachments/{attachmentId}_delete' => ['part', 'a receipt’s file, put back through its own « Annuler »'],
         '_api_/companies/{companyId}/invitations/{invitationId}_delete' => ['access', 'an invitation withdrawn: who may join changes'],
         '_api_/companies/{companyId}/invoices/{invoiceId}/payments/{paymentId}_delete' => ['kept', 'a payment taken back, final behind a dialog'],

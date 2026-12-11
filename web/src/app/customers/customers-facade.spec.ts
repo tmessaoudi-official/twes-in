@@ -105,7 +105,6 @@ describe('CustomersFacade', () => {
     contacts: vi.fn(),
     addContact: vi.fn(),
     reviseContact: vi.fn(),
-    removeContact: vi.fn(),
   };
   const fieldsApi = { list: vi.fn() };
   let facade: CustomersFacade;

@@ -38,10 +38,4 @@ final readonly class DoctrineContactRepository implements ContactRepository
         $this->entityManager->persist($contact);
         $this->entityManager->flush();
     }
-
-    public function remove(Contact $contact): void
-    {
-        $this->entityManager->remove($contact);
-        $this->entityManager->flush();
-    }
 }

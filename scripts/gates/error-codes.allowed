@@ -59,6 +59,7 @@ removal_final act the removal's day is over: it cannot come back
 removal_restored act the removal already came back
 merge_undone act the merge was already undone
 restore_conflict act what comes back collides with a record made since
+restore_merged_holder act what comes back belongs to a record merged into another since
 merge_into_itself act a record is not merged into itself
 merge_cycle act the survivor was itself merged into what it absorbs
 merge_conflict act the merge collides with a record made since

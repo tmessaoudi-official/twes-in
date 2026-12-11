@@ -54,7 +54,7 @@ final class ContactsTest extends ApiTestCase
 
     public function testAContactIsRevisedAndRemoved(): void
     {
-        $this->signedIn(['customer.read', 'customer.write']);
+        $this->signedIn(['customer.read', 'customer.write', 'customer.remove']);
         $this->postJson($this->path(), ['firstName' => 'Leila', 'isPrimary' => true]);
         $id = $this->stringAt($this->json(), 'id');
 
@@ -62,8 +62,8 @@ final class ContactsTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertSame(['Trabelsi', 2], [$this->json()['lastName'], $this->json()['version']]);
 
-        $this->sendJson('DELETE', $this->path($id));
-        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->postJson('/api/companies/'.$this->company->getId()->toRfc4122().'/record-removals', ['subject' => 'contact', 'ids' => [$id]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $this->getJson($this->path());
         self::assertSame([], $this->jsonList());
         self::assertEquals(3, $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM audit_log WHERE entity_type = 'contact'"));

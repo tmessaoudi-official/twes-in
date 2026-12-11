@@ -283,14 +283,6 @@ export class CustomersApi {
     );
   }
 
-  async removeContact(companyId: string, customerId: string, id: string): Promise<void> {
-    await this.guard(async () =>
-      firstValueFrom(
-        this.http.delete(`${contactsPath(companyId, customerId)}/${encodeURIComponent(id)}`),
-      ),
-    );
-  }
-
   /** A 409 means what the endpoint makes it mean: a number or name another row has, or a group still in use. */
   private async guard<T>(
     call: () => Promise<T>,

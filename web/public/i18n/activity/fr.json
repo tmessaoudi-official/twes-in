@@ -38,7 +38,8 @@
       "contact": {
         "created": "a ajouté un contact",
         "revised": "a modifié un contact",
-        "deleted": "a supprimé un contact"
+        "deleted": "a supprimé un contact",
+        "restored": "a remis un contact"
       },
       "customer_group": {
         "created": "a créé le groupe de clients",

@@ -11,6 +11,7 @@ import { CreditEffects } from './invoices/effects/credit-effects';
 import { RecordEffects } from './shared/records/record-effects';
 import { StockEffects } from './inventory/effects/stock-effects';
 import { PriceEffects } from './products/pricing/price-effects';
+import { ContactEffects } from './customers/effects/contact-effects';
 import { languageInterceptor } from './shared/i18n/language-interceptor';
 import { provideHttpClient, withInterceptors, withNoXsrfProtection } from '@angular/common/http';
 import {
@@ -123,6 +124,7 @@ export const appConfig: ApplicationConfig = {
     { provide: EFFECT_SAYERS, useExisting: StockEffects, multi: true },
     { provide: EFFECT_SAYERS, useExisting: CreditEffects, multi: true },
     { provide: EFFECT_SAYERS, useExisting: RecordEffects, multi: true },
+    { provide: EFFECT_SAYERS, useExisting: ContactEffects, multi: true },
     // Proving who is at the screen again is the auth feature's too.
     { provide: StepUpProof, useExisting: AuthFacade },
     // So is holding the sign-in on the customer screen, which the API keeps in the session.

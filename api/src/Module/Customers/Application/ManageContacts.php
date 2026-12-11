@@ -39,7 +39,6 @@ final readonly class ManageContacts implements DeclaresAuditActions
     public const string ENTITY_TYPE = 'contact';
     public const string CREATED = 'contact.created';
     public const string REVISED = 'contact.revised';
-    public const string DELETED = 'contact.deleted';
 
     public function __construct(
         private ContactRepository $contacts,
@@ -113,25 +112,6 @@ final readonly class ManageContacts implements DeclaresAuditActions
     }
 
     /**
-     * @throws CustomerNotFound
-     * @throws ContactNotFound
-     */
-    public function remove(Company $company, Uuid $customerId, Uuid $contactId, ?Uuid $actorUserId): void
-    {
-        $this->transactions->run(function () use ($company, $customerId, $contactId, $actorUserId): void {
-            $contact = $this->contact($company, $customerId, $contactId);
-            $wasPrimary = $contact->isPrimary();
-            $holder = $contact->getCustomer()->getId();
-            $this->contacts->remove($contact);
-            $next = $wasPrimary ? ($this->contacts->ofCustomer($holder)[0] ?? null) : null;
-            if (null !== $next && $next->markPrimary(true, $this->clock->now())) {
-                $this->contacts->save($next);
-            }
-            $this->record($company, $contactId, self::DELETED, $actorUserId);
-        });
-    }
-
-    /**
      * The primary contact steps down and is saved first, so the partial unique index never sees two at once.
      *
      * @param list<Contact> $others
@@ -195,7 +175,6 @@ final readonly class ManageContacts implements DeclaresAuditActions
     {
         return [
             self::CREATED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
-            self::DELETED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
             self::REVISED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
         ];
     }

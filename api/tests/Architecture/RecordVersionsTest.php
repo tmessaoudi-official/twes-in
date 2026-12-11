@@ -111,7 +111,6 @@ final class RecordVersionsTest extends KernelTestCase
      * each is a step of its own, struck off here once its delete names the version.
      */
     private const array DELETES_NOT_YET = [
-        '/companies/{companyId}/customers/{customerId}/contacts/{contactId}',
         '/companies/{companyId}/settings/{key}',
         '/companies/{companyId}/stock-drawings/{drawingId}',
         '/companies/{companyId}/stock-structures/{structureId}',
@@ -146,7 +145,7 @@ final class RecordVersionsTest extends KernelTestCase
         }
 
         // Fewer DELETEs found than there are means the discovery broke, not that the rule holds.
-        self::assertGreaterThanOrEqual(18, \count($found), 'every DELETE is read');
+        self::assertGreaterThanOrEqual(17, \count($found), 'every DELETE is read');
         foreach ([...array_keys(self::DELETES_WITHOUT), ...self::DELETES_NOT_YET] as $listed) {
             if (!\in_array($listed, $found, true)) {
                 $wrong[] = "$listed is listed but no DELETE has that address";

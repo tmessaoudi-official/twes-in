@@ -67,18 +67,6 @@ final class ManageContactsTest extends TestCase
         self::assertSame([$karim, $leila], $this->manage->list($this->company, $this->customer->getId()));
     }
 
-    public function testRemovingThePrimaryContactMakesTheNextOnePrimary(): void
-    {
-        $leila = $this->manage->add($this->company, $this->customer->getId(), self::details('Leila'), true, null);
-        $karim = $this->manage->add($this->company, $this->customer->getId(), self::details('Karim'), false, null);
-
-        $this->manage->remove($this->company, $this->customer->getId(), $leila->getId(), null);
-
-        self::assertSame([$karim], $this->manage->list($this->company, $this->customer->getId()));
-        self::assertTrue($karim->isPrimary());
-        self::assertSame(ManageContacts::DELETED, $this->audit->entries[2]->action);
-    }
-
     public function testARevisionThatChangesNothingIsNotAudited(): void
     {
         $leila = $this->manage->add($this->company, $this->customer->getId(), self::details('Leila'), true, null);

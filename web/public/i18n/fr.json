@@ -961,6 +961,7 @@
     }
   },
   "customers": {
+    "main_contact_kept": "{count, plural, one {Le contact remis revient à côté du contact principal choisi depuis.} other {Les {{count}} contacts remis reviennent à côté du contact principal choisi depuis.}}",
     "tabs": {
       "record": "Fiche",
       "defaults": "Valeurs par défaut",
@@ -1079,11 +1080,7 @@
         "email": "E-mail",
         "phone": "Téléphone",
         "isPrimary": "Contact principal"
-      },
-      "remove_title": "Retirer ce contact ?",
-      "remove_message": "{{name}} sera retiré de ce client.",
-      "remove_confirm": "Retirer",
-      "keep": "Garder"
+      }
     },
     "defaults": {
       "title": "Valeurs par défaut",

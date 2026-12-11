@@ -38,7 +38,8 @@
       "contact": {
         "created": "أضاف جهة اتّصال",
         "revised": "عدّل جهة اتّصال",
-        "deleted": "حذف جهة اتّصال"
+        "deleted": "حذف جهة اتّصال",
+        "restored": "أعاد جهة اتّصال"
       },
       "customer_group": {
         "created": "أنشأ مجموعة الحرفاء",

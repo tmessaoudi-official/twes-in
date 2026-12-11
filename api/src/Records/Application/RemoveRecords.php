@@ -25,6 +25,7 @@ use App\Shared\Application\LiveChanges;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Model\Company;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -54,6 +55,9 @@ final readonly class RemoveRecords implements DeclaresAuditActions
         private ConfigurationLinks $links,
         private Effects $effects,
         private LiveChanges $liveChanges,
+        /** @var iterable<RemovalEffects> */
+        #[AutowireIterator('app.record.removal_effects')]
+        private iterable $removing = [],
     ) {
     }
 
@@ -95,6 +99,12 @@ final readonly class RemoveRecords implements DeclaresAuditActions
             // The record first: every row copied names it.
             $removal = new RecordRemoval(Uuid::v7(), $company, $subject->table, $items, $actorUserId, $this->clock->now(), $this->windows->undoableFor($company));
             $this->removals->save($removal);
+            // What the delete changes beyond the records, while they stand: copied after it, they keep what it changed.
+            foreach ($this->removing as $effects) {
+                if ($effects->subject() === $subject->table) {
+                    $effects->removing($company->getId(), $removal->getId(), $chosen);
+                }
+            }
             // The links first: their foreign keys hold the records until they are emptied. Used, they refused the delete above.
             $emptied = $this->links->cleared($company) ? $this->store->clear($company->getId(), $removal->getId(), $chosen, self::of($naming, RecordUse::Cleared)) : [];
             // A row only placed on the record is taken off it whatever the company chose, and put back with it: nothing to say.

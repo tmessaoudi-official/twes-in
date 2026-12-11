@@ -153,7 +153,6 @@ describe('CustomerPage', () => {
     reviseCustomer: vi.fn(),
     addContact: vi.fn(),
     reviseContact: vi.fn(),
-    removeContact: vi.fn(),
     clearError: vi.fn(),
     customFields: customFields.asReadonly(),
     unreadParts: unreadParts.asReadonly(),
@@ -298,7 +297,6 @@ describe('CustomerPage', () => {
     reachApi.ofCustomerRegime.mockReset().mockResolvedValue({ uses: [], lacking: [] });
     facade.addContact.mockReset().mockResolvedValue(true);
     facade.reviseContact.mockReset().mockResolvedValue(true);
-    facade.removeContact.mockReset().mockResolvedValue(true);
     facade.loadContacts.mockReset().mockResolvedValue(undefined);
     contacts.set([leila]);
     auth.hasPermission.mockReset().mockReturnValue(true);
@@ -960,18 +958,29 @@ describe('CustomerPage', () => {
       ),
     );
 
-    // Removing a contact is destructive, so it sits behind "⋮" rather than under the pointer.
+    // Removing a contact is destructive, so it sits behind "⋮" rather than under the pointer; it goes to the bin,
+    // asking nothing since the toast offers « Annuler », named as its row reads.
     q('row-more-p1')!.click();
     await settle();
     inMenu('row-menu-remove-p1')!.click();
     await settle();
-    // Destructive, so it asks first, and the question names the row rather than asking about "it".
-    expect(document.querySelector('[data-testid="confirm-message"]')?.textContent).toContain(
-      'Leila Ben Salah',
+    expect(document.querySelector('[data-testid="confirm-message"]')).toBeNull();
+    await vi.waitFor(() =>
+      expect(deletes.remove).toHaveBeenCalledWith('c1', 'contact', [
+        { id: 'p1', label: 'Leila Ben Salah' },
+      ]),
     );
-    (document.querySelector('[data-testid="confirm-run"]') as HTMLElement).click();
+  });
+
+  it('offers a contact’s delete only to whoever may remove customers', async () => {
+    auth.hasPermission.mockImplementation((permission: string) => permission !== 'customer.remove');
+    customer.set(carthage);
+    await open('k1');
+    await openTab('Contacts');
+    q('row-more-p1')?.click();
     await settle();
-    await vi.waitFor(() => expect(facade.removeContact).toHaveBeenCalledWith('c1', 'k1', 'p1'));
+    expect(inMenu('row-menu-remove-p1')).toBeNull();
+    expect(q('row-action-edit-p1')).not.toBeNull();
   });
 
   it('takes a contact refused as saved over a version that holds exactly what was typed as saved here, its answer lost: the editor closes, nothing failed', async () => {

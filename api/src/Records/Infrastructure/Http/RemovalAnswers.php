@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Records\Infrastructure\Http;
 
 use App\Identity\Application\StepUp\StepUpRequired;
+use App\Records\Application\Merge\HolderMergedSince;
 use App\Records\Application\Merge\MergeAlias;
 use App\Records\Application\Merge\MergeConflict;
 use App\Records\Application\Merge\MergeCycle;
@@ -47,6 +48,8 @@ final class RemovalAnswers
             return new JsonResponse(['error' => $over->reason], Response::HTTP_CONFLICT);
         } catch (RemovalConflict $conflict) {
             return new JsonResponse(['error' => 'restore_conflict', 'table' => $conflict->table], Response::HTTP_CONFLICT);
+        } catch (HolderMergedSince) {
+            return new JsonResponse(['error' => 'restore_merged_holder'], Response::HTTP_CONFLICT);
         } catch (MergeIntoItself) {
             return new JsonResponse(['error' => 'merge_into_itself'], Response::HTTP_UNPROCESSABLE_ENTITY);
         } catch (MergeCycle) {

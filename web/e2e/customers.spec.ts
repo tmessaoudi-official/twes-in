@@ -3,7 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
 import { wcagViolations } from './axe';
-import { rowAction } from './rows';
+import { rowAction, rowMenuItem } from './rows';
 import { runDigits, runToken } from './run';
 
 // G4 through the real stack: in the seeded Tunisian company, the owner creates a customer group, gives it its own
@@ -100,6 +100,15 @@ test("a customer in a group inherits the group's payment terms and gets a contac
     await page.getByTestId('contact-save').click();
     await expect(page.getByTestId('contacts-table')).toContainText('Leila Ben Salah');
     expect(await wcagViolations(page)).toEqual([]);
+
+    // Deleted from its row's « ⋮ », it goes to the bin with nothing asked, and « Annuler » puts it back.
+    const contactMenus = page.getByTestId('contacts-table').locator('[data-testid^="row-more-"]');
+    await contactMenus.click();
+    await rowMenuItem(page, 'remove').click();
+    await expect(toast(page)).toContainText('« Leila Ben Salah » est supprimé.');
+    await expect(contactMenus).toHaveCount(0);
+    await toast(page).getByRole('button', { name: 'Annuler' }).click();
+    await expect(page.getByTestId('contacts-table')).toContainText('Leila Ben Salah');
 
     await page.goto('/customers');
     // Filtered: the shared company holds more customers than a page, and this one may sort onto the next.

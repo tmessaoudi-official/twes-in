@@ -37,6 +37,7 @@ final readonly class SettingRecordReferences implements DeclaresRecordReferences
             RecordReference::ignored('setting', 'level_id', 'expense', 'No setting is kept at an expense\'s level.'),
             RecordReference::ignored('setting', 'level_id', 'recurring_invoice', 'No setting is kept at a recurring invoice\'s level.'),
             RecordReference::ignored('setting', 'level_id', 'recurring_expense', 'No setting is kept at a recurring expense\'s level.'),
+            RecordReference::ignored('setting', 'level_id', 'contact', 'No setting is kept at a contact\'s level.'),
             RecordReference::ignored('setting', 'level_id', 'vendor', 'No setting is kept at a vendor\'s level.'),
             RecordReference::ignored('setting', 'level_id', 'price_list', 'No setting is kept at a price list\'s level.'),
             RecordReference::ignored('setting', 'level_id', 'venue_area', 'No setting is kept at a floor\'s level.'),

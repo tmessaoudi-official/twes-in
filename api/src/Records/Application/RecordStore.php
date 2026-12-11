@@ -105,6 +105,9 @@ interface RecordStore
      */
     public function restore(Uuid $companyId, Uuid $removalId): array;
 
+    /** Lets go of what a delete noted beyond its records (`MergeChanges`), once its restore read it back. */
+    public function forgetChanges(Uuid $companyId, Uuid $removalId): void;
+
     /**
      * Deletes the copy, and says which files its rows named that nothing names any more, for the caller to let go.
      *

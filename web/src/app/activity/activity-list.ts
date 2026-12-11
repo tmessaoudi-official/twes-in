@@ -84,6 +84,7 @@ export const ACTIVITY_ACTIONS: readonly string[] = [
   'contact.created',
   'contact.revised',
   'contact.deleted',
+  'contact.restored',
   'customer_group.created',
   'customer_group.revised',
   'customer_group.deleted',
