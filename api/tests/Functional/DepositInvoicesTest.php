@@ -597,7 +597,15 @@ final class DepositInvoicesTest extends ApiTestCase
         $this->postJson($this->companyPath().'/invoices/'.$depositId.'/credit-notes', ['creditNoteReason' => 'Acompte annulé']);
         self::assertResponseIsSuccessful();
         self::assertSame([false, false], array_column($this->rows($this->json(), 'lines'), 'returned'), 'nothing left with a deposit, so nothing starts as coming back');
-        $this->issue($this->stringAt($this->json(), 'id'));
+        $creditId = $this->stringAt($this->json(), 'id');
+
+        // Ticked by hand, the line still brings nothing back: what a credit note returns is held to what its invoice took out.
+        $credit = $this->invoice($creditId);
+        $lines = array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'returned'])), $this->rows($credit, 'lines'));
+        $lines[0] = [...$lines[0], 'returned' => true];
+        $this->sendJson('PUT', $this->companyPath().'/invoices/'.$creditId, [...$this->editable($credit), 'lines' => $lines]);
+        self::assertResponseIsSuccessful();
+        $this->issue($creditId);
         self::assertSame('10', $this->onHand());
     }
 
