@@ -451,6 +451,49 @@ final class QuoteDeliveriesTest extends ApiTestCase
             $nets[$name] = $this->stringAt($this->json(), 'subtotalNet');
         }
         self::assertSame(['first' => '1249.667', 'second' => '1249.666'], $nets, '0.333 is due after one, 0.667 after two');
+
+        $this->getJson($this->path('delivery-notes', $notes['cancelled']));
+        self::assertSame('1249.667', $this->stringAt($this->json(), 'subtotalNet'), 'a cancelled note reads its own share, giving none to the others');
+
+        // A revision writes the first draft's lines anew: it keeps its place, and so do the second's figures.
+        $this->getJson($this->path('delivery-notes', $notes['first']));
+        $first = $this->json();
+        $changed = [...$this->writable($first), 'lines' => [[...$this->writableLine($this->listOf($first, 'lines')[0]), 'description' => 'Tour CNC, carter gris']]];
+        $this->postJson($this->path('delivery-notes', $notes['first']).'/preview', $changed);
+        self::assertResponseIsSuccessful();
+        self::assertSame('1249.667', $this->stringAt($this->json(), 'subtotalNet'), 'previewed with its lines changed, the draft keeps its place');
+        $this->sendJson('PUT', $this->path('delivery-notes', $notes['first']), $changed);
+        self::assertResponseIsSuccessful();
+        self::assertSame('1249.667', $this->stringAt($this->json(), 'subtotalNet'));
+        $this->getJson($this->path('delivery-notes', $notes['second']));
+        self::assertSame('1249.666', $this->stringAt($this->json(), 'subtotalNet'), 'revising another note moves nothing');
+    }
+
+    /** The credit check counts what is left to invoice of a note, an amount off its line taken in proportion. */
+    public function testTheCreditCheckTakesTheShareOfWhatIsLeftToInvoice(): void
+    {
+        $this->signedIn([...self::SELLER, 'customer.read']);
+        $quoteId = $this->accepted(['lines' => [
+            ['description' => 'Pose', 'quantity' => '3', 'unitId' => $this->unitId('HUR'), 'unitPriceNet' => '40', 'taxComponentIds' => [$this->taxId('TVA19')], 'discountAmount' => '3'],
+        ]]);
+        [$pose] = $this->quoteLineIds($quoteId);
+        $this->postJson($this->deliver($quoteId), ['quantities' => [$pose => '2']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $noteId = $this->stringAt($this->json(), 'id');
+        self::assertSame('78.000', $this->stringAt($this->json(), 'subtotalNet'), '2 hours take 2 of the 3 off');
+        $this->postJson($this->path('delivery-notes', $noteId).'/validate', null);
+        self::assertResponseIsSuccessful();
+        $noteLine = $this->em()->getConnection()->fetchOne('SELECT id FROM delivery_note_line WHERE delivery_note_id = ?', [$noteId]);
+        self::assertIsString($noteLine);
+        $this->postJson($this->path('invoices').'/from-delivery-notes', ['deliveryNoteIds' => [$noteId], 'quantities' => [$noteLine => '0.5']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->path('invoices', $this->stringAt($this->json(), 'id')).'/issue', null);
+        self::assertResponseIsSuccessful();
+
+        $this->getJson($this->path('delivery-notes', $noteId).'/credit');
+        self::assertResponseIsSuccessful();
+        // 1.5 hours left: 60 less three quarters of the note's 2 off, 58.500, and 19 % of it, 11.115.
+        self::assertSame('69.615', $this->stringAt($this->json(), 'noteTotal'));
     }
 
     public function testTheGoodsLeaveOnceWithTheNotesAndTheirInvoicesBillThePriceAndTheDiscountAccepted(): void

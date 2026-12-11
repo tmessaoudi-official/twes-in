@@ -19,7 +19,7 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * The discount each line of a note delivering an accepted quote carries, so the note reads what the customer accepted:
- * a rate is the quote line's rate; an amount is shared by quantity in the order the notes' lines were made, a line giving
+ * a rate is the quote line's rate; an amount is shared by quantity in the order the notes were made, then their lines, a line giving
  * what is due once its quantity is delivered less what the lines before it gave, rounded to the currency, the line that
  * completes the quote line giving what is left of it. A note's share never changes when it or another note is invoiced;
  * the invoices share the amount in the order they bill it (`QuoteDiscounts`), which is the same when notes are invoiced
@@ -36,7 +36,8 @@ final readonly class NoteDiscounts
 
     /**
      * @param list<DeliveryNote> $notes     the company's, saved or not
-     * @param Uuid|null          $replacing a draft these notes stand for, whose saved lines are left out
+     * @param Uuid|null          $replacing a draft the one note given stands for, unsaved: its saved lines are left out, and
+     *                                      the note given takes its place in the order
      *
      * @return array<string, array{?string, ?string}> the discount rate or amount by note line id; a line that delivers no
      *                                                quote line, or one with no discount, is absent
@@ -86,9 +87,10 @@ final readonly class NoteDiscounts
                 }
                 $whole = Decimal::of((string) $quoteLine->discountAmount);
                 $ordered = Decimal::of($quoteLine->quantity);
+                $place = self::place($replacing ?? $note->getId(), $line->getId());
                 $before = Decimal::sum(array_values(array_map(
                     static fn (array $earlier): \BcMath\Number => Decimal::of($earlier[1]),
-                    array_filter($sequence[$key], static fn (array $earlier): bool => strcmp($earlier[0], $line->getId()->toRfc4122()) < 0),
+                    array_filter($sequence[$key], static fn (array $earlier): bool => strcmp($earlier[0], $place) < 0),
                 )));
                 $due = static fn (\BcMath\Number $delivered): \BcMath\Number => $delivered->compare($ordered) >= 0 ? $whole : Decimal::round($whole->mul($delivered)->div($ordered, 12), $scale);
                 $share = $due($before->add(Decimal::of($line->getQuantity())))->sub($due($before));
@@ -100,12 +102,13 @@ final readonly class NoteDiscounts
     }
 
     /**
-     * The lines not cancelled delivering each quote line, saved and these notes' own as they stand, in the order made.
+     * The lines not cancelled delivering each quote line, saved and these notes' own as they stand, in the order their
+     * notes were made, then their lines: a revision writes a draft's lines anew, which must not move it among the notes.
      *
      * @param list<DeliveryNote> $notes
      * @param list<Uuid>         $quoteLineIds
      *
-     * @return array<string, list<array{string, string}>> line id and quantity, by quote line id
+     * @return array<string, list<array{string, string}>> place and quantity, by quote line id
      */
     private function sequence(Company $company, array $notes, array $quoteLineIds, ?Uuid $replacing): array
     {
@@ -123,7 +126,7 @@ final readonly class NoteDiscounts
             foreach ($lines as $line) {
                 $id = $line['id']->toRfc4122();
                 if (!isset($given[$id]) && !(null !== $replacing && $line['noteId']->equals($replacing))) {
-                    $sequence[$quoteLineId][$id] = [$id, $line['quantity']];
+                    $sequence[$quoteLineId][$id] = [self::place($line['noteId'], $line['id']), $line['quantity']];
                 }
             }
         }
@@ -134,11 +137,17 @@ final readonly class NoteDiscounts
             foreach ($note->getLines() as $line) {
                 $key = $line->getSourceQuoteLineId()?->toRfc4122();
                 if (null !== $key && \in_array($key, array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteLineIds), true)) {
-                    $sequence[$key][$line->getId()->toRfc4122()] = [$line->getId()->toRfc4122(), $line->getQuantity()];
+                    $sequence[$key][$line->getId()->toRfc4122()] = [self::place($replacing ?? $note->getId(), $line->getId()), $line->getQuantity()];
                 }
             }
         }
 
         return array_map(static fn (array $lines): array => array_values($lines), $sequence);
+    }
+
+    /** Where a line stands among those delivering its quote line: its note's, then its own, both made in time order. */
+    private static function place(Uuid $noteId, Uuid $lineId): string
+    {
+        return $noteId->toRfc4122().'/'.$lineId->toRfc4122();
     }
 }

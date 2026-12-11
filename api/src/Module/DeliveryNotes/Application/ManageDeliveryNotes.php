@@ -27,7 +27,6 @@ use App\Module\DeliveryNotes\Application\Quotes\QuoteLines;
 use App\Module\DeliveryNotes\Domain\Exception\DeliveryNoteNotDraft;
 use App\Module\DeliveryNotes\Domain\Exception\InvalidDeliveryNote;
 use App\Module\DeliveryNotes\Domain\Model\DeliveryNote;
-use App\Module\DeliveryNotes\Domain\Model\DeliveryNoteLine;
 use App\Module\DeliveryNotes\Domain\Repository\DeliveryNoteRepository;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteHeader;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteLineDetails;
@@ -196,12 +195,8 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
         $this->received($company, $customer, new DeliveryNoteInput($input->customerId, $input->establishmentId, $input->header, $input->lines, null === $choice ? null : new ReceiverChoice($choice->contactId, $choice->name)), $current, null);
 
         // What a revision would make of the draft is a new note of the same parts, saved nowhere: a note's figures
-        // depend on its lines alone, and on where they stand among the notes delivering the same quote lines, which a
-        // revision leaving the lines as they were keeps.
+        // depend on its lines alone, and on where the draft stands among the notes delivering the same quote lines.
         $previewed = DeliveryNote::create($company, $establishment, $customer, $input->header, $lines, $this->clock->now());
-        if (null !== $current && array_map(static fn (DeliveryNoteLineDetails $line): array => $line->values(), $lines) === array_map(static fn (DeliveryNoteLine $line): array => $line->values(), $current->getLines())) {
-            return $this->totals->checked($current, $this->discounts->of($company, [$current]));
-        }
 
         return $this->totals->checked($previewed, $this->discounts->of($company, [$previewed], $current?->getId()));
     }
