@@ -318,3 +318,9 @@ The gates holding the API and the web together (`effect-kinds.sh`, `typed-emails
   « …|>=2.6.0 », so `composer audit` reddened CI on every api-platform release and Composer refused to install the fixed
   5.0.13 at all. Compare the range with OSV (`api.osv.dev/v1/vulns/<GHSA>`) before bumping around it; a range wrong at the
   source goes in `config.audit.ignore` with its reason, the verdict staying in `.advisoryignore` (2026-12-10).
+- A subject added to the Records engine (a `RecordSubject` a delete or the bin takes) is held by seven registries, all red at
+  once: `RemovePermissionsTest` (its `removePermission` is `<family>.remove`), `RecordReferenceCoverage` (`setting.level_id`
+  and every column naming its rows declared; a column naming rows another subject owns, `received_by_contact_id`, declared
+  against both subjects, the second `->below(<table>, <column>)`), `RecordWordsTest` (`DELETABLE_SUBJECTS` and the
+  `records` part's `recent.subjects.<table>`), `RemovalStepUpTest`'s routes, `RecordVersionsTest`'s `DELETES_NOT_YET`, the
+  bin page's spec of kinds, and `SourceLayoutTest`'s cap on `Records/Application` (2026-12-11, S5.64's contacts).

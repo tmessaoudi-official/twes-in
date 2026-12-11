@@ -139,6 +139,27 @@ final class ContactRemovalTest extends ApiTestCase
         }
     }
 
+    public function testAContactWhoseCustomerWasDeletedSinceIsRefusedWithItsWordsAndTheCustomersUndoBringsBoth(): void
+    {
+        [$leila, $karim] = [$this->aContact('Leila'), $this->aContact('Karim')];
+        $contact = $this->removed([$karim]);
+        $this->postJson('/api/companies/'.$this->company->getId()->toRfc4122().'/record-removals', ['subject' => 'customer', 'ids' => [$this->customer->getId()->toRfc4122()]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+        $customer = $this->stringAt($this->json(), 'id');
+
+        $this->restore($contact);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, (string) $this->client->getResponse()->getContent());
+        self::assertSame('restore_conflict', $this->stringAt($this->json(), 'error'));
+        self::assertSame([], $this->contacts(), 'nothing came back without its customer');
+        $this->restore($customer);
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        $this->restore($contact);
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        self::assertSame([$leila, $karim], $this->contacts());
+        self::assertSame([$leila], $this->mains());
+    }
+
     public function testTheContactsOwnDeleteIsRetired(): void
     {
         $leila = $this->aContact('Leila');
