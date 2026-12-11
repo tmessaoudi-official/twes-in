@@ -24,6 +24,7 @@ use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\ModuleRegistry\Domain\Model\ModuleState;
+use App\Shared\Application\ListLimits;
 use App\Tenancy\Domain\Model\Company;
 use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -200,6 +201,20 @@ final class PriceListsTest extends ApiTestCase
             }
         }
         self::assertArrayNotHasKey($this->nut.'@1.000', $after, 'a break left out of the save is removed');
+    }
+
+    public function testAListHoldsAsManyPricesAsTheOperatorLetsAndOneMoreIsRefused(): void
+    {
+        $this->signedIn(['product.read', 'product.write']);
+        $most = static::getContainer()->getParameter('app.list_limits')[ListLimits::PRICE_LIST_ITEMS];
+        $prices = fn (int $count): array => array_map(fn (int $from): array => ['productId' => $this->screw, 'minQuantity' => (string) $from, 'unitPriceNet' => '12'], range(1, $count));
+
+        $this->postJson($this->lists(), ['name' => 'Trop longue', 'items' => $prices($most + 1)]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'items', 'reason' => 'too_many_entries', 'params' => []]], $this->refusals());
+
+        $this->postJson($this->lists(), ['name' => 'Longue', 'items' => $prices($most)]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
     }
 
     public function testARefusedListAnswersConflictOrUnprocessableNamingTheField(): void

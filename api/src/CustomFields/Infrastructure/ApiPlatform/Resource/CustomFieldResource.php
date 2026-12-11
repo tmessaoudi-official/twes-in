@@ -23,7 +23,9 @@ use App\CustomFields\Domain\ValueObject\CustomFieldType;
 use App\CustomFields\Infrastructure\ApiPlatform\State\Processor\CreateCustomFieldProcessor;
 use App\CustomFields\Infrastructure\ApiPlatform\State\Processor\ReviseCustomFieldProcessor;
 use App\CustomFields\Infrastructure\ApiPlatform\State\Provider\CustomFieldCollectionProvider;
+use App\Shared\Application\ListLimits;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
+use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -100,7 +102,7 @@ final class CustomFieldResource
     /** @var list<string> the values a choice field offers, in order; empty for any other type */
     #[Assert\Type('list', groups: [self::WRITE])]
     #[Assert\All([new Assert\Type('string')], groups: [self::WRITE])]
-    #[Assert\Count(max: CustomFieldDefinition::CHOICES_MAX, groups: [self::WRITE], payload: ['reason' => 'choices_count', 'params' => ['max' => CustomFieldDefinition::CHOICES_MAX]])]
+    #[ListLimit(ListLimits::CUSTOM_FIELD_CHOICES, groups: [self::WRITE], reason: 'choices_count')]
     #[Groups([self::READ, self::WRITE])]
     public array $choices = [];
 

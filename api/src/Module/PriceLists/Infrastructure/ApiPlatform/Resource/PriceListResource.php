@@ -22,7 +22,9 @@ use App\Module\PriceLists\Infrastructure\ApiPlatform\State\Processor\CreatePrice
 use App\Module\PriceLists\Infrastructure\ApiPlatform\State\Processor\RevisePriceListProcessor;
 use App\Module\PriceLists\Infrastructure\ApiPlatform\State\Provider\PriceListCollectionProvider;
 use App\Module\PriceLists\Infrastructure\ApiPlatform\State\Provider\PriceListItemProvider;
+use App\Shared\Application\ListLimits;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
+use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -122,7 +124,7 @@ final class PriceListResource
      * @var list<PriceListItemRow>|null
      */
     #[Assert\Type('list', groups: [self::WRITE])]
-    #[Assert\Count(max: PriceList::ITEMS_MAX, groups: [self::WRITE], payload: ['reason' => 'too_many_entries'])]
+    #[ListLimit(ListLimits::PRICE_LIST_ITEMS, groups: [self::WRITE])]
     #[Assert\Valid(groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public ?array $items = null;

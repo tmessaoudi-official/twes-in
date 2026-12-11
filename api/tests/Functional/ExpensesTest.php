@@ -17,6 +17,7 @@ use App\Module\Expenses\Domain\ValueObject\ExpenseAmounts;
 use App\Module\Expenses\Domain\ValueObject\ExpenseDetails;
 use App\Module\Vendors\Domain\Model\Vendor;
 use App\Module\Vendors\Domain\ValueObject\VendorProfile;
+use App\Shared\Application\ListLimits;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Unit\Files\Application\AttachmentsTest;
 use Symfony\Component\HttpFoundation\Response;
@@ -182,6 +183,22 @@ final class ExpensesTest extends ApiTestCase
         self::assertSame(2, $this->json()['version']);
         $this->sendJson('PUT', $this->path($id), $this->expense(['version' => 1, 'description' => 'Gasoil octobre']));
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+    }
+
+    public function testABillTakesAsManyLinesAsAnyDocumentAndOneMoreIsRefused(): void
+    {
+        $this->signedIn(['expense.read', 'expense.write']);
+        $this->postJson($this->path(), $this->expense(['lines' => array_fill(0, 51, $this->line('10')[0])]));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $lines = $this->json()['lines'];
+        self::assertIsArray($lines);
+        self::assertCount(51, $lines, 'a bill of more than fifty lines is kept whole');
+
+        $most = static::getContainer()->getParameter('app.list_limits')[ListLimits::DOCUMENT_LINES];
+        $this->postJson($this->path(), $this->expense(['reference' => 'F-2026-119', 'lines' => array_fill(0, $most + 1, $this->line('1')[0])]));
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'lines', 'reason' => 'too_many_entries', 'params' => []]], $this->refusals());
     }
 
     public function testARevisionThatChangesNothingKeepsItsVersion(): void

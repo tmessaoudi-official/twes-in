@@ -29,7 +29,6 @@ import { FormatFacade } from '../shared/i18n/format-facade';
 import { AmountPipe } from '../shared/i18n/format-pipes';
 import {
   amountPattern,
-  BILL_LINES_MAX,
   type BillGroup,
   type BillLineGroup,
   billChargeOptions,
@@ -108,7 +107,6 @@ export class ExpenseBill {
     this.revision();
     return this.bill().controls.lines.controls;
   });
-  protected readonly full = computed(() => this.lines().length >= BILL_LINES_MAX);
   /** The rates whose printed amount may be given, each with what twes-in works it out to. */
   protected readonly printed = computed(() => {
     const options = this.options();
@@ -396,7 +394,6 @@ export class ExpenseBill {
   }
 
   protected add(): void {
-    if (this.full()) return;
     this.bill().controls.lines.push(billLineGroup(null, this.options()));
   }
 

@@ -19,8 +19,6 @@ use App\Module\Expenses\Domain\Exception\InvalidExpense;
  */
 final readonly class ExpenseAmounts
 {
-    public const int LINES_MAX = 50;
-
     /**
      * @param list<ExpenseAmountLine> $lines
      * @param list<TaxComponent>      $charges fixed charges per document
@@ -30,11 +28,10 @@ final readonly class ExpenseAmounts
      */
     public function __construct(public array $lines, public array $charges = [], public array $printed = [])
     {
+        // How many lines a bill may hold is the operator's, as for every document (`document.lines`), refused where
+        // the request hands them in.
         if ([] === $lines) {
-            throw new InvalidExpense('lines', \sprintf('A bill has 1 to %d lines.', self::LINES_MAX), 'value_required');
-        }
-        if (\count($lines) > self::LINES_MAX) {
-            throw new InvalidExpense('lines', \sprintf('A bill has 1 to %d lines.', self::LINES_MAX), 'too_many_entries');
+            throw new InvalidExpense('lines', 'A bill has at least one line.', 'value_required');
         }
     }
 

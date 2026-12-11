@@ -661,9 +661,6 @@ function decimal(amount: bigint, scale: number): string {
   return `${amount / unit}.${(amount % unit).toString().padStart(scale, '0')}`;
 }
 
-/** As many lines as the API takes on one bill. */
-export const BILL_LINES_MAX = 50;
-
 /** A tax the bill charges as the figures name it: a rate by its name and rate, a fixed charge by its name. */
 export function billTaxName(options: ExpenseOptions, tax: ExpenseTax): string {
   if (tax.rate === null) {

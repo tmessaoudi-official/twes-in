@@ -9,9 +9,6 @@
 # Moving: one list page, the selection a bulk act takes (API Platform's page maximum)
 
 # Moving: lists a request hands in (app.list_limits)
-PriceList::ITEMS_MAX moving app.list_limits, a price list's entries
-ExpenseAmounts::LINES_MAX moving app.list_limits, the lines of a supplier's bill as it prints them
-CustomFieldDefinition::CHOICES_MAX moving app.list_limits, a custom field's choices
 
 # Moving: what a screen shows at once
 SummarizeInvoices::CHASE_SHOWN moving a parameter or a setting, the home's invoices to chase

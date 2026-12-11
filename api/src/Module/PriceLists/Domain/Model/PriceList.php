@@ -31,7 +31,6 @@ use Symfony\Component\Uid\Uuid;
 class PriceList implements CompanyOwned
 {
     public const int NAME_MAX = 120;
-    public const int ITEMS_MAX = 1000;
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
@@ -114,7 +113,8 @@ class PriceList implements CompanyOwned
     /**
      * Makes the rows exactly these, whatever they were. A row is kept by its product and minimum and only repriced, so
      * a save changing a price, or swapping two, never inserts beside the row it replaces: the database holds one row
-     * per product and minimum and checks it before a delete in the same flush could free the key.
+     * per product and minimum and checks it before a delete in the same flush could free the key. How many prices a list
+     * holds is the operator's (`price_list.items`), refused where the request hands them in.
      *
      * @param list<PriceListItem> $items
      *
@@ -124,9 +124,6 @@ class PriceList implements CompanyOwned
      */
     public function replaceItems(array $items, \DateTimeImmutable $now): bool
     {
-        if (\count($items) > self::ITEMS_MAX) {
-            throw new InvalidPriceList('items', \sprintf('A price list holds at most %d prices.', self::ITEMS_MAX), 'too_many_entries');
-        }
         $seen = [];
         foreach ($items as $index => $item) {
             $key = $item->getProduct()->getId()->toRfc4122().'@'.$item->getMinQuantity();

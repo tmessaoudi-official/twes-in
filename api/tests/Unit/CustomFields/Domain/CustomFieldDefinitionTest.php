@@ -47,7 +47,6 @@ final class CustomFieldDefinitionTest extends TestCase
         yield 'choices on a text field' => ['choices', 'sector', CustomFieldType::Text, ['a']];
         yield 'the same choice twice' => ['choices', 'sector', CustomFieldType::Choice, ['a', ' a']];
         yield 'an empty choice' => ['choices', 'sector', CustomFieldType::Choice, ['a', '']];
-        yield 'more than 50 choices' => ['choices', 'sector', CustomFieldType::Choice, array_map(static fn (int $n): string => "c$n", range(1, 51))];
     }
 
     /** @param list<string> $choices */

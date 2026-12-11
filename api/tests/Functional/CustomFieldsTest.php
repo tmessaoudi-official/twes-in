@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Fiscal\Application\Regime\SyncCustomerTaxRegimes;
+use App\Shared\Application\ListLimits;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -61,6 +62,18 @@ final class CustomFieldsTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
+    public function testAChoiceFieldOffersAsManyChoicesAsTheOperatorLetsAndOneMoreIsRefusedWithTheLimit(): void
+    {
+        $this->signedIn(['company.read', 'company.settings']);
+        $most = $this->choicesMost();
+        $this->sendJson('POST', $this->path(), [...self::sector(), 'choices' => array_map(static fn (int $n): string => "c$n", range(1, $most + 1))]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'choices', 'reason' => 'choices_count', 'params' => ['max' => $most]]], $this->refusals());
+
+        $this->sendJson('POST', $this->path(), [...self::sector(), 'choices' => array_map(static fn (int $n): string => "c$n", range(1, $most))]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+    }
+
     public function testAKeyTakenAMalformedFieldAndAChangedKeyAreRefused(): void
     {
         $this->signedIn(['company.read', 'company.settings']);
@@ -73,7 +86,7 @@ final class CustomFieldsTest extends ApiTestCase
 
         $this->sendJson('POST', $this->path(), [...self::sector(), 'key' => 'segment', 'choices' => []]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame([['propertyPath' => 'choices', 'reason' => 'choices_count', 'params' => ['max' => 50]]], $this->refusals());
+        self::assertSame([['propertyPath' => 'choices', 'reason' => 'choices_count', 'params' => ['max' => $this->choicesMost()]]], $this->refusals());
 
         $this->sendJson('POST', $this->path(), [...self::sector(), 'key' => 'segment', 'choices' => ['retail', 'retail']]);
         self::assertSame([['propertyPath' => 'choices', 'reason' => 'choice_twice', 'params' => []]], $this->refusals());
@@ -248,5 +261,10 @@ final class CustomFieldsTest extends ApiTestCase
     private function path(?string $id = null): string
     {
         return '/api/companies/'.$this->company->getId()->toRfc4122().'/custom-fields'.(null === $id ? '' : '/'.$id);
+    }
+
+    private function choicesMost(): int
+    {
+        return static::getContainer()->getParameter('app.list_limits')[ListLimits::CUSTOM_FIELD_CHOICES];
     }
 }

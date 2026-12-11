@@ -19,6 +19,8 @@ use App\CustomFields\Domain\Model\CustomFieldDefinition;
 use App\CustomFields\Domain\Repository\CustomFieldDefinitionRepository;
 use App\CustomFields\Domain\ValueObject\CustomFieldEntity;
 use App\CustomFields\Domain\ValueObject\CustomFieldRule;
+use App\CustomFields\Domain\ValueObject\CustomFieldType;
+use App\Shared\Application\ListLimits;
 use App\Shared\Application\RecordChanged;
 use App\Shared\Application\RecordVersions;
 use App\Shared\Application\Transactions;
@@ -43,6 +45,7 @@ final readonly class ManageCustomFields implements DeclaresAuditActions
         private ClockInterface $clock,
         private Transactions $transactions,
         private RecordVersions $versions,
+        private ListLimits $limits,
     ) {
     }
 
@@ -68,6 +71,7 @@ final readonly class ManageCustomFields implements DeclaresAuditActions
             if (null !== $this->fields->ofKey($company->getId(), $input->entity, $input->key)) {
                 throw new CustomFieldKeyTaken();
             }
+            $this->checkChoices($input);
             $field = CustomFieldDefinition::create($company, $input->entity, $input->key, $input->label, $input->type, $input->required, $input->choices, $input->sortOrder, $this->clock->now());
             if (!$input->isActive) {
                 $field->revise($input->label, $input->required, $input->choices, $input->sortOrder, false, $this->clock->now());
@@ -100,6 +104,7 @@ final readonly class ManageCustomFields implements DeclaresAuditActions
             if ($input->type !== $field->getType()) {
                 throw new InvalidCustomFieldDefinition('type', "A field's type never changes: declare another field.", 'field_shape_kept');
             }
+            $this->checkChoices($input);
 
             $changed = $field->revise($input->label, $input->required, $input->choices, $input->sortOrder, $input->isActive, $this->clock->now());
             if ([] !== $changed) {
@@ -123,5 +128,19 @@ final readonly class ManageCustomFields implements DeclaresAuditActions
             self::CREATED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
             self::REVISED => new Recorded(self::ENTITY_TYPE, AuditScope::Company),
         ];
+    }
+
+    /**
+     * A choice field offers one choice to the operator's limit: one with none is said with that limit, as the request's
+     * own refusal of too many is (`#[ListLimit]` on the resource, before the request is read).
+     *
+     * @throws InvalidCustomFieldDefinition
+     */
+    private function checkChoices(CustomFieldInput $input): void
+    {
+        $most = $this->limits->most(ListLimits::CUSTOM_FIELD_CHOICES);
+        if (CustomFieldType::Choice === $input->type && [] === $input->choices) {
+            throw new InvalidCustomFieldDefinition('choices', \sprintf('A choice field offers 1 to %d choices.', $most), 'choices_count', ['max' => $most]);
+        }
     }
 }

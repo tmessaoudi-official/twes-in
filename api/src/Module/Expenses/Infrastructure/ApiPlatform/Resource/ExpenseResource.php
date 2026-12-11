@@ -25,7 +25,6 @@ use App\Module\Expenses\Domain\Model\Expense;
 use App\Module\Expenses\Domain\Model\ExpenseLine;
 use App\Module\Expenses\Domain\Model\ExpenseLineTax;
 use App\Module\Expenses\Domain\Model\ExpenseTax;
-use App\Module\Expenses\Domain\ValueObject\ExpenseAmounts;
 use App\Module\Expenses\Domain\ValueObject\ExpenseDetails;
 use App\Module\Expenses\Domain\ValueObject\ExpenseStatus;
 use App\Module\Expenses\Domain\ValueObject\TejOperationCode;
@@ -216,14 +215,14 @@ final class ExpenseResource
     /**
      * The supplier's bill as it prints it (docs/plans/expense-taxes.plan.md), in order: each line a net above 0 at
      * most the currency's decimals and the rates on it, one VAT rate at most and FODEC; a bill at two VAT rates has a
-     * line for each. A refusal names `lines[i].amountNet` or `lines[i].taxComponentIds`.
+     * line for each, as many as any document holds (the operator's `document.lines`). A refusal names
+     * `lines[i].amountNet` or `lines[i].taxComponentIds`.
      *
      * @var list<array<string, mixed>>
      */
     #[ApiProperty(schema: [
         'type' => 'array',
         'minItems' => 1,
-        'maxItems' => ExpenseAmounts::LINES_MAX,
         'items' => [
             'type' => 'object',
             'required' => ['amountNet'],

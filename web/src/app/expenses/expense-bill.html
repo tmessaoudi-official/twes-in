@@ -146,13 +146,7 @@
       </fieldset>
     }
     <div>
-      <button
-        mat-stroked-button
-        type="button"
-        (click)="add()"
-        [disabled]="full()"
-        data-testid="bill-add-line"
-      >
+      <button mat-stroked-button type="button" (click)="add()" data-testid="bill-add-line">
         {{ 'expenses.bill.add_line' | translate }}
       </button>
     </div>

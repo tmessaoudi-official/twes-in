@@ -141,6 +141,8 @@ parameters:
         product.places: 1000
         stock_map.changes: 5000
         role.permissions: 500
+        price_list.items: 1000
+        custom_field.choices: 50
         # The records one question names by id (a form's lines, a stock column): the web asks a hundred at a time, so
         # it is checked at start to be at least that (ParameterListLimits::FLOORS); more is refused, never cut.
         lookup.ids: 200

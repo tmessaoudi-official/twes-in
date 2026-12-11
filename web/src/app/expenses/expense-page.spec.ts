@@ -1041,6 +1041,20 @@ describe('ExpensePage', () => {
       expect(document.activeElement).toBe(q('bill-printed-TVA19'));
     });
 
+    it('keeps offering a line past fifty: how many a bill holds is the operator’s, said by the API at save', async () => {
+      optionsState.set(offered);
+      expense.set(draft);
+      await open('e1');
+
+      for (let at = 1; at <= 50; at++) {
+        q('bill-add-line')!.click();
+        await settle();
+      }
+
+      expect(bill().controls.lines.length).toBe(51);
+      expect((q('bill-add-line') as HTMLButtonElement).disabled).toBe(false);
+    });
+
     it('enters a bill at two rates with FODEC and the stamp, and saves the amount it prints', async () => {
       optionsState.set(offered);
       expense.set(draft);

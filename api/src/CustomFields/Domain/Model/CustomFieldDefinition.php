@@ -33,7 +33,6 @@ class CustomFieldDefinition implements CompanyOwned
 {
     public const string KEY = '/^[a-z][a-z0-9_]{0,39}$/';
     public const int LABEL_MAX = 80;
-    public const int CHOICES_MAX = 50;
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
@@ -173,8 +172,10 @@ class CustomFieldDefinition implements CompanyOwned
 
             return [];
         }
-        if ([] === $choices || \count($choices) > self::CHOICES_MAX) {
-            throw new InvalidCustomFieldDefinition('choices', \sprintf('A choice field offers 1 to %d choices.', self::CHOICES_MAX), 'choices_count', ['max' => self::CHOICES_MAX]);
+        // How many it may offer is the operator's (`custom_field.choices`), which ManageCustomFields says with the
+        // limit in force; this stays for any other way in.
+        if ([] === $choices) {
+            throw new InvalidCustomFieldDefinition('choices', 'A choice field offers at least one choice.', 'value_required');
         }
         foreach ($choices as $choice) {
             if ('' === $choice || mb_strlen($choice) > self::LABEL_MAX) {

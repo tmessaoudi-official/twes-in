@@ -17,6 +17,8 @@ use App\CustomFields\Domain\Exception\InvalidCustomFieldDefinition;
 use App\CustomFields\Domain\ValueObject\CustomFieldEntity;
 use App\CustomFields\Domain\ValueObject\CustomFieldRule;
 use App\CustomFields\Domain\ValueObject\CustomFieldType;
+use App\Shared\Application\ListLimits;
+use App\Shared\Infrastructure\Validation\ParameterListLimits;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\FakeTransactions;
 use App\Tests\Support\InMemoryAuditTrail;
@@ -38,7 +40,7 @@ final class ManageCustomFieldsTest extends TestCase
         $this->fields = new InMemoryCustomFieldDefinitions();
         $transactions = new FakeTransactions();
         $this->audit = new InMemoryAuditTrail($transactions);
-        $this->manage = new ManageCustomFields($this->fields, $this->audit, new MockClock('2026-09-14 09:00:00'), $transactions, new InMemoryRecordVersions());
+        $this->manage = new ManageCustomFields($this->fields, $this->audit, new MockClock('2026-09-14 09:00:00'), $transactions, new InMemoryRecordVersions(), new ParameterListLimits([ListLimits::CUSTOM_FIELD_CHOICES => 60]));
         $this->company = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
     }
 
@@ -118,6 +120,19 @@ final class ManageCustomFieldsTest extends TestCase
 
         $this->expectException(CustomFieldNotFound::class);
         $this->manage->revise($globex, $field->getId(), self::sector(), null);
+    }
+
+    public function testAChoiceFieldOffersFromOneChoiceToTheOperatorsLimit(): void
+    {
+        $choices = array_map(static fn (int $n): string => "c$n", range(1, 60));
+        self::assertCount(60, $this->manage->create($this->company, self::sector(choices: $choices), null)->getChoices());
+
+        try {
+            $this->manage->create($this->company, self::sector('segment', choices: []), null);
+            self::fail('a choice field without choices is refused');
+        } catch (InvalidCustomFieldDefinition $refused) {
+            self::assertSame(['choices', 'choices_count', ['max' => 60]], [$refused->field, $refused->reason, $refused->params], 'said with the limit in force');
+        }
     }
 
     public function testTheRulesARecordIsCheckedAgainstIncludeRetiredFields(): void

@@ -77,19 +77,6 @@ final class PriceListTest extends TestCase
         self::assertSame(['4.0000', '5.0000'], [$one->getUnitPriceNet(), $ten->getUnitPriceNet()]);
     }
 
-    public function testAListHoldsAtMostItsLimitOfPrices(): void
-    {
-        $list = PriceList::create($this->company, 'Public', null, null, null, null, true, $this->now);
-        $product = $this->product($this->company, 'ART-001');
-        $rows = [];
-        for ($i = 1; $i <= PriceList::ITEMS_MAX + 1; ++$i) {
-            $rows[] = new PriceListItem($list, $product, (string) $i, '1');
-        }
-
-        $this->expectException(InvalidPriceList::class);
-        $list->replaceItems($rows, $this->now);
-    }
-
     public function testRevisingTouchesItsDateOnlyWhenSomethingChanged(): void
     {
         $list = PriceList::create($this->company, 'Public', null, null, null, null, true, $this->now);

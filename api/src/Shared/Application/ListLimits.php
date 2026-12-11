@@ -42,6 +42,12 @@ interface ListLimits
     /** The permissions a role holds. */
     public const string ROLE_PERMISSIONS = 'role.permissions';
 
+    /** The prices one price list holds, each a product from a quantity. */
+    public const string PRICE_LIST_ITEMS = 'price_list.items';
+
+    /** The choices one custom field offers. */
+    public const string CUSTOM_FIELD_CHOICES = 'custom_field.choices';
+
     /**
      * The records one question names by id: a form opening a document asks for every product and customer its lines and
      * header name, a stock column for every product shown. The web asks in questions of `ParameterListLimits::FLOORS`
