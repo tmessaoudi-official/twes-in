@@ -87,4 +87,4 @@ Work in flight is rebased on the new paths only after the move of its context la
 ### Needs research
 ### Fragile
 ### Known issues
-- `invoices/invoice-bulk-skipped-dialog.ts` and `shared/list/bulk-skipped-dialog.ts` say the same thing; the invoices' one adds the PDF's take-back boxes. Move invoices onto the shared one (boxes as an option) when its next bulk slice opens.
+- `invoices/bulk/invoice-bulk-skipped-dialog.ts` (moved there by a3a080478, still separate on 2026-12-10) and `shared/list/bulk-skipped-dialog.ts` say the same thing; the invoices' one adds the PDF's take-back boxes. Move invoices onto the shared one (boxes as an option) when its next bulk slice opens.

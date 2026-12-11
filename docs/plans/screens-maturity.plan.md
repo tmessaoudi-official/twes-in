@@ -342,9 +342,9 @@ what a short drop did not send (the bad-network standard, § 7 2026-10-13 16:52)
   read-only line (`quote-fixed`) was not seen in the capture right after classing it (`var/claude/annuler/
   quote-classed.png`; it may sit under the toast). Not caused by the wording change; no spec renders the line for a
   voided quote. « Classé sans suite » on a phone card is not checked either.
-- The first page is at 999.79 kB of its 1 MB budget after 4bd347ed (`auth-facade.ts` is on it; the two-factor page's
+- ~~The first page is at 999.79 kB of its 1 MB budget after 4bd347ed (`auth-facade.ts` is on it; the two-factor page's
   texts moved into a part and `textsPart` takes a route's guards, which bought 150 B): the next change to anything the
-  first page loads must measure first (`--stats-json`, Lessons) and move a constant or a call out.
+  first page loads must measure first (`--stats-json`, Lessons) and move a constant or a call out.~~ Superseded (truth pass 2026-12-10): the ceiling is now 986 kB (`web/angular.json`), and 45989e756 brought the first page to 958.12 kB under it; the measure-first rule stands in `.claude/rules/web.md`.
 - D1 finding L57 (the import row cap as a platform setting, § 7 2026-09-21 18:05) was WITHDRAWN as superseded: § 7
   2026-10-09 10:40 (8), later and AGREED, keeps the cap a container parameter until imports run on the worker (row 264),
   then a platform setting with its declared maximum. Built and then reverted before commit: the patch, with its tests and

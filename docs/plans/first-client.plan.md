@@ -1193,8 +1193,8 @@ was and was not certified by execution.
   personal or shared, come later; neither is on the screen, and nothing says « Bientôt » for them yet.
 - Step 5: the reports' own e2e covers « Dépenses par catégorie » end to end (count, comparison, export, its list); the
   other twelve are certified by the API's integration tests and the page's unit specs, not by a browser.
-- ~~Step 4b: the right-to-left gallery (182 shots, 2026-10-18) ran on the French texts, so it proves the screens' direction
-  only; how an Arabic number, a negative amount and a date read inside a cell waits for step 7's Arabic texts.~~ Closed (truth pass 2026-12-10): the gallery runs in Arabic (`GALLERY_LANG=ar`, `web/e2e-gallery/gallery.spec.ts`; the 425-shot Arabic run is in this plan's log). Still unasserted by any e2e: a negative amount or a date inside an Arabic cell.
+- Step 4b: the right-to-left gallery (182 shots, 2026-10-18) ran on the French texts, so it proves the screens' direction
+  only; how an Arabic number, a negative amount and a date read inside a cell waits for step 7's Arabic texts. Update 2026-12-10: the gallery runs in Arabic (`GALLERY_LANG=ar`, `web/e2e-gallery/gallery.spec.ts`; the 425-shot Arabic run is in this plan's log). Still unasserted by any e2e: a negative amount or a date inside an Arabic cell.
 - ~~Step 4b: the gallery's « overlap » findings in Paramètres were the audit comparing whole boxes of entries its list had
   scrolled away; the audit now compares what is seen (`web/e2e-gallery/audit.ts`). The real defect beside them, the list's
   foot slid off by the wheel, was found from the developer's report, not from the gallery.~~ Closed by 8b8031945 (truth pass 2026-12-10): the audit compares only what is visible, and `scrollers-contain.sh` guards the scrollers.
