@@ -13,6 +13,7 @@ use App\Module\Products\Application\Scan\ScannedCode;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\Repository\ProductRepository;
 use App\Module\Products\Domain\ValueObject\BarcodeRole;
+use App\Shared\Application\ListLimits;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\Uid\Uuid;
 
@@ -25,12 +26,10 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class ProductLabels
 {
-    /** A list page at most, which is what a selection holds. */
-    public const int MOST = 100;
     /** The codes of its own a product's label may carry, as the sheet picks them: never a supplier's. */
     private const array PRINTED = [BarcodeRole::Unit, BarcodeRole::Internal, BarcodeRole::Pack];
 
-    public function __construct(private ProductRepository $products, private CustomerPrice $prices)
+    public function __construct(private ProductRepository $products, private CustomerPrice $prices, private ListLimits $limits)
     {
     }
 
@@ -39,7 +38,7 @@ final readonly class ProductLabels
      *
      * @return list<array{productId: string, reference: string, name: string, codes: list<array{code: string, role: string, quantity: int, priceGross: string}>}>
      *
-     * @throws \InvalidArgumentException when no product or more than a list page is asked for
+     * @throws \InvalidArgumentException when no product or more than a selection holds is asked for
      */
     public function of(Company $company, array $productIds): array
     {
@@ -47,8 +46,9 @@ final readonly class ProductLabels
         foreach ($productIds as $id) {
             $unique[$id->toRfc4122()] ??= $id;
         }
-        if ([] === $unique || \count($unique) > self::MOST) {
-            throw new \InvalidArgumentException(\sprintf('A sheet of labels takes 1 to %d products.', self::MOST));
+        $most = $this->limits->most(ListLimits::SELECTION);
+        if ([] === $unique || \count($unique) > $most) {
+            throw new \InvalidArgumentException(\sprintf('A sheet of labels takes 1 to %d products.', $most));
         }
         $held = [];
         foreach ($this->products->ofIdsInCompany(array_values($unique), $company->getId()) as $product) {

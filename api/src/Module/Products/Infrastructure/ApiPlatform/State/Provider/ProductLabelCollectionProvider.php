@@ -14,14 +14,15 @@ use ApiPlatform\State\ProviderInterface;
 use App\Module\Products\Application\ProductLabels;
 use App\Module\Products\Infrastructure\ApiPlatform\Resource\ProductLabelResource;
 use App\Module\Products\Infrastructure\ApiPlatform\Security\ProductPermission;
-use App\Shared\Infrastructure\ApiPlatform\Payload\Paging;
+use App\Shared\Application\ListLimits;
+use App\Shared\Infrastructure\ApiPlatform\Payload\AskedIds;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 
 /** @implements ProviderInterface<ProductLabelResource> */
 final readonly class ProductLabelCollectionProvider implements ProviderInterface
 {
-    public function __construct(private ProductLabels $labels, private CompanyGuard $guard)
+    public function __construct(private ProductLabels $labels, private CompanyGuard $guard, private AskedIds $asked)
     {
     }
 
@@ -29,8 +30,8 @@ final readonly class ProductLabelCollectionProvider implements ProviderInterface
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), ProductPermission::READ);
-        // The parameter's schema already refused no id and more than a list page, with a 422.
-        $labels = $this->labels->of($company, Paging::uuids($operation, 'productId'));
+        // The parameter's schema already refused no id; more than a selection holds is refused with the limit.
+        $labels = $this->labels->of($company, $this->asked->of($operation, 'productId', ListLimits::SELECTION));
 
         return array_map(static function (array $label): ProductLabelResource {
             $row = new ProductLabelResource();

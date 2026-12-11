@@ -49,6 +49,13 @@ interface ListLimits
      */
     public const string LOOKUP_IDS = 'lookup.ids';
 
+    /**
+     * What one action on a list's selection takes: invoices checked, printed or paid at once, delivery notes invoiced
+     * at once, a sheet of product labels. A list selects within one page, so the limit never goes below the API's
+     * largest page (`ParameterListLimits::FLOORS`).
+     */
+    public const string SELECTION = 'bulk.selection';
+
     /** At least 1. */
     public function most(string $list): int;
 }

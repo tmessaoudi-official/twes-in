@@ -104,7 +104,7 @@ final class InvoiceDeliveryNotesTest extends TestCase
         // The notes are held while they are read, as the database holds their rows.
         $this->notes->transactions = $this->transactions;
         $manage = new ManageInvoices($this->invoices, new FakeTransactions(), new InMemoryCustomers(), new InMemoryProducts(), $this->units, $this->taxes, $this->establishments, new InvoiceTotals(ShippedFiscalPresets::scales(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::stampOnCorrections()), $this->audit, $this->clock, new ShelfLinePrices(), new ExcludedTaxFamilies(ShippedFiscalPresets::presets()), new DeliveryNoteRoom(new InMemorySourceDeliveryNoteLines(), $this->invoices), ShippedDepositDeductions::of($this->invoices, new InvoiceTotals(ShippedFiscalPresets::scales(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::stampOnCorrections())), ShippedFiscalPresets::presets(), new InMemoryRecordVersions(), new ParameterListLimits([ListLimits::DOCUMENT_LINES => 1000]), new \App\Shared\Application\Receivers\ChooseReceiver(new \App\Tests\Support\InMemoryReceiverContacts()), new \App\Settings\Application\ReadSetting(new \App\Settings\Application\ResolveSettings(new \App\Settings\Application\SettingCatalog([new \App\Module\Invoices\Application\Receiver\InvoiceReceiverSettings()]), new \App\Tests\Support\InMemorySettings())));
-        $this->invoicing = new InvoiceDeliveryNotes($this->notes, new RepositoryInvoicedLines($this->invoices), new ManagedInvoiceDrafts($manage, $this->invoices), $this->transactions, $this->audit, $this->clock, NoQuotesToDeliver::discounts($this->notes, new RepositoryInvoicedLines($this->invoices)));
+        $this->invoicing = new InvoiceDeliveryNotes($this->notes, new RepositoryInvoicedLines($this->invoices), new ManagedInvoiceDrafts($manage, $this->invoices), $this->transactions, $this->audit, $this->clock, NoQuotesToDeliver::discounts($this->notes, new RepositoryInvoicedLines($this->invoices)), new ParameterListLimits([ListLimits::SELECTION => 120]));
         $this->customer = $this->customer($this->company);
     }
 
@@ -252,15 +252,16 @@ final class InvoiceDeliveryNotesTest extends TestCase
         $rows = $this->invoicing->check($this->company, [$otherCustomers->getId(), $delivered->getId(), $mine->getId()], $target->getId());
         self::assertSame([InvoicingCheckRow::OTHER_CUSTOMER, null, InvoicingCheckRow::NOTHING_LEFT], array_map(static fn (InvoicingCheckRow $row): ?string => $row->skipped, $rows), 'a draft named takes the notes of its customer and establishment, and what it holds is taken');
 
-        foreach (['no note' => [], 'more than a page' => array_map(static fn (): Uuid => Uuid::v7(), range(1, InvoiceDeliveryNotes::MOST + 1))] as $case => $ids) {
+        foreach (['no note' => [], 'more than a page' => array_map(static fn (): Uuid => Uuid::v7(), range(0, 120))] as $case => $ids) {
             try {
                 $this->invoicing->check($this->company, $ids);
                 self::fail("$case was checked");
             } catch (InvalidDeliveryNote $refused) {
                 // Said on the selection with its limit, so the list says how many it takes rather than « check failed ».
-                self::assertSame(['deliveryNoteIds', 'selection_count', ['max' => InvoiceDeliveryNotes::MOST]], [$refused->field, $refused->reason, $refused->params], $case);
+                self::assertSame(['deliveryNoteIds', 'selection_count', ['max' => 120]], [$refused->field, $refused->reason, $refused->params], $case);
             }
         }
+        self::assertCount(101, $this->invoicing->check($this->company, array_map(static fn (): Uuid => Uuid::v7(), range(0, 100))), "the operator's limit decides, not a page's");
         try {
             $this->invoicing->check($this->company, [$delivered->getId()], Uuid::v7());
             self::fail('an invoice of no one was a target');

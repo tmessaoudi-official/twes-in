@@ -7,9 +7,6 @@
 # parameter from the start, never a new `moving` line.
 
 # Moving: one list page, the selection a bulk act takes (API Platform's page maximum)
-CheckInvoicesInBulk::MOST moving the page maximum, one parameter with api_platform.yaml's
-InvoiceDeliveryNotes::MOST moving the page maximum, one parameter with api_platform.yaml's
-ProductLabels::MOST moving the page maximum, one parameter with api_platform.yaml's
 
 # Moving: lists a request hands in (app.list_limits)
 ReadCountContext::MOST moving app.list_limits, the products one stock question names

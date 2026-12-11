@@ -13,7 +13,6 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\QueryParameter;
-use App\Module\Products\Application\ProductLabels;
 use App\Module\Products\Infrastructure\ApiPlatform\State\Provider\ProductLabelCollectionProvider;
 use Symfony\Component\Serializer\Attribute\Groups;
 
@@ -33,9 +32,9 @@ use Symfony\Component\Serializer\Attribute\Groups;
             normalizationContext: ['groups' => [self::READ]],
             parameters: [
                 'productId' => new QueryParameter(
-                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid'], 'minItems' => 1, 'maxItems' => ProductLabels::MOST],
+                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid'], 'minItems' => 1],
                     required: true,
-                    description: 'The products whose labels are printed, in the order they are printed.',
+                    description: 'The products whose labels are printed, in the order they are printed; at most the operator\'s selection limit (app.list_limits bulk.selection, 100 shipped), more refused as selection_count.',
                 ),
             ],
         ),

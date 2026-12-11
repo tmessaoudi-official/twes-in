@@ -16,7 +16,6 @@ use ApiPlatform\OpenApi\Model\Parameter;
 use ApiPlatform\OpenApi\Model\PathItem;
 use ApiPlatform\OpenApi\Model\Response;
 use ApiPlatform\OpenApi\OpenApi;
-use App\Module\Invoices\Application\Bulk\CheckInvoicesInBulk;
 use App\Module\Invoices\Application\FacturX\FacturXRefused;
 use App\Shared\Domain\ValueObject\DocumentDesign;
 use App\Shared\Domain\ValueObject\DocumentWatermark;
@@ -145,7 +144,7 @@ final readonly class InvoicesOpenApi implements OpenApiFactoryInterface
             parameters: [
                 $uuid('companyId', 'The company'),
                 new Parameter('format', 'path', 'pdf: one PDF; zip: one PDF each', true, schema: ['type' => 'string', 'enum' => ['pdf', 'zip']]),
-                new Parameter('id[]', 'query', 'The invoices, in the order printed; one a list page holds at most', true, schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid'], 'maxItems' => CheckInvoicesInBulk::MOST]),
+                new Parameter('id[]', 'query', 'The invoices, in the order printed; at most the operator\'s selection limit (app.list_limits bulk.selection, 100 shipped)', true, schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid']]),
                 new Parameter('drafts', 'query', '1 to print the drafts, under their watermark; left out otherwise', false, schema: ['type' => 'boolean']),
                 new Parameter('cancelled', 'query', '1 to print the cancelled ones, under their watermark; left out otherwise', false, schema: ['type' => 'boolean']),
             ],

@@ -12,9 +12,10 @@ namespace App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Resource;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Post;
-use App\Module\DeliveryNotes\Application\Invoicing\InvoiceDeliveryNotes;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\State\Processor\DraftInvoicesFromDeliveryNotesProcessor;
+use App\Shared\Application\ListLimits;
 use App\Shared\Infrastructure\Submissions\Submissions;
+use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -43,10 +44,10 @@ final class InvoicesFromDeliveryNotesResource
     public const string READ = 'invoices_from_delivery_notes:read';
     public const string WRITE = 'invoices_from_delivery_notes:write';
 
-    /** @var list<string> validated or delivered notes, none on an invoice that is not cancelled, a list page at most */
-    #[ApiProperty(schema: ['type' => 'array', 'minItems' => 1, 'maxItems' => InvoiceDeliveryNotes::MOST, 'items' => ['type' => 'string', 'format' => 'uuid']])]
+    /** @var list<string> validated or delivered notes, none on an invoice that is not cancelled, as many as a selection holds (app.list_limits bulk.selection) */
+    #[ApiProperty(schema: ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'string', 'format' => 'uuid']])]
     #[Assert\Type('list', groups: [self::WRITE])]
-    #[Assert\Count(max: InvoiceDeliveryNotes::MOST, groups: [self::WRITE], payload: ['reason' => 'selection_count', 'params' => ['max' => InvoiceDeliveryNotes::MOST]])]
+    #[ListLimit(ListLimits::SELECTION, groups: [self::WRITE], reason: 'selection_count')]
     #[Assert\All([new Assert\Type('string', groups: [self::WRITE]), new Assert\Uuid(groups: [self::WRITE])], groups: [self::WRITE])]
     #[Groups([self::WRITE])]
     public array $deliveryNoteIds = [];

@@ -23,9 +23,16 @@ final class ListLimit extends Constraint
     protected const ERROR_NAMES = [self::TOO_MANY => 'TOO_MANY'];
 
     public string $message = 'This list holds at most {{ limit }} entries.';
+    public string $selectionMessage = 'This selection takes {{ least }} to {{ limit }} entries.';
 
-    public function __construct(public readonly string $list, ?array $groups = null)
+    /**
+     * @param ?string $reason the refusal's reason where the screen says it with the limit (`selection_count`): the
+     *                        violation then carries the limit read as `params.max`, below `$least` as past the limit;
+     *                        left out, a list past its limit is refused as `too_many_entries`
+     * @param int     $least  the fewest entries the list takes, refused with the same reason (a selection takes one)
+     */
+    public function __construct(public readonly string $list, ?array $groups = null, public readonly ?string $reason = null, public readonly int $least = 0)
     {
-        parent::__construct(null, $groups, ['reason' => 'too_many_entries']);
+        parent::__construct(null, $groups, ['reason' => $reason ?? 'too_many_entries']);
     }
 }

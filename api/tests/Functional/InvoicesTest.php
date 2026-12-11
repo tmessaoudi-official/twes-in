@@ -20,13 +20,17 @@ use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Customers\Domain\Model\Contact;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\ContactDetails;
+use App\Module\Invoices\Application\Bulk\BulkAction;
 use App\Module\Invoices\Application\Bulk\CheckInvoicesInBulk;
 use App\Module\Invoices\Application\InvoiceInput;
 use App\Module\Invoices\Application\InvoiceLineInput;
 use App\Module\Invoices\Application\ManageInvoices;
 use App\Module\Invoices\Application\Print\PrintInvoice;
 use App\Module\Invoices\Application\Receiver\InvoiceReceiverSettings;
+use App\Module\Invoices\Domain\Exception\InvalidInvoice;
 use App\Module\Invoices\Domain\Model\Invoice;
+use App\Module\Invoices\Domain\Repository\InvoiceRepository;
+use App\Module\Invoices\Domain\Repository\PaymentInstrumentRepository;
 use App\Module\Invoices\Domain\ValueObject\InvoiceHeader;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
@@ -35,12 +39,14 @@ use App\Module\Products\Domain\ValueObject\ProductTracking;
 use App\Settings\Application\ChangeSettings;
 use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingLevel;
+use App\Shared\Application\ListLimits;
 use App\Shared\Domain\ValueObject\DocumentDesign;
 use App\Shared\Domain\ValueObject\DocumentLayout;
 use App\Shared\Domain\ValueObject\DocumentWatermark;
 use App\Shared\Domain\ValueObject\WatermarkIntensity;
 use App\Shared\Domain\ValueObject\WatermarkSpread;
 use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
+use App\Shared\Infrastructure\Validation\ParameterListLimits;
 use App\Tenancy\Application\Company\CompanyLogo;
 use App\Tenancy\Application\Seed\SeedPlatform;
 use App\Tenancy\Domain\Model\Company;
@@ -49,6 +55,7 @@ use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tenancy\Domain\ValueObject\CompanyProfile;
 use App\Tests\Support\FakePdfRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
@@ -1913,6 +1920,22 @@ final class InvoicesTest extends ApiTestCase
         self::assertSame([2, 2], [$this->json()['included'], $this->json()['skipped']]);
     }
 
+    /** The selection a bulk action takes is the operator's limit, not a list page's size. */
+    public function testABulkActionTakesWhatTheOperatorLetsASelectionHold(): void
+    {
+        $container = static::getContainer();
+        $check = new CheckInvoicesInBulk($container->get(InvoiceRepository::class), $container->get(PaymentInstrumentRepository::class), $container->get(ClockInterface::class), new ParameterListLimits([ListLimits::SELECTION => 120]));
+        $ids = static fn (int $count): array => array_map(static fn (): Uuid => Uuid::v7(), range(1, $count));
+
+        self::assertCount(101, $check->check($this->company, BulkAction::Export, $ids(101)), 'more than a page, within the limit');
+        try {
+            $check->check($this->company, BulkAction::Export, $ids(121));
+            self::fail('121 invoices were checked.');
+        } catch (InvalidInvoice $refused) {
+            self::assertSame(['ids', 'selection_count', ['max' => 120]], [$refused->field, $refused->reason, $refused->params]);
+        }
+    }
+
     public function testABulkCheckRefusesAnUnknownActionMoreThanAPageAndNoIdsAndIsAReadersOnly(): void
     {
         $this->createUser('nobody@twes.local', 'password-1234', $this->company, [], 'nobody');
@@ -1923,11 +1946,11 @@ final class InvoicesTest extends ApiTestCase
         $this->postJson($this->path().'/bulk-check', ['action' => 'export', 'ids' => []]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         // Said on the selection with its limit, so the list says how many it takes rather than « could not be checked ».
-        self::assertSame([['propertyPath' => 'ids', 'reason' => 'selection_count', 'params' => ['max' => CheckInvoicesInBulk::MOST]]], $this->refusals());
-        $many = array_map(static fn (int $n): string => \sprintf('0192c3a4-0000-7000-8000-%012d', $n), range(1, 101));
+        self::assertSame([['propertyPath' => 'ids', 'reason' => 'selection_count', 'params' => ['max' => $this->selectionMost()]]], $this->refusals());
+        $many = array_map(static fn (int $n): string => \sprintf('0192c3a4-0000-7000-8000-%012d', $n), range(0, $this->selectionMost()));
         $this->postJson($this->path().'/bulk-check', ['action' => 'export', 'ids' => $many]);
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a list page holds at most 100 rows');
-        self::assertSame([['propertyPath' => 'ids', 'reason' => 'selection_count', 'params' => ['max' => CheckInvoicesInBulk::MOST]]], $this->refusals());
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'one more than the operator lets a selection hold');
+        self::assertSame([['propertyPath' => 'ids', 'reason' => 'selection_count', 'params' => ['max' => $this->selectionMost()]]], $this->refusals());
         $this->postJson($this->path().'/bulk-check', ['action' => 'export', 'ids' => ['not-an-id']]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
 
@@ -2085,9 +2108,9 @@ final class InvoicesTest extends ApiTestCase
         if ($proved) {
             $this->stepUp('password-1234');
         }
-        $many = implode('&', array_map(static fn (int $n): string => \sprintf('id[]=0192c3a4-0000-7000-8000-%012d', $n), range(1, 101)));
+        $many = implode('&', array_map(static fn (int $n): string => \sprintf('id[]=0192c3a4-0000-7000-8000-%012d', $n), range(0, $this->selectionMost())));
         // Each said as a violation with its reason, so the menu says what to change rather than to try again.
-        $selection = ['propertyPath' => 'id', 'reason' => 'selection_count', 'params' => ['max' => CheckInvoicesInBulk::MOST]];
+        $selection = ['propertyPath' => 'id', 'reason' => 'selection_count', 'params' => ['max' => $this->selectionMost()]];
         $nothing = ['propertyPath' => '', 'reason' => 'nothing_to_print', 'params' => []];
         foreach ([
             '?id[]='.$draft => ['only a draft, its box not ticked', $nothing],
@@ -2275,7 +2298,9 @@ final class InvoicesTest extends ApiTestCase
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $what);
         }
         $this->postJson($this->path().'/bulk-payments', [...$body, 'rows' => []]);
-        self::assertSame([['propertyPath' => 'rows', 'reason' => 'selection_count', 'params' => ['max' => CheckInvoicesInBulk::MOST]]], $this->refusals(), 'a selection the payment cannot take is said on it, with its limit');
+        self::assertSame([['propertyPath' => 'rows', 'reason' => 'selection_count', 'params' => ['max' => $this->selectionMost()]]], $this->refusals(), 'a selection the payment cannot take is said on it, with its limit');
+        $this->postJson($this->path().'/bulk-payments', [...$body, 'rows' => array_fill(0, $this->selectionMost() + 1, $row)]);
+        self::assertSame([['propertyPath' => 'rows', 'reason' => 'selection_count', 'params' => ['max' => $this->selectionMost()]]], $this->refusals(), 'more rows than a selection holds, with its limit');
 
         $company = $this->em()->find(Company::class, $this->company->getId()) ?? throw new \LogicException('no company');
         $yesterday = new \DateTimeImmutable($today)->modify('-1 day');
@@ -3038,6 +3063,12 @@ final class InvoicesTest extends ApiTestCase
     private function companyPath(): string
     {
         return '/api/companies/'.$this->company->getId()->toRfc4122();
+    }
+
+    /** The most one selection an action takes may hold, as the operator set it. */
+    private function selectionMost(): int
+    {
+        return static::getContainer()->getParameter('app.list_limits')[ListLimits::SELECTION];
     }
 
     private function path(?string $id = null): string

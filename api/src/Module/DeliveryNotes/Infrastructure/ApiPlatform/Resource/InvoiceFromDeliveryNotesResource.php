@@ -12,7 +12,6 @@ namespace App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Resource;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Post;
-use App\Module\DeliveryNotes\Application\Invoicing\InvoiceDeliveryNotes;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\State\Processor\AddDeliveryNotesToDraftProcessor;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\State\Processor\DraftInvoiceFromDeliveryNotesProcessor;
 use App\Module\Invoices\Infrastructure\ApiPlatform\Resource\InvoiceResource;
@@ -65,7 +64,7 @@ final class InvoiceFromDeliveryNotesResource
      */
     #[ApiProperty(schema: ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'string', 'format' => 'uuid']])]
     #[Assert\Type('list', groups: [self::WRITE])]
-    #[Assert\Count(max: InvoiceDeliveryNotes::MOST, groups: [self::WRITE], payload: ['reason' => 'selection_count', 'params' => ['max' => InvoiceDeliveryNotes::MOST]])]
+    #[ListLimit(ListLimits::SELECTION, groups: [self::WRITE], reason: 'selection_count')]
     #[Assert\All([new Assert\Type('string', groups: [self::WRITE]), new Assert\Uuid(groups: [self::WRITE])], groups: [self::WRITE])]
     #[Groups([self::WRITE])]
     public array $deliveryNoteIds = [];

@@ -12,7 +12,11 @@ namespace App\Tests\Functional;
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
+use App\Module\Products\Application\CustomerPrice;
 use App\Module\Products\Application\ProductLabels;
+use App\Module\Products\Domain\Repository\ProductRepository;
+use App\Shared\Application\ListLimits;
+use App\Shared\Infrastructure\Validation\ParameterListLimits;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
@@ -84,20 +88,24 @@ final class ProductLabelsTest extends ApiTestCase
         self::assertResponseIsSuccessful();
     }
 
-    public function testTheReadItselfTakesOneToAListPageOfProducts(): void
+    public function testTheReadItselfTakesOneToASelectionOfProducts(): void
     {
         $labels = static::getContainer()->get(ProductLabels::class);
+        $most = $this->selectionMost();
         $ids = static fn (int $count): array => array_map(static fn (): Uuid => Uuid::v7(), range(1, $count));
-        foreach ([[], $ids(101)] as $asked) {
+        foreach ([[], $ids($most + 1)] as $asked) {
             try {
                 $labels->of($this->company, $asked);
                 self::fail(\sprintf('%d products were read.', \count($asked)));
             } catch (\InvalidArgumentException $refused) {
-                self::assertSame('A sheet of labels takes 1 to 100 products.', $refused->getMessage());
+                self::assertSame(\sprintf('A sheet of labels takes 1 to %d products.', $most), $refused->getMessage());
             }
         }
+        // The operator's limit decides, not a list page's size.
+        $wider = new ProductLabels(static::getContainer()->get(ProductRepository::class), static::getContainer()->get(CustomerPrice::class), new ParameterListLimits([ListLimits::SELECTION => 120]));
+        self::assertSame([], $wider->of($this->company, $ids(101)));
         // An id named twice counts once.
-        $twice = $ids(100);
+        $twice = $ids($most);
         self::assertSame([], $labels->of($this->company, [...$twice, $twice[0]]));
     }
 
@@ -148,6 +156,23 @@ final class ProductLabelsTest extends ApiTestCase
         $this->createUser('clerk@twes.local', 'password-1234', $this->company, $permissions, 'clerk');
         $this->login('clerk@twes.local', 'password-1234');
         self::assertResponseIsSuccessful();
+    }
+
+    /** More products than one selection holds is refused on the selection, with the operator's limit. */
+    public function testMoreProductsThanASelectionHoldsIsRefusedWithItsLimit(): void
+    {
+        $this->signedIn(['product.read']);
+        $most = $this->selectionMost();
+
+        $this->getJson($this->path(array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(0, $most))));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'productId', 'reason' => 'selection_count', 'params' => ['max' => $most]]], $this->refusals());
+    }
+
+    private function selectionMost(): int
+    {
+        return static::getContainer()->getParameter('app.list_limits')[ListLimits::SELECTION];
     }
 
     /** @param list<string> $ids */

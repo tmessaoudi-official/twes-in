@@ -16,6 +16,8 @@ use App\Module\Customers\Application\PickCustomers;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\CustomerKind;
 use App\Module\Customers\Domain\ValueObject\CustomerProfile;
+use App\Module\Products\Application\CustomerPrice;
+use App\Module\Products\Application\CustomerScreenProducts;
 use App\Module\Products\Application\PickProducts;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\Repository\ProductPhotoRepository;
@@ -32,6 +34,7 @@ use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\InMemoryCustomers;
 use App\Tests\Support\InMemoryModuleStates;
 use App\Tests\Support\InMemoryProducts;
+use App\Tests\Support\InMemoryTaxComponents;
 use App\Tests\Support\InMemoryVendors;
 use App\Tests\Support\ShippedFiscalPresets;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -69,6 +72,25 @@ final class PickersShownTest extends TestCase
         $photos = self::createStub(ProductPhotoRepository::class);
 
         self::assertCount($shown, new ProductsForOrders($products, new PickProducts($products, $photos, 20), $shown)->matching($company, 'Article'));
+    }
+
+    /** The customer screen lists what the operator's `app.customer_screen.shown` says, fewer or more than its eight. */
+    #[DataProvider('screen')]
+    public function testTheCustomerScreenListsWhatTheOperatorSays(int $shown): void
+    {
+        [$company, $products] = $this->products();
+        $photos = self::createStub(ProductPhotoRepository::class);
+        $photos->method('mainPhotoIdsOf')->willReturn([]);
+        $prices = new CustomerPrice(new InMemoryTaxComponents(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::scales(), new ExcludedTaxFamilies(ShippedFiscalPresets::presets()));
+
+        self::assertCount($shown, new CustomerScreenProducts($products, $prices, $photos, $shown)->matching($company, 'Article'));
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function screen(): iterable
+    {
+        yield 'fewer than the eight shipped' => [3];
+        yield 'more than the eight shipped' => [12];
     }
 
     #[DataProvider('shown')]

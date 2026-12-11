@@ -24,11 +24,15 @@ final readonly class AskedIds
     {
     }
 
-    /** @return list<Uuid> */
-    public function of(Operation $operation, string $key = 'ids'): array
+    /**
+     * @param string $list the list family whose limit holds the ids: a lookup's, or a selection's for an action on it
+     *
+     * @return list<Uuid>
+     */
+    public function of(Operation $operation, string $key = 'ids', string $list = ListLimits::LOOKUP_IDS): array
     {
         $ids = Paging::uuids($operation, $key);
-        $most = $this->limits->most(ListLimits::LOOKUP_IDS);
+        $most = $this->limits->most($list);
         if (\count($ids) > $most) {
             throw DomainRule::refused($key, \sprintf('One question names at most %d records.', $most), 'selection_count', ['max' => $most]);
         }

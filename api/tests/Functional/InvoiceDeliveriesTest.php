@@ -17,12 +17,12 @@ use App\Fiscal\Domain\Repository\CustomerTaxRegimeRepository;
 use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Customers\Domain\Model\Customer;
-use App\Module\DeliveryNotes\Application\Invoicing\InvoiceDeliveryNotes;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
+use App\Shared\Application\ListLimits;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\FakePdfRenderer;
 use Symfony\Component\HttpFoundation\Response;
@@ -135,7 +135,14 @@ final class InvoiceDeliveriesTest extends ApiTestCase
         self::assertSame([['skipped', 'invoiced']], array_map(static fn (array $row): array => [$row['outcome'], $row['reason']], $this->listOf($this->json(), 'rows')), 'the bulk check leaves it out as invoiced');
         $this->postJson($this->path('invoices').'/from-delivery-notes/check', ['deliveryNoteIds' => []]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame([['propertyPath' => 'deliveryNoteIds', 'reason' => 'selection_count', 'params' => ['max' => InvoiceDeliveryNotes::MOST]]], $this->refusals(), 'a selection the check cannot take is said on the selection, with its limit');
+        self::assertSame([['propertyPath' => 'deliveryNoteIds', 'reason' => 'selection_count', 'params' => ['max' => static::getContainer()->getParameter('app.list_limits')[ListLimits::SELECTION]]]], $this->refusals(), 'a selection the check cannot take is said on the selection, with its limit');
+        $most = static::getContainer()->getParameter('app.list_limits')[ListLimits::SELECTION];
+        $many = array_map(static fn (int $n): string => \sprintf('0192c3a4-0000-7000-8000-%012d', $n), range(0, $most));
+        foreach (['/from-delivery-notes/check', '/from-delivery-notes', '/from-delivery-notes/each'] as $way) {
+            $this->postJson($this->path('invoices').$way, ['deliveryNoteIds' => $many]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $way);
+            self::assertSame([['propertyPath' => 'deliveryNoteIds', 'reason' => 'selection_count', 'params' => ['max' => $most]]], $this->refusals(), "$way: more notes than a selection holds, with its limit");
+        }
 
         $this->postJson($this->path('invoices'), ['customerId' => $this->customer->getId()->toRfc4122(), 'establishmentId' => null, 'supplyDate' => null, 'paymentTermsDays' => null, 'customerReference' => null, 'notesPrinted' => null, 'notesInternal' => null, 'discountAmount' => null, 'documentTaxComponentIds' => null, 'lines' => [['description' => 'Port', 'quantity' => '1', 'unitId' => $this->unitId('C62'), 'unitPriceNet' => '10', 'taxComponentIds' => []]]]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);

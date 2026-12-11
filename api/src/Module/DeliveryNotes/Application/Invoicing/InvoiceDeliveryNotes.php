@@ -29,6 +29,7 @@ use App\Module\Invoices\Application\InvoiceNotFound;
 use App\Module\Invoices\Domain\Exception\InvalidInvoice;
 use App\Module\Invoices\Domain\Exception\InvoiceNotDraft;
 use App\Module\Products\Domain\Service\LotCode;
+use App\Shared\Application\ListLimits;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Model\Company;
 use Psr\Clock\ClockInterface;
@@ -44,8 +45,6 @@ use Symfony\Component\Uid\Uuid;
 final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
 {
     public const string INVOICED = 'delivery_note.invoiced';
-    /** A selection is one list page at most, and the largest page holds this many rows. */
-    public const int MOST = 100;
     private const string NOT_AN_INVOICE = 'Delivery notes are added to an invoice, never to a credit note or a deposit invoice.';
 
     public function __construct(
@@ -56,6 +55,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
         private AuditTrail $audit,
         private ClockInterface $clock,
         private QuoteDiscounts $quoteDiscounts,
+        private ListLimits $limits,
     ) {
     }
 
@@ -186,7 +186,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
      *
      * @return list<InvoicingCheckRow>
      *
-     * @throws InvalidDeliveryNote on `deliveryNoteIds` for no id or more than a list page of them, and on `invoiceId` for a
+     * @throws InvalidDeliveryNote on `deliveryNoteIds` for no id or more than a selection holds, and on `invoiceId` for a
      *                             credit note or deposit invoice named
      * @throws InvoiceNotFound     when the invoice named is not the company's
      * @throws InvoiceNotDraft     when it is not a draft any more
@@ -197,8 +197,9 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
         foreach ($noteIds as $id) {
             $unique[$id->toRfc4122()] ??= $id;
         }
-        if ([] === $unique || \count($unique) > self::MOST) {
-            throw new InvalidDeliveryNote('deliveryNoteIds', \sprintf('Invoicing in bulk takes 1 to %d delivery notes.', self::MOST), 'selection_count', ['max' => self::MOST]);
+        $most = $this->limits->most(ListLimits::SELECTION);
+        if ([] === $unique || \count($unique) > $most) {
+            throw new InvalidDeliveryNote('deliveryNoteIds', \sprintf('Invoicing in bulk takes 1 to %d delivery notes.', $most), 'selection_count', ['max' => $most]);
         }
         $target = null;
         if (null !== $invoiceId) {

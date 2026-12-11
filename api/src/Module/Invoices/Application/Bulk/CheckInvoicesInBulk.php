@@ -16,6 +16,7 @@ use App\Module\Invoices\Domain\Repository\InvoiceRepository;
 use App\Module\Invoices\Domain\Repository\PaymentInstrumentRepository;
 use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
+use App\Shared\Application\ListLimits;
 use App\Tenancy\Domain\Model\Company;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
@@ -27,10 +28,7 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class CheckInvoicesInBulk
 {
-    /** A selection is one list page at most, and the largest page holds this many rows. */
-    public const int MOST = 100;
-
-    public function __construct(private InvoiceRepository $invoices, private PaymentInstrumentRepository $instruments, private ClockInterface $clock)
+    public function __construct(private InvoiceRepository $invoices, private PaymentInstrumentRepository $instruments, private ClockInterface $clock, private ListLimits $limits)
     {
     }
 
@@ -59,8 +57,9 @@ final readonly class CheckInvoicesInBulk
         foreach ($ids as $id) {
             $unique[$id->toRfc4122()] ??= $id;
         }
-        if ([] === $unique || \count($unique) > self::MOST) {
-            throw new InvalidInvoice('ids', \sprintf('A bulk action takes 1 to %d invoices.', self::MOST), 'selection_count', ['max' => self::MOST]);
+        $most = $this->limits->most(ListLimits::SELECTION);
+        if ([] === $unique || \count($unique) > $most) {
+            throw new InvalidInvoice('ids', \sprintf('A bulk action takes 1 to %d invoices.', $most), 'selection_count', ['max' => $most]);
         }
         $found = [];
         foreach ($this->invoices->ofIdsInCompany(array_values($unique), $company->getId()) as $invoice) {

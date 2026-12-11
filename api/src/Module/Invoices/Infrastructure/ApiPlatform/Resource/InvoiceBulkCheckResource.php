@@ -13,8 +13,9 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Post;
 use App\Module\Invoices\Application\Bulk\BulkAction;
-use App\Module\Invoices\Application\Bulk\CheckInvoicesInBulk;
 use App\Module\Invoices\Infrastructure\ApiPlatform\State\Processor\InvoiceBulkCheckProcessor;
+use App\Shared\Application\ListLimits;
+use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -65,10 +66,10 @@ final class InvoiceBulkCheckResource
     #[Groups([self::WRITE])]
     public string $action = '';
 
-    /** @var list<string> the selected invoices' ids, a list page at most */
-    #[ApiProperty(schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid'], 'minItems' => 1, 'maxItems' => CheckInvoicesInBulk::MOST])]
+    /** @var list<string> the selected invoices' ids, as many as a selection holds (app.list_limits bulk.selection) */
+    #[ApiProperty(schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid'], 'minItems' => 1])]
     #[Assert\Type('list', groups: [self::WRITE])]
-    #[Assert\Count(min: 1, max: CheckInvoicesInBulk::MOST, groups: [self::WRITE], payload: ['reason' => 'selection_count', 'params' => ['max' => CheckInvoicesInBulk::MOST]])]
+    #[ListLimit(ListLimits::SELECTION, groups: [self::WRITE], reason: 'selection_count', least: 1)]
     #[Assert\All([new Assert\Uuid(strict: false)], groups: [self::WRITE])]
     #[Groups([self::WRITE])]
     public array $ids = [];

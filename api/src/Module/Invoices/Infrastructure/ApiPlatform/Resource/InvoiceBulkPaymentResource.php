@@ -12,9 +12,10 @@ namespace App\Module\Invoices\Infrastructure\ApiPlatform\Resource;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Post;
-use App\Module\Invoices\Application\Bulk\CheckInvoicesInBulk;
 use App\Module\Invoices\Domain\ValueObject\PaymentDetails;
 use App\Module\Invoices\Infrastructure\ApiPlatform\State\Processor\InvoiceBulkPaymentProcessor;
+use App\Shared\Application\ListLimits;
+use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -62,7 +63,6 @@ final class InvoiceBulkPaymentResource
     #[ApiProperty(schema: [
         'type' => 'array',
         'minItems' => 1,
-        'maxItems' => CheckInvoicesInBulk::MOST,
         'items' => [
             'type' => 'object',
             'required' => ['id', 'amount'],
@@ -70,7 +70,7 @@ final class InvoiceBulkPaymentResource
         ],
     ])]
     #[Assert\Type('list', groups: [self::WRITE])]
-    #[Assert\Count(min: 1, max: CheckInvoicesInBulk::MOST, groups: [self::WRITE], payload: ['reason' => 'selection_count', 'params' => ['max' => CheckInvoicesInBulk::MOST]])]
+    #[ListLimit(ListLimits::SELECTION, groups: [self::WRITE], reason: 'selection_count', least: 1)]
     #[Assert\All([new Assert\Collection(fields: [
         'id' => [new Assert\NotBlank(groups: [self::WRITE]), new Assert\Type('string', groups: [self::WRITE]), new Assert\Uuid(strict: false, groups: [self::WRITE])],
         'amount' => [new Assert\NotBlank(groups: [self::WRITE]), new Assert\Type('string', groups: [self::WRITE])],

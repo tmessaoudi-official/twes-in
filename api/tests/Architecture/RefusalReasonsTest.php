@@ -14,8 +14,10 @@ use App\Module\Invoices\Application\FacturX\FacturXRefused;
 use App\Settings\Application\Rules\GovernsSetting;
 use App\Settings\Application\SettingCatalog;
 use App\Settings\Domain\ValueObject\SettingChain;
+use App\Shared\Application\ListLimits;
 use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Shared\Infrastructure\Validation\ContactRule;
+use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\Composite;
@@ -58,6 +60,11 @@ final class RefusalReasonsTest extends KernelTestCase
                             $wrong[] = "$where: no screen text for the reason";
                         }
                         $params = $payload['params'] ?? [];
+                        // A list limit said with a reason sends the limit the operator set, filled at each request.
+                        $limit = $constraint instanceof ListLimit && null !== $constraint->reason ? $container->get(ListLimits::class)->most($constraint->list) : null;
+                        if (null !== $limit) {
+                            $params = ['max' => $limit];
+                        }
                         // A placeholder the payload does not fill is shown as written, « {{max}} », to the person refused.
                         $said = \is_string($payload['reason']) ? $translated[$payload['reason']] ?? null : null;
                         preg_match_all('/\{\{\s*(\w+)\s*\}\}/', \is_string($said) ? $said : '', $named);
@@ -65,7 +72,8 @@ final class RefusalReasonsTest extends KernelTestCase
                             $wrong[] = \sprintf('%s: its text names {{%s}}, which the payload does not send', $where, $unfilled);
                         }
                         $max = \is_array($params) ? $params['max'] ?? null : 'params that are not a map';
-                        if (null !== $max && (!($constraint instanceof Length || $constraint instanceof Range || $constraint instanceof Count) || $constraint->max !== $max)) {
+                        $declared = $constraint instanceof Length || $constraint instanceof Range || $constraint instanceof Count ? $constraint->max : $limit;
+                        if (null !== $max && $declared !== $max) {
                             $wrong[] = \sprintf('%s: a maximum of %s said, not the constraint\'s', $where, json_encode($max));
                         }
                         // « un nombre entier » is said of whole bounds alone, so it must hold a whole number too.

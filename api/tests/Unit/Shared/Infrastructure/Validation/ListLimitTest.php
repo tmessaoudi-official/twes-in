@@ -119,6 +119,43 @@ final class ListLimitTest extends TestCase
         self::assertSame([], $left);
     }
 
+    /**
+     * A selection an action takes is refused below one and past its limit alike, said with the limit, so the list says
+     * how many it takes rather than « could not be done ».
+     */
+    public function testASelectionIsSaidWithItsLimitBelowOneAndPastIt(): void
+    {
+        $validator = $this->validator([ListLimits::SELECTION => 120]);
+        $selection = new ListLimit(ListLimits::SELECTION, reason: 'selection_count', least: 1);
+
+        self::assertCount(0, $validator->validate(range(1, 120), $selection));
+        foreach (['none' => [], 'one past' => range(0, 120)] as $case => $asked) {
+            $violations = $validator->validate($asked, $selection);
+            self::assertCount(1, $violations, $case);
+            self::assertSame(['reason' => 'selection_count', 'params' => ['max' => 120]], $violations->get(0)->getConstraint()?->payload, $case);
+        }
+        self::assertSame(['reason' => 'selection_count'], $selection->payload, 'the constraint itself stays as declared, its limit read at each request');
+    }
+
+    /**
+     * A list selects within one page, so a selection's limit is never set below the API's largest page: the floor is
+     * that page's size, read where the API declares it.
+     */
+    public function testTheSelectionFloorIsTheLargestPage(): void
+    {
+        $file = Yaml::parseFile(\dirname(__DIR__, 5).'/config/packages/api_platform.yaml');
+        self::assertIsArray($file);
+        self::assertIsArray($file['api_platform'] ?? null);
+        self::assertIsArray($file['api_platform']['defaults'] ?? null);
+        $largest = $file['api_platform']['defaults']['pagination_maximum_items_per_page'] ?? null;
+        self::assertIsInt($largest);
+
+        self::assertSame($largest, ParameterListLimits::FLOORS[ListLimits::SELECTION]);
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(\sprintf('app.list_limits gives bulk.selection a limit of %d: it holds at least %d.', $largest - 1, $largest));
+        new ParameterListLimits([ListLimits::SELECTION => $largest - 1]);
+    }
+
     /** @param array<string, int> $limits */
     private function validator(array $limits): ValidatorInterface
     {

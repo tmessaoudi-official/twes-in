@@ -97,7 +97,7 @@ final class MarkInvoicedDeliveryNotesTest extends TestCase
                 $this->records[] = [$level, $message, $context];
             }
         };
-        $invoicing = new InvoiceDeliveryNotes($notes, new RepositoryInvoicedLines($invoices), new ManagedInvoiceDrafts($manage, $invoices), $transactions, $audit, $clock, NoQuotesToDeliver::discounts($notes, new RepositoryInvoicedLines($invoices)));
+        $invoicing = new InvoiceDeliveryNotes($notes, new RepositoryInvoicedLines($invoices), new ManagedInvoiceDrafts($manage, $invoices), $transactions, $audit, $clock, NoQuotesToDeliver::discounts($notes, new RepositoryInvoicedLines($invoices)), new ParameterListLimits([ListLimits::SELECTION => 100]));
         // The invoice the event tells of, issued, as the repository holds it by then.
         new \ReflectionProperty(Invoice::class, 'status')->setValue($invoices->ofIdInCompany($invoicing->draftInvoice($company, [$invoiced->getId()], null), $company->getId()), InvoiceStatus::Issued);
         $transactions->committed = 0;
