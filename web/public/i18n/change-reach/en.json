@@ -9,6 +9,12 @@
       "uses_then": "They will be drawn up with its new values; what is already issued keeps its own.",
       "corrected": "A value is corrected by changing it again; issued documents keep the one they carry."
     },
+    "tax_retired": {
+      "title": "Deactivate a tax still carried",
+      "uses": "These documents carry this tax:",
+      "uses_then": "They keep it, and it will be charged when they are issued; deactivating a tax only takes it off new documents. Remove it from those that should no longer carry it.",
+      "corrected": "A deactivated tax is reactivated on its record; issued documents keep what they carry."
+    },
     "vat_regime": {
       "title": "Change the company's VAT regime",
       "uses": "This regime leaves out taxes still carried by:",

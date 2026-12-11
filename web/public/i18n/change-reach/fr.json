@@ -9,6 +9,12 @@
       "uses_then": "Ils seront établis avec ses nouvelles valeurs ; ce qui est déjà émis garde les siennes.",
       "corrected": "Une valeur se corrige en la modifiant de nouveau ; les documents déjà émis gardent celle qu’ils portent."
     },
+    "tax_retired": {
+      "title": "Désactiver une taxe encore portée",
+      "uses": "Ces documents portent cette taxe :",
+      "uses_then": "Ils la gardent et elle sera facturée à leur émission ; désactiver une taxe l’ôte seulement des nouveaux documents. Retirez-la de ceux qui ne doivent plus la porter.",
+      "corrected": "Une taxe désactivée se réactive depuis sa fiche ; les documents déjà émis gardent ce qu’ils portent."
+    },
     "vat_regime": {
       "title": "Changer le régime de TVA de l’entreprise",
       "uses": "Ce régime exclut des taxes que portent encore :",

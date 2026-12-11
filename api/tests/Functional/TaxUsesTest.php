@@ -247,6 +247,29 @@ final class TaxUsesTest extends ApiTestCase
     }
 
     /**
+     * Deactivating a tax keeps it off new documents only: a draft already carrying it keeps it, is still counted, and is
+     * charged it when issued, which is what the deactivation's dialog says before the switch is saved.
+     */
+    public function testATaxDeactivatedStaysOnTheDraftsCarryingItAndIsChargedAtIssue(): void
+    {
+        $this->signedIn([...self::FISCAL, 'invoice.read', 'invoice.write', 'invoice.issue']);
+        $draft = $this->document('invoices', [['TVA19']], []);
+        $tax = $this->taxId('TVA19');
+
+        $read = static::getContainer()->get(TaxComponentRepository::class)->ofCodeInCompany('TVA19', $this->company->getId());
+        self::assertNotNull($read);
+        $this->sendJson('PUT', $this->companyPath().'/tax-components/'.$tax, ['version' => $read->getVersion(), 'name' => $read->getName(), 'rate' => $read->getRate(), 'isActive' => false, 'sortOrder' => $read->getSortOrder()]);
+        self::assertResponseIsSuccessful();
+        self::assertFalse($this->json()['isActive']);
+
+        self::assertSame([['kind' => 'invoice.draft', 'count' => 1]], $this->uses($tax), 'a retired tax still counts the drafts carrying it');
+
+        $this->postJson($this->companyPath().'/invoices/'.$draft.'/issue', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertSame(['19.000', '119.000'], [$this->json()['totalTax'], $this->json()['total']], 'issuing charges the retired tax the draft carries');
+    }
+
+    /**
      * Once a regime changed, « À surveiller » keeps the drafts it leaves a tax on until they are corrected: exactly those
      * the issue, the send or the validation refuses as `regime_excludes_tax`, read from the drafts as they stand, not from
      * the change. A credit note gives back what its invoice charged and is never refused so.

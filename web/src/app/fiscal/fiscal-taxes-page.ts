@@ -33,8 +33,8 @@ import {
   TAX_LIST,
   taxFormValues,
   taxInput,
+  taxChangeReaching,
   taxReviseForm,
-  taxValuesChanged,
 } from './fiscal-forms';
 import type { CustomerTaxRegimeRow, TaxComponentRow } from './fiscal-types';
 import { Feedback } from '../shared/feedback/feedback';
@@ -201,11 +201,13 @@ export class FiscalTaxesPage implements OnInit {
     const editing = this.editing();
     if (!companyId || editing === null || this.busy()) return;
     const input = editing === 'new' ? taxInput(values) : taxInput(values, editing);
-    // A value the drafts carrying this tax take again when issued: they are counted, and the person decides (FC#32).
+    // What the drafts carrying this tax take when issued, a new value or the tax switched off, which they keep and are
+    // charged: they are counted, and the person decides (FC#32). A save doing both asks once, as the switch.
+    const reaching = editing === 'new' ? null : taxChangeReaching(editing, input);
     if (
       editing !== 'new' &&
-      taxValuesChanged(editing, input) &&
-      !(await this.reach.confirmed('tax', () => this.reachApi.ofTax(companyId, editing.id)))
+      reaching !== null &&
+      !(await this.reach.confirmed(reaching, () => this.reachApi.ofTax(companyId, editing.id)))
     )
       return;
     const accepted =

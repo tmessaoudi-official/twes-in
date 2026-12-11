@@ -8,8 +8,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ACTION_KIND_ICONS } from '../actions/screen-action';
 import type { ReachedKind } from './change-reach-api';
 
-/** The change about to be saved: a tax's values, the company's VAT regime, a customer's tax regime. */
-export type ReachingChange = 'tax' | 'vat_regime' | 'customer_regime';
+/** The change about to be saved: a tax's values, a tax switched off, the company's VAT regime, a customer's tax regime. */
+export type ReachingChange = 'tax' | 'tax_retired' | 'vat_regime' | 'customer_regime';
 
 export interface ChangeReachData {
   readonly change: ReachingChange;

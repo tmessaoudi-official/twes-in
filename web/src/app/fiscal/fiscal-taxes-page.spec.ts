@@ -263,6 +263,38 @@ describe('FiscalTaxesPage', () => {
     },
   );
 
+  // S1.15a: a tax switched off stays on the drafts carrying it and is charged at issue, so they are counted first; a
+  // deactivation that also changes a value asks once, as a deactivation.
+  it.each([
+    [false, false, 0],
+    [true, false, 1],
+    [false, true, 0],
+  ])(
+    'asks before a tax still carried is switched off (saved: %s, amount changed too: %s)',
+    async (yes, amountToo, saves) => {
+      reach.confirmed.mockImplementation(async (_change: string, read: () => unknown) => {
+        await read();
+        return yes;
+      });
+      q('row-action-edit-s1')!.click();
+      await settle();
+      if (amountToo) {
+        const amount = q('field-amount') as HTMLInputElement;
+        amount.value = '1.500';
+        amount.dispatchEvent(new Event('input'));
+      }
+      (q('field-isActive')!.querySelector('input') as HTMLInputElement).click();
+      fixture.detectChanges();
+      q('tax-save')!.click();
+      await settle();
+
+      expect(reach.confirmed).toHaveBeenCalledTimes(1);
+      expect(reach.confirmed).toHaveBeenCalledWith('tax_retired', expect.any(Function));
+      expect(reachApi.ofTax).toHaveBeenCalledWith('c1', 's1');
+      expect(fiscal.reviseTax).toHaveBeenCalledTimes(saves);
+    },
+  );
+
   it('after a save refused as made over a version saved since, merges what was saved, says nothing was, and saves on it next', async () => {
     q('row-action-edit-s1')!.click();
     await settle();

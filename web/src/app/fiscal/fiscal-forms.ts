@@ -271,6 +271,18 @@ export function taxValuesChanged(row: TaxComponentRow, input: TaxComponentInput)
   );
 }
 
+/**
+ * What a revision changes that the drafts carrying the tax take when issued: the tax switched off, which they keep and
+ * are charged, before a new value, which they take; null when neither, a name or an order being nothing a draft takes.
+ */
+export function taxChangeReaching(
+  row: TaxComponentRow,
+  input: TaxComponentInput,
+): 'tax_retired' | 'tax' | null {
+  if (row.isActive && !input.isActive) return 'tax_retired';
+  return taxValuesChanged(row, input) ? 'tax' : null;
+}
+
 /** What the API receives: a field that does not apply to the family is sent as null. */
 export function taxInput(
   values: FormValues,

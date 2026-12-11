@@ -90,6 +90,20 @@ describe('ChangeReachDialog', () => {
     expect(close).toHaveBeenCalledWith(false);
   });
 
+  it('says a tax switched off stays on the drafts carrying it and is charged when they are issued', () => {
+    const host = render({
+      change: 'tax_retired',
+      uses: [{ kind: 'invoice.draft', count: 1 }],
+      lacking: [],
+      unread: false,
+    });
+
+    expect(text(host, 'change-reach-title')).toBe('Désactiver une taxe encore portée');
+    expect(text(host, 'change-reach-uses')).toBe('1 brouillon de facture');
+    expect(host.textContent).toContain('elle sera facturée à leur émission');
+    expect(text(host, 'change-reach-kind')).toContain('se réactive depuis sa fiche');
+  });
+
   it('says a reach it could not count and still lets the person save', () => {
     const host = render({ change: 'customer_regime', uses: [], lacking: [], unread: true });
 
