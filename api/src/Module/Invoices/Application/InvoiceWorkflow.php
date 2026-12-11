@@ -289,10 +289,13 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
      */
     private function stockedEnough(Company $company, Invoice $invoice, ShortSaleConsent $consent): array
     {
+        // What it hands over itself is said once, by the invoice: a deposit's goods leave with the final invoice.
+        $goods = array_flip(array_map(spl_object_id(...), $invoice->goodsOfItsOwn()));
         $lines = [];
         foreach ($invoice->getLines() as $index => $line) {
-            if (null !== $line->getProduct() && null === $line->getSourceDeliveryNoteLineId()) {
-                $lines[] = new SoldLine($index, $line->getProduct()->getId(), $line->getQuantity(), $line->getUnit()->getId(), $line->getLotCode());
+            $product = $line->getProduct();
+            if (null !== $product && isset($goods[spl_object_id($line)])) {
+                $lines[] = new SoldLine($index, $product->getId(), $line->getQuantity(), $line->getUnit()->getId(), $line->getLotCode());
             }
         }
         // No unit converts into another, so a line counted in another unit than its stock moves nothing; a company that

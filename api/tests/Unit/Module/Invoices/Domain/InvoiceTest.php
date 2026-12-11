@@ -652,6 +652,17 @@ final class InvoiceTest extends TestCase
         self::assertSame([], $returned->directLines, 'a credit note takes nothing out');
     }
 
+    public function testADepositNamingAProductNamesNoStockToMoveAndItsCreditNoteStartsReturningNothing(): void
+    {
+        $goods = $this->product($this->company);
+        $deposit = $this->issuedWith(Invoice::create($this->company, $this->establishment(), $this->customer($this->company), new InvoiceHeader(), [$this->pieceLine($goods)], [], $this->now, deposit: true));
+
+        $event = $deposit->releaseEvents()[0];
+        self::assertInstanceOf(\App\Module\Invoices\Domain\Event\InvoiceIssued::class, $event);
+        self::assertSame([], $event->directLines, 'a deposit\'s goods leave with the final invoice');
+        self::assertSame([false], array_map(static fn ($line): bool => $line->isReturned(), Invoice::creditNoteFor($deposit, 'Annulé', $this->now, goodsReturned: true)->getLines()), 'nothing left, so nothing starts as coming back');
+    }
+
     public function testACreditNoteLineSaysWhetherItsGoodsCameBackAndIssuingNamesThemWithTheInvoiceTheyLeftWith(): void
     {
         $goods = $this->product($this->company);

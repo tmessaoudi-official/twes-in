@@ -23,10 +23,13 @@ use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Settings\Application\ChangeSettings;
 use App\Settings\Application\SettingContext;
+use App\Settings\Domain\Model\Setting;
+use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Domain\Model\PostalAddress;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\ValueObject\CompanyProfile;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -562,6 +565,43 @@ final class DepositInvoicesTest extends ApiTestCase
     }
 
     /**
+     * A deposit is a share of its quote, whose goods leave stock with the final invoice: a deposit revised to name a
+     * product takes nothing out when it is issued, and its credit note starts with nothing coming back, whatever the
+     * company's default for credit notes, since nothing left. Under « Sortie sans stock enregistré » allowing any sale the
+     * worker moves the stock after issue; refusing one, issuing takes it out in its own transaction: both are held.
+     */
+    #[TestWith(['allow'])]
+    #[TestWith(['refuse'])]
+    public function testADepositNamingAProductMovesNoStockAndItsCreditNoteReturnsNone(string $saleWithoutStock): void
+    {
+        $now = self::heldNow();
+        $this->em()->persist(new Setting(SettingAddress::company($this->company), 'stock.sale_without_stock', $saleWithoutStock, $now));
+        $this->em()->persist(new Setting(SettingAddress::company($this->company), 'article.stock_tracking', true, $now));
+        $this->em()->persist(new Setting(SettingAddress::company($this->company), 'credit_note.returned_by_default', true, $now));
+        $this->em()->flush();
+        $this->signedIn([...self::WRITER, 'stock.read', 'stock.write']);
+        $this->getJson($this->companyPath().'/stock-locations');
+        $this->postJson($this->companyPath().'/stock-movements', ['operation' => 'receive', 'productId' => $this->productId, 'locationId' => $this->stringAt($this->jsonList()[0], 'id'), 'quantity' => '10']);
+        self::assertResponseIsSuccessful();
+        $depositId = $this->deposit($this->accepted(), ['depositPercentage' => '30', 'depositAmount' => null]);
+
+        $deposit = $this->invoice($depositId);
+        $lines = array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds'])), $this->rows($deposit, 'lines'));
+        $lines[0] = [...$lines[0], 'productId' => $this->productId, 'unitId' => $this->unit('C62')->getId()->toRfc4122()];
+        $this->sendJson('PUT', $this->companyPath().'/invoices/'.$depositId, [...$this->editable($deposit), 'lines' => $lines]);
+        self::assertResponseIsSuccessful();
+        self::assertSame($this->productId, $this->rows($this->json(), 'lines')[0]['productId'], 'a deposit line may say what it is a deposit for');
+        $this->issue($depositId);
+        self::assertSame('10', $this->onHand(), 'the goods leave with the final invoice, not with its deposit');
+
+        $this->postJson($this->companyPath().'/invoices/'.$depositId.'/credit-notes', ['creditNoteReason' => 'Acompte annulé']);
+        self::assertResponseIsSuccessful();
+        self::assertSame([false, false], array_column($this->rows($this->json(), 'lines'), 'returned'), 'nothing left with a deposit, so nothing starts as coming back');
+        $this->issue($this->stringAt($this->json(), 'id'));
+        self::assertSame('10', $this->onHand());
+    }
+
+    /**
      * What a deposit is checked against is what the quote's issued deposits charged: a draft charges nothing yet, so the
      * deposit issued first stands, and the one issued after it is held to what is left.
      */
@@ -700,6 +740,15 @@ final class DepositInvoicesTest extends ApiTestCase
         }
         $this->sendJson('PUT', $this->companyPath().'/invoices/'.$depositId, [...$this->editable($deposit), 'lines' => array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds'])), $lines)]);
         self::assertResponseIsSuccessful();
+    }
+
+    /** What is on hand of the lathe, everywhere. */
+    private function onHand(): string
+    {
+        $sum = $this->em()->getConnection()->fetchOne('SELECT COALESCE(SUM(quantity), 0)::numeric(14, 0)::text FROM stock_movement WHERE product_id = ?', [$this->productId]);
+        self::assertIsString($sum);
+
+        return $sum;
     }
 
     /** The number issuing the draft would give it now. */

@@ -463,7 +463,8 @@ class Invoice implements CompanyOwned
         // The document discount is the invoice's: each credit note gives back its share of it, worked out by its totals.
         $header = $invoice->getHeader();
         $credit->apply(new InvoiceHeader($header->supplyDate, $header->paymentTermsDays, $header->customerReference, $header->notesPrinted, $header->notesInternal, null, $header->operationCategory, purchaseAttestation: $header->purchaseAttestation));
-        $credit->writeLines(array_map(static fn (InvoiceLine $line): InvoiceLineDetails => self::creditOf($line, $goodsReturned), $invoice->getLines()));
+        // Nothing left stock with a deposit, so nothing of it starts as coming back.
+        $credit->writeLines(array_map(static fn (InvoiceLine $line): InvoiceLineDetails => self::creditOf($line, $goodsReturned && !$invoice->deposit), $invoice->getLines()));
         $credit->writeDocumentTaxes(array_map(static fn (InvoiceTax $tax): TaxComponent => $tax->getTaxComponent(), $invoice->getDocumentTaxes()));
         $credit->retakeTaxes();
 
@@ -838,9 +839,9 @@ class Invoice implements CompanyOwned
             throw new \LogicException('Only an issued document says what it sold.');
         }
         $sources = array_values(array_filter(array_map(static fn (InvoiceLine $line): ?Uuid => $line->getSourceDeliveryNoteLineId(), $this->getLines())));
-        $direct = InvoiceType::Invoice !== $this->documentType ? [] : array_values(array_filter(array_map(
-            static fn (InvoiceLine $line): ?InvoicedQuantity => null === $line->getProduct() || null !== $line->getSourceDeliveryNoteLineId() ? null : new InvoicedQuantity($line->getProduct()->getId(), $line->getQuantity(), $line->getUnit()->getId(), $line->getLotCode()),
-            $this->getLines(),
+        $direct = array_values(array_filter(array_map(
+            static fn (InvoiceLine $line): ?InvoicedQuantity => null === $line->getProduct() ? null : new InvoicedQuantity($line->getProduct()->getId(), $line->getQuantity(), $line->getUnit()->getId(), $line->getLotCode()),
+            $this->goodsOfItsOwn(),
         )));
         $returned = InvoiceType::CreditNote !== $this->documentType ? [] : array_values(array_filter(array_map(
             static fn (InvoiceLine $line): ?InvoicedQuantity => null === $line->getProduct() || !$line->isReturned() ? null : new InvoicedQuantity($line->getProduct()->getId(), $line->getQuantity(), $line->getUnit()->getId(), $line->getLotCode()),
