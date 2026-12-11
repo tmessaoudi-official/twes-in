@@ -27,6 +27,15 @@ final class TaxUseSql
         return '('.$taxComponentColumn.' = ANY(CAST(:tax_components AS uuid[])) OR EXISTS (SELECT 1 FROM tax_component tc WHERE tc.id = '.$taxComponentColumn.' AND tc.family = ANY(CAST(:tax_families AS text[]))))';
     }
 
+    /**
+     * The condition a module's statement ends on: the document carries a tax reached, or, for the families a regime
+     * allows (`TaxUses::$lacking`), carries none of them. `$carries` is one parenthesized or EXISTS condition.
+     */
+    public static function holds(TaxUses $uses, string $carries): string
+    {
+        return $uses->lacking ? 'NOT '.$carries : $carries;
+    }
+
     /** @return array{tax_components: string, tax_families: string} */
     public static function parameters(TaxUses $uses): array
     {

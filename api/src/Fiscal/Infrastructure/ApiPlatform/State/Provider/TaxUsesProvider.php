@@ -41,17 +41,21 @@ final readonly class TaxUsesProvider implements ProviderInterface
         if (TaxUsesResource::OF_VAT_REGIME === $operation->getName()) {
             $company = $this->guard->companyForActing($companyId, CompanyProfileResource::WRITE_PERMISSION);
             $code = $uriVariables['code'] ?? null;
-            $uses = \is_string($code) ? $this->regimes->ofCompanyRegime($company, $code) : null;
-        } else {
-            $company = $this->guard->companyForActing($companyId, FiscalPermission::WRITE);
-            $id = $uriVariables['componentId'] ?? null;
-            $tax = \is_string($id) && Uuid::isValid($id) ? $this->taxes->ofIdInCompany(Uuid::fromString($id), $company->getId()) : null;
-            $uses = null === $tax ? null : TaxUses::ofComponent($tax->getId());
+            $change = \is_string($code) ? $this->regimes->ofCompanyRegime($company, $code) : null;
+            if (null === $change) {
+                throw new NotFoundHttpException('No such tax or regime in this company.');
+            }
+            $may = fn (string $permission): bool => $this->guard->may($company, $permission);
+
+            return TaxUsesResource::of($this->catalogue->counts($company, $change->refused, $may), $this->catalogue->counts($company, $change->lacking, $may));
         }
-        if (null === $uses) {
+        $company = $this->guard->companyForActing($companyId, FiscalPermission::WRITE);
+        $id = $uriVariables['componentId'] ?? null;
+        $tax = \is_string($id) && Uuid::isValid($id) ? $this->taxes->ofIdInCompany(Uuid::fromString($id), $company->getId()) : null;
+        if (null === $tax) {
             throw new NotFoundHttpException('No such tax or regime in this company.');
         }
 
-        return TaxUsesResource::of($this->catalogue->counts($company, $uses, fn (string $permission): bool => $this->guard->may($company, $permission)));
+        return TaxUsesResource::of($this->catalogue->counts($company, TaxUses::ofComponent($tax->getId()), fn (string $permission): bool => $this->guard->may($company, $permission)));
     }
 }

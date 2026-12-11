@@ -28,7 +28,7 @@ use Symfony\Component\Serializer\Attribute\Groups;
             provider: CustomerTaxUsesProvider::class,
             security: 'is_granted("ROLE_USER")',
             normalizationContext: ['groups' => [self::READ]],
-            description: 'The tax regime the customer is about to take: what of theirs carries a tax it leaves out.',
+            description: 'The tax regime the customer is about to take: what of theirs carries a tax it leaves out (uses), and what carries none of a family it allows (lacking).',
         ),
     ],
 )]
@@ -51,11 +51,33 @@ final class CustomerTaxUsesResource
     #[Groups([self::READ])]
     public array $uses = [];
 
-    /** @param list<array{kind: string, count: int}> $uses */
-    public static function of(array $uses): self
+    /**
+     * @var list<array{kind: string, count: int}> for a regime, each kind of document carrying none of the families it
+     *                                            allows that the one in force left out, issued as it stands unless changed
+     */
+    #[ApiProperty(identifier: false, schema: [
+        'type' => 'array',
+        'items' => [
+            'type' => 'object',
+            'required' => ['kind', 'count'],
+            'properties' => [
+                'kind' => ['type' => 'string'],
+                'count' => ['type' => 'integer'],
+            ],
+        ],
+    ])]
+    #[Groups([self::READ])]
+    public array $lacking = [];
+
+    /**
+     * @param list<array{kind: string, count: int}> $uses
+     * @param list<array{kind: string, count: int}> $lacking
+     */
+    public static function of(array $uses, array $lacking = []): self
     {
         $resource = new self();
         $resource->uses = $uses;
+        $resource->lacking = $lacking;
 
         return $resource;
     }

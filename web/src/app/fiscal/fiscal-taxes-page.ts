@@ -34,6 +34,7 @@ import {
   taxFormValues,
   taxInput,
   taxReviseForm,
+  taxValuesChanged,
 } from './fiscal-forms';
 import type { CustomerTaxRegimeRow, TaxComponentRow } from './fiscal-types';
 import { Feedback } from '../shared/feedback/feedback';
@@ -41,6 +42,8 @@ import { NameLanguageAdd } from './name-language-add';
 import { NameLanguages } from './name-languages';
 import { AmountPipe } from '../shared/i18n/format-pipes';
 import { editorOnAddress } from '../shared/list/editor-address';
+import { ChangeReach } from '../shared/change-reach/change-reach';
+import { ChangeReachApi } from '../shared/change-reach/change-reach-api';
 
 /** A company's taxes, which it copied from its fiscal preset and now edits, and the regimes its customers may be under. */
 @Component({
@@ -66,6 +69,8 @@ export class FiscalTaxesPage implements OnInit {
   private readonly fiscal = inject(FiscalFacade);
   private readonly feedback = inject(Feedback);
   private readonly auth = inject(AuthFacade);
+  private readonly reach = inject(ChangeReach);
+  private readonly reachApi = inject(ChangeReachApi);
 
   /** A tax component is retired through its form rather than deleted, so editing is its one action. */
   protected readonly list = computed<ListDescriptor<TaxComponentRow>>(() => ({
@@ -195,15 +200,18 @@ export class FiscalTaxesPage implements OnInit {
     const companyId = this.company()?.id;
     const editing = this.editing();
     if (!companyId || editing === null || this.busy()) return;
+    const input = editing === 'new' ? taxInput(values) : taxInput(values, editing);
+    // A value the drafts carrying this tax take again when issued: they are counted, and the person decides (FC#32).
+    if (
+      editing !== 'new' &&
+      taxValuesChanged(editing, input) &&
+      !(await this.reach.confirmed('tax', () => this.reachApi.ofTax(companyId, editing.id)))
+    )
+      return;
     const accepted =
       editing === 'new'
-        ? await this.fiscal.createTax(companyId, taxInput(values))
-        : await this.fiscal.reviseTax(
-            companyId,
-            editing.id,
-            taxInput(values, editing),
-            this.sync.version(),
-          );
+        ? await this.fiscal.createTax(companyId, input)
+        : await this.fiscal.reviseTax(companyId, editing.id, input, this.sync.version());
     if (accepted) {
       this.editing.set(null);
       this.feedback.success('fiscal.taxes.saved');

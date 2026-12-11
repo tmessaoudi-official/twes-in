@@ -70,8 +70,8 @@ final readonly class QuoteTaxUses implements DeclaresTaxUses
 
         return Rows::int($this->connection->fetchOne(
             'SELECT COUNT(*) FROM quote q WHERE q.company_id = :company AND q.status = :draft'.$customer.'
-               AND EXISTS (SELECT 1 FROM quote_line l JOIN quote_line_tax t ON t.line_id = l.id
-                            WHERE l.quote_id = q.id AND '.TaxUseSql::reaches('t.tax_component_id').')',
+               AND '.TaxUseSql::holds($uses, 'EXISTS (SELECT 1 FROM quote_line l JOIN quote_line_tax t ON t.line_id = l.id
+                            WHERE l.quote_id = q.id AND '.TaxUseSql::reaches('t.tax_component_id').')'),
             $params,
         ));
     }

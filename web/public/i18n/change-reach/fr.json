@@ -1,0 +1,46 @@
+{
+  "change_reach": {
+    "unread": "Ce que ce changement touche n’a pas pu être compté. Des brouillons peuvent encore porter les taxes qu’il concerne.",
+    "keep": "Revenir au formulaire",
+    "save": "Enregistrer quand même",
+    "tax": {
+      "title": "Modifier une taxe encore portée",
+      "uses": "Ces documents portent cette taxe :",
+      "uses_then": "Ils seront établis avec ses nouvelles valeurs ; ce qui est déjà émis garde les siennes.",
+      "corrected": "Une valeur se corrige en la modifiant de nouveau ; les documents déjà émis gardent celle qu’ils portent."
+    },
+    "vat_regime": {
+      "title": "Changer le régime de TVA de l’entreprise",
+      "uses": "Ce régime exclut des taxes que portent encore :",
+      "uses_then": "Ils seront refusés à l’émission tant que ces taxes y restent ; « À surveiller » liste les brouillons concernés.",
+      "lacking": "Ces documents ne portent aucune des taxes que ce régime permet désormais :",
+      "lacking_then": "Ils seront émis tels quels, sans ces taxes, tant que vous ne les modifiez pas.",
+      "corrected": "Un régime se corrige en le changeant de nouveau ; ce qui est déjà émis n’est pas touché."
+    },
+    "customer_regime": {
+      "title": "Changer le régime fiscal du client",
+      "uses": "Pour ce client, ce régime exclut des taxes que portent encore :",
+      "uses_then": "Ils seront refusés à l’émission tant que ces taxes y restent ; « À surveiller » liste les brouillons concernés.",
+      "lacking": "Pour ce client, ces documents ne portent aucune des taxes que ce régime permet désormais :",
+      "lacking_then": "Ils seront émis tels quels, sans ces taxes, tant que vous ne les modifiez pas.",
+      "corrected": "Un régime se corrige en le changeant de nouveau ; ce qui est déjà émis n’est pas touché."
+    },
+    "kinds": {
+      "invoice": {
+        "draft": "{{count}} {count, plural, one {brouillon de facture} other {brouillons de facture}}"
+      },
+      "quote": {
+        "draft": "{{count}} {count, plural, one {devis en brouillon} other {devis en brouillon}}"
+      },
+      "delivery_note": {
+        "draft": "{{count}} {count, plural, one {bon de livraison en brouillon} other {bons de livraison en brouillon}}"
+      },
+      "recurring_invoice": {
+        "model": "{{count}} {count, plural, one {facture récurrente} other {factures récurrentes}}"
+      },
+      "recurring_expense": {
+        "model": "{{count}} {count, plural, one {dépense récurrente} other {dépenses récurrentes}}"
+      }
+    }
+  }
+}

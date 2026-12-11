@@ -41,6 +41,9 @@ import type {
 import { Feedback } from '../shared/feedback/feedback';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { LiveChanges, type LiveChange } from '../shared/realtime/live-changes';
+import { ChangeReach } from '../shared/change-reach/change-reach';
+import { ChangeReachApi } from '../shared/change-reach/change-reach-api';
+import type { FormValues } from '../shared/form/form-types';
 import {
   offeredNext,
   provideQuietFeedback,
@@ -211,6 +214,8 @@ describe('CustomerPage', () => {
     await settle();
   }
   let fixture: ComponentFixture<CustomerPage>;
+  const reach = { confirmed: vi.fn() };
+  const reachApi = { ofCustomerRegime: vi.fn() };
 
   const q = (testId: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
@@ -289,6 +294,8 @@ describe('CustomerPage', () => {
       return created;
     });
     facade.reviseCustomer.mockReset().mockResolvedValue(carthage);
+    reach.confirmed.mockReset().mockResolvedValue(true);
+    reachApi.ofCustomerRegime.mockReset().mockResolvedValue({ uses: [], lacking: [] });
     facade.addContact.mockReset().mockResolvedValue(true);
     facade.reviseContact.mockReset().mockResolvedValue(true);
     facade.removeContact.mockReset().mockResolvedValue(true);
@@ -313,6 +320,8 @@ describe('CustomerPage', () => {
         }),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: CustomersFacade, useValue: facade },
+        { provide: ChangeReach, useValue: reach },
+        { provide: ChangeReachApi, useValue: reachApi },
         { provide: CustomerStatementFacade, useValue: statementFacade },
         { provide: CustomerAccountFacade, useValue: accountFacade },
         { provide: LiveChanges, useValue: live },
@@ -735,7 +744,35 @@ describe('CustomerPage', () => {
       1,
     );
     expect(successToasts()).toContain('customers.saved');
+    // The regime stays as it was: nothing is counted, nothing asked.
+    expect(reach.confirmed).not.toHaveBeenCalled();
   });
+
+  // FC#32: a customer's new tax regime counts the drafts it reaches before the save, and the person decides.
+  it.each([
+    [false, 0],
+    [true, 1],
+  ])(
+    'asks before a new tax regime reaches the customer’s drafts (saved: %s)',
+    async (yes, saves) => {
+      reach.confirmed.mockImplementation(async (_change: string, read: () => unknown) => {
+        await read();
+        return yes;
+      });
+      customer.set(carthage);
+      await open('k1');
+      const page = fixture.componentInstance as unknown as {
+        form(): { getRawValue(): FormValues } | null;
+        save(values: FormValues): Promise<void>;
+      };
+      await page.save({ ...page.form()!.getRawValue(), taxRegime: 'exempt' });
+      await settle();
+
+      expect(reach.confirmed).toHaveBeenCalledWith('customer_regime', expect.any(Function));
+      expect(reachApi.ofCustomerRegime).toHaveBeenCalledWith('c1', 'k1', 'exempt');
+      expect(facade.reviseCustomer).toHaveBeenCalledTimes(saves);
+    },
+  );
 
   it('sends back the custom values the customer was read with while its fields could not be read, so none is emptied', async () => {
     customer.set({ ...carthage, customFields: { sector: 'retail', legacy: 'A12' } });

@@ -25,6 +25,9 @@ import {
 } from '../shared/testing/feedback';
 import { Feedback } from '../shared/feedback/feedback';
 import { TextsParts } from '../shared/i18n/texts-part';
+import { ChangeReach } from '../shared/change-reach/change-reach';
+import { ChangeReachApi } from '../shared/change-reach/change-reach-api';
+import type { FormValues } from '../shared/form/form-types';
 import { announcePlatformSettingMoved, announceSaved } from '../shared/testing/live';
 
 class StaticLoader implements TranslateLoader {
@@ -107,6 +110,8 @@ describe('CompanyProfilePage', () => {
     hasPermission: vi.fn(),
   };
   let fixture: ComponentFixture<CompanyProfilePage>;
+  const reach = { confirmed: vi.fn() };
+  const reachApi = { ofVatRegime: vi.fn() };
 
   const q = (testId: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
@@ -135,6 +140,8 @@ describe('CompanyProfilePage', () => {
         }),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: CompanyProfileFacade, useValue: facade },
+        { provide: ChangeReach, useValue: reach },
+        { provide: ChangeReachApi, useValue: reachApi },
         { provide: TextsParts, useValue: { open: async () => undefined } },
         { provide: AuthFacade, useValue: auth },
         { provide: Session, useExisting: AuthFacade },
@@ -151,6 +158,8 @@ describe('CompanyProfilePage', () => {
     refusals.set([]);
     facade.load.mockReset().mockResolvedValue(undefined);
     facade.save.mockReset().mockResolvedValue(true);
+    reach.confirmed.mockReset().mockResolvedValue(true);
+    reachApi.ofVatRegime.mockReset().mockResolvedValue({ uses: [], lacking: [] });
     facade.clearError.mockReset();
     facade.uploadLogo.mockReset().mockResolvedValue(true);
     facade.removeLogo.mockReset().mockResolvedValue({ id: 'a1', name: 'logo.png' });
@@ -363,6 +372,29 @@ describe('CompanyProfilePage', () => {
       1,
     );
     expect(successToasts()).toContain('company.profile.saved');
+    // The regime stays as it was: nothing is counted, nothing asked.
+    expect(reach.confirmed).not.toHaveBeenCalled();
+  });
+
+  // FC#32: a new VAT regime counts the drafts it reaches before the save, and the person decides.
+  it.each([
+    [false, 0],
+    [true, 1],
+  ])('asks before a new VAT regime reaches the drafts (saved: %s)', async (yes, saves) => {
+    reach.confirmed.mockImplementation(async (_change: string, read: () => unknown) => {
+      await read();
+      return yes;
+    });
+    await open();
+    const page = fixture.componentInstance as unknown as {
+      save(values: FormValues): Promise<void>;
+    };
+    await page.save({ vatRegime: 'forfaitaire' });
+    await settle();
+
+    expect(reach.confirmed).toHaveBeenCalledWith('vat_regime', expect.any(Function));
+    expect(reachApi.ofVatRegime).toHaveBeenCalledWith('c1', 'forfaitaire');
+    expect(facade.save).toHaveBeenCalledTimes(saves);
   });
 
   it('after a save refused as made over a version saved since, merges what was saved, says nothing was, and saves on it next', async () => {

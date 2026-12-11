@@ -39,6 +39,8 @@ import { CheckPanel, type CheckItem } from '../shared/check/check-panel';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
+import { ChangeReach } from '../shared/change-reach/change-reach';
+import { ChangeReachApi } from '../shared/change-reach/change-reach-api';
 
 /** What the company's documents say about it, revised by whoever holds the settings permission. */
 @Component({
@@ -72,6 +74,8 @@ export class CompanyProfilePage implements OnInit {
   private readonly feedback = inject(Feedback);
   private readonly fileRemovals = inject(FileRemovals);
   private readonly auth = inject(AuthFacade);
+  private readonly reach = inject(ChangeReach);
+  private readonly reachApi = inject(ChangeReachApi);
 
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
   protected readonly mayManage = computed(() => this.auth.hasPermission('company.settings'));
@@ -249,7 +253,16 @@ export class CompanyProfilePage implements OnInit {
     const companyId = this.company()?.id;
     const profile = this.facade.profile();
     if (!companyId || !profile || this.busy()) return;
-    if (await this.facade.save(companyId, profileChanges(profile, values), this.sync.version())) {
+    const changes = profileChanges(profile, values);
+    // A new VAT regime reaches the drafts still to be issued: they are counted, and the person decides (FC#32).
+    if (
+      changes.vatRegime !== profile.vatRegime &&
+      !(await this.reach.confirmed('vat_regime', () =>
+        this.reachApi.ofVatRegime(companyId, changes.vatRegime),
+      ))
+    )
+      return;
+    if (await this.facade.save(companyId, changes, this.sync.version())) {
       this.revision.update((revision) => revision + 1);
       this.feedback.success('company.profile.saved');
     } else if (this.facade.error() === 'record_changed') {

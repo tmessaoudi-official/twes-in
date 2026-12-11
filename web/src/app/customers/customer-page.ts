@@ -54,6 +54,8 @@ import { RecordBar } from '../shared/form/record-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { ReadFailed } from '../shared/feedback/read-failed';
+import { ChangeReach } from '../shared/change-reach/change-reach';
+import { ChangeReachApi } from '../shared/change-reach/change-reach-api';
 
 /** One customer: a new one to fill in, or an existing one with the people to write to there. */
 @Component({
@@ -88,6 +90,8 @@ export class CustomerPage {
   private readonly auth = inject(AuthFacade);
   private readonly router = inject(Router);
   private readonly deletes = inject(RecordDeletes);
+  private readonly reach = inject(ChangeReach);
+  private readonly reachApi = inject(ChangeReachApi);
 
   /** Bound from the route parameter by withComponentInputBinding(); absent on `customers/new`. */
   readonly customerId = input<string | undefined>(undefined);
@@ -463,6 +467,13 @@ export class CustomerPage {
         this.showRefused();
       }
     } else if (
+      this.regimeChanges(input.taxRegime) &&
+      !(await this.reach.confirmed('customer_regime', () =>
+        this.reachApi.ofCustomerRegime(companyId, id, input.taxRegime),
+      ))
+    ) {
+      return;
+    } else if (
       (await this.facade.reviseCustomer(companyId, id, input, this.sync.version())) !== null
     ) {
       const form = this.form();
@@ -474,6 +485,13 @@ export class CustomerPage {
     } else {
       this.showRefused();
     }
+  }
+
+  /** A new tax regime reaches the customer's drafts still to be issued: they are counted, and the person decides (FC#32). */
+  /** Whether the save moves the customer to another regime, which asks first; a save keeping it waits on nothing. */
+  private regimeChanges(regime: string): boolean {
+    const saved = this.facade.customer()?.taxRegime;
+    return saved !== undefined && saved !== regime;
   }
 
   /** Each field the API refused said on that field; the line above the form stays for what it says as a whole. */

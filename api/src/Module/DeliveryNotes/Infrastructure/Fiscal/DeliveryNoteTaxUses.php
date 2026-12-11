@@ -70,8 +70,8 @@ final readonly class DeliveryNoteTaxUses implements DeclaresTaxUses
 
         return Rows::int($this->connection->fetchOne(
             'SELECT COUNT(*) FROM delivery_note dn WHERE dn.company_id = :company AND dn.status = :draft'.$customer.'
-               AND EXISTS (SELECT 1 FROM delivery_note_line l JOIN delivery_note_line_tax t ON t.line_id = l.id
-                            WHERE l.delivery_note_id = dn.id AND '.TaxUseSql::reaches('t.tax_component_id').')',
+               AND '.TaxUseSql::holds($uses, 'EXISTS (SELECT 1 FROM delivery_note_line l JOIN delivery_note_line_tax t ON t.line_id = l.id
+                            WHERE l.delivery_note_id = dn.id AND '.TaxUseSql::reaches('t.tax_component_id').')'),
             $params,
         ));
     }

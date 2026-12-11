@@ -29,8 +29,9 @@ interface RecurringModels
     public function describeAll(Company $company, array $invoiceIds): array;
 
     /**
-     * The ids among these whose invoice carries a tax the change reaches, on a line or on the document, and, when the
-     * change names a customer, whose copies are drafted for that customer.
+     * The ids among these whose invoice carries a tax the change reaches, on a line or on the document (for families a
+     * regime allows, `TaxUses::$lacking`, carries none of them), and, when the change names a customer, whose copies are
+     * drafted for that customer.
      *
      * @param list<Uuid> $invoiceIds
      *

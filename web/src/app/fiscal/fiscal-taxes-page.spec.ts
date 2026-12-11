@@ -31,6 +31,8 @@ import {
   successToasts,
 } from '../shared/testing/feedback';
 import { announceSaved } from '../shared/testing/live';
+import { ChangeReach } from '../shared/change-reach/change-reach';
+import { ChangeReachApi } from '../shared/change-reach/change-reach-api';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 
 class StaticLoader implements TranslateLoader {
@@ -107,6 +109,8 @@ describe('FiscalTaxesPage', () => {
   const taxes = signal<readonly TaxComponentRow[]>([]);
   const error = signal<string | null>(null);
   const refusals = signal<readonly FieldRefusal[]>([]);
+  const reach = { confirmed: vi.fn() };
+  const reachApi = { ofTax: vi.fn() };
   const fiscal = {
     taxes: taxes.asReadonly(),
     regimes: signal<readonly CustomerTaxRegimeRow[]>([exportRegime]).asReadonly(),
@@ -141,6 +145,11 @@ describe('FiscalTaxesPage', () => {
     fiscal.loadTaxes.mockReset().mockResolvedValue(undefined);
     fiscal.createTax.mockReset().mockResolvedValue(true);
     fiscal.reviseTax.mockReset().mockResolvedValue(true);
+    reach.confirmed.mockReset().mockImplementation(async (_change: string, read: () => unknown) => {
+      await read();
+      return true;
+    });
+    reachApi.ofTax.mockReset().mockResolvedValue({ uses: [], lacking: [] });
     fiscal.clearError.mockReset().mockImplementation(() => error.set(null));
     auth.hasPermission.mockReset().mockReturnValue(true);
 
@@ -158,6 +167,8 @@ describe('FiscalTaxesPage', () => {
         }),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: FiscalFacade, useValue: fiscal },
+        { provide: ChangeReach, useValue: reach },
+        { provide: ChangeReachApi, useValue: reachApi },
         { provide: AuthFacade, useValue: auth },
         { provide: Session, useExisting: AuthFacade },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
@@ -222,7 +233,35 @@ describe('FiscalTaxesPage', () => {
     );
     expect(q('tax-form')).toBeNull();
     expect(successToasts()).toContain('fiscal.taxes.saved');
+    // A name is nothing a draft takes again at issue: nothing is counted, nothing asked.
+    expect(reach.confirmed).not.toHaveBeenCalled();
   });
+
+  // FC#32: a value the drafts carrying the tax take again at issue counts them first, and the person decides.
+  it.each([
+    [false, 0],
+    [true, 1],
+  ])(
+    'asks before a new amount reaches the drafts carrying the tax (saved: %s)',
+    async (yes, saves) => {
+      reach.confirmed.mockImplementation(async (_change: string, read: () => unknown) => {
+        await read();
+        return yes;
+      });
+      q('row-action-edit-s1')!.click();
+      await settle();
+      const amount = q('field-amount') as HTMLInputElement;
+      amount.value = '1.500';
+      amount.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      q('tax-save')!.click();
+      await settle();
+
+      expect(reach.confirmed).toHaveBeenCalledWith('tax', expect.any(Function));
+      expect(reachApi.ofTax).toHaveBeenCalledWith('c1', 's1');
+      expect(fiscal.reviseTax).toHaveBeenCalledTimes(saves);
+    },
+  );
 
   it('after a save refused as made over a version saved since, merges what was saved, says nothing was, and saves on it next', async () => {
     q('row-action-edit-s1')!.click();

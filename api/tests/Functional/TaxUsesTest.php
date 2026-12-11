@@ -188,6 +188,63 @@ final class TaxUsesTest extends ApiTestCase
     }
 
     /**
+     * A regime allowing a family the one in force leaves out (a customer no longer exempt, the company leaving
+     * « forfaitaire ») reaches what carries none of that family's taxes: those drafts and models are issued as they
+     * stand, without it, unless changed. A customer's change counts their own; a recurring expense names no customer and
+     * no regime reaches it.
+     */
+    public function testARegimeAllowingAFamilyCountsWhatCarriesNoneOfIt(): void
+    {
+        $this->signedIn([...self::FISCAL, 'customer.read', 'customer.write', 'company.settings', 'invoice.read', 'invoice.write', 'invoice.issue', 'delivery_note.read', 'delivery_note.write', 'quote.read', 'quote.write', 'expense.read', 'expense.write']);
+        $this->document('invoices', [[]], []);
+        $this->document('invoices', [['FODEC']], ['TIMBRE']);
+        $this->document('invoices', [['TVA19']], []);
+        $this->document('invoices', [[]], [], $this->otherCustomerId);
+        $this->note($this->customerId, [[]]);
+        $this->note($this->customerId, [['TVA19']]);
+        $this->document('quotes', [[]], null);
+        $this->postJson($this->companyPath().'/recurring-invoices', ['modelInvoiceId' => $this->issuedInvoice([[]], []), 'unit' => 'week', 'every' => 1, 'startsOn' => self::dayOf($this->company), 'endsOn' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->companyPath().'/expense-categories', ['name' => 'Loyer', 'parentId' => null, 'isActive' => true]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $category = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->companyPath().'/expenses', [
+            'date' => self::dayOf($this->company, '-20 days'),
+            'reference' => 'F-1',
+            'description' => 'Loyer du local',
+            'vendorId' => null,
+            'categoryId' => $category,
+            'lines' => [['amountNet' => '100', 'taxComponentIds' => []]],
+            'notes' => null,
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->companyPath().'/recurring-expenses', ['modelExpenseId' => $this->stringAt($this->json(), 'id'), 'unit' => 'week', 'every' => 1, 'anchor' => null, 'monthDay' => null, 'ordinal' => null, 'weekday' => null, 'startsOn' => self::dayOf($this->company), 'endsOn' => null, 'variableAmount' => false]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        // The customer's own revision is CustomersTest's; here the customer has simply been exempt, the company forfaitaire.
+        $this->em()->getConnection()->executeStatement(
+            "UPDATE customer SET tax_regime_id = (SELECT id FROM customer_tax_regime WHERE fiscal_preset = 'TN' AND code = 'exempt') WHERE id = :id",
+            ['id' => $this->customerId],
+        );
+
+        self::assertSame(
+            [['kind' => 'delivery_note.draft', 'count' => 1], ['kind' => 'invoice.draft', 'count' => 2], ['kind' => 'quote.draft', 'count' => 1], ['kind' => 'recurring_invoice.model', 'count' => 1]],
+            $this->usesAt($this->customerRegimePath($this->customerId, 'standard'), 'lacking'),
+        );
+        self::assertSame([], $this->usesAt($this->customerRegimePath($this->customerId, 'standard')), 'allowing VAT refuses nothing');
+        self::assertSame([], $this->usesAt($this->customerRegimePath($this->customerId, 'export'), 'lacking'), 'a regime still leaving VAT out allows nothing new');
+        self::assertSame([], $this->usesAt($this->customerRegimePath($this->otherCustomerId, 'standard'), 'lacking'), 'the regime in force');
+        self::assertSame([], $this->usesAt($this->taxPath($this->taxId('TVA19')), 'lacking'), 'a tax changes what carries it, never what lacks it');
+
+        $this->em()->getConnection()->executeStatement("UPDATE company SET vat_regime = 'forfaitaire' WHERE id = :id", ['id' => $this->company->getId()->toRfc4122()]);
+        self::assertSame(
+            [['kind' => 'delivery_note.draft', 'count' => 1], ['kind' => 'invoice.draft', 'count' => 3], ['kind' => 'quote.draft', 'count' => 1], ['kind' => 'recurring_invoice.model', 'count' => 1]],
+            $this->usesAt($this->regimePath('standard'), 'lacking'),
+            'every customer\'s, the expense model never',
+        );
+        self::assertSame([], $this->usesAt($this->regimePath('standard')));
+    }
+
+    /**
      * Once a regime changed, « À surveiller » keeps the drafts it leaves a tax on until they are corrected: exactly those
      * the issue, the send or the validation refuses as `regime_excludes_tax`, read from the drafts as they stand, not from
      * the change. A credit note gives back what its invoice charged and is never refused so.
@@ -321,11 +378,11 @@ final class TaxUsesTest extends ApiTestCase
     }
 
     /** @return list<array{kind: string, count: int}> */
-    private function usesAt(string $path): array
+    private function usesAt(string $path, string $list = 'uses'): array
     {
         $this->getJson($path);
         self::assertResponseIsSuccessful();
-        $uses = $this->json()['uses'] ?? null;
+        $uses = $this->json()[$list] ?? null;
         self::assertIsArray($uses);
 
         /** @var list<array{kind: string, count: int}> $read */

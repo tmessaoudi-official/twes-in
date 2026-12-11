@@ -39,11 +39,12 @@ final readonly class CustomerTaxUsesProvider implements ProviderInterface
         $id = $uriVariables['customerId'] ?? null;
         $code = $uriVariables['code'] ?? null;
         $customer = \is_string($id) && Uuid::isValid($id) ? $this->customers->ofIdInCompany(Uuid::fromString($id), $company->getId()) : null;
-        $uses = null !== $customer && \is_string($code) ? $this->regimes->ofCustomerRegime($company, $customer->getTaxRegime(), $code, $customer->getId()) : null;
-        if (null === $uses) {
+        $change = null !== $customer && \is_string($code) ? $this->regimes->ofCustomerRegime($company, $customer->getTaxRegime(), $code, $customer->getId()) : null;
+        if (null === $change) {
             throw new NotFoundHttpException('No such customer or regime in this company.');
         }
+        $may = fn (string $permission): bool => $this->guard->may($company, $permission);
 
-        return CustomerTaxUsesResource::of($this->catalogue->counts($company, $uses, fn (string $permission): bool => $this->guard->may($company, $permission)));
+        return CustomerTaxUsesResource::of($this->catalogue->counts($company, $change->refused, $may), $this->catalogue->counts($company, $change->lacking, $may));
     }
 }

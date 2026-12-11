@@ -73,7 +73,7 @@ final readonly class InvoiceRecurringModels implements RecurringModels
         }
         $connection = $this->entityManager->getConnection();
         $found = $connection->fetchFirstColumn(
-            'SELECT i.id FROM invoice i WHERE i.company_id = :company AND i.id = ANY(CAST(:ids AS uuid[])) AND '.InvoiceTaxUses::carries('i').' ORDER BY i.id',
+            'SELECT i.id FROM invoice i WHERE i.company_id = :company AND i.id = ANY(CAST(:ids AS uuid[])) AND '.TaxUseSql::holds($uses, InvoiceTaxUses::carries('i')).' ORDER BY i.id',
             ['company' => $company->getId()->toRfc4122(), 'ids' => '{'.implode(',', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $invoiceIds)).'}', ...TaxUseSql::parameters($uses)],
         );
         $ids = array_map(static fn (mixed $id): string => Rows::text($id), $found);

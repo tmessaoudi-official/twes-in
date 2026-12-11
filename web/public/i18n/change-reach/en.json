@@ -1,0 +1,46 @@
+{
+  "change_reach": {
+    "unread": "What this change reaches could not be counted. Drafts may still carry the taxes it concerns.",
+    "keep": "Back to the form",
+    "save": "Save anyway",
+    "tax": {
+      "title": "Change a tax still carried",
+      "uses": "These documents carry this tax:",
+      "uses_then": "They will be drawn up with its new values; what is already issued keeps its own.",
+      "corrected": "A value is corrected by changing it again; issued documents keep the one they carry."
+    },
+    "vat_regime": {
+      "title": "Change the company's VAT regime",
+      "uses": "This regime leaves out taxes still carried by:",
+      "uses_then": "They will be refused at issue while those taxes stay on them; “To watch” lists the drafts concerned.",
+      "lacking": "These documents carry none of the taxes this regime now allows:",
+      "lacking_then": "They will be issued as they stand, without those taxes, unless you change them.",
+      "corrected": "A regime is corrected by changing it again; what is already issued is not touched."
+    },
+    "customer_regime": {
+      "title": "Change the customer's tax regime",
+      "uses": "For this customer, this regime leaves out taxes still carried by:",
+      "uses_then": "They will be refused at issue while those taxes stay on them; “To watch” lists the drafts concerned.",
+      "lacking": "For this customer, these documents carry none of the taxes this regime now allows:",
+      "lacking_then": "They will be issued as they stand, without those taxes, unless you change them.",
+      "corrected": "A regime is corrected by changing it again; what is already issued is not touched."
+    },
+    "kinds": {
+      "invoice": {
+        "draft": "{{count}} {count, plural, one {invoice draft} other {invoice drafts}}"
+      },
+      "quote": {
+        "draft": "{{count}} {count, plural, one {quote draft} other {quote drafts}}"
+      },
+      "delivery_note": {
+        "draft": "{{count}} {count, plural, one {delivery note draft} other {delivery note drafts}}"
+      },
+      "recurring_invoice": {
+        "model": "{{count}} {count, plural, one {recurring invoice} other {recurring invoices}}"
+      },
+      "recurring_expense": {
+        "model": "{{count}} {count, plural, one {recurring expense} other {recurring expenses}}"
+      }
+    }
+  }
+}

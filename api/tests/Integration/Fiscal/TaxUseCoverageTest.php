@@ -68,6 +68,40 @@ final class TaxUseCoverageTest extends KernelTestCase
         self::assertSame($keys, $declared);
     }
 
+    /**
+     * The consequence dialog says each kind counted in its words, in every language its texts are written in, and
+     * words for no kind are stale: a kind added without them would be shown as its key (FC#32).
+     */
+    public function testEveryKindCountedIsWordedInEachLanguageOfTheDialog(): void
+    {
+        self::bootKernel();
+        $kinds = array_merge(...array_map(static fn (string $class): array => self::member($class)->kinds(), self::MEMBERS));
+        sort($kinds);
+        $texts = glob(\dirname(__DIR__, 4).'/web/public/i18n/change-reach/*.json') ?: [];
+        self::assertGreaterThanOrEqual(3, \count($texts));
+
+        foreach ($texts as $file) {
+            $words = json_decode((string) file_get_contents($file), true, flags: \JSON_THROW_ON_ERROR);
+            self::assertIsArray($words);
+            $dialog = $words['change_reach'] ?? null;
+            self::assertIsArray($dialog, $file);
+            $byKind = $dialog['kinds'] ?? null;
+            self::assertIsArray($byKind, $file);
+            $worded = [];
+            foreach ($byKind as $subject => $states) {
+                self::assertIsArray($states, $file);
+                foreach ($states as $state => $text) {
+                    self::assertIsString($text, $file);
+                    self::assertStringContainsString('count', $text, $file);
+                    $worded[] = $subject.'.'.$state;
+                }
+            }
+            sort($worded);
+
+            self::assertSame($kinds, $worded, basename($file));
+        }
+    }
+
     /** @param class-string<DeclaresTaxUses> $class */
     private static function member(string $class): DeclaresTaxUses
     {

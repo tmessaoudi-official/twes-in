@@ -63,7 +63,7 @@ final readonly class RecurringExpenseTaxUses implements DeclaresTaxUses
         if (self::MODEL !== $kind) {
             throw new \LogicException(\sprintf('Recurring expenses count no %s.', $kind));
         }
-        if (null !== $uses->customerId || [] === $uses->components) {
+        if (null !== $uses->customerId || [] === $uses->components || $uses->lacking) {
             return 0;
         }
         $models = Rows::texts($this->connection->fetchFirstColumn(

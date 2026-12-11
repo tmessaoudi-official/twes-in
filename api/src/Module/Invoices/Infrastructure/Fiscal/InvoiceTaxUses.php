@@ -72,7 +72,7 @@ final readonly class InvoiceTaxUses implements DeclaresTaxUses
 
         return Rows::int($this->connection->fetchOne(
             'SELECT COUNT(*) FROM invoice i WHERE i.company_id = :company AND i.status = :draft AND i.document_type = :invoice'.$customer.'
-               AND '.self::carries('i'),
+               AND '.TaxUseSql::holds($uses, self::carries('i')),
             $params,
         ));
     }

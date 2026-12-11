@@ -255,6 +255,22 @@ export function taxFormValues(row: TaxComponentRow): FormValues {
 const text = (value: FieldValue | undefined): string | null =>
   typeof value === 'string' && typedText(value) !== '' ? typedText(value) : null;
 
+/**
+ * Whether a revision changes what a draft takes again from its tax when issued (its rate, amount, threshold and
+ * whether it enters the VAT base), so the drafts carrying it are counted before the save (FC#32); a name, an account or
+ * the order of the list changes nothing a draft carries. Decimals are compared as numbers, « 19 » being « 19.000 ».
+ */
+export function taxValuesChanged(row: TaxComponentRow, input: TaxComponentInput): boolean {
+  const differs = (saved: string | null, sent: string | null): boolean =>
+    saved === null || sent === null ? saved !== sent : Number(saved) !== Number(sent);
+  return (
+    differs(row.rate, input.rate) ||
+    differs(row.amount, input.amount) ||
+    differs(row.threshold, input.threshold) ||
+    row.entersVatBase !== input.entersVatBase
+  );
+}
+
 /** What the API receives: a field that does not apply to the family is sent as null. */
 export function taxInput(
   values: FormValues,
