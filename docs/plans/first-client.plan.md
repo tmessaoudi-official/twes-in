@@ -1155,12 +1155,12 @@ was and was not certified by execution.
 - A product deleted with its vendor links, then that vendor deleted (nothing names it once the links went with the
   product): the product's restore refuses whole as `restore_conflict` until the vendor is restored first
   (`ProductRemovalTest`). The toast says that a record it names may have been deleted since, without naming which.
-- Merges (A6+) cannot yet move only a draft's lines: `movingOnlyWhere` reads a column of the line's own table, and a
+- ~~Merges (A6+) cannot yet move only a draft's lines: `movingOnlyWhere` reads a column of the line's own table, and a
   line's status is its document's; the product references on invoice, quote, delivery note and order lines are
-  declared `Stays` until merges are built.
+  declared `Stays` until merges are built.~~ Closed by 6b7d51d20 (truth pass 2026-12-10): a reference moves through its document (`RecordReference::through`, `movingOnlyWhere('status', draft)`), so a merge moves a draft's lines only.
 - The activity journal says « l’article » in French where the screens and « Récemment supprimés » say « produit »:
   the journal's own words were kept for its new lines, the split is for the canon pass.
-- `web/e2e/vendors.spec.ts`'s header still says vendors are never deleted; trim it when the file is next edited.
+- ~~`web/e2e/vendors.spec.ts`'s header still says vendors are never deleted; trim it when the file is next edited.~~ Closed by 082bef648 (truth pass 2026-12-10): the header says the vendor is deleted at the end.
 - On an Arabic screen a telephone number reads « +216 74 000 000 » in its field and in the contacts list (measured
   glyph by glyph, `direction.spec.ts`, 2026-10-19), as the printed documents do. The list holds it through its value's
   `dir="auto"` (removing it reds the scenario); the field through Chromium's own stylesheet for a tel input (computed
@@ -1172,17 +1172,17 @@ was and was not certified by execution.
   value; its only cut text is the phone's company name above. Seen there, not changed: the units list on an Arabic
   screen shows each unit's name as the company writes it (« Unité »), not its Arabic printed name; whether a list
   should read a catalogue entry in the screen's language is the developer's call, D4 on the marking page.
-- Step 4b (#64), found by CI on 1c77637c: a column measured a link wrapping a block (the invoice's two-line number) at
+- ~~Step 4b (#64), found by CI on 1c77637c: a column measured a link wrapping a block (the invoice's two-line number) at
   the cell's own box, which the table stretches to fill the card, so the number column grew at every measure and
   pushed the date and the status out of the invoices list at 1280 px. Only boxes of their own width (badges, icons)
   are measured now, beside the words; `list-fit.spec.ts` widens and narrows the window and requires the same width
   back (red before the fix: 905 px became 920). With it, the invoices list at 1280 px (card 960) holds the number
   190, the customer 238, what is left to pay 140, the status 180 and the row's controls 192: 940, so a customer name
   past about 226 px of text still sends the status away, as ruled; the status floor of 180 is the first candidate
-  of the floor sweep (#65), D8 on the marking page.
-- Step 4b: five scenarios reloaded right after a presentation choice, before its save had answered, and the reload
+  of the floor sweep (#65), D8 on the marking page.~~ Closed by 3ce5b1a3a (truth pass 2026-12-10); `list-fit.spec.ts` holds it, the status floor came with 5061b2be9.
+- ~~Step 4b: five scenarios reloaded right after a presentation choice, before its save had answered, and the reload
   cancelled it (the stock map's label choice went red on CI). They wait for the save now (`choiceSaved`,
-  `web/e2e/presentation.ts`).
+  `web/e2e/presentation.ts`).~~ Closed by 3ce5b1a3a (truth pass 2026-12-10).
 - Step 4b (#64): a list measures its headers as well as its values, but no header yet passes its declared width, so that
   measure is not exercised by execution (its sabotage survived); the floor sweep (#65, after the freeze) is what makes
   it matter. The no-cut scenario reads a customer, a product and a vendor of its own, whose 32-character codes run past
@@ -1193,20 +1193,20 @@ was and was not certified by execution.
   personal or shared, come later; neither is on the screen, and nothing says « Bientôt » for them yet.
 - Step 5: the reports' own e2e covers « Dépenses par catégorie » end to end (count, comparison, export, its list); the
   other twelve are certified by the API's integration tests and the page's unit specs, not by a browser.
-- Step 4b: the right-to-left gallery (182 shots, 2026-10-18) ran on the French texts, so it proves the screens' direction
-  only; how an Arabic number, a negative amount and a date read inside a cell waits for step 7's Arabic texts.
-- Step 4b: the gallery's « overlap » findings in Paramètres were the audit comparing whole boxes of entries its list had
+- ~~Step 4b: the right-to-left gallery (182 shots, 2026-10-18) ran on the French texts, so it proves the screens' direction
+  only; how an Arabic number, a negative amount and a date read inside a cell waits for step 7's Arabic texts.~~ Closed (truth pass 2026-12-10): the gallery runs in Arabic (`GALLERY_LANG=ar`, `web/e2e-gallery/gallery.spec.ts`; the 425-shot Arabic run is in this plan's log). Still unasserted by any e2e: a negative amount or a date inside an Arabic cell.
+- ~~Step 4b: the gallery's « overlap » findings in Paramètres were the audit comparing whole boxes of entries its list had
   scrolled away; the audit now compares what is seen (`web/e2e-gallery/audit.ts`). The real defect beside them, the list's
-  foot slid off by the wheel, was found from the developer's report, not from the gallery.
+  foot slid off by the wheel, was found from the developer's report, not from the gallery.~~ Closed by 8b8031945 (truth pass 2026-12-10): the audit compares only what is visible, and `scrollers-contain.sh` guards the scrollers.
 - Steps 4 to 8: the root screen texts measured 2026-10-19 at 54,011 B gzipped in French, 48,937 in English and
   58,884 in Arabic, of 61,440: Arabic binds, about 2.5 KB left; a slice adding texts moves its page's own into a part
-  (`textsPart`) first.
-- Step 7: right to left with the Arabic texts is proven on a running screen (`web/e2e/direction.spec.ts`) for the menu's side, a list's columns, a value cut short keeping its start, the command palette, every field's reading and axe on seven screens; a menu opened in right to left, the row actions' shadow and a mirrored icon drawn were not, and the 182-shot gallery was not run again in Arabic.
+  (`textsPart`) first. Measured again 2026-12-10 (gzip 6): French 53,665 B, English 48,533 B, Arabic 58,965 B, which leaves Arabic 427 B under the 59,392 B reserve (`scripts/gates/screen-texts-budget.sh`).
+- Step 7: right to left with the Arabic texts is proven on a running screen (`web/e2e/direction.spec.ts`) for the menu's side, a list's columns, a value cut short keeping its start, the command palette, every field's reading and axe on seven screens; a menu opened in right to left, the row actions' shadow and a mirrored icon drawn were not, and none of those three is asserted yet (the gallery has run in Arabic since, item above).
 - Step 7: the cell that cut a Latin code at its start (« …791728493868 ») is fixed by the `twes-value` box, held by `scripts/gates/value-direction.sh` and the e2e. The direction gate cannot see styles a component's TypeScript writes inline nor an icon named through a binding; those were read by hand once (the stock map stays drawn left to right on purpose).
-- Step 3 S3: an operator-created company in a language other than the platform default prints in the default until its
-  document language is set at company level (ASSUMED 2026-10-18 09:53, parked for review).
-- Step 3 S2: the platform page still repeats each country's currency and time zone (`COMPANY_COUNTRIES` in
-  `web/src/app/platform/platform-types.ts`), which the fiscal presets also hold; a third country means editing both.
+- ~~Step 3 S3: an operator-created company in a language other than the platform default prints in the default until its
+  document language is set at company level (ASSUMED 2026-10-18 09:53, parked for review).~~ Closed by b18cafa18 (truth pass 2026-12-10): a company opened in a language prints in it (`CreateCompany` writes its document language; `CompanyTest`).
+- ~~Step 3 S2: the platform page still repeats each country's currency and time zone (`COMPANY_COUNTRIES` in
+  `web/src/app/platform/platform-types.ts`), which the fiscal presets also hold; a third country means editing both.~~ Closed by eb6c5c3b5 (truth pass 2026-12-10): `COMPANY_COUNTRIES` is gone; a new company takes its preset's currency and time zone.
 - Step 1 on macOS: nothing schedules `twes start` and `twes tick` (run by hand, and `twes install` says so); untried.
 - Step 8a (2026-10-19): the first-invoice guide runs on the final screens (`web/e2e/tours.spec.ts` green in CI on
   fe2c7323), and its two claims hold in the code: payment terms and document language are read at issue from the
@@ -1245,7 +1245,7 @@ was and was not certified by execution.
   schedule named its weekday and month in the bare language, so a Tunisian company's Arabic screen said « يناير » beside
   dates written in ar-TN, whose January is « جانفي »; the schedule now takes `FormatFacade.locale()`
   (`recurring-expenses-page.spec.ts`, red first, mutant killed).
-- Master red on 50cb93d2 (e2e shard 2, `lots.spec.ts`): the use-by column had given way at 1600 px. Not the product:
+- ~~Master red on 50cb93d2 (e2e shard 2, `lots.spec.ts`): the use-by column had given way at 1600 px. Not the product:
   the scenario named its product with random base-36 letters, and at 1600 px the stock list's card (1088 px) leaves 8 px
   past its columns' declared widths, so « Vis LOT-MWQG… » pushed use-by out where « Vis LOT-ILJT… » did not; forcing
   wide letters reproduced the exact failure. The scenario now names with six digits. Seen on the way, for the floor sweep
@@ -1253,13 +1253,13 @@ was and was not certified by execution.
   desktop, since the page's card stops at 1088 px however wide the window (`max-w-6xl` on the shell's `main`). Fixed
   (class A): a column given way kept the width it measured on rows a filter had since removed, so it stayed away after
   filtering to rows it would fit; `DataList` now forgets a hidden column's width when other rows replace the page's,
-  `list-fit.spec.ts` « comes back for the rows left » (red first, mutant killed).
+  `list-fit.spec.ts` « comes back for the rows left » (red first, mutant killed).~~ Closed by a6a6fb199 (truth pass 2026-12-10).
 - Step 1 on Windows: `install.ps1` is checked by PowerShell's parser and PSScriptAnalyzer and its `$verify` line runs in
   `twes.test.sh`; the rest is untried until the developer's test.
 - #121's class (an outcome said wherever a receipt moves a cost): every screen that records a receipt offers the price
   review once it answers. Search: `git grep -n "\.record(\|receiveSplit(\|enterReceiptCost(\|\.receive(" -- web/src
   ':!*.spec.ts'`, read against `InventoryFacade.record`, `.receiveSplit`, `.enterReceiptCost` and
-  `PurchasesFacade.receive`, each of which calls `PriceReviewOffer.after`: the stock page (one place and split), a
+  `PurchasesFacade.receive`, each of which hands its answer to `PriceEffects.say`, which calls `PriceReviewOffer.said` (renamed from `.after` by 021f5d1cc): the stock page (one place and split), a
   place's « Réceptionner », a late cost on the movements page and an order's receipt. The stock count records counts
   only, which move no cost. On the API, `CostChangeSource::Receipt` is the one source opening a review
   (`git grep -n "CostChangeSource::" -- api/src`): `KeepStock` for the stock and the orders alike. The import's cost
