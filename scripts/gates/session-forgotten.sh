@@ -18,7 +18,7 @@ declare -A exempt=(
   [web/src/app/platform/platform-facade.ts]="to convert after the platform page's round is integrated"
   [web/src/app/settings/company-settings-facade.ts]="to convert after the settings engine's round is integrated"
   [web/src/app/customers/party-settings-facade.ts]="to convert after the settings engine's round is integrated"
-  [web/src/app/products/article-settings-facade.ts]="to convert after the settings engine's round is integrated"
+  [web/src/app/products/articles/article-settings-facade.ts]="to convert after the settings engine's round is integrated"
   [web/src/app/company/document-design-facade.ts]="to convert after the settings engine's round is integrated"
 )
 mapfile -t files < <(cd "$root" && git ls-files -- 'web/src/app/*-facade.ts' | grep -v '\.spec\.ts$')

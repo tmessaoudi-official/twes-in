@@ -76,7 +76,7 @@ import type {
 } from './inventory-types';
 import { countAddress, isStockOperation, movementAddress } from './inventory-types';
 import { Feedback } from '../shared/feedback/feedback';
-import { ProductScans } from '../products/product-scans';
+import { ProductScans } from '../products/scan/product-scans';
 import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
 import { addCount } from '../shared/scan/scan-lines';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';

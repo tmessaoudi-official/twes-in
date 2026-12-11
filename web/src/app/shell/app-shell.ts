@@ -72,7 +72,7 @@ import { LanguageDialog } from '../shared/i18n/language-dialog';
 import { type SchemePreference, ThemeFacade } from '../shared/theme/theme-facade';
 import { SettingsFacade } from '../shared/settings/settings-facade';
 import { PRESENTATION } from '../shared/settings/settings-registry';
-import { ProductScanCard, type ProductScanCardData } from '../products/product-scan-card';
+import { ProductScanCard, type ProductScanCardData } from '../products/scan/product-scan-card';
 import { PRODUCTS_MODULE } from '../products/products-nav';
 import { ProductOnView } from '../products/product-on-view';
 import { Camera } from '../shared/scan/camera';

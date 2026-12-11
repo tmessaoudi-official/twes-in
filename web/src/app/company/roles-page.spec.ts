@@ -24,7 +24,7 @@ import { Session } from '../shared/session/session';
 import type { RolesError } from './roles-api';
 import { RolesFacade } from './roles-facade';
 import { RolesPage } from './roles-page';
-import { ArticleDefaults } from '../products/article-defaults';
+import { ArticleDefaults } from '../products/articles/article-defaults';
 import type { ArticleSubject } from '../shared/settings/settings-types';
 
 /** Stands in for the defaults card, which reads the settings engine: the page only decides whom it is for. */

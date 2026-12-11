@@ -120,7 +120,7 @@ export const routes: Routes = [
           permissionGuard(PRODUCTS_NAV, '/products'),
         ),
         loadChildren: () =>
-          import('./products/product-labels.routes').then((m) => m.PRODUCT_LABELS_ROUTES),
+          import('./products/labels/product-labels.routes').then((m) => m.PRODUCT_LABELS_ROUTES),
       },
     ],
   },
@@ -349,7 +349,9 @@ export const routes: Routes = [
           textsOpened(UNREAD_TEXTS),
         ],
         loadComponent: () =>
-          import('./products/product-categories-page').then((m) => m.ProductCategoriesPage),
+          import('./products/categories/product-categories-page').then(
+            (m) => m.ProductCategoriesPage,
+          ),
       },
       {
         path: 'products/:productId',

@@ -32,7 +32,7 @@ import type {
   StockProductOption,
 } from './inventory-types';
 import { StockPage } from './stock-page';
-import { ProductScans } from '../products/product-scans';
+import { ProductScans } from '../products/scan/product-scans';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { ScanBus } from '../shared/scan/scan-bus';
 import { provideQuietFeedback, successToasts } from '../shared/testing/feedback';

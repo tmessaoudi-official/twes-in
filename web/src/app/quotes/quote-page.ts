@@ -38,7 +38,7 @@ import {
 } from '../shared/documents/document-figures';
 import type { CustomerOption, ProductOption } from '../invoices/invoices-types';
 import { productsIntoLines, takeInAdded, type TakenIn } from '../shared/documents/add-to';
-import { ProductScans } from '../products/product-scans';
+import { ProductScans } from '../products/scan/product-scans';
 import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
 import { placedOutcome, scanIntoLines } from '../shared/scan/scan-lines';
 import { CustomerDisplay } from '../shared/customer-display/customer-display';

@@ -27,7 +27,7 @@ import { StopMailApi } from './notifications/stop-mail-api';
 import { PasswordResetApi } from './password-reset/password-reset-api';
 import { PlatformApi } from './platform/platform-api';
 import { PriceListsApi } from './price-lists/price-lists-api';
-import { ProductPhotosApi } from './products/product-photos-api';
+import { ProductPhotosApi } from './products/photos/product-photos-api';
 import { ProductsApi } from './products/products-api';
 import { PurchasesApi } from './purchases/purchases-api';
 import { QuotesApi } from './quotes/quotes-api';

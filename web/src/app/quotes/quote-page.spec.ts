@@ -16,7 +16,7 @@ import {
 import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import type { CustomerOption, InvoiceOptions, ProductOption } from '../invoices/invoices-types';
-import { ProductScans } from '../products/product-scans';
+import { ProductScans } from '../products/scan/product-scans';
 import { InventoryFacade } from '../inventory/inventory-facade';
 import type { PickAsked } from '../shared/form/pick-api';
 import { Session } from '../shared/session/session';

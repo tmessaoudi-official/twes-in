@@ -39,7 +39,7 @@ import { RolesFacade } from './roles-facade';
 import type { RoleRow } from './roles-types';
 import { lengthSaid } from '../shared/form/length-said';
 import { RefusedField } from '../shared/form/refused-field';
-import { ArticleDefaults } from '../products/article-defaults';
+import { ArticleDefaults } from '../products/articles/article-defaults';
 import type { ArticleSubject } from '../shared/settings/settings-types';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { typedText } from '../shared/form/typed-text';

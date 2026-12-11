@@ -48,7 +48,7 @@ import {
   applyProduct,
   pickedCustomer,
 } from './delivery-note-forms';
-import { ProductScans } from '../products/product-scans';
+import { ProductScans } from '../products/scan/product-scans';
 import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
 import { placedOutcome, scanIntoLines, scannedLot } from '../shared/scan/scan-lines';
 import { CustomerDisplay } from '../shared/customer-display/customer-display';

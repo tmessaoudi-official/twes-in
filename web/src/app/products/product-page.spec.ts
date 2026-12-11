@@ -26,15 +26,15 @@ import {
 } from '../shared/settings/settings-facade';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { By } from '@angular/platform-browser';
-import { ProductBarcodesSection } from './product-barcodes';
-import { ProductHomesSection } from './product-homes';
-import { ProductReorderPointsSection } from './product-reorder-points';
+import { ProductBarcodesSection } from './barcodes/product-barcodes';
+import { ProductHomesSection } from './homes/product-homes';
+import { ProductReorderPointsSection } from './homes/product-reorder-points';
 import { ProductPage } from './product-page';
 import { ProductOnView } from './product-on-view';
 import type { SettingRow } from '../shared/settings/settings-types';
 import { RecordDeletes } from '../shared/records/record-deletes';
-import { ArticleSettings } from './article-settings-facade';
-import { PRICE_PREVIEW_DELAY } from './price-calculator';
+import { ArticleSettings } from './articles/article-settings-facade';
+import { PRICE_PREVIEW_DELAY } from './pricing/price-calculator';
 import { ProductsFacade } from './products-facade';
 import type {
   ProductCategoryRow,

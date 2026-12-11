@@ -10,7 +10,7 @@ import { EFFECT_SAYERS } from './shared/effects/effects';
 import { CreditEffects } from './invoices/effects/credit-effects';
 import { RecordEffects } from './shared/records/record-effects';
 import { StockEffects } from './inventory/effects/stock-effects';
-import { PriceEffects } from './products/price-effects';
+import { PriceEffects } from './products/pricing/price-effects';
 import { languageInterceptor } from './shared/i18n/language-interceptor';
 import { provideHttpClient, withInterceptors, withNoXsrfProtection } from '@angular/common/http';
 import {
@@ -114,7 +114,7 @@ export const appConfig: ApplicationConfig = {
       useFactory: (injector = inject(Injector)) => ({
         of: async (code: string) =>
           injector
-            .get((await import('./products/product-scan-details')).ProductScanDetails)
+            .get((await import('./products/scan/product-scan-details')).ProductScanDetails)
             .of(code),
       }),
     },

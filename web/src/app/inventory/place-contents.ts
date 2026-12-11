@@ -20,7 +20,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
-import { ProductThumbnail } from '../products/product-thumbnail';
+import { ProductThumbnail } from '../products/photos/product-thumbnail';
 import { Label } from '../shared/a11y/label';
 import { COARSE_POINTER } from '../shared/ui/pointer';
 import { AmountPipe } from '../shared/i18n/format-pipes';

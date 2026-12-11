@@ -14,7 +14,7 @@ import {
 import { of } from 'rxjs';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { AuthFacade } from '../auth/auth-facade';
-import { ProductScans } from '../products/product-scans';
+import { ProductScans } from '../products/scan/product-scans';
 import type { ProductScan } from '../products/products-types';
 import { ScanBus } from '../shared/scan/scan-bus';
 import { MatDialog, MatDialogState } from '@angular/material/dialog';

@@ -19,7 +19,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
-import { ProductScans } from '../products/product-scans';
+import { ProductScans } from '../products/scan/product-scans';
 import { Feedback } from '../shared/feedback/feedback';
 import type { FormAnswer } from '../shared/feedback/request-state';
 import { buildFormGroup } from '../shared/form/form-builder';

@@ -35,7 +35,7 @@ import {
 } from './product-forms';
 import { ProductsFacade } from './products-facade';
 import { ProductBulk } from './product-bulk';
-import { ProductThumbnail } from './product-thumbnail';
+import { ProductThumbnail } from './photos/product-thumbnail';
 import { PageTabs } from '../shared/ui/page-tabs';
 import { PRODUCTS_TABS } from './products-nav';
 import type { ProductSearch } from './products-types';

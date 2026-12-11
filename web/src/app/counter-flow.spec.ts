@@ -46,6 +46,8 @@ describe('the counter flow of the customer documents', () => {
     expect(page).toMatch(/\bid: 'customer-display'/);
     expect(page).toMatch(/\bthis\.display\.show\(/);
     expect(page).toMatch(/\bthis\.display\.total\(/);
-    expect(read('products/product-scan-card.ts')).toContain(`url: \`${NEW_AT[path]}\${code}\``);
+    expect(read('products/scan/product-scan-card.ts')).toContain(
+      `url: \`${NEW_AT[path]}\${code}\``,
+    );
   });
 });

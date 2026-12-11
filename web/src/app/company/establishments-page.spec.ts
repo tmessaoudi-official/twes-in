@@ -24,7 +24,7 @@ import type { CompanyError, CompanyProfile, EstablishmentRow } from './company-t
 import { CompanyProfileFacade } from './company-profile-facade';
 import { EstablishmentsFacade } from './establishments-facade';
 import { EstablishmentsPage } from './establishments-page';
-import { ArticleSettings } from '../products/article-settings-facade';
+import { ArticleSettings } from '../products/articles/article-settings-facade';
 import { Feedback } from '../shared/feedback/feedback';
 import { provideQuietFeedback, type RecordedFeedback } from '../shared/testing/feedback';
 import { announcePlatformSettingMoved, announceSaved } from '../shared/testing/live';

@@ -40,7 +40,7 @@ import { EstablishmentsFacade } from './establishments-facade';
 import { CompanyProfileFacade } from './company-profile-facade';
 import { fillAddress, holdsAddress } from '../shared/form/address-fill';
 import { Feedback } from '../shared/feedback/feedback';
-import { ArticleDefaults } from '../products/article-defaults';
+import { ArticleDefaults } from '../products/articles/article-defaults';
 import type { ArticleSubject } from '../shared/settings/settings-types';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { editorOnAddress } from '../shared/list/editor-address';

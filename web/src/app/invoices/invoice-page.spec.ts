@@ -36,7 +36,7 @@ import {
   type PreviewBody,
 } from '../shared/documents/document-figures';
 import { InventoryFacade } from '../inventory/inventory-facade';
-import { ProductScans } from '../products/product-scans';
+import { ProductScans } from '../products/scan/product-scans';
 import { ScanBus } from '../shared/scan/scan-bus';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { CustomerDisplay } from '../shared/customer-display/customer-display';

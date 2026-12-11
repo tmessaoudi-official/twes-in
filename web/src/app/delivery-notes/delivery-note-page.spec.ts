@@ -30,7 +30,7 @@ import { DeliveryNotePage } from './delivery-note-page';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { DeliveryNotesFacade } from './delivery-notes-facade';
 import { ShortSales } from '../inventory/short-sale-dialog';
-import { ProductScans } from '../products/product-scans';
+import { ProductScans } from '../products/scan/product-scans';
 import { InventoryFacade } from '../inventory/inventory-facade';
 import { ScanBus } from '../shared/scan/scan-bus';
 import { ScreenActions } from '../shared/actions/screen-actions';

@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { TestBed } from '@angular/core/testing';
+import { VendorsApi, VendorsRefused } from '../../vendors/vendors-api';
+import { ProductBarcodes } from './product-barcodes-facade';
+import { BarcodesRefused, ProductsApi } from '../products-api';
+import { ProductsFacade } from '../products-facade';
+import type { ProductBarcode } from '../products-types';
+
+const unit: ProductBarcode = { role: 'unit', code: '3017620422003', quantity: 1, supplierId: null };
+
+describe('ProductBarcodes', () => {
+  const api = { replaceBarcodes: vi.fn(), product: vi.fn() };
+  const products = { barcodesSaved: vi.fn() };
+  const vendors = { vendors: vi.fn() };
+  let facade: ProductBarcodes;
+
+  beforeEach(() => {
+    api.replaceBarcodes.mockReset();
+    api.product.mockReset();
+    products.barcodesSaved.mockReset();
+    vendors.vendors.mockReset();
+    TestBed.configureTestingModule({
+      providers: [
+        ProductBarcodes,
+        { provide: ProductsApi, useValue: api },
+        { provide: VendorsApi, useValue: vendors },
+        { provide: ProductsFacade, useValue: products },
+      ],
+    });
+    facade = TestBed.inject(ProductBarcodes);
+  });
+
+  it('saves the codes on the version read and writes what they left into the product held', async () => {
+    api.replaceBarcodes.mockResolvedValue({ barcodes: [unit], version: 4 });
+
+    expect(await facade.save('c1', 'p1', [unit], 3)).toBe('saved');
+
+    expect(api.replaceBarcodes).toHaveBeenCalledWith('c1', 'p1', [unit], 3);
+    expect(products.barcodesSaved).toHaveBeenCalledWith('p1', [unit], 4);
+    expect(facade.refusal()).toBeNull();
+  });
+
+  it('keeps a refusal to say under its row', async () => {
+    const refusal = {
+      code: 'barcode_taken' as const,
+      index: 0,
+      field: 'code',
+      heldBy: 'ART-001',
+      reason: null,
+      params: {},
+    };
+    api.replaceBarcodes.mockRejectedValue(new BarcodesRefused(refusal));
+
+    expect(await facade.save('c1', 'p1', [unit], 3)).toBe('refused');
+
+    expect(facade.refusal()).toEqual(refusal);
+    expect(products.barcodesSaved).not.toHaveBeenCalled();
+  });
+
+  /** The product page says it and reads the product again; this tab says nothing of its own. */
+  it('reports a product saved since without keeping it as a refusal', async () => {
+    api.replaceBarcodes.mockRejectedValue(
+      new BarcodesRefused({
+        code: 'record_changed',
+        index: null,
+        field: null,
+        heldBy: null,
+        reason: null,
+        params: {},
+      }),
+    );
+
+    // Another person's codes are held now, not those sent.
+    api.product.mockResolvedValue({
+      barcodes: [{ ...unit, code: '4006381333931' }],
+      version: 5,
+    });
+
+    expect(await facade.save('c1', 'p1', [unit], 3)).toBe('changed');
+
+    expect(facade.refusal()).toBeNull();
+    expect(facade.busy()).toBe(false);
+    expect(products.barcodesSaved).not.toHaveBeenCalled();
+  });
+
+  it('takes codes sent again after their answer was lost as saved, the product holding those sent', async () => {
+    api.replaceBarcodes.mockRejectedValue(
+      new BarcodesRefused({
+        code: 'record_changed',
+        index: null,
+        field: null,
+        heldBy: null,
+        reason: null,
+        params: {},
+      }),
+    );
+    // The first send was saved and moved the version to 4.
+    api.product.mockResolvedValue({ barcodes: [unit], version: 4 });
+
+    expect(await facade.save('c1', 'p1', [{ ...unit, code: ' 3017620422003' }], 3)).toBe('saved');
+
+    expect(api.product).toHaveBeenCalledWith('c1', 'p1');
+    expect(products.barcodesSaved).toHaveBeenCalledWith('p1', [unit], 4);
+    expect(facade.refusal()).toBeNull();
+  });
+
+  it('names the vendors when they could not be read for the supplier choice, and the network only when it was', async () => {
+    vendors.vendors.mockRejectedValueOnce(new VendorsRefused('invalid'));
+    await facade.loadSuppliers('c1');
+    expect(facade.refusal()?.code).toEqual({ unread: 'vendors', code: 'invalid' });
+
+    vendors.vendors.mockRejectedValueOnce(new VendorsRefused('network'));
+    await facade.loadSuppliers('c1');
+    expect(facade.refusal()?.code).toBe('network');
+  });
+});

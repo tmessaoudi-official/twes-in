@@ -50,7 +50,7 @@ import { HelpPanel } from './help-panel';
 import { TOURS } from './tours';
 import { ConfirmDialog } from '../shared/ui/confirm-dialog';
 import { Immersive } from '../shared/ui/immersive';
-import { ProductScanCard, type ProductScanCardData } from '../products/product-scan-card';
+import { ProductScanCard, type ProductScanCardData } from '../products/scan/product-scan-card';
 import { ProductOnView } from '../products/product-on-view';
 import { Camera } from '../shared/scan/camera';
 import { PhonePairing } from '../shared/scan/phone-pairing';

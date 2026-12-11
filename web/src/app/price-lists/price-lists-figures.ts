@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { decimalOf, isBelow, marginOf, markupOf } from '../products/price-calculator-math';
+import { decimalOf, isBelow, marginOf, markupOf } from '../products/pricing/price-calculator-math';
 
 /** What a product's own price and cost are, as the products API answers them: the shelf price a list departs from. */
 export interface ProductFigures {
