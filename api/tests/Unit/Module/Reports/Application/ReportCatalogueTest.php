@@ -139,7 +139,7 @@ final class ReportCatalogueTest extends TestCase
                 return [];
             }
 
-            public function documents(ReportContext $context, ReportPeriod $period, string $rowKey): array
+            public function documents(ReportContext $context, ReportPeriod $period, string $rowKey, int $shown): array
             {
                 return [];
             }

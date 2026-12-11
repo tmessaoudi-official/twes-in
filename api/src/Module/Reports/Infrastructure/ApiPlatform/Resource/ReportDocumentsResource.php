@@ -13,7 +13,6 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\QueryParameter;
-use App\Module\Reports\Application\DeclaresReport;
 use App\Module\Reports\Application\ReportDocument;
 use App\Module\Reports\Infrastructure\ApiPlatform\State\Provider\ReportDocumentsProvider;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -71,11 +70,14 @@ final class ReportDocumentsResource
     #[Groups([self::READ])]
     public bool $more = false;
 
-    /** @param list<ReportDocument> $documents */
-    public static function of(array $documents): self
+    /**
+     * @param list<ReportDocument> $documents what the report read, one more than it shows when there are more
+     * @param int                  $shown     how many a row lists (app.reports.documents_shown)
+     */
+    public static function of(array $documents, int $shown): self
     {
         $resource = new self();
-        $resource->more = \count($documents) > DeclaresReport::DOCUMENTS_SHOWN;
+        $resource->more = \count($documents) > $shown;
         $resource->documents = array_map(static fn (ReportDocument $document): array => [
             'kind' => $document->kind,
             'id' => $document->id,
@@ -83,7 +85,7 @@ final class ReportDocumentsResource
             'party' => $document->party,
             'day' => $document->day,
             'amount' => $document->amount,
-        ], \array_slice($documents, 0, DeclaresReport::DOCUMENTS_SHOWN));
+        ], \array_slice($documents, 0, $shown));
 
         return $resource;
     }

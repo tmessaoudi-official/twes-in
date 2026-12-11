@@ -153,6 +153,31 @@ parameters:
     # (DeliveryNoteWatch): long enough for a clerk to finish writing it, short enough for the customer still waiting.
     # Checked when the container is built (DraftWatchBounds): 1 to 72.
     app.watch.drafts_to_validate_after_hours: 2
+    # What one pass of the worker drafts for one recurring invoice or expense at most, the rest waiting for the next pass
+    # (RunRecurringInvoices, RunRecurringExpenses): a schedule missed for a month while the shop's computer was off
+    # catches up in a day of passes without one pass holding the worker. Checked when the container is built
+    # (RecurringPassBounds, RecurringExpensePassBounds): 1 to 366.
+    app.recurring.invoices_per_pass: 24
+    app.recurring.expenses_per_pass: 24
+    # The quality a photo's smaller pictures are written at (GdPictures): the loss is not seen, the bytes are a fifth of a
+    # lossless copy's. Checked when the container is built (PhotoQualityBounds): 50 to 100.
+    app.files.photo_quality: 82
+    # How many of a product's cost changes its history shows, the latest first (ManageProducts). Checked when the
+    # container is built (CostHistoryBounds): 10 to 1,000.
+    app.products.cost_history_shown: 200
+    # How many documents a report's row lists behind its figure, the rest said to be there (ReportDocumentsProvider).
+    # Checked when the container is built (ReportDocumentsBounds): 10 to 1,000.
+    app.reports.documents_shown: 200
+    # How many of a role's holders a refusal to delete it names, the rest counted (ManageRoles). Checked when the
+    # container is built (RoleHoldersBounds): 1 to 50.
+    app.roles.named_holders: 5
+    # How many past payment declarations a company's subscription page shows, the latest first
+    # (CompanySubscriptionProvider). Checked when the container is built (SubscriptionHistoryBounds): 1 to 120.
+    app.subscription.history_shown: 10
+    # How many of a person's companies are read for the switcher, the company pinned at sign-in and the notification
+    # choices (ListCompaniesOfUser, PinCompanyAtSignIn, NotificationPreferences): more than one person plausibly works
+    # in. Checked when the container is built (CompaniesPerPersonBounds): 10 to 1,000.
+    app.companies.per_person: 200
     # Text overrides (docs/plans/text-overrides.plan.md). The screens' texts as shipped: the image's copy of the web's
     # public/i18n, mounted over it in live mode, read from the tree itself in tests.
     app.texts.screen_directory: '%kernel.project_dir%/resources/screen-texts'
@@ -356,6 +381,27 @@ services:
     App\Demo\Application\DemoSettings:
         arguments:
             $installation: '%app.installation%'
+    App\Module\Recurring\Application\RunRecurringInvoices:
+        arguments:
+            $mostPerPass: '%app.recurring.invoices_per_pass%'
+    App\Module\RecurringExpenses\Application\RunRecurringExpenses:
+        arguments:
+            $mostPerPass: '%app.recurring.expenses_per_pass%'
+    App\Module\Products\Application\ManageProducts:
+        arguments:
+            $costHistoryShown: '%app.products.cost_history_shown%'
+    App\Tenancy\Application\Role\ManageRoles:
+        arguments:
+            $namedHolders: '%app.roles.named_holders%'
+    App\Tenancy\Application\Company\ListCompaniesOfUser:
+        arguments:
+            $companiesRead: '%app.companies.per_person%'
+    App\Tenancy\Application\Session\PinCompanyAtSignIn:
+        arguments:
+            $companiesRead: '%app.companies.per_person%'
+    App\Inbox\Application\NotificationPreferences:
+        arguments:
+            $companiesRead: '%app.companies.per_person%'
 
     League\Flysystem\FilesystemOperator:
         factory: ['App\Files\Infrastructure\Flysystem\FilesystemFactory', 'create']

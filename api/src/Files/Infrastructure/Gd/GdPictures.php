@@ -11,6 +11,7 @@ namespace App\Files\Infrastructure\Gd;
 
 use App\Files\Application\Picture;
 use App\Files\Application\Pictures;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Pictures through PHP's GD, which the API image builds in. A phone stores a photo as its sensor saw it and writes in
@@ -20,8 +21,10 @@ final readonly class GdPictures implements Pictures
 {
     private const array TYPES = [\IMAGETYPE_JPEG => 'image/jpeg', \IMAGETYPE_PNG => 'image/png', \IMAGETYPE_WEBP => 'image/webp'];
 
-    /** What a photo thumbnail is shown at: the loss is not seen, the bytes are a fifth of a lossless copy's. */
-    private const int QUALITY = 82;
+    /** @param int $quality what a photo's smaller pictures are written at, the operator's (app.files.photo_quality) */
+    public function __construct(#[Autowire(param: PhotoQualityBounds::QUALITY)] private int $quality)
+    {
+    }
 
     public function inspect(string $bytes): ?Picture
     {
@@ -65,7 +68,7 @@ final readonly class GdPictures implements Pictures
         imagesavealpha($image, true);
 
         ob_start();
-        imagewebp($image, null, self::QUALITY);
+        imagewebp($image, null, $this->quality);
 
         return (string) ob_get_clean();
     }

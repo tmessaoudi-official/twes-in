@@ -127,7 +127,7 @@ final readonly class ExpensesBySupplierReport implements DeclaresReport
         }, $rows);
     }
 
-    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey): array
+    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey, int $shown): array
     {
         $params = $this->params($context, $period);
         if ('none' === $rowKey) {
@@ -147,7 +147,7 @@ final readonly class ExpensesBySupplierReport implements DeclaresReport
               WHERE '.self::RECORDED.' AND '.$which.'
               ORDER BY e.expense_date, e.reference, e.id
               LIMIT :limit',
-            $params + ['limit' => self::DOCUMENTS_SHOWN + 1],
+            $params + ['limit' => $shown + 1],
             ['limit' => ParameterType::INTEGER],
         );
 

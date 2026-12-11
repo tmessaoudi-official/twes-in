@@ -112,7 +112,7 @@ final readonly class ExpensesReport implements DeclaresReport
         }, $rows);
     }
 
-    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey): array
+    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey, int $shown): array
     {
         // Every row opens the expenses list instead.
         return [];

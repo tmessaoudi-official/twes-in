@@ -22,12 +22,6 @@ use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 #[AutoconfigureTag('app.report.declarations')]
 interface DeclaresReport
 {
-    /**
-     * The documents a row lists at most: `documents` reads one more, so the screen can say there are more than it shows
-     * and send the person to the list or the export.
-     */
-    public const int DOCUMENTS_SHOWN = 200;
-
     /** Stable, lowercase: what the address and the file name say (`takings`, `aged-balance`). */
     public function key(): string;
 
@@ -75,9 +69,11 @@ interface DeclaresReport
 
     /**
      * The documents behind one row's figures, for a row whose drill-down says so, in the order they are read: what
-     * makes the figure checkable, at most DOCUMENTS_SHOWN + 1 of them. Empty for a key it does not know.
+     * makes the figure checkable, at most `$shown` + 1 of them: the row lists `$shown` (the operator's
+     * app.reports.documents_shown), and the one more read lets the screen say there are more than it shows and send the
+     * person to the list or the export. Empty for a key it does not know.
      *
      * @return list<ReportDocument>
      */
-    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey): array;
+    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey, int $shown): array;
 }

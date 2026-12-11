@@ -21,20 +21,21 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class ListCompaniesOfUser
 {
-    /** More companies than one person plausibly works in; the switcher is a menu, not a paginated list. */
-    private const int LIMIT = 200;
-
-    public function __construct(private MembershipRepository $memberships, private CompanyLogo $logos, private SupportAccess $support)
+    /**
+     * @param int $companiesRead how many of a person's companies are read (app.companies.per_person): more than one
+     *                           person plausibly works in, the switcher being a menu, not a paginated list
+     */
+    public function __construct(private MembershipRepository $memberships, private CompanyLogo $logos, private SupportAccess $support, private int $companiesRead)
     {
     }
 
     /** @return list<CompanySummary> */
     public function for(Uuid $userId): array
     {
-        $memberships = $this->memberships->ofUser($userId, self::LIMIT);
+        $memberships = $this->memberships->ofUser($userId, $this->companiesRead);
         $member = array_map(static fn (Membership $m): string => $m->getCompany()->getId()->toRfc4122(), $memberships);
         $grants = array_values(array_filter(
-            $this->support->grantsFor($userId, self::LIMIT),
+            $this->support->grantsFor($userId, $this->companiesRead),
             static fn (SupportGrant $grant): bool => !\in_array($grant->getCompany()->getId()->toRfc4122(), $member, true),
         ));
         $logos = $this->logos->versionsOf([

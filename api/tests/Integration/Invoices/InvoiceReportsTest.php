@@ -505,7 +505,7 @@ final class InvoiceReportsTest extends KernelTestCase
     {
         $period = new ReportPeriod(new \DateTimeImmutable($from ?? '2026-09-21'), new \DateTimeImmutable($to ?? '2026-09-21'));
 
-        return array_map(static fn (ReportDocument $document): array => [$document->number, $document->amount], $this->declared($report)->documents($this->context($establishment, true, $options), $period, $row));
+        return array_map(static fn (ReportDocument $document): array => [$document->number, $document->amount], $this->declared($report)->documents($this->context($establishment, true, $options), $period, $row, self::shown()));
     }
 
     /**
@@ -698,5 +698,11 @@ final class InvoiceReportsTest extends KernelTestCase
     private function em(): EntityManagerInterface
     {
         return static::getContainer()->get(EntityManagerInterface::class);
+    }
+
+    /** How many documents a report's row lists, as the operator set it. */
+    private static function shown(): int
+    {
+        return static::getContainer()->getParameter('app.reports.documents_shown');
     }
 }

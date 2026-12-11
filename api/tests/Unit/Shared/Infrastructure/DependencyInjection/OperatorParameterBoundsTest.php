@@ -11,6 +11,7 @@ namespace App\Tests\Unit\Shared\Infrastructure\DependencyInjection;
 
 use App\Demo\Infrastructure\Http\DemoBounds;
 use App\Erasure\Infrastructure\Http\ErasureUndoBounds;
+use App\Files\Infrastructure\Gd\PhotoQualityBounds;
 use App\Files\Infrastructure\Scheduler\UnnamedBytesBounds;
 use App\Identity\Infrastructure\Mfa\PendingSecondFactorBounds;
 use App\Identity\Infrastructure\Mfa\RecoveryCodeBounds;
@@ -21,10 +22,15 @@ use App\Identity\Infrastructure\Session\SessionBounds;
 use App\ImportExport\Infrastructure\Scheduler\ImportJobBounds;
 use App\Inbox\Infrastructure\Mail\MailStopKeysBounds;
 use App\Kernel;
+use App\Licensing\Infrastructure\Http\SubscriptionHistoryBounds;
 use App\Licensing\Infrastructure\Scheduler\LapseNoticeBounds;
 use App\Module\DeliveryNotes\Infrastructure\Watch\DraftWatchBounds;
+use App\Module\Products\Infrastructure\Http\CostHistoryBounds;
 use App\Module\Products\Infrastructure\Http\PhotoCacheBounds;
 use App\Module\Products\Infrastructure\Scheduler\RemovedPhotosBounds;
+use App\Module\Recurring\Infrastructure\Scheduler\RecurringPassBounds;
+use App\Module\RecurringExpenses\Infrastructure\Scheduler\RecurringExpensePassBounds;
+use App\Module\Reports\Infrastructure\Http\ReportDocumentsBounds;
 use App\Records\Infrastructure\Http\RecordUndoBounds;
 use App\Records\Infrastructure\Http\RestoreStepUpBounds;
 use App\Shared\Infrastructure\ErrorReporting\ClientErrorBounds;
@@ -35,6 +41,8 @@ use App\Shared\Infrastructure\Http\RateLimitBounds;
 use App\Shared\Infrastructure\Realtime\RealtimeTokenBounds;
 use App\Shared\Infrastructure\Submissions\SubmissionRetryBounds;
 use App\Tenancy\Infrastructure\Console\EarlierNumberingDaysBounds;
+use App\Tenancy\Infrastructure\Http\CompaniesPerPersonBounds;
+use App\Tenancy\Infrastructure\Http\RoleHoldersBounds;
 use App\Tenancy\Infrastructure\Http\SupportVisitBounds;
 use App\Tenancy\Infrastructure\Http\SupportWindowBounds;
 use App\Tenancy\Infrastructure\Invitation\InvitationBounds;
@@ -114,6 +122,16 @@ final class OperatorParameterBoundsTest extends TestCase
         self::assertSame(240, $parameters['app.long_request.max_seconds']);
         self::assertSame(600, $parameters['app.health.oldest_waiting_seconds']);
         self::assertSame(2, $parameters['app.watch.drafts_to_validate_after_hours']);
+        // RunRecurringInvoices and RunRecurringExpenses::MOST_PER_PASS, GdPictures::QUALITY and
+        // ManageProducts::COST_HISTORY_LIMIT before they were parameters.
+        self::assertSame(24, $parameters['app.recurring.invoices_per_pass']);
+        self::assertSame(24, $parameters['app.recurring.expenses_per_pass']);
+        self::assertSame(82, $parameters['app.files.photo_quality']);
+        self::assertSame(200, $parameters['app.products.cost_history_shown']);
+        self::assertSame(200, $parameters['app.reports.documents_shown']);
+        self::assertSame(5, $parameters['app.roles.named_holders']);
+        self::assertSame(10, $parameters['app.subscription.history_shown']);
+        self::assertSame(200, $parameters['app.companies.per_person']);
         self::assertSame(30, $parameters['app.company.removal_notice_days']);
         self::assertSame(7, $parameters['app.subscription.lapse_notice_days']);
         self::assertSame(72, $parameters['app.numbering.earlier_days_hours_max']);
@@ -221,6 +239,22 @@ final class OperatorParameterBoundsTest extends TestCase
         yield 'a message waiting an hour' => ['app.health.oldest_waiting_seconds', 3_600];
         yield 'a draft watched after an hour' => ['app.watch.drafts_to_validate_after_hours', 1];
         yield 'a draft watched after three days' => ['app.watch.drafts_to_validate_after_hours', 72];
+        yield 'one recurring invoice a pass' => ['app.recurring.invoices_per_pass', 1];
+        yield 'a year of daily recurring invoices a pass' => ['app.recurring.invoices_per_pass', 366];
+        yield 'one recurring expense a pass' => ['app.recurring.expenses_per_pass', 1];
+        yield 'a year of daily recurring expenses a pass' => ['app.recurring.expenses_per_pass', 366];
+        yield 'photos at half quality' => ['app.files.photo_quality', 50];
+        yield 'photos at full quality' => ['app.files.photo_quality', 100];
+        yield 'ten cost changes shown' => ['app.products.cost_history_shown', 10];
+        yield 'a thousand cost changes shown' => ['app.products.cost_history_shown', 1_000];
+        yield 'ten documents a report row lists' => ['app.reports.documents_shown', 10];
+        yield 'a thousand documents a report row lists' => ['app.reports.documents_shown', 1_000];
+        yield 'one holder a role refusal names' => ['app.roles.named_holders', 1];
+        yield 'fifty holders a role refusal names' => ['app.roles.named_holders', 50];
+        yield 'one past payment shown' => ['app.subscription.history_shown', 1];
+        yield 'ten years of monthly payments shown' => ['app.subscription.history_shown', 120];
+        yield 'ten companies a person is read in' => ['app.companies.per_person', 10];
+        yield 'a thousand companies a person is read in' => ['app.companies.per_person', 1_000];
         yield 'a removal told a week before' => ['app.company.removal_notice_days', 7];
         yield 'a removal told ninety days before' => ['app.company.removal_notice_days', 90];
         yield 'a lapse told a day before' => ['app.subscription.lapse_notice_days', 1];
@@ -381,6 +415,27 @@ final class OperatorParameterBoundsTest extends TestCase
         yield 'a draft watched at once' => ['app.watch.drafts_to_validate_after_hours', 0];
         yield 'a draft watched after 73 hours' => ['app.watch.drafts_to_validate_after_hours', 73];
         yield 'a draft watched as text' => ['app.watch.drafts_to_validate_after_hours', '2'];
+        yield 'no recurring invoice a pass' => ['app.recurring.invoices_per_pass', 0];
+        yield 'more recurring invoices a pass than a year of days' => ['app.recurring.invoices_per_pass', 367];
+        yield 'no recurring expense a pass' => ['app.recurring.expenses_per_pass', 0];
+        yield 'more recurring expenses a pass than a year of days' => ['app.recurring.expenses_per_pass', 367];
+        yield 'photos blurred past reading' => ['app.files.photo_quality', 49];
+        yield 'photos above full quality' => ['app.files.photo_quality', 101];
+        yield 'no cost change shown' => ['app.products.cost_history_shown', 9];
+        yield 'more cost changes than a page reads' => ['app.products.cost_history_shown', 1_001];
+        yield 'a cost history as text' => ['app.products.cost_history_shown', '200'];
+        yield 'a report row listing too few documents to check' => ['app.reports.documents_shown', 9];
+        yield 'a report row listing more than a page reads' => ['app.reports.documents_shown', 1_001];
+        yield 'a report row\'s documents as text' => ['app.reports.documents_shown', '200'];
+        yield 'a role refusal naming nobody' => ['app.roles.named_holders', 0];
+        yield 'a role refusal naming a directory' => ['app.roles.named_holders', 51];
+        yield 'a role refusal\'s holders as text' => ['app.roles.named_holders', '5'];
+        yield 'no past payment shown' => ['app.subscription.history_shown', 0];
+        yield 'more past payments than ten years of months' => ['app.subscription.history_shown', 121];
+        yield 'a payment history as text' => ['app.subscription.history_shown', '10'];
+        yield 'fewer companies read than an accountant keeps' => ['app.companies.per_person', 9];
+        yield 'more companies read than a menu holds' => ['app.companies.per_person', 1_001];
+        yield 'a person\'s companies as text' => ['app.companies.per_person', '200'];
         yield 'a removal told 6 days before' => ['app.company.removal_notice_days', 6];
         yield 'a removal told 91 days before' => ['app.company.removal_notice_days', 91];
         yield 'a removal told as text' => ['app.company.removal_notice_days', '30'];
@@ -464,7 +519,7 @@ final class OperatorParameterBoundsTest extends TestCase
     /** @return list<CompilerPassInterface> */
     private static function passes(): array
     {
-        return [new SessionBounds(), new SupportVisitBounds(), new RecoveryCodeBounds(), new PasswordResetBounds(), new PasswordLengthBounds(), new MailStopKeysBounds(), new SupportWindowBounds(), new InvitationBounds(), new ErrorReportingMasksBounds(), new RestoreStepUpBounds(), new ClientErrorBounds(), new SubmissionRetryBounds(), new SignupBounds(), new RecordUndoBounds(), new ErasureUndoBounds(), new LockoutBounds(), new PendingSecondFactorBounds(), new CompanyProofBounds(), new RealtimeTokenBounds(), new DemoBounds(), new LongRequestBounds(), new HealthBounds(), new DraftWatchBounds(), new RemovalNoticeBounds(), new LapseNoticeBounds(), new UnnamedBytesBounds(), new ImportJobBounds(), new RemovedPhotosBounds(), new PhotoCacheBounds(), new EarlierNumberingDaysBounds(), new RateLimitBounds()];
+        return [new SessionBounds(), new SupportVisitBounds(), new RecoveryCodeBounds(), new PasswordResetBounds(), new PasswordLengthBounds(), new MailStopKeysBounds(), new SupportWindowBounds(), new InvitationBounds(), new ErrorReportingMasksBounds(), new RestoreStepUpBounds(), new ClientErrorBounds(), new SubmissionRetryBounds(), new SignupBounds(), new RecordUndoBounds(), new ErasureUndoBounds(), new LockoutBounds(), new PendingSecondFactorBounds(), new CompanyProofBounds(), new RealtimeTokenBounds(), new DemoBounds(), new LongRequestBounds(), new HealthBounds(), new DraftWatchBounds(), new RecurringPassBounds(), new RecurringExpensePassBounds(), new PhotoQualityBounds(), new CostHistoryBounds(), new ReportDocumentsBounds(), new RoleHoldersBounds(), new SubscriptionHistoryBounds(), new CompaniesPerPersonBounds(), new RemovalNoticeBounds(), new LapseNoticeBounds(), new UnnamedBytesBounds(), new ImportJobBounds(), new RemovedPhotosBounds(), new PhotoCacheBounds(), new EarlierNumberingDaysBounds(), new RateLimitBounds()];
     }
 
     /**
@@ -491,7 +546,7 @@ final class OperatorParameterBoundsTest extends TestCase
         $file = Yaml::parseFile(__DIR__.'/../../../../../config/services.yaml', Yaml::PARSE_CONSTANT | Yaml::PARSE_CUSTOM_TAGS);
         self::assertIsArray($file);
         self::assertIsArray($file['parameters'] ?? null);
-        $names = ['app.session.touch_every', 'app.support.read_recorded_every', 'app.recovery_codes.per_set', 'app.password_reset.valid_for', 'app.password.min_length', 'app.notification.stop_keys', 'app.support.windows_hours', 'app.support.default_window_hours', 'app.health.public_build', 'app.products.removed_photos_kept_for', 'app.products.photo_cache_max_age', 'app.error_reporting.extra_masks', 'app.step_up.on_restore', 'app.client_errors.max_body', 'app.client_errors.max_message', 'app.client_errors.max_stack', 'app.client_errors.per_page', 'app.submissions.retry_minutes', 'app.submissions.kept_hours', 'app.signup.valid_for', 'app.records.undoable_for', 'app.erasure.undoable_for', 'app.session.idle_ttl', 'app.session.absolute_ttl', 'app.auth.lock_duration', 'app.mfa.pending_ttl', 'app.company_proof.idle', 'app.company_proof.lifetime', 'app.realtime.token_lifetime', 'app.invitation.expired_shown_for', 'app.demo.idle_ttl', 'app.demo.build_gives_up_after', 'app.long_request.max_seconds', 'app.health.oldest_waiting_seconds', 'app.watch.drafts_to_validate_after_hours', 'app.company.removal_notice_days', 'app.subscription.lapse_notice_days', 'app.numbering.earlier_days_hours_max', 'app.auth.lock_after_failures', 'app.auth.account_lock_after_failures', 'app.files.unnamed_removed_after', 'app.imports.jobs_kept_for'];
+        $names = ['app.session.touch_every', 'app.support.read_recorded_every', 'app.recovery_codes.per_set', 'app.password_reset.valid_for', 'app.password.min_length', 'app.notification.stop_keys', 'app.support.windows_hours', 'app.support.default_window_hours', 'app.health.public_build', 'app.products.removed_photos_kept_for', 'app.products.photo_cache_max_age', 'app.error_reporting.extra_masks', 'app.step_up.on_restore', 'app.client_errors.max_body', 'app.client_errors.max_message', 'app.client_errors.max_stack', 'app.client_errors.per_page', 'app.submissions.retry_minutes', 'app.submissions.kept_hours', 'app.signup.valid_for', 'app.records.undoable_for', 'app.erasure.undoable_for', 'app.session.idle_ttl', 'app.session.absolute_ttl', 'app.auth.lock_duration', 'app.mfa.pending_ttl', 'app.company_proof.idle', 'app.company_proof.lifetime', 'app.realtime.token_lifetime', 'app.invitation.expired_shown_for', 'app.demo.idle_ttl', 'app.demo.build_gives_up_after', 'app.long_request.max_seconds', 'app.health.oldest_waiting_seconds', 'app.watch.drafts_to_validate_after_hours', 'app.recurring.invoices_per_pass', 'app.recurring.expenses_per_pass', 'app.files.photo_quality', 'app.products.cost_history_shown', 'app.company.removal_notice_days', 'app.reports.documents_shown', 'app.roles.named_holders', 'app.subscription.history_shown', 'app.companies.per_person', 'app.subscription.lapse_notice_days', 'app.numbering.earlier_days_hours_max', 'app.auth.lock_after_failures', 'app.auth.account_lock_after_failures', 'app.files.unnamed_removed_after', 'app.imports.jobs_kept_for'];
         $names = [...$names, ...array_values(array_filter(array_map('strval', array_keys($file['parameters'])), static fn (string $name): bool => str_starts_with($name, 'app.rate_limit.')))];
         $shipped = [];
         foreach ($names as $name) {

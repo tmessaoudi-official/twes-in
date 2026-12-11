@@ -170,7 +170,7 @@ final readonly class DeadStockReport implements DeclaresReport
         }, $rows);
     }
 
-    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey): array
+    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey, int $shown): array
     {
         return [];
     }

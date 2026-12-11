@@ -122,7 +122,7 @@ final readonly class TakingsReport implements DeclaresReport
         return $rows;
     }
 
-    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey): array
+    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey, int $shown): array
     {
         if (1 !== preg_match('/^d(\d{1,3})$/', $rowKey, $place)) {
             return [];
@@ -144,7 +144,7 @@ final readonly class TakingsReport implements DeclaresReport
             // Every entry names the invoice it arose on, an overpayment and a refund included; the guard keeps a row
             // naming none out of the documents before the limit counts, as it has nothing to open.
             'SELECT * FROM ('.$sql.') money WHERE document IS NOT NULL ORDER BY means, number, document LIMIT :limit',
-            $params + ['limit' => self::DOCUMENTS_SHOWN + 1],
+            $params + ['limit' => $shown + 1],
             ['limit' => ParameterType::INTEGER],
         ));
     }

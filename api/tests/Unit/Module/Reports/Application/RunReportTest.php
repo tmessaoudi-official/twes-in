@@ -196,7 +196,7 @@ final class SalesByCustomerStub implements DeclaresReport
         return $this->rows[$period->from->format('Y-m-d')] ?? [];
     }
 
-    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey): array
+    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey, int $shown): array
     {
         return [];
     }

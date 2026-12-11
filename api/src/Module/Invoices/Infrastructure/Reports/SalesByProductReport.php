@@ -149,7 +149,7 @@ final readonly class SalesByProductReport implements DeclaresReport
         }, $rows);
     }
 
-    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey): array
+    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey, int $shown): array
     {
         [$sql, $params] = IssuedLines::of($context, $period);
         $types = ['limit' => ParameterType::INTEGER, 'scale' => ParameterType::INTEGER];
@@ -168,7 +168,7 @@ final readonly class SalesByProductReport implements DeclaresReport
               GROUP BY s.document, s.number, s.party, s.issue_date
               ORDER BY s.issue_date, s.number, s.document
               LIMIT :limit',
-            $params + ['scale' => $this->scales->of($context->company->getCurrency()), 'limit' => self::DOCUMENTS_SHOWN + 1],
+            $params + ['scale' => $this->scales->of($context->company->getCurrency()), 'limit' => $shown + 1],
             $types,
         );
 

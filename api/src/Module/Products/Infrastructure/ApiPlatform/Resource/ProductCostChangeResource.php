@@ -12,15 +12,14 @@ namespace App\Module\Products\Infrastructure\ApiPlatform\Resource;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\GetCollection;
-use App\Module\Products\Application\ManageProducts;
 use App\Module\Products\Domain\Model\ProductCostChange;
 use App\Module\Products\Infrastructure\ApiPlatform\State\Provider\ProductCostHistoryProvider;
 use Symfony\Component\Serializer\Attribute\Groups;
 
 /**
- * What a product has cost the company over time, the latest changes first, as many as `ManageProducts::COST_HISTORY_LIMIT`,
- * and the past purchases read from a file, each at its day, those of no known day last. Read with `product.cost.read`:
- * whoever may not see a cost is told there is no such page.
+ * What a product has cost the company over time, the latest changes first, as many as the operator's
+ * `app.products.cost_history_shown`, and the past purchases read from a file, each at its day, those of no known day
+ * last. Read with `product.cost.read`: whoever may not see a cost is told there is no such page.
  */
 #[ApiResource(
     shortName: 'ProductCostChange',

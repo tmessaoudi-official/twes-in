@@ -41,8 +41,6 @@ final class CompanySubscriptionResource
     public const string READ = 'company_subscription:read';
     public const string READ_PERMISSION = 'subscription.read';
     public const string PAY_PERMISSION = 'subscription.pay';
-    /** How many past declarations the page shows. */
-    public const int HISTORY = 10;
 
     #[ApiProperty(identifier: false, writable: false)]
     #[Groups([self::READ])]

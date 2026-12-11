@@ -11,8 +11,8 @@
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
-FLOOR=${BUSINESS_CAPS_FLOOR:-126}
-CEILING=${BUSINESS_CAPS_CEILING:-34}
+FLOOR=${BUSINESS_CAPS_FLOOR:-92}
+CEILING=${BUSINESS_CAPS_CEILING:-24}
 
 cd "$root" && FLOOR=$FLOOR CEILING=$CEILING python3 -I - <<'PY'
 import glob, os, re, sys

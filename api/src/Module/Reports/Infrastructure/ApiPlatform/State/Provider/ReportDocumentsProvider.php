@@ -15,15 +15,22 @@ use App\Module\Reports\Application\ReportCatalogue;
 use App\Module\Reports\Infrastructure\ApiPlatform\Payload\ReportContexts;
 use App\Module\Reports\Infrastructure\ApiPlatform\Payload\ReportRequest;
 use App\Module\Reports\Infrastructure\ApiPlatform\Resource\ReportDocumentsResource;
+use App\Module\Reports\Infrastructure\Http\ReportDocumentsBounds;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Shared\Infrastructure\ApiPlatform\Payload\Paging;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** @implements ProviderInterface<ReportDocumentsResource> */
 final readonly class ReportDocumentsProvider implements ProviderInterface
 {
-    public function __construct(private ReportContexts $contexts, private ReportCatalogue $catalogue)
-    {
+    /** @param int $shown how many documents a row lists (app.reports.documents_shown) */
+    public function __construct(
+        private ReportContexts $contexts,
+        private ReportCatalogue $catalogue,
+        #[Autowire(param: ReportDocumentsBounds::SHOWN)]
+        private int $shown,
+    ) {
     }
 
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): ReportDocumentsResource
@@ -44,6 +51,6 @@ final readonly class ReportDocumentsProvider implements ProviderInterface
             throw DomainRule::refused('row', 'The key of a row of the report.', 'value_required');
         }
 
-        return ReportDocumentsResource::of($report->documents($reading, $asked->periodFor($report, $reading), $row));
+        return ReportDocumentsResource::of($report->documents($reading, $asked->periodFor($report, $reading), $row, $this->shown), $this->shown);
     }
 }

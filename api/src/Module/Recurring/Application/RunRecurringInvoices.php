@@ -35,8 +35,6 @@ final readonly class RunRecurringInvoices implements DeclaresAuditActions
 {
     public const string DRAFTED = 'invoice.recurring_drafted';
     public const string STOPPED = 'invoice.recurring_stopped';
-    /** What one pass drafts for one schedule at most: the rest waits for the next pass. */
-    public const int MOST_PER_PASS = 24;
     /** Who is told: whoever writes invoices. */
     public const string PERMISSION = 'invoice.write';
     private const string AUDIT_DRAFTED = 'recurring_invoice.drafted';
@@ -52,6 +50,8 @@ final readonly class RunRecurringInvoices implements DeclaresAuditActions
         private AuditTrail $audit,
         private Transactions $transactions,
         private ClockInterface $clock,
+        /** What one pass drafts for one schedule at most, the operator's: the rest waits for the next pass. */
+        private int $mostPerPass,
     ) {
     }
 
@@ -61,7 +61,7 @@ final readonly class RunRecurringInvoices implements DeclaresAuditActions
         $today = $this->manage->today($company);
         $made = 0;
         foreach ($this->recurring->dueOn($company->getId(), $today) as $id) {
-            for ($pass = 0; $pass < self::MOST_PER_PASS; ++$pass) {
+            for ($pass = 0; $pass < $this->mostPerPass; ++$pass) {
                 $outcome = $this->transactions->run(fn (): ?array => $this->draftNext($company, $id, $today));
                 if (null === $outcome) {
                     break;

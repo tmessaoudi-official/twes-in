@@ -19,10 +19,11 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class PinCompanyAtSignIn
 {
-    /** More companies than one person plausibly works in, as the switcher reads them. */
-    private const int LIMIT = 200;
-
-    public function __construct(private MembershipRepository $memberships)
+    /**
+     * @param int $companiesRead how many of a person's companies are read (app.companies.per_person): more than one
+     *                           person plausibly works in, as the switcher reads them
+     */
+    public function __construct(private MembershipRepository $memberships, private int $companiesRead)
     {
     }
 
@@ -34,7 +35,7 @@ final readonly class PinCompanyAtSignIn
         }
 
         // Unpin before pinning: the database keeps one pin per person, and each save is its own flush.
-        $memberships = $this->memberships->ofUser($userId, self::LIMIT);
+        $memberships = $this->memberships->ofUser($userId, $this->companiesRead);
         foreach ([false, true] as $pinning) {
             foreach ($memberships as $membership) {
                 $pinned = null !== $companyId && $membership->getCompany()->getId()->equals($companyId);

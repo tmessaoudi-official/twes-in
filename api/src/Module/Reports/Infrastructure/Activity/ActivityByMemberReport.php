@@ -140,7 +140,7 @@ final readonly class ActivityByMemberReport implements DeclaresReport
         }, $rows);
     }
 
-    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey): array
+    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey, int $shown): array
     {
         // Every row opens the journal on what that person did in the period.
         return [];

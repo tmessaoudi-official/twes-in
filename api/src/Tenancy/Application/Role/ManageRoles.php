@@ -52,9 +52,10 @@ final readonly class ManageRoles implements DeclaresAuditActions
     public const string REVISED = 'role.revised';
     public const string DELETED = 'role.deleted';
 
-    /** Enough names for a refusal to be useful without becoming a directory of the company. */
-    private const int NAMED_HOLDERS = 5;
-
+    /**
+     * @param int $namedHolders how many holders a refusal to delete a role names (app.roles.named_holders): enough for it
+     *                          to be useful without becoming a directory of the company
+     */
     public function __construct(
         private RoleRepository $roles,
         private MembershipRepository $memberships,
@@ -65,6 +66,7 @@ final readonly class ManageRoles implements DeclaresAuditActions
         private ClockInterface $clock,
         private RecordVersions $versions,
         private RoleBounds $bounds,
+        private int $namedHolders,
     ) {
     }
 
@@ -271,10 +273,10 @@ final readonly class ManageRoles implements DeclaresAuditActions
         // Members first, then the addresses invited AT this role and not yet joined. The database lets the delete
         // through (an invitation's role is set to null, so accepted ones stay as history), and the person would
         // only find out at the link that it can no longer be used.
-        $holders = $this->memberships->holdersOfRole($company->getId(), $roleId, self::NAMED_HOLDERS + 1);
+        $holders = $this->memberships->holdersOfRole($company->getId(), $roleId, $this->namedHolders + 1);
         $holders = array_merge($holders, $this->invitedToRole($company, $role));
         if ([] !== $holders) {
-            throw new RoleInUse($role->getName(), \array_slice($holders, 0, self::NAMED_HOLDERS), \count($holders) > self::NAMED_HOLDERS);
+            throw new RoleInUse($role->getName(), \array_slice($holders, 0, $this->namedHolders), \count($holders) > $this->namedHolders);
         }
 
         return $role;
@@ -292,7 +294,7 @@ final readonly class ManageRoles implements DeclaresAuditActions
             if (true === $invitation->getRole()?->getId()->equals($role->getId())) {
                 $invited[] = $invitation->getEmail()->value;
             }
-            if (\count($invited) > self::NAMED_HOLDERS) {
+            if (\count($invited) > $this->namedHolders) {
                 break;
             }
         }

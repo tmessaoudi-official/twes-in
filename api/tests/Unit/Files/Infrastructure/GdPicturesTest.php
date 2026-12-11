@@ -20,7 +20,7 @@ final class GdPicturesTest extends TestCase
 
     public function testAPictureIsReadForItsTypeAndSize(): void
     {
-        $picture = new GdPictures()->inspect(self::jpeg(300, 200));
+        $picture = new GdPictures(82)->inspect(self::jpeg(300, 200));
 
         self::assertNotNull($picture);
         self::assertSame(['image/jpeg', 300, 200], [$picture->mime, $picture->width, $picture->height]);
@@ -28,7 +28,7 @@ final class GdPicturesTest extends TestCase
 
     public function testOnlyAJpegAPngOrAWebpIsAPicture(): void
     {
-        $pictures = new GdPictures();
+        $pictures = new GdPictures(82);
 
         foreach ([
             'a GIF' => self::gif(),
@@ -44,14 +44,14 @@ final class GdPicturesTest extends TestCase
 
     public function testASizeIsReadFromTheHeaderWithoutDecodingThePixels(): void
     {
-        $picture = new GdPictures()->inspect(self::pngClaiming(20000, 20000));
+        $picture = new GdPictures(82)->inspect(self::pngClaiming(20000, 20000));
 
         self::assertSame([20000, 20000], [$picture?->width, $picture?->height]);
     }
 
     public function testAPictureIsFittedWithinItsLongestSideAndKeepsItsShape(): void
     {
-        $fitted = new GdPictures()->fitted(self::jpeg(1200, 800), 300);
+        $fitted = new GdPictures(82)->fitted(self::jpeg(1200, 800), 300);
 
         self::assertSame('image/webp', new \finfo(\FILEINFO_MIME_TYPE)->buffer($fitted));
         self::assertSame([300, 200], self::sizeOf($fitted));
@@ -59,12 +59,12 @@ final class GdPicturesTest extends TestCase
 
     public function testASmallPictureIsNeverEnlarged(): void
     {
-        self::assertSame([100, 50], self::sizeOf(new GdPictures()->fitted(self::jpeg(100, 50), 300)));
+        self::assertSame([100, 50], self::sizeOf(new GdPictures(82)->fitted(self::jpeg(100, 50), 300)));
     }
 
     public function testAPhotoIsTurnedUprightAsThePhoneThatTookItSays(): void
     {
-        $pictures = new GdPictures();
+        $pictures = new GdPictures(82);
         $held = self::jpeg(400, 200, orientation: 6);
 
         $picture = $pictures->inspect($held);
@@ -81,7 +81,7 @@ final class GdPicturesTest extends TestCase
 
     public function testATransparentPictureStaysTransparent(): void
     {
-        $image = imagecreatefromstring(new GdPictures()->fitted(self::transparentPng(400, 400), 100));
+        $image = imagecreatefromstring(new GdPictures(82)->fitted(self::transparentPng(400, 400), 100));
 
         self::assertNotFalse($image);
         self::assertSame(127, (imagecolorat($image, 50, 50) >> 24) & 0x7F);
@@ -90,11 +90,11 @@ final class GdPicturesTest extends TestCase
     public function testAJpegLosesWhatItsCameraWroteAndKeepsItsPixelsAsSent(): void
     {
         $sent = self::jpegFullOfMetadata(400, 200);
-        $kept = new GdPictures()->withoutMetadata($sent);
+        $kept = new GdPictures(82)->withoutMetadata($sent);
 
         self::assertNotNull($kept);
         self::assertSame([], self::metadataWordsIn($kept), 'no place, no XMP, no IPTC, no comment, no thumbnail, nothing after the end');
-        self::assertSame(['image/jpeg', 400, 200], [new GdPictures()->inspect($kept)?->mime, new GdPictures()->inspect($kept)?->width, new GdPictures()->inspect($kept)?->height]);
+        self::assertSame(['image/jpeg', 400, 200], [new GdPictures(82)->inspect($kept)?->mime, new GdPictures(82)->inspect($kept)?->width, new GdPictures(82)->inspect($kept)?->height]);
         self::assertSame(self::scanOf($sent), self::scanOf($kept), 'the pixels are the bytes sent, never encoded again');
         self::assertStringContainsString('ICC_PROFILE', $kept, 'the colours keep their profile');
         $exif = self::exifOf($kept);
@@ -104,10 +104,10 @@ final class GdPicturesTest extends TestCase
 
     public function testAJpegKeepsHowThePhoneWasHeldAndNothingElseOfItsExif(): void
     {
-        $kept = new GdPictures()->withoutMetadata(self::jpegFullOfMetadata(400, 200, orientation: 6));
+        $kept = new GdPictures(82)->withoutMetadata(self::jpegFullOfMetadata(400, 200, orientation: 6));
 
         self::assertNotNull($kept);
-        self::assertSame([200, 400], [new GdPictures()->inspect($kept)?->width, new GdPictures()->inspect($kept)?->height], 'still read upright');
+        self::assertSame([200, 400], [new GdPictures(82)->inspect($kept)?->width, new GdPictures(82)->inspect($kept)?->height], 'still read upright');
         $exif = self::exifOf($kept);
         self::assertSame(6, $exif['Orientation'] ?? null);
         self::assertArrayNotHasKey('GPSLatitudeRef', $exif);
@@ -117,7 +117,7 @@ final class GdPicturesTest extends TestCase
     public function testAPngLosesItsTextsItsExifAndItsTime(): void
     {
         $sent = self::pngFullOfMetadata(40, 20);
-        $kept = new GdPictures()->withoutMetadata($sent);
+        $kept = new GdPictures(82)->withoutMetadata($sent);
 
         self::assertNotNull($kept);
         self::assertSame([], self::metadataWordsIn($kept));
@@ -128,19 +128,19 @@ final class GdPicturesTest extends TestCase
 
     public function testAWebpLosesItsExifAndXmpAndSaysItHoldsNeither(): void
     {
-        $kept = new GdPictures()->withoutMetadata(self::webpFullOfMetadata(40, 20));
+        $kept = new GdPictures(82)->withoutMetadata(self::webpFullOfMetadata(40, 20));
 
         self::assertNotNull($kept);
         self::assertSame([], self::metadataWordsIn($kept));
         self::assertSame(['VP8X', 'VP8 '], self::webpChunksOf($kept));
         self::assertSame(0, \ord($kept[20]) & (0x08 | 0x04), 'the extended header no longer says EXIF or XMP');
         self::assertSame(\strlen($kept) - 8, self::number('V', substr($kept, 4, 4)), 'the RIFF says its new length');
-        self::assertSame(['image/webp', 40, 20], [new GdPictures()->inspect($kept)?->mime, new GdPictures()->inspect($kept)?->width, new GdPictures()->inspect($kept)?->height]);
+        self::assertSame(['image/webp', 40, 20], [new GdPictures(82)->inspect($kept)?->mime, new GdPictures(82)->inspect($kept)?->width, new GdPictures(82)->inspect($kept)?->height]);
     }
 
     public function testAPictureWhoseBlocksDoNotAddUpIsNotWalkedPast(): void
     {
-        $pictures = new GdPictures();
+        $pictures = new GdPictures(82);
         $jpeg = self::jpegFullOfMetadata(40, 20);
         // The EXIF block's length now runs far past the end.
         $exifAt = (int) strpos($jpeg, "\xFF\xE1");

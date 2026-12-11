@@ -140,7 +140,7 @@ final readonly class SalesByFamilyReport implements DeclaresReport
         }, $rows);
     }
 
-    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey): array
+    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey, int $shown): array
     {
         [$sql, $params] = IssuedLines::of($context, $period);
         if ('none' === $rowKey) {
@@ -159,7 +159,7 @@ final readonly class SalesByFamilyReport implements DeclaresReport
               GROUP BY s.document, s.number, s.party, s.issue_date
               ORDER BY s.issue_date, s.number, s.document
               LIMIT :limit',
-            $params + ['scale' => $this->scales->of($context->company->getCurrency()), 'limit' => self::DOCUMENTS_SHOWN + 1],
+            $params + ['scale' => $this->scales->of($context->company->getCurrency()), 'limit' => $shown + 1],
             ['limit' => ParameterType::INTEGER, 'scale' => ParameterType::INTEGER],
         );
 

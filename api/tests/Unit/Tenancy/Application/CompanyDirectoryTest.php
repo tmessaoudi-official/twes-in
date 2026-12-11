@@ -51,7 +51,7 @@ final class CompanyDirectoryTest extends TestCase
         $first = $this->join($user, 'Acme');
         $second = $this->join($user, 'Globex');
 
-        $summaries = (new ListCompaniesOfUser($this->memberships, $this->logos(), SupportDoubles::access($this->memberships)))->for($user->getId());
+        $summaries = (new ListCompaniesOfUser($this->memberships, $this->logos(), SupportDoubles::access($this->memberships), 200))->for($user->getId());
 
         self::assertCount(2, $summaries);
         self::assertSame([$first->getName(), $second->getName()], array_map(static fn ($s) => $s->name, $summaries));
@@ -62,7 +62,7 @@ final class CompanyDirectoryTest extends TestCase
 
     public function testTheSwitcherOfSomeoneWithNoCompanyIsEmpty(): void
     {
-        self::assertSame([], (new ListCompaniesOfUser($this->memberships, $this->logos(), SupportDoubles::access($this->memberships)))->for(Uuid::v7()));
+        self::assertSame([], (new ListCompaniesOfUser($this->memberships, $this->logos(), SupportDoubles::access($this->memberships), 200))->for(Uuid::v7()));
     }
 
     public function testAnotherUsersCompaniesAreNotListed(): void
@@ -72,7 +72,7 @@ final class CompanyDirectoryTest extends TestCase
         $this->join($mine, 'Acme');
         $this->join($theirs, 'Globex');
 
-        $summaries = (new ListCompaniesOfUser($this->memberships, $this->logos(), SupportDoubles::access($this->memberships)))->for($mine->getId());
+        $summaries = (new ListCompaniesOfUser($this->memberships, $this->logos(), SupportDoubles::access($this->memberships), 200))->for($mine->getId());
 
         self::assertCount(1, $summaries);
         self::assertSame('Acme', $summaries[0]->name);

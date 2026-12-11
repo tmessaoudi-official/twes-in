@@ -129,7 +129,7 @@ final class ExpenseReportsTest extends KernelTestCase
      */
     private function documents(string $report, string $row): array
     {
-        return array_map(static fn (ReportDocument $document): array => [$document->party, $document->amount], $this->declared($report)->documents($this->context(), $this->period(), $row));
+        return array_map(static fn (ReportDocument $document): array => [$document->party, $document->amount], $this->declared($report)->documents($this->context(), $this->period(), $row, self::shown()));
     }
 
     /** @param class-string<DeclaresReport> $report */
@@ -171,5 +171,11 @@ final class ExpenseReportsTest extends KernelTestCase
     private function em(): EntityManagerInterface
     {
         return static::getContainer()->get(EntityManagerInterface::class);
+    }
+
+    /** How many documents a report's row lists, as the operator set it. */
+    private static function shown(): int
+    {
+        return static::getContainer()->getParameter('app.reports.documents_shown');
     }
 }

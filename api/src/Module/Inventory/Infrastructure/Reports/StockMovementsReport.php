@@ -162,7 +162,7 @@ final readonly class StockMovementsReport implements DeclaresReport
         }, $rows);
     }
 
-    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey): array
+    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey, int $shown): array
     {
         // Every row opens the movements list, which shows each movement and what it came from.
         return [];

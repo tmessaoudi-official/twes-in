@@ -115,7 +115,7 @@ final readonly class CreditNotesAndDiscountsReport implements DeclaresReport
         ), $rows);
     }
 
-    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey): array
+    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey, int $shown): array
     {
         if (!Uuid::isValid($rowKey)) {
             return [];
@@ -128,7 +128,7 @@ final readonly class CreditNotesAndDiscountsReport implements DeclaresReport
               WHERE '.$where.' AND '.KeptRecords::among('i.customer_id', 'customer', ':customer').'
               ORDER BY i.issue_date, i.number, i.id
               LIMIT :limit',
-            $params + ['customer' => $rowKey, 'limit' => self::DOCUMENTS_SHOWN + 1],
+            $params + ['customer' => $rowKey, 'limit' => $shown + 1],
             ['limit' => ParameterType::INTEGER],
         );
 

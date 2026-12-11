@@ -67,7 +67,6 @@ final readonly class ManageProducts implements DeclaresAuditActions
     public const string ENTITY_TYPE = 'product';
     public const string CREATED = 'product.created';
     public const string REVISED = 'product.revised';
-    public const int COST_HISTORY_LIMIT = 200;
 
     public function __construct(
         private ProductRepository $products,
@@ -85,6 +84,8 @@ final readonly class ManageProducts implements DeclaresAuditActions
         private ProductReferences $references,
         private RecordVersions $versions,
         private PriceOnCostMove $priceMove,
+        /** How many cost changes a product's history shows, the latest first: the operator's. */
+        private int $costHistoryShown,
     ) {
     }
 
@@ -141,7 +142,7 @@ final readonly class ManageProducts implements DeclaresAuditActions
      */
     public function costHistoryOf(Company $company, Uuid $id): array
     {
-        return $this->costChanges->ofProduct($this->get($company, $id)->getId(), $company->getId(), self::COST_HISTORY_LIMIT);
+        return $this->costChanges->ofProduct($this->get($company, $id)->getId(), $company->getId(), $this->costHistoryShown);
     }
 
     /** @throws ProductNotFound */

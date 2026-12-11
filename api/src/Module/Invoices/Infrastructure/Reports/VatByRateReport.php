@@ -121,7 +121,7 @@ final readonly class VatByRateReport implements DeclaresReport
         ), $rows);
     }
 
-    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey): array
+    public function documents(ReportContext $context, ReportPeriod $period, string $rowKey, int $shown): array
     {
         if (1 !== preg_match(self::KEY, $rowKey, $key)) {
             return [];
@@ -134,7 +134,7 @@ final readonly class VatByRateReport implements DeclaresReport
               GROUP BY v.document, v.number, v.party, v.issue_date
               ORDER BY v.issue_date, v.number, v.document
               LIMIT :limit',
-            $params + ['code' => $key[1], 'rate' => $key[2], 'limit' => self::DOCUMENTS_SHOWN + 1],
+            $params + ['code' => $key[1], 'rate' => $key[2], 'limit' => $shown + 1],
             ['limit' => ParameterType::INTEGER],
         );
 

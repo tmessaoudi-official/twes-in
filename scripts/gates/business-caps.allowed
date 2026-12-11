@@ -27,21 +27,11 @@ ProductsForOrders::SHOWN moving a parameter, what a picker shows at once
 VendorsForOrders::SHOWN moving a parameter, what a picker shows at once
 VendorsForProducts::SHOWN moving a parameter, what a picker shows at once
 CustomerScreenProducts::SHOWN moving a parameter, what the customer screen lists at once
-ManageProducts::COST_HISTORY_LIMIT moving a parameter, a product's cost changes read at once
-CompanySubscriptionResource::HISTORY moving a parameter, a subscription's past periods shown
-DeclaresReport::DOCUMENTS_SHOWN moving a parameter, a report row's documents listed
-ManageRoles::NAMED_HOLDERS moving a parameter, the holders a role names before « and N more »
 SummarizeInvoices::CHASE_SHOWN moving a parameter or a setting, the home's invoices to chase
 SummarizeInvoices::CHASE_AHEAD_DAYS moving a setting, how far ahead the home chases an invoice
 SummarizeInvoices::MONTHS moving a parameter or a setting, the home's months of sales
-ListCompaniesOfUser::LIMIT moving a parameter, the companies one person belongs to
-PinCompanyAtSignIn::LIMIT moving a parameter, the companies one person belongs to
-NotificationPreferences::COMPANIES moving a parameter, the companies one person belongs to
 
 # Moving: the worker, pictures, periods and terms, the documents' look
-RunRecurringInvoices::MOST_PER_PASS moving a parameter, what one pass drafts for one schedule
-RunRecurringExpenses::MOST_PER_PASS moving a parameter, what one pass drafts for one schedule
-GdPictures::QUALITY moving a parameter, a photo thumbnail's quality
 JournalPeriod::LONGEST moving a parameter, the longest period an accountant's file covers
 ReportPeriod::LONGEST_DAYS moving a parameter, the longest period a report reads
 InvoiceHeader::TERMS_MAX moving a parameter, the longest payment terms an invoice takes

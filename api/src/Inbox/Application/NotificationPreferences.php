@@ -24,9 +24,10 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class NotificationPreferences
 {
-    /** As many companies as the switcher lists. */
-    private const int COMPANIES = 200;
-
+    /**
+     * @param int $companiesRead how many of a person's companies are read (app.companies.per_person): more than one
+     *                           person plausibly works in, as the switcher reads them
+     */
     public function __construct(
         private UserRepository $users,
         private MembershipRepository $memberships,
@@ -35,6 +36,7 @@ final readonly class NotificationPreferences
         private NotificationKinds $kinds,
         private ModuleStates $modules,
         private NotificationReaches $reaches,
+        private int $companiesRead,
     ) {
     }
 
@@ -53,7 +55,7 @@ final readonly class NotificationPreferences
         };
 
         $choices = [];
-        foreach ($this->memberships->ofUser($userId, self::COMPANIES) as $membership) {
+        foreach ($this->memberships->ofUser($userId, $this->companiesRead) as $membership) {
             $company = $membership->getCompany();
             $role = $membership->getRole();
             $offered = $this->kinds->ofCompany(
