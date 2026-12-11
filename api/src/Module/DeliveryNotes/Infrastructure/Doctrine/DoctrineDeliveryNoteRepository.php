@@ -273,6 +273,37 @@ final readonly class DoctrineDeliveryNoteRepository implements DeliveryNoteRepos
         return Rows::entities($notes, DeliveryNote::class);
     }
 
+    public function quantitiesDelivering(Uuid $companyId, array $quoteLineIds): array
+    {
+        if ([] === $quoteLineIds) {
+            return [];
+        }
+        $rows = $this->entityManager->createQueryBuilder()
+            ->select('l.id AS id', 'IDENTITY(l.deliveryNote) AS note', 'l.quantity AS quantity', 'l.sourceQuoteLineId AS line')
+            ->from(DeliveryNoteLine::class, 'l')
+            ->join('l.deliveryNote', 'n')
+            ->where('l.company = :company')
+            ->andWhere('l.sourceQuoteLineId IN (:lines)')
+            ->andWhere('n.status <> :cancelled')
+            ->orderBy('l.id')
+            ->setParameter('company', $companyId, 'uuid')
+            ->setParameter('lines', self::ids($quoteLineIds), ArrayParameterType::STRING)
+            ->setParameter('cancelled', DeliveryNoteStatus::Cancelled->value)
+            ->getQuery()
+            ->getArrayResult();
+        $lines = [];
+        foreach (Rows::row($rows) as $row) {
+            $row = Rows::row($row);
+            [$id, $line] = [$row['id'] ?? null, $row['line'] ?? null];
+            if (!$id instanceof Uuid || !$line instanceof Uuid) {
+                throw new \UnexpectedValueException('A delivery note line the query names came back empty.');
+            }
+            $lines[$line->toRfc4122()][] = ['id' => $id, 'noteId' => Uuid::fromString(Rows::text($row['note'] ?? null)), 'quantity' => Rows::text($row['quantity'] ?? null)];
+        }
+
+        return $lines;
+    }
+
     public function linesDelivering(Uuid $companyId, array $quoteLineIds): array
     {
         if ([] === $quoteLineIds) {

@@ -15,6 +15,7 @@ use App\Module\DeliveryNotes\Application\Invoices\DeliverableInvoices;
 use App\Module\DeliveryNotes\Application\Invoicing\CarryingInvoice;
 use App\Module\DeliveryNotes\Application\Invoicing\InvoicedLines;
 use App\Module\DeliveryNotes\Application\Quotes\DeliverableQuotes;
+use App\Module\DeliveryNotes\Application\Quotes\NoteDiscounts;
 use App\Module\DeliveryNotes\Domain\Model\DeliveryNote;
 use App\Module\DeliveryNotes\Domain\Model\DeliveryNoteLine;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteStatus;
@@ -38,7 +39,7 @@ final readonly class DeliveryNoteView
     private const string QUOTES = 'quotes';
     private const string QUOTE_READ = 'quote.read';
 
-    public function __construct(private DeliveryNoteTotals $totals, private InvoicedLines $invoiced, private CompanyGuard $guard, private ModuleStates $modules, private DeliverableQuotes $quotes, private DeliverableInvoices $deliverable, private ReadSetting $settings, private DraftCancels $drafts)
+    public function __construct(private DeliveryNoteTotals $totals, private InvoicedLines $invoiced, private CompanyGuard $guard, private ModuleStates $modules, private DeliverableQuotes $quotes, private DeliverableInvoices $deliverable, private ReadSetting $settings, private DraftCancels $drafts, private NoteDiscounts $discounts)
     {
     }
 
@@ -70,9 +71,10 @@ final readonly class DeliveryNoteView
         $invoiceOfLine = $mayOpen ? $this->invoicesDelivered($notes) : [];
         $drafts = array_values(array_map(static fn (DeliveryNote $note) => $note->getId(), array_filter($notes, static fn (DeliveryNote $note): bool => DeliveryNoteStatus::Draft === $note->getStatus())));
         $deleteAlone = $this->drafts->notOffered($company, 'delivery_note', $drafts);
+        $discounts = $this->discounts->of($company, $notes);
 
-        return array_map(function (DeliveryNote $note) use ($carrying, $quoteOfLine, $invoiceOfLine, $withReceiverRule, $deleteAlone): DeliveryNoteResource {
-            $resource = DeliveryNoteResource::of($note, $this->totals->of($note), self::carryingNote($note, $carrying), self::quoteOf($note, $quoteOfLine), self::invoiceOf($note, $invoiceOfLine), $withReceiverRule ? DeliveryNoteSettings::receiverRule($this->settings, $note) : null);
+        return array_map(function (DeliveryNote $note) use ($carrying, $quoteOfLine, $invoiceOfLine, $withReceiverRule, $deleteAlone, $discounts): DeliveryNoteResource {
+            $resource = DeliveryNoteResource::of($note, $this->totals->of($note, [], $discounts), self::carryingNote($note, $carrying), self::quoteOf($note, $quoteOfLine), self::invoiceOf($note, $invoiceOfLine), $withReceiverRule ? DeliveryNoteSettings::receiverRule($this->settings, $note) : null);
             $resource->offersCancel = !isset($deleteAlone[$note->getId()->toRfc4122()]);
 
             return $resource;

@@ -32,7 +32,8 @@ use App\Tenancy\Domain\Model\Company;
 /**
  * What a delivery note's lines come to, worked out by the calculator every document shares: prices net of tax, the
  * line taxes at the rates the note keeps, rounded where the company's fiscal preset rounds VAT and at its currency's
- * scale. A delivery note carries no discount and no document tax.
+ * scale. A note carries no document tax and no discount of its own: one delivering a discounted quote line is totalled with
+ * the discount `Quotes/NoteDiscounts` gives that line, which saving never checks, since the quote's was checked already.
  */
 final readonly class DeliveryNoteTotals
 {
@@ -43,35 +44,50 @@ final readonly class DeliveryNoteTotals
     /**
      * The totals, or the calculator's refusal named on the note's `lines`.
      *
+     * @param array<string, array{?string, ?string}> $discounts as `of` takes them
+     *
      * @throws InvalidDeliveryNote
      */
-    public function checked(DeliveryNote $note): DocumentTotals
+    public function checked(DeliveryNote $note, array $discounts = []): DocumentTotals
     {
         try {
-            return $this->of($note);
+            return $this->of($note, [], $discounts);
         } catch (InvalidDocument|UnsupportedTaxCombination $refused) {
             throw new InvalidDeliveryNote($refused->field('quantity'), $refused->getMessage(), $refused->reason);
         }
     }
 
     /**
-     * @param array<string, string> $taken quantities already taken from lines, by line id: what is left of each is totalled
+     * @param array<string, string>                  $taken     quantities already taken from lines, by line id: what is left of
+     *                                                          each is totalled
+     * @param array<string, array{?string, ?string}> $discounts a discount rate or a line's whole amount, by line id; an
+     *                                                          amount is taken in proportion to what is left of the line
      *
      * @throws InvalidDocument           when the lines cannot be totalled
      * @throws UnsupportedTaxCombination when the lines combine taxes the calculator does not
      */
-    public function of(DeliveryNote $note, array $taken = []): DocumentTotals
+    public function of(DeliveryNote $note, array $taken = [], array $discounts = []): DocumentTotals
     {
         $company = $note->getCompany();
-        $lines = array_map(static fn (DeliveryNoteLine $line): LineInput => new LineInput(
-            self::left($line, $taken),
-            $line->getUnitPriceNet(),
-            null,
-            array_map(static fn (DeliveryNoteLineTax $tax): TaxInput => TaxInput::percentage($tax->getCode(), Rate::fromPercentage($tax->getRate()), $tax->entersVatBase()), $line->getTaxes()),
-        ), $note->getLines());
+        $scale = $this->scales->of($company->getCurrency());
+        $lines = array_map(static function (DeliveryNoteLine $line) use ($taken, $discounts, $scale): LineInput {
+            $left = self::left($line, $taken);
+            [$rate, $amount] = $discounts[$line->getId()->toRfc4122()] ?? [null, null];
+            if (null !== $amount && 0 !== Decimal::of($left)->compare(Decimal::of($line->getQuantity()))) {
+                $amount = Decimal::format(Decimal::round(Decimal::of($amount)->mul(Decimal::of($left))->div(Decimal::of($line->getQuantity()), 12), $scale), 3);
+            }
+
+            return new LineInput(
+                $left,
+                $line->getUnitPriceNet(),
+                $rate,
+                array_map(static fn (DeliveryNoteLineTax $tax): TaxInput => TaxInput::percentage($tax->getCode(), Rate::fromPercentage($tax->getRate()), $tax->entersVatBase()), $line->getTaxes()),
+                discountAmount: $amount,
+            );
+        }, $note->getLines());
 
         return new DocumentCalculator()->calculate(new DocumentInput(
-            $this->scales->of($company->getCurrency()),
+            $scale,
             false,
             TaxBasis::Exclusive,
             $this->pointOf($note),

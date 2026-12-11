@@ -14,6 +14,7 @@ use App\ImportExport\Application\Export\ExportQuery;
 use App\ImportExport\Application\Export\WritesAmounts;
 use App\Module\DeliveryNotes\Application\DeliveryNoteTotals;
 use App\Module\DeliveryNotes\Application\ManageDeliveryNotes;
+use App\Module\DeliveryNotes\Application\Quotes\NoteDiscounts;
 use App\Module\DeliveryNotes\Domain\Model\DeliveryNote;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteSearch;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Payload\DeliveryNoteSearchReader;
@@ -34,7 +35,7 @@ final readonly class DeliveryNoteExport implements WritesAmounts
     private const int BATCH = 200;
     private const string KEY = 'delivery-notes';
 
-    public function __construct(private ManageDeliveryNotes $manage, private DeliveryNoteTotals $totals, private CurrencyScales $scales)
+    public function __construct(private ManageDeliveryNotes $manage, private DeliveryNoteTotals $totals, private CurrencyScales $scales, private NoteDiscounts $discounts)
     {
     }
 
@@ -70,8 +71,9 @@ final readonly class DeliveryNoteExport implements WritesAmounts
 
         for ($page = 1;; ++$page) {
             $answer = $this->manage->search($company, $search, new PageRequest($page, self::BATCH));
+            $discounts = $this->discounts->of($company, $answer->items);
             foreach ($answer->items as $note) {
-                yield $this->row($note, $company, $amounts);
+                yield $this->row($note, $company, $amounts, $discounts);
             }
             if ($page * self::BATCH >= $answer->total || [] === $answer->items) {
                 return;
@@ -79,10 +81,14 @@ final readonly class DeliveryNoteExport implements WritesAmounts
         }
     }
 
-    /** @return list<string> */
-    private function row(DeliveryNote $note, Company $company, FileAmounts $amounts): array
+    /**
+     * @param array<string, array{?string, ?string}> $discounts
+     *
+     * @return list<string>
+     */
+    private function row(DeliveryNote $note, Company $company, FileAmounts $amounts, array $discounts): array
     {
-        $totals = $this->totals->of($note);
+        $totals = $this->totals->of($note, [], $discounts);
         $snapshot = $note->getCustomerSnapshot();
         $customer = $note->getCustomer();
         $header = $note->getHeader();

@@ -14,6 +14,7 @@ use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Calculation\InvalidDocument;
 use App\Fiscal\Domain\Calculation\UnsupportedTaxCombination;
 use App\Module\DeliveryNotes\Application\Invoicing\InvoicedLines;
+use App\Module\DeliveryNotes\Application\Quotes\NoteDiscounts;
 use App\Module\DeliveryNotes\Domain\Exception\InvalidDeliveryNote;
 use App\Module\DeliveryNotes\Domain\Model\DeliveryNoteLine;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteStatus;
@@ -34,6 +35,7 @@ final readonly class DeliveryNoteCredit
         private CustomerAccount $credit,
         private CurrencyScales $scales,
         private InvoicedLines $invoiced,
+        private NoteDiscounts $discounts,
     ) {
     }
 
@@ -53,7 +55,7 @@ final readonly class DeliveryNoteCredit
         $taken = $this->invoiced->taken($company->getId(), $lineIds, true);
         try {
             // A note handing over an issued invoice's goods adds nothing: that invoice is already on the account.
-            $total = $note->deliversInvoice() ? Decimal::zero() : Decimal::of($this->totals->of($note, $taken)->total);
+            $total = $note->deliversInvoice() ? Decimal::zero() : Decimal::of($this->totals->of($note, $taken, $this->discounts->of($company, [$note]))->total);
         } catch (InvalidDocument|UnsupportedTaxCombination $refused) {
             throw new InvalidDeliveryNote($refused->field('quantity'), $refused->getMessage(), $refused->reason);
         }

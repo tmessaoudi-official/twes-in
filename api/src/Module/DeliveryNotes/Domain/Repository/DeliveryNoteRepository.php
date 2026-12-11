@@ -121,6 +121,15 @@ interface DeliveryNoteRepository
      */
     public function linesDelivering(Uuid $companyId, array $quoteLineIds): array;
 
+    /**
+     * The lines of the company's notes not cancelled delivering each of these quote lines, in the order they were made.
+     *
+     * @param list<Uuid> $quoteLineIds
+     *
+     * @return array<string, list<array{id: Uuid, noteId: Uuid, quantity: string}>> by quote line id; a line no note delivers is absent
+     */
+    public function quantitiesDelivering(Uuid $companyId, array $quoteLineIds): array;
+
     /** Whether a delivery note of the company already carries this number. */
     public function numberTaken(Uuid $companyId, string $number): bool;
 

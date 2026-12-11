@@ -17,7 +17,9 @@ use App\Fiscal\Domain\Model\Unit;
 use App\Fiscal\Domain\Repository\CustomerTaxRegimeRepository;
 use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
+use App\ImportExport\Application\Export\ExportQuery;
 use App\Module\Customers\Domain\Model\Customer;
+use App\Module\DeliveryNotes\Infrastructure\Export\DeliveryNoteExport;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
@@ -323,7 +325,7 @@ final class QuoteDeliveriesTest extends ApiTestCase
     }
 
     /**
-     * A delivery note carries no discount: priced, it would print more than the quote it names, which the customer signs.
+     * A printed note shows no discount: priced, it would print more than the quote it names, which the customer signs.
      * A note delivering a quote line with a discount prints no prices; one delivering lines without prints them.
      */
     public function testANoteOfADiscountedQuoteLinePrintsNoPrices(): void
@@ -348,6 +350,107 @@ final class QuoteDeliveriesTest extends ApiTestCase
                 self::assertStringNotContainsString('250,000', $html, $case.': no price the quote did not accept');
             }
         }
+    }
+
+    /**
+     * A note's figures on its screen, in the list, in its preview, in the export and in the credit check are what the
+     * customer accepted, net of its quote line's discount: a rate as the quote's, an amount shared by quantity in the
+     * notes' order, the note completing the line giving what is left of it. They stay as they were once a note is invoiced.
+     */
+    public function testANotesFiguresAreNetOfTheDiscountItsQuoteLineGives(): void
+    {
+        $this->signedIn([...self::SELLER, 'customer.read']);
+        $this->getJson($this->path('stock-locations'));
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->productId, 'locationId' => $this->stringAt($this->jsonList()[0], 'id'), 'quantity' => '10']);
+        self::assertResponseIsSuccessful();
+        $quoteId = $this->accepted(['lines' => [
+            ['productId' => $this->productId, 'quantity' => '3', 'discountAmount' => '10'],
+            ['description' => 'Pose', 'quantity' => '3', 'unitId' => $this->unitId('HUR'), 'unitPriceNet' => '40', 'taxComponentIds' => [$this->taxId('TVA19')], 'discountRate' => '5'],
+        ]]);
+        [$lathe, $pose] = $this->quoteLineIds($quoteId);
+        $this->postJson($this->deliver($quoteId), ['quantities' => [$lathe => '1', $pose => '1']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $first = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->deliver($quoteId), ['quantities' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $second = $this->stringAt($this->json(), 'id');
+
+        // 10 off 3 lathes: the first note's one takes 3.333, the second's two what is left, 6.667; 5 % off each Pose.
+        $expected = [$first => ['1284.667', ['1246.667', '38.000']], $second => ['2569.333', ['2493.333', '76.000']]];
+        $read = function () use ($first, $second): array {
+            $figures = [];
+            foreach ([$first, $second] as $id) {
+                $this->getJson($this->path('delivery-notes', $id));
+                self::assertResponseIsSuccessful();
+                $note = $this->json();
+                $figures[$id] = [$this->stringAt($note, 'subtotalNet'), array_map(static fn (array $line): mixed => $line['net'], $this->listOf($note, 'lines'))];
+            }
+
+            return $figures;
+        };
+        self::assertSame($expected, $read(), 'each note is net of its share of the discount');
+
+        $this->getJson($this->path('delivery-notes'));
+        self::assertResponseIsSuccessful();
+        $listed = [];
+        foreach ($this->jsonList() as $row) {
+            $listed[$this->stringAt($row, 'id')] = $this->stringAt($row, 'subtotalNet');
+        }
+        self::assertSame(['1284.667', '2569.333'], [$listed[$first] ?? null, $listed[$second] ?? null], 'the list reads as the note does');
+
+        $this->getJson($this->path('delivery-notes', $second));
+        $note = $this->json();
+        $total = $this->stringAt($note, 'total');
+        $this->postJson($this->path('delivery-notes', $second).'/preview', [...$this->writable($note), 'lines' => array_map(fn (array $line): array => $this->writableLine($line), $this->listOf($note, 'lines'))]);
+        self::assertResponseIsSuccessful();
+        self::assertSame('2569.333', $this->stringAt($this->json(), 'subtotalNet'), 'a draft previewed as it stands reads as saved');
+
+        $this->getJson($this->path('delivery-notes', $second).'/credit');
+        self::assertResponseIsSuccessful();
+        self::assertSame($total, $this->stringAt($this->json(), 'noteTotal'), 'the credit check counts what the note will bill');
+
+        $rows = [];
+        foreach (static::getContainer()->get(DeliveryNoteExport::class)->rows($this->company(), new ExportQuery([])) as $row) {
+            $rows[] = $row[7];
+        }
+        sort($rows);
+        self::assertSame(['1284.667', '2569.333'], $rows, 'the export writes what the note reads');
+
+        $this->postJson($this->path('delivery-notes', $first).'/validate', null);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->path('invoices').'/from-delivery-notes', ['deliveryNoteIds' => [$first]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $invoiceId = $this->stringAt($this->json(), 'id');
+        self::assertSame('1284.667', $this->stringAt($this->json(), 'subtotalNet'), 'the invoice bills what the note said');
+        $this->postJson($this->path('invoices', $invoiceId).'/issue', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame($expected, $read(), 'invoicing a note changes no note\'s figures');
+    }
+
+    /** 1 off 3 lathes over notes of one each: what is due so far less what the notes before gave, a cancelled note giving none. */
+    public function testAnAmountOffAQuoteLineIsSharedInTheNotesOrderACancelledNoteLeftOut(): void
+    {
+        $this->signedIn(self::SELLER);
+        $quoteId = $this->accepted(['lines' => [['productId' => $this->productId, 'quantity' => '3', 'discountAmount' => '1']]]);
+        [$lathe] = $this->quoteLineIds($quoteId);
+        $notes = [];
+        foreach (['cancelled', 'first', 'second'] as $name) {
+            $this->postJson($this->deliver($quoteId), ['quantities' => [$lathe => '1']]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED, $name);
+            $notes[$name] = $this->stringAt($this->json(), 'id');
+            if ('cancelled' === $name) {
+                $this->postJson($this->path('delivery-notes', $notes[$name]).'/cancel', null);
+                self::assertResponseIsSuccessful();
+            }
+        }
+
+        $nets = [];
+        foreach (['first', 'second'] as $name) {
+            $this->getJson($this->path('delivery-notes', $notes[$name]));
+            self::assertResponseIsSuccessful();
+            $nets[$name] = $this->stringAt($this->json(), 'subtotalNet');
+        }
+        self::assertSame(['first' => '1249.667', 'second' => '1249.666'], $nets, '0.333 is due after one, 0.667 after two');
     }
 
     public function testTheGoodsLeaveOnceWithTheNotesAndTheirInvoicesBillThePriceAndTheDiscountAccepted(): void

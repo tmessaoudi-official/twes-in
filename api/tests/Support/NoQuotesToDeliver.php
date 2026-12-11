@@ -12,6 +12,7 @@ namespace App\Tests\Support;
 use App\Fiscal\Infrastructure\Currency\IntlCurrencyScales;
 use App\Module\DeliveryNotes\Application\Invoicing\InvoicedLines;
 use App\Module\DeliveryNotes\Application\Quotes\DeliverableQuotes;
+use App\Module\DeliveryNotes\Application\Quotes\NoteDiscounts;
 use App\Module\DeliveryNotes\Application\Quotes\QuoteDiscounts;
 use App\Module\DeliveryNotes\Application\Quotes\QuoteLines;
 use App\Module\DeliveryNotes\Application\Quotes\QuoteToDeliver;
@@ -40,5 +41,10 @@ final readonly class NoQuotesToDeliver implements DeliverableQuotes
     public static function discounts(DeliveryNoteRepository $notes, InvoicedLines $invoiced): QuoteDiscounts
     {
         return new QuoteDiscounts(new self(), $notes, $invoiced, new IntlCurrencyScales());
+    }
+
+    public static function noteDiscounts(DeliveryNoteRepository $notes): NoteDiscounts
+    {
+        return new NoteDiscounts(new self(), $notes, new IntlCurrencyScales());
     }
 }
