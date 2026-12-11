@@ -129,7 +129,7 @@ describe('AccountingExportPage', () => {
     );
   });
 
-  it('offers no file for days out of order or more than a year apart, and says why', () => {
+  it('offers no file for days out of order and says why, and leaves how far apart to the API', () => {
     setDay('accounting-export-from', '2026-09-30');
     setDay('accounting-export-to', '2026-09-01');
 
@@ -139,6 +139,7 @@ describe('AccountingExportPage', () => {
     setDay('accounting-export-from', '2024-01-01');
     setDay('accounting-export-to', '2026-01-01');
 
-    expect(exportEntry(fixture, 'accounting-export-sales-journal', 'csv')).toBeNull();
+    expect(exportEntry(fixture, 'accounting-export-sales-journal', 'csv')).not.toBeNull();
+    expect(q('accounting-export-period-error')).toBeNull();
   });
 });

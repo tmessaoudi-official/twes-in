@@ -70,7 +70,7 @@
       "establishment_code_taken": "Ce code est déjà celui d’un autre établissement de la société : choisissez-en un autre.",
       "already_member": "Cette adresse est déjà celle d’un membre de la société : elle n’a pas besoin d’invitation.",
       "series_format_overlaps": "Les numéros de ce format pourraient être ceux de la série de l’établissement {{establishment}} ({{format}}) : ajoutez {EST} à l’un des deux formats, ou un texte que l’autre n’imprime pas.",
-      "period_longest": "Période refusée : un rapport lit {{days}} {days, plural, one {jour} other {jours}} au plus. Rapprochez la fin du début, ou lisez la période en plusieurs fois.",
+      "period_longest": "Période refusée : {{days}} {days, plural, one {jour} other {jours}} au plus à la fois. Rapprochez la fin du début, ou lisez la période en plusieurs fois.",
       "not_by_establishment": "Ce rapport ne se lit que pour toute l’entreprise : choisissez « Toute l’entreprise ».",
       "compare_today": "Ce rapport lit aujourd’hui, qui n’a rien à quoi se comparer : choisissez « Rien ».",
       "after_today": "Date refusée : aujourd’hui au plus tard.",

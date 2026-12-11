@@ -74,17 +74,17 @@ final class ProductLabelsTest extends ApiTestCase
         self::assertSame([$mine], array_map(fn (array $row): string => $this->stringAt($row, 'productId'), $this->jsonList()));
     }
 
-    public function testNoProductsOrMoreThanAListPageAreRefused(): void
+    public function testNoProductsOrMoreThanTheOperatorsSelectionAreRefused(): void
     {
         $this->signedIn(['product.read']);
 
         $this->getJson($this->path([]));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
 
-        $this->getJson($this->path(array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(1, 101))));
+        $this->getJson($this->path(array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(1, $this->selectionMost() + 1))));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
 
-        $this->getJson($this->path(array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(1, 100))));
+        $this->getJson($this->path(array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(1, $this->selectionMost()))));
         self::assertResponseIsSuccessful();
     }
 

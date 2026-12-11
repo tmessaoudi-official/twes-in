@@ -53,12 +53,12 @@ final class ReportComparisonTest extends TestCase
         new ReportPeriod(new \DateTimeImmutable('2026-10-02'), new \DateTimeImmutable('2026-10-01'));
     }
 
-    public function testAPeriodReadsAtMostAYearAndADay(): void
+    /** How many days a report reads is the operator's, checked where it is asked: the period itself holds any length. */
+    public function testAPeriodHoldsAnyLengthInOrder(): void
     {
-        new ReportPeriod(new \DateTimeImmutable('2028-01-01'), new \DateTimeImmutable('2028-12-31'));
+        $period = new ReportPeriod(new \DateTimeImmutable('2026-01-01'), new \DateTimeImmutable('2031-01-02'));
 
-        $this->expectException(InvalidReportRequest::class);
-        new ReportPeriod(new \DateTimeImmutable('2026-01-01'), new \DateTimeImmutable('2027-01-02'));
+        self::assertSame(['2026-01-01', '2031-01-02'], [$period->from->format('Y-m-d'), $period->to->format('Y-m-d')]);
     }
 
     public function testAPeriodHoldsWholeDays(): void

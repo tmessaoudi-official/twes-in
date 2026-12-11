@@ -126,9 +126,10 @@ final readonly class ReportRequest
 
     /**
      * The days the report reads: the two asked, which a report of a period requires, or today alone for a report of today,
-     * which takes none, so that a period sent to it is refused rather than silently read as today.
+     * which takes none, so that a period sent to it is refused rather than silently read as today. A period reads the
+     * operator's most days at once (`$longestDays`, both ends included), said with that number.
      */
-    public function periodFor(DeclaresReport $report, ReportContext $context): ReportPeriod
+    public function periodFor(DeclaresReport $report, ReportContext $context, int $longestDays): ReportPeriod
     {
         if (!$report->periodic()) {
             if (null !== $this->from || null !== $this->to) {
@@ -141,10 +142,15 @@ final readonly class ReportRequest
             throw DomainRule::refused(null === $this->from ? 'from' : 'to', \sprintf('The report %s reads a period, from one day to another.', $report->key()), 'value_required');
         }
         try {
-            return new ReportPeriod(new \DateTimeImmutable($this->from), new \DateTimeImmutable($this->to));
+            $period = new ReportPeriod(new \DateTimeImmutable($this->from), new \DateTimeImmutable($this->to));
         } catch (InvalidReportRequest $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason, $refused->params, $refused);
         }
+        if ($period->from->diff($period->to)->days >= $longestDays) {
+            throw DomainRule::refused('to', \sprintf('A report reads at most %d days.', $longestDays), 'period_longest', ['days' => $longestDays]);
+        }
+
+        return $period;
     }
 
     /**

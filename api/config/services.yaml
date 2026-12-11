@@ -177,6 +177,14 @@ parameters:
     # How many documents a report's row lists behind its figure, the rest said to be there (ReportDocumentsProvider).
     # Checked when the container is built (ReportDocumentsBounds): 10 to 1,000.
     app.reports.documents_shown: 200
+    # The most days a report reads at once, both ends included (ReportRequest: the screen and a report's file alike): a
+    # year and a day, so a year compared with the one before reads whole; more is a longer read of every document in it.
+    # Checked when the container is built (ReportPeriodBounds): 31 to 3,660.
+    app.reports.longest_days: 366
+    # The most days an accountant's file covers, both ends included (the journals and the tax summary, PeriodAsked): a
+    # leap year's days, so a year's books come in one file. Checked when the container is built (JournalPeriodBounds):
+    # 366 to 3,660.
+    app.accounting_export.longest_days: 366
     # How many of a role's holders a refusal to delete it names, the rest counted (ManageRoles). Checked when the
     # container is built (RoleHoldersBounds): 1 to 50.
     app.roles.named_holders: 5
@@ -467,6 +475,26 @@ when@test:
         # share is never below 0, so no case fails on the machine it runs on. The floor's two sides are DeepHealth's
         # unit test, at a minimum of its own.
         app.health.disk_free_minimum: 0
+        # Every list family at a limit of its own, near the shipped one: a test sending one more than its family's limit
+        # passes on another family's limit only when the two are equal, which hid a resource bound to the wrong family.
+        app.list_limits:
+            document.lines: 1000
+            record.names: 50
+            record.identifiers: 51
+            record.taxes: 102
+            record.custom_fields: 203
+            product.vendors: 104
+            product.places: 1005
+            stock_map.changes: 5006
+            role.permissions: 507
+            price_list.items: 1008
+            custom_field.choices: 59
+            lookup.ids: 210
+            bulk.selection: 111
+        # A day past the shipped year and a day, so a report's check that kept 366 written in reds on the refusal's number.
+        app.reports.longest_days: 367
+        # The same for an accountant's file.
+        app.accounting_export.longest_days: 367
     services:
         # Requests reach no Gotenberg either: the fake answers a PDF header followed by the page, which a test can read.
         # FacturXTest's compliant case alone drives the real one, through its adapters built by hand.

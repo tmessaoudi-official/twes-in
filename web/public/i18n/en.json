@@ -3706,7 +3706,7 @@
     "intro": "The files your accountant takes into their software for a period: sales, purchases, payments received and VAT. Only issued documents and expenses entered in the books are in them; a credit note is negative.",
     "from": "From",
     "to": "To",
-    "period_invalid": "Choose two days in order, a year apart at most.",
+    "period_invalid": "Choose two days in order.",
     "files": {
       "sales-journal": {
         "name": "Sales journal",

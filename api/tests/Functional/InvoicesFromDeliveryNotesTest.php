@@ -23,6 +23,7 @@ use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Module\Products\Domain\ValueObject\ProductTracking;
+use App\Shared\Application\ListLimits;
 use App\Shared\Domain\ValueObject\PrintSettings;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
@@ -214,7 +215,7 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
         self::assertSame(['other_customer', null], array_column($this->arrayAt($this->json(), 'rows'), 'reason'), 'a draft named takes the notes of its customer');
 
-        foreach (['no note' => ['deliveryNoteIds' => []], 'more than a page' => ['deliveryNoteIds' => array_fill(0, 101, self::ABSENT)], 'not an id' => ['deliveryNoteIds' => ['x']], 'an invoice that is not an id' => ['deliveryNoteIds' => [$first], 'invoiceId' => 'x']] as $case => $body) {
+        foreach (['no note' => ['deliveryNoteIds' => []], 'more than the operator lets a selection hold' => ['deliveryNoteIds' => array_fill(0, static::getContainer()->getParameter('app.list_limits')[ListLimits::SELECTION] + 1, self::ABSENT)], 'not an id' => ['deliveryNoteIds' => ['x']], 'an invoice that is not an id' => ['deliveryNoteIds' => [$first], 'invoiceId' => 'x']] as $case => $body) {
             $this->postJson($this->checkPath(), $body);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $case);
         }

@@ -106,6 +106,37 @@ final class ListLimitTest extends TestCase
         }
     }
 
+    /**
+     * The tests run every family at a limit no other family has, the shipped families exactly, so a resource bound to the
+     * wrong family is refused at another count than its own test sends.
+     */
+    public function testTheTestsGiveEveryFamilyALimitOfItsOwn(): void
+    {
+        $file = Yaml::parseFile(\dirname(__DIR__, 5).'/config/services.yaml', Yaml::PARSE_CONSTANT | Yaml::PARSE_CUSTOM_TAGS);
+        self::assertIsArray($file);
+        $test = $file['when@test'] ?? null;
+        self::assertIsArray($test);
+        $parameters = $test['parameters'] ?? null;
+        self::assertIsArray($parameters);
+        $written = $parameters['app.list_limits'] ?? null;
+        self::assertIsArray($written);
+        $tested = [];
+        foreach ($written as $list => $most) {
+            self::assertIsInt($most, (string) $list);
+            $tested[(string) $list] = $most;
+        }
+
+        $families = array_values((new \ReflectionClass(ListLimits::class))->getConstants());
+        sort($families);
+        $names = array_keys($tested);
+        sort($names);
+        self::assertSame($families, $names);
+        self::assertSame(array_values($tested), array_values(array_unique($tested)), 'two families share a limit in the tests');
+        foreach ($tested as $list => $most) {
+            self::assertGreaterThanOrEqual(ParameterListLimits::FLOORS[$list] ?? 1, $most, $list);
+        }
+    }
+
     /** The lists row 83 found unbounded each carry a limit now, or the reason they need none. */
     public function testNoWrittenListIsLeftNotBoundedYet(): void
     {

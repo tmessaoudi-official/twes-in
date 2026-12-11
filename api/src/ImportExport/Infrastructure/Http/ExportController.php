@@ -163,12 +163,12 @@ final readonly class ExportController
     }
 
     /**
-     * A filter the file cannot be made under: retrying would meet it again, so the page says to change the filter. The
-     * screens check their own filters first, so this is an address kept from before or typed by hand.
+     * A filter the file cannot be made under: retrying would meet it again, so the page says to change the filter, with
+     * the reason and the numbers it carries (a period longer than the operator lets a file cover names its days).
      */
     public static function refused(InvalidFilter $refused): ValidationException
     {
-        return DomainRule::refused($refused->filter, $refused->getMessage(), 'filter_refused', previous: $refused);
+        return DomainRule::refused($refused->filter, $refused->getMessage(), $refused->refusal, $refused->params, $refused);
     }
 
     /**

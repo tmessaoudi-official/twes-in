@@ -32,14 +32,16 @@ export function lastMonth(today: string): { from: string; to: string } {
   return { from: first.toISOString().slice(0, 10), to: last.toISOString().slice(0, 10) };
 }
 
-/** The longest period the API takes, a leap year's days apart at most, as `JournalPeriod` says. */
-const LONGEST = 366;
-
-/** Whether two days make a period the API takes: both written, in order, less than a leap year's days apart. */
+/**
+ * Whether two days make a period: both written, in order. How many days one file covers is the operator's, which the
+ * API says with its number when a longer period is asked.
+ */
 export function isPeriod(from: string, to: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) {
     return false;
   }
-  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
-  return Number.isFinite(days) && days < LONGEST;
+  return (
+    Number.isFinite(Date.parse(`${from}T00:00:00Z`)) &&
+    Number.isFinite(Date.parse(`${to}T00:00:00Z`))
+  );
 }

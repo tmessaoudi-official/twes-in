@@ -20,6 +20,7 @@ use App\Module\AccountingExport\Infrastructure\Module\AccountingExportPermission
 use App\Shared\Application\Spreadsheet\FileAmounts;
 use App\Shared\Application\Spreadsheet\FilePeriod;
 use App\Tenancy\Domain\Model\Company;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * The sales journal of a period: one row per tax each issued invoice and credit note carries, its base and amount, with
@@ -29,8 +30,14 @@ use App\Tenancy\Domain\Model\Company;
  */
 final readonly class SalesJournalExport implements ExportForTheBooks, ExportsAPeriod, WritesAmounts
 {
-    public function __construct(private SalesDocuments $documents, private TaxAccounts $accounts, private CurrencyScales $scales)
-    {
+    /** @param int $longestDays the most days one file covers (app.accounting_export.longest_days) */
+    public function __construct(
+        private SalesDocuments $documents,
+        private TaxAccounts $accounts,
+        private CurrencyScales $scales,
+        #[Autowire(param: JournalPeriodBounds::LONGEST)]
+        private int $longestDays,
+    ) {
     }
 
     public function key(): string
@@ -65,7 +72,7 @@ final readonly class SalesJournalExport implements ExportForTheBooks, ExportsAPe
         $amounts = new FileAmounts($this->scales->of($company->getCurrency()));
         $accounts = $this->accounts->of($company);
         $account = static fn (string $code): array => null === $accounts ? [] : [$accounts[$code]['sales'] ?? ''];
-        foreach ($this->documents->issuedIn($company, PeriodAsked::of($query)) as $document) {
+        foreach ($this->documents->issuedIn($company, PeriodAsked::of($query, $this->longestDays)) as $document) {
             $head = [$document->issueDate->format('Y-m-d'), $document->number, $document->type, $document->customerNumber, $document->customerName, $document->customerIdentifiers];
             $tail = [$amounts->written($document->totalNet), $amounts->written($document->total), $company->getCurrency()];
             if ([] === $document->taxes) {
@@ -80,6 +87,6 @@ final readonly class SalesJournalExport implements ExportForTheBooks, ExportsAPe
 
     public function period(ExportQuery $query): FilePeriod
     {
-        return PeriodAsked::file($query);
+        return PeriodAsked::file($query, $this->longestDays);
     }
 }

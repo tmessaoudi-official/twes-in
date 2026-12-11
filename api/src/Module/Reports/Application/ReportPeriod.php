@@ -9,12 +9,13 @@ declare(strict_types=1);
 
 namespace App\Module\Reports\Application;
 
-/** The calendar days a report reads, both ends included, in the company's own calendar. A plain value, as a port carries. */
+/**
+ * The calendar days a report reads, both ends included, in the company's own calendar. A plain value, as a port carries:
+ * how many days one question may read is the operator's (app.reports.longest_days), said where the period is asked
+ * (ReportRequest), since a comparison is a period this one derives.
+ */
 final readonly class ReportPeriod
 {
-    /** At most a year and a day: a report reads documents, and a longer span is an export of the books, not a report. */
-    public const int LONGEST_DAYS = 366;
-
     public \DateTimeImmutable $from;
     public \DateTimeImmutable $to;
 
@@ -24,9 +25,6 @@ final readonly class ReportPeriod
         $this->to = $to->setTime(0, 0);
         if ($this->to < $this->from) {
             throw new InvalidReportRequest('The period ends before it starts.', 'to', 'on_or_after', ['day' => $this->from->format('Y-m-d')]);
-        }
-        if ($this->from->diff($this->to)->days >= self::LONGEST_DAYS) {
-            throw new InvalidReportRequest(\sprintf('A report reads at most %d days.', self::LONGEST_DAYS), 'to', 'period_longest', ['days' => self::LONGEST_DAYS]);
         }
     }
 }

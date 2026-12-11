@@ -26,6 +26,7 @@ use App\Module\Reports\Application\ReportResult;
 use App\Module\Reports\Application\RunReport;
 use App\Module\Reports\Infrastructure\ApiPlatform\Payload\ReportContexts;
 use App\Module\Reports\Infrastructure\ApiPlatform\Payload\ReportRequest;
+use App\Module\Reports\Infrastructure\Http\ReportPeriodBounds;
 use App\Settings\Application\ReadSetting;
 use App\Shared\Application\Spreadsheet\FileAmounts;
 use App\Shared\Application\Spreadsheet\FilePeriod;
@@ -35,6 +36,7 @@ use App\Shared\Domain\Service\WrittenDay;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Domain\Model\Company;
 use App\Texts\Application\ScreenWords;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * A report as a file, `…/exports/reports.{csv,xlsx}?report=<key>&…`, read under the period, comparison, establishment
@@ -70,6 +72,8 @@ final readonly class ReportFile implements DeclaresMadeFile
         private ReadSetting $settings,
         private ScreenWords $words,
         private CurrencyScales $scales,
+        #[Autowire(param: ReportPeriodBounds::LONGEST)]
+        private int $longestDays,
     ) {
     }
 
@@ -111,7 +115,7 @@ final readonly class ReportFile implements DeclaresMadeFile
         [$asked, $reading] = $this->reading($company, $report, $parameters, null);
         // What the question asks that the report cannot answer is refused before a proof is asked: one given for it would
         // be asked for nothing. Refused as the screen's address is, on the parameter it names.
-        $period = $asked->periodFor($report, $reading);
+        $period = $asked->periodFor($report, $reading, $this->longestDays);
         try {
             $this->run->refuseWhatCannotRun($report, $reading, $asked->comparison);
         } catch (InvalidReportRequest $refused) {
@@ -130,7 +134,7 @@ final readonly class ReportFile implements DeclaresMadeFile
         $askedOn = $query->text(self::ASKED_ON);
         try {
             [$asked, $reading] = $this->reading($company, $report, $query->parameters(), null === $askedOn ? null : WrittenDay::parsed($askedOn));
-            $result = $this->run->run($report, $reading, $asked->periodFor($report, $reading), $asked->comparison);
+            $result = $this->run->run($report, $reading, $asked->periodFor($report, $reading, $this->longestDays), $asked->comparison);
         } catch (InvalidReportRequest $refused) {
             throw new ExportRefused($refused->field, $refused->getMessage(), $refused->reason, $refused->params, $refused);
         } catch (ValidationException $refused) {

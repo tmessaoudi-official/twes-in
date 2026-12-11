@@ -20,6 +20,7 @@ use App\Module\AccountingExport\Infrastructure\Module\AccountingExportPermission
 use App\Shared\Application\Spreadsheet\FileAmounts;
 use App\Shared\Application\Spreadsheet\FilePeriod;
 use App\Tenancy\Domain\Model\Company;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * The purchases journal of a period: one row per tax each expense entered in the books carries, its base and amount
@@ -28,8 +29,14 @@ use App\Tenancy\Domain\Model\Company;
  */
 final readonly class PurchasesJournalExport implements ExportForTheBooks, ExportsAPeriod, WritesAmounts
 {
-    public function __construct(private PurchaseEntries $purchases, private TaxAccounts $accounts, private CurrencyScales $scales)
-    {
+    /** @param int $longestDays the most days one file covers (app.accounting_export.longest_days) */
+    public function __construct(
+        private PurchaseEntries $purchases,
+        private TaxAccounts $accounts,
+        private CurrencyScales $scales,
+        #[Autowire(param: JournalPeriodBounds::LONGEST)]
+        private int $longestDays,
+    ) {
     }
 
     public function key(): string
@@ -63,7 +70,7 @@ final readonly class PurchasesJournalExport implements ExportForTheBooks, Export
     {
         $amounts = new FileAmounts($this->scales->of($company->getCurrency()));
         $accounts = $this->accounts->of($company);
-        foreach ($this->purchases->enteredIn($company, PeriodAsked::of($query)) as $entry) {
+        foreach ($this->purchases->enteredIn($company, PeriodAsked::of($query, $this->longestDays)) as $entry) {
             // One row a tax the bill carries, as the sales journal writes a document; a bill with none is one row.
             foreach ([] === $entry->taxes ? [null] : $entry->taxes as $tax) {
                 yield [$entry->date->format('Y-m-d'), $entry->reference, $entry->vendor, $entry->description, $entry->category, $tax->code ?? '', $tax->rate ?? '', $amounts->written($tax?->base), null === $tax ? $amounts->zero() : $amounts->written($tax->amount), $amounts->written($entry->net), $amounts->written($entry->gross), $amounts->written($entry->withholding), $entry->status, $entry->paidOn?->format('Y-m-d') ?? '', $entry->paymentMethod, $company->getCurrency(), ...(null === $accounts ? [] : [$accounts[$tax->code ?? '']['purchases'] ?? ''])];
@@ -73,6 +80,6 @@ final readonly class PurchasesJournalExport implements ExportForTheBooks, Export
 
     public function period(ExportQuery $query): FilePeriod
     {
-        return PeriodAsked::file($query);
+        return PeriodAsked::file($query, $this->longestDays);
     }
 }

@@ -16,6 +16,7 @@ use App\Module\Reports\Infrastructure\ApiPlatform\Payload\ReportContexts;
 use App\Module\Reports\Infrastructure\ApiPlatform\Payload\ReportRequest;
 use App\Module\Reports\Infrastructure\ApiPlatform\Resource\ReportDocumentsResource;
 use App\Module\Reports\Infrastructure\Http\ReportDocumentsBounds;
+use App\Module\Reports\Infrastructure\Http\ReportPeriodBounds;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Shared\Infrastructure\ApiPlatform\Payload\Paging;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -24,12 +25,17 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /** @implements ProviderInterface<ReportDocumentsResource> */
 final readonly class ReportDocumentsProvider implements ProviderInterface
 {
-    /** @param int $shown how many documents a row lists (app.reports.documents_shown) */
+    /**
+     * @param int $shown       how many documents a row lists (app.reports.documents_shown)
+     * @param int $longestDays the most days one report reads (app.reports.longest_days)
+     */
     public function __construct(
         private ReportContexts $contexts,
         private ReportCatalogue $catalogue,
         #[Autowire(param: ReportDocumentsBounds::SHOWN)]
         private int $shown,
+        #[Autowire(param: ReportPeriodBounds::LONGEST)]
+        private int $longestDays,
     ) {
     }
 
@@ -51,6 +57,6 @@ final readonly class ReportDocumentsProvider implements ProviderInterface
             throw DomainRule::refused('row', 'The key of a row of the report.', 'value_required');
         }
 
-        return ReportDocumentsResource::of($report->documents($reading, $asked->periodFor($report, $reading), $row, $this->shown), $this->shown);
+        return ReportDocumentsResource::of($report->documents($reading, $asked->periodFor($report, $reading, $this->longestDays), $row, $this->shown), $this->shown);
     }
 }

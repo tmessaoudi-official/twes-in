@@ -159,13 +159,31 @@ final class AccountingExportTest extends ApiTestCase
 
     public function testAPeriodIsTwoDaysInOrder(): void
     {
-        $refused = ['' => 'from', '?from=2026-09-01' => 'to', '?from=2026-09-30&to=2026-09-01' => 'from', '?from=2026-02-30&to=2026-03-01' => 'from', '?from=2025-01-01&to=2026-09-30' => 'to'];
+        $refused = ['' => 'from', '?from=2026-09-01' => 'to', '?from=2026-09-30&to=2026-09-01' => 'from', '?from=2026-02-30&to=2026-03-01' => 'from'];
         foreach ($refused as $query => $field) {
             $this->exportFile($this->path().'/exports/sales-journal.csv'.$query);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $query);
             // Said as a violation on the filter, so the page tells the person to change the filter rather than to try again.
             self::assertSame([['propertyPath' => $field, 'reason' => 'filter_refused', 'params' => []]], $this->refusals(), $query);
         }
+    }
+
+    /** A file covers as many days as the operator lets it, both ends included, and a longer period is said with that number. */
+    public function testAFileCoversTheOperatorsDaysAndALongerPeriodIsSaidWithThem(): void
+    {
+        $longest = static::getContainer()->getParameter('app.accounting_export.longest_days');
+        $from = new \DateTimeImmutable('2025-01-01');
+        $last = $from->modify(\sprintf('+%d days', $longest - 1))->format('Y-m-d');
+        $past = $from->modify(\sprintf('+%d days', $longest))->format('Y-m-d');
+
+        foreach (['sales-journal', 'purchases-journal', 'payments-journal', 'vat-summary'] as $file) {
+            $this->exportFile($this->path().'/exports/'.$file.'.csv?from=2025-01-01&to='.$past);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $file);
+            self::assertSame([['propertyPath' => 'to', 'reason' => 'period_longest', 'params' => ['days' => $longest]]], $this->refusals(), $file);
+        }
+
+        $this->exportFile($this->path().'/exports/sales-journal.csv?from=2025-01-01&to='.$last);
+        self::assertResponseIsSuccessful('the longest period the operator lets a file cover');
     }
 
     public function testTheFilesAreTheAccountantsPermission(): void

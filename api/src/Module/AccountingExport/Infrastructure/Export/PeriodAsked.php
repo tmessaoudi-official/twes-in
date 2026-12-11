@@ -15,13 +15,21 @@ use App\Shared\Application\Spreadsheet\FilePeriod;
 use App\Shared\Domain\Exception\InvalidFilter;
 use App\Shared\Domain\Service\WrittenDay;
 
-/** The period a file asks for, `from` and `to`, each a day written YYYY-MM-DD; both are required. */
+/**
+ * The period a file asks for, `from` and `to`, each a day written YYYY-MM-DD; both are required, and no more days apart
+ * than the operator lets one file cover (`$longestDays`, both ends included), refused with that number.
+ */
 final class PeriodAsked
 {
     /** @throws InvalidFilter */
-    public static function of(ExportQuery $query): JournalPeriod
+    public static function of(ExportQuery $query, int $longestDays): JournalPeriod
     {
-        return new JournalPeriod(self::day($query, 'from'), self::day($query, 'to'));
+        $period = new JournalPeriod(self::day($query, 'from'), self::day($query, 'to'));
+        if ((int) $period->from->diff($period->to)->days >= $longestDays) {
+            throw new InvalidFilter('to', \sprintf('A file covers %d days at most.', $longestDays), 'period_longest', ['days' => $longestDays]);
+        }
+
+        return $period;
     }
 
     /**
@@ -29,9 +37,9 @@ final class PeriodAsked
      *
      * @throws InvalidFilter
      */
-    public static function file(ExportQuery $query): FilePeriod
+    public static function file(ExportQuery $query, int $longestDays): FilePeriod
     {
-        $period = self::of($query);
+        $period = self::of($query, $longestDays);
 
         return new FilePeriod($period->from, $period->to);
     }

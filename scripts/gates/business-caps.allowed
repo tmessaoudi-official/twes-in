@@ -16,8 +16,6 @@ SummarizeInvoices::CHASE_AHEAD_DAYS moving a setting, how far ahead the home cha
 SummarizeInvoices::MONTHS moving a parameter or a setting, the home's months of sales
 
 # Moving: the worker, pictures, periods and terms, the documents' look
-JournalPeriod::LONGEST moving a parameter, the longest period an accountant's file covers
-ReportPeriod::LONGEST_DAYS moving a parameter, the longest period a report reads
 InvoiceHeader::TERMS_MAX moving a parameter, the longest payment terms an invoice takes
 VendorProfile::PAYMENT_TERMS_MAX moving a parameter, the longest payment terms a vendor takes
 DocumentWatermark::TURN_DEGREES moving a document design value: the watermark's look is a setting, its presence code

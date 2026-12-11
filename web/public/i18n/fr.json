@@ -3706,7 +3706,7 @@
     "intro": "Les fichiers que votre comptable reprend dans son logiciel pour une période : les ventes, les achats, les encaissements et la TVA. Seuls les documents émis et les dépenses inscrites en comptabilité y figurent ; un avoir y est en négatif.",
     "from": "Du",
     "to": "Au",
-    "period_invalid": "Choisissez deux jours dans l’ordre, à un an d’écart au plus.",
+    "period_invalid": "Choisissez deux jours dans l’ordre.",
     "files": {
       "sales-journal": {
         "name": "Journal des ventes",

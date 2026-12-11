@@ -12,22 +12,16 @@ namespace App\Module\AccountingExport\Application;
 use App\Shared\Domain\Exception\InvalidFilter;
 
 /**
- * The days an accountant's file covers, both included, in order and no more than a year apart, so a file is always a
- * period the books can be checked against.
+ * The days an accountant's file covers, both included, in order. How many days one file covers is the operator's
+ * (app.accounting_export.longest_days), said where the period is asked (`PeriodAsked`).
  */
 final readonly class JournalPeriod
 {
-    /** A leap year's days: a whole year, never more. */
-    public const int LONGEST = 366;
-
     /** @throws InvalidFilter */
     public function __construct(public \DateTimeImmutable $from, public \DateTimeImmutable $to)
     {
         if ($from > $to) {
             throw new InvalidFilter('from', 'The period starts on or before the day it ends.');
-        }
-        if ((int) $from->diff($to)->days >= self::LONGEST) {
-            throw new InvalidFilter('to', 'A period is a year at most.');
         }
     }
 }

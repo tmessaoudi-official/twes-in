@@ -22,6 +22,7 @@ use App\Module\AccountingExport\Infrastructure\Module\AccountingExportPermission
 use App\Shared\Application\Spreadsheet\FileAmounts;
 use App\Shared\Application\Spreadsheet\FilePeriod;
 use App\Tenancy\Domain\Model\Company;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * The VAT summary of a period: per tax on a rate, the base and the tax of the sales journal and of the purchases
@@ -31,8 +32,15 @@ use App\Tenancy\Domain\Model\Company;
  */
 final readonly class VatSummaryExport implements ExportForTheBooks, ExportsAPeriod, WritesAmounts
 {
-    public function __construct(private SalesDocuments $sales, private PurchaseEntries $purchases, private CurrencyScales $scales, private TaxAccounts $accounts)
-    {
+    /** @param int $longestDays the most days one file covers (app.accounting_export.longest_days) */
+    public function __construct(
+        private SalesDocuments $sales,
+        private PurchaseEntries $purchases,
+        private CurrencyScales $scales,
+        private TaxAccounts $accounts,
+        #[Autowire(param: JournalPeriodBounds::LONGEST)]
+        private int $longestDays,
+    ) {
     }
 
     public function key(): string
@@ -64,7 +72,7 @@ final readonly class VatSummaryExport implements ExportForTheBooks, ExportsAPeri
 
     public function rows(Company $company, ExportQuery $query): iterable
     {
-        $period = PeriodAsked::of($query);
+        $period = PeriodAsked::of($query, $this->longestDays);
         $zero = Decimal::zero();
         /** @var array<string, array{0: string, 1: string, 2: \BcMath\Number, 3: \BcMath\Number, 4: \BcMath\Number, 5: \BcMath\Number}> $sums */
         $sums = [];
@@ -102,6 +110,6 @@ final readonly class VatSummaryExport implements ExportForTheBooks, ExportsAPeri
 
     public function period(ExportQuery $query): FilePeriod
     {
-        return PeriodAsked::file($query);
+        return PeriodAsked::file($query, $this->longestDays);
     }
 }

@@ -18,7 +18,6 @@ use App\Module\Expenses\Domain\ValueObject\ExpenseAmounts;
 use App\Module\Expenses\Domain\ValueObject\ExpenseDetails;
 use App\Module\Reports\Application\ReportComparison;
 use App\Module\Reports\Application\ReportExportSettings;
-use App\Module\Reports\Application\ReportPeriod;
 use App\Shared\Application\Languages;
 use App\Shared\Application\Spreadsheet\SpreadsheetFormat;
 use App\Shared\Application\Spreadsheet\SpreadsheetWriter;
@@ -93,7 +92,7 @@ final class ReportsTest extends ApiTestCase
             $base => ['a report of a period needs one', 'from', 'value_required', []],
             $base.'?from=2026-09-01' => ['a period needs its last day too', 'to', 'value_required', []],
             $base.'?from=2026-09-01&to=2026-02-30' => ['a day the calendar has not', 'to', 'not_a_date', []],
-            $base.'?from=2026-09-01&to=2027-09-30' => ['more than 366 days', 'to', 'period_longest', ['days' => ReportPeriod::LONGEST_DAYS]],
+            $base.'?from=2026-09-01&to=2027-09-30' => ['more than 366 days', 'to', 'period_longest', ['days' => self::longestDays()]],
             // The route's own parameter constraint refuses first, with no reason yet; the file's address is read by the request itself.
             $base.'?from=2026-09-01&to=2026-09-30&compare=decade' => ['a comparison there is not', 'compare', null, []],
             $file.'&compare=decade' => ['a comparison there is not, in the file', 'compare', 'not_one_of', ['choices' => $comparisons]],
@@ -123,6 +122,21 @@ final class ReportsTest extends ApiTestCase
         }
     }
 
+    /** A report reads as many days as the operator lets it, both ends included, and one day more is said with that number. */
+    public function testAReportReadsTheOperatorsDaysAndOneMoreIsRefusedWithThem(): void
+    {
+        $base = $this->path().'/reports/expenses-by-category?from=2025-01-01&to=';
+        $from = new \DateTimeImmutable('2025-01-01');
+        $days = self::longestDays();
+
+        $this->getJson($base.$from->modify(\sprintf('+%d days', $days - 1))->format('Y-m-d'));
+        self::assertResponseIsSuccessful();
+
+        $this->getJson($base.$from->modify(\sprintf('+%d days', $days))->format('Y-m-d'));
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'to', 'reason' => 'period_longest', 'params' => ['days' => $days]]], $this->refusals());
+    }
+
     #[DataProvider('proofOrNone')]
     public function testAPeriodARefusedReportCannotReadIsRefusedOnItsDayWithItsReason(bool $proved): void
     {
@@ -134,7 +148,7 @@ final class ReportsTest extends ApiTestCase
 
         $this->getJson($base.'?from=2026-09-01&to=2027-09-30');
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame([['propertyPath' => 'to', 'reason' => 'period_longest', 'params' => ['days' => 366]]], $this->refusals(), 'a report reads a year and a day at most');
+        self::assertSame([['propertyPath' => 'to', 'reason' => 'period_longest', 'params' => ['days' => self::longestDays()]]], $this->refusals(), 'a report reads the operator\'s days at most');
 
         $narrowed = '?from=2026-09-01&to=2026-09-30&establishment='.$this->establishment();
         $this->getJson($base.$narrowed);
@@ -448,5 +462,11 @@ final class ReportsTest extends ApiTestCase
     private function path(): string
     {
         return '/api/companies/'.$this->company->getId()->toRfc4122();
+    }
+
+    /** The most days the operator lets a report read at once (app.reports.longest_days). */
+    private static function longestDays(): int
+    {
+        return static::getContainer()->getParameter('app.reports.longest_days');
     }
 }

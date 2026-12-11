@@ -15,11 +15,11 @@ describe('the accountant files', () => {
     expect(lastMonth('2024-03-31')).toEqual({ from: '2024-02-01', to: '2024-02-29' });
   });
 
-  it('cover a period the API takes: two days in order, a year apart at most', () => {
+  it('cover a period: two days in order, however far apart, the operator’s limit said by the API', () => {
     expect(isPeriod('2026-09-01', '2026-09-30')).toBe(true);
     expect(isPeriod('2026-09-30', '2026-09-30')).toBe(true);
     expect(isPeriod('2024-01-01', '2024-12-31')).toBe(true);
-    expect(isPeriod('2025-01-01', '2026-01-02')).toBe(false);
+    expect(isPeriod('2025-01-01', '2026-01-02')).toBe(true);
     expect(isPeriod('2026-09-30', '2026-09-01')).toBe(false);
     expect(isPeriod('', '2026-09-30')).toBe(false);
     expect(isPeriod('2026-09-01', '')).toBe(false);
