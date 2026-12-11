@@ -13,6 +13,11 @@
         "unsold_products": {
           "title": "Produits sans vente",
           "hint": "Des marchandises actives qui n’ont pas été vendues depuis plus longtemps que le seuil."
+        },
+        "regime_refuses_tax": {
+          "title": "Factures portant une taxe exclue",
+          "hint": "Des factures en brouillon portant une taxe que le régime du client ou celui de l’entreprise exclut, depuis un changement de régime : leur émission est refusée tant que cette taxe y figure. Ouvrez chacune et retirez la taxe, ou revoyez le régime.",
+          "hint_reader": "Des factures en brouillon portant une taxe que le régime du client ou celui de l’entreprise exclut, depuis un changement de régime : leur émission est refusée tant que cette taxe y figure. Les corriger revient à quelqu’un qui peut modifier les factures."
         }
       },
       "stock": {
@@ -84,6 +89,11 @@
         "to_validate": {
           "title": "Bons à valider",
           "hint": "Des bons de livraison en brouillon, avec leurs lignes, que personne n’a enregistrés depuis plusieurs heures : relisez chacun, puis validez-le."
+        },
+        "regime_refuses_tax": {
+          "title": "Bons portant une taxe exclue",
+          "hint": "Des bons de livraison en brouillon portant une taxe que le régime du client ou celui de l’entreprise exclut, depuis un changement de régime : leur validation est refusée tant que cette taxe y figure. Ouvrez chacun et retirez la taxe, ou revoyez le régime.",
+          "hint_reader": "Des bons de livraison en brouillon portant une taxe que le régime du client ou celui de l’entreprise exclut, depuis un changement de régime : leur validation est refusée tant que cette taxe y figure. Les corriger revient à quelqu’un qui peut modifier les bons de livraison."
         }
       },
       "purchase_order": {
@@ -102,6 +112,10 @@
         "to_follow_up": {
           "title": "Devis à relancer",
           "hint": "Des devis envoyés, sans réponse du client, dont la validité se termine bientôt ou est déjà passée. Appelez le client, puis marquez le devis accepté ou refusé sur sa page."
+        },
+        "regime_refuses_tax": {
+          "title": "Devis portant une taxe exclue",
+          "hint": "Des devis en brouillon portant une taxe que le régime du client ou celui de l’entreprise exclut, depuis un changement de régime : leur envoi est refusé tant que cette taxe y figure. Ouvrez chacun et retirez la taxe, ou revoyez le régime."
         }
       }
     },
@@ -150,7 +164,8 @@
       "expectedOn": "Attendue le",
       "record": "Fiche",
       "validUntil": "Valable jusqu’au",
-      "ends_days": "Fin dans (jours)"
+      "ends_days": "Fin dans (jours)",
+      "taxes": "Taxes exclues"
     },
     "actions": {
       "see_invoices": "Voir les factures en retard de {{name}}",
@@ -165,7 +180,8 @@
       "open_note": "Ouvrir le bon de {{name}}",
       "open_order": "Ouvrir {{name}}",
       "count": "Compter {{name}}",
-      "open_quote": "Ouvrir {{name}}"
+      "open_quote": "Ouvrir {{name}}",
+      "open_draft": "Ouvrir le brouillon de {{name}}"
     },
     "elsewhere": {
       "below_zero": "Tout le stock sous zéro",

@@ -99,4 +99,31 @@ final class WatchKindsTest extends KernelTestCase
 
         self::assertSame(['delivery_note', 'members'], $timed, 'the parts reading the clock today');
     }
+
+    /**
+     * The web shows a subject only through its entry in `WATCH_SUBJECTS` (web/src/app/watch/watch-subjects.ts) and
+     * leaves out, unsaid, a kind it has none for: every kind a declaration counts has its entry, and every entry is a
+     * kind a declaration counts.
+     */
+    public function testEveryKindCountedIsShownOnTheWebAndEveryShownKindIsCounted(): void
+    {
+        $declarations = new \ReflectionProperty(WatchCatalogue::class, 'declarations')->getValue(static::getContainer()->get(WatchCatalogue::class));
+        self::assertIsArray($declarations);
+        $counted = [];
+        foreach ($declarations as $declaration) {
+            self::assertInstanceOf(DeclaresWatch::class, $declaration);
+            $counted = [...$counted, ...$declaration->kinds()];
+        }
+        sort($counted);
+        $web = (string) file_get_contents(\dirname(__DIR__, 4).'/web/src/app/watch/watch-subjects.ts');
+        if (1 !== preg_match('/WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = \{(.*?)\n\};/s', $web, $subjects)) {
+            self::fail('WATCH_SUBJECTS is not found in watch-subjects.ts');
+        }
+        preg_match_all("/^  '([a-z_]+\\.[a-z_]+)': \\{/m", $subjects[1], $shown);
+        $shown = $shown[1];
+        sort($shown);
+
+        self::assertGreaterThanOrEqual(15, \count($counted), 'the declarations are read');
+        self::assertSame($counted, $shown);
+    }
 }

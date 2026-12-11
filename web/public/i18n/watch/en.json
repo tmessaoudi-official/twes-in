@@ -13,6 +13,11 @@
         "unsold_products": {
           "title": "Products not selling",
           "hint": "Active goods that have not been sold for longer than the threshold."
+        },
+        "regime_refuses_tax": {
+          "title": "Invoices carrying a left-out tax",
+          "hint": "Draft invoices carrying a tax the customer's regime or the company's own leaves out, since a regime changed: issuing them is refused while that tax is on them. Open each and take the tax off, or review the regime.",
+          "hint_reader": "Draft invoices carrying a tax the customer's regime or the company's own leaves out, since a regime changed: issuing them is refused while that tax is on them. Correcting them falls to someone who may change invoices."
         }
       },
       "stock": {
@@ -84,6 +89,11 @@
         "to_validate": {
           "title": "Delivery notes to validate",
           "hint": "Draft delivery notes, with their lines, that nobody has saved for several hours: read each through, then validate it."
+        },
+        "regime_refuses_tax": {
+          "title": "Notes carrying a left-out tax",
+          "hint": "Draft delivery notes carrying a tax the customer's regime or the company's own leaves out, since a regime changed: validating them is refused while that tax is on them. Open each and take the tax off, or review the regime.",
+          "hint_reader": "Draft delivery notes carrying a tax the customer's regime or the company's own leaves out, since a regime changed: validating them is refused while that tax is on them. Correcting them falls to someone who may change delivery notes."
         }
       },
       "purchase_order": {
@@ -102,6 +112,10 @@
         "to_follow_up": {
           "title": "Quotes to follow up",
           "hint": "Sent quotes the customer has not answered, whose validity ends soon or has already ended. Call the customer, then mark the quote accepted or refused on its page."
+        },
+        "regime_refuses_tax": {
+          "title": "Quotes carrying a left-out tax",
+          "hint": "Draft quotes carrying a tax the customer's regime or the company's own leaves out, since a regime changed: sending them is refused while that tax is on them. Open each and take the tax off, or review the regime."
         }
       }
     },
@@ -150,7 +164,8 @@
       "expectedOn": "Expected on",
       "record": "Record",
       "validUntil": "Valid until",
-      "ends_days": "Ends in (days)"
+      "ends_days": "Ends in (days)",
+      "taxes": "Left-out taxes"
     },
     "actions": {
       "see_invoices": "See {{name}}'s overdue invoices",
@@ -165,7 +180,8 @@
       "open_note": "Open {{name}}'s note",
       "open_order": "Open {{name}}",
       "count": "Count {{name}}",
-      "open_quote": "Open {{name}}"
+      "open_quote": "Open {{name}}",
+      "open_draft": "Open {{name}}'s draft"
     },
     "elsewhere": {
       "below_zero": "All stock below zero",

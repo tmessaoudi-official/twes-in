@@ -18,6 +18,8 @@ use Doctrine\DBAL\Connection;
  * Every column that may name a tax is read by a declaration of what a change reaches, or says here why no change reaches
  * what it holds: one forgotten, and a new document kind carrying taxes would be issued at a rate no dialog warned of.
  * A column may name a tax by a foreign key to `tax_component`, or inside a JSON or array column whose name says tax.
+ * A tax named inside a setting's value (the late fees' line taxes, an import's default taxes) is in no column of its
+ * own, so this reads it not: it is a default for what is written next, as the customer's and the product's are.
  */
 final class TaxUseCoverage
 {

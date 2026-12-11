@@ -236,6 +236,34 @@ const OPEN_QUOTE: RowAction<WatchRowView> = {
   shown: (view) => view.row.subjectId !== null,
 };
 
+/** A draft its customer's or the company's regime would refuse: its page takes the left-out taxes off. */
+function openDraft(id: string, path: string, icon: IconName): RowAction<WatchRowView> {
+  return {
+    id,
+    label: 'watch.actions.open_draft',
+    labelParams: (view) => ({ name: String(view.cells['customer'] ?? '') }),
+    icon,
+    link: (view) => [path, view.row.subjectId],
+    shown: (view) => view.row.subjectId !== null,
+  };
+}
+
+/** The columns of a draft the regime would refuse: whose it is, and the taxes it may not carry. */
+function refusedDraft(
+  id: string,
+  path: string,
+  action: RowAction<WatchRowView>,
+): ListDescriptor<WatchRowView> {
+  return {
+    id,
+    rowId: (view) => view.id,
+    link: (view) => [path, view.row.subjectId],
+    linkColumn: 'customer',
+    columns: [cell('customer', { hideable: false }), cell('taxes', { priority: 'high' })],
+    actions: [action],
+  };
+}
+
 const RECEIVE_ORDER: RowAction<WatchRowView> = {
   id: 'receive-order',
   label: 'watch.actions.open_order',
@@ -306,6 +334,35 @@ function checkList(
 
 /** Every subject the API can name, in the order the overview lists them when it names several. */
 export const WATCH_SUBJECTS: Readonly<Record<string, WatchSubjectView>> = {
+  // A draft carrying a tax its customer's regime or the company's own leaves out, after a regime changed: issuing it is
+  // refused until the tax is taken off on its page (each kind is what its issue, send or validation refuses).
+  'invoices.regime_refuses_tax': {
+    icon: 'receipt_long',
+    list: refusedDraft(
+      'watch-invoices-regime-refuses-tax',
+      '/invoices',
+      openDraft('open-invoice-draft', '/invoices', 'receipt_long'),
+    ),
+    actionPermissions: { 'open-invoice-draft': 'invoice.write' },
+    elsewhere: [{ link: '/invoices', label: 'watch.elsewhere.drafts', query: { status: 'draft' } }],
+  },
+  'quote.regime_refuses_tax': {
+    icon: 'request_quote',
+    list: refusedDraft(
+      'watch-quotes-regime-refuses-tax',
+      '/quotes',
+      openDraft('open-quote-draft', '/quotes', 'request_quote'),
+    ),
+    elsewhere: [{ link: '/quotes', label: 'watch.elsewhere.drafts', query: { status: 'draft' } }],
+  },
+  'delivery_note.regime_refuses_tax': {
+    icon: 'local_shipping',
+    list: refusedDraft('watch-notes-regime-refuses-tax', '/delivery-notes', OPEN_DELIVERY_NOTE),
+    actionPermissions: { 'open-delivery-note': 'delivery_note.write' },
+    elsewhere: [
+      { link: '/delivery-notes', label: 'watch.elsewhere.drafts', query: { status: 'draft' } },
+    ],
+  },
   'invoices.instruments_due': {
     icon: 'payments',
     list: {

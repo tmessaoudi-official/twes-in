@@ -187,6 +187,92 @@ final class TaxUsesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, 'changing taxes is not changing customers');
     }
 
+    /**
+     * Once a regime changed, « À surveiller » keeps the drafts it leaves a tax on until they are corrected: exactly those
+     * the issue, the send or the validation refuses as `regime_excludes_tax`, read from the drafts as they stand, not from
+     * the change. A credit note gives back what its invoice charged and is never refused so.
+     */
+    public function testTheDraftsTheirRegimeWouldRefuseAreWatchedUntilCorrected(): void
+    {
+        $this->signedIn(['company.read', 'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit', 'quote.read', 'quote.write', 'delivery_note.read', 'delivery_note.write', 'delivery_note.validate']);
+        $vat = $this->document('invoices', [['TVA19']], []);
+        $levy = $this->document('invoices', [['FODEC']], ['TIMBRE']);
+        $quote = $this->document('quotes', [['TVA19']], null);
+        $note = $this->note($this->customerId, [['FODEC'], ['TVA19']]);
+        $others = $this->document('invoices', [['TVA19']], [], $this->otherCustomerId);
+        $issued = $this->issuedInvoice([['TVA19']], []);
+        $this->postJson($this->companyPath().'/invoices/'.$issued.'/credit-notes', ['creditNoteReason' => 'Retour']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame([], $this->regimeWatch(), 'the standard regime charges every tax');
+
+        $this->em()->getConnection()->executeStatement(
+            "UPDATE customer SET tax_regime_id = (SELECT id FROM customer_tax_regime WHERE fiscal_preset = 'TN' AND code = 'exempt') WHERE id = :id",
+            ['id' => $this->customerId],
+        );
+        self::assertSame(['delivery_note.regime_refuses_tax' => 1, 'invoices.regime_refuses_tax' => 1, 'quote.regime_refuses_tax' => 1], $this->regimeWatch());
+        self::assertSame([$vat], array_column($this->watchRows('invoices.regime_refuses_tax'), 'subjectId'));
+        self::assertSame([$quote], array_column($this->watchRows('quote.regime_refuses_tax'), 'subjectId'));
+        self::assertSame([$note], array_column($this->watchRows('delivery_note.regime_refuses_tax'), 'subjectId'));
+        $this->document('quotes', [['FODEC']], null);
+        self::assertSame([$quote], array_column($this->watchRows('quote.regime_refuses_tax'), 'subjectId'), 'a draft the regime charges in full is not kept');
+
+        foreach ([['invoices/'.$vat.'/issue', 'lines[0].taxComponentIds'], ['quotes/'.$quote.'/send', 'lines[0].taxComponentIds'], ['delivery-notes/'.$note.'/validate', 'lines[1].taxComponentIds']] as [$act, $field]) {
+            $this->postJson($this->companyPath().'/'.$act, null);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $act);
+            self::assertSame('regime_excludes_tax', $this->refusalOf($field)[0], $act.': what the watch keeps is what the act refuses');
+        }
+        $this->postJson($this->companyPath().'/invoices/'.$levy.'/issue', null);
+        self::assertResponseIsSuccessful('a levy and a stamp the exempt regime charges: not kept, and issued');
+
+        $this->em()->getConnection()->executeStatement("UPDATE company SET vat_regime = 'forfaitaire' WHERE id = :id", ['id' => $this->company->getId()]);
+        self::assertSame([$vat, $others], $this->sortedLike([$vat, $others], array_column($this->watchRows('invoices.regime_refuses_tax'), 'subjectId')), 'the company\'s own regime reaches every customer\'s drafts');
+    }
+
+    /** @return array<string, int> the summary's regime kinds and their counts */
+    private function regimeWatch(): array
+    {
+        $this->getJson($this->companyPath().'/watch');
+        self::assertResponseIsSuccessful();
+        $subjects = $this->json()['subjects'] ?? null;
+        self::assertIsArray($subjects);
+        $counts = [];
+        foreach ($subjects as $subject) {
+            if (\is_array($subject) && \is_string($subject['kind'] ?? null) && str_ends_with($subject['kind'], '.regime_refuses_tax') && \is_int($subject['count'] ?? null)) {
+                $counts[$subject['kind']] = $subject['count'];
+            }
+        }
+        ksort($counts);
+
+        return $counts;
+    }
+
+    /** @return list<array<mixed>> */
+    private function watchRows(string $kind): array
+    {
+        $this->getJson($this->companyPath().'/watch/'.$kind);
+        self::assertResponseIsSuccessful();
+
+        return array_values(array_filter($this->jsonList(), \is_array(...)));
+    }
+
+    /**
+     * The ids read, in the order of the ids expected when they hold the same ones: a page's order is its own business.
+     *
+     * @param list<string> $expected
+     * @param list<mixed>  $read
+     *
+     * @return list<mixed>
+     */
+    private function sortedLike(array $expected, array $read): array
+    {
+        $sorted = $read;
+        sort($sorted);
+        $wanted = $expected;
+        sort($wanted);
+
+        return $sorted === $wanted ? $expected : $read;
+    }
+
     /** Another company's notes are its own, a module switched off counts nothing, and a reader who may not read notes is told nothing of them. */
     public function testOnlyTheCompanysNotesAreCountedWhileTheModuleIsOnAndReadable(): void
     {

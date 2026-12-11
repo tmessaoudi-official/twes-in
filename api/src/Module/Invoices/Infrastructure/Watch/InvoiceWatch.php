@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Invoices\Infrastructure\Watch;
 
+use App\Fiscal\Infrastructure\TaxUse\LeftOutTaxes;
 use App\Module\Invoices\Application\InstrumentWatchSettings;
 use App\Module\Invoices\Application\InvoiceWatchSettings;
 use App\Module\Invoices\Domain\ValueObject\InstrumentStatus;
@@ -33,13 +34,24 @@ use Doctrine\DBAL\Connection;
  * What the invoices put on « À surveiller » (docs/SPEC.md § 7, 2026-09-24 12:10): each customer with invoices late
  * past the threshold, each good that has not been sold for as long, and each cheque or traite whose day has come and
  * is still held or deposited (§ 7, 2026-10-05). Late means what the overdue filter of the invoices list means, so the
- * link from here shows the same invoices.
+ * link from here shows the same invoices. And each draft invoice its issue would refuse for a tax its customer's regime or
+ * the company's own leaves out (FC#32): read from the drafts as they stand, so a draft made after the regime changed is
+ * kept as well, until its taxes are corrected.
  */
 final readonly class InvoiceWatch implements DeclaresWatch
 {
     public const string LATE_CUSTOMER = 'invoices.late_customer';
     public const string UNSOLD_PRODUCTS = 'invoices.unsold_products';
     public const string INSTRUMENTS_DUE = 'invoices.instruments_due';
+    public const string REGIME_REFUSES_TAX = 'invoices.regime_refuses_tax';
+
+    /** The taxes a draft invoice carries, on its lines and on itself, which its issue checks against the regimes. */
+    private const string DRAFT_TAX_IDS = 'SELECT t.tax_component_id FROM invoice_line l JOIN invoice_line_tax t ON t.line_id = l.id WHERE l.invoice_id = i.id
+                                          UNION ALL SELECT d.tax_component_id FROM invoice_tax d WHERE d.invoice_id = i.id';
+
+    /** A draft invoice, never a credit note, which gives back what its invoice charged whatever the regimes now say. */
+    private const string REFUSED_DRAFTS = 'FROM invoice i JOIN customer c ON c.id = i.customer_id
+                                           WHERE i.company_id = :company AND i.status = :draft AND i.document_type = :type';
 
     /**
      * An instrument still promising money whose day falls within the company's days ahead (InstrumentWatchSettings,
@@ -52,7 +64,7 @@ final readonly class InvoiceWatch implements DeclaresWatch
     /** What late means, shared by the count and the rows so the number on the home is the number of rows behind it. */
     public const string LATE_WHERE = 'i.company_id = :company AND i.document_type = :type AND '.InvoiceRules::OPEN.' AND i.due_date < :cutoff';
 
-    public function __construct(private Connection $connection, private ReadSetting $settings)
+    public function __construct(private Connection $connection, private ReadSetting $settings, private LeftOutTaxes $leftOut)
     {
     }
 
@@ -73,12 +85,12 @@ final readonly class InvoiceWatch implements DeclaresWatch
 
     public function kinds(): array
     {
-        return [self::INSTRUMENTS_DUE, self::LATE_CUSTOMER, self::UNSOLD_PRODUCTS];
+        return [self::REGIME_REFUSES_TAX, self::INSTRUMENTS_DUE, self::LATE_CUSTOMER, self::UNSOLD_PRODUCTS];
     }
 
     public function changedBy(): array
     {
-        return ['invoice', 'payment_instrument', 'customer', 'product', 'setting'];
+        return ['invoice', 'payment_instrument', 'customer', 'product', 'setting', 'company'];
     }
 
     public function count(string $kind, Company $company, \DateTimeImmutable $today): int
@@ -89,6 +101,7 @@ final readonly class InvoiceWatch implements DeclaresWatch
             self::LATE_CUSTOMER => ['SELECT COUNT(*) FROM (SELECT 1 FROM invoice i JOIN customer cn ON cn.id = i.customer_id WHERE '.self::LATE_WHERE.' GROUP BY '.KeptRecords::id('cn').') late', ...$this->lateBindings($company, $today)],
             self::UNSOLD_PRODUCTS => ['SELECT COUNT(*) FROM ('.$this->unsoldFrom().') unsold', ...$this->unsoldBindings($company, $today)],
             self::INSTRUMENTS_DUE => ['SELECT COUNT(*) FROM payment_instrument pi WHERE '.self::INSTRUMENTS_WHERE, ...$this->dueBindings($company, $today)],
+            self::REGIME_REFUSES_TAX => ['SELECT COUNT(*) '.self::REFUSED_DRAFTS.' AND '.LeftOutTaxes::any(self::DRAFT_TAX_IDS, 'c.tax_regime_id'), $this->refusedBindings($company), []],
             default => throw new \LogicException(\sprintf('The invoices watch has no %s.', $kind)),
         };
 
@@ -107,6 +120,7 @@ final readonly class InvoiceWatch implements DeclaresWatch
             self::LATE_CUSTOMER => $this->lateCustomers($company, $today, $paging, $total, $request),
             self::UNSOLD_PRODUCTS => $this->unsoldProducts($company, $today, $paging, $total, $request),
             self::INSTRUMENTS_DUE => $this->instrumentsDue($company, $today, $paging, $total, $request),
+            self::REGIME_REFUSES_TAX => $this->refusedDrafts($company, $paging, $total, $request),
             default => throw new \LogicException(\sprintf('The invoices watch has no %s.', $kind)),
         };
     }
@@ -212,6 +226,33 @@ final readonly class InvoiceWatch implements DeclaresWatch
             'currency' => $company->getCurrency(),
             'days' => self::daysPast(new \DateTimeImmutable(self::text($row['due_on'])), $today),
         ]), $rows), $total, $request);
+    }
+
+    /**
+     * @param array{limit: int, offset: int} $paging
+     *
+     * @return Page<WatchItem>
+     */
+    private function refusedDrafts(Company $company, array $paging, int $total, PageRequest $request): Page
+    {
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT i.id, c.name, '.LeftOutTaxes::codes(self::DRAFT_TAX_IDS, 'c.tax_regime_id').' AS taxes '.self::REFUSED_DRAFTS.'
+                AND '.LeftOutTaxes::any(self::DRAFT_TAX_IDS, 'c.tax_regime_id').'
+              ORDER BY c.name, i.id
+              LIMIT :limit OFFSET :offset',
+            $this->refusedBindings($company) + $paging,
+        );
+
+        return new Page(array_map(static fn (array $row): WatchItem => new WatchItem(self::REGIME_REFUSES_TAX, self::text($row['id']), [
+            'customer' => self::text($row['name']),
+            'taxes' => self::text($row['taxes']),
+        ]), $rows), $total, $request);
+    }
+
+    /** @return array<string, string> */
+    private function refusedBindings(Company $company): array
+    {
+        return ['company' => $company->getId()->toRfc4122(), 'draft' => InvoiceStatus::Draft->value, 'type' => InvoiceType::Invoice->value, ...$this->leftOut->parameters($company)];
     }
 
     private static function daysPast(\DateTimeImmutable $day, \DateTimeImmutable $today): int
