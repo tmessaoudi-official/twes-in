@@ -13,6 +13,7 @@ use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
+use App\Shared\Application\ListLimits;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use Symfony\Component\HttpFoundation\Response;
@@ -232,6 +233,22 @@ final class StockMapSearchTest extends ApiTestCase
     {
         $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $productId ?? $this->productId, 'locationId' => $this->locationIds[$code], 'quantity' => $quantity]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+    }
+
+    /** The products a search names by id are held to what one question may name: up to it answered, more refused with it. */
+    public function testOneSearchNamesAsManyProductsAsOneQuestionMay(): void
+    {
+        $most = static::getContainer()->getParameter('app.list_limits')[ListLimits::LOOKUP_IDS];
+        $ids = static fn (int $count): string => implode('&', array_map(static fn (): string => 'productId[]='.Uuid::v7()->toRfc4122(), range(1, $count)));
+
+        $this->signedIn(['stock.read', 'product.read', 'product.write']);
+        $this->productId = $this->product();
+        $this->getJson($this->path('stock-whereabouts').'?productId[]='.$this->productId.'&'.$ids($most - 1));
+        self::assertResponseIsSuccessful();
+        $this->getJson($this->path('stock-whereabouts').'?'.$ids($most + 1));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'productId', 'reason' => 'selection_count', 'params' => ['max' => $most]]], $this->refusals());
     }
 
     private function path(string $resource, ?string $id = null): string

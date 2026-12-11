@@ -13,7 +13,6 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\QueryParameter;
-use App\Module\Inventory\Application\Count\ReadCountContext;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Provider\StockCountContextProvider;
 use Symfony\Component\Serializer\Attribute\Groups;
 
@@ -33,8 +32,8 @@ use Symfony\Component\Serializer\Attribute\Groups;
             normalizationContext: ['groups' => [self::READ], 'skip_null_values' => false],
             parameters: [
                 'productIds' => new QueryParameter(
-                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid'], 'maxItems' => ReadCountContext::MOST],
-                    description: 'The products counted. Left out, nothing is answered.',
+                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid']],
+                    description: 'The products counted, at most what one question may name (app.list_limits lookup.ids), more refused as selection_count. Left out, nothing is answered.',
                 ),
             ],
         ),

@@ -93,9 +93,6 @@ import { typedText } from '../shared/form/typed-text';
 import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
 import { codeText, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 
-/** How many products one question about a count may name (`ReadCountContext::MOST`). */
-const COUNT_CONTEXT_MOST = 100;
-
 /** Thrown when the API refuses; carries the code the UI translates. */
 export class InventoryRefused extends Error {
   /**
@@ -185,16 +182,16 @@ export class InventoryApi {
 
   /**
    * What a count of these products would change, asked in the background while a count is typed or scanned, so it
-   * shows no activity. The API takes at most a hundred at once; a longer sheet is asked in parts.
+   * shows no activity. One question names `IDS_PER_QUESTION` products at most; a longer sheet is asked in parts.
    */
   async countContexts(companyId: string, productIds: readonly string[]): Promise<CountContext[]> {
     const asked = [...new Set(productIds)];
     const answers: CountContext[] = [];
-    for (let at = 0; at < asked.length; at += COUNT_CONTEXT_MOST) {
+    for (const question of idQuestions(asked)) {
       answers.push(
         ...(await this.guard(async () => {
           let params = new HttpParams();
-          for (const id of asked.slice(at, at + COUNT_CONTEXT_MOST)) {
+          for (const id of question) {
             params = params.append('productIds[]', id);
           }
           const answer = await firstValueFrom(
@@ -343,18 +340,27 @@ export class InventoryApi {
 
   /**
    * Where goods are, as the map lights them: one answer per product that is somewhere, in the order asked. A product
-   * found nowhere answers no row, so it is absent here and the caller, which knows what it asked for, says so.
+   * found nowhere answers no row, so it is absent here and the caller, which knows what it asked for, says so. A list
+   * longer than one question names is asked in questions of `IDS_PER_QUESTION`, one after the other.
    */
   async whereabouts(companyId: string, productIds: readonly string[]): Promise<Whereabouts[]> {
     if (productIds.length === 0) return [];
     return this.guard(async () => {
-      let params = new HttpParams();
-      for (const id of productIds) params = params.append('productId[]', id);
-      const raw = await firstValueFrom(
-        this.http.get<StockWhereaboutStockWhereaboutRead[]>(path(companyId, 'stock-whereabouts'), {
-          params,
-        }),
-      );
+      const raw: StockWhereaboutStockWhereaboutRead[] = [];
+      for (const question of idQuestions(productIds)) {
+        let params = new HttpParams();
+        for (const id of question) params = params.append('productId[]', id);
+        raw.push(
+          ...(await firstValueFrom(
+            this.http.get<StockWhereaboutStockWhereaboutRead[]>(
+              path(companyId, 'stock-whereabouts'),
+              {
+                params,
+              },
+            ),
+          )),
+        );
+      }
       const found = new Map<string, Whereabouts>();
       for (const row of raw) {
         const product = found.get(row.productId) ?? {

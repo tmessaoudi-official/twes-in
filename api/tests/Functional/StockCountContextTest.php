@@ -18,6 +18,7 @@ use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Module\Products\Domain\ValueObject\ProductTracking;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
+use App\Shared\Application\ListLimits;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
@@ -138,15 +139,20 @@ final class StockCountContextTest extends ApiTestCase
         self::assertSame([$this->laptop], array_keys($this->context([$this->laptop, $theirs->getId()->toRfc4122()])));
     }
 
-    public function testItAnswersAtMostAsManyProductsAsASheetHolds(): void
+    /**
+     * A count's question names its products by id, so it is held to what one question may name, the operator's
+     * `lookup.ids`: every product answered up to it, more refused with the limit, never cut.
+     */
+    public function testItAnswersAsManyProductsAsOneQuestionNamesAndRefusesMoreWithTheLimit(): void
     {
-        $ids = array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(1, 101));
+        $most = static::getContainer()->getParameter('app.list_limits')[ListLimits::LOOKUP_IDS];
 
-        $this->getJson($this->contextPath($ids));
+        $this->getJson($this->contextPath([$this->laptop, ...array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(2, $most))]));
+        self::assertResponseIsSuccessful();
+        $this->getJson($this->contextPath(array_map(static fn (): string => Uuid::v7()->toRfc4122(), range(0, $most))));
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        // The route's own constraint refuses it first, on its parameter, still with no reason of its own.
-        self::assertSame([null, []], $this->refusalOf('productIds'));
+        self::assertSame([['propertyPath' => 'productIds', 'reason' => 'selection_count', 'params' => ['max' => $most]]], $this->refusals());
     }
 
     /**

@@ -28,9 +28,6 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class ReadCountContext
 {
-    /** As many products as a count sheet asks about at once. */
-    public const int MOST = 100;
-
     public function __construct(
         private StockMovementRepository $movements,
         private ProductRepository $products,

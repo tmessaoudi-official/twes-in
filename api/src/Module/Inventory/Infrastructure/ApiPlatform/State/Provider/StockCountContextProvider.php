@@ -15,8 +15,7 @@ use App\Module\Inventory\Application\Count\ReadCountContext;
 use App\Module\Inventory\Domain\ValueObject\StockLevel;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Resource\StockCountContextResource;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Security\StockPermission;
-use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
-use App\Shared\Infrastructure\ApiPlatform\Payload\Paging;
+use App\Shared\Infrastructure\ApiPlatform\Payload\AskedIds;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Symfony\Component\Uid\Uuid;
@@ -24,18 +23,16 @@ use Symfony\Component\Uid\Uuid;
 /** @implements ProviderInterface<StockCountContextResource> */
 final readonly class StockCountContextProvider implements ProviderInterface
 {
-    public function __construct(private ReadCountContext $context, private CompanyGuard $guard)
+    public function __construct(private ReadCountContext $context, private CompanyGuard $guard, private AskedIds $asked)
     {
     }
 
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): StockCountContextResource
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), StockPermission::READ);
-        $asked = Paging::uuids($operation, 'productIds');
-        // Answering the first hundred alone would leave a longer sheet's last lines saying nothing, as if all were well.
-        if (\count($asked) > ReadCountContext::MOST) {
-            throw DomainRule::refused('productIds', \sprintf('A count asks about at most %d products at once.', ReadCountContext::MOST), 'selection_count', ['max' => ReadCountContext::MOST]);
-        }
+        // Every product named is answered, up to what one question may name, more refused: answering the first ones
+        // alone would leave a longer sheet's last lines saying nothing, as if all were well.
+        $asked = $this->asked->of($operation, 'productIds');
 
         $resource = new StockCountContextResource();
         $resource->items = array_map(static fn (array $row): array => [

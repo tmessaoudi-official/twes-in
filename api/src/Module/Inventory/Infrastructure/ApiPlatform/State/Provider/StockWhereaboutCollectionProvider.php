@@ -15,7 +15,7 @@ use App\Module\Inventory\Application\StockMap\FindOnMap;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Resource\StockWhereaboutResource;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Security\StockPermission;
 use App\Module\Products\Domain\Repository\ProductRepository;
-use App\Shared\Infrastructure\ApiPlatform\Payload\Paging;
+use App\Shared\Infrastructure\ApiPlatform\Payload\AskedIds;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 
@@ -27,7 +27,7 @@ use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
  */
 final readonly class StockWhereaboutCollectionProvider implements ProviderInterface
 {
-    public function __construct(private FindOnMap $map, private ProductRepository $products, private CompanyGuard $guard)
+    public function __construct(private FindOnMap $map, private ProductRepository $products, private CompanyGuard $guard, private AskedIds $asked)
     {
     }
 
@@ -35,7 +35,8 @@ final readonly class StockWhereaboutCollectionProvider implements ProviderInterf
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), StockPermission::READ);
-        $asked = Paging::uuids($operation, 'productId');
+        // Every product named is answered, up to what one question may name, more refused with the limit.
+        $asked = $this->asked->of($operation, 'productId');
         $products = [];
         foreach ($this->products->ofIdsInCompany($asked, $company->getId()) as $product) {
             $products[$product->getId()->toRfc4122()] = $product;

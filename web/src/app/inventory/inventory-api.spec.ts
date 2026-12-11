@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { SILENT } from '../shared/feedback/activity-interceptor';
+import { IDS_PER_QUESTION, idQuestions } from '../shared/form/pick-api';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { InventoryApi } from './inventory-api';
 import type { StockLocationInput, StockLocationRow, StockMovementRow } from './inventory-types';
@@ -155,6 +156,54 @@ describe('InventoryApi', () => {
 
     // Nothing asked, nothing sent.
     expect(await api.whereabouts('c1', [])).toEqual([]);
+    http.verify();
+  });
+
+  it('finds a long list of products in questions of IDS_PER_QUESTION, never more at once', async () => {
+    const ids = Array.from({ length: IDS_PER_QUESTION + 1 }, (_, at) => `p${at}`);
+    const row = (productId: string) => ({
+      key: productId,
+      floorId: 'f1',
+      locationId: 'R1',
+      locationCode: 'R1',
+      locationName: 'R1',
+      productId,
+      productReference: productId,
+      productName: productId,
+      unitName: 'Pièce',
+      unitDecimals: 0,
+      quantity: '1.000',
+      lines: [{ locationId: 'R1', locationCode: 'R1', locationName: 'R1', quantity: '1.000' }],
+    });
+    const found = api.whereabouts('c1', ids);
+
+    for (const question of idQuestions(ids)) {
+      const request = await vi.waitFor(() =>
+        http.expectOne((each) => each.url === '/api/companies/c1/stock-whereabouts'),
+      );
+      expect(request.request.params.getAll('productId[]')).toEqual(question);
+      request.flush(question.map(row));
+    }
+
+    expect((await found).map((one) => one.productId)).toEqual(ids);
+    http.verify();
+  });
+
+  it('asks what a long count sheet would change in questions of IDS_PER_QUESTION, each product once', async () => {
+    const ids = Array.from({ length: IDS_PER_QUESTION + 1 }, (_, at) => `p${at}`);
+    const contexts = api.countContexts('c1', [...ids, 'p0']);
+
+    for (const question of idQuestions(ids)) {
+      const request = await vi.waitFor(() =>
+        http.expectOne((each) => each.url === '/api/companies/c1/stock-counts/context'),
+      );
+      expect(request.request.params.getAll('productIds[]')).toEqual(question);
+      request.flush({
+        items: question.map((productId) => ({ productId, places: [], homeLocationIds: [] })),
+      });
+    }
+
+    expect((await contexts).map((one) => one.productId)).toEqual(ids);
     http.verify();
   });
 

@@ -35,8 +35,8 @@ use Symfony\Component\Serializer\Attribute\Groups;
             normalizationContext: ['groups' => [self::READ], 'skip_null_values' => false],
             parameters: [
                 'productId' => new QueryParameter(
-                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid'], 'maxItems' => self::MOST],
-                    description: 'The products to find, answered in this order: one for a search, a delivery note\'s lines together. Left out, nothing is answered.',
+                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid']],
+                    description: 'The products to find, answered in this order: one for a search, a delivery note\'s lines together, at most what one question may name (app.list_limits lookup.ids), more refused as selection_count. Left out, nothing is answered.',
                     constraints: [],
                 ),
             ],
@@ -46,8 +46,6 @@ use Symfony\Component\Serializer\Attribute\Groups;
 final class StockWhereaboutResource
 {
     public const string READ = 'stock_whereabout:read';
-    /** As many products as one question may name: more lines than a delivery note holds in practice, and a bound. */
-    public const int MOST = 100;
 
     // No identifier: a row is an answer about a product, reached only through the uriTemplate above.
     #[ApiProperty(identifier: false)]
