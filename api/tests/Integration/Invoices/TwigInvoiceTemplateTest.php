@@ -128,13 +128,17 @@ final class TwigInvoiceTemplateTest extends KernelTestCase
                         // Every rule of the watermark that turns it turns it the company's way (the paid stamp's own tilt is not its).
                         preg_match_all('/\.watermark[^{]*\{[^}]*\}/', $html, $rules);
                         $turns = implode(' ', array_filter($rules[0], static fn (string $rule): bool => str_contains($rule, 'rotate(')));
-                        self::assertSame(1 === $copies ? 1 : 2, preg_match_all('/rotate\(/', $turns), $label);
+                        self::assertSame(2, preg_match_all('/rotate\(/', $turns), $label);
                         self::assertSame(preg_match_all('/rotate\(/', $turns), substr_count($turns, "rotate(-{$turn}deg)"), "$label: every turn is the company's");
                         if (1 === $copies) {
                             self::assertStringContainsString('<div class="watermark" style="font-size: '.$look->wordSizePtFor('BROUILLON').'pt">BROUILLON</div>', $html, $label);
                             self::assertStringNotContainsString('watermark-many', $html, $label);
+                            // One copy is one line centred on its own width: centred text wider than a box spanning the page
+                            // overflows to one side, and a turned word keeps its flat width in layout.
+                            self::assertStringContainsString(".watermark { inset-inline: auto; left: 50%; white-space: nowrap; transform: translateX(-50%) rotate(-{$turn}deg); }", $html, $label);
                             continue;
                         }
+                        self::assertStringNotContainsString('white-space: nowrap; transform: translateX(-50%)', $html, "$label: several copies keep the page's width");
                         self::assertStringContainsString('<div class="watermark watermark-many watermark-'.$spread->value.'" style="font-size: '.$look->wordSizePtFor('BROUILLON').'pt">'.str_repeat('<span>BROUILLON</span>', $copies).'</div>', $html, $label);
                         self::assertStringContainsString('.watermark-many { font-size: '.$look->wordSizePt().'pt; }', $html, $label);
                         [$columns, $rows] = $look->grid();
