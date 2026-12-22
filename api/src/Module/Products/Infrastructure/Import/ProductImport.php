@@ -56,6 +56,7 @@ use App\Module\Products\Application\Stock\ProductStockRefused;
 use App\Module\Products\Application\Stock\ReorderPointRefused;
 use App\Module\Products\Domain\Exception\InvalidProduct;
 use App\Module\Products\Domain\Model\Product;
+use App\Module\Products\Domain\Model\ProductBarcode;
 use App\Module\Products\Domain\Repository\ProductCategoryRepository;
 use App\Module\Products\Domain\Repository\ProductRepository;
 use App\Module\Products\Domain\ValueObject\Barcode;
@@ -195,14 +196,19 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
     }
 
     /** The stock a file moved is taken back by movements of its own (ImportedStock); its home and reorder point are not read back. */
-    public function cellsOf(Company $company, Uuid $id, array $columns): ?array
+    public function cellsOf(Company $company, Uuid $id, array $columns, array $named = []): ?array
     {
         $product = $this->products->ofIdInCompany($id, $company->getId());
         if (null === $product || $product->isMergedAway()) {
             return null;
         }
 
-        return $this->inFile($company, $product, new ImportContext(Uuid::v7(), columns: $columns), new ImportRecord(0, []));
+        return $this->inFile($company, $product, new ImportContext(Uuid::v7(), columns: $columns), new ImportRecord(0, $named));
+    }
+
+    public function writtenBeside(): array
+    {
+        return ['pack_quantity' => 'pack_barcode', 'supplier_code' => 'supplier_number', 'supplier_number' => 'supplier_code'];
     }
 
     public function notPutBack(): array
@@ -366,7 +372,13 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
 
                 return RowImported::Created;
             }
+            $linking = null !== $vendor && null === $existing->vendorLinkOf($vendor);
             $written = $this->manage->revise($company, $existing->getId(), $input, $actorUserId, costSource: CostChangeSource::Import);
+            // A vendor linked with a code of another's shows in no cell: the undo takes the link back as a row of its own.
+            $link = $linking && !$context->puttingBack ? $written->vendorLinkOf($vendor) : null;
+            if (null !== $link) {
+                $context->created('product_vendor', $link->getId());
+            }
             $this->noteBelowCost($written, $record, $seesCosts, $context, $notes);
             $after = $this->inFile($company, $written, $context, $record);
             $moved = [
@@ -385,7 +397,11 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
             if (!$notes->changedBetween($before, $after)) {
                 return RowImported::Unchanged;
             }
-            $context->changed('product', $written->getId(), ['reference' => $written->getReference()], $notes->changes());
+            $context->changed('product', $written->getId(), ['reference' => $written->getReference(), ...array_filter([
+                'pack_barcode' => $record->value('pack_barcode') ?? '',
+                'supplier_code' => $record->value('supplier_code') ?? '',
+                'supplier_number' => $record->value('supplier_number') ?? '',
+            ])], $notes->changes());
 
             return RowImported::Updated;
         } catch (InvalidProduct $refused) {
@@ -549,7 +565,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
         });
         $cells = [];
         foreach (array_diff($context->columns, self::STOCK_COLUMNS) as $column) {
-            $cells[$column] = ProductInFile::cell($product, $column, $codes, $record->value('pack_barcode'), $record->value('supplier_code'), $record->value('supplier_number'));
+            $cells[$column] = ProductInFile::cell($product, $column, $codes, $record->value('pack_barcode'), $record->value('supplier_code'), $record->value('supplier_number'), $record->value('barcode'));
         }
 
         return $cells;
@@ -652,8 +668,8 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
             $faults->read(static fn (): ?ProductTracking => self::tracking($record)),
             // Somebody who sees no cost is shown no supplier's code, so the product form's rule keeps them as stored.
             seesCosts: $seesCosts,
-            // The vendor the row names is added to those the product is bought from; a file removes none.
-            vendorIds: null === $vendor ? null : self::withVendor($current, $vendor),
+            // The vendor the row names is added to those the product is bought from; a file removes none, only its undo.
+            vendorIds: null === $vendor ? self::withoutVendor($current, $record) : self::withVendor($current, $vendor),
             check: $faults->read(fn (): ?ProductCheckInput => $this->check($record, $current, $aside)),
             // A unit the row does not name is not one confirmed, on a new product as on one found again.
             unitNamed: null !== $record->value('unit_code'),
@@ -739,10 +755,11 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
     }
 
     /**
-     * The codes the product is written with: the unit code the row gives
-     * replaces the unit row and comes first; the pack and the supplier's code it gives are added, or update the one the
-     * product holds under that code; nothing the row does not name is removed. A supplier's code is only for somebody
-     * who sees costs: for anybody else the product's are left out here and kept as stored by the use case.
+     * The codes the product is written with: the unit code the row gives, unless the product holds it already, takes
+     * the place of the one its file would show, the first; the pack and the supplier's code it gives are added, or
+     * update the one the product holds under that code; nothing else is removed. A row an import's undo writes back
+     * names the code it takes the place of, and that one alone goes. A supplier's code is only for somebody who sees
+     * costs: for anybody else the product's are left out here and kept as stored by the use case.
      *
      * The supplier the row names by number is returned beside them: the product is bought from it, code or not.
      *
@@ -751,23 +768,25 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
      */
     private function codes(Company $company, ImportRecord $record, ?Product $current, bool $seesCosts, RowFaults $faults, RowNotes $notes): array
     {
+        $unit = $record->value('barcode');
+        $replaced = $record->inPlaceOf['barcode'] ?? null;
+        if (null !== $unit && null === $replaced && null !== $current && null === ProductInFile::held($current, BarcodeRole::Unit, $unit)) {
+            $replaced = ProductInFile::held($current, BarcodeRole::Unit, null)?->getCode();
+        }
+        $going = array_map(Barcode::keyOf(...), array_filter([
+            BarcodeRole::Unit->value => $replaced,
+            BarcodeRole::Pack->value => $record->inPlaceOf['pack_barcode'] ?? null,
+            BarcodeRole::Supplier->value => $record->inPlaceOf['supplier_code'] ?? null,
+        ], static fn (?string $code): bool => null !== $code));
         $codes = [];
-        // A code the row empties goes, a supplier's only for who may see it.
-        $emptied = array_filter([BarcodeRole::Unit->value => 'barcode', BarcodeRole::Pack->value => 'pack_barcode', BarcodeRole::Supplier->value => 'supplier_code'], static fn (string $column): bool => $record->empties($column));
         foreach ($current?->getBarcodes() ?? [] as $row) {
-            if (isset($emptied[$row->getRole()->value]) && ($seesCosts || BarcodeRole::Supplier !== $row->getRole())) {
-                continue;
-            }
-            if ($seesCosts || BarcodeRole::Supplier !== $row->getRole()) {
+            // A code taken the place of goes, a supplier's only for who may see it.
+            if (($going[$row->getRole()->value] ?? null) !== $row->getMatchKey() && ($seesCosts || BarcodeRole::Supplier !== $row->getRole())) {
                 $codes[] = [new BarcodeInput($row->getRole()->value, $row->getCode(), $row->getQuantity(), $row->getSupplier()?->getId()), []];
             }
         }
-        $unit = $record->value('barcode');
         if (null !== $unit) {
-            $codes = [
-                [new BarcodeInput(BarcodeRole::Unit->value, $unit, 1), self::codeColumns('barcode')],
-                ...array_values(array_filter($codes, static fn (array $code): bool => BarcodeRole::Unit->value !== $code[0]->role)),
-            ];
+            $codes = self::placed($codes, self::heldAt($codes, BarcodeRole::Unit, $unit), [new BarcodeInput(BarcodeRole::Unit->value, $unit, 1), self::codeColumns('barcode')]);
         }
 
         $pack = $record->value('pack_barcode');
@@ -813,6 +832,26 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
         }
 
         return [...$ids, $vendor];
+    }
+
+    /**
+     * The vendors the product is bought from, without the one a file had linked and its undo takes back; null, which
+     * keeps them, where nothing is taken back or another code of that vendor still needs the link.
+     *
+     * @return list<Uuid>|null
+     */
+    private static function withoutVendor(?Product $current, ImportRecord $record): ?array
+    {
+        $number = $record->empties('supplier_number') ? $record->inPlaceOf['supplier_number'] : null;
+        if (null === $current || null === $number) {
+            return null;
+        }
+        $going = Barcode::keyOf($record->inPlaceOf['supplier_code'] ?? '');
+        if (array_any($current->getBarcodes(), static fn (ProductBarcode $code): bool => $number === $code->getSupplier()?->getNumber() && $going !== $code->getMatchKey())) {
+            return null;
+        }
+
+        return array_values(array_map(static fn (Vendor $held): Uuid => $held->getId(), array_filter($current->getVendors(), static fn (Vendor $held): bool => $number !== $held->getNumber())));
     }
 
     /**

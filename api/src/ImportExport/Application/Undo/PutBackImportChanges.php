@@ -62,14 +62,16 @@ final readonly class PutBackImportChanges
             $subject = $subjects[$table] ?? throw new \LogicException(\sprintf('An import changed rows of %s, which is no record.', $table));
             $labels = $this->store->labels($company->getId(), $subject, array_map(static fn (array $row): Uuid => $row['id'], $rows));
             foreach ($rows as $row) {
-                $label = $labels[$row['id']->toRfc4122()] ?? implode(' ', $row['identity']);
+                $identity = $import->identityColumns();
+                $label = $labels[$row['id']->toRfc4122()] ?? implode(' ', array_intersect_key($row['identity'], array_flip($identity)));
                 $changes = array_values(array_filter($row['changes'], static fn (array $change): bool => !\in_array($change['column'], $import->notPutBack(), true)));
                 if ([] === $changes) {
                     continue;
                 }
-                $identity = $import->identityColumns();
                 $columns = array_values(array_unique([...$identity, ...array_column($changes, 'column')]));
-                $now = $import->cellsOf($company, $row['id'], $columns);
+                // Read as the file named them: one of several is found by the value the undo expects to find there.
+                $named = [...$row['identity'], ...array_filter(array_column($changes, $forward ? 'before' : 'after', 'column'), static fn (string $was): bool => '' !== $was)];
+                $now = $import->cellsOf($company, $row['id'], $columns, $named);
                 if (null === $now) {
                     $kept[] = ['label' => $label, 'column' => null, 'reason' => self::GONE];
                     continue;
@@ -91,7 +93,7 @@ final readonly class PutBackImportChanges
                 if ([] === $targets) {
                     continue;
                 }
-                $refused = $this->write($company, $import, $row['id'], $now, $identity, $targets, $actorUserId);
+                $refused = $this->write($company, $import, $row['id'], $now, $identity, $targets, $named, $actorUserId);
                 foreach ($refused as $column) {
                     $kept[] = ['label' => $label, 'column' => $column, 'reason' => self::REFUSED];
                 }
@@ -110,29 +112,31 @@ final readonly class PutBackImportChanges
      * @param array<string, string> $now      the record's cells as it stands
      * @param list<string>          $identity
      * @param array<string, string> $targets  the values to write, by column
+     * @param array<string, string> $named    the cells saying which of several the values speak of, by column
      *
      * @return list<string> the columns that did not end at the value wanted
      */
-    private function write(Company $company, DeclaresImport&ReadsImportedCells $import, Uuid $id, array $now, array $identity, array $targets, ?Uuid $actorUserId): array
+    private function write(Company $company, DeclaresImport&ReadsImportedCells $import, Uuid $id, array $now, array $identity, array $targets, array $named, ?Uuid $actorUserId): array
     {
         $values = [];
         foreach ($identity as $column) {
             $values[$column] = $now[$column] ?? '';
         }
-        $emptied = [];
+        $beside = $import->writtenBeside();
         foreach ($targets as $column => $value) {
-            if ('' === $value) {
-                $emptied[] = $column;
-            } else {
-                $values[$column] = $value;
+            $values[$column] = $value;
+            $other = $beside[$column] ?? null;
+            if ('' !== $value && null !== $other && !isset($targets[$other])) {
+                $values[$other] = $named[$other] ?? '';
             }
         }
         $values = array_filter($values, static fn (string $value): bool => '' !== $value);
-        $columns = array_values(array_unique([...$identity, ...array_keys($targets)]));
+        $inPlaceOf = array_intersect_key($now, $targets);
+        $columns = array_values(array_unique([...$identity, ...array_keys($targets), ...array_keys($values)]));
         $context = new ImportContext(Uuid::v7(), columns: $columns, puttingBack: true);
         try {
-            $this->transactions->run(static function () use ($company, $import, $values, $emptied, $context, $actorUserId): void {
-                $done = $import->import($company, new ImportRecord(1, $values, emptied: $emptied), ImportMode::Upsert, $actorUserId, new RowNotes(), $context);
+            $this->transactions->run(static function () use ($company, $import, $values, $inPlaceOf, $context, $actorUserId): void {
+                $done = $import->import($company, new ImportRecord(1, $values, inPlaceOf: $inPlaceOf), ImportMode::Upsert, $actorUserId, new RowNotes(), $context);
                 if (RowImported::Created === $done || [] !== $context->createdRecords() || [] !== $context->removedRecords()) {
                     throw new \LogicException('Putting back what an import changed writes the record found again, and nothing else.');
                 }
@@ -140,8 +144,11 @@ final readonly class PutBackImportChanges
         } catch (RowRejected) {
             return array_keys($targets);
         }
-        $after = $import->cellsOf($company, $id, array_keys($targets)) ?? throw new \LogicException('A record just written back is there.');
+        $after = $import->cellsOf($company, $id, array_keys($targets), [...$named, ...array_filter($targets, static fn (string $value): bool => '' !== $value)]) ?? throw new \LogicException('A record just written back is there.');
 
-        return array_values(array_filter(array_keys($targets), static fn (string $column): bool => ($after[$column] ?? '') !== $targets[$column]));
+        // A cell emptied may show another of several, given since: what the file had left there is gone all the same.
+        return array_values(array_filter(array_keys($targets), static fn (string $column): bool => '' === $targets[$column]
+            ? '' !== ($after[$column] ?? '') && $after[$column] === $now[$column]
+            : ($after[$column] ?? '') !== $targets[$column]));
     }
 }

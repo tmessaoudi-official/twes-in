@@ -25,12 +25,14 @@ final class ProductInFile
      * A product has several packs and several suppliers' codes, and a row of a file names one of each: the cells of a
      * pack and of a supplier's code are those of the code `$pack` and `$supplierCode` name, blank when the product does
      * not hold it, so a code a row adds shows as a change. Named by nothing, as an export is, they are the first held.
+     * The unit code is the one `$unit` names where the product holds it, else the first held, which that one replaces.
      * A supplier named without a code is one the product is bought from: its number when the product is linked to it,
-     * blank when not; an export with no supplier's code writes the first such supplier.
+     * blank when not, as is one named with a code of theirs the product does not hold yet; an export with no supplier's
+     * code writes the first such supplier.
      *
      * @param array<string, string> $taxCodes by tax id
      */
-    public static function cell(Product $product, string $column, array $taxCodes, ?string $pack = null, ?string $supplierCode = null, ?string $supplierNumber = null): string
+    public static function cell(Product $product, string $column, array $taxCodes, ?string $pack = null, ?string $supplierCode = null, ?string $supplierNumber = null, ?string $unit = null): string
     {
         $details = $product->getDetails();
 
@@ -45,7 +47,7 @@ final class ProductInFile
             'category' === $column => $product->getCategory()?->getName() ?? '',
             'unit_price_net' === $column => $details->unitPriceNet,
             'cost_price' === $column => $details->costPrice ?? '',
-            'barcode' === $column => self::unitBarcode($product),
+            'barcode' === $column => (self::held($product, BarcodeRole::Unit, $unit) ?? self::held($product, BarcodeRole::Unit, null))?->getCode() ?? '',
             'pack_barcode' === $column => self::held($product, BarcodeRole::Pack, $pack)?->getCode() ?? '',
             'pack_quantity' === $column => (string) (self::held($product, BarcodeRole::Pack, $pack)?->getQuantity() ?? ''),
             'supplier_number' === $column => self::supplierNumber($product, $supplierCode, $supplierNumber),
@@ -59,22 +61,14 @@ final class ProductInFile
         };
     }
 
-    private static function unitBarcode(Product $product): string
-    {
-        foreach ($product->getBarcodes() as $barcode) {
-            if (BarcodeRole::Unit === $barcode->getRole()) {
-                return $barcode->getCode();
-            }
-        }
-
-        return '';
-    }
-
     private static function supplierNumber(Product $product, ?string $supplierCode, ?string $supplierNumber): string
     {
         $code = self::held($product, BarcodeRole::Supplier, $supplierCode);
-        if (null !== $supplierCode || null !== $code && null === $supplierNumber) {
-            return $code?->getSupplier()?->getNumber() ?? '';
+        if (null !== $code && (null !== $supplierCode || null === $supplierNumber)) {
+            return $code->getSupplier()?->getNumber() ?? '';
+        }
+        if (null !== $supplierCode && null === $supplierNumber) {
+            return '';
         }
         foreach ($product->getVendors() as $vendor) {
             if (null === $supplierNumber || $supplierNumber === $vendor->getNumber()) {

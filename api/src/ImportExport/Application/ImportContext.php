@@ -88,7 +88,9 @@ final class ImportContext
      * changes): « Annuler cet import » writes the cells back as they were, through the subject's own import.
      *
      * @param array<string, string>                                      $identity the cells the row was found again by,
-     *                                                                             which name the record once it is gone
+     *                                                                             which name the record once it is gone,
+     *                                                                             and those saying which of several the
+     *                                                                             row spoke of (a pack's code)
      * @param list<array{column: string, before: string, after: string}> $changes
      */
     public function changed(string $table, Uuid $id, array $identity, array $changes): void

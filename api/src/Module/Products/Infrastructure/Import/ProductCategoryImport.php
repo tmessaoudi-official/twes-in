@@ -80,11 +80,16 @@ final readonly class ProductCategoryImport implements DeclaresImport, ReadsImpor
     {
     }
 
-    public function cellsOf(Company $company, Uuid $id, array $columns): ?array
+    public function cellsOf(Company $company, Uuid $id, array $columns, array $named = []): ?array
     {
         $category = $this->categories->ofIdInCompany($id, $company->getId());
 
         return null === $category ? null : self::inFile($category, new ImportContext(Uuid::v7(), columns: $columns));
+    }
+
+    public function writtenBeside(): array
+    {
+        return [];
     }
 
     public function notPutBack(): array

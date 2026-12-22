@@ -20,6 +20,7 @@ use App\Module\Inventory\Domain\ValueObject\StockLossReason;
 use App\Module\Products\Application\BarcodeInput;
 use App\Module\Products\Application\ManageProducts;
 use App\Module\Products\Domain\Model\Product;
+use App\Module\Products\Domain\Model\ProductBarcode;
 use App\Module\Products\Domain\ValueObject\BarcodeRole;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
@@ -587,6 +588,79 @@ final class ImportUndoTest extends ApiTestCase
         self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM product_barcode WHERE product_id = ?', [$this->productId]));
     }
 
+    /**
+     * A file writes one of the codes of each kind a product holds: taken back, that one goes, and every code the product
+     * held before or was given since stays, with the vendors it is bought from.
+     */
+    public function testOnlyTheCodesAFileGaveAreTakenBack(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $this->codesOf([['unit', '3017620422003', 1, null], ['unit', '6191234567897', 1, null], ['pack', '16191234567894', 12, null], ['supplier', 'SOT-1', 1, 'F-001']]);
+        $held = $this->codes();
+        $run = $this->imported('products', "reference,name,barcode,pack_barcode,pack_quantity,supplier_number,supplier_code\nP-OLD,Marteau,8000000000019,13017620422000,24,F-002,QS-12\n", 'upsert');
+        self::assertSame(['F-001', 'F-002'], $this->vendorsOf('P-OLD'));
+        // Given since, by a person: neither the file's nor its undo's.
+        $this->codesOf([['unit', '6191234567897', 1, null], ['unit', '8000000000019', 1, null], ['pack', '16191234567894', 12, null], ['pack', '13017620422000', 24, null], ['pack', 'LOT-6', 6, null], ['supplier', 'SOT-1', 1, 'F-001'], ['supplier', 'QS-12', 1, 'F-002']]);
+
+        $this->undo($run);
+
+        $this->assertImportStands();
+        self::assertSame([['P-OLD Marteau'], [], []], [$this->json()['changesPutBack'], $this->json()['changesKept'], $this->json()['rowsKept']]);
+        self::assertSame([$held[0], $held[1], $held[2], ['pack', 'LOT-6', 6, null], $held[3]], $this->codes());
+        self::assertSame(['F-001'], $this->vendorsOf('P-OLD'));
+    }
+
+    /** What a file changed of a code the product held goes back on that code: how many a pack holds, and whose it is. */
+    public function testWhatAFileChangedOfACodeGoesBackOnThatCode(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $this->codesOf([['pack', '13017620422000', 6, null], ['pack', '16191234567894', 12, null], ['supplier', 'AAA-1', 1, 'F-001'], ['supplier', 'SOT-1', 1, 'F-001']]);
+        $held = $this->codes();
+        $run = $this->imported('products', "reference,name,pack_barcode,pack_quantity,supplier_number,supplier_code\nP-OLD,Marteau,16191234567894,24,F-002,SOT-1\n", 'upsert');
+        self::assertSame(['F-001', 'F-002'], $this->vendorsOf('P-OLD'));
+        self::assertNotSame($held, $this->codes());
+
+        $this->undo($run);
+
+        $this->assertImportStands();
+        self::assertSame([['P-OLD Marteau'], [], []], [$this->json()['changesPutBack'], $this->json()['changesKept'], $this->json()['rowsKept']]);
+        self::assertSame($held, $this->codes());
+        self::assertSame(['F-001'], $this->vendorsOf('P-OLD'));
+    }
+
+    /** The bin's restore of the undo writes the file's codes again, over none but those the undo put back. */
+    public function testTheCodesTakenBackAreWrittenAgainWhenTheUndoIs(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $this->codesOf([['unit', '3017620422003', 1, null], ['unit', '6191234567897', 1, null], ['pack', '16191234567894', 12, null], ['supplier', 'SOT-1', 1, 'F-001']]);
+        $held = $this->codes();
+        $run = $this->imported('products', "reference,name,unit_code,unit_price_net,barcode,pack_barcode,pack_quantity,supplier_number,supplier_code\nP-NEW,Clou,H87,1,,,,,\nP-OLD,Marteau,,,8000000000019,13017620422000,24,F-002,QS-12\n", 'upsert');
+        $written = $this->codes();
+        $this->undo($run);
+        $this->assertImportStands();
+        self::assertSame($held, $this->codes());
+
+        $this->queueJob($this->path('record-removals/'.$this->stringAt($this->json(), 'removal').'/restore-job'));
+
+        $this->assertImportStands();
+        self::assertSame($written, $this->codes());
+        self::assertSame(['F-001', 'F-002'], $this->vendorsOf('P-OLD'));
+    }
+
+    /** A vendor a file linked without a code goes with it; one given a code since stays, and why is said. */
+    public function testAVendorAProductsFileLinkedIsTakenBack(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $run = $this->imported('products', "reference,name,supplier_number\nP-OLD,Marteau,F-002\n", 'upsert');
+        self::assertSame(['F-002'], $this->vendorsOf('P-OLD'));
+
+        $this->undo($run);
+
+        $this->assertImportStands();
+        self::assertSame([], $this->json()['changesKept']);
+        self::assertSame([], $this->vendorsOf('P-OLD'));
+    }
+
     /** The stock a file brought is taken back by movements; the home it gave is not read back, and is said. */
     public function testAHomeTheFileGaveIsSaidAsNotPutBack(): void
     {
@@ -738,6 +812,30 @@ final class ImportUndoTest extends ApiTestCase
     private function vendorsOf(string $reference): array
     {
         return self::strings($this->em()->getConnection()->fetchFirstColumn('SELECT v.number FROM product_vendor pv JOIN vendor v ON v.id = pv.vendor_id JOIN product p ON p.id = pv.product_id WHERE p.reference = ? ORDER BY v.number', [$reference]));
+    }
+
+    /** @param list<array{string, string, int, ?string}> $codes role, code, quantity and the vendor's number */
+    private function codesOf(array $codes): void
+    {
+        $this->em()->clear();
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $vendorOf = function (?string $number): ?Uuid {
+            $id = null === $number ? null : $this->em()->getConnection()->fetchOne('SELECT id::text FROM vendor WHERE number = ?', [$number]);
+
+            return \is_string($id) ? Uuid::fromString($id) : null;
+        };
+        static::getContainer()->get(ManageProducts::class)->replaceBarcodes($company, Uuid::fromString($this->productId), array_map(static fn (array $code): BarcodeInput => new BarcodeInput($code[0], $code[1], $code[2], $vendorOf($code[3])), $codes), null);
+    }
+
+    /** @return list<array{string, string, int, ?string}> the product's codes: role, code, quantity and the vendor's number */
+    private function codes(): array
+    {
+        $this->em()->clear();
+        $product = $this->em()->find(Product::class, Uuid::fromString($this->productId));
+        self::assertNotNull($product);
+
+        return array_map(static fn (ProductBarcode $row): array => [$row->getRole()->value, $row->getCode(), $row->getQuantity(), $row->getSupplier()?->getNumber()], $product->getBarcodes());
     }
 
     private function onHand(string $reference): string

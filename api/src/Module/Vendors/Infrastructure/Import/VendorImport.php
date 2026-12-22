@@ -152,7 +152,7 @@ final readonly class VendorImport implements DeclaresImport, ReadsImportedCells
         }
     }
 
-    public function cellsOf(Company $company, Uuid $id, array $columns): ?array
+    public function cellsOf(Company $company, Uuid $id, array $columns, array $named = []): ?array
     {
         $vendor = $this->vendors->ofIdInCompany($id, $company->getId());
         if (null === $vendor || $vendor->isMergedAway()) {
@@ -160,6 +160,11 @@ final readonly class VendorImport implements DeclaresImport, ReadsImportedCells
         }
 
         return $this->inFile($vendor, new ImportContext(Uuid::v7(), columns: $columns), $this->categoryNames($company));
+    }
+
+    public function writtenBeside(): array
+    {
+        return [];
     }
 
     public function notPutBack(): array

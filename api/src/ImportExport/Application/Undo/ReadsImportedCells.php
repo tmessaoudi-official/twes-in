@@ -19,12 +19,22 @@ use Symfony\Component\Uid\Uuid;
 interface ReadsImportedCells
 {
     /**
-     * @param list<string> $columns
+     * @param list<string>          $columns
+     * @param array<string, string> $named   the cells saying which of several the others speak of, by column: a product
+     *                                       holds several packs, and a row writes the quantity of the one it names
      *
      * @return array<string, string>|null the cells by column, a column it does not read back left out (said then as not
      *                                    put back), or null when the record is gone or merged into another
      */
-    public function cellsOf(Company $company, Uuid $id, array $columns): ?array;
+    public function cellsOf(Company $company, Uuid $id, array $columns, array $named = []): ?array;
+
+    /**
+     * The columns whose value is written only beside another cell of the row, which says what it speaks of: a pack's
+     * quantity beside its code.
+     *
+     * @return array<string, string> the other column, by column
+     */
+    public function writtenBeside(): array;
 
     /**
      * @return list<string> the columns the import changes but never puts back, for something else takes them back (the

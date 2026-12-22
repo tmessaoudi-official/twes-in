@@ -1187,6 +1187,31 @@ Cheville 10 mm,6191234567897
         self::assertSame([['unit', '036000291452', 1], ['pack', '16191234567894', 100]], self::codes($this->product('VIS-6X40')));
     }
 
+    /**
+     * A product may answer to several unit codes, and a file writes one: it takes the place of the one the file would
+     * show, the first, and every other stays; a code the product holds already changes nothing.
+     */
+    public function testAnUpsertedBarcodeKeepsTheProductsOtherUnitCodes(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $this->import($this->twoProducts());
+        $this->assertImportStands();
+        $screw = $this->product('VIS-6X40');
+        $screw->replaceBarcodes([new BarcodeLine(BarcodeRole::Unit, new Barcode('3017620422003'), 1), new BarcodeLine(BarcodeRole::Unit, new Barcode('6191234567897'), 1), new BarcodeLine(BarcodeRole::Pack, new Barcode('16191234567894'), 100)], self::heldNow());
+        $this->em()->flush();
+        $this->em()->clear();
+
+        $this->import("reference,name,barcode\nVIS-6X40,,6191234567897\n", mode: 'upsert', dryRun: true);
+        self::assertSame([[], [2]], [$this->json()['updated'], $this->json()['unchanged']], 'a code already held is no change');
+
+        $this->import("reference,name,barcode\nVIS-6X40,,8000000000019\n", mode: 'upsert');
+
+        $this->assertImportStands();
+        self::assertSame([['line' => 2, 'column' => 'barcode', 'before' => '3017620422003', 'after' => '8000000000019']], $this->json()['changes']);
+        $this->em()->clear();
+        self::assertSame([['unit', '6191234567897', 1], ['unit', '8000000000019', 1], ['pack', '16191234567894', 100]], self::codes($this->product('VIS-6X40')));
+    }
+
     public function testARowNamesWhereTheProductNormallyLivesByTheLocationsCode(): void
     {
         $this->aZoneCoded('Z1');

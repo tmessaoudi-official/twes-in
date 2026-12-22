@@ -172,7 +172,7 @@ final readonly class CustomerImport implements DeclaresImport, ReadsImportedCell
     {
     }
 
-    public function cellsOf(Company $company, Uuid $id, array $columns): ?array
+    public function cellsOf(Company $company, Uuid $id, array $columns, array $named = []): ?array
     {
         $customer = $this->customers->ofIdInCompany($id, $company->getId());
         if (null === $customer || $customer->isMergedAway()) {
@@ -180,6 +180,11 @@ final readonly class CustomerImport implements DeclaresImport, ReadsImportedCell
         }
 
         return $this->inFile($company, $customer, new ImportContext(Uuid::v7(), columns: $columns), $this->taxCodes($company));
+    }
+
+    public function writtenBeside(): array
+    {
+        return [];
     }
 
     public function notPutBack(): array
