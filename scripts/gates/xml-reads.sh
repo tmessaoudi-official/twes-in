@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # XML from outside is parsed only where a document type is refused first: libxml2 has had its flaws in handling one
-# (CVE-2026-6653, no fix in the image's Debian), and an uploaded workbook reached it (security map supply F3). A site is
-# a line of api/src that parses XML: XMLReader (`XMLReader::from…`, `XMLReader::open`, `new XMLReader`, or `->open(` in a
-# file naming XMLReader), SimpleXML (`simplexml_load…`, `new SimpleXMLElement(`), DOM (`DOMDocument::load…`,
-# `->loadXML(`, `->load(` in a file naming DOMDocument, `Dom\XMLDocument::createFrom…`), `xml_parse(` and openspout's
-# XLSX or ODS reader, which parse with XMLReader. Each file allowed below says why it may: it refuses a declared document
-# type before parsing, or parses only XML the API itself wrote. An allowed file that no longer parses is refused too, so
-# the list never outlives its reason. Usage: xml-reads.sh [--root DIR]
+# (CVE-2026-6653, no fix in the image's Debian), and an uploaded workbook reached it (security map supply F3). A site
+# is a line of api/src that parses XML: XMLReader (any static call of it, `->XML(`, `new XMLReader`, or `->open(` in a
+# file naming XMLReader), SimpleXML (`simplexml_load…`, `new SimpleXMLElement(` or its iterator), DOM
+# (`DOMDocument::load…`, `->loadXML(`, `->load(` in a file naming DOMDocument, `Dom\XMLDocument::createFrom…`),
+# `xml_parse(` or `xml_parse_into_struct(`, and openspout's XLSX or ODS reader, which parse with XMLReader. Each file
+# allowed below says why it may: it refuses a declared document type before parsing, or parses only XML the API itself
+# wrote. An allowed file that no longer parses is refused too, so the list never outlives its reason.
+# Usage: xml-reads.sh [--root DIR]
 set -uo pipefail
 export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -21,7 +22,7 @@ declare -A seen=()
 
 if [[ ! -d "$root/api/src" ]]; then problems+=("found no api/src")
 else
-  direct='XMLReader::(from|open)|new[[:space:]]+\\?XMLReader\b|simplexml_load|new[[:space:]]+\\?SimpleXMLElement[[:space:]]*\(|DOMDocument::load|->loadXML[[:space:]]*\(|XMLDocument::createFrom|\bxml_parse[[:space:]]*\(|OpenSpout\\Reader\\(XLSX|ODS)'
+  direct='XMLReader::[a-zA-Z]+[[:space:]]*\(|->XML[[:space:]]*\(|new[[:space:]]+\\?XMLReader\b|simplexml_load|new[[:space:]]+\\?SimpleXML(Element|Iterator)[[:space:]]*\(|DOMDocument::load|->loadXML[[:space:]]*\(|XMLDocument::createFrom|\bxml_parse(_into_struct)?[[:space:]]*\(|OpenSpout\\Reader\\(XLSX|ODS)'
   while IFS=: read -r file n line; do
     code=${line#"${line%%[![:space:]]*}"}
     # A comment that names a parser is not a parse.
@@ -37,7 +38,7 @@ else
     seen[$rel]=1
     [[ -n "${allowed[$rel]:-}" ]] && continue
     problems+=("$rel:$n: ${code:0:110}")
-  done < <(grep -rnE --include='*.php' 'XMLReader|simplexml_load|SimpleXMLElement|DOMDocument|loadXML|XMLDocument::createFrom|xml_parse|OpenSpout\\Reader\\(XLSX|ODS)|->open[[:space:]]*\(|->load[[:space:]]*\(' "$root/api/src")
+  done < <(grep -rnE --include='*.php' 'XMLReader|->XML[[:space:]]*\(|simplexml_load|SimpleXMLElement|SimpleXMLIterator|DOMDocument|loadXML|XMLDocument::createFrom|xml_parse|OpenSpout\\Reader\\(XLSX|ODS)|->open[[:space:]]*\(|->load[[:space:]]*\(' "$root/api/src")
   for rel in "${!allowed[@]}"; do
     [[ -n "${seen[$rel]:-}" ]] || problems+=("$rel is allowed but parses no XML any more: take it off the list")
   done

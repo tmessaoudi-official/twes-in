@@ -46,6 +46,21 @@ out=$(run "$d"); check "the new DOM API's createFromString is refused" $? 1 "$ou
 d=$(tree); printf '<?php\n$ok = xml_parse($parser, $body, true);\n' > "$d/api/src/Other/Feed.php"
 out=$(run "$d"); check "xml_parse is refused" $? 1 "$out" "Feed.php:2"
 
+d=$(tree); printf '<?php\n$r = \\XMLReader::XML($body);\n' > "$d/api/src/Other/Feed.php"
+out=$(run "$d"); check "XMLReader::XML, which reads a string, is refused" $? 1 "$out" "Feed.php:2"
+
+d=$(tree); printf '<?php\n$r = new Reader(); // extends XMLReader\n$r->XML($body);\n' > "$d/api/src/Other/Feed.php"
+out=$(run "$d"); check "->XML( on a reader is refused" $? 1 "$out" "Feed.php:3"
+
+d=$(tree); printf '<?php\nxml_parse_into_struct($parser, $body, $values);\n' > "$d/api/src/Other/Feed.php"
+out=$(run "$d"); check "xml_parse_into_struct is refused" $? 1 "$out" "Feed.php:2"
+
+d=$(tree); printf '<?php\n$x = new \\SimpleXMLIterator($body);\n' > "$d/api/src/Other/Feed.php"
+out=$(run "$d"); check "SimpleXML's iterator, which parses as its element does, is refused" $? 1 "$out" "Feed.php:2"
+
+d=$(tree); printf '<?php\nif (\\XMLReader::ELEMENT === $type) {\n    $n = 1;\n}\n' > "$d/api/src/Other/Kinds.php"
+out=$(run "$d"); check "a constant of XMLReader parses nothing" $? 0 "$out" "OK"
+
 d=$(tree); printf '<?php\nuse OpenSpout\\Reader\\ODS\\Reader;\n' > "$d/api/src/Other/Feed.php"
 out=$(run "$d"); check "openspout's ODS reader elsewhere is refused" $? 1 "$out" "Feed.php:2"
 
