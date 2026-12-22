@@ -18,6 +18,7 @@ use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Model\Role;
 use App\Tests\Concurrency\Support\Outcome;
 use App\Tests\Concurrency\Support\Race;
+use App\Tests\Concurrency\Support\Steps\ActWhileTakenOffTheCompany;
 use App\Tests\Concurrency\Support\Steps\LeaveACompanyOwnerless;
 use App\Tests\Concurrency\Support\Steps\LowerOrRemoveAnOwner;
 use App\Tests\Concurrency\Support\Steps\SwitchAModule;
@@ -69,6 +70,40 @@ final class CompanyRulesRaceTest extends ApiTestCase
 
         self::assertOneDone($outcomes);
         self::assertSame(1, $this->owners());
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function actsOfAnAdministrator(): iterable
+    {
+        yield 'removing a member' => [false];
+        yield 'inviting somebody' => [true];
+    }
+
+    /** Whoever acts is judged by what they are once the members are held, not by what the company's door read. */
+    #[DataProvider('actsOfAnAdministrator')]
+    public function testAnAdministratorTakenOffTheCompanyMeanwhileChangesNobody(bool $invite): void
+    {
+        $company = $this->company->getId();
+        $roles = $this->em()->getRepository(Role::class);
+        $admin = $this->owner('admin', $roles->findOneBy(['company' => $this->company, 'name' => Role::ADMIN]) ?? throw new \LogicException('no admin role'));
+        $member = new Role(Role::MEMBER, ['user.read'], $this->company, self::heldNow());
+        $this->em()->persist($member);
+        $target = $this->owner('member', $member);
+        $this->em()->flush();
+
+        $outcomes = Race::run(ActWhileTakenOffTheCompany::class, 2, [
+            'company' => $company->toRfc4122(),
+            'owner' => $this->ali->getUser()->getId()->toRfc4122(),
+            'admin' => $admin->getUser()->getId()->toRfc4122(),
+            'target' => $target->getUser()->getId()->toRfc4122(),
+            'invite' => $invite,
+        ]);
+
+        self::assertSame([Outcome::OK, Outcome::ERROR], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), self::said($outcomes));
+        self::assertStringContainsString('Your role in this company does not', $outcomes[1]->message, self::said($outcomes));
+        $connection = $this->em()->getConnection();
+        self::assertSame(3, Rows::int($connection->fetchOne('SELECT count(*) FROM membership WHERE company_id = ?', [$company->toRfc4122()])), 'the administrator alone is gone');
+        self::assertSame(0, Rows::int($connection->fetchOne('SELECT count(*) FROM invitation WHERE company_id = ?', [$company->toRfc4122()])));
     }
 
     public function testAnOwnerStepsDownWhileTheOtherOnesAccountIsDeleted(): void

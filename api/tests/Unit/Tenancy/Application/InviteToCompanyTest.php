@@ -115,6 +115,30 @@ final class InviteToCompanyTest extends TestCase
         self::assertSame([], $this->mailer->sent, 'the worker mails it');
     }
 
+    /** Somebody taken off the company between the check at its door and this one is bounded as a stranger, never as nobody. */
+    public function testAnAccountThatIsNoMemberOfTheCompanyInvitesNobodyToIt(): void
+    {
+        foreach ([Role::OWNER, Role::MEMBER] as $role) {
+            try {
+                $this->invite->handle(new InviteRequest($this->company->getId(), 'joiner@twes.local', $role), Uuid::v7());
+                self::fail("a stranger gave the role $role");
+            } catch (RoleNotManageable) {
+            }
+        }
+
+        self::assertSame([[], []], [$this->invitations->invitations, $this->queue->queued]);
+    }
+
+    public function testThePlatformInvitesAnOwnerItsOperatorNamed(): void
+    {
+        $operator = Uuid::v7();
+
+        $this->invite->handleForPlatform(new InviteRequest($this->company->getId(), 'joiner@twes.local', Role::OWNER), $operator);
+
+        self::assertCount(1, $this->invitations->invitations);
+        self::assertSame($operator, $this->audit->entries[0]->actorUserId);
+    }
+
     public function testAnAddressThatAlreadyHasAnAccountIsInvitedByMailAndJoinsNothingYet(): void
     {
         $user = new User(Email::fromString('joiner@twes.local'), 'Joiner', 'fr', new \DateTimeImmutable());
@@ -261,7 +285,7 @@ final class InviteToCompanyTest extends TestCase
 
     public function testSendingAnInvitationIsAudited(): void
     {
-        $actor = Uuid::v7();
+        $actor = $this->memberOfTheCompany('owner@twes.local', Role::OWNER)->getId();
 
         $this->invite->handle($this->request('stranger@twes.local'), $actor);
 

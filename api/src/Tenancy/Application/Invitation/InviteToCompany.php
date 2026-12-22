@@ -77,9 +77,27 @@ final readonly class InviteToCompany implements DeclaresAuditActions
     /** @throws CompanyNotFound|UnknownRole|RoleNotManageable|AlreadyAMember */
     public function handle(InviteRequest $request, ?Uuid $actorUserId): InviteOutcome
     {
-        $email = $this->transactions->run(function () use ($request, $actorUserId): Email {
-            // Checked before anything is written or sent, so a bad role cannot leave a half-made invitation behind.
-            [$company, $role] = $this->bounded($request, $actorUserId);
+        return $this->invite($request, $actorUserId, false);
+    }
+
+    /**
+     * An invitation the platform sends, by the operator who acts for it and whom the journal names.
+     *
+     * @throws CompanyNotFound|UnknownRole|RoleNotManageable|AlreadyAMember
+     */
+    public function handleForPlatform(InviteRequest $request, Uuid $operatorUserId): InviteOutcome
+    {
+        return $this->invite($request, $operatorUserId, true);
+    }
+
+    /** @throws CompanyNotFound|UnknownRole|RoleNotManageable|AlreadyAMember */
+    private function invite(InviteRequest $request, ?Uuid $actorUserId, bool $forPlatform): InviteOutcome
+    {
+        $email = $this->transactions->run(function () use ($request, $actorUserId, $forPlatform): Email {
+            // Held first, so that whoever acts is what they still are once a change of the members under way is over;
+            // checked before anything is written or sent, so a bad role cannot leave a half-made invitation behind.
+            $this->memberships->lockedOfCompany($request->companyId);
+            [$company, $role] = $this->bounded($request, $actorUserId, $forPlatform);
 
             $email = Email::fromString($request->email);
             $existing = $this->users->ofEmail($email);
@@ -147,16 +165,19 @@ final readonly class InviteToCompany implements DeclaresAuditActions
      *
      * @throws CompanyNotFound|UnknownRole|RoleNotManageable
      */
-    private function bounded(InviteRequest $request, ?Uuid $actorUserId): array
+    private function bounded(InviteRequest $request, ?Uuid $actorUserId, bool $forPlatform = false): array
     {
         $company = $this->companies->ofId($request->companyId)
             ?? throw new CompanyNotFound(\sprintf('No company %s.', $request->companyId->toRfc4122()));
         $role = $this->roles->ofNameForCompany($request->roleName, $company->getId())
             ?? throw new UnknownRole(\sprintf('"%s" is not a role %s may give.', $request->roleName, $company->getName()));
-        $this->bounds->assertMayGrant($company->getId(), $actorUserId, $role);
+        $mayGrant = $forPlatform && null !== $actorUserId
+            ? fn (Role $given) => $this->bounds->assertPlatformMayGrant($company->getId(), $actorUserId, $given)
+            : fn (Role $given) => $this->bounds->assertMayGrant($company->getId(), $actorUserId, $given);
+        $mayGrant($role);
         $replaced = $this->invitations->pendingFor($company->getId(), Email::fromString($request->email)->value)?->getRole();
         if (null !== $replaced) {
-            $this->bounds->assertMayGrant($company->getId(), $actorUserId, $replaced);
+            $mayGrant($replaced);
         }
 
         return [$company, $role];

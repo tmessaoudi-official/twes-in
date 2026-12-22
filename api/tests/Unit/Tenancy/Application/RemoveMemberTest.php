@@ -124,9 +124,8 @@ final class RemoveMemberTest extends TestCase
 
     public function testRemovalIsAudited(): void
     {
-        $this->join('owner@twes.local', $this->owner);
+        $actor = $this->join('owner@twes.local', $this->owner)->getUser()->getId();
         $leaving = $this->join('member@twes.local', $this->member);
-        $actor = Uuid::v7();
 
         $this->remove->handle($this->company->getId(), $leaving->getUser()->getId(), $actor);
 
@@ -168,6 +167,21 @@ final class RemoveMemberTest extends TestCase
         $this->remove->handle($this->company->getId(), $otherOwner->getUser()->getId(), $actor->getUser()->getId());
 
         self::assertSame([null, null], [$this->memberships->ofUserInCompany($admin->getUser()->getId(), $this->company->getId()), $this->memberships->ofUserInCompany($otherOwner->getUser()->getId(), $this->company->getId())]);
+    }
+
+    /** Somebody taken off the company while their own act waited its turn is a stranger to it, never the platform. */
+    public function testAnAccountThatIsNoMemberOfTheCompanyRemovesNobody(): void
+    {
+        $this->join('owner@twes.local', $this->owner);
+        foreach ([$this->join('second-owner@twes.local', $this->owner), $this->join('member@twes.local', $this->member)] as $target) {
+            try {
+                $this->remove->handle($this->company->getId(), $target->getUser()->getId(), Uuid::v7());
+                self::fail('a stranger removed '.$target->getUser()->getEmail());
+            } catch (RoleNotManageable) {
+            }
+        }
+
+        self::assertSame([], $this->audit->entries);
     }
 
     public function testAPlainMemberRemovesNobody(): void

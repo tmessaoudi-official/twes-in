@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace App\Tenancy\Infrastructure\ApiPlatform\Security;
 
+use App\Tenancy\Application\Member\RoleBounds;
+
 /**
  * Who may read a company's members and change them (docs/SPEC.md § 3 Authorization).
  *
@@ -20,5 +22,5 @@ namespace App\Tenancy\Infrastructure\ApiPlatform\Security;
 final class MemberPermission
 {
     public const string READ = 'user.read';
-    public const string WRITE = 'user.write';
+    public const string WRITE = RoleBounds::MANAGES;
 }

@@ -20,6 +20,7 @@ use App\Tenancy\Application\Member\RoleNotManageable;
 use App\Tenancy\Domain\Model\Invitation;
 use App\Tenancy\Domain\Model\Role;
 use App\Tenancy\Domain\Repository\InvitationRepository;
+use App\Tenancy\Domain\Repository\MembershipRepository;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -32,6 +33,7 @@ final readonly class WithdrawInvitation implements DeclaresAuditActions
 
     public function __construct(
         private InvitationRepository $invitations,
+        private MembershipRepository $memberships,
         private RoleBounds $bounds,
         private AuditTrail $audit,
         private Transactions $transactions,
@@ -52,7 +54,7 @@ final readonly class WithdrawInvitation implements DeclaresAuditActions
     /** @throws InvitationNotFound|RoleNotManageable */
     public function handle(Uuid $companyId, Uuid $invitationId, ?Uuid $actorUserId): void
     {
-        $this->withdraw($companyId, $invitationId, $actorUserId, null);
+        $this->withdraw($companyId, $invitationId, $actorUserId, false);
     }
 
     /**
@@ -63,14 +65,16 @@ final readonly class WithdrawInvitation implements DeclaresAuditActions
      */
     public function handleOwnerInvitation(Uuid $companyId, Uuid $invitationId, Uuid $operatorUserId): void
     {
-        $this->withdraw($companyId, $invitationId, $operatorUserId, Role::OWNER);
+        $this->withdraw($companyId, $invitationId, $operatorUserId, true);
     }
 
     /** @throws InvitationNotFound|RoleNotManageable */
-    private function withdraw(Uuid $companyId, Uuid $invitationId, ?Uuid $actorUserId, ?string $onlyRole): void
+    private function withdraw(Uuid $companyId, Uuid $invitationId, ?Uuid $actorUserId, bool $forPlatform): void
     {
-        $this->transactions->run(function () use ($companyId, $invitationId, $actorUserId, $onlyRole): void {
-            $invitation = $this->bounded($companyId, $invitationId, $actorUserId, $onlyRole);
+        $this->transactions->run(function () use ($companyId, $invitationId, $actorUserId, $forPlatform): void {
+            // Held first, so that whoever acts is what they still are once a change of the members under way is over.
+            $this->memberships->lockedOfCompany($companyId);
+            $invitation = $this->bounded($companyId, $invitationId, $actorUserId, $forPlatform);
 
             $this->invitations->remove($invitation);
 
@@ -91,16 +95,21 @@ final readonly class WithdrawInvitation implements DeclaresAuditActions
      *
      * @throws InvitationNotFound|RoleNotManageable
      */
-    private function bounded(Uuid $companyId, Uuid $invitationId, ?Uuid $actorUserId, ?string $onlyRole = null): Invitation
+    private function bounded(Uuid $companyId, Uuid $invitationId, ?Uuid $actorUserId, bool $forPlatform = false): Invitation
     {
         $invitation = $this->invitations->ofId($invitationId);
         if (null === $invitation || !$invitation->getCompany()->getId()->equals($companyId) || null !== $invitation->getAcceptedAt()
-            || (null !== $onlyRole && $onlyRole !== $invitation->getRoleName())) {
+            || ($forPlatform && Role::OWNER !== $invitation->getRoleName())) {
             throw new InvitationNotFound(\sprintf('No open invitation %s here.', $invitationId->toRfc4122()));
         }
         // A role deleted since leaves the invitation its name alone, and nothing to bound.
         $role = $invitation->getRole();
-        if (null !== $role) {
+        if (null === $role) {
+            return $invitation;
+        }
+        if ($forPlatform && null !== $actorUserId) {
+            $this->bounds->assertPlatformMayGrant($companyId, $actorUserId, $role);
+        } else {
             $this->bounds->assertMayGrant($companyId, $actorUserId, $role);
         }
 

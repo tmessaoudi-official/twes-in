@@ -21,6 +21,9 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class RoleBounds
 {
+    /** What a role grants to who manages the members: asked again here, once the members are held. */
+    public const string MANAGES = 'user.write';
+
     private const int OWNER_RANK = 3;
     private const int ADMIN_RANK = 2;
 
@@ -40,6 +43,18 @@ final readonly class RoleBounds
         if (!$this->mayGrant($companyId, $actorUserId, $role)) {
             throw new RoleNotManageable(\sprintf('Your role in this company does not grant the %s role.', $role->getName()));
         }
+    }
+
+    /**
+     * As `assertMayGrant`, of an act of the platform its operator does: no company bounds the platform, but an operator
+     * who is also a member of this one stays bounded by the role they hold in it.
+     *
+     * @throws RoleNotManageable
+     */
+    public function assertPlatformMayGrant(Uuid $companyId, Uuid $operatorUserId, Role $role): void
+    {
+        $member = null !== $this->memberships->ofUserInCompany($operatorUserId, $companyId);
+        $this->assertMayGrant($companyId, $member ? $operatorUserId : null, $role);
     }
 
     /** Whether the actor may give this role, what the roles list tells the screen before it offers one. */
@@ -66,12 +81,9 @@ final readonly class RoleBounds
 
     private function holdsEverythingOf(Uuid $companyId, ?Uuid $actorUserId, Role $role): bool
     {
-        $held = null === $actorUserId ? null : $this->memberships->ofUserInCompany($actorUserId, $companyId)?->getRole();
-        if (null === $held) {
-            return false;
-        }
+        $held = null === $actorUserId ? null : $this->managing($companyId, $actorUserId);
 
-        return array_all($role->getPermissions(), $held->grants(...));
+        return null !== $held && array_all($role->getPermissions(), $held->grants(...));
     }
 
     /** @throws RoleNotManageable */
@@ -86,17 +98,26 @@ final readonly class RoleBounds
     }
 
     /**
-     * The acting member's rank, or null when nothing bounds them here: the platform itself (no actor), or an account
-     * with no membership in the company, which only an operator inviting an owner from the platform is.
+     * The acting member's rank, or null when nothing bounds them here: the platform itself, which names no actor. An
+     * account that manages the company's members no more ranks below everyone: the check at the company's door read what
+     * it was then, and it may have been taken off since.
      */
     private function actorRank(Uuid $companyId, ?Uuid $actorUserId): ?int
     {
         if (null === $actorUserId) {
             return null;
         }
-        $membership = $this->memberships->ofUserInCompany($actorUserId, $companyId);
+        $role = $this->managing($companyId, $actorUserId);
 
-        return null === $membership ? null : self::rank($membership->getRole()->getName());
+        return null === $role ? 0 : self::rank($role->getName());
+    }
+
+    /** The role by which the account manages this company's members now; null when it does not. */
+    private function managing(Uuid $companyId, Uuid $actorUserId): ?Role
+    {
+        $role = $this->memberships->ofUserInCompany($actorUserId, $companyId)?->getRole();
+
+        return null !== $role && $role->grants(self::MANAGES) ? $role : null;
     }
 
     private static function rank(string $roleName): int

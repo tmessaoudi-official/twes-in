@@ -39,6 +39,6 @@ final readonly class InviteOwnerFromPlatform
             throw new CompanyHasOwners(\sprintf('%s has an owner, who invites the next ones.', $company->getName()));
         }
 
-        return $this->invite->handle(new InviteRequest($companyId, $email, Role::OWNER), $operatorId);
+        return $this->invite->handleForPlatform(new InviteRequest($companyId, $email, Role::OWNER), $operatorId);
     }
 }
