@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { DestroyRef, DOCUMENT, inject, Injectable } from '@angular/core';
+import { LatestRequest } from '../shared/feedback/request-state';
+import { DestroyRef, DOCUMENT, inject, Injectable, signal } from '@angular/core';
 import { sessionLeft } from '../shared/errors/said-already';
 import { WatchApi } from './watch-api';
 import {
@@ -13,8 +14,10 @@ import { SessionData, sessionSignal } from '../shared/session/session-data';
 
 /** The longest a summary waits to be read again: a moment past it is read again then, and its answer says the next. */
 const AT_MOST = 24 * 60 * 60 * 1000;
+/** How long after a summary that could not be read it is asked again: no change may come to a quiet screen to ask it. */
+const RETRY_AFTER = 60 * 1000;
 
-/** The page of a subject being read; `gone` is a subject that has left the list, or that nobody here may see. */
+/** The page of a subject being read; `gone` is a subject switched off, unknown, or not for this reader. */
 export type WatchRowsState =
   | { readonly status: 'loading' }
   | { readonly status: 'ready'; readonly page: WatchRowPage }
@@ -28,22 +31,29 @@ export class WatchFacade {
   private readonly summarySignal = sessionSignal<WatchSummary | null>(null);
   private readonly errorSignal = sessionSignal<WatchError | null>(null);
   private readonly rowsSignal = sessionSignal<WatchRowsState>({ status: 'loading' });
+  // session-kept: a count of readings, which names nobody and nothing of a company.
+  private readonly renewedSignal = signal(0);
+  private readonly pages = new LatestRequest();
+  /** The subject whose rows are held: another's are never drawn in its table. */
+  private kind: string | null = null;
 
   readonly summary = this.summarySignal.asReadonly();
   readonly error = this.errorSignal.asReadonly();
   readonly rows = this.rowsSignal.asReadonly();
+  /** Moved on by each summary time alone brought, no change having been said: a page of rows reads itself again on it. */
+  readonly renewed = this.renewedSignal.asReadonly();
 
   private readonly document = inject(DOCUMENT);
   private timer: ReturnType<typeof setTimeout> | null = null;
   private due: { readonly companyId: string; readonly at: number } | null = null;
-  /** Moved on each time the session leaves its company: an answer asked before then is another company's. */
-  private session = 0;
+  /** Moved on by each reading, and each time the session leaves its company: an answer asked before is dropped. */
+  private readonly summaries = new LatestRequest();
 
   constructor() {
     const destroyRef = inject(DestroyRef);
     inject(SessionData).keep(
       () => {
-        this.session += 1;
+        this.summaries.next();
         this.disarm();
       },
       'company',
@@ -53,7 +63,7 @@ export class WatchFacade {
     const shown = () => {
       const due = this.due;
       if (this.document.visibilityState !== 'hidden' && due !== null && Date.now() >= due.at)
-        void this.load(due.companyId);
+        void this.renew(due.companyId);
     };
     this.document.addEventListener('visibilitychange', shown);
     destroyRef.onDestroy(() => {
@@ -67,36 +77,61 @@ export class WatchFacade {
    * answer sets the one timer for when it says to read again, whoever asked.
    */
   async load(companyId: string): Promise<void> {
-    const session = this.session;
     try {
-      const summary = await this.api.summary(companyId);
       // Neither shown nor read again once the session has left that company: it would renew itself on a quiet screen.
-      if (session !== this.session) return;
-      this.summarySignal.set(summary);
-      this.errorSignal.set(null);
-      this.arm(companyId, summary.readAgainIn * 1000);
-      // session-left: the count SessionData's forget moves on drops a late answer, a refusal included.
+      await this.summaries.take(
+        () => this.api.summary(companyId),
+        (summary) => {
+          this.summarySignal.set(summary);
+          this.errorSignal.set(null);
+          this.arm(companyId, summary.readAgainIn * 1000);
+        },
+      );
+      // session-left: the reading SessionData's forget moves on drops a late answer, a refusal included.
     } catch {
-      if (session === this.session) this.errorSignal.set('unavailable');
+      this.errorSignal.set('unavailable');
+      this.arm(companyId, RETRY_AFTER);
     }
   }
 
-  /** Reads one page of a subject; the page shown stays until the answer replaces it. */
+  /** The summary read because its moment came; the rows on screen, which nothing says changed, are then read too. */
+  private async renew(companyId: string): Promise<void> {
+    await this.load(companyId);
+    // answer-order: a count of readings, which no answer sets.
+    this.renewedSignal.update((times) => times + 1);
+  }
+
+  /**
+   * A subject opened: rows of another one read as loading, and so do those of the same one that could not be read
+   * before, since the table that asks for them is drawn again.
+   */
+  enter(kind: string): void {
+    const status = this.rowsSignal().status;
+    if (this.kind === kind && status !== 'gone' && status !== 'unavailable') return;
+    this.pages.next();
+    this.kind = kind;
+    this.rowsSignal.set({ status: 'loading' });
+  }
+
+  /** Reads one page of a subject; the page shown stays until the answer replaces it, unless it is another subject's. */
   async loadRows(
     companyId: string,
     kind: string,
     pageIndex: number,
     pageSize: number,
   ): Promise<void> {
+    if (this.kind !== kind) this.enter(kind);
     try {
-      this.rowsSignal.set({
-        status: 'ready',
-        page: await this.api.rows(companyId, kind, pageIndex, pageSize),
-      });
+      await this.pages.take(
+        () => this.api.rows(companyId, kind, pageIndex, pageSize),
+        (page) => this.rowsSignal.set({ status: 'ready', page }),
+      );
     } catch (error) {
       // An answer for a session that moved is not this one's: what is shown stays.
       if (sessionLeft(error)) return;
-      // 404 is the API's one answer for a subject that is not there: dealt with, switched off or not for this role.
+      // 404 is the API's one answer for a subject unknown, switched off or not for this role; one with nothing left to
+      // act on answers an empty page.
+      // answer-order: `take` lets only the latest question's failure through.
       this.rowsSignal.set({
         status: error instanceof WatchSubjectGone ? 'gone' : 'unavailable',
       });
@@ -107,7 +142,7 @@ export class WatchFacade {
   private arm(companyId: string, inMs: number): void {
     this.disarm();
     this.due = { companyId, at: Date.now() + inMs };
-    this.timer = setTimeout(() => void this.load(companyId), Math.min(inMs, AT_MOST));
+    this.timer = setTimeout(() => void this.renew(companyId), Math.min(inMs, AT_MOST));
   }
 
   private disarm(): void {

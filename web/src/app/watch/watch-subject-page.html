@@ -66,9 +66,7 @@
 
     @switch (state().status) {
       @case ('gone') {
-        <p class="flex items-center gap-2" data-testid="watch-gone">
-          <mat-icon aria-hidden="true">check_circle</mat-icon>{{ 'watch.gone' | translate }}
-        </p>
+        <p data-testid="watch-gone">{{ 'watch.unknown' | translate }}</p>
       }
       @case ('unavailable') {
         <app-read-failed testId="watch-error" retryTestId="watch-retry" (retry)="readAgain()">

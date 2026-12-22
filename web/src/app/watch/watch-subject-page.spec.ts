@@ -109,6 +109,8 @@ describe('WatchSubjectPage', () => {
                 ? { status: 'unavailable' }
                 : { status: 'ready', page: { rows, total: rows.length } },
             ).asReadonly(),
+            renewed: signal(0).asReadonly(),
+            enter: vi.fn(),
             ...facade,
           },
         },

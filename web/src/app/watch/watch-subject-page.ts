@@ -6,8 +6,10 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   type OnInit,
+  untracked,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
@@ -102,6 +104,20 @@ export class WatchSubjectPage implements OnInit {
   /** The page the table last asked for; a change elsewhere reads it again. */
   private last: ListQuery | null = null;
 
+  constructor() {
+    // Another subject's rows, or one that could not be read, are never what this one opens on.
+    effect(() => {
+      const kind = this.kind();
+      untracked(() => this.facade.enter(kind));
+    });
+    // Time alone moved the summary (a draft come due, the day turning): the rows under it are read with it.
+    const opened = this.facade.renewed();
+    effect(() => {
+      if (this.facade.renewed() === opened) return;
+      untracked(() => void this.readRows());
+    });
+  }
+
   async ngOnInit(): Promise<void> {
     const companyId = this.auth.me()?.company?.id;
     if (!companyId) return;
@@ -127,12 +143,14 @@ export class WatchSubjectPage implements OnInit {
   }
 
   private async reload(companyId: string): Promise<void> {
+    await Promise.all([this.facade.load(companyId), this.readRows()]);
+  }
+
+  /** The page of rows last asked, read again; nothing before the table asked its first. */
+  private async readRows(): Promise<void> {
+    const companyId = this.auth.me()?.company?.id;
     const last = this.last;
-    await Promise.all([
-      this.facade.load(companyId),
-      last === null
-        ? Promise.resolve()
-        : this.facade.loadRows(companyId, this.kind(), last.pageIndex, last.pageSize),
-    ]);
+    if (companyId && last !== null)
+      await this.facade.loadRows(companyId, this.kind(), last.pageIndex, last.pageSize);
   }
 }

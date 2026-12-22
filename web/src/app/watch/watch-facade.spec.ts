@@ -91,6 +91,28 @@ describe('WatchFacade', () => {
       expect(api.summary).toHaveBeenCalledTimes(2);
     });
 
+    // One lost answer ended the timed reading for good: a quiet screen then showed the same count all day.
+    it('asks again a minute after a timed reading that failed', async () => {
+      api.summary.mockResolvedValueOnce({ count: 1, subjects: [], readAgainIn: 60 });
+      await facade.load('k1');
+      api.summary.mockRejectedValueOnce(new Error('down'));
+      await vi.advanceTimersByTimeAsync(61_000);
+      expect(facade.error()).toBe('unavailable');
+
+      api.summary.mockResolvedValue({ count: 4, subjects: [], readAgainIn: after(DAY) });
+      await vi.advanceTimersByTimeAsync(61_000);
+      expect(facade.summary()?.count).toBe(4);
+      expect(facade.error()).toBeNull();
+    });
+
+    it('counts the readings time alone brought, which the rows on screen follow', async () => {
+      api.summary.mockResolvedValue({ count: 1, subjects: [], readAgainIn: 60 });
+      await facade.load('k1');
+      expect(facade.renewed()).toBe(0);
+      await vi.advanceTimersByTimeAsync(61_000);
+      expect(facade.renewed()).toBe(1);
+    });
+
     it('drops an answer for a company the session left while it was asked, and reads it no more', async () => {
       const session = TestBed.inject(SessionData);
       session.heard({ user: { id: 'u1' }, company: { id: 'k1' } });
@@ -119,6 +141,43 @@ describe('WatchFacade', () => {
       document.dispatchEvent(new Event('visibilitychange'));
       expect(api.summary).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('shows the page of rows asked last, whichever answers last', async () => {
+    let late: (page: unknown) => void = () => undefined;
+    api.rows.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    const first = facade.loadRows('k1', 'a', 0, 25);
+    api.rows.mockResolvedValueOnce({ rows: [], total: 9 });
+    await facade.loadRows('k1', 'a', 1, 25);
+    late({ rows: [], total: 1 });
+    await first;
+    expect(facade.rows()).toEqual({ status: 'ready', page: { rows: [], total: 9 } });
+  });
+
+  it('draws no row of the subject left, and says nothing of what it was refused', async () => {
+    api.rows.mockResolvedValueOnce({ rows: [], total: 7 });
+    await facade.loadRows('k1', 'a', 0, 25);
+    let refuse: (error: unknown) => void = () => undefined;
+    api.rows.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+    const left = facade.loadRows('k1', 'a', 1, 25);
+
+    facade.enter('b');
+    expect(facade.rows()).toEqual({ status: 'loading' });
+    refuse(new WatchSubjectGone());
+    await left;
+    expect(facade.rows()).toEqual({ status: 'loading' });
+  });
+
+  it('starts over on a subject that could not be read before, and keeps the rows of one that was', async () => {
+    api.rows.mockRejectedValueOnce(new WatchSubjectGone());
+    await facade.loadRows('k1', 'a', 0, 25);
+    facade.enter('a');
+    expect(facade.rows()).toEqual({ status: 'loading' });
+
+    api.rows.mockResolvedValueOnce({ rows: [], total: 7 });
+    await facade.loadRows('k1', 'a', 0, 25);
+    facade.enter('a');
+    expect(facade.rows().status).toBe('ready');
   });
 
   it('keeps the page shown when its answer is dropped because the session moved', async () => {
