@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Translations;
 
+use App\Tests\Support\ArabicSignInNames;
 use App\Tests\Support\ShippedLanguages;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
@@ -145,6 +146,22 @@ final class ApiTranslationParityTest extends TestCase
         }
 
         self::assertSame([], $eastern);
+    }
+
+    public function testAnArabicMailNamesAPasskeyAndARecoveryCodeAsTheScreensDo(): void
+    {
+        $renamed = [];
+        foreach (glob(self::DIRECTORY.'/*.ar.yaml') ?: [] as $path) {
+            $node = Yaml::parseFile($path);
+            self::assertIsArray($node, $path);
+            array_walk_recursive($node, static function (mixed $text) use (&$renamed): void {
+                if (\is_string($text) && null !== ArabicSignInNames::otherIn($text)) {
+                    $renamed[] = $text;
+                }
+            });
+        }
+
+        self::assertSame([], $renamed);
     }
 
     /** @return list<string> */

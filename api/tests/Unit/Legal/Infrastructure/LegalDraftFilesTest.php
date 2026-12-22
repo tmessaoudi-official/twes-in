@@ -13,6 +13,7 @@ use App\Legal\Application\LegalDraft;
 use App\Legal\Application\LegalSettings;
 use App\Legal\Domain\ValueObject\LegalPage;
 use App\Legal\Infrastructure\Drafts\LegalDraftFiles;
+use App\Tests\Support\ArabicSignInNames;
 use PHPUnit\Framework\TestCase;
 
 final class LegalDraftFilesTest extends TestCase
@@ -126,12 +127,17 @@ final class LegalDraftFilesTest extends TestCase
         self::assertSame(3, $checked);
     }
 
-    /** A passkey is « مفتاح المرور » in the account and the mails (docs/i18n/ar-glossary.md): the pages say no other word. */
-    public function testTheArabicPagesNameAPasskeyAsTheScreensDo(): void
+    public function testTheArabicPagesNameAPasskeyAndARecoveryCodeAsTheScreensDo(): void
     {
+        $checked = 0;
         foreach (self::drafts() as $draft) {
-            self::assertDoesNotMatchRegularExpression('/مفاتيح الدخول|مفتاح الدخول/u', $draft->body, $draft->page->value.'.'.$draft->language->value);
+            if ('ar' !== $draft->language->value) {
+                continue;
+            }
+            self::assertNull(ArabicSignInNames::otherIn($draft->body), $draft->page->value.'.ar');
+            ++$checked;
         }
+        self::assertSame(\count(LegalPage::cases()), $checked);
     }
 
     /** @return list<LegalDraft> */

@@ -94,6 +94,7 @@ the IRPP/IS code, published in the Journal officiel, was not read). A term marke
 | Se connecter, Se déconnecter | تسجيل الدخول، تسجيل الخروج |
 | mot de passe, clé d'accès (passkey) | كلمة المرور، مفتاح المرور |
 | double authentification | التحقق بخطوتين |
+| code de secours | رمز النجدة، رموز النجدة — never « رمز الاسترداد » nor « رمز احتياطي » |
 | Enregistrer, Supprimer, Modifier | حفظ، حذف، تعديل |
 | Importer, Exporter | استيراد، تصدير |
 | démo | العرض التجريبي |

@@ -452,6 +452,15 @@ describe('translation files', () => {
       expect(eastern.map(([key]) => key)).toEqual([]);
     });
 
+    // A person locked out looks for what the two-step page gave them, under the name it gave it; the API's
+    // ArabicSignInNames holds the mails and the legal pages to the same words.
+    it('names a passkey « مفتاح المرور » and a recovery code « رمز النجدة », whatever the vowel signs', () => {
+      const other =
+        /مف(?:تاح|اتيح)[^\s]*\s(?:ال)?دخول|رم(?:ز|وز)[^\s]*\s(?:ال)?(?:استرداد|استعادة|استرجاع|احتياطي)/;
+      const renamed = arabic.filter(([, text]) => other.test(text.replace(/\p{Mn}/gu, '')));
+      expect(renamed.map(([key]) => key)).toEqual([]);
+    });
+
     it('calls VAT collected, never due for declaring', () => {
       expect(homeVat[2]).toContain('{{month}}');
       expect(homeVat[2]).toContain('المُحصَّل');
