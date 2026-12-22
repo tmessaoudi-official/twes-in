@@ -6,9 +6,11 @@
 #     wget, pip) mounts the secret: `--mount=type=secret,id=extra_ca`, absent on a computer and in CI, so their builds are
 #     unchanged;
 #   - no file saying how something runs switches a TLS check off (strict-ssl false, NODE_TLS_REJECT_UNAUTHORIZED,
-#     curl's --insecure or -k, secure-http false, sslverify false, GIT_SSL_NO_VERIFY): the Dockerfiles, everything at the
-#     root (each compose file, the Makefile), under infra/, scripts/ and .github/, and npm's, Composer's and the API's
-#     settings in api/ and web/. Tests are left out: some reach a certificate of their own on the loopback;
+#     rejectUnauthorized false, curl's --insecure or -k, wget's --no-check-certificate, pip's --trusted-host, Composer's
+#     disable-tls and secure-http, sslverify false, GIT_SSL_NO_VERIFY, verify_peer or verify_host off): the Dockerfiles,
+#     everything at the root (each compose file, the Makefile), under infra/, scripts/ and .github/, and npm's, Composer's
+#     and the API's settings in api/ and web/. A command is read with its continuation lines. Tests are left out: some
+#     reach a certificate of their own on the loopback;
 #   - compose.extra-ca.yaml, which the Makefile adds when CCS_EXTRA_CA_FILE names a file, gives the secret to every
 #     service compose.yaml builds, and names no service compose.yaml does not define (it also goes with compose.yaml
 #     alone, `make up-images`, where such a service is built from ./Dockerfile and the stack does not start);
@@ -35,14 +37,60 @@ set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
 
-mapfile -t problems < <(python3 -I - "$root" <<'PY'
+found=$(python3 -I - "$root" <<'PY'
 import os, re, sys
 root = sys.argv[1]
 FETCH = re.compile(r'\bnpm\s+(ci|install)\b|\bcomposer\s+(install|update|require)\b|\binstall-php-extensions\b'
                    r'|\bInstall-Module\b|\bcurl\s|\bwget\s|\bpip3?\s+install\b')
-OFF = r'["\']?\s*[=:\s]\s*["\']?(false|0)\b'  # the value, as a shell, YAML, JSON or an ini file writes it
-TLS_OFF = re.compile(r'strict[-_]ssl' + OFF + r'|NODE_TLS_REJECT_UNAUTHORIZED|--insecure\b|secure-http' + OFF
-                     + r'|sslverify' + OFF + r'|GIT_SSL_NO_VERIFY|\bcurl\s([^|;&]*\s)?-(?-i:[a-zA-Z]*k[a-zA-Z]*)\b', re.I)
+SET = r'["\']?\s*(?:=>|[=:\s])\s*["\']?'  # between a switch and its value, as a shell, YAML, JSON, PHP or an ini file writes it
+OFF, ON = SET + r'(?:false|0|off|no)\b', SET + r'(?:true|1|on|yes)\b'
+TLS_OFF = re.compile(r'(?:strict[-_]ssl|secure-http|sslverify|\bverify[-_]?(?:peer|host)(?:[-_]?name)?|rejectUnauthorized)' + OFF
+                     + r'|disable-tls' + ON + r'|NODE_TLS_REJECT_UNAUTHORIZED|GIT_SSL_NO_VERIFY'
+                     + r'|--insecure\b|--no-check-certificate\b|--trusted-host\b', re.I)
+
+def curl_unchecked(code):
+    """Whether a curl in `code` is given -k, alone or among other letters: one of its own words, up to what ends the
+    command outside quotes, so an address's `&` ends none and a header's text is no option."""
+    code = re.sub(r'(["\'])\s*,\s*(["\'])', ' ', code)  # a command written as a list, a healthcheck's
+    for called in re.finditer(r'\bcurl\s', code):
+        word, quote = '', ''
+        for char in code[called.end():] + ' ':
+            if quote:
+                quote = '' if char == quote else quote
+            elif char in '"\'':
+                quote = char
+            if not quote and (char.isspace() or char in '|;&'):
+                if re.match(r'["\']?-[a-zA-Z]*k[a-zA-Z]*\b', word):
+                    return True
+                word = ''
+                if char in '|;&':
+                    break
+            else:
+                word += char
+    return False
+
+def unchecked(code):
+    return TLS_OFF.search(code) or curl_unchecked(code)
+
+def text_of(rel):
+    """A file's text; one that cannot be read is a problem of its own, and the files after it are still held."""
+    try:
+        with open(os.path.join(root, rel), encoding='utf-8', errors='replace') as handle:
+            return handle.read()
+    except OSError as error:
+        print('%s cannot be read (%s): what it switches off is unknown' % (rel, error.strerror))
+        return ''
+
+def joined(lines):
+    """Each line with those continuing it, with the number it starts at; a comment continues on none."""
+    i = 0
+    while i < len(lines):
+        start, code = i, lines[i]
+        while code.rstrip().endswith('\\') and not code.lstrip().startswith('#') and i + 1 < len(lines):
+            i += 1
+            code = code.rstrip()[:-1] + ' ' + lines[i]
+        i += 1
+        yield start + 1, code
 
 def dockerfiles():
     out = []
@@ -55,7 +103,7 @@ if not files:
     print('found no Dockerfile under infra/')
 for path in files:
     rel = os.path.relpath(path, root)
-    lines = open(path, encoding='utf-8').read().split('\n')
+    lines = text_of(rel).split('\n')
     i = 0
     while i < len(lines):
         start = i
@@ -65,26 +113,29 @@ for path in files:
             instr = instr.rstrip()[:-1] + ' ' + lines[i]
         i += 1
         code = instr.split('#')[0] if not instr.lstrip().startswith('RUN') else instr
-        if TLS_OFF.search(code) and not instr.lstrip().startswith('#'):
+        if unchecked(code) and not instr.lstrip().startswith('#'):
             print('%s:%d switches a TLS check off: hand the CA to the build instead (extra_ca)' % (rel, start + 1))
         if re.match(r'\s*RUN\b', instr) and FETCH.search(instr) and 'type=secret,id=extra_ca' not in instr:
             print('%s:%d downloads without --mount=type=secret,id=extra_ca: a proxy re-terminating TLS refuses it' % (rel, start + 1))
 
+# This gate, which names the switches, and the two files Symfony writes for editors, every option documented in them.
+NOT_RUN = {'scripts/gates/build-extra-ca.sh', 'api/config/reference.php', 'api/config/schema.json'}
+
 def runs():
-    """Every other file saying how something runs, by its path from the root; this gate, which names the switches, aside."""
+    """Every other file saying how something runs, by its path from the root."""
     top = [f for f in os.listdir(root) if not f.endswith('.md')]
     top += [os.path.join(part, f) for part in ('api', 'web') if os.path.isdir(os.path.join(root, part))
             for f in os.listdir(os.path.join(root, part)) if f in ('.npmrc', 'composer.json', 'package.json') or f.startswith('.env')]
-    out = [f for f in top if os.path.isfile(os.path.join(root, f))]
-    for part in ('infra', 'scripts', '.github'):
+    out = [f for f in top if not os.path.isdir(os.path.join(root, f))]
+    for part in ('infra', 'scripts', '.github', os.path.join('api', 'config')):
         for dp, dn, fn in os.walk(os.path.join(root, part)):
             dn[:] = [x for x in dn if x != 'tests']
             out += [os.path.relpath(os.path.join(dp, f), root) for f in fn if not f.endswith('.md')]
-    return sorted(set(out) - {os.path.relpath(f, root) for f in files} - {'scripts/gates/build-extra-ca.sh'})
+    return sorted(set(out) - {os.path.relpath(f, root) for f in files} - NOT_RUN)
 
 for name in runs():
-    for n, line in enumerate(open(os.path.join(root, name), encoding='utf-8', errors='replace'), 1):
-        if not line.lstrip().startswith('#') and TLS_OFF.search(line.split(' #')[0]):
+    for n, line in joined(text_of(name).split('\n')):
+        if not line.lstrip().startswith('#') and unchecked(line.split(' #')[0]):
             print('%s:%d switches a TLS check off: hand over the CA instead (extra_ca)' % (name, n))
 
 # compose.yaml's built services, read by indentation: a service at two spaces, its `build:` at four.
@@ -279,7 +330,7 @@ for dp, dn, fn in os.walk(os.path.join(root, 'scripts')):
             continue
         path = os.path.join(dp, f)
         rel = os.path.relpath(path, root)
-        lines = open(path, encoding='utf-8', errors='replace').read().split('\n')
+        lines = text_of(rel).split('\n') if os.path.exists(path) else []  # one that cannot be read is named above
         builds, excused_any, i = [], False, 0
         while i < len(lines):
             start, joined = i, lines[i]
@@ -309,7 +360,10 @@ if building < SCRIPT_FLOOR:
     print('found %d script(s) under scripts/ building through compose, fewer than %d: the reading broke, or the floor is out of date' % (building, SCRIPT_FLOOR))
 PY
 )
-
+finished=$?
+mapfile -t problems < <([[ -z "$found" ]] || printf '%s\n' "$found")
+# What a reading that stopped had not reached was never held, so it is never an OK.
+((finished == 0)) || problems+=("the reading stopped before its end (python3 answered $finished): what it says above is all it read")
 if ((${#problems[@]})); then
   printf 'build-extra-ca: FAIL — %d problem(s) with how builds trust a proxy CA (CLAUDE.md § Git, a cloud session):\n' "${#problems[@]}"
   printf '  %s\n' "${problems[@]}"

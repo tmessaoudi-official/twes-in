@@ -164,6 +164,24 @@ done < <(printf '%s\n' 'compose.live.yaml|      NODE_TLS_REJECT_UNAUTHORIZED: "0
   'compose.onprem.yaml|      NPM_CONFIG_STRICT_SSL: "false"' 'infra/web/live.sh|npm config set strict-ssl false' 'infra/api/live-entrypoint.sh|git -c http.sslVerify=false fetch' \
   'web/.npmrc|strict-ssl=false' '.npmrc|strict-ssl = false' 'api/composer.json|  "secure-http": false' 'scripts/onprem/twes|  curl -fsSk https://example.test/x' \
   'scripts/backup/drill.compose.yaml|      GIT_SSL_NO_VERIFY: "1"' '.github/workflows/ci.yml|      - run: curl --insecure https://example.test')
+# Each tool's own switch, each way to write its value, and curl's -k wherever it stands in the command: after an address
+# whose quotes hold an ampersand, in a healthcheck's list, on the next line.
+while IFS='|' read -r file line; do
+  d=$(off "$file" "$line")
+  out=$(run "$d"); check "a TLS check switched off in $file is refused ($line)" $? 1 "$out" "$file:$(wc -l < "$d/$file") switches a TLS check off"
+done < <(printf '%s\n' 'api/composer.json|  "disable-tls": true,' 'infra/api/fetch|wget -q --no-check-certificate https://example.test/x' \
+  'api/.env|MAILER_DSN=smtp://mail.example.test:465?verify_peer=0' 'api/config/packages/framework.yaml|      verify_host: false' \
+  "api/config/services.php|  'verify_peer' => false," 'infra/web/live.sh|git config http.sslVerify off' 'web/.npmrc|strict-ssl=no' \
+  'infra/ps/fetch|pip install --trusted-host example.test twes' 'infra/web/proxy.mjs|  rejectUnauthorized: false,' \
+  'scripts/onprem/twes|  curl "https://example.test/?a=1&b=2" -k' "scripts/onprem/twes|  curl -H 'x: a|b;c' -sk https://example.test" \
+  'compose.prod.yaml|      test: ["CMD", "curl", "-fsSk", "https://localhost"]')
+d=$(off scripts/onprem/twes "$(printf 'curl -fsS \\\n  --max-time 5 \\\n  -k https://example.test/x')")
+out=$(run "$d"); check "curl's -k on a continued line is refused at the command's first line" $? 1 "$out" "scripts/onprem/twes:1 switches a TLS check off"
+while IFS='|' read -r file line; do
+  d=$(off "$file" "$line")
+  out=$(run "$d"); check "  while « $line » switches none off" $? 0 "$out" "OK"
+done < <(printf '%s\n' 'api/config/reference.php| * for a client configured with "verify_peer: false"' 'api/composer.json|  "disable-tls": false,' 'api/.env|MAILER_DSN=smtp://mail.example.test:465?verify_peer=1' \
+  "scripts/onprem/twes|  curl -H 'x: -k' https://example.test && tar -k -xf x" 'scripts/onprem/twes|  curl "https://example.test" | grep -k "a"')
 d=$(off infra/web/live.sh '# never strict-ssl false here: the CA is handed over instead')
 out=$(run "$d"); check "a comment naming a switch is not one" $? 0 "$out" "OK"
 
@@ -265,5 +283,12 @@ out=$(run "$d"); check "a test's own fixture is not read" $? 0 "$out" "OK"
 
 d=$(tree); rm "$d/scripts/drill/check5.sh" "$d/scripts/drill/check6.sh"
 out=$(run "$d"); check "fewer scripts building through compose than the floor is refused, not read as fewer to check" $? 1 "$out" "fewer than 7"
+
+# A reading cut short is no reading: what it had not reached was never held.
+d=$(tree); ln -s /nowhere/at/all "$d/scripts/aaa-link"; printf 'npm config set strict-ssl false\n' >> "$d/infra/web/live.sh"
+out=$(run "$d"); check "a file that cannot be read is refused by its name" $? 1 "$out" "scripts/aaa-link cannot be read"
+check "  and the files after it are still held" 1 1 "$out" "infra/web/live.sh:5 switches a TLS check off"
+d=$(tree); mkdir "$d/bin"; printf '#!/bin/sh\nexit 3\n' > "$d/bin/python3"; chmod +x "$d/bin/python3"
+out=$(PATH="$d/bin:$PATH" run "$d"); check "a reading that stopped before its end is refused, never read as no problem" $? 1 "$out" "stopped before its end"
 
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]
