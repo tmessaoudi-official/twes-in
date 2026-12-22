@@ -269,7 +269,7 @@ final class PurchaseOrderResource
     ])]
     #[Assert\Type('list', groups: [self::WRITE])]
     #[Assert\All([new Assert\Collection(fields: [
-        'id' => new Assert\Optional([new Assert\Type(['string', 'null'], groups: [self::WRITE]), new Assert\Uuid(groups: [self::WRITE], payload: ['reason' => 'unknown_choice'])], groups: [self::WRITE]),
+        'id' => new Assert\Optional([new Assert\Type(['string', 'null'], groups: [self::WRITE]), new Identifier(groups: [self::WRITE], payload: ['reason' => 'unknown_choice'])], groups: [self::WRITE]),
         'productId' => new Assert\Required([new Assert\NotBlank(groups: [self::WRITE], payload: ['reason' => 'value_required']), new Assert\Type('string', groups: [self::WRITE]), new Assert\Uuid(groups: [self::WRITE], payload: ['reason' => 'unknown_choice'])], groups: [self::WRITE]),
         'description' => new Assert\Optional([new Assert\Type(['string', 'null'], groups: [self::WRITE]), new Assert\Length(max: PurchaseOrderLineDetails::DESCRIPTION_MAX, groups: [self::WRITE], payload: ['reason' => 'invalid_text', 'params' => ['max' => PurchaseOrderLineDetails::DESCRIPTION_MAX]])], groups: [self::WRITE]),
         'quantity' => new Assert\Required([new Assert\NotBlank(groups: [self::WRITE], payload: ['reason' => 'value_required']), new Assert\Type('string', groups: [self::WRITE])], groups: [self::WRITE]),

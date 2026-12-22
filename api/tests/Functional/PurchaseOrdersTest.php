@@ -205,8 +205,10 @@ final class PurchaseOrdersTest extends ApiTestCase
         // A line now ordering another product leaves its price behind.
         $save([['id' => $this->lineIds($id)[1], 'productId' => $this->paint, 'quantity' => '4']], '2026-11-05');
         self::assertSame([null], $prices());
-        $this->sendJson('PUT', $this->path($id), ['vendorId' => $this->vendor, 'version' => $this->storedVersion('purchase_order', $id), 'lines' => [['id' => 'first', 'productId' => $this->paint, 'quantity' => '4']]]);
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'an id is one');
+        foreach (['first', ''] as $written) {
+            $this->sendJson('PUT', $this->path($id), ['vendorId' => $this->vendor, 'version' => $this->storedVersion('purchase_order', $id), 'lines' => [['id' => $written, 'productId' => $this->paint, 'quantity' => '4']]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, "an id is one, « $written » is none");
+        }
     }
 
     public function testWhatTheOrderRefusesAnswersUnprocessableNamingTheField(): void
