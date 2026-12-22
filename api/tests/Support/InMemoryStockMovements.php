@@ -32,7 +32,12 @@ final class InMemoryStockMovements implements StockMovementRepository
 {
     /** @var list<StockMovement> */
     public array $movements = [];
-    /** @var list<string> "lock <product> <location>" and "onHand <product> <location>", in call order, with " in transaction" while one is open */
+    /**
+     * "lock <product> <location>" and "onHand <product> <location>", with " in transaction" while one is open, and
+     * "lockValue <product>" and "readAgain <movement>", in call order.
+     *
+     * @var list<string>
+     */
     public array $calls = [];
     public ?Transactions $transactions = null;
 
@@ -126,9 +131,15 @@ final class InMemoryStockMovements implements StockMovementRepository
         return array_find($this->movements, static fn (StockMovement $each): bool => $each->getId()->equals($id) && $each->getCompany()->getId()->equals($companyId));
     }
 
-    /** Nothing to read: every run holds the same object, so what another changed is there already. */
+    /**
+     * Nothing to read: every run holds the same object, so what another changed is there already. When it was asked is
+     * kept, since a movement read again before its stock is held may change before it is.
+     */
     public function readAgain(StockMovement ...$movements): void
     {
+        foreach ($movements as $movement) {
+            $this->calls[] = 'readAgain '.$movement->getId()->toRfc4122();
+        }
     }
 
     public function valuedTotalsOf(Product $product): array
@@ -242,6 +253,12 @@ final class InMemoryStockMovements implements StockMovementRepository
 
     public function lockValueOf(Uuid $productId): void
     {
+        $this->waitForTheLock();
+        $this->calls[] = 'lockValue '.$productId->toRfc4122();
+    }
+
+    private function waitForTheLock(): void
+    {
         $other = $this->whileWaitingForALock;
         $this->whileWaitingForALock = null;
         if (null !== $other) {
@@ -251,7 +268,7 @@ final class InMemoryStockMovements implements StockMovementRepository
 
     public function lockStockOf(Uuid $productId, Uuid $locationId): void
     {
-        $this->lockValueOf($productId);
+        $this->waitForTheLock();
         $this->calls[] = $this->call('lock', $productId, $locationId);
     }
 

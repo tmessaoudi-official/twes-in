@@ -239,6 +239,17 @@ final class KeepStockCostOnReceiveTest extends TestCase
         yield 'a loss that stands' => [static fn (Product $p, StockLocation $site, StockLocation $rack, \DateTimeImmutable $at): array => [StockMovement::loss($p, $site, '4', StockLossReason::Broken, null, null, $at)], '-12.0000000'];
     }
 
+    /** Read again before its product's stock is held, a receipt could take the cost somebody enters while this one waits. */
+    public function testAReceiptIsReadAgainForItsCostOnlyOnceItsProductsStockIsHeld(): void
+    {
+        $receipt = $this->keep->receive($this->company, $this->laptop->getId(), $this->site->getId(), '10', null, costToComplete: true);
+        $already = \count($this->movements->calls);
+
+        $this->keep->enterCost($this->company, $receipt->getId(), '8', null, null);
+
+        self::assertSame(['lockValue '.$this->laptop->getId()->toRfc4122(), 'readAgain '.$receipt->getId()->toRfc4122()], \array_slice($this->movements->calls, $already, 2));
+    }
+
     /** Taken back by somebody else while the cost waited for the stock: it left at the worth it had, and keeps it. */
     public function testAReceiptTakenBackWhileItsCostWaitedForTheStockTakesNone(): void
     {

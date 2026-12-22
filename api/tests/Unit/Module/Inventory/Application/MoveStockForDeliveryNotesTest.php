@@ -57,6 +57,7 @@ use App\Tests\Support\InMemoryStockMovements;
 use App\Tests\Support\NoIssuedInvoices;
 use App\Tests\Support\NoSourceDeliveryNotes;
 use App\Tests\Support\RecordingLiveChanges;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Uid\Uuid;
@@ -549,6 +550,72 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         self::assertStringContainsString('SN-1', $kept[0]);
         self::assertCount(1, $skipped);
         self::assertStringContainsString('SN-3', $skipped[0]);
+    }
+
+    /**
+     * A line naming no serial number says how many pieces came back, not which: while one of the sale's was received by
+     * hand since and another is still out, either may be it. Nothing is brought in on a guess and the return stays to
+     * settle, whichever of the two was sold first, until somebody receives the piece or says there is none.
+     *
+     * @param list<string> $byHand
+     * @param list<string> $back
+     */
+    #[DataProvider('returnsNamingNoSerial')]
+    public function testAReturnNamingNoSerialNumberIsSettledOnlyWhenNoOtherPieceOfTheSaleCanBeTheOne(array $byHand, string $quantity, array $back, bool $settled, ?string $stillOut): void
+    {
+        $this->laptop->track(ProductTracking::Serial, $this->clock->now());
+        $depot = $this->manage->defaultOf($this->depot)->getId();
+        $receive = fn (string $serial) => $this->keep->receive($this->company, $this->laptop->getId(), $depot, '1', null, new NamedLot($serial));
+        array_map($receive, ['SN-1', 'SN-2', 'SN-3']);
+        [$invoice, $creditNote] = [Uuid::v7(), Uuid::v7()];
+        $this->move->invoiced($invoice, $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '3.000', $this->piece)]);
+        array_map($receive, $byHand);
+        $before = \count($this->movements->movements);
+        $lines = [$this->line($this->laptop, $quantity, $this->piece)];
+
+        $returned = $this->move->returned($creditNote, $invoice, $this->company->getId(), $lines);
+
+        self::assertSame([$back, $settled], [array_column($this->lotsWritten($before), 0), $returned->settled]);
+        $unsure = array_values(array_filter($returned->leftOut, static fn (string $reason): bool => str_contains($reason, 'names no serial number')));
+        self::assertCount(null === $stillOut ? 0 : 1, $unsure);
+        if (null === $stillOut) {
+            return;
+        }
+        self::assertStringContainsString($stillOut, $unsure[0], 'the pieces that may be the one, each by its number');
+
+        $again = \count($this->movements->movements);
+        self::assertFalse($this->move->returned($creditNote, $invoice, $this->company->getId(), $lines)->settled, 'run again, it is no surer');
+        array_map($receive, explode(', ', $stillOut));
+        $received = \count($this->movements->movements);
+        self::assertTrue($this->move->returned($creditNote, $invoice, $this->company->getId(), $lines)->settled, 'every piece of the sale is in stock');
+        self::assertSame([$received, $received - $again], [\count($this->movements->movements), \count(explode(', ', $stillOut))], 'and neither run wrote anything');
+    }
+
+    /** @return iterable<string, array{list<string>, string, list<string>, bool, ?string}> */
+    public static function returnsNamingNoSerial(): iterable
+    {
+        yield 'none received by hand: the first sold comes back' => [[], '1.000', ['SN-1'], true, null];
+        yield 'the first sold received by hand, two others out' => [['SN-1'], '1.000', [], false, 'SN-2, SN-3'];
+        yield 'the last sold received by hand, two others out' => [['SN-3'], '1.000', [], false, 'SN-1, SN-2'];
+        yield 'two asked for: one is out for certain, the other may be the one received' => [['SN-1'], '2.000', ['SN-2'], false, 'SN-3'];
+        yield 'the whole sale: the pieces still out come back' => [['SN-2'], '3.000', ['SN-1', 'SN-3'], true, null];
+        yield 'all received by hand' => [['SN-1', 'SN-2', 'SN-3'], '1.000', [], true, null];
+    }
+
+    /** A returned line that could not be read may still bring its goods back once its document or its product is put right. */
+    public function testAReturnWithALineThatCouldNotBeReadIsNotSettledWhateverTheOthersBroughtBack(): void
+    {
+        $invoice = Uuid::v7();
+        $this->move->invoiced($invoice, $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '5.000', $this->piece)]);
+        $read = $this->line($this->laptop, '1.000', $this->piece);
+
+        foreach ([$this->line($this->laptop, '1.000', $this->kilogram), $this->line($this->laptop, '', $this->piece)] as $unread) {
+            $creditNote = Uuid::v7();
+            foreach (['alone' => [$unread], 'beside a line that comes back' => [$unread, $read], 'run again once that line is back' => [$unread, $read]] as $case => $lines) {
+                self::assertFalse($this->move->returned($creditNote, $invoice, $this->company->getId(), $lines)->settled, $case);
+            }
+            self::assertTrue($this->move->returned($creditNote, $invoice, $this->company->getId(), [$read])->settled, 'the line that was read is back');
+        }
     }
 
     public function testTwoRunsOfOneCancellationAtOnceBringTheGoodsBackOnce(): void

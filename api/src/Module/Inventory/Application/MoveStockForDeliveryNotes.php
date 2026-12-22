@@ -494,7 +494,8 @@ final readonly class MoveStockForDeliveryNotes
      * return of its own (StockMovement::getSourcePart). An invoice built from delivery notes sold what those notes took
      * out, so their movements count as its sale (docs/SPEC.md § 7, audit 2026-10-06 E-5). Like a cancelled note's
      * return, it does not ask whether the module or the product's tracking are still on: the sale is the proof that
-     * stock was kept.
+     * stock was kept. A line naming no serial number, while a piece of the sale is in stock already and another is still
+     * out, does not say which came back: that is left to whoever keeps the stock.
      *
      * @param list<DeliveredQuantity> $lines           the product lines the person marked as returned
      * @param list<Uuid>              $deliveryNoteIds the delivery notes the corrected invoice was built from
@@ -585,24 +586,41 @@ final readonly class MoveStockForDeliveryNotes
             foreach ($asked as [$product, $quantity, $lot]) {
                 $want = $quantity;
                 $named = null === $lot ? '' : ' lot '.$lot;
+                // A piece in stock already is counted before one still out is brought back, whichever was sold first.
+                $inStock = [];
+                $out = [];
                 foreach ($soldAt as $key => [$sale]) {
-                    if (!$sale->getProduct()->standingFor()->getId()->equals($product->getId()) || (null !== $lot && 0 !== strcasecmp((string) $sale->getLot()?->getCode(), $lot))) {
+                    if (!$sale->getProduct()->standingFor()->getId()->equals($product->getId()) || (null !== $lot && 0 !== strcasecmp((string) $sale->getLot()?->getCode(), $lot)) || 1 !== $left[$key]->compare(0)) {
                         continue;
+                    }
+                    $why = isset($give[$key]) ? null : $this->alreadyBack($sale);
+                    if (null === $why) {
+                        $out[$key] = $sale->getLot()?->getCode() ?? 'one sold under no number';
+                    } else {
+                        $inStock[$key] = $why;
+                    }
+                }
+                $counted = false;
+                foreach ([...array_keys($inStock), ...array_keys($out)] as $key) {
+                    if (1 !== $want->compare(0)) {
+                        break;
                     }
                     $take = 1 === $left[$key]->compare($want) ? $want : $left[$key];
-                    if (1 !== $take->compare(0)) {
-                        continue;
-                    }
-                    $inStock = isset($give[$key]) ? null : $this->alreadyBack($sale);
-                    if (null !== $inStock) {
-                        $skipped[] = $inStock;
-                        $left[$key] = $left[$key]->sub($take);
-                        $want = $want->sub($take);
-                        continue;
-                    }
-                    $give[$key] = ($give[$key] ?? new Number(0))->add($take);
                     $left[$key] = $left[$key]->sub($take);
                     $want = $want->sub($take);
+                    if (isset($inStock[$key])) {
+                        $counted = true;
+                        $skipped[] = $inStock[$key];
+                    } else {
+                        $give[$key] = ($give[$key] ?? new Number(0))->add($take);
+                    }
+                }
+                // Which piece came back is not known: it may be the one in stock, or one still out, which only whoever
+                // holds the goods can say. Nothing is brought in on a guess, and the return is not settled.
+                $mayBe = array_filter($out, static fn (string $key): bool => 1 === $left[$key]->compare(0), \ARRAY_FILTER_USE_KEY);
+                if (null === $lot && $counted && [] !== $mayBe) {
+                    $settled = false;
+                    $skipped[] = \sprintf('a line of %s names no serial number, and of the pieces sold %s may be the one that came back: receive it under its number if it is', $product->getReference(), implode(', ', $mayBe));
                 }
                 if (1 === $want->compare(0)) {
                     $settled = false;

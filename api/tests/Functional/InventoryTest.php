@@ -1483,13 +1483,7 @@ final class InventoryTest extends ApiTestCase
         $this->trackBySerial();
         $this->receiveSerial('SN-1');
         $invoice = $this->issuedInvoice($customerId, [['productId' => $this->laptopId, 'quantity' => '1', 'lotCode' => 'SN-1']]);
-        $this->postJson($this->path('invoices', $invoice).'/credit-notes', ['creditNoteReason' => 'Retour']);
-        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        $credit = $this->stringAt($this->json(), 'id');
-        $this->sendJson('PUT', $this->path('invoices', $credit), ['version' => $this->storedVersion('invoice', $credit), 'customerId' => $customerId, 'establishmentId' => null, 'supplyDate' => null, 'paymentTermsDays' => null, 'customerReference' => null, 'notesPrinted' => null, 'notesInternal' => null, 'discountAmount' => null, 'documentTaxComponentIds' => null, 'lines' => [['productId' => $this->laptopId, 'quantity' => '1', 'lotCode' => 'SN-1', 'returned' => true]]]);
-        self::assertResponseIsSuccessful();
-        $this->postJson($this->path('invoices', $credit).'/issue', null);
-        self::assertResponseIsSuccessful();
+        $credit = $this->creditNoteReturning($invoice, $customerId, ['productId' => $this->laptopId, 'quantity' => '1', 'lotCode' => 'SN-1']);
         $connection = $this->em()->getConnection();
         $connection->executeStatement("DELETE FROM stock_movement WHERE source_type = 'credit_note'");
         $this->receiveSerial('SN-1');
@@ -1512,6 +1506,53 @@ final class InventoryTest extends ApiTestCase
         self::assertSame([$waiting], $failures());
         $this->replayInvoice($this->company->getId()->toRfc4122(), $credit);
         self::assertSame([$waiting], $failures());
+    }
+
+    /**
+     * Two pieces sold with no number named, one of them received by hand since, then a credit note bringing one back
+     * without saying which: it may be the one still out, so nothing is brought in on a guess and the return stays on the
+     * screens until that piece is received too, or somebody says there is nothing to move.
+     */
+    public function testAReturnNamingNoSerialNumberWaitsWhileAPieceOfItsSaleStillOutMayBeTheOne(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
+        $customerId = $this->customer();
+        $this->trackBySerial();
+        $this->receiveSerial('SN-1');
+        $this->receiveSerial('SN-2');
+        $invoice = $this->issuedInvoice($customerId, [['productId' => $this->laptopId, 'quantity' => '2']]);
+        $this->receiveSerial('SN-1');
+        $credit = $this->creditNoteReturning($invoice, $customerId, ['productId' => $this->laptopId, 'quantity' => '1']);
+        self::assertSame(['SN-1' => '1.000', 'SN-2' => '0.000'], $this->levelsByLot());
+        self::assertSame(1, $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM inbox_item WHERE type = 'stock.credit_lines_not_returned'"), 'whoever keeps the stock is told');
+
+        $failure = $this->failedMove($credit, 'credit_note');
+        $this->postJson($this->path('stock-move-failures', $failure).'/replay', null);
+        self::assertResponseIsSuccessful();
+        self::assertFalse($this->json()['settled'] ?? null);
+        $this->receiveSerial('SN-2');
+        $this->postJson($this->path('stock-move-failures', $failure).'/replay', null);
+        self::assertResponseIsSuccessful();
+        self::assertTrue($this->json()['settled'] ?? null);
+        self::assertSame(['SN-1' => '1.000', 'SN-2' => '1.000'], $this->levelsByLot());
+    }
+
+    /**
+     * An issued credit note of the invoice, whose one line brings its goods back; its id.
+     *
+     * @param array<string, mixed> $line
+     */
+    private function creditNoteReturning(string $invoice, string $customerId, array $line): string
+    {
+        $this->postJson($this->path('invoices', $invoice).'/credit-notes', ['creditNoteReason' => 'Retour']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $credit = $this->stringAt($this->json(), 'id');
+        $this->sendJson('PUT', $this->path('invoices', $credit), ['version' => $this->storedVersion('invoice', $credit), 'customerId' => $customerId, 'establishmentId' => null, 'supplyDate' => null, 'paymentTermsDays' => null, 'customerReference' => null, 'notesPrinted' => null, 'notesInternal' => null, 'discountAmount' => null, 'documentTaxComponentIds' => null, 'lines' => [[...$line, 'returned' => true]]]);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->path('invoices', $credit).'/issue', null);
+        self::assertResponseIsSuccessful();
+
+        return $credit;
     }
 
     private function trackBySerial(): void
