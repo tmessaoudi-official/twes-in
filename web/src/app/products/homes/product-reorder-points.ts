@@ -20,6 +20,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../../auth/auth-facade';
 import { Label } from '../../shared/a11y/label';
 import { Feedback } from '../../shared/feedback/feedback';
+import { saidOfTheOneLeft } from '../../shared/feedback/undone-elsewhere';
 import { DecimalInput } from '../../shared/form/decimal-input';
 import { UnsavedChanges } from '../../shared/form/unsaved-changes';
 import { PartConflict } from '../../shared/form/part-conflict';
@@ -69,6 +70,7 @@ export class ProductReorderPointsSection implements OnInit {
   private readonly points = inject(ProductReorderPoints);
   private readonly auth = inject(AuthFacade);
   private readonly feedback = inject(Feedback);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly productId = input.required<string>();
   /** The product's version, which a write sends back: the points are shown beside the product form and move it. */
@@ -102,12 +104,7 @@ export class ProductReorderPointsSection implements OnInit {
 
   constructor() {
     inject(UnsavedChanges).declare(this.unsaved);
-    // Each point names its establishment, which may be renamed elsewhere.
-    inject(LiveChanges).reloadOn(
-      ['product_reorder_point', 'establishment'],
-      () => this.load(),
-      inject(DestroyRef),
-    );
+    inject(LiveChanges).reloadOn(['product_reorder_point'], () => this.load(), this.destroyRef);
   }
 
   /** « Réessayer », offered only after a read failed: read again as on opening. */
@@ -215,7 +212,10 @@ export class ProductReorderPointsSection implements OnInit {
       this.version(),
     );
     if (outcome === 'saved') this.feedback.success('products.reorder.put_back');
-    this.told(outcome);
+    if (!this.destroyRef.destroyed) this.told(outcome);
+    // The toast outlived the tab: another product may be open, whose page must not say this one's refusal as its own.
+    else if (outcome === 'changed') this.feedback.failure('live.saved_since');
+    else if (outcome === 'refused') saidOfTheOneLeft(this.feedback, 'products.errors', this.points);
   }
 
   private told(outcome: ReorderPointWrite): void {

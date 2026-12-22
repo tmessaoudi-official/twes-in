@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { requestState } from '../../shared/feedback/request-state';
+import { OpenSubject } from '../../shared/feedback/open-subject';
 import { inject, Injectable, signal } from '@angular/core';
 import { ProductsApi, ProductsRefused } from '../products-api';
 import { ProductsFacade } from '../products-facade';
@@ -24,6 +25,8 @@ export class ProductReorderPoints {
   private readonly state = requestState<ProductsError | UnknownRefusal>((error) =>
     error instanceof ProductsRefused ? error.code : failureOf(error),
   );
+  /** The product whose points are held, one after the other on the same page. */
+  private readonly product = new OpenSubject(() => this.rowsSignal.set([]));
 
   readonly rows = this.rowsSignal.asReadonly();
   readonly busy = this.state.busy;
@@ -32,7 +35,17 @@ export class ProductReorderPoints {
   readonly readFailed = this.state.readFailed;
 
   async load(companyId: string, productId: string): Promise<void> {
-    await this.read(companyId, productId);
+    await this.state.read(() =>
+      this.product.open(
+        productId,
+        () => this.api.reorderPoints(companyId, productId),
+        (rows) => this.rowsSignal.set(rows),
+      ),
+    );
+  }
+
+  clearError(): void {
+    this.state.clearError();
   }
 
   /**
@@ -68,9 +81,14 @@ export class ProductReorderPoints {
     return 'changed';
   }
 
+  /** The points read again after a write on `productId`, unless another product is open by now. */
   private read(companyId: string, productId: string): Promise<boolean> {
-    return this.state.read(async () =>
-      this.rowsSignal.set(await this.api.reorderPoints(companyId, productId)),
+    return this.state.read(() =>
+      this.product.again(
+        productId,
+        () => this.api.reorderPoints(companyId, productId),
+        (rows) => this.rowsSignal.set(rows),
+      ),
     );
   }
 }

@@ -20,6 +20,7 @@ import { AuthFacade } from '../../auth/auth-facade';
 import { locationLabels } from '../../inventory/inventory-forms';
 import { Label } from '../../shared/a11y/label';
 import { Feedback } from '../../shared/feedback/feedback';
+import { saidOfTheOneLeft } from '../../shared/feedback/undone-elsewhere';
 import { Select } from '../../shared/form/select';
 import { UnsavedChanges } from '../../shared/form/unsaved-changes';
 import { StatusBadge } from '../../shared/ui/status-badge';
@@ -58,6 +59,7 @@ export class ProductHomesSection implements OnInit {
   private readonly homes = inject(ProductHomes);
   private readonly auth = inject(AuthFacade);
   private readonly feedback = inject(Feedback);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly productId = input.required<string>();
   /** The product's version, which a write sends back: the homes are shown beside the product form and move it. */
@@ -94,7 +96,7 @@ export class ProductHomesSection implements OnInit {
         const companyId = this.companyId();
         if (companyId !== null) await this.homes.load(companyId, this.productId());
       },
-      inject(DestroyRef),
+      this.destroyRef,
     );
   }
 
@@ -148,7 +150,10 @@ export class ProductHomesSection implements OnInit {
   private async putBack(companyId: string, home: ProductHomeRow): Promise<void> {
     const outcome = await this.homes.putBack(companyId, this.productId(), home, this.version());
     if (outcome === 'saved') this.feedback.success('products.homes.put_back');
-    this.told(outcome);
+    if (!this.destroyRef.destroyed) this.told(outcome);
+    // The toast outlived the tab: another product may be open, whose page must not say this one's refusal as its own.
+    else if (outcome === 'changed') this.feedback.failure('live.saved_since');
+    else if (outcome === 'refused') saidOfTheOneLeft(this.feedback, 'products.errors', this.homes);
   }
 
   private told(outcome: HomesWrite): void {

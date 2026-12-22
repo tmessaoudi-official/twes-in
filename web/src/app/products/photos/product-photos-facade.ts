@@ -2,6 +2,7 @@
 
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { requestState } from '../../shared/feedback/request-state';
+import { OpenSubject } from '../../shared/feedback/open-subject';
 import { moved } from '../homes/product-home-order';
 import { ProductPhotosApi, ProductPhotosRefused } from './product-photos-api';
 import type { PhotoSize, ProductPhotoRefusal, ProductPhotoRow } from './product-photos-types';
@@ -19,6 +20,11 @@ export class ProductPhotos {
     error instanceof ProductPhotosRefused ? error.refusal : { code: failureOf(error), params: {} },
   );
   private readonly loadedForSignal = signal<string | null>(null);
+  /** The product whose gallery is held, one after the other on the same page. */
+  private readonly product = new OpenSubject(() => {
+    this.photosSignal.set([]);
+    this.loadedForSignal.set(null);
+  });
 
   readonly photos = this.photosSignal.asReadonly();
   readonly busy = this.state.busy;
@@ -31,10 +37,20 @@ export class ProductPhotos {
   readonly loadedFor = this.loadedForSignal.asReadonly();
 
   async load(companyId: string, productId: string): Promise<void> {
-    await this.state.read(async () => {
-      this.photosSignal.set(await this.api.list(companyId, productId));
-      this.loadedForSignal.set(productId);
-    });
+    await this.state.read(() =>
+      this.product.open(
+        productId,
+        () => this.api.list(companyId, productId),
+        (photos) => {
+          this.photosSignal.set(photos);
+          this.loadedForSignal.set(productId);
+        },
+      ),
+    );
+  }
+
+  clearError(): void {
+    this.state.clearError();
   }
 
   /** A photo sent, last in the gallery; main when it is the first. */
@@ -90,7 +106,12 @@ export class ProductPhotos {
     call: () => Promise<unknown>,
   ): Promise<boolean> {
     // What the gallery holds now, whoever else changed it meanwhile.
-    const reread = async () => this.photosSignal.set(await this.api.list(companyId, productId));
+    const reread = () =>
+      this.product.again(
+        productId,
+        () => this.api.list(companyId, productId),
+        (photos) => this.photosSignal.set(photos),
+      );
     if (await this.state.write(call, { reread })) return true;
     // A refused change is read again too, a drag shown at once going back to the order kept.
     await this.state.readAfter(reread);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { requestState } from '../../shared/feedback/request-state';
+import { OpenSubject } from '../../shared/feedback/open-subject';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { InventoryApi, InventoryRefused } from '../../inventory/inventory-api';
 import { readPart, unreadOf } from '../../shared/errors/read-part';
@@ -45,6 +46,8 @@ export class ProductHomes {
         ? error.code
         : failureOf(error),
   );
+  /** The product whose homes are held, one after the other on the same page. */
+  private readonly product = new OpenSubject(() => this.homesSignal.set([]));
 
   readonly homes = this.homesSignal.asReadonly();
   readonly locations = this.locationsSignal.asReadonly();
@@ -61,20 +64,26 @@ export class ProductHomes {
   );
 
   async load(companyId: string, productId: string): Promise<void> {
-    await this.state.read(async () => {
-      const [homes, locations] = await Promise.all([
-        this.api.homes(companyId, productId),
-        readPart(
-          this.stock.locations(companyId),
-          'stock_locations',
-          this.locationsSignal(),
-          (error) => (error instanceof InventoryRefused ? error.code : null),
-        ),
-      ]);
-      this.homesSignal.set(homes);
-      this.locationsSignal.set(locations.value);
-      this.unreadPartsSignal.set(unreadOf(locations));
-    });
+    await this.state.read(() =>
+      this.product.open(
+        productId,
+        () =>
+          Promise.all([
+            this.api.homes(companyId, productId),
+            readPart(
+              this.stock.locations(companyId),
+              'stock_locations',
+              this.locationsSignal(),
+              (error) => (error instanceof InventoryRefused ? error.code : null),
+            ),
+          ]),
+        ([homes, locations]) => {
+          this.homesSignal.set(homes);
+          this.locationsSignal.set(locations.value);
+          this.unreadPartsSignal.set(unreadOf(locations));
+        },
+      ),
+    );
   }
 
   /** Where it lives, establishment by establishment, each in its order: the first of each is the main home. */
@@ -126,18 +135,41 @@ export class ProductHomes {
     );
   }
 
-  /** A home taken off, put back where it stood in its establishment's order: the main one is the main one again. */
+  /**
+   * A home taken off, put back where it stood in its establishment's order: the main one is the main one again. Its
+   * toast outlives the tab, so with another product open the list is that home's own product's, read from the API: the
+   * places held are the other's.
+   */
   async putBack(
     companyId: string,
     productId: string,
     home: ProductHomeRow,
     version: number,
   ): Promise<HomesWrite> {
-    return this.write(companyId, productId, home.establishmentId, version, (ids) =>
-      ids.includes(home.locationId)
-        ? ids
-        : [...ids.slice(0, home.position), home.locationId, ...ids.slice(home.position)],
+    let homes = this.homesSignal();
+    if (!this.product.isOpen(productId)) {
+      try {
+        homes = await this.api.homes(companyId, productId);
+      } catch (error) {
+        this.state.fail(error);
+        return 'refused';
+      }
+    }
+    return this.write(
+      companyId,
+      productId,
+      home.establishmentId,
+      version,
+      (ids) =>
+        ids.includes(home.locationId)
+          ? ids
+          : [...ids.slice(0, home.position), home.locationId, ...ids.slice(home.position)],
+      homes,
     );
+  }
+
+  clearError(): void {
+    this.state.clearError();
   }
 
   /**
@@ -152,10 +184,15 @@ export class ProductHomes {
     establishmentId: string,
     version: number,
     change: (ids: readonly string[]) => readonly string[],
+    homes: readonly ProductHomeRow[] = this.homesSignal(),
   ): Promise<HomesWrite> {
-    const own = this.groups().find((group) => group.establishmentId === establishmentId);
-    const ids = change((own?.homes ?? []).map((home) => home.locationId));
-    const read = async () => this.homesSignal.set(await this.api.homes(companyId, productId));
+    const ids = change(placesOf(homes, establishmentId));
+    const read = () =>
+      this.product.again(
+        productId,
+        () => this.api.homes(companyId, productId),
+        (now) => this.homesSignal.set(now),
+      );
     const left = await this.state.writeAnswer(
       () => this.api.replaceHomes(companyId, productId, establishmentId, ids, version),
       {
@@ -171,10 +208,17 @@ export class ProductHomes {
     const answered = await this.state.read(read);
     // Sent again after its answer was lost, the list met the version its own first send moved on: the establishment's
     // homes being the list sent, in its order, it is this write, which the product page takes as saved beside its form.
-    const held = this.groups().find((group) => group.establishmentId === establishmentId);
-    const now = (held?.homes ?? []).map((home) => home.locationId);
+    const now = placesOf(this.homesSignal(), establishmentId);
     if (answered && now.length === ids.length && now.every((id, at) => id === ids[at]))
       return 'saved';
     return 'changed';
   }
+}
+
+/** The establishment's places in the order it holds them. */
+function placesOf(homes: readonly ProductHomeRow[], establishmentId: string): string[] {
+  const own = groupByEstablishment(homes).find(
+    (group) => group.establishmentId === establishmentId,
+  );
+  return (own?.homes ?? []).map((home) => home.locationId);
 }

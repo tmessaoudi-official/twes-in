@@ -127,6 +127,31 @@ describe('ProductHomes', () => {
     expect(moved).toBeLessThan(readAgain!);
   });
 
+  /** Its toast outlives the tab: the places written are the product's it was taken off, never the one on screen's. */
+  it('puts a home back on its own product once another one is open', async () => {
+    api.homes.mockImplementation(async (_company: string, product: string) =>
+      product === 'p1' ? [home('l1')] : [home('l7'), home('l8', 'e1', 1)],
+    );
+    await facade.load('c1', 'p1');
+    await facade.load('c1', 'p2');
+
+    expect(await facade.putBack('c1', 'p1', home('l2', 'e1', 1), 8)).toBe('saved');
+
+    expect(api.replaceHomes).toHaveBeenCalledWith('c1', 'p1', 'e1', ['l1', 'l2'], 8);
+    expect(facade.homes().map((row) => row.locationId)).toEqual(['l7', 'l8']);
+  });
+
+  it('writes nothing when the homes of the product left cannot be read', async () => {
+    await facade.load('c1', 'p1');
+    await facade.load('c1', 'p2');
+    api.homes.mockRejectedValueOnce(new ProductsRefused('not_found'));
+
+    expect(await facade.putBack('c1', 'p1', home('l2', 'e1', 1), 8)).toBe('refused');
+
+    expect(api.replaceHomes).not.toHaveBeenCalled();
+    expect(facade.error()).toBe('not_found');
+  });
+
   it('hands over no version when the write is refused', async () => {
     api.replaceHomes.mockRejectedValue(new ProductsRefused('record_changed'));
     await facade.load('c1', 'p1');

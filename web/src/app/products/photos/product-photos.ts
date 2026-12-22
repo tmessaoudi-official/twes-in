@@ -197,6 +197,15 @@ export class ProductPhotosSection implements OnInit {
   private async restore(companyId: string, productId: string, photoId: string): Promise<void> {
     if (await this.gallery.restore(companyId, productId, photoId)) {
       this.feedback.success('products.photos.restored');
+      return;
+    }
+    const refusal = this.refusal();
+    if (this.destroyRef.destroyed && refusal !== null) {
+      // The toast outlived the tab: another product may be open, whose gallery must not say this one's refusal as its own.
+      const said = refusalKey('products.photos.errors', refusal.code);
+      const params = { ...this.refusalParams(), ...said.params };
+      this.gallery.clearError();
+      this.feedback.failure(said.key, params);
     }
   }
 
