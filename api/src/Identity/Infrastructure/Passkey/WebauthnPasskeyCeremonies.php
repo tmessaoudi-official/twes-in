@@ -49,8 +49,8 @@ final readonly class WebauthnPasskeyCeremonies implements PasskeyCeremonies
     private const int ES256 = -7;
     private const int RS256 = -257;
 
-    /** Matches the five minutes a pending login lasts. */
-    private const int TIMEOUT_MS = 300_000;
+    /** How long the browser asks for the passkey, in milliseconds: as long as the API waits for the answer. */
+    private int $timeout;
 
     private SerializerInterface $serializer;
 
@@ -63,7 +63,11 @@ final readonly class WebauthnPasskeyCeremonies implements PasskeyCeremonies
         private string $rpName,
         #[Autowire(param: 'app.webauthn.origins')]
         array $origins,
+        #[Autowire(param: 'app.mfa.pending_ttl')]
+        string $pendingTtl,
     ) {
+        $start = new \DateTimeImmutable('@0');
+        $this->timeout = $start->add(new \DateInterval($pendingTtl))->getTimestamp() * 1000;
         $attestation = AttestationStatementSupportManager::create([NoneAttestationStatementSupport::create()]);
         $this->serializer = (new WebauthnSerializerFactory($attestation))->create();
         $steps = new CeremonyStepManagerFactory();
@@ -87,7 +91,7 @@ final readonly class WebauthnPasskeyCeremonies implements PasskeyCeremonies
             ),
             PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_NONE,
             $this->descriptors($excludeCredentialIds),
-            self::TIMEOUT_MS,
+            $this->timeout,
             // The browser then says whether it did keep it there, which an authenticator may still decline.
             AuthenticationExtensions::create([CredentialPropertiesInputExtension::enable()]),
         ));
@@ -142,7 +146,7 @@ final readonly class WebauthnPasskeyCeremonies implements PasskeyCeremonies
             $this->host->current(),
             $this->descriptors($allowCredentialIds),
             AuthenticatorSelectionCriteria::USER_VERIFICATION_REQUIREMENT_REQUIRED,
-            self::TIMEOUT_MS,
+            $this->timeout,
         ));
     }
 

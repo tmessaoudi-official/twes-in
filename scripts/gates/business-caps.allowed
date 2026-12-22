@@ -73,7 +73,6 @@ SearchText::SHORTEST kept the trigram index's grain: three letters
 ShowAuthenticatorCodeCommand::STEP kept the authenticator code's period, RFC 6238
 WebauthnPasskeyCeremonies::ES256 kept a COSE algorithm identifier
 WebauthnPasskeyCeremonies::RS256 kept a COSE algorithm identifier
-WebauthnPasskeyCeremonies::TIMEOUT_MS kept the passkey ceremony's timeout, as WebAuthn recommends
 XlsxPercentCells::COLUMNS kept a workbook's own sheet size
 XlsxPercentCells::LAST_LINE kept a workbook's own sheet size
 FiscalInventoryCommand::FISCAL kept an exit code
