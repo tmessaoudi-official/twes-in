@@ -44,13 +44,29 @@ A security finding is named here in general terms only (docs/SPEC.md § 7, 2026-
 | L0 | The red weekly scans | M | doing | - | - |
 | L1 | Baseline: gate, stress, e2e | M | doing | - | - |
 | L2 | The last batch, 36 commits | L | doing | - | - |
-| L3 | The whole platform, area by area | L | todo | - | - |
+| L3 | The whole platform, area by area | L | doing | - | - |
 | L4 | The whole platform across areas, and in a browser | L | todo | - | - |
 <!-- /progress-block -->
+Where each stopped, on 2026-12-22:
+
+- L0: every pin and package at its newest stable release; the scans read the published images, so they turn green once this lands and the images are built again.
+- L1: the web suite and the race tests pass whole; the API suite, the licence gates and the browser tests are read from CI on this branch.
+- L2: one round read and fixed; no second clean round.
+- L3: the API read in three rounds, the web and the operations in one; no area had two clean rounds.
+- L4: not started, but for the API's third round.
+
 ### Blocked
 ### Needs input
+- Whether a Tunisian invoice prints a tax's exemption mention, and whether a French one with a 0 % VAT line and no mention is refused at issue (docs/fiscal/FR.md § 4).
+- Whether « Caissier / Vendeur » may delete a contact they mistyped: they no longer can.
+- Which right decides who is told of the drafts a change of tax regime reaches: the count and the list ask different ones.
+- The upgrade path to PostgreSQL 19, whose major rewrites a shop's stored data.
+- Whether docs/SPEC.md § 7, 2026-10-06 02:42 is amended: an export is now one snapshot read whole, not batches.
 ### Needs research
 ### Fragile
 ### Known issues
+- 2026-12-22, the third round of the API confirmed 47 findings, none P0 nor P1; part of them are fixed, the rest are listed in the session's private notes and read against the code before being built.
+- 2026-12-22, not read a second time: the web, the images, the deployment and backup scripts; never read: the texts and browser-test batches queued, the switched-off choices of the web's lists.
+- 2026-12-22, Doctrine ORM 3.8 and DBAL 4.6 wait until a record's version moves whenever its lines do (docs/UPDATE.md, rule 5).
 - 2026-12-22 00:35, found by a builder, not yet built: goods delivered, invoiced from their note and credited whole cannot be invoiced again from it (`invoicedQuantities` counts the credited invoice), and lines typed by hand move the stock a second time. Wanted: an invoice credited whole gives its delivery-note quantities back, except those its credit notes returned to stock, and the note reads as before it was invoiced.
 - 2026-12-22 00:35: rows of `stable-release.plan.md` marked `deferred` (P2/P3 for the next release, S1.15c among them) are open findings of this platform; the certification counts them until fixed.
