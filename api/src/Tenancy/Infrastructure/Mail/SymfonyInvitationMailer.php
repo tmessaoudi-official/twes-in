@@ -13,6 +13,7 @@ use App\Shared\Infrastructure\Mail\MailFigures;
 use App\Shared\Infrastructure\Mail\MailSubject;
 use App\Tenancy\Application\Invitation\InvitationMail;
 use App\Tenancy\Application\Invitation\InvitationMailer;
+use App\Tenancy\Application\Seed\SeedPlatform;
 use App\Texts\Application\TextsInForce;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\DependencyInjection\Attribute\AsAlias;
@@ -69,6 +70,7 @@ final readonly class SymfonyInvitationMailer implements InvitationMailer
                 ->context([
                     'companyName' => $mail->companyName,
                     'roleName' => $mail->roleName,
+                    'builtInRole' => isset(SeedPlatform::BUILT_IN_ROLES[$mail->roleName]),
                     'invitedByName' => $mail->invitedByName,
                     'acceptUrl' => $mail->acceptUrl,
                     // Written as every mail writes a moment: in the company's zone, then in its order of a day.

@@ -39,7 +39,7 @@ final class ShippedTextsTest extends KernelTestCase
         self::assertNull($texts->original(new TextAddress('xx', 'pdf', 'invoice.title')));
 
         $domains = $texts->domains();
-        foreach (['screen', 'screen:two-factor', 'screen:records', 'pdf', 'emails', 'imports', 'roles', 'fiscal'] as $domain) {
+        foreach (['screen', 'screen:two-factor', 'screen:records', 'pdf', 'emails', 'imports', 'fiscal'] as $domain) {
             self::assertContains($domain, $domains);
         }
         self::assertGreaterThan(3000, \count($texts->texts('fr', 'screen')));

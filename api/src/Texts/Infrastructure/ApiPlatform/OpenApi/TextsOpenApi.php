@@ -99,7 +99,7 @@ final readonly class TextsOpenApi implements OpenApiFactoryInterface
         $company = new Parameter('companyId', 'path', 'The company', true, schema: ['type' => 'string', 'format' => 'uuid']);
         $address = [
             $language,
-            new Parameter('domain', 'path', '`screen`, `screen:<part>`, or the API\'s `emails`, `pdf`, `imports`, `roles`', true, schema: ['type' => 'string']),
+            new Parameter('domain', 'path', '`screen`, `screen:<part>`, or the API\'s `emails`, `pdf`, `imports`', true, schema: ['type' => 'string']),
             new Parameter('key', 'path', 'The text\'s dotted key', true, schema: ['type' => 'string']),
         ];
         $change = new RequestBody('The text and the version read', new \ArrayObject(['application/json' => new MediaType(new \ArrayObject(['$ref' => '#/components/schemas/TextOverrideChange']))]), true);

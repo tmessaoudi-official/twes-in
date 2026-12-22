@@ -7,7 +7,12 @@
       {% if invitedByName %}
         <p>{{ 'invitation.invited_by'|trans_typed({'%name%': invitedByName}, 'emails') }}</p>
       {% endif %}
-      <p>{{ 'invitation.role'|trans({'%role%': roleName|trans({}, 'roles')}, 'emails') }}</p>
+      {# A built-in role in the mail's language, a company's own by the name it was given. #}
+      {% if builtInRole %}
+        <p>{{ 'invitation.role'|trans({'%role%': ('roles.' ~ roleName)|trans({}, 'emails')}, 'emails') }}</p>
+      {% else %}
+        <p>{{ 'invitation.role'|trans_typed({'%role%': roleName}, 'emails') }}</p>
+      {% endif %}
       <p>
         <a href="{{ acceptUrl }}" style="display: inline-block; padding: 10px 16px; background: #1a56db; color: #fff; text-decoration: none; border-radius: 6px;">
           {{ 'invitation.call_to_action'|trans({}, 'emails') }}

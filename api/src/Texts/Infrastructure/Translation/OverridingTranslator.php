@@ -34,7 +34,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Lays the wording of the company a text is written for, then the installation's, over what the API writes from its own
- * domains (`emails`, `pdf`, `imports`, `roles`), each filled in as the shipped text is. A locked text, the fiscal domain
+ * domains (`emails`, `pdf`, `imports`), each filled in as the shipped text is. A locked text, the fiscal domain
  * whole, stays the release's whatever a row says. Each level's wording is read once a request, a mail or a message,
  * and forgotten when the worker resets. A document printing the wording it kept has its printed labels from that alone,
  * the release's where it kept none, whatever either level says now.

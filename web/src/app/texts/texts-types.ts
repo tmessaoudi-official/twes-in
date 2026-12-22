@@ -51,9 +51,9 @@ export interface SavedText {
 
 /**
  * Where a text is read, as the catalogue's domains group them: the screens (the language's file and every page's own),
- * the mails, the printed documents, an import's notes and the roles' names. The fiscal texts are the law's, never listed.
+ * the mails, the printed documents and an import's notes. The fiscal texts are the law's, never listed.
  */
-export const TEXT_PLACES = ['screen', 'emails', 'pdf', 'imports', 'roles'] as const;
+export const TEXT_PLACES = ['screen', 'emails', 'pdf', 'imports'] as const;
 export type TextPlace = (typeof TEXT_PLACES)[number];
 
 /** The place a catalogue domain belongs to: `screen:<page>` is a screen; one unknown here is null. */
