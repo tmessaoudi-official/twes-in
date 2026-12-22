@@ -94,7 +94,7 @@ branches. A GPL-3.0-or-later or AGPL-3.0 library is fine for the AGPL branch and
 commercial one** — we cannot relicense a third party's copyleft code to a customer who is buying an
 escape from source disclosure. The same reasoning that makes obligation 1 necessary for contributions
 makes this necessary for dependencies. `LGPL` is excluded too: its "dynamic linking" safe harbour is a
-C/ELF concept with no analogue in `composer`, `pub` or `npm`, so its status is unsettled, and unsettled
+C/ELF concept with no analogue in `composer` or `npm`, so its status is unsettled, and unsettled
 is not good enough here. When a needed library is copyleft-only, STOP and ask (`CLAUDE.md` invariant 6);
 there is no silent remedy, and the notices file records what is present rather than what to do.
 
@@ -114,8 +114,8 @@ Three further notes, on licences whose status is settled:
 - **Elastic License 2.0** — not open source and not compatible. Invoice Ninja's API and web UI are
   ELv2; see `CLAUDE.md` § "Licensing invariants". Never vendor, copy or link them.
 - **Attribution Assurance License** — permissive, and **not** excluded in principle; but it carries a
-  per-launch attribution duty that we have no reason to accept. We use no AAL code: the Flutter client
-  is written from scratch (developer ruling, 2026-07-29), so the duty never attaches.
+  per-launch attribution duty that we have no reason to accept. We use no AAL code: the one client,
+  the Angular web application, is written from scratch, so the duty never attaches.
 
 **3. AGPL's obligations apply to us too, once we distribute.** If twes-in is offered to third parties
 over a network under the AGPL licence, the corresponding source must be offerable. The commercial

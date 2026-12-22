@@ -134,6 +134,7 @@ tables, essay gotchas) was retired with the reset. What applies here:
   A cloud session starts in spec mode, every gate asking (the kit's profile, claude-code-setup cloud/profile.json),
   whatever § Process says of this tree on the developer's computer; `/gates-bypass --run` switches it for that session.
 
+## Where things live
 
 - `docs/SPEC.md` — product, architecture, goals, Decisions Log, status block.
 - `docs/START.md` — bring-up, sign-in, creating users, the seed, `make reset`, the checks; `docs/UPDATE.md` — every

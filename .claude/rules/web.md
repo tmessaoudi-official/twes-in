@@ -11,7 +11,7 @@ the end of § Lessons here.
 ## Where things live
 
 - `web/src/app/api/` — TypeScript types generated from the API's OpenAPI document (`make api-types`, gitignored;
-  CI passes the document from the api job to the web job as an artifact; the web IMAGE generates them itself from
+  `make gate-web` exports the document and generates them first, in CI too; the web IMAGE generates them itself from
   the document the api image exports at build, through a compose `additional_contexts` service reference, so a
   clean clone builds without them and a stale local copy is kept out by `.dockerignore`). One directory per feature — over twenty, so
   check `ls web/src/app` rather than this sentence: `account` — « Mon compte », the person's own preferences, `auth`, `company`, `customers`, `delivery-notes`, `expenses`,

@@ -76,8 +76,8 @@ jobs:
       # their own; outside the suite, whose per-test transaction would hide what each racer commits.
       - run: make stress
 
-  # WHY: lint, formatting, the component tests, and the production build the web image is made from. Needs
-  # the api job's OpenAPI artifact: the gate starts by generating the TypeScript types from it.
+  # WHY: lint, formatting, the component tests, and the production build the web image is made from. It waits
+  # for no other job: the gate starts by exporting the OpenAPI document itself and generating the TypeScript types from it.
   web:
     runs-on: ubuntu-latest
     steps:
