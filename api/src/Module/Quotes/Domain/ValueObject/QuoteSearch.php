@@ -13,9 +13,9 @@ use App\Shared\Domain\ValueObject\DateRange;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * What a quotes list asks for: words found in the number, the customer's own reference or the customer as the quote
- * recorded them, whatever their case and accents (under three characters, the exact number only), the statuses and the
- * customers wanted, the issue day as an interval, and the order. The values of one filter are OR'd and different
+ * What a quotes list asks for: words found in the number, the customer's own reference, the customer as the quote
+ * recorded them or who answered, whatever their case and accents (under three characters, the exact number only), the
+ * statuses and the customers wanted, the issue day as an interval, and the order. The values of one filter are OR'd and different
  * filters are AND'd. A draft has no issue day yet, so an interval leaves the drafts out, and it is searchable by the
  * customer's reference but not by the customer's name, copied onto the quote when it is sent: pick the customer.
  */

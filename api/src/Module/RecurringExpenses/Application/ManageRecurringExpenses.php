@@ -27,9 +27,10 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * A company's recurring expenses: made from one of its expenses, which each occurrence copies, revised (the schedule,
- * the last day, paused or not, whether the amount varies) and deleted, which leaves the drafts already made as they
- * are. Audited with the names of the fields a revision changed. A day is the company's own.
+ * A company's recurring expenses: made from one of its expenses, which each occurrence copies, and revised (the
+ * schedule, the last day, paused or not, whether the amount varies). Audited with the names of the fields a revision
+ * changed. One is deleted as every record is, through the records' own removal, which leaves the drafts already made as
+ * they are. A day is the company's own.
  */
 final readonly class ManageRecurringExpenses implements DeclaresAuditActions
 {

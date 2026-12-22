@@ -61,7 +61,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             // One page at a time, with its total, which only JSON-LD carries.
             outputFormats: ['jsonld' => ['application/ld+json']],
             parameters: [
-                'q' => new QueryParameter(schema: ['type' => 'string', 'maxLength' => 100], description: 'Words found in the number or the vendor\'s name, whatever their case and accents; under three characters, the exact number only.'),
+                'q' => new QueryParameter(schema: ['type' => 'string', 'maxLength' => 100], description: 'Words found in the number, the vendor\'s name or who received its goods, whatever their case and accents; under three characters, the exact number only.'),
                 'status[]' => new QueryParameter(schema: ['type' => 'array', 'items' => ['type' => 'string', 'enum' => self::STATUSES]], description: 'Several statuses, OR\'d; a single `status=draft` still works.', constraints: []),
                 'vendorId[]' => new QueryParameter(schema: ['type' => 'array', 'items' => self::ID], description: 'Several vendors, OR\'d; a single `vendorId=…` still works.', constraints: []),
                 'issueDate[from]' => new QueryParameter(schema: self::DAY, description: 'Sent on or after this day. A draft has no issue day, so it is left out by any end.'),

@@ -25,7 +25,7 @@ final readonly class QuotePage
 {
     /** Printed across a quote that is not yet sent. */
     public const string DRAFT = 'draft';
-    /** Printed across a draft that will not be sent. */
+    /** Printed across a draft that will not be sent, or a sent quote no longer pursued. */
     public const string CANCELLED = 'cancelled';
 
     /**

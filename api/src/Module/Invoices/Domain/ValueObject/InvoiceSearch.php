@@ -15,8 +15,8 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * What an invoices list asks for (docs/SPEC.md § 7, lists at scale; combinable filters, 2026-10-06): words found in the
- * number, the customer's own reference or the customer as the document recorded them, whatever their case and accents
- * (under three characters, the exact number only), the statuses, the kinds of document and the customers wanted, the
+ * number, the customer's own reference, the customer as the document recorded them or who received it, whatever their case
+ * and accents (under three characters, the exact number only), the statuses, the kinds of document and the customers wanted, the
  * issue and due days and the total and amount due as intervals, and the order. The values of one filter are OR'd and
  * different filters are AND'd.
  *

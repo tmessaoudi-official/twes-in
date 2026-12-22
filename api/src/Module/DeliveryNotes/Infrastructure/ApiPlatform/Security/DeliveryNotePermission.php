@@ -10,8 +10,9 @@ declare(strict_types=1);
 namespace App\Module\DeliveryNotes\Infrastructure\ApiPlatform\Security;
 
 /**
- * The permissions behind every delivery notes endpoint: reading notes, writing drafts, and validating one, which
- * numbers it and fixes what it says, the way issuing an invoice is its own permission.
+ * The permissions behind every delivery notes endpoint: reading notes, writing drafts, deleting one, and validating
+ * one, which numbers it and fixes what it says, the way issuing an invoice is its own permission. Deleting is its own
+ * too, so a role may write drafts without deleting them.
  */
 final class DeliveryNotePermission
 {

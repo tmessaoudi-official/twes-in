@@ -17,9 +17,9 @@ use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 
 /**
- * What delivering a note would do to its customer's credit limit (docs/SPEC.md § 7). Read with `delivery_note.read`:
- * it is a control for whoever delivers, who need not be allowed to read the customer's invoices. It warns; nothing
- * is refused.
+ * What delivering a note would do to its customer's credit limit (docs/SPEC.md § 7). Read with
+ * `delivery_note.read`, `customer.read` and `invoice.read` together, because it shows what the customer owes, as their
+ * statement does. It warns; nothing is refused.
  */
 #[ApiResource(
     shortName: 'DeliveryNoteCredit',

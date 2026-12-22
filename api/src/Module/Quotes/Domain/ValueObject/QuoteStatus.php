@@ -23,6 +23,6 @@ enum QuoteStatus: string
     case Accepted = 'accepted';
     /** The customer declined. */
     case Refused = 'refused';
-    /** A draft that will not be sent. */
+    /** A draft that will not be sent, or a sent quote no longer pursued. */
     case Cancelled = 'cancelled';
 }

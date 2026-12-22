@@ -44,7 +44,7 @@ use Symfony\Component\Uid\Uuid;
 /**
  * A quote past its draft: sent (numbered from its own series in the transaction that stores it, nothing being mailed
  * yet, so it is a mark the company makes), accepted or refused on the customer's word, naming who gave it as the
- * customer's setting says and put right afterwards, cancelled while a draft, and an accepted one invoiced wholly into a
+ * customer's setting says and put right afterwards, cancelled while a draft or once sent and no longer pursued, and an accepted one invoiced wholly into a
  * new draft invoice or added to an open one.
  * Every move is audited.
  */

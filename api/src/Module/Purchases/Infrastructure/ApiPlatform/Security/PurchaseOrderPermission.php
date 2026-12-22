@@ -11,7 +11,7 @@ namespace App\Module\Purchases\Infrastructure\ApiPlatform\Security;
 
 /**
  * The permissions behind every purchase orders endpoint: reading orders, writing them (drafting, sending, closing and
- * cancelling), and receiving the goods, which puts them on the shelves and is the counter's work as much as the
+ * cancelling), deleting a draft, and receiving the goods, which puts them on the shelves and is the counter's work as much as the
  * buyer's.
  */
 final class PurchaseOrderPermission

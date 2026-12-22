@@ -13,9 +13,9 @@ use App\Shared\Domain\ValueObject\DateRange;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * What an orders list asks for: words found in the number or the vendor's name, the one the order saved or the one the
- * list shows, whatever their case and accents (under three characters, the exact number only), the statuses and vendors wanted, the issue and expected days as intervals,
- * and the order. The values of one filter are OR'd and different filters are AND'd. A draft has no issue day yet, so an
+ * What an orders list asks for: words found in the number, the vendor's name, the one the order saved or the one the
+ * list shows, or who received its goods, whatever their case and accents (under three characters, the exact number
+ * only), the statuses and vendors wanted, the issue and expected days as intervals, and the order. The values of one filter are OR'd and different filters are AND'd. A draft has no issue day yet, so an
  * interval on it leaves the drafts out.
  */
 final readonly class PurchaseOrderSearch

@@ -10,8 +10,8 @@ declare(strict_types=1);
 namespace App\Module\Products\Infrastructure\ApiPlatform\Security;
 
 /**
- * The permissions behind every products endpoint: reading products and their categories, and changing them; and
- * reading what a product costs the company and the codes its suppliers print, without which the API sends neither
+ * The permissions behind every products endpoint: reading products and their categories, changing them, and
+ * deleting or merging them, their own so a duplicate made at the counter is merged by a manager; and reading what a product costs the company and the codes its suppliers print, without which the API sends neither
  * (docs/SPEC.md § 7, 2026-09-23 09:45, slice 5).
  */
 final class ProductPermission

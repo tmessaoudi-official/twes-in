@@ -73,7 +73,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             // One page at a time, with its total, which only JSON-LD carries.
             outputFormats: ['jsonld' => ['application/ld+json']],
             parameters: [
-                'q' => new QueryParameter(schema: ['type' => 'string', 'maxLength' => 100], description: 'Words found in the number, the customer\'s reference or the customer as the note recorded them, whatever their case and accents; under three characters, the exact number only. A draft carries no number and no recorded customer: narrow it with customerId.'),
+                'q' => new QueryParameter(schema: ['type' => 'string', 'maxLength' => 100], description: 'Words found in the number, the customer\'s reference, the customer as the note recorded them or who received the goods, whatever their case and accents; under three characters, the exact number only. A draft carries no number and no recorded customer: narrow it with customerId.'),
                 'status[]' => new QueryParameter(schema: ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['draft', 'validated', 'delivered', 'cancelled', 'invoiced']]], description: 'Several statuses, OR\'d: `status[]=draft&status[]=delivered`; a single `status=draft` is the same filter with one value.', constraints: []),
                 'customerId[]' => new QueryParameter(schema: ['type' => 'array', 'items' => self::ID], description: 'Several customers, OR\'d; a single `customerId=…` still works.', constraints: []),
                 'issueDate[from]' => new QueryParameter(schema: self::DAY, description: 'Issued on or after this day. A draft has no issue day, so it is left out by any end.'),

@@ -27,9 +27,9 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * A company's recurring invoices: made from one of its invoices, which each occurrence copies, revised (how often, the
- * last day, paused or not) and deleted, which leaves the drafts already made as they are. Audited with the names of
- * the fields a revision changed. A day is the company's own.
+ * A company's recurring invoices: made from one of its invoices, which each occurrence copies, and revised (how often,
+ * the last day, paused or not). Audited with the names of the fields a revision changed. One is deleted as every record
+ * is, through the records' own removal, which leaves the drafts already made as they are. A day is the company's own.
  */
 final readonly class ManageRecurringInvoices implements DeclaresAuditActions
 {

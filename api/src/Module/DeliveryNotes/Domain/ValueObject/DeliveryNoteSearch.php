@@ -14,8 +14,8 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * What a delivery notes list asks for (docs/SPEC.md § 7, lists at scale): words found in the number, the customer's
- * own reference or the customer as the note recorded them, whatever their case and accents (under three characters,
- * the exact number only), the statuses and the customers wanted, the issue and delivery days as intervals, and the
+ * own reference, the customer as the note recorded them or who received the goods, whatever their case and accents
+ * (under three characters, the exact number only), the statuses and the customers wanted, the issue and delivery days as intervals, and the
  * order (combinable filters, docs/SPEC.md § 7, 2026-10-06). The values of one filter are OR'd and different filters are
  * AND'd. A draft has no issue day yet, so an interval on it leaves the drafts out.
  *
