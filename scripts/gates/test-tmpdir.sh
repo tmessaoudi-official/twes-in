@@ -5,11 +5,13 @@
 # when the folder could not be made (the recipe run by hand, a root-owned toolchain folder), and every fixture path and
 # every cleanup then started at `/`, where only an unprivileged account saved the tree; a cloud session runs as root.
 # The runner every test goes through, no-leftovers.sh, stops the same way on its own folder, and so does every other
-# shell test of the tree (infra/**/tests, scripts/<area>/tests) for any folder it makes at the top, TMPDIR or another.
+# shell test of the tree (infra/**/tests, scripts/<area>/tests, .claude/hooks/tests) for any folder it makes at the top,
+# TMPDIR or another. And a test nothing runs guards nothing: every one is a line of scripts/gate/licences.list, which
+# `make gate-licences` and CI run, and is named <subject>.test.sh, the name every enumeration of tests finds it by.
 # Tests are read from the index, as CI sees them. Usage: test-tmpdir.sh [--root DIR] [--floor N]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-floor=123  # three below today's count: either of the two folders holds more than that, so losing one reds
+floor=124  # three below today's count: either of the two folders holds more than that, so losing one reds
 while (($#)); do
   case "$1" in
     --root) root=$2; shift 2 ;;
@@ -27,14 +29,23 @@ while IFS= read -r path; do
     wrong+=("$path: $line (stop when the folder cannot be made: TMPDIR=\$(mktemp -d) || exit 1)")
   fi
 done < <(git -C "$root" ls-files -- 'scripts/gates/tests/*.test.sh' 'scripts/tests/*.test.sh')
-# Every shell test: a folder made at the top (a line starting NAME=$(mktemp -d)) is checked on that line.
+# Every shell test: a folder made at the top (NAME=$(mktemp -d …) on an unindented line, alone or after another command)
+# is checked on that line.
 elsewhere=0
 while IFS= read -r path; do
   elsewhere=$((elsewhere+1))
   while IFS= read -r line; do
-    [[ "$line" =~ \|\|\ *(exit|\{) ]] || wrong+=("$path: ${line%%;*} (stop when the folder cannot be made: … || exit 1)")
-  done < <(grep -E '^[A-Za-z_][A-Za-z0-9_]*=\$\(mktemp -d\)' "$root/$path" | grep -v -E '^TMPDIR=\$\(mktemp -d\) \|\| exit 1(;|$)')
+    line=${line#"${line%%[A-Za-z0-9_]=\$(mktemp -d*}"}  # what comes before the folder says nothing of it
+    [[ "$line" =~ \|\|\ *(exit|\{) ]] || wrong+=("$path: …${line%%;*} (stop when the folder cannot be made: … || exit 1)")
+  done < <(grep -E '^([^#([:space:]][^#(]*[;&] *)?[A-Za-z_][A-Za-z0-9_]*=\$\(mktemp -d' "$root/$path" | grep -v -E '^TMPDIR=\$\(mktemp -d\) \|\| exit 1(;|$)')
 done < <(git -C "$root" ls-files -- '*.test.sh' | grep -v -E '^scripts/(gates/)?tests/')
+listed=$(grep -E '^test ' "$root/scripts/gate/licences.list" 2>/dev/null) || listed=''
+while IFS= read -r path; do
+  grep -qE -- "(^| )${path//./\\.}( |\$)" <<<"$listed" || wrong+=("$path: no line of scripts/gate/licences.list runs it")
+done < <(git -C "$root" ls-files -- '*.test.sh')
+while IFS= read -r path; do
+  wrong+=("$path: a shell test is named <subject>.test.sh, beside what it tests or in its tests/ folder, or nothing finds it")
+done < <(git -C "$root" ls-files -- '*.sh' | grep -E '(^|/)(test[-_][^/]*|[^/]*[-_]test)\.sh$' | grep -v -E '\.test\.sh$|^scripts/gates/[^/]+$')
 runner=scripts/gates/tests/no-leftovers.sh
 if [[ -f "$root/$runner" ]] && grep -qE '^[a-z_]+=\$\(mktemp -d\) *$' "$root/$runner"; then
   wrong+=("$runner: its own folder is made unchecked")
@@ -43,8 +54,8 @@ if ((read < floor)); then
   wrong+=("read $read tests, under the floor of $floor: the enumeration lost some")
 fi
 if ((${#wrong[@]})); then
-  printf 'test-tmpdir: FAIL — %d test(s) that would go on without their temporary folder:\n' "${#wrong[@]}"
+  printf 'test-tmpdir: FAIL — %d test(s) that would go on without their temporary folder, or that nothing runs:\n' "${#wrong[@]}"
   printf '  %s\n' "${wrong[@]}"
   exit 1
 fi
-printf 'test-tmpdir: OK — %d tests and the %d elsewhere stop when a temporary folder they make cannot be made\n' "$read" "$elsewhere"
+printf 'test-tmpdir: OK — %d tests and the %d elsewhere stop when a temporary folder they make cannot be made, each run by licences.list\n' "$read" "$elsewhere"

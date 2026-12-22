@@ -15,7 +15,12 @@ tree() {
   git -C "$d" init -q && git -C "$d" add -A
   echo "$d"
 }
-run() { bash "$GATE" --root "$1" --floor "${2:-2}" 2>&1; }
+# Every test of the tree is on its gate list, unless the case wrote a list of its own.
+run() {
+  local list=$1/scripts/gate/licences.list
+  [[ -f "$list" ]] || { mkdir -p "${list%/*}"; git -C "$1" ls-files -- '*.test.sh' | sed 's/^/test parallel bash /' > "$list"; }
+  bash "$GATE" --root "$1" --floor "${2:-2}" 2>&1
+}
 echo "test-tmpdir gate"
 
 d=$(tree); out=$(run "$d"); check "tests that stop when mktemp fails pass" $? 0 "$out" "OK"
@@ -47,5 +52,24 @@ out=$(run "$d"); check "  an unchecked TMPDIR line outside the two folders too" 
 
 d=$(tree); mkdir -p "$d/infra/web/tests"; printf '#!/usr/bin/env bash\ndir=$(mktemp -d) || exit 1\necho ok\n' > "$d/infra/web/tests/log.test.sh"; git -C "$d" add -A
 out=$(run "$d"); check "  one that stops passes, with no TMPDIR line asked of it" $? 0 "$out" "OK"
+
+d=$(tree); mkdir -p "$d/.claude/hooks/tests"; printf '#!/usr/bin/env bash\nmkdir -p "$ROOT/var"; TMP=$(mktemp -d "$ROOT/var/hook.XXXXXX"); trap x EXIT\n' > "$d/.claude/hooks/tests/lint.test.sh"; git -C "$d" add -A
+out=$(run "$d"); check "  a folder made after another command, from a template of its own, is read too" $? 1 "$out" ".claude/hooks/tests/lint.test.sh"
+
+d=$(tree); mkdir -p "$d/.claude/hooks/tests"; printf '#!/usr/bin/env bash\nTMP=$(mktemp -d "$ROOT/var/hook.XXXXXX") || exit 1\n' > "$d/.claude/hooks/tests/lint.test.sh"; git -C "$d" add -A
+out=$(run "$d"); check "  and passes once it stops" $? 0 "$out" "OK"
+
+# A test nothing runs guards nothing: every one is a line of the list the gate and CI run, under the name that finds it.
+d=$(tree); mkdir -p "$d/scripts/gate"; printf 'test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/one.test.sh\n# scripts/tests/two.test.sh\n' > "$d/scripts/gate/licences.list"; git -C "$d" add -A
+out=$(run "$d"); check "a test the gate's list does not run is refused, a comment naming it or not" $? 1 "$out" "scripts/tests/two.test.sh: no line of scripts/gate/licences.list runs it"
+printf 'test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/two.test.sh\n' >> "$d/scripts/gate/licences.list"
+out=$(run "$d"); check "  listed, it passes" $? 0 "$out" "OK"
+
+d=$(tree); mkdir -p "$d/scripts/gate"; : > "$d/scripts/gate/licences.list"
+out=$(run "$d"); check "  a list that names no test is refused" $? 1 "$out" "scripts/gates/tests/one.test.sh: no line"
+
+d=$(tree); mkdir -p "$d/.claude/hooks"; printf '#!/usr/bin/env bash\necho ok\n' > "$d/.claude/hooks/test-lint.sh"; printf '#!/usr/bin/env bash\necho gate\n' > "$d/scripts/gates/test-clock.sh"; git -C "$d" add -A
+out=$(run "$d"); check "a test under another name, which no enumeration finds, is refused" $? 1 "$out" ".claude/hooks/test-lint.sh: a shell test is named <subject>.test.sh"
+check "  a gate about tests is no test" 0 0 "$out" "1 test(s)"
 
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]
