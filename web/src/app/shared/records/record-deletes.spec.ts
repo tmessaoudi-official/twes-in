@@ -268,7 +268,9 @@ describe('RecordDeletes', () => {
     api.remove.mockRejectedValue(refusedByTheDemo(new RemovalRefused('not_found')));
     api.restore.mockRejectedValue(refusedByTheDemo(new RemovalRefused('not_found')));
 
-    expect(await deletes.remove('c1', 'vendor', [{ id: 'v1', label: 'F-001 Sotumag' }])).toBe(false);
+    expect(await deletes.remove('c1', 'vendor', [{ id: 'v1', label: 'F-001 Sotumag' }])).toBe(
+      false,
+    );
     expect(await deletes.restore('c1', REMOVAL)).toBe(false);
 
     expect(failureToasts()).toEqual([]);

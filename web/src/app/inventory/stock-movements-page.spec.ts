@@ -706,9 +706,7 @@ describe('StockMovementsPage', () => {
     const closed = { field: '', reason: 'record_closed', params: {} };
     facade.restoreToLoss.mockResolvedValue(new InventoryRefused('invalid', null, [closed]));
     putBack?.run();
-    await vi.waitFor(() =>
-      expect(failureToasts()).toEqual(['import.rejections.record_closed']),
-    );
+    await vi.waitFor(() => expect(failureToasts()).toEqual(['import.rejections.record_closed']));
 
     facade.restoreToLoss.mockResolvedValue(refusedByTheDemo(new InventoryRefused('not_found')));
     putBack?.run();

@@ -5,7 +5,7 @@ import { inject, Injectable, Injector } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type {
   CompanySubscriptionCompanySubscriptionRead,
-  PaymentDeclarationCompanySubscriptionRead,
+  PaymentDeclarationCompanySubscriptionReadNoid,
   PaymentDeclarationPaymentDeclarationRead,
   PaymentDeclarationPaymentDeclarationWrite,
 } from '../api/types.gen';
@@ -150,7 +150,7 @@ function toView(read: CompanySubscriptionCompanySubscriptionRead): SubscriptionV
 }
 
 function toPayment(
-  read: PaymentDeclarationCompanySubscriptionRead | PaymentDeclarationPaymentDeclarationRead,
+  read: PaymentDeclarationCompanySubscriptionReadNoid | PaymentDeclarationPaymentDeclarationRead,
 ): PaymentRow {
   return {
     id: read.id ?? '',

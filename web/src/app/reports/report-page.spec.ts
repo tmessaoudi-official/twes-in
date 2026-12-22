@@ -315,7 +315,7 @@ describe('ReportPage', () => {
             key: 'TVA@5.500',
             cells: { tax: 'TVA', rate: '5.500', vat: '11.000' },
             previous: null,
-            drill: { list: null, filters: {} },
+            drill: { list: null, filters: {}, compared: false },
           },
         ],
       },
