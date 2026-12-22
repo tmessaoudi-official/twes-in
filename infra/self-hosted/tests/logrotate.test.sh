@@ -45,4 +45,25 @@ check "  its lines in one of them, none lost" "$(find "$dir" -name 'request.log-
 check "a file under it waits for its day" "$(find "$dir" -name 'doctrine.log-*' | wc -l | tr -d ' ')" 1
 
 rm -rf "$dir"
+
+# A host that ran the configuration without the second in its names: logrotate looks for rotations by the names it writes
+# now, so it would neither count nor remove those, and their lines, who asked for what included, would stay for good.
+dir=$(mktemp -d) || exit 1
+sed "s#/var/log/twes-in/#$dir/#" "$CONF" > "$dir/twes-in.conf"
+rotate() { printf '{"channel":"security","message":"%s"}\n' "$1" > "$dir/security.log"; logrotate -f -s "$dir/state" "$dir/twes-in.conf" 2>&1; }
+named() { find "$dir" -name "$1" | wc -l | tr -d ' '; }
+for day in {01..13}; do : > "$dir/security.log-202612$day.gz"; done
+: > "$dir/security.log-20261214"; : > "$dir/security.log-notes"; : > "$dir/mysecurity.log-20261201.gz"
+out=$(rotate first); code=$?
+check "rotations named before the second was added: a rotation succeeds" "$code" 0
+check "  and says nothing" "$out" ""
+check "  the oldest gives way, fourteen in all" "$(named 'security.log-2*')" 14
+check "  the oldest, and not another" "$(named 'security.log-20261201.gz') $(named 'security.log-20261202.gz') $(named 'security.log-20261214')" "0 1 1"
+check "  what is no rotation of this log stays" "$(named 'security.log-notes') $(named 'mysecurity.log-20261201.gz')" "1 1"
+for day in {01..13}; do : > "$dir/security.log-202612$day-17960000$day.gz"; done
+sleep 1 # a rotation's name holds its second
+out=$(rotate last)
+check "  once fourteen bear the new name, none of the old is left" "$(named 'security.log-????????') $(named 'security.log-????????.gz') $(named 'security.log-????????-*')" "0 0 14"
+
+rm -rf "$dir"
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]
