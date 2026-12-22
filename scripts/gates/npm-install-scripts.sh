@@ -7,7 +7,8 @@
 # every .npmrc out of the tree, since one may hold a registry token.
 # npm's bypass, --dangerously-allow-all-scripts or its npm_config_ variable, is refused wherever the gate reads.
 # Not read: a global install (--global, -g: npm's own docs give it no project policy), a comment, and the tests'
-# fixtures (scripts/tests, scripts/gates/tests). An install is read with its continuation lines.
+# fixtures (scripts/tests, scripts/gates/tests). An install is read with its continuation lines and whatever options stand
+# before its verb, in every shell script, one with no extension known by its first line.
 # A floor: the Makefile's, the web image's and the live container's installs, so an install moved out of sight reds.
 # Usage: npm-install-scripts.sh [--root DIR]
 set -uo pipefail
@@ -18,7 +19,15 @@ floor=3
 read_out=$(python3 -I - "$root" "$floor" <<'PY'
 import json, os, re, sys
 root, floor = sys.argv[1], int(sys.argv[2])
-INSTALL = re.compile(r'\bnpm\s+(ci|install|i)\b(?P<rest>[^;&|)]*)')
+INSTALL = re.compile(r'\bnpm(?P<options>(?:\s+-[^\s;&|)]+(?:[ \t]+(?!(?:ci|install|i)\b)[^\s;&|)-][^\s;&|)]*)?)*)\s+(?P<verb>ci|install|i)\b(?P<rest>[^;&|)]*)')
+
+def shell(path):
+    # A script with no extension says what it is on its first line. One that cannot be read is kept, and named below.
+    try:
+        with open(path, encoding='utf-8', errors='replace') as source:
+            return re.match(r'#!.*(?:bash|/sh)', source.readline()) is not None
+    except OSError:
+        return True
 
 def files():
     out = []
@@ -30,7 +39,7 @@ def files():
             if rel_dir.startswith(('scripts/tests', 'scripts/gates/tests')):
                 continue
             for f in fn:
-                if f == 'Dockerfile' or f.endswith(('.Dockerfile', '.sh', '.yml', '.yaml')):
+                if f == 'Dockerfile' or f.endswith(('.Dockerfile', '.sh', '.yml', '.yaml')) or ('.' not in f and shell(os.path.join(dp, f))):
                     out.append(os.path.join(rel_dir, f))
     return sorted(out)
 
@@ -60,13 +69,13 @@ for rel in files():
             while rest.rstrip().endswith('\\') and k < len(lines):
                 rest = rest.rstrip()[:-1] + ' ' + re.split(r'[;&|)]', lines[k])[0]
                 k += 1
-            words = rest.split()
+            words = m.group('options').split() + rest.split()
             if '--global' in words or '-g' in words:
                 continue
             found += 1
             if '--strict-allow-scripts' not in words:
                 problems.append('%s:%d runs npm %s without --strict-allow-scripts: an unreviewed install script would run'
-                                % (rel, n, m.group(1)))
+                                % (rel, n, m.group('verb')))
 
 manifest = os.path.join(root, 'web', 'package.json')
 try:

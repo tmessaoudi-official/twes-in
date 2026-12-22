@@ -326,10 +326,12 @@ building = 0
 for dp, dn, fn in os.walk(os.path.join(root, 'scripts')):
     dn[:] = sorted(x for x in dn if x != 'tests')
     for f in sorted(fn):
-        if not f.endswith('.sh'):
-            continue
         path = os.path.join(dp, f)
         rel = os.path.relpath(path, root)
+        # A script with no extension, the shop's own command, says what it is on its first line.
+        named = f.endswith('.sh') or ('.' not in f and os.path.exists(path) and re.match(r'#!.*(?:bash|/sh)', text_of(rel)))
+        if not named:
+            continue
         lines = text_of(rel).split('\n') if os.path.exists(path) else []  # one that cannot be read is named above
         builds, excused_any, i = [], False, 0
         while i < len(lines):

@@ -31,6 +31,10 @@ d=$(tree "scripts/staging/check.sh:# never php -r 'new App\\Identity\\X' here" "
   "web/y.sh:echo 'App\\Identity\\X'")
 out=$(bash "$GATE" --root "$d" --floor 1 2>&1); check "a comment, a gate's own test and a folder not read pass" $? 0 "$out" "OK — 1 files read"
 
+d=$(tree "scripts/staging/twes:#!/usr/bin/env bash" "scripts/staging/twes:dc exec -T api php -r 'new App\\\\Kernel();'" "infra/api/crontab:# 'App\\Kernel' is no script's")
+out=$(bash "$GATE" --root "$d" --floor 1 2>&1); check "a shell script with no extension is read by its first line" $? 1 "$out" "scripts/staging/twes:2 names application code"
+sed -i 2d "$d/scripts/staging/twes"; out=$(bash "$GATE" --root "$d" --floor 1 2>&1); check "  and a file that is no script is left out" $? 0 "$out" "OK — 1 files read"
+
 d=$(tree "Makefile:all:")
 out=$(bash "$GATE" --root "$d" --floor 5 2>&1); check "fewer files than the floor fail rather than pass on nothing" $? 1 "$out" "below the floor of 5"
 

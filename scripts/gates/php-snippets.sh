@@ -3,11 +3,13 @@
 # No script reaches the application through a `php -r` snippet naming its classes, on its line or a helper's: such a snippet is read by no PHPStan
 # and run only where its script runs, and the staging check went red six days after a constructor it called took a key
 # ring instead of a string. A script reaches application code through a console command the suite runs
-# (`bin/console app:mfa:code`, `app:mail-stop:token`). Read: the Makefile, scripts/, infra/ and .github/.
+# (`bin/console app:mfa:code`, `app:mail-stop:token`). Read: the Makefile, and in scripts/, infra/
+# and .github/ every shell, PowerShell, YAML and make file, a shell script with no extension (the shop's own command) by
+# its first line.
 # Usage: php-snippets.sh [--root DIR] [--floor N]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-floor=180
+floor=205
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;
@@ -30,8 +32,12 @@ while IFS= read -r file; do
   done <"$file"
 done < <(
   { [[ -f "$root/Makefile" ]] && printf '%s\n' "$root/Makefile"
-    find "$root/scripts" "$root/infra" "$root/.github" -type f \( -name '*.sh' -o -name '*.yml' -o -name '*.yaml' -o -name '*.mk' -o -name 'Makefile' -o -name '*.ps1' \) 2>/dev/null \
-      | grep -v '/scripts/gates/tests/' | grep -v '/scripts/refactor/tests/'
+    { find "$root/scripts" "$root/infra" "$root/.github" -type f \( -name '*.sh' -o -name '*.yml' -o -name '*.yaml' -o -name '*.mk' -o -name 'Makefile' -o -name '*.ps1' \) 2>/dev/null
+      while IFS= read -r file; do
+        first=$(head -c 200 "$file" | sed -n 1p)
+        if [[ "$first" =~ ^#!.*(bash|/sh) ]]; then printf '%s\n' "$file"; fi
+      done < <(find "$root/scripts" "$root/infra" "$root/.github" -type f ! -name '*.*' ! -name Makefile 2>/dev/null)
+    } | grep -v '/scripts/gates/tests/' | grep -v '/scripts/refactor/tests/'
   } | LC_ALL=C sort
 )
 

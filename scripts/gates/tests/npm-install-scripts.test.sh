@@ -41,6 +41,18 @@ out=$(run "$d"); check "a container script's npm ci is refused too" $? 1 "$out" 
 d=$(tree); printf 'jobs:\n  web:\n    steps:\n      - run: cd web && npm install\n' > "$d/.github/workflows/ci.yml"
 out=$(run "$d"); check "a project npm install in a workflow is refused (it runs the same scripts)" $? 1 "$out" ".github/workflows/ci.yml:4"
 
+# npm takes its options before its verb too, each with or without a value.
+for written in 'npm --prefix web ci' 'npm -C web install' 'npm --loglevel=error --prefix web i' 'npm --silent ci'; do
+  d=$(tree); printf 'web:\n\t%s\n' "$written" >> "$d/Makefile"
+  out=$(run "$d"); check "« $written » is an install, refused without the flag" $? 1 "$out" "Makefile:3 runs npm"
+done
+d=$(tree); printf 'web:\n\tnpm --strict-allow-scripts --prefix web ci\n\tnpm --prefix web run ci\n' >> "$d/Makefile"
+out=$(run "$d"); check "  passes with it, and a script of the manifest named ci is none" $? 0 "$out" "OK — 4 installs"
+
+d=$(tree); printf '#!/usr/bin/env bash\nnpm ci\n' > "$d/scripts/twes"; printf 'npm ci\n' > "$d/scripts/NOTES"
+out=$(run "$d"); check "a shell script with no extension is read by its first line" $? 1 "$out" "scripts/twes:2 runs npm ci"
+[[ "$out" != *NOTES* ]]; check "  and a file that is no script is left out" $? 0 "$out" ""
+
 # npm's own way past the policy: its refusal names --dangerously-allow-all-scripts, and with it every denied script runs.
 d=$(tree); sed -i 's/npm ci --strict-allow-scripts/npm ci --strict-allow-scripts --dangerously-allow-all-scripts/' "$d/Makefile"
 out=$(run "$d"); check "an install that bypasses the policy with --dangerously-allow-all-scripts is refused" $? 1 "$out" "Makefile:1"
