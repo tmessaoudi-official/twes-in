@@ -66,6 +66,34 @@ final class ReportsTest extends ApiTestCase
         self::assertSame(['expenses-by-category', 'expenses-by-supplier'], $keys, 'no invoice.read, no takings; no audit.read, no activity');
     }
 
+    public function testTheCatalogueIsInTheRuledOrderEveryReportPlaced(): void
+    {
+        $this->login('owner@twes.local', 'password-1234');
+        $this->getJson($this->path().'/reports');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([
+            'takings', 'aged-balance', 'sales-by-product', 'sales-by-family', 'sales-by-customer', 'vat-by-rate', 'withholding-suffered',
+            'expenses-by-category', 'expenses-by-supplier', 'credit-notes-and-discounts', 'stock-movements', 'dead-stock', 'activity-by-member',
+        ], array_column($this->arrayAt($this->json(), 'reports'), 'key'));
+    }
+
+    public function testAnEmptyMapIsAnObjectAsTheContractSays(): void
+    {
+        $this->getJson($this->path().'/reports/expenses-by-supplier?from=2026-09-01&to=2026-09-30');
+        self::assertResponseIsSuccessful();
+        $report = (string) $this->client->getResponse()->getContent();
+        self::assertStringContainsString('"params":{}', $report);
+        self::assertStringNotContainsString('"params":[]', $report);
+        self::assertStringNotContainsString('"filters":[]', $report);
+
+        $this->getJson($this->path().'/reports');
+        self::assertResponseIsSuccessful();
+        $catalogue = (string) $this->client->getResponse()->getContent();
+        self::assertStringContainsString('"params":{}', $catalogue);
+        self::assertStringNotContainsString('"params":[]', $catalogue);
+    }
+
     public function testAReportIsItsFiguresBesideThePeriodCompared(): void
     {
         $this->getJson($this->path().'/reports/expenses-by-category?from=2026-09-01&to=2026-09-30&compare=previous');

@@ -24,8 +24,8 @@ final readonly class ReportCatalogue
      * key, so a new one is offered before it is placed.
      */
     public const array ORDER = [
-        'takings', 'aged-balance', 'sales-by-product', 'sales-by-customer', 'vat-by-rate', 'withholding-suffered',
-        'expenses', 'credit-notes', 'stock-movements', 'activity',
+        'takings', 'aged-balance', 'sales-by-product', 'sales-by-family', 'sales-by-customer', 'vat-by-rate', 'withholding-suffered',
+        'expenses-by-category', 'expenses-by-supplier', 'credit-notes-and-discounts', 'stock-movements', 'dead-stock', 'activity-by-member',
     ];
 
     /** @var list<DeclaresReport> */
