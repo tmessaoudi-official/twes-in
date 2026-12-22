@@ -3,8 +3,8 @@
 # reaching a locked version, which composer audit misses until GitHub reviews them. And of the runtimes' own
 # (scripts/security/runtime-advisories.sh): PHP, Node, nginx, PostgreSQL, Caddy and FrankenPHP, read against the
 # versions our published images at :master carry, which no package audit reads. Weekly, so a new one shows within a
-# week; by hand; and on any push that changes the lock, the triage or the reads themselves. Not one of ci.yml's required
-# checks: it does not run on every push.
+# week; by hand; and on any push that changes the lock, a version read from the tree, the triage or the reads
+# themselves. Not one of ci.yml's required checks: it does not run on every push.
 name: advisory-feeds
 
 on:
@@ -18,6 +18,13 @@ on:
     paths:
       - api/composer.lock
       - .advisoryignore
+      # The versions runtime-advisories.sh reads from the tree: a pin moved is read against its advisories at once.
+      - compose.yaml
+      - compose.deploy.yaml
+      - compose.onprem.yaml
+      - infra/monitor/compose.yaml
+      - infra/postgres/Dockerfile
+      - infra/web/Dockerfile
       - scripts/security/advisory-feeds.sh
       - scripts/security/runtime-advisories.sh
       - scripts/security/lib/**

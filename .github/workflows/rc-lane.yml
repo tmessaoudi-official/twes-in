@@ -17,6 +17,7 @@ on:
       - infra/api/rc.Dockerfile
       - infra/api/conf.d/**
       - scripts/rc-lane/**
+      - scripts/fiscal/fetch-xsd.sh
       - .github/workflows/rc-lane.yml
 
 # Every job reads the checkout and nothing more (security map F9: the default token's rights depend on a repository setting).

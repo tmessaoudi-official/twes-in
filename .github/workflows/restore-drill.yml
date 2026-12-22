@@ -13,6 +13,7 @@ on:
     # checked before the developer lands it; nothing here needs a secret.
     branches: [master, 'claude/**', 'ccr-*', 'cloud/**', 'release/**']
     paths:
+      - compose.yaml
       - compose.prod.yaml
       - compose.backup.yaml
       - compose.backup-bucket.yaml

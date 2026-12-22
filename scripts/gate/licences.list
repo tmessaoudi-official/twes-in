@@ -115,6 +115,7 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/signe
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/xml-reads.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/decision-stamps.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/docs-gates-paths.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/workflow-paths.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/screen-texts-budget.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/e2e-settled-reads.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/empty-catches.test.sh
@@ -255,6 +256,7 @@ gate parallel bash scripts/gates/signed-commits.sh
 gate parallel bash scripts/gates/xml-reads.sh
 gate parallel bash scripts/gates/decision-stamps.sh
 gate parallel bash scripts/gates/docs-gates-paths.sh
+gate parallel bash scripts/gates/workflow-paths.sh
 gate parallel bash scripts/gates/screen-texts-budget.sh
 gate parallel bash scripts/gates/e2e-settled-reads.sh
 gate parallel bash scripts/gates/empty-catches.sh
