@@ -128,6 +128,8 @@ describe('PriceListsPage', () => {
     loadFigures: vi.fn(),
     load: vi.fn(),
     open: vi.fn(),
+    // The open list read again, which answers what opening it does.
+    openAgain: (companyId: string, id: string): unknown => facade.open(companyId, id),
     create: vi.fn(),
     revise: vi.fn(),
     clearError: vi.fn(),
@@ -303,6 +305,49 @@ describe('PriceListsPage', () => {
 
     expect(document.activeElement?.getAttribute('data-testid')).toBe('price-list-name');
     (fixture.nativeElement as HTMLElement).remove();
+  });
+
+  // Two « Modifier » in a row: the first list's answer landing last put its name and prices over the second's id.
+  it('opens the list pressed last, and saves its own values, whichever answers last', async () => {
+    const vip: PriceListRow = { ...everyone, id: 'l3', name: 'VIP', customerId: 'k1', version: 7 };
+    lists.set([vip, wholesale]);
+    let names: (rows: never[]) => void = () => undefined;
+    facade.pickCustomerIds.mockReturnValueOnce(new Promise((resolve) => (names = resolve)));
+    facade.open.mockImplementation(async (_company: string, id: string) =>
+      id === 'l3' ? { ...vip, items: [] } : { ...wholesale, items: [] },
+    );
+    const { query, settle } = await render();
+
+    await rowAction('edit', 'l3', settle);
+    await rowAction('edit', 'l2', settle);
+    names([]);
+    await settle();
+
+    expect(query<HTMLInputElement>('price-list-name')!.value).toBe('Gros');
+    switchActive(query);
+    await settle();
+    query<HTMLButtonElement>('price-list-save')!.click();
+    await settle();
+    expect(facade.revise).toHaveBeenCalledWith(
+      'c1',
+      'l2',
+      expect.objectContaining({ name: 'Gros', customerId: null }),
+      4,
+    );
+  });
+
+  it('keeps the new list being written when one pressed before it answers late', async () => {
+    let late: (row: PriceListRow) => void = () => undefined;
+    facade.open.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    const { query, settle } = await render();
+
+    await rowAction('edit', 'l2', settle);
+    query<HTMLButtonElement>('price-list-add')!.click();
+    await settle();
+    late({ ...wholesale, items: [] });
+    await settle();
+
+    expect(query<HTMLInputElement>('price-list-name')!.value).toBe('');
   });
 
   it('creates a list for everyone with a price row and says it was saved', async () => {

@@ -77,7 +77,7 @@ import { typedText } from '../shared/form/typed-text';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
 import { SettingsFacade } from '../shared/settings/settings-facade';
 import { PRESENTATION } from '../shared/settings/settings-registry';
-import { DayPipe } from '../shared/i18n/format-pipes';
+import { LatestRequest } from '../shared/feedback/request-state';
 
 const SCOPES: readonly PriceListScope[] = ['everyone', 'group', 'customer'];
 
@@ -322,6 +322,8 @@ export class PriceListsPage implements OnInit {
       },
     ],
   });
+  /** Which list was asked to open last: the one before, answering late, never takes its place. */
+  private readonly openings = new LatestRequest();
   /** Bumped by every change typed in the list's fields or its prices, which are forms, not signals. */
   private readonly typed = signal(0);
   /** What a new list opened as, which what is typed in it is measured against. */
@@ -420,11 +422,16 @@ export class PriceListsPage implements OnInit {
     // The list being written gives way to the one opened: what is typed in it is asked about first.
     if (!(await this.unsaved.leaving(this.changes(), () => undefined))) return false;
     this.facade.clearError();
+    const latest = this.openings.next();
     const companyId = this.company()?.id;
     let row: PriceListRow | null = null;
+    let customer: PickOption | null = null;
     if (target !== 'new') {
       row = companyId ? await this.facade.open(companyId, target.id) : null;
-      if (row === null) return true;
+      if (row === null) return;
+      if (row.customerId) customer = await this.customerOf(row);
+      // Everything is read before the editor changes hands: the fields of one list never stand over another's id.
+      if (!latest()) return;
     }
     this.form.reset({
       name: row?.name ?? '',
@@ -436,10 +443,9 @@ export class PriceListsPage implements OnInit {
     this.prices.controls.items.clear();
     if (row !== null) this.showPrices(row);
     this.scope.set('everyone');
-    this.customer.set(null);
     this.customerRefused.set(null);
     if (row !== null) this.showScope(row);
-    if (row?.customerId) await this.nameCustomer(row);
+    this.customer.set(customer);
     // Before the list counts as open: the form it is tracked from stands on this version.
     this.saved.set(row);
     this.opened.set(this.shownState());
@@ -466,7 +472,7 @@ export class PriceListsPage implements OnInit {
     const companyId = this.company()?.id;
     const id = this.openId();
     if (!companyId || id === null) return;
-    const row = await this.facade.open(companyId, id);
+    const row = await this.facade.openAgain(companyId, id);
     if (row !== null && this.openId() === id) this.saved.set(row);
   }
 
@@ -479,10 +485,16 @@ export class PriceListsPage implements OnInit {
 
   /** The saved list's customer named as the picker names one, unless another was picked meanwhile. */
   private async nameCustomer(row: PriceListRow): Promise<void> {
+    const named = await this.customerOf(row);
+    if (named !== null && this.customer()?.id === named.id) this.customer.set(named);
+  }
+
+  /** The customer a list is for, by its id alone where the name could not be read; null for a list of nobody's. */
+  private async customerOf(row: PriceListRow): Promise<PickOption | null> {
     const companyId = this.company()?.id;
-    if (!row.customerId || !companyId) return;
+    if (!row.customerId || !companyId) return null;
     const [found] = await this.facade.pickCustomerIds(companyId, [row.customerId]);
-    if (found !== undefined && this.customer()?.id === row.customerId) this.customer.set(found);
+    return found ?? { id: row.customerId, code: '', name: '' };
   }
 
   /** The list's prices as saved, each row with its product's figures. */
@@ -525,6 +537,8 @@ export class PriceListsPage implements OnInit {
   }
 
   protected cancel(): void {
+    // A list still being read when « Annuler » is pressed no longer opens.
+    this.openings.next();
     this.editing.set(null);
     this.saved.set(null);
     this.facade.clearError();

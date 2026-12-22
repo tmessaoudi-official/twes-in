@@ -7,7 +7,7 @@ import { orNone, sessionLeft } from '../shared/errors/said-already';
 import { unreadPart, type UnreadPart, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 import type { CustomerGroupRow } from '../customers/customers-types';
 import { ProductsApi } from '../products/products-api';
-import { requestState } from '../shared/feedback/request-state';
+import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import type { PickOption } from '../shared/form/pick-field';
 import { PriceListsApi, PriceListsRefused } from './price-lists-api';
 import type { ProductFigures } from './price-lists-figures';
@@ -38,6 +38,10 @@ export class PriceListsFacade {
     if (error instanceof CustomersRefused) return unreadPart('customer_groups', error.code);
     return error instanceof PriceListsRefused ? error.code : failureOf(error);
   });
+  private readonly listReads = new LatestRequest();
+  private readonly contexts = new LatestRequest();
+  private readonly openings = new LatestRequest();
+  private readonly rereads = new LatestRequest();
 
   readonly lists = this.listsSignal.asReadonly();
   readonly groups = this.groupsSignal.asReadonly();
@@ -53,28 +57,51 @@ export class PriceListsFacade {
   readonly unreadParts = this.unreadPartsSignal.asReadonly();
 
   async load(companyId: string): Promise<void> {
-    await this.state.read(async () => {
-      const [lists, groups] = await Promise.all([
-        this.api.list(companyId),
-        readPart(
-          this.customers.groups(companyId),
-          'customer_groups',
-          this.groupsSignal(),
-          (error) => (error instanceof CustomersRefused ? error.code : null),
-        ),
-      ]);
-      this.listsSignal.set(lists);
-      this.groupsSignal.set(groups.value);
-      this.unreadPartsSignal.set(unreadOf(groups));
+    await this.state.read(() => {
+      const latest = this.listReads.next();
+      return this.contexts.take(
+        () =>
+          Promise.all([
+            this.api.list(companyId),
+            readPart(
+              this.customers.groups(companyId),
+              'customer_groups',
+              this.groupsSignal(),
+              (error) => (error instanceof CustomersRefused ? error.code : null),
+            ),
+          ]),
+        ([lists, groups]) => {
+          if (latest()) this.listsSignal.set(lists);
+          this.groupsSignal.set(groups.value);
+          this.unreadPartsSignal.set(unreadOf(groups));
+        },
+      );
     });
   }
 
   /** The list with its prices, or null when it could not be read. */
   async open(companyId: string, id: string): Promise<PriceListRow | null> {
+    return this.one(this.openings, companyId, id);
+  }
+
+  /** The open list read again; it never drops another one being opened at that moment. */
+  async openAgain(companyId: string, id: string): Promise<PriceListRow | null> {
+    return this.one(this.rereads, companyId, id);
+  }
+
+  /** Null when it could not be read, or when another was asked for since, whose own answer comes. */
+  private async one(
+    asked: LatestRequest,
+    companyId: string,
+    id: string,
+  ): Promise<PriceListRow | null> {
     let found: PriceListRow | null = null;
-    await this.state.read(async () => {
-      found = await this.api.get(companyId, id);
-    });
+    await this.state.read(() =>
+      asked.take(
+        () => this.api.get(companyId, id),
+        (row) => (found = row),
+      ),
+    );
     return found;
   }
 
@@ -196,7 +223,11 @@ export class PriceListsFacade {
   /** A write, then the lists read again, since a save moves a list's price count. */
   private async write(companyId: string, call: () => Promise<unknown>): Promise<boolean> {
     return this.state.write(call, {
-      reread: async () => this.listsSignal.set(await this.api.list(companyId)),
+      reread: () =>
+        this.listReads.take(
+          () => this.api.list(companyId),
+          (lists) => this.listsSignal.set(lists),
+        ),
     });
   }
 }
