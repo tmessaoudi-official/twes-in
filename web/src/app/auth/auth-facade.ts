@@ -447,7 +447,13 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
         const passkeys = Math.max(0, state.mfa.passkeys - 1);
         return {
           ...state,
-          mfa: { ...state.mfa, passkeys, enrolled: state.mfa.totp || passkeys > 0 },
+          mfa: {
+            ...state.mfa,
+            passkeys,
+            enrolled: state.mfa.totp || passkeys > 0,
+            // It goes off with the last passkey, as the API does it; one left that cannot sign in alone, the session read again says.
+            passkeySignIn: state.mfa.passkeySignIn && passkeys > 0,
+          },
         };
       });
       this.factorsChanged();
@@ -478,7 +484,12 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
           ? state
           : {
               ...state,
-              mfa: { ...state.mfa, totp: false, enrolled: state.mfa.passkeys > 0 },
+              mfa: {
+                ...state.mfa,
+                totp: false,
+                enrolled: state.mfa.passkeys > 0,
+                passkeySignIn: false,
+              },
             },
       );
       this.factorsChanged();
