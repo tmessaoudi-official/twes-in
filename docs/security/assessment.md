@@ -44,51 +44,56 @@ reproduced.
 | Supply chain, configuration, integrity, logging (A02, A03, A08, A09, API8, API9) | 0 | 1 | 6 | 7 |
 | **Total** | **0** | **2** | **14** | **22** |
 
-No exploitable injection, cross-company read or authentication bypass was found. No image carries a CVE an
+The counts are the day's; what has been closed since is in the State column below. No exploitable injection, cross-company read or authentication bypass was found. No image carries a CVE an
 unauthenticated network actor can exploit with a fix to take today.
 
 ## CVE triage of the images
 
+Each verdict was read on the image its row names. Those the tree has moved past say so; the weekly scan
+(`.github/workflows/image-scan.yml`) reads the images in use, and `.trivyignore` carries each verdict still standing.
+
 | CVE | Image | Verdict | Why, and the fix |
 |---|---|---|---|
-| CVE-2026-6653 libxml2 (critical) | api | reachable, DoS | An uploaded xlsx is parsed by libxml2; with the demo on, any visitor can upload. No Debian fix. Fix in the app: refuse an OOXML part holding `<!DOCTYPE` (OOXML never has one), and switch the demo off on a shop. |
+| CVE-2026-6653 libxml2 (critical) | api | reachable, DoS | An uploaded xlsx is parsed by libxml2; with the demo on, any visitor can upload. No Debian fix. Fixed in the app: an OOXML part holding `<!DOCTYPE` is refused before it is parsed (OOXML never has one), and a shop's installation keeps the demo closed (S3, S4 below). |
 | CVE-2026-6653 libxml2 | database, postgres, gotenberg | not reachable | no XML from outside reaches them (Gotenberg 9's Factur-X reads only the XML the api writes); their ports are not published |
-| CVE-2026-93221 linux-libc-dev | api | not reachable | kernel headers left by the build toolchain; purging the toolchain from the prod image drops it and 59 HIGHs |
+| CVE-2026-93221 linux-libc-dev | api | fixed | kernel headers left by the build toolchain, which the prod image no longer ships (S6 below), nor 59 HIGHs with it |
 | GHSA-cxf3-9h37-7rr8 labstack/echo | gotenberg | fixed | the vulnerable proxy middleware was not compiled in; Gotenberg 8.39.0 carried the fix, and 9.4.1's Go binaries show nothing |
 | 70 chromium advisories (2 critical: Video, Forms), CVE-2026-109518 apt | gotenberg 8.39.0 | fixed | Gotenberg 9.4.1 carries a Chromium and an apt with no fixable HIGH or CRITICAL left (rescan of 2026-11-13); its 71 entries left `.trivyignore` |
 | 173 chromium advisories with no fix | gotenberg 9.4.1 | reachable, low | Chromium renders api-built HTML with JavaScript off, no URL but its own files, and the owner's raster logo, and its conversion route only converts (`--pdf-disable-stages`); no port published; the weekly scan fails on any once a fix ships, and then a Gotenberg release takes it |
-| CVE-2026-125350 Chromium XML (exploited in the wild, fixed in Chrome 157) and Chrome 157/158's other fixes | gotenberg 9.4.1 | reachable, low | the flaw needs an XML or XSLT document; Chromium here gets only text/html the api builds, typed text escaped, JavaScript off, no URL but `file:///tmp/`, the logo a raster image, so no document a person wrote reaches its XML parser. Gotenberg 9.9.0 (2026-11-19) still ships Debian trixie's Chromium 156.0.8078.79, read with `chromium --version` on 2026-11-20: the fix arrives with the first Gotenberg build on Debian's Chromium 157 or later, which the weekly image scan reads. Gotenberg 9.13.1 (taken 2026-12-22) ships 156.0.8078.149; Debian's 156.0.8078.159 fixes 19 of these HIGH or CRITICAL, in no Gotenberg patch release yet: triaged one by one in `.trivyignore` |
+| CVE-2026-125350 Chromium XML (exploited in the wild, fixed in Chrome 157) and Chrome 157/158's other fixes | gotenberg 9.4.1 | reachable, low | the flaw needs an XML or XSLT document; Chromium here gets only text/html the api builds, typed text escaped, JavaScript off, no URL but `file:///tmp/`, the logo a raster image, so no document a person wrote reaches its XML parser. Gotenberg 9.9.0 (2026-11-19) still ships Debian trixie's Chromium 156.0.8078.79, read with `chromium --version` on 2026-11-20: the fix arrives with the first Gotenberg build on Debian's Chromium 157 or later, which the weekly image scan reads. In use now: Gotenberg 9.11.1, still Chromium 156 |
 | CVE-2025-68121 Go stdlib in gosu | database, postgres | not reachable | gosu runs once at start and opens no connection; arrives with the next postgres rebuild |
-| CVE-2026-78669, CVE-2026-78667 Go stdlib | caddy (the edge) | fixed | HTTP/2 and range-request CPU floods on the only published port; Caddy 2.11.9's image is built on Go 1.27.3, past both |
-| CVE-2026-116587 go-jose | caddy (the edge, the phone door, the monitor) | not reachable | a crafted JWK; no Caddyfile loads a JWT or JWK module and ACME reads none from outside; fixed in Caddy 2.11.9, which every compose file names |
-| 60 GlitchTip advisories (certifi critical; libpq5, aiohttp, pyasn1, urllib3, zlib, dnspython, msgpack, oauthlib, setuptools), 3 Gatus (go-jose, klauspost/compress, x/image) | glitchtip 7.0.0, gatus v5.38.0 (the monitor) | not reachable | read in each image on 2026-11-20: aiohttp's fixes are server-side and granian serves GlitchTip; libpq5 holds none of PostgreSQL's server or tool code; the rest sit behind features the monitor does not configure (uptime, Stripe, social sign-in, cloud storage, Gatus' OIDC) or tools that never run (pip, easy_install, apt). No newer release of either; each id is in `.trivyignore` with its reason, read by the weekly scan, which now reads the monitor's compose file |
+| CVE-2026-78669, CVE-2026-78667 Go stdlib | caddy (the edge) 2.11.7 | fixed | HTTP/2 and range-request CPU floods on the only published port; Caddy 2.11.9 is in use since 2026-11-11 (S7 below) |
+| CVE-2026-116587 go-jose | caddy (the edge, the phone door, the monitor) 2.11.7 | fixed | a crafted JWK, never reachable (no Caddyfile loads a JWT or JWK module and ACME reads none from outside); fixed in Caddy 2.11.9, in use since 2026-11-11 |
+| 60 GlitchTip advisories (certifi critical; libpq5, aiohttp, pyasn1, urllib3, zlib, dnspython, msgpack, oauthlib, setuptools), 3 Gatus (go-jose, klauspost/compress, x/image) | glitchtip 7.0.0, gatus v5.38.0 (the monitor) | not reachable | read in each image on 2026-11-20: aiohttp's fixes are server-side and granian serves GlitchTip; libpq5 holds none of PostgreSQL's server or tool code; the rest sit behind features the monitor does not configure (uptime, Stripe, social sign-in, cloud storage, Gatus' OIDC) or tools that never run (pip, easy_install, apt). GlitchTip 7.0.1 is in use since 2026-12-10; Gatus v5.38.0 still. Each id left is in `.trivyignore` with its reason, read by the weekly scan, which reads the monitor's compose file |
 | brotli, expat, libx11 | web | not reachable | nginx loads none of them; `nginx:1.31.11-alpine-slim` ships none |
 
 ## Findings, worst first
 
-| # | Sev | Finding | Fix | Size |
-|---|---|---|---|---|
-| A1 | P1 | A locked account answers the right password differently from a wrong one, so the lock never stops guessing spread over many addresses | while locked, answer every password alike; tell the owner by mail instead (touches the 2026-09-22 ruling: the developer's call) | S |
-| S1 | P1 | Caddy, Gotenberg, Centrifugo and Mailpit reach a shop by a mutable tag, outside the signed digests | pin them by digest in the compose files, held by a gate | S |
-| S3 | P2 | libxml2 CVE-2026-6653 reachable through the xlsx import | refuse `<!DOCTYPE` in OOXML parts before parsing; gate every XML read | S |
-| S4 | P2 | the demo is on by default on a shop's installation | off once `twes install` has run (ruled 2026-10-20); today the operator unticks it (install page § 4) | S |
-| S2 | P2 | no image or OS CVE scan in CI, no scheduled audit or rebuild | weekly Trivy job, pinned by digest, triage kept in `.trivyignore` | S |
-| I1 | P2 | Gotenberg's Chromium runs JavaScript with no outbound restriction on a flat network: a future HTML injection into a PDF becomes SSRF | allow-list `file:///tmp/`, JavaScript off, an internal network with the api and worker alone; test logos and fonts still render (threat-model plan W4) | S-M |
-| C1 | P2 | a removed member still lists that company's notifications in the bell | scope the notification centre to current memberships | S |
-| C2 | P2 | no sweep holds each company route to its permission for a member who lacks it | a functional sweep over the router, as `UnauthenticatedSweepTest` does for public routes | M |
-| C3 | P2 | long in-request work has no rate or concurrency limit on the shared worker pool | limiter on exports, imports and PDFs per company | S |
-| C4 | P2 | no gate requires a raw SQL read to name its company | gate over raw reads in `api/src` | S |
-| A2 | P2 | the operator's password skips the password policy | run it through the same policy at seed and change | S |
-| A3 | P2 | the ruled per-company fiscal signing key is not built: the invoice chain is unkeyed | build it (ruled 2026-09-20) | M |
-| A4 | P2 | phones fetch the root certificate over plain HTTP with no fingerprint to compare | show the authority's fingerprint on the PC and on the page that serves it | S |
-| S5 | P2 | no container hardening (`cap_drop`, `no-new-privileges`, read-only); the edge runs as root | a hardening anchor in compose, proved by deploy-check and onprem-check | S-M |
-| S6 | P2 | the prod api image ships a C toolchain | purge it in the prod stage, asserted by `production-image.php` | S |
-| S7 | P2 | the edge carries Go stdlib DoS CVEs with no fixed Caddy release | build the edge on a fixed Go, or take Caddy 2.11.8 when out | M |
+The findings and their fixes are as written on 2026-10-25; the State column is the tree's of 2026-12-22.
+
+| # | Sev | Finding | Fix | Size | State |
+|---|---|---|---|---|---|
+| A1 | P1 | A locked account answers the right password differently from a wrong one, so the lock never stops guessing spread over many addresses | while locked, answer every password alike; tell the owner by mail instead (touches the 2026-09-22 ruling: the developer's call) | S | closed 2026-10-25 (d8de41c90): while locked, no password is compared |
+| S1 | P1 | Caddy, Gotenberg, Centrifugo and Mailpit reach a shop by a mutable tag, outside the signed digests | pin them by digest in the compose files, held by a gate | S | closed 2026-10-25 (2b0463fa5), held by `scripts/gates/release-overlay.sh`; Mailpit starts on no server and no shop |
+| S3 | P2 | libxml2 CVE-2026-6653 reachable through the xlsx import | refuse `<!DOCTYPE` in OOXML parts before parsing; gate every XML read | S | closed 2026-10-25 (05fd8de5c), held by `scripts/gates/xml-reads.sh` |
+| S4 | P2 | the demo is on by default on a shop's installation | off once `twes install` has run (ruled 2026-10-20); today the operator unticks it (install page § 4) | S | closed 2026-11-04 (1832ede16): a shop's installation keeps the demo closed |
+| S2 | P2 | no image or OS CVE scan in CI, no scheduled audit or rebuild | weekly Trivy job, pinned by digest, triage kept in `.trivyignore` | S | closed 2026-10-25 (b8279554c), `.github/workflows/image-scan.yml` |
+| I1 | P2 | Gotenberg's Chromium runs JavaScript with no outbound restriction on a flat network: a future HTML injection into a PDF becomes SSRF | allow-list `file:///tmp/`, JavaScript off, an internal network with the api and worker alone; test logos and fonts still render (threat-model plan W4) | S-M | closed 2026-10-26 (62deb9ee1) |
+| C1 | P2 | a removed member still lists that company's notifications in the bell | scope the notification centre to current memberships | S | closed 2026-10-25 (dff322803) |
+| C2 | P2 | no sweep holds each company route to its permission for a member who lacks it | a functional sweep over the router, as `UnauthenticatedSweepTest` does for public routes | M | open |
+| C3 | P2 | long in-request work has no rate or concurrency limit on the shared worker pool | limiter on exports, imports and PDFs per company | S | partly: since 2026-12-10 imports, list files, reports, the TEJ declaration and the printing of a selection run on the import worker, one at a time; a single PDF is still made in its request |
+| C4 | P2 | no gate requires a raw SQL read to name its company | gate over raw reads in `api/src` | S | open |
+| A2 | P2 | the operator's password skips the password policy | run it through the same policy at seed and change | S | partly: a changed password follows the policy; the seed's does not yet |
+| A3 | P2 | the ruled per-company fiscal signing key is not built: the invoice chain is unkeyed | build it (ruled 2026-09-20) | M | open, deferred to a later release |
+| A4 | P2 | phones fetch the root certificate over plain HTTP with no fingerprint to compare | show the authority's fingerprint on the PC and on the page that serves it | S | open |
+| S5 | P2 | no container hardening (`cap_drop`, `no-new-privileges`, read-only); the edge runs as root | a hardening anchor in compose, proved by deploy-check and onprem-check | S-M | open |
+| S6 | P2 | the prod api image ships a C toolchain | purge it in the prod stage, asserted by `production-image.php` | S | closed 2026-10-25 (9b1bd120e) |
+| S7 | P2 | the edge carries Go stdlib DoS CVEs with no fixed Caddy release | build the edge on a fixed Go, or take Caddy 2.11.8 when out | M | closed 2026-11-11 (6278da8e7): Caddy 2.11.9 |
 
 The 22 P3 are in the lens reports: among them, raw exception text in some 4xx answers, an unbounded id list in a query
 string, session ids stored raw, a notification stop token that never expires, `npm ci` running lifecycle scripts (closed 2026-11-23: every install
 script denied unless reviewed, `--strict-allow-scripts` on every install, `scripts/gates/npm-install-scripts.sh`), no
-top-level `permissions:` in the workflows, and base images in Dockerfiles by tag rather than digest.
+top-level `permissions:` in the workflows (closed 2026-10-25, b8279554c), and base images in Dockerfiles by tag rather than digest.
 
 ## Class: an action that cuts a person's own access, or strands a company or the platform
 
