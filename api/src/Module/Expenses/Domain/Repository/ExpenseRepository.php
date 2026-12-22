@@ -17,9 +17,6 @@ use Symfony\Component\Uid\Uuid;
 
 interface ExpenseRepository
 {
-    /** @return list<Expense> one company's expenses, the latest day first */
-    public function ofCompany(Uuid $companyId): array;
-
     /**
      * One page of a company's expenses, searched, narrowed and sorted by the database.
      *

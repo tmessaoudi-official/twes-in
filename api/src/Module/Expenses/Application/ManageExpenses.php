@@ -90,12 +90,6 @@ final readonly class ManageExpenses implements DeclaresAuditActions
     ) {
     }
 
-    /** @return list<Expense> */
-    public function list(Company $company): array
-    {
-        return $this->expenses->ofCompany($company->getId());
-    }
-
     /**
      * One page of the company's expenses, searched, narrowed and sorted by the database.
      *

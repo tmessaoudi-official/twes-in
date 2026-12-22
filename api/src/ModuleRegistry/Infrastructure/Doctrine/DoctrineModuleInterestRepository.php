@@ -36,7 +36,7 @@ final readonly class DoctrineModuleInterestRepository implements ModuleInterestR
 
     public function waiting(): array
     {
-        return $this->entityManager->getRepository(ModuleInterest::class)->findBy(['announcedAt' => null], ['createdAt' => 'ASC']);
+        return $this->entityManager->getRepository(ModuleInterest::class)->findBy(['announcedAt' => null], ['createdAt' => 'ASC', 'id' => 'ASC']);
     }
 
     public function save(ModuleInterest $interest): void

@@ -53,14 +53,6 @@ final readonly class DoctrineExpenseRepository implements ExpenseRepository
     {
     }
 
-    public function ofCompany(Uuid $companyId): array
-    {
-        /** @var list<Expense> $expenses */
-        $expenses = $this->entityManager->getRepository(Expense::class)->findBy(['company' => $companyId], ['date' => 'DESC', 'createdAt' => 'DESC']);
-
-        return $expenses;
-    }
-
     public function paidBetween(Uuid $companyId, \DateTimeImmutable $from, \DateTimeImmutable $until): array
     {
         /** @var list<Expense> $expenses */

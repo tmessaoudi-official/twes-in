@@ -57,7 +57,7 @@ final readonly class DoctrineMembershipRepository implements MembershipRepositor
 
     public function ofCompany(Uuid $companyId): array
     {
-        return $this->entityManager->getRepository(Membership::class)->findBy(['company' => $companyId], ['createdAt' => 'ASC']);
+        return $this->entityManager->getRepository(Membership::class)->findBy(['company' => $companyId], ['createdAt' => 'ASC', 'id' => 'ASC']);
     }
 
     public function lockedOfCompany(Uuid $companyId): array

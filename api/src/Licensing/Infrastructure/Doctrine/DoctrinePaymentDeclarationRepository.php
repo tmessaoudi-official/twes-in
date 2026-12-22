@@ -48,14 +48,14 @@ final readonly class DoctrinePaymentDeclarationRepository implements PaymentDecl
     public function openOfCompany(Uuid $companyId): ?PaymentDeclaration
     {
         return $this->entityManager->getRepository(PaymentDeclaration::class)
-            ->findOneBy(['company' => $companyId, 'status' => DeclarationStatus::Declared->value], ['declaredAt' => 'DESC']);
+            ->findOneBy(['company' => $companyId, 'status' => DeclarationStatus::Declared->value], ['declaredAt' => 'DESC', 'id' => 'DESC']);
     }
 
     public function ofCompany(Uuid $companyId, int $limit): array
     {
         /** @var list<PaymentDeclaration> $declarations */
         $declarations = $this->entityManager->getRepository(PaymentDeclaration::class)
-            ->findBy(['company' => $companyId], ['declaredAt' => 'DESC'], $limit);
+            ->findBy(['company' => $companyId], ['declaredAt' => 'DESC', 'id' => 'DESC'], $limit);
 
         return $declarations;
     }

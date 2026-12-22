@@ -249,14 +249,9 @@ final class DeclareTejWithholdingsTest extends TestCase
             {
             }
 
-            public function ofCompany(Uuid $companyId): array
-            {
-                return array_values(array_filter($this->stored, static fn (Expense $e): bool => $e->getCompany()->getId()->equals($companyId)));
-            }
-
             public function paidBetween(Uuid $companyId, \DateTimeImmutable $from, \DateTimeImmutable $until): array
             {
-                $paid = array_values(array_filter($this->ofCompany($companyId), static fn (Expense $e): bool => null !== $e->getPaidOn() && $e->getPaidOn() >= $from && $e->getPaidOn() < $until));
+                $paid = array_values(array_filter($this->stored, static fn (Expense $e): bool => $e->getCompany()->getId()->equals($companyId) && null !== $e->getPaidOn() && $e->getPaidOn() >= $from && $e->getPaidOn() < $until));
                 usort($paid, static fn (Expense $a, Expense $b): int => [$a->getPaidOn(), $a->getCreatedAt()] <=> [$b->getPaidOn(), $b->getCreatedAt()]);
 
                 return $paid;

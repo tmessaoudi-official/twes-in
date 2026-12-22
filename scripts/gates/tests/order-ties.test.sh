@@ -51,6 +51,30 @@ out=$(run "$d"); check "a collection's mapped order ending on a moment is refuse
 d=$(tree); printf "<?php\nfinal class Order\n{\n    #[ORM\\\\OrderBy(['receivedOn' => \\\\SortDirection::Ascending, 'id' => \\\\SortDirection::Ascending])]\n    private \$receipts;\n}\n" > "$d/api/src/Things/Mapped.php"
 out=$(run "$d"); check "a mapped order tied by its id passes" $? 0 "$out" "OK"
 
+d=$(tree); printf "<?php\n\nreturn \$repo->findBy(['company' => \$id], ['createdAt' => 'ASC']);\n" > "$d/api/src/Things/Repo.php"
+out=$(run "$d"); check "a findBy whose order array ends on a moment is refused with its file and line" $? 1 "$out" "Repo.php:3: ends on createdAt"
+
+d=$(tree); printf "<?php\n\$one = \$repo\n    ->findOneBy(\n        ['company' => \$id, 'status' => Status::of(\$x)->value],\n        [\n            'name' => 'ASC',\n            'declaredAt' => 'DESC',\n        ],\n    );\n" > "$d/api/src/Things/Repo.php"
+out=$(run "$d"); check "a findOneBy laid out over several lines is read too" $? 1 "$out" "Repo.php:3: ends on declaredAt"
+
+d=$(tree); printf "<?php\n\$repo->findBy(['company' => \$id, 'removedAt' => null], ['createdAt' => 'ASC', 'id' => 'ASC'], \$limit);\n\$repo->findBy(['removedAt' => null]);\n" > "$d/api/src/Things/Repo.php"
+out=$(run "$d"); check "a findBy tied by its id passes, and its criteria are not read as an order" $? 0 "$out" "OK — no order in api/src ends on a moment (4 orders read)"
+
+d=$(tree); printf "<?php\n\$repo->findBy(['company' => \$id], orderBy: ['name' => 'ASC', 'paidOn' => 'DESC']);\n" > "$d/api/src/Things/Repo.php"
+out=$(run "$d"); check "an order handed by its name, ending on a day, is refused" $? 1 "$out" "Repo.php:2: ends on paidOn"
+
+d=$(tree); printf "<?php\n\$repo->findBy(['company' => \$id], self::NEWEST_FIRST);\n" > "$d/api/src/Things/Repo.php"
+out=$(run "$d"); check "an order this gate cannot read is refused, not passed over" $? 1 "$out" "Repo.php:2: order not written out here"
+
+d=$(tree); printf "<?php\nListOrder::apply(\$query, \$order, ['a' => 't.a', 'b' => ['CASE WHEN 1 THEN 2 END', 'x']], [], 't.createdAt', \\\\SortDirection::Descending)\n    ->setMaxResults(3);\n" > "$d/api/src/Things/Paged.php"
+out=$(run "$d"); check "a paged list whose tie-break is a moment is refused" $? 1 "$out" "Paged.php:2: ends on t.createdAt"
+
+d=$(tree); printf "<?php\nListOrder::apply(\$query, \$order, self::SORTED_BY, [], 't.createdAt', \\\\SortDirection::Descending)\n    ->addOrderBy('t.id', \\\\SortDirection::Descending);\n" > "$d/api/src/Things/Paged.php"
+out=$(run "$d"); check "a paged list tied by its id after that moment passes" $? 0 "$out" "OK"
+
+d=$(tree); printf "<?php\n\$dql = 'SELECT t FROM T t ORDER BY t.date DESC';\n" > "$d/api/src/Things/Dated.php"
+out=$(run "$d"); check "a column named date is a moment as well" $? 1 "$out" "Dated.php:2"
+
 d=$(tree); printf "<?php\n// order-tie: one row a day, the query groups by it\n\$sql = 'SELECT day, SUM(x) FROM t GROUP BY day ORDER BY day';\n" > "$d/api/src/Things/Said.php"
 out=$(run "$d"); check "an order that says why its moment ties nothing, on the line above, passes" $? 0 "$out" "OK"
 
