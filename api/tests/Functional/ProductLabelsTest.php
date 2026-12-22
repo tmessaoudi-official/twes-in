@@ -60,6 +60,19 @@ final class ProductLabelsTest extends ApiTestCase
         ], $this->jsonList());
     }
 
+    /** A pack whose price no document could total has none to print; the other codes and products keep theirs. */
+    public function testACodeWhosePriceCannotBeTotalledIsAnsweredWithNone(): void
+    {
+        $this->signedIn(['product.read', 'product.write']);
+        $dear = $this->aProductWith('ART-001', 'Portable', [['role' => 'unit', 'code' => '3017620422003', 'quantity' => 1], ['role' => 'pack', 'code' => '13017620422000', 'quantity' => 1000000]], '100000');
+        $cable = $this->aProductWith('ART-002', 'Câble', [], '10');
+
+        $this->getJson($this->path([$dear, $cable]));
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([['100000.000', null], ['10.000']], array_map(fn (array $row): array => array_column($this->arrayAt($row, 'codes'), 'priceGross'), $this->jsonList()));
+    }
+
     /** A supplier's code says who the product is bought from: only a reader of costs is given it, here as on the product. */
     public function testASuppliersCodeIsGivenToAReaderOfCostsAlone(): void
     {

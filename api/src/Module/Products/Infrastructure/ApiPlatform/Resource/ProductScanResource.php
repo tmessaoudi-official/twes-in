@@ -99,10 +99,13 @@ final class ProductScanResource
     #[Groups([self::READ])]
     public string $unitPriceGross = '0';
 
-    /** What a customer pays for what this code enters (`quantity` units: a pack's twelve), taxes included. */
-    #[ApiProperty(required: true)]
+    /**
+     * What a customer pays for what this code enters (`quantity` units: a pack's twelve), taxes included; null when it
+     * comes to more than a document could total.
+     */
+    #[ApiProperty(required: true, schema: ['type' => ['string', 'null']])]
     #[Groups([self::READ])]
-    public string $priceGross = '0';
+    public ?string $priceGross = null;
 
     /** `(21)` of a GS1 scan. */
     #[Groups([self::READ])]
@@ -126,7 +129,7 @@ final class ProductScanResource
         $resource->role = $held->role->value;
         $resource->quantity = $held->quantity;
         $resource->unitPriceGross = $prices->of($product, 1);
-        $resource->priceGross = $prices->of($product, $held->quantity);
+        $resource->priceGross = $prices->ofOrNone($product, $held->quantity);
         $resource->lot = $scan->lot;
         $resource->useBy = $scan->expiry($thisYear);
         $resource->serial = $scan->serial;

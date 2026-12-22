@@ -97,6 +97,16 @@ describe('ProductLabelsPage', () => {
     );
   });
 
+  it('prints a label without a price where none could be totalled, never the word null', async () => {
+    api.labels.mockResolvedValue([
+      { ...product, codes: product.codes.map((code) => ({ ...code, priceGross: null })) },
+    ]);
+    await open();
+
+    expect(all('product-label')[0]!.textContent).toContain('4006381333931');
+    expect(all('product-label')[0]!.textContent).not.toMatch(/null|TND/);
+  });
+
   it('lists every code of the product and prints a label for each one ticked, each at its own price', async () => {
     await open();
     expect(all('product-label')).toHaveLength(1);

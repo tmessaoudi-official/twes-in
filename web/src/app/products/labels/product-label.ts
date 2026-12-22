@@ -69,7 +69,7 @@ export class ProductLabel {
   readonly code = input.required<string>();
   /** How many pieces the code enters: 1 for a unit code. */
   readonly quantity = input(1);
-  /** What a customer pays for that, written with its currency; none when the shelf has no price for it. */
+  /** What a customer pays for that, written with its currency; none when no document could total it. */
   readonly price = input<string | null>(null);
   /** The character that keeps the code from being drawn, said in place of the bars; null when it is drawn. */
   protected readonly notDrawn = computed(() => notDrawn(this.code()));

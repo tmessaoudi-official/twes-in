@@ -9,8 +9,6 @@ declare(strict_types=1);
 
 namespace App\Module\Products\Infrastructure\ApiPlatform\Output;
 
-use App\Fiscal\Domain\Calculation\InvalidDocument;
-use App\Fiscal\Domain\Calculation\UnsupportedTaxCombination;
 use App\Module\Products\Application\CustomerPrice;
 use App\Module\Products\Domain\Model\Product;
 
@@ -27,10 +25,6 @@ final readonly class ProductGrossPrice
     /** Null when the product's taxes cannot be counted together, which its form already says. */
     public function of(Product $product): ?string
     {
-        try {
-            return $this->prices->of($product, 1);
-        } catch (InvalidDocument|UnsupportedTaxCombination) {
-            return null;
-        }
+        return $this->prices->ofOrNone($product, 1);
     }
 }

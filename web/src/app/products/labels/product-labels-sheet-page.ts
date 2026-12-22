@@ -88,7 +88,10 @@ export class ProductLabelsSheetPage {
             {
               product,
               code,
-              price: typedText(`${this.format.amount(code.priceGross, null)} ${currency}`),
+              price:
+                code.priceGross === null
+                  ? null
+                  : typedText(`${this.format.amount(code.priceGross, null)} ${currency}`),
             },
           ];
     });

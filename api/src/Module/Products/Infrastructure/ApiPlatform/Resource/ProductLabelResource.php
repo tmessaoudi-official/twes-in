@@ -53,7 +53,7 @@ final class ProductLabelResource
                 'code' => ['type' => 'string'],
                 'role' => ['type' => 'string', 'enum' => ['unit', 'pack', 'supplier', 'internal']],
                 'quantity' => ['type' => 'integer'],
-                'priceGross' => ['type' => 'string'],
+                'priceGross' => ['type' => ['string', 'null'], 'description' => 'Null when it comes to more than a document could total.'],
             ],
         ],
     ];
@@ -70,7 +70,7 @@ final class ProductLabelResource
     #[Groups([self::READ])]
     public string $name = '';
 
-    /** @var list<array{code: string, role: string, quantity: int, priceGross: string}> by role, then by code */
+    /** @var list<array{code: string, role: string, quantity: int, priceGross: string|null}> by role, then by code */
     #[ApiProperty(required: true, schema: self::CODES)]
     #[Groups([self::READ])]
     public array $codes = [];

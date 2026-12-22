@@ -250,8 +250,8 @@ export interface LabelCode {
   code: string;
   role: BarcodeRole;
   quantity: number;
-  /** The API's decimal string. */
-  priceGross: string;
+  /** The API's decimal string; null when it comes to more than a document could total. */
+  priceGross: string | null;
 }
 
 /** A product as a sheet of labels prints it: its name, its reference and every code it holds, by role then code. */
@@ -310,8 +310,8 @@ export interface ProductScan {
   unitPriceNet: string;
   /** What a customer pays for one unit, taxes included, as the company's documents count them. */
   unitPriceGross: string;
-  /** What a customer pays for what this code enters (`quantity` units), taxes included. */
-  priceGross: string;
+  /** What a customer pays for what this code enters (`quantity` units), taxes included; null past what is totalled. */
+  priceGross: string | null;
   /** The product's main photo, shown on the scan card; null when it has none. */
   mainPhotoId: string | null;
 }

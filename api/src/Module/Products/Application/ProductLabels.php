@@ -38,7 +38,7 @@ final readonly class ProductLabels
      * @param list<Uuid> $productIds
      * @param bool       $withCosts  whether the reader sees costs, and so the suppliers' codes
      *
-     * @return list<array{productId: string, reference: string, name: string, codes: list<array{code: string, role: string, quantity: int, priceGross: string}>}>
+     * @return list<array{productId: string, reference: string, name: string, codes: list<array{code: string, role: string, quantity: int, priceGross: string|null}>}>
      *
      * @throws \InvalidArgumentException when no product or more than a selection holds is asked for
      */
@@ -66,7 +66,7 @@ final readonly class ProductLabels
         return $labels;
     }
 
-    /** @return array{productId: string, reference: string, name: string, codes: list<array{code: string, role: string, quantity: int, priceGross: string}>} */
+    /** @return array{productId: string, reference: string, name: string, codes: list<array{code: string, role: string, quantity: int, priceGross: string|null}>} */
     private function label(Product $product, bool $withCosts): array
     {
         $codes = array_values(array_filter(
@@ -88,7 +88,7 @@ final readonly class ProductLabels
                 'code' => $code->code,
                 'role' => $code->role->value,
                 'quantity' => $code->quantity,
-                'priceGross' => $this->prices->of($product, $code->quantity),
+                'priceGross' => $this->prices->ofOrNone($product, $code->quantity),
             ], $codes),
         ];
     }

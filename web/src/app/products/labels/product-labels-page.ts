@@ -60,12 +60,14 @@ export class ProductLabelsPage {
 
   protected readonly product = signal<LabelledProduct | null>(null);
   /** What a customer pays for what each code enters, by code, with the company's currency. */
-  protected readonly prices = computed((): Readonly<Record<string, string>> => {
+  protected readonly prices = computed((): Readonly<Record<string, string | null>> => {
     const currency = this.session.me()?.company?.currency ?? '';
     return Object.fromEntries(
       this.codes().map((code) => [
         code.code,
-        typedText(`${this.format.amount(code.priceGross, null)} ${currency}`),
+        code.priceGross === null
+          ? null
+          : typedText(`${this.format.amount(code.priceGross, null)} ${currency}`),
       ]),
     );
   });

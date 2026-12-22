@@ -77,6 +77,18 @@ final class ProductScanTest extends ApiTestCase
         self::assertSame(['120.190', '120.190'], [$this->json()['unitPriceGross'], $this->json()['priceGross']]);
     }
 
+    /** The product is named all the same when what the scanned pack comes to is more than a document could total. */
+    public function testAPackWhosePriceCannotBeTotalledIsScannedWithNone(): void
+    {
+        $this->signedIn(['product.read', 'product.write']);
+        $this->aProductWith([['role' => 'pack', 'code' => '13017620422000', 'quantity' => 1000000]], '100000');
+
+        $this->getJson($this->path('13017620422000'));
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([1000000, '100000.000', null], [$this->json()['quantity'], $this->json()['unitPriceGross'], $this->json()['priceGross']]);
+    }
+
     public function testAProductWithoutTaxesCostsACustomerItsNetPrice(): void
     {
         $this->signedIn(['product.read', 'product.write']);

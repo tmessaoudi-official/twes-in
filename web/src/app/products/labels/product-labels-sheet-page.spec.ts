@@ -100,6 +100,16 @@ describe('ProductLabelsSheetPage', () => {
     expect(labels[1]!.textContent).toContain('14006381333945');
   });
 
+  it('prints a label without a price where none could be totalled, never the word null', async () => {
+    api.labels.mockResolvedValue([
+      { ...screws, codes: screws.codes.map((code) => ({ ...code, priceGross: null })) },
+    ]);
+    await open('p1');
+
+    expect(all('product-label')[0]!.textContent).toContain('4006381333931');
+    expect(all('product-label')[0]!.textContent).not.toMatch(/null|TND/);
+  });
+
   it('names each product that gets no label, and why, above the labels and off the paper', async () => {
     api.labels.mockResolvedValue([screws, bolts]);
     await open(['p1', 'gone', 'p3']);

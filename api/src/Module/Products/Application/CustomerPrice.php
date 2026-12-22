@@ -74,6 +74,16 @@ final readonly class CustomerPrice
         return $this->counted($company, (string) $quantity, $unitPriceNet ?? $product->getDetails()->unitPriceNet, $taxes)->total;
     }
 
+    /** The same, or none when what it comes to is more than a document could total: a dear product's largest pack. */
+    public function ofOrNone(Product $product, int $quantity): ?string
+    {
+        try {
+            return $this->of($product, $quantity);
+        } catch (InvalidDocument) {
+            return null;
+        }
+    }
+
     /**
      * What a price being typed comes to with the line taxes being chosen, one line per quantity asked (a unit, a
      * pack), before the product is saved: the price calculator's with-tax figures, counted here so the browser never
