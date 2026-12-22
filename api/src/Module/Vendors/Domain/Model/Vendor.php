@@ -23,7 +23,8 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * Someone a company buys from (docs/SPEC.md § 4 vendor). Its number is the company's to choose and unique in it.
- * Expenses will name a vendor, so a vendor is deactivated, never deleted.
+ * Once anything names it, an expense, an order or a movement, it is deactivated, or merged into another vendor, rather
+ * than deleted; nothing naming it, it is deleted and may be put back.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'vendor')]

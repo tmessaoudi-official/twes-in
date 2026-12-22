@@ -90,7 +90,7 @@ final readonly class PrintPurchaseOrder
 
     private function vendorToday(Company $company, PurchaseOrder $order): VendorSnapshot
     {
-        // A vendor is retired, never removed, so a draft always finds its own.
+        // A vendor an order names is not deleted, only deactivated or merged, so a draft always finds its own.
         return VendorCard::of($this->vendors->ofId($company, $order->getVendorId()) ?? throw new \LogicException('The vendor of a draft order is gone.'));
     }
 

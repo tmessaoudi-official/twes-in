@@ -19,12 +19,12 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Records of one subject a person deleted at once, kept as a copy for a day on « Récemment supprimés », from where they
- * all come back together; at its end the copy goes and the delete is final. Any number may wait at once. The records
- * are named as they read when they went, the only thing the page shows of them.
+ * Records of one subject a person deleted at once, kept as a copy for the time the company chose on « Récemment
+ * supprimés », from where they all come back together; at its end the copy goes and the delete is final. Any number may
+ * wait at once. The records are named as they read when they went, the only thing the page shows of them.
  *
  * A merge is kept the same way: the records merged into the one kept, what of theirs went, and each row it pointed at
- * the one kept, all put back by « Annuler la fusion » within the day.
+ * the one kept, all put back by « Annuler la fusion » within the same time.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'record_removal')]

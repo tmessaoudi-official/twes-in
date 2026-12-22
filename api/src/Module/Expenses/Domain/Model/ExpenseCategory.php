@@ -19,8 +19,9 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * What a company files its expenses under (docs/SPEC.md § 4 expense_category), in a tree: a category may sit under
- * another of its company, never under itself or one of its own subcategories. Expenses keep their category, so a
- * category is deactivated, never deleted.
+ * another of its company, never under itself or one of its own subcategories. Expenses keep their category, so one
+ * they name is deactivated, or merged into another that takes them; nothing naming it, it is deleted and may be put
+ * back.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'expense_category')]

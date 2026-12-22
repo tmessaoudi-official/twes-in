@@ -97,7 +97,7 @@ final class ExpensesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
-    public function testCategoriesFormATreeNamedOnceAndAreDeactivatedNeverDeleted(): void
+    public function testCategoriesFormATreeNamedOnceAndAreSwitchedOffByARevision(): void
     {
         $this->signedIn(['expense.read', 'expense.write']);
 

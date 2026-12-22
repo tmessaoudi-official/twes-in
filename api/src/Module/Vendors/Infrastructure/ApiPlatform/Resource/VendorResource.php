@@ -41,9 +41,9 @@ use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * A company's vendors (docs/SPEC.md § 4 vendor). Read with vendor.read, added and revised with vendor.write; never
- * deleted, deactivated instead. The shape is checked here, the company's preset by the use case. An address left
- * without a country is in the company's own.
+ * A company's vendors (docs/SPEC.md § 4 vendor). Read with vendor.read, added and revised with vendor.write; one
+ * something names is deactivated or merged into another, one nothing names is deleted through `record-removals`. The
+ * shape is checked here, the company's preset by the use case. An address left without a country is in the company's own.
  */
 #[ApiResource(
     shortName: 'Vendor',

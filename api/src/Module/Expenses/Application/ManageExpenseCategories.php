@@ -27,8 +27,8 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * A company's expense categories: listed by name, each name used once in the company, placed under another of its
- * categories or at the top, deactivated rather than deleted because expenses keep them. Audited with the names of the
- * fields a revision changed.
+ * categories or at the top, deactivated here once expenses name them (deleting and merging are the Records context's).
+ * Audited with the names of the fields a revision changed.
  */
 final readonly class ManageExpenseCategories implements DeclaresAuditActions
 {

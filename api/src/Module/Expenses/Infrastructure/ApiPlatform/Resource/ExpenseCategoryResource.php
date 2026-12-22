@@ -25,8 +25,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * A company's expense categories, a tree listed flat by name, each row naming its parent. Read with expense.read,
- * added and revised with expense.write; never deleted, deactivated instead. A parent that would make a cycle answers
- * 422, a name another category has 409.
+ * added and revised with expense.write; one something names is deactivated or merged into another, one nothing names is
+ * deleted through `record-removals`. A parent that would make a cycle answers 422, a name another category has 409.
  */
 #[ApiResource(
     shortName: 'ExpenseCategory',
