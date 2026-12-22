@@ -14,7 +14,7 @@
     "ext-iconv": "*",
     "ext-intl": "*",
     "ext-mbstring": "*",
-    "api-platform/core": "^5.0.13",
+    "api-platform/core": "^5.1.0",
     "doctrine/doctrine-bundle": "^3.4.2",
     "doctrine/doctrine-migrations-bundle": "^4.0",
     "doctrine/orm": "^3.7.6",
