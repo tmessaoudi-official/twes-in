@@ -132,6 +132,7 @@ final readonly class KeepStock
     public function receiveOrdered(Company $company, array $lines, ReceiptDocument $document, ?CostBasis $apply, ?Uuid $actorUserId): array
     {
         return $this->transactions->run(function () use ($company, $lines, $document, $apply, $actorUserId): array {
+            $this->holdOrdered($company, $lines);
             $written = [];
             $last = [];
             foreach ($lines as $index => $line) {
@@ -162,6 +163,44 @@ final readonly class KeepStock
 
             return $written;
         });
+    }
+
+    /**
+     * What the lines receive is held before any is written, the lots first and then the stocks, each in one order whatever
+     * the lines': two deliveries naming the same goods the other way round wait for one another instead of each holding
+     * what the other needs. A line whose goods are unknown or not kept holds nothing: it is refused or passed over in its turn.
+     *
+     * @param non-empty-list<OrderedGoods> $lines
+     *
+     * @throws OrderedGoodsRefused naming the line whose lot code is no code
+     */
+    private function holdOrdered(Company $company, array $lines): void
+    {
+        $lots = [];
+        $products = [];
+        foreach ($lines as $index => $line) {
+            $product = $this->products->ofIdInCompany($line->productId, $company->getId())?->standingFor();
+            if (null === $product || !$this->tracked($product)) {
+                continue;
+            }
+            $products[$product->getId()->toRfc4122()] = $product->getId();
+            if (null !== $line->lot && ProductTracking::None !== $product->getTracking()) {
+                try {
+                    $code = StockLot::code($line->lot->code);
+                } catch (InvalidStockMovement $refused) {
+                    throw new OrderedGoodsRefused($index, $refused);
+                }
+                $lots[$product->getId()->toRfc4122().' '.$code] = [$product->getId(), $code];
+            }
+        }
+        ksort($lots);
+        ksort($products);
+        foreach ($lots as [$productId, $code]) {
+            $this->lots->lock($productId, $code);
+        }
+        foreach ($products as $productId) {
+            $this->movements->lockValueOf($productId);
+        }
     }
 
     /**

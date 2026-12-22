@@ -105,17 +105,23 @@ final readonly class CarryMergedStock
     {
         $kept = $this->product($keptId, $companyId);
         $this->refuseAwaitingCost($companyId, $kept);
+        $codes = [];
+        foreach ($mergedIds as $mergedId) {
+            foreach ($this->lots->ofProduct($mergedId) as $lot) {
+                $codes[] = $lot->getCode();
+            }
+        }
+        sort($codes, \SORT_STRING);
+        foreach (array_unique($codes) as $code) {
+            $this->lots->lock($kept->getId(), $code);
+        }
+        $this->holdStocks($keptId, $mergedIds);
         $arrived = [];
         foreach (self::sorted($mergedIds) as $mergedId) {
             $merged = $this->product($mergedId, $companyId);
-            // A lot's lock before the stock's, as every writer of stock takes them.
             $twins = [];
             foreach ($this->lots->ofProduct($merged->getId()) as $lot) {
                 $twins[$lot->getId()->toRfc4122()] = $this->twin($kept, $lot);
-            }
-            // Nothing of either moves until the merge ends: every movement's save takes this lock first.
-            foreach (self::sorted([$kept->getId(), $merged->getId()]) as $locked) {
-                $this->movements->lockValueOf($locked);
             }
             $this->refuseAwaitingCost($companyId, $merged);
             $carried = [];
@@ -165,6 +171,7 @@ final readonly class CarryMergedStock
     public function carryBack(Uuid $companyId, Uuid $mergeId, Uuid $keptId, array $mergedIds, ?Uuid $actorUserId): void
     {
         $kept = $this->product($keptId, $companyId);
+        $this->holdStocks($keptId, $mergedIds);
         $returned = false;
         foreach (self::sorted($mergedIds) as $mergedId) {
             $merged = $this->product($mergedId, $companyId);
@@ -197,6 +204,20 @@ final readonly class CarryMergedStock
         }
         if ($returned) {
             $this->liveChanges->stage(new LiveChange('stock', $kept->getId(), 'stock.merge_undone', $actorUserId, $companyId));
+        }
+    }
+
+    /**
+     * Nothing of the product kept nor of those merged into it moves until the merge ends: every movement's save takes this
+     * lock first. All of them at once and in the one order of every writer of stock, after the lots as they all take them:
+     * one pair after another, a delivery naming two of them could hold what the merge needed and need what it held.
+     *
+     * @param non-empty-list<Uuid> $mergedIds
+     */
+    private function holdStocks(Uuid $keptId, array $mergedIds): void
+    {
+        foreach (self::sorted([$keptId, ...$mergedIds]) as $locked) {
+            $this->movements->lockValueOf($locked);
         }
     }
 

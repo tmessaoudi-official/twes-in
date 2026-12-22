@@ -12,11 +12,17 @@ namespace App\Tests\Concurrency;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveredQuantity;
 use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
 use App\Module\Products\Domain\Model\Product;
+use App\Module\Products\Domain\ValueObject\ProductDetails;
+use App\Module\Products\Domain\ValueObject\ProductKind;
+use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tests\Concurrency\Support\Outcome;
 use App\Tests\Concurrency\Support\Race;
 use App\Tests\Concurrency\Support\SaleRaceTestCase;
+use App\Tests\Concurrency\Support\Signal;
+use App\Tests\Concurrency\Support\Steps\CarryMergedStockWhileReceiving;
 use App\Tests\Concurrency\Support\Steps\MoveSaleStockAndLinger;
+use App\Tests\Concurrency\Support\Steps\ReceiveInOppositeOrders;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -104,6 +110,61 @@ final class StockMoveRaceTest extends SaleRaceTestCase
             self::assertSame(Outcome::OK, $outcome->kind, $outcome->describe());
         }
         self::assertSame(['5.000'], array_column($this->levels(), 'quantity'), 'what it took back once, however many times its cancellation ran');
+    }
+
+    /**
+     * Two deliveries of the same goods, their lines the other way round, received at once: one waits for the other. Each
+     * taking its goods in its own order, PostgreSQL ended one of them, and whoever received it had to start again.
+     */
+    public function testTwoDeliveriesNamingTheSameGoodsInOppositeOrdersAreBothReceived(): void
+    {
+        $ids = [$this->productId, $this->product('ART-002')];
+        sort($ids);
+
+        $outcomes = Race::run(ReceiveInOppositeOrders::class, 2, ['company' => $this->company->getId()->toRfc4122(), 'low' => $ids[0], 'high' => $ids[1], 'place' => $this->place(), 'signal' => Signal::draw()]);
+
+        foreach ($outcomes as $outcome) {
+            self::assertSame(Outcome::OK, $outcome->kind, $outcome->describe());
+            self::assertSame(2, $outcome->value, 'both lines received');
+        }
+        self::assertSame(['11.000'], array_column($this->levels(), 'quantity'), 'five there, three from each delivery');
+    }
+
+    /** The same for goods merged while a delivery names some of them: the merge holds every one of them in the same order. */
+    public function testGoodsMergedWhileADeliveryOfThemIsReceivedAreAllCarried(): void
+    {
+        // Three of their own: the goods the race starts from were received by a seller who reads no cost, which holds a merge.
+        $ids = [$this->product('ART-002'), $this->product('ART-003'), $this->product('ART-004')];
+        sort($ids);
+
+        $outcomes = Race::run(CarryMergedStockWhileReceiving::class, 2, [
+            'company' => $this->company->getId()->toRfc4122(), 'low' => $ids[0], 'middle' => $ids[1], 'high' => $ids[2], 'place' => $this->place(), 'actor' => $this->sellerId, 'signal' => Signal::draw(),
+        ]);
+
+        self::assertSame([Outcome::OK, Outcome::OK], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes)));
+        $held = $this->em()->getConnection()->fetchAllKeyValue('SELECT product_id, sum(quantity) FROM stock_movement WHERE company_id = ? AND product_id <> ? GROUP BY product_id HAVING sum(quantity) <> 0', [$this->company->getId()->toRfc4122(), $this->productId]);
+        self::assertSame([$ids[2] => '6.000'], $held, 'the three received of each, all on the product kept');
+    }
+
+    private function product(string $reference): string
+    {
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        $first = $this->em()->find(Product::class, Uuid::fromString($this->productId));
+        self::assertNotNull($company);
+        self::assertNotNull($first);
+        $product = Product::create($company, $reference, new ProductDetails('Ponceuse', null, ProductKind::Goods, '180'), $first->getUnit(), null, [], self::heldNow());
+        $this->em()->persist($product);
+        $this->em()->flush();
+
+        return $product->getId()->toRfc4122();
+    }
+
+    private function place(): string
+    {
+        $this->getJson($this->path('stock-locations'));
+        self::assertResponseIsSuccessful();
+
+        return $this->stringAt($this->jsonList()[0], 'id');
     }
 
     private function establishment(): string
