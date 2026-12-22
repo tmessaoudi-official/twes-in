@@ -8,7 +8,7 @@ Base images and service containers (PostgreSQL, nginx, Gotenberg, Mailpit, Frank
 backup image installs (pgBackRest, MIT; restic, BSD-2-Clause; supercronic, MIT; curl, curl; see `docs/UPDATE.md`), are
 aggregated, not compiled into what we distribute, and are not listed here.
 
-## api (Composer) — 111 runtime, 54 dev
+## api (Composer) — 110 runtime, 55 dev
 
 | Package | Version | Licence | Role |
 |---|---|---|---|
@@ -43,8 +43,8 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | fidry/cpu-core-counter | 1.4.1 | MIT | dev |
 | friendsofphp/php-cs-fixer | 3.95.33 | MIT | dev |
 | giggsey/libphonenumber-for-php-lite | 9.0.46 | Apache-2.0 | runtime |
-| guzzlehttp/psr7 | 3.2.0 | MIT | runtime |
-| jean85/pretty-package-versions | 2.1.1 | MIT | runtime |
+| guzzlehttp/psr7 | 3.7.0 | MIT | runtime |
+| jean85/pretty-package-versions | 2.1.1 | MIT | dev |
 | league/flysystem | 3.36.0 | MIT | runtime |
 | league/flysystem-async-aws-s3 | 3.31.0 | MIT | runtime |
 | league/flysystem-local | 3.35.3 | MIT | runtime |
@@ -100,8 +100,8 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | sebastian/recursion-context | 8.0.1 | BSD-3-Clause | dev |
 | sebastian/type | 7.0.2 | BSD-3-Clause | dev |
 | sebastian/version | 7.1.0 | BSD-3-Clause | dev |
-| sentry/sentry | 4.36.0 | MIT | runtime |
-| sentry/sentry-symfony | 5.15.0 | MIT | runtime |
+| sentry/sentry | 5.0.0 | MIT | runtime |
+| sentry/sentry-symfony | 6.0.0 | MIT | runtime |
 | spomky-labs/aes-key-wrap | 7.0.1 | MIT | runtime |
 | spomky-labs/cbor-php | 3.5.0 | MIT | runtime |
 | spomky-labs/otphp | 11.6.0 | MIT | runtime |

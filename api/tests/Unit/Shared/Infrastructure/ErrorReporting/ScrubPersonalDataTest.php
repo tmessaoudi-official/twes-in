@@ -55,6 +55,19 @@ final class ScrubPersonalDataTest extends TestCase
         self::assertStringNotContainsString($token, self::payload($scrubbed));
     }
 
+    /** The SDK names an error after the request's path when nothing else names it, a link's token included. */
+    public function testTheNameOfWhatFailedCarriesNoToken(): void
+    {
+        $token = str_repeat('c0ffee42', 8);
+        $event = Event::createEvent();
+        $event->setTransaction('/api/signup/'.$token.'/complete');
+
+        $scrubbed = self::scrub($event);
+
+        self::assertSame('/api/signup/[token]/complete', $scrubbed->getTransaction());
+        self::assertStringNotContainsString($token, self::payload($scrubbed));
+    }
+
     public function testNoPersonIsAttached(): void
     {
         $event = Event::createEvent();

@@ -10,7 +10,11 @@ declare(strict_types=1);
 namespace App\Tests\Architecture;
 
 use App\Shared\Infrastructure\ErrorReporting\ScrubPersonalData;
+use Monolog\Level;
 use PHPUnit\Framework\TestCase;
+use Sentry\DataCollection\DataCollectionOptions;
+use Sentry\Monolog\ExceptionToSentryIssueHandler;
+use Sentry\Monolog\LogToSentryIssueHandler;
 use Symfony\Component\Yaml\Yaml;
 
 /**
@@ -21,7 +25,19 @@ final class ErrorReportingConfigTest extends TestCase
 {
     public function testAReportCarriesNoPersonAndPassesTheScrubber(): void
     {
-        self::assertFalse(self::setting('sentry', 'options', 'send_default_pii'));
+        // Every kind the SDK collects on its own is named, for each one left out is collected by default.
+        self::assertSame([
+            'user_info' => false,
+            'cookies' => ['mode' => 'off'],
+            'http_headers' => ['request' => ['mode' => 'off'], 'response' => ['mode' => 'off']],
+            'http_bodies' => [],
+            'url_query_params' => ['mode' => 'off'],
+            'gen_ai' => ['inputs' => false, 'outputs' => false],
+            'database_query_data' => false,
+            'queues' => false,
+            'stack_frame_variables' => false,
+            'frame_context_lines' => 5,
+        ], self::setting('sentry', 'options', 'data_collection'));
         self::assertSame('never', self::setting('sentry', 'options', 'max_request_body_size'));
         self::assertSame(ScrubPersonalData::class, self::setting('sentry', 'options', 'before_send'));
     }
@@ -38,7 +54,27 @@ final class ErrorReportingConfigTest extends TestCase
         self::assertFalse(self::setting('sentry', 'register_error_listener'));
         self::assertFalse(self::setting('sentry', 'register_error_handler'));
         self::assertFalse(self::setting('sentry', 'messenger', 'enabled'));
-        self::assertSame('Sentry\Monolog\Handler', self::setting('monolog', 'handlers', 'sentry', 'id'));
+        self::assertSame(LogToSentryIssueHandler::class, self::setting('monolog', 'handlers', 'sentry', 'id'));
+    }
+
+    /** The first handler skips a record carrying an exception, so a second one must take it or no crash is ever reported. */
+    public function testALoggedExceptionIsReportedAsWellAsALoggedMessage(): void
+    {
+        self::assertSame(['type' => 'service', 'id' => ExceptionToSentryIssueHandler::class], self::setting('monolog', 'handlers', 'sentry_exceptions'));
+        foreach ([LogToSentryIssueHandler::class, ExceptionToSentryIssueHandler::class] as $handler) {
+            self::assertSame(['$level' => Level::Error], self::setting('services', $handler, 'arguments'));
+        }
+    }
+
+    /** A kind a later SDK learns to collect is collected by default: it must be named here before that release ships. */
+    public function testNoKindOfDataTheSdkCollectsIsLeftToItsDefault(): void
+    {
+        $named = self::setting('sentry', 'options', 'data_collection');
+        $kinds = new \ReflectionClassConstant(DataCollectionOptions::class, 'DEFAULTS')->getValue();
+        self::assertIsArray($named);
+        self::assertIsArray($kinds);
+
+        self::assertSame([], array_diff(array_keys($kinds), array_keys($named)));
     }
 
     /** The value under the production section at that path, each level on the way an array. */

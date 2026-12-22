@@ -17,7 +17,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 /**
  * What an error report keeps before it leaves for the error tracker (docs/START.md § 15): where it happened and in
  * what shape, never who or with what. As the audit trail keeps field names and never values, a report keeps the
- * request's method and path (a link's token masked in it, SecretTokens), the exception's type, its frames and its message with every value in it masked: an
+ * request's method and path, and the name the SDK makes of that path (a link's token masked in them, SecretTokens), the exception's type, its frames and its message with every value in it masked: an
  * address, anything quoted, any run of six digits or more (a phone, an account, a tax number), and the values a
  * database error details after its column names (`Key (name)=(…)`, `Failing row contains (…)`), which hold whatever
  * the row held, parentheses included, so they are cut to the end of the detail. The person, the body,
@@ -56,6 +56,9 @@ final readonly class ScrubPersonalData
             $kept['method'] = $request['method'];
         }
         $event->setRequest($kept);
+        if (null !== $name = $event->getTransaction()) {
+            $event->setTransaction($this->mask($name));
+        }
         $event->setUser(null);
         $event->setExtra([]);
         $event->setBreadcrumb([]);

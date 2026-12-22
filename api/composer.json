@@ -23,7 +23,7 @@
     "league/flysystem-async-aws-s3": "^3",
     "league/flysystem-local": "^3",
     "openspout/openspout": "^5.15.5",
-    "sentry/sentry-symfony": "^5.15",
+    "sentry/sentry-symfony": "^6.0",
     "spomky-labs/otphp": "^11.5.2",
     "symfony/config": "8.2.*",
     "symfony/console": "8.2.*",

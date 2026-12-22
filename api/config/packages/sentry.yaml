@@ -9,7 +9,21 @@ when@prod:
             environment: '%env(DEPLOY_ENV)%'
             release: '%env(BUILD_VERSION)%'
             # No person, body, cookie, header or client address, whatever an integration would add.
-            send_default_pii: false
+            # The SDK collects each kind below unless it is told not to, so every one is named (ErrorReportingConfigTest);
+            # only the lines of our own source around a frame are kept.
+            data_collection:
+                user_info: false
+                cookies: { mode: 'off' }
+                http_headers:
+                    request: { mode: 'off' }
+                    response: { mode: 'off' }
+                http_bodies: []
+                url_query_params: { mode: 'off' }
+                gen_ai: { inputs: false, outputs: false }
+                database_query_data: false
+                queues: false
+                stack_frame_variables: false
+                frame_context_lines: 5
             max_request_body_size: never
             before_send: App\Shared\Infrastructure\ErrorReporting\ScrubPersonalData
             # A tracker that is down or unreachable costs a request at most this, never a hang.
@@ -24,16 +38,21 @@ when@prod:
         messenger:
             enabled: false
 
-    # What the code catches and logs at error level reaches the tracker as well, without the log record's context.
+    # What the code logs at error level reaches the tracker, by one handler or the other: the first leaves a record
+    # carrying an exception to the second. The record's context, which the second attaches, is dropped by ScrubPersonalData.
     monolog:
         handlers:
             sentry:
                 type: service
-                id: Sentry\Monolog\Handler
+                id: Sentry\Monolog\LogToSentryIssueHandler
+            sentry_exceptions:
+                type: service
+                id: Sentry\Monolog\ExceptionToSentryIssueHandler
 
     services:
-        Sentry\Monolog\Handler:
+        Sentry\Monolog\LogToSentryIssueHandler:
             arguments:
-                $hub: '@Sentry\State\HubInterface'
                 $level: !php/const Monolog\Level::Error
-                $fillExtraContext: false
+        Sentry\Monolog\ExceptionToSentryIssueHandler:
+            arguments:
+                $level: !php/const Monolog\Level::Error
