@@ -2,7 +2,7 @@
 # Sourced by the deploy and on-premises overlay gates: Gotenberg's Chromium renders HTML the application writes from what
 # people typed, so one escaping mistake would hand it markup. It is shut in, so that markup can do nothing: JavaScript off,
 # no URL but its own working files, no download or webhook of its own, and on a network of its own (`pdf`, internal: no
-# way out) that only the api and the two workers join. Every line printed is a problem.
+# way out) that only the api and the workers join. Every line printed is a problem.
 
 # The flags each installation starts Gotenberg with, as compose.yaml's `command:` gives them.
 PDF_RENDERER_FLAGS=(--chromium-disable-javascript "--chromium-allow-list=^file:///tmp/" --chromium-deny-private-ips

@@ -642,10 +642,11 @@ and compile time: the first attempt spent about 2 minutes on those alone.
   classes (<https://symfony.com/doc/current/performance.html>);
 - installs no dev packages (`composer install --no-dev`) and warms the cache at build.
 
-`compose.prod.yaml` switches the api and both workers to that target; the worker is the same image reading the queue
-(`messenger:consume async scheduler_default`: the queue and the schedule), and a deployment runs one, and only one,
-beside the API. The `demo-worker` reads the demo sandboxes' builds alone (`messenger:consume demo`), a quarter of a
-minute or more each, which a mail would otherwise wait behind. Production refuses to start without secrets of
+`compose.prod.yaml` switches the api, the migrations and the three workers to that target, the same image each. The
+`worker` reads the mails a person waits for, what each change leaves to be done after it, and the schedule (its command
+in `compose.yaml` names the three queues); a deployment runs one, and only one, beside the API. The `demo-worker` reads
+the demo sandboxes' builds alone, a quarter of a minute or more each, and the `import-worker` the files sent to be
+imported, which a mail would otherwise wait behind. Production refuses to start without secrets of
 its own, so give it six, and the mail catcher's address. Each reaches its container as a compose secret, a file under `/run/secrets` (docs/SPEC.md § 7,
 Docker secrets), never as its environment, where `docker inspect` would show it: the api image reads them through
 `Shared/Infrastructure/Secrets/ContainerSecrets`, loaded with Composer's autoloader, so a `docker compose exec`'d console
@@ -868,7 +869,7 @@ bash scripts/deploy/deploy.sh --release /etc/twes-in/deploy.env
 
 `deploy.sh` refuses unless HEAD is exactly at a release tag and the checkout is clean, untracked files included, and
 unless the values file is mode 600. `--release` builds nothing: it pulls the tag's images by digest, refuses one that
-says it was built from another commit, and starts the four files with `compose.release.yaml` and `--env-file`; it
+says it was built from another commit, and starts a server's files with `compose.release.yaml` and `--env-file`; it
 writes what it started under `releases/` beside the values, which a rollback deploys again. A self-hosted instance
 that builds its own images from the tag runs `deploy.sh --build` instead, which builds them as the version git gives
 (§ 11). Staging runs `--staging`, from `scripts/deploy/staging-follow.sh` (`docs/RUNBOOK.md`). Always deploy through it: a bare `docker compose` on the server
@@ -897,7 +898,7 @@ labelled backup taken (`twes-backup before-update`; the bucket keeps it), the re
 beside the values as it begins and when it is done, then `app:platform:reset` in the `migrate` service and `app:seed`.
 A server holding issued documents or their ledger is refused, and so are a shop's values (`twes reset`, § 16).
 
-**The deploy check.** `make deploy-check` boots the same four files from values `new-instance.sh` wrote, given through
+**The deploy check.** `make deploy-check` boots the same files from values `new-instance.sh` wrote, given through
 `--env-file`, with the edge's own certificate authority (`EDGE_TLS=internal`), the restore drill's layer (its stand-in
 bucket, and its authority mounted into the database and backup services) and a layer of its own (the edge publishing
 nothing, Mailpit started as the relay), and asks the edge what a browser asks: the HSTS header, the 308 from plain HTTP, `/api/health`, the operator seeded as above signing

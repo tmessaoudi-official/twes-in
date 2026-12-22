@@ -4,16 +4,16 @@
 # compose.yaml, compose.prod.yaml, compose.backup.yaml, compose.backup-bucket.yaml and compose.deploy.yaml.
 #   ports      only the edge publishes, on 80, 443 and 443/udp; Docker's published ports pass by the host's firewall, so
 #              the database, the api or a mail catcher left published would face the internet
-#   addresses  api and both workers take every address from TWES_HOST (the workers send the mails, so their links must be
+#   addresses  api and the workers take every address from TWES_HOST (the workers send the mails, so their links must be
 #              the api's), and centrifugo accepts that origin alone
-#   database   api and both workers connect as the application's role, its password the secret POSTGRES_APP_PASSWORD; the
+#   database   api and the workers connect as the application's role, its password the secret POSTGRES_APP_PASSWORD; the
 #              owner's, POSTGRES_PASSWORD, reaches only postgres and the one-shot migrate service, so a statement the
 #              application is tricked into running never holds the schema
 #   required   TWES_HOST, EDGE_TLS, MAILER_SENDER, MONITOR_URL and SENTRY_DSN have no default; each secret, the mail relay
 #              and the monitor's two tokens among them, is a compose secret every service that needs it mounts, which
 #              compose refuses to start without and scripts/deploy/deploy.sh refuses empty: a server missing one stops
 #              before starting anything, rather than run unwatched (scripts/gates/secrets-overlay.sh: none in an environment)
-#   monitor    api and both workers report their errors to SENTRY_DSN and answer MONITOR_TOKEN; the backup service sends its
+#   monitor    api and the workers report their errors to SENTRY_DSN and answer MONITOR_TOKEN; the backup service sends its
 #              heartbeats to MONITOR_URL with MONITOR_HEARTBEAT_TOKEN
 #   mailpit    behind a profile, so it never starts
 #   pdf        Gotenberg runs no JavaScript, opens no URL but its own files, and sits on an internal network only the api

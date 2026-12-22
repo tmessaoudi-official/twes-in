@@ -9,7 +9,7 @@
 #   reached    the Tailscale name (TAILNET_HOST) and the public one (PUBLIC_HOST), empty while off, reach every value naming
 #              where the app is answered once given: links and pairing carry the Tailscale name, the passkey, realtime
 #              origins and the edge every name; the API answers only localhost, IPv4 addresses and those names
-#   database   api and both workers connect as the application's role; the owner's password reaches postgres and migrate only
+#   database   api and the workers connect as the application's role; the owner's password reaches postgres and migrate only
 #   required   LAN_HOST and MAILER_SENDER have no default; each secret (the two database passwords, the mail account, the
 #              deep health's token, both backup passphrases) is a compose secret every service that needs it mounts,
 #              which compose refuses to start without and scripts/deploy/deploy.sh refuses empty; the off-site copy, once

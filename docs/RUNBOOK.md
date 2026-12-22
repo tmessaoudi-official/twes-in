@@ -17,7 +17,7 @@ Bring-up, the values and the first deployment are in `docs/START.md` § 13–15;
 
 | Machine | Runs | Gets new code |
 |---|---|---|
-| Production | the four deployment files with `compose.release.yaml`: the images CI published, by digest | `deploy.sh --release`, by hand, on a release tag |
+| Production | a server's compose files with `compose.release.yaml` (`deploy.sh` holds the list): the images CI published, by digest | `deploy.sh --release`, by hand, on a release tag |
 | Staging | the same files, with its own values (`DEPLOY_ENV=staging`), its own bucket and keys | `staging-follow.sh`, every five minutes (`STAGING_FOLLOW_INTERVAL`), from the registry |
 | Monitor | `infra/monitor/compose.yaml`, on a machine of its own | by hand, `git pull` then START § 15's start, which hands the mounted files' digest |
 

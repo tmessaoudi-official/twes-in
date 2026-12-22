@@ -50,7 +50,7 @@ else
     "$(sed -n 's|.*proxy_pass http://[^/;]*\(/api/legal/security.txt\);|\1|p' "$conf")"
 fi
 
-# The live override resolves on top of compose.yaml, and only the api and web services change.
+# The live override resolves on top of compose.yaml with nothing said against it; what it changes is not compared.
 if command -v docker >/dev/null; then
   out=$(cd "$root" && docker compose -f compose.yaml -f compose.live.yaml config -q 2>&1); code=$?
   check "compose.yaml + compose.live.yaml resolve without a warning" "$code:$out" "0:"
