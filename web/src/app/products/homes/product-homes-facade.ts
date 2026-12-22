@@ -9,6 +9,7 @@ import {
   type UnreadPart,
   type UnknownRefusal,
 } from '../../shared/errors/unknown-refusal';
+import { failureOf } from '../../shared/errors/unknown-refusal-api';
 import type { StockLocationRow } from '../../inventory/inventory-types';
 import { ProductsApi, ProductsRefused } from '../products-api';
 import { ProductsFacade } from '../products-facade';
@@ -42,7 +43,7 @@ export class ProductHomes {
       ? unreadPart('stock_locations', error.code)
       : error instanceof ProductsRefused
         ? error.code
-        : 'network',
+        : failureOf(error),
   );
 
   readonly homes = this.homesSignal.asReadonly();

@@ -2,6 +2,7 @@
 
 import { TestBed } from '@angular/core/testing';
 import { InventoryApi, InventoryRefused } from '../../inventory/inventory-api';
+import { PAGE_FAULT } from '../../shared/errors/unknown-refusal';
 import { ProductHomes } from './product-homes-facade';
 import { ProductsApi, ProductsRefused } from '../products-api';
 import { ProductsFacade } from '../products-facade';
@@ -168,12 +169,17 @@ describe('ProductHomes', () => {
     expect(facade.homes()).toEqual([home('l1'), home('l2', 'e1', 1)]);
   });
 
-  it('calls anything else a network failure rather than passing it on', async () => {
-    api.homes.mockRejectedValue(new Error('boom'));
+  /** An answer the page could not map is its own fault: said as « Le serveur est injoignable », it blames the network. */
+  it('says a fault of the page itself as one, never as the network', async () => {
+    const report = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
+    const fault = new TypeError('unmapped');
+    api.homes.mockRejectedValue(fault);
 
     await facade.load('c1', 'p1');
 
-    expect(facade.error()).toBe('network');
+    expect(facade.error()).toEqual({ unknown: PAGE_FAULT });
+    expect(report).toHaveBeenCalledWith(fault);
+    report.mockRestore();
   });
 
   it('keeps the homes when the stock could not read its locations, naming them, and the network only when it was', async () => {

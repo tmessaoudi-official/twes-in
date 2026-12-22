@@ -54,6 +54,24 @@ out=$(run "$d"); check "a guard saying a fault as the network on its own line is
 d=$(tree); printf "  // network-kept: the phone keeps its send.\n  if (!(error instanceof HttpErrorResponse)) return 'network';\nconst c = error instanceof PairingRefused ? error.reason : 'network'; // network-kept: retried\n" > "$d/web/src/app/things/other-api.ts"
 out=$(run "$d"); check "a fallback saying network-kept on its line or the one above passes" $? 0 "$out" "none saying a fault as the network"
 
+d=$(tree); printf "const state = requestState((error) =>\n  error instanceof ThingsRefused\n    ? error.code\n    : 'network',\n);\n" > "$d/web/src/app/things/things-facade.ts"
+out=$(run "$d"); check "a fallback wrapped over lines, as prettier lays a long one out, is refused at the line saying the network" $? 1 "$out" "web/src/app/things/things-facade.ts:4"
+
+d=$(tree); printf "const state = (error) =>\n  error instanceof OtherRefused\n    ? unreadPart('places', error.code)\n    : error instanceof ThingsRefused\n      ? error.code\n      : // network-kept: the phone keeps its send.\n        'network';\n" > "$d/web/src/app/things/other-facade.ts"
+out=$(run "$d"); check "a wrapped fallback that says why on the line above passes" $? 0 "$out" "none saying a fault as the network"
+
+d=$(tree); printf "x;\nthrow refusedFor(\n  error,\n  new ThingsRefused(\n    'network',\n  ),\n);\n" > "$d/web/src/app/things/other-facade.ts"
+out=$(run "$d"); check "a refusal made of the network over several lines is refused" $? 1 "$out" "other-facade.ts:5"
+
+d=$(tree); printf "function codeOf(error: unknown) {\n  if (\n    !(error instanceof HttpErrorResponse) ||\n    isUnreachable(error)\n  ) {\n    seen(error);\n\n    return 'network';\n  }\n  return error.status === 404 ? 'gone' : 'invalid';\n}\n" > "$d/web/src/app/things/things-api.ts"
+out=$(run "$d"); check "a guard's whole block is read, however far down it says the network" $? 1 "$out" "things-api.ts:8"
+
+d=$(tree); printf "// network-kept: the phone keeps its send.\nif (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {\n  seen(error);\n  return 'network';\n}\n" > "$d/web/src/app/things/other-api.ts"
+out=$(run "$d"); check "a guard that says why above it speaks for its whole block" $? 0 "$out" "none saying a fault as the network"
+
+d=$(tree); printf "function codeOf(error: unknown) {\n  if (!(error instanceof HttpErrorResponse)) return failureOf(error);\n  if (isUnreachable(error)) return 'network';\n}\n" > "$d/web/src/app/things/things-api.ts"
+out=$(run "$d"); check "what follows the guard's own statement is not the guard's" $? 0 "$out" "none saying a fault as the network"
+
 d=$(tree); printf "if (isUnreachable(error)) return 'network';\nconst state = 'network';\n" > "$d/web/src/app/things/other-api.ts"
 out=$(run "$d"); check "the network said for an unreachable answer passes" $? 0 "$out" "none saying a fault as the network"
 

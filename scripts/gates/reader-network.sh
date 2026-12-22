@@ -9,14 +9,15 @@
 # for goes through `failureOf(error)`, which keeps the network, names an answer by its code and reports a fault of the
 # page itself (a mapping that threw) in its own sentence. A fallback writing 'network' for it, `x instanceof
 # ThingsRefused ? x.code : 'network'`, `new ThingsRefused('network')`, or a `'network'` after a guard
-# `!(error instanceof HttpErrorResponse)`, on that line or the next, reds too, unless its line or the one above says
-# `network-kept: <why>` (the phone keeps its send through anything but a refusal). A floor of readers on the rule reds
+# `!(error instanceof HttpErrorResponse)`, in the statement or the block it opens, reds too, however prettier wraps it,
+# unless the line saying it or opening the guard, or the one above either, says `network-kept: <why>` (the phone keeps
+# its send through anything but a refusal). A floor of readers on the rule reds
 # a gate gone blind.
 # Usage: reader-network.sh [--root DIR] [--floor N]
 set -uo pipefail
 export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-floor=90
+floor=95
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;
@@ -52,18 +53,24 @@ if ((${#found[@]} > 0)); then
   printf '  %s\n' "${found[@]}"
   exit 1
 fi
-# A failure that is no answer said as the network: file:line of every fallback, the exempted ones left out.
-mapfile -t said < <(awk '
-  FNR == 1 { prev = ""; guard = 0 }
-  {
-    hit = 0
-    if ($0 ~ /instanceof [A-Za-z]+Refused \? [A-Za-z_]+\.[A-Za-z]+ : \x27network\x27/) hit = 1
-    if ($0 ~ /new [A-Za-z]+Refused\(\x27network\x27\)/) hit = 1
-    if ($0 ~ /\x27network\x27/ && (guard || $0 ~ /!\([A-Za-z_]+ instanceof HttpErrorResponse\)/)) hit = 1
-    if (hit && $0 !~ /network-kept:/ && prev !~ /network-kept:/) print FILENAME ":" FNR
-    guard = ($0 ~ /!\([A-Za-z_]+ instanceof HttpErrorResponse\)/)
-    prev = $0
-  }' "${sources[@]}" /dev/null)
+# A failure that is no answer said as the network: file:line of every 'network' written so, the exempted ones left out.
+# Each file is read whole, since prettier lays a long ternary, call or guard out over lines.
+said_list=$(perl -0777 -ne '
+  our @lines = split /\n/, $_, -1;
+  my %at;
+  sub kept { grep { $_ >= 1 && $lines[$_ - 1] =~ /network-kept:/ } $_[0], $_[0] - 1 }
+  sub line_of { 1 + (substr($_, 0, $_[0]) =~ tr/\n//) }
+  $at{line_of($-[1])} = 1 while /instanceof\s+\w+Refused\s*\?[^;?]*?:\s*(?:\/\/[^\n]*\s*)*(\x27network\x27)/g;
+  $at{line_of($-[1])} = 1 while /new\s+\w+Refused\(\s*(\x27network\x27)\s*,?\s*\)/g;
+  while (/!\(\s*\w+\s+instanceof\s+HttpErrorResponse\s*\)([^;{]*(?:(\{(?:[^{}]|(?2))*\})|;))/g) {
+    my ($from, $statement) = ($-[1], $1);
+    next if kept(line_of($-[0]));
+    $at{line_of($from + $-[0])} = 1 while $statement =~ /\x27network\x27/g;
+  }
+  for my $n (sort { $a <=> $b } keys %at) {
+    print "$ARGV:$n\n" unless kept($n);
+  }' "${sources[@]}" /dev/null) || { echo "reader-network: FAIL — the sources could not be read"; exit 1; }
+mapfile -t said < <(printf '%s' "$said_list")
 if ((${#said[@]} > 0)); then
   echo "reader-network: FAIL — ${#said[@]} places say a failure that is no answer as the network; use failureOf(error) from shared/errors/unknown-refusal-api.ts, or say network-kept: <why>:"
   printf '  %s\n' "${said[@]#"$root/"}"
