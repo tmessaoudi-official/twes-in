@@ -280,6 +280,70 @@ final class ProductVendorImportTest extends ApiTestCase
         self::assertSame(['product_reference', 'vendor_number'], $this->json()['identity'] ?? null);
     }
 
+    /**
+     * Who the products listed are bought from, a row for each vendor of each and each of that vendor's codes, under the
+     * words, filters and order the products list is asked with: what is taken out is brought back unchanged.
+     */
+    public function testWhoEachProductListedIsBoughtFromIsAFileTheImportTakesBackAsItIs(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $this->import(self::HEADER."P-1,F-001,SF-1\nP-1,F-001,SF-2\nP-1,F-003,\nP-2,F-002,QS-9\n");
+        $this->assertImportStands();
+        self::assertSame([[2, 3, 4, 5], []], [$this->json()['created'], $this->json()['rejected']], 'a vendor’s second code is a row of its own, a new link’s included');
+        $this->stepUp('password-1234');
+
+        $file = $this->exported('');
+
+        self::assertSame(['product_reference,vendor_number,vendor_code', 'P-1,F-001,SF-1', 'P-1,F-001,SF-2', 'P-1,F-003,', 'P-2,F-002,QS-9'], $file);
+        $this->import(implode("\n", $file)."\n", mode: 'upsert', dryRun: true);
+        self::assertSame([[], [], [2, 3, 4, 5], []], [$this->json()['created'], $this->json()['updated'], $this->json()['unchanged'], $this->json()['rejected']], 'what a company takes out it brings back unchanged');
+
+        self::assertSame(['product_reference,vendor_number,vendor_code', 'P-2,F-002,QS-9'], $this->exported('?q=cheville'), 'the products the list shows');
+        self::assertSame(['product_reference,vendor_number,vendor_code', 'P-2,F-002,QS-9', 'P-1,F-001,SF-1', 'P-1,F-001,SF-2', 'P-1,F-003,'], $this->exported('?order[reference]=desc'), 'in the order it shows them');
+    }
+
+    public function testTheSameCodeOfAVendorTwiceInAFileIsStillOneRowTooMany(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+
+        $this->import(self::HEADER."P-1,F-001,SF-1\nP-1,F-001,SF-1\nP-2,F-001,\nP-2,F-001,\n", dryRun: true);
+
+        $rejected = array_map(static fn (mixed $row): array => \is_array($row) ? [$row['line'] ?? null, $row['code'] ?? null] : [], $this->arrayAt($this->json(), 'rejected'));
+        self::assertSame([[3, 'duplicate_in_file'], [5, 'duplicate_in_file']], $rejected);
+    }
+
+    /** A vendor's own code is read with costs: without them the file names each vendor once and says nothing of codes. */
+    public function testWhoSeesNoCostTakesOutTheVendorsAndNoCode(): void
+    {
+        $this->held('P-1', 'F-001', 'SF-1');
+        $this->linked('P-1', 'F-002');
+        $this->signedIn(['product.read']);
+        $this->stepUp('password-1234');
+
+        self::assertSame(['product_reference,vendor_number', 'P-1,F-001', 'P-1,F-002'], $this->exported(''));
+    }
+
+    public function testWithTheVendorsSwitchedOffThereIsNothingToTakeOut(): void
+    {
+        $this->em()->persist(ModuleState::of($this->company, 'vendors', false, self::heldNow()));
+        $this->em()->flush();
+        $this->signedIn(['product.read', 'product.write']);
+
+        $this->postJson($this->companyPath().'/exports/product-vendors.csv', null);
+
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    /** @return list<string> the lines of the file asked for with this query, its header first */
+    private function exported(string $query): array
+    {
+        $this->exportFile($this->companyPath().'/exports/product-vendors.csv'.$query);
+        self::assertResponseIsSuccessful();
+        $file = ltrim($this->client->getInternalResponse()->getContent(), "\xEF\xBB\xBF");
+
+        return array_values(array_filter(array_map(trim(...), explode("\n", $file)), static fn (string $line): bool => '' !== $line));
+    }
+
     private function held(string $reference, string $number, string $code): void
     {
         $product = $this->em()->getRepository(Product::class)->findOneBy(['reference' => $reference]);

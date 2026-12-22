@@ -46,10 +46,11 @@ use Symfony\Component\Uid\Uuid;
 /**
  * Who each product is bought from, from a file: a row names a product by its reference and a vendor by its number,
  * with the vendor's own code for the product when there is one. A product bought from several vendors has a row for
- * each. Written through ManageProducts::addVendor, the product's own rules: a file adds links and codes, never removes
- * one, as the product file's supplier columns do, unless it is a whole list (« Remplacer », import.product_vendors_mode):
- * then each product it names keeps only the vendors it names for it, a vendor dropped going with its codes, which the
- * product's first row says, preview and run alike, and « Annuler cet import » puts back (PutBackDroppedVendors).
+ * each, and a vendor who gave it several codes a row for each code, as ProductVendorExport writes them. Written through
+ * ManageProducts::addVendor, the product's own rules: a file adds links and codes, never removes one, as the product
+ * file's supplier columns do, unless it is a whole list (« Remplacer », import.product_vendors_mode): then each product
+ * it names keeps only the vendors it names for it, a vendor dropped going with its codes, which the product's first row
+ * says, preview and run alike, and « Annuler cet import » puts back (PutBackDroppedVendors).
  *
  * Who a product is bought from is read with the product, so whoever writes products may import it while the company
  * keeps vendors; a vendor's own code is read with costs, so its column is offered only to somebody who may read them.
@@ -103,7 +104,14 @@ final readonly class ProductVendorImport implements DeclaresImport
 
     public function identityOf(Company $company, ImportRecord $record): ?RowIdentity
     {
-        return RowIdentity::ofColumns($record, $this->identityColumns());
+        $pair = RowIdentity::ofColumns($record, $this->identityColumns());
+        $code = $record->value('vendor_code');
+        if (null === $pair || null === $code) {
+            return $pair;
+        }
+
+        // A vendor's several codes are as many rows; the same code twice, read as a scan reads it, is one too many.
+        return new RowIdentity($pair->column, $pair->key."\x1f".Barcode::keyOf($code), $pair->named.' and vendor_code');
     }
 
     public function subjectFor(Company $company): ImportSubject
@@ -148,9 +156,14 @@ final readonly class ProductVendorImport implements DeclaresImport
 
         try {
             $linked = array_any($product->getVendors(), static fn (Vendor $held): bool => $held->getId()->equals($vendor->getId()));
-            if ($linked && ImportMode::Create === $mode) {
+            /** @var \ArrayObject<string, true> $linkedHere the pairs this file linked, whose further codes come on rows of their own */
+            $linkedHere = $context->once('linked-here', static fn (): \ArrayObject => new \ArrayObject());
+            $pair = $product->getId()->toRfc4122().$vendor->getId()->toRfc4122();
+            $creating = ImportMode::Create === $mode;
+            if ($linked && $creating && !isset($linkedHere[$pair])) {
                 throw new RowRejected('vendor_number', 'This product is already bought from this vendor. Import in "create and update" mode to change it.', 'already_exists');
             }
+            $linkedHere[$pair] = true;
             $seesCosts = $context->once('sees-costs', fn (): bool => $this->guard->may($company, ProductPermission::COST_READ));
             $code = $record->value('vendor_code');
             $codeHeld = null === $code ? null : array_find($product->getBarcodes(), static fn (ProductBarcode $held): bool => Barcode::keyOf($code) === $held->getMatchKey());
@@ -180,7 +193,7 @@ final readonly class ProductVendorImport implements DeclaresImport
             }
 
             return match (true) {
-                !$linked => RowImported::Created,
+                !$linked, $creating && [] !== $changed => RowImported::Created,
                 [] !== $changed => RowImported::Updated,
                 default => RowImported::Unchanged,
             };

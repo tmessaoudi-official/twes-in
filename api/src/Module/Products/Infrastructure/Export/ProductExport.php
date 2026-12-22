@@ -12,18 +12,11 @@ namespace App\Module\Products\Infrastructure\Export;
 use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\ImportExport\Application\Export\DeclaresExport;
 use App\ImportExport\Application\Export\ExportQuery;
-use App\Module\Products\Application\Check\ProductCheckScopes;
-use App\Module\Products\Application\ManageProducts;
-use App\Module\Products\Domain\Model\Product;
-use App\Module\Products\Domain\ValueObject\ProductSearch;
-use App\Module\Products\Infrastructure\ApiPlatform\Payload\ProductSearchReader;
 use App\Module\Products\Infrastructure\ApiPlatform\Security\ProductPermission;
 use App\Module\Products\Infrastructure\Import\ProductImport;
 use App\Module\Products\Infrastructure\Import\ProductInFile;
 use App\Module\Products\Infrastructure\Module\ProductsModule;
-use App\Shared\Domain\ValueObject\PageRequest;
 use App\Tenancy\Domain\Model\Company;
-use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 
 /**
  * The products list as a file, under the columns the import reads (docs/SPEC.md § 7, row 60), so what a company exports
@@ -36,16 +29,13 @@ use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
  */
 final readonly class ProductExport implements DeclaresExport
 {
-    private const int BATCH = 200;
     /** Columns the inventory answers, which this module cannot read without asking it for each product. */
     private const array STOCK_COLUMNS = ['home_location', 'reorder_point'];
 
     public function __construct(
         private ProductImport $columns,
-        private ManageProducts $manage,
+        private ProductsListed $products,
         private TaxComponentRepository $taxes,
-        private ProductCheckScopes $checkScopes,
-        private CompanyGuard $guard,
     ) {
     }
 
@@ -71,22 +61,14 @@ final readonly class ProductExport implements DeclaresExport
 
     public function rows(Company $company, ExportQuery $query): iterable
     {
-        $search = ProductSearchReader::read($query->parameters(), $query->text(), $query->order(ProductSearch::SORTS));
-        $search = $this->checkScopes->scoped($company, $search, $this->guard->may($company, ProductPermission::COST_READ));
         $columns = $this->columns($company);
         $codes = [];
         foreach ($this->taxes->ofCompany($company->getId()) as $tax) {
             $codes[$tax->getId()->toRfc4122()] = $tax->getCode();
         }
 
-        for ($page = 1;; ++$page) {
-            $answer = $this->manage->search($company, $search, new PageRequest($page, self::BATCH));
-            foreach ($answer->items as $product) {
-                yield array_map(static fn (string $column): string => ProductInFile::cell($product, $column, $codes), $columns);
-            }
-            if ($page * self::BATCH >= $answer->total || [] === $answer->items) {
-                return;
-            }
+        foreach ($this->products->each($company, $query) as $product) {
+            yield array_map(static fn (string $column): string => ProductInFile::cell($product, $column, $codes), $columns);
         }
     }
 }

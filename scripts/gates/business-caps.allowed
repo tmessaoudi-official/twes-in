@@ -95,7 +95,7 @@ ExpensePurchaseEntries::BATCH kept a file's rows read at once
 InvoiceExport::BATCH kept a file's rows read at once
 InvoicePaymentEntries::BATCH kept a file's rows read at once
 InvoiceSalesDocuments::BATCH kept a file's rows read at once
-ProductExport::BATCH kept a file's rows read at once
+ProductsListed::BATCH kept a file's rows read at once
 StockLevelExport::BATCH kept a file's rows read at once
 StockMovementExport::BATCH kept a file's rows read at once
 VendorExport::BATCH kept a file's rows read at once

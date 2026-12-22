@@ -121,6 +121,10 @@ describe('ProductsPage', () => {
       (companyId: string, _search: unknown, format: string) =>
         `/api/companies/${companyId}/exports/products.${format}`,
     ),
+    vendorsExportUrl: vi.fn(
+      (companyId: string, _search: unknown, format: string) =>
+        `/api/companies/${companyId}/exports/product-vendors.${format}`,
+    ),
   };
   const auth = {
     me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }),
@@ -180,6 +184,29 @@ describe('ProductsPage', () => {
     expect(exportEntry(fixture, 'products-export', 'xlsx')?.getAttribute('data-address')).toBe(
       '/api/companies/c1/exports/products.xlsx',
     );
+  });
+
+  it('offers who each product is bought from as a file beside the products, while vendors are kept', () => {
+    expect(
+      exportEntry(fixture, 'products-export', 'vendors_csv')?.getAttribute('data-address'),
+    ).toBe('/api/companies/c1/exports/product-vendors.csv');
+    expect(
+      exportEntry(fixture, 'products-export', 'vendors_xlsx')?.getAttribute('data-address'),
+    ).toBe('/api/companies/c1/exports/product-vendors.xlsx');
+    expect(facade.vendorsExportUrl).toHaveBeenCalledWith(
+      'c1',
+      expect.objectContaining({ q: '' }),
+      'csv',
+    );
+  });
+
+  it('offers the products alone as a file where the company keeps no vendors', async () => {
+    fixture.destroy();
+    auth.hasModule.mockReturnValue(false);
+    fixture = TestBed.createComponent(ProductsPage);
+    await settle();
+    expect(exportEntry(fixture, 'products-export', 'csv')).not.toBeNull();
+    expect(exportEntry(fixture, 'products-export', 'vendors_csv')).toBeNull();
   });
 
   it('lists the products with their kind, category, unit and price at the currency scale', () => {

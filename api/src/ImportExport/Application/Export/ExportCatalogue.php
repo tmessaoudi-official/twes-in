@@ -59,9 +59,10 @@ final readonly class ExportCatalogue
     public function declarationFor(string $key, Company $company): DeclaresExport
     {
         $declaration = $this->declaration($key);
-        $module = $declaration->module();
-        if (null !== $module && !$this->modules->isEnabled($company->getId(), $module)) {
-            throw new UnknownExportSubject(\sprintf('Nothing named "%s" can be exported.', $key));
+        foreach ([$declaration->module(), ...$declaration instanceof AlsoNeeds ? $declaration->alsoNeeds() : []] as $module) {
+            if (null !== $module && !$this->modules->isEnabled($company->getId(), $module)) {
+                throw new UnknownExportSubject(\sprintf('Nothing named "%s" can be exported.', $key));
+            }
         }
 
         return $declaration;

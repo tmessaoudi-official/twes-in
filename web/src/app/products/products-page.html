@@ -5,7 +5,12 @@
         {{ 'products.title' | translate }}
       </h1>
       <div class="flex flex-wrap gap-2">
-        <app-list-export [address]="exporter()" testId="products-export" />
+        <app-list-export
+          [address]="exporter()"
+          [formats]="files()"
+          entries="products.exports"
+          testId="products-export"
+        />
         @if (mayWrite() && company()) {
           <button mat-stroked-button [matMenuTriggerFor]="importMenu" data-testid="products-import">
             {{ 'import.action' | translate }}
@@ -22,7 +27,7 @@
             <a mat-menu-item routerLink="/imports/products" data-testid="products-import-products">
               {{ 'products.imports.products' | translate }}
             </a>
-            @if (mayImportVendors()) {
+            @if (keepsVendors()) {
               <a
                 mat-menu-item
                 routerLink="/imports/product-vendors"

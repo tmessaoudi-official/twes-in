@@ -47,6 +47,9 @@ import { keyName } from '../shared/actions/shortcuts-sheet';
 import { SettingsFacade } from '../shared/settings/settings-facade';
 import { PRESENTATION } from '../shared/settings/settings-registry';
 
+/** A file taken out of the list: the products, or who each is bought from, in either format. */
+type ProductsFile = ExportFormat | `vendors_${ExportFormat}`;
+
 /** The products of the company being worked in, with a hidden column per custom field of theirs. */
 @Component({
   selector: 'app-products-page',
@@ -127,8 +130,8 @@ export class ProductsPage implements OnInit {
   protected readonly mayRemove = computed(
     () => this.mayWrite() && this.auth.hasPermission('product.remove'),
   );
-  /** Who a product is bought from is written with the product, while the company keeps vendors. */
-  protected readonly mayImportVendors = computed(() => this.auth.hasModule('vendors'));
+  /** Who a product is bought from is read and written with the product, while the company keeps vendors. */
+  protected readonly keepsVendors = computed(() => this.auth.hasModule('vendors'));
   /** What a product was bought for is a cost, read only by whoever may read costs, as the API offers the file. */
   protected readonly mayReadCost = computed(() => this.auth.hasPermission('product.cost.read'));
   protected readonly rowTestId = (row: ProductListRow): string => `product-${row.reference}`;
@@ -164,9 +167,22 @@ export class ProductsPage implements OnInit {
     const companyId = this.company()?.id;
     const search = this.searched();
     return companyId && search !== null
-      ? (format: ExportFormat) => this.facade.exportUrl(companyId, search, format)
+      ? (file: ProductsFile) => {
+          switch (file) {
+            case 'vendors_csv':
+              return this.facade.vendorsExportUrl(companyId, search, 'csv');
+            case 'vendors_xlsx':
+              return this.facade.vendorsExportUrl(companyId, search, 'xlsx');
+            default:
+              return this.facade.exportUrl(companyId, search, file);
+          }
+        }
       : null;
   });
+  /** The files « Exporter » makes of the list: the products, and who each is bought from while the company keeps vendors. */
+  protected readonly files = computed<readonly ProductsFile[]>(() =>
+    this.keepsVendors() ? ['csv', 'xlsx', 'vendors_csv', 'vendors_xlsx'] : ['csv', 'xlsx'],
+  );
 
   async ngOnInit(): Promise<void> {
     const companyId = this.company()?.id;

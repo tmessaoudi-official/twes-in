@@ -9,6 +9,9 @@ import frDataErasure from '../../public/i18n/data-erasure/fr.json';
 import arDemoMails from '../../public/i18n/demo-mails/ar.json';
 import enDemoMails from '../../public/i18n/demo-mails/en.json';
 import frDemoMails from '../../public/i18n/demo-mails/fr.json';
+import arProductList from '../../public/i18n/product-list/ar.json';
+import enProductList from '../../public/i18n/product-list/en.json';
+import frProductList from '../../public/i18n/product-list/fr.json';
 import arPurchaseHistory from '../../public/i18n/purchase-history/ar.json';
 import enPurchaseHistory from '../../public/i18n/purchase-history/en.json';
 import frPurchaseHistory from '../../public/i18n/purchase-history/fr.json';
@@ -182,6 +185,7 @@ const parts: Record<string, Record<string, unknown>> = {
   'invoice-bulk': { fr: frInvoiceBulk, en: enInvoiceBulk, ar: arInvoiceBulk },
   'phone-scanner': { fr: frPhoneScanner, en: enPhoneScanner, ar: arPhoneScanner },
   platform: { fr: frPlatform, en: enPlatform, ar: arPlatform },
+  'product-list': { fr: frProductList, en: enProductList, ar: arProductList },
   'purchase-history': { fr: frPurchaseHistory, en: enPurchaseHistory, ar: arPurchaseHistory },
   purchases: { fr: frPurchases, en: enPurchases, ar: arPurchases },
   members: { fr: frMembers, en: enMembers, ar: arMembers },

@@ -464,6 +464,12 @@ describe('ProductsApi', () => {
     );
   });
 
+  it('downloads who the products it finds are bought from, under the list’s own search', () => {
+    expect(api.vendorsExportUrl('c1', { ...everyProduct, toCheck: true }, 'xlsx')).toBe(
+      '/api/companies/c1/exports/product-vendors.xlsx?toCheck=true',
+    );
+  });
+
   it('downloads the categories as a file in either format, with nothing to search', () => {
     expect(api.categoriesExportUrl('c1', 'csv')).toBe(
       '/api/companies/c1/exports/product-categories.csv',

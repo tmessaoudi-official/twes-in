@@ -2,7 +2,6 @@
 
 import type { HttpTestingController } from '@angular/common/http/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import type { ExportFormat } from '../list/export-address';
 
 /**
  * Opens a list's « Exporter ▾ » and finds one format's entry, which the menu draws over the page rather than inside the
@@ -11,7 +10,7 @@ import type { ExportFormat } from '../list/export-address';
 export function exportEntry(
   fixture: ComponentFixture<unknown>,
   testId: string,
-  format: ExportFormat,
+  format: string,
 ): HTMLElement | null {
   const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
     `[data-testid="${testId}"]`,

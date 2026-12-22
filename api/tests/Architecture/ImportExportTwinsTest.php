@@ -25,7 +25,6 @@ final class ImportExportTwinsTest extends KernelTestCase
     /** Imports with no export, each with its reason. */
     private const array WITHOUT_TWIN = [
         'purchase-history' => 'it only adds: a file taken out could only come back as purchases bought twice',
-        'product-vendors' => 'no screen lists a product’s vendors across products yet to offer « Exporter » on',
     ];
 
     public function testEverySubjectImportedCanBeTakenOut(): void

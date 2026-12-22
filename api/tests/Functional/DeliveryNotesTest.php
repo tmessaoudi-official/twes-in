@@ -1135,7 +1135,7 @@ final class DeliveryNotesTest extends ApiTestCase
         $this->postJson($this->path($validated).'/validate', null);
         self::assertResponseIsSuccessful();
         $number = $this->stringAt($this->json(), 'number');
-        // A draft carries no number and no customer snapshot: it is the row the searchable text cannot cover by name.
+        // A draft carries no number and no customer snapshot: the words find it by its reference, or its customer's name today.
         $this->postJson($this->path(), $this->note([
             'customerId' => $other,
             'customerReference' => 'BC-7788',
@@ -1173,7 +1173,7 @@ final class DeliveryNotesTest extends ApiTestCase
             'status[]=draft&issueDate[from]='.$today => [],
             'q='.$number => [$number],
             'q='.strtolower($number) => [$number],
-            'q=carthage' => [$number],
+            'q=carthage' => [self::DRAFT, $number],
             'q=BC-7788' => [self::DRAFT],
             'q=zzzz' => [],
             'status=draft' => [self::DRAFT],

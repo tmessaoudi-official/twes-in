@@ -29,6 +29,7 @@ use App\Module\Invoices\Infrastructure\Export\InvoiceExport;
 use App\Module\Invoices\Infrastructure\Export\PrintedInvoiceSelection;
 use App\Module\Products\Infrastructure\Export\ProductCategoryExport;
 use App\Module\Products\Infrastructure\Export\ProductExport;
+use App\Module\Products\Infrastructure\Export\ProductVendorExport;
 use App\Module\Reports\Infrastructure\Export\ReportFile;
 use App\Module\Vendors\Infrastructure\Export\VendorExport;
 use Symfony\Component\HttpFoundation\Response;
@@ -122,6 +123,7 @@ final class DemoAccountGuardTest extends ApiTestCase
         InvoiceExport::class,
         ProductCategoryExport::class,
         ProductExport::class,
+        ProductVendorExport::class,
         StockLevelExport::class,
         StockMovementExport::class,
         StockValuationExport::class,

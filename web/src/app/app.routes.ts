@@ -317,13 +317,14 @@ export const routes: Routes = [
       {
         path: 'products',
         title: 'nav.products',
-        canActivate: [
+        ...textsPart(
+          'product-list',
           moduleGuard(PRODUCTS_MODULE),
           permissionGuard(PRODUCTS_NAV, '/products'),
           textsOpened(RECORDS_TEXTS),
           textsOpened(CHECK_TEXTS),
           textsOpened(UNREAD_TEXTS),
-        ],
+        ),
         loadComponent: () => import('./products/products-page').then((m) => m.ProductsPage),
       },
       {

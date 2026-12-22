@@ -135,6 +135,10 @@ export class ProductsFacade {
     return this.api.exportUrl(companyId, search, format);
   }
 
+  vendorsExportUrl(companyId: string, search: ProductSearch, format: ExportFormat): string {
+    return this.api.vendorsExportUrl(companyId, search, format);
+  }
+
   categoriesExportUrl(companyId: string, format: ExportFormat): string {
     return this.api.categoriesExportUrl(companyId, format);
   }

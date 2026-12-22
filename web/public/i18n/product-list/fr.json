@@ -1,0 +1,20 @@
+{
+  "products": {
+    "exports": {
+      "csv": "Produits en CSV",
+      "xlsx": "Produits en Excel",
+      "vendors_csv": "Fournisseurs des produits en CSV",
+      "vendors_xlsx": "Fournisseurs des produits en Excel"
+    },
+    "imports": {
+      "categories": "Catégories",
+      "products": "Produits",
+      "vendors": "Fournisseurs des produits",
+      "purchases": "Historique des achats"
+    },
+    "selected": "{count, plural, =0 {Aucun produit sélectionné} one {{{count}} produit sélectionné} other {{{count}} produits sélectionnés}}",
+    "bulk": {
+      "labels": "Étiquettes"
+    }
+  }
+}

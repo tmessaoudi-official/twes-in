@@ -177,6 +177,11 @@ export class ProductsApi {
     return exportAddress(companyId, 'products', toSearchParams(search), format);
   }
 
+  /** Where who each product the search finds is bought from is downloaded as a file, in the columns its import reads. */
+  vendorsExportUrl(companyId: string, search: ProductSearch, format: ExportFormat): string {
+    return exportAddress(companyId, 'product-vendors', toSearchParams(search), format);
+  }
+
   /** Where the categories are downloaded as a file, in the columns their import reads. */
   categoriesExportUrl(companyId: string, format: ExportFormat): string {
     return exportAddress(companyId, 'product-categories', new HttpParams(), format);

@@ -1801,12 +1801,6 @@
     },
     "title": "Produits",
     "add": "Nouveau produit",
-    "imports": {
-      "categories": "Catégories",
-      "products": "Produits",
-      "vendors": "Fournisseurs des produits",
-      "purchases": "Historique des achats"
-    },
     "none": "Aucun produit pour l’instant.",
     "none_sentence": "Vos produits apparaîtront ici dès le premier ajouté.",
     "no_company": "Choisissez d’abord une entreprise.",
@@ -2092,10 +2086,6 @@
       "phone_hint": "Le téléphone prêté peut aussi prendre la photo : elle arrive ici."
     },
     "saved_as": "Le produit a été enregistré sous la référence {{given}} : {{shown}} a été prise entre-temps.",
-    "selected": "{count, plural, =0 {Aucun produit sélectionné} one {{{count}} produit sélectionné} other {{{count}} produits sélectionnés}}",
-    "bulk": {
-      "labels": "Étiquettes"
-    },
     "price_review": {
       "margin": "La marge est passée de {{before}} % à {{after}} %.",
       "markup": "La majoration est passée de {{before}} % à {{after}} %.",

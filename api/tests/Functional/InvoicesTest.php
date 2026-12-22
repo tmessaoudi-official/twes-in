@@ -1708,7 +1708,7 @@ final class InvoicesTest extends ApiTestCase
             'UPDATE invoice SET due_date = :due WHERE id = :id',
             ['due' => self::dayOf($this->company, '-3 days'), 'id' => $overdueId],
         );
-        // A draft has no number and no customer snapshot: it is the row the searchable text cannot cover.
+        // A draft has no number and no customer snapshot: the words find it by its reference, or its customer's name today.
         $this->postJson($this->path(), $this->invoice([
             'customerId' => $other,
             'customerReference' => 'BC-4242',
@@ -1727,7 +1727,7 @@ final class InvoicesTest extends ApiTestCase
         foreach ([
             'q='.$first => [$first],
             'q='.strtolower($first) => [$first],
-            'q=carthage' => [$second, $first],
+            'q=carthage' => [self::DRAFT, $second, $first],
             'q=BC-4242' => [self::DRAFT],
             'q=zzzz' => [],
             'status=draft' => [self::DRAFT],

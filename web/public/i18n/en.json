@@ -1801,12 +1801,6 @@
     },
     "title": "Products",
     "add": "New product",
-    "imports": {
-      "categories": "Categories",
-      "products": "Products",
-      "vendors": "Product vendors",
-      "purchases": "Purchase history"
-    },
     "none": "No products yet.",
     "none_sentence": "Your products will show here once the first one is added.",
     "no_company": "Choose a company first.",
@@ -2092,10 +2086,6 @@
       "phone_hint": "The lent phone can take the photo too: it arrives here."
     },
     "saved_as": "The product was saved as {{given}}: {{shown}} was taken in the meantime.",
-    "selected": "{count, plural, =0 {No product selected} one {{{count}} product selected} other {{{count}} products selected}}",
-    "bulk": {
-      "labels": "Labels"
-    },
     "price_review": {
       "margin": "The margin went from {{before}}% to {{after}}%.",
       "markup": "The markup went from {{before}}% to {{after}}%.",

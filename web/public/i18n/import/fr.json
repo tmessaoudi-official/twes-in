@@ -147,7 +147,7 @@
       "product_reference": "Référence produit",
       "product_reference_note": "La référence du produit tel qu’il existe déjà : importez les produits d’abord.",
       "vendor_number": "Numéro fournisseur",
-      "vendor_number_note": "Le numéro du fournisseur chez qui le produit s’achète : importez les fournisseurs d’abord. Une ligne par fournisseur d’un même produit.",
+      "vendor_number_note": "Le numéro du fournisseur chez qui le produit s’achète : importez les fournisseurs d’abord. Une ligne par fournisseur d’un même produit, et par code s’il lui en donne plusieurs.",
       "vendor_code": "Code fournisseur",
       "vendor_code_note": "Le code que ce fournisseur donne au produit : ajouté, ou repris d’un autre de ses fournisseurs s’il était le sien ; aucun n’est retiré, sauf avec son fournisseur quand le fichier remplace la liste.",
       "mode": "Fournisseurs que le fichier ne nomme pas",
