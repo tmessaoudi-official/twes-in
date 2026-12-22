@@ -280,7 +280,7 @@ pins+=", mailpit $(pin_of '^[[:space:]]*image: axllent/mailpit:v([0-9.]+).*$' co
 pins+=", gatus $(pin_of '^[[:space:]]*image: twinproduction/gatus:v([0-9.]+)@.*$' infra/monitor/compose.yaml)"
 pins+=", supercronic $(pin_of '^.*/aptible/supercronic/releases/download/v([0-9.]+)/.*$' infra/postgres/Dockerfile)"
 out=$(run --images ghcr.io/o); check "--images reads every runtime from the images" $? 0 "$out" "php 8.6.0, frankenphp 1.14.0, caddy 2.11.9, caddy 2.11.9, nginx 1.31.9, postgresql 18.7, node $pin, $pins"
-check "  and the binaries beside them from their pins" 0 0 "$out" "supercronic 0.2.51 (infra/postgres/Dockerfile)"
+check "  and the binaries beside them from their pins" 0 0 "$out" "${pins##*, } (infra/postgres/Dockerfile)"
 check "  naming where each was read" 0 0 "$out" "caddy 2.11.9 ($proxy)"
 sed -i '/^frankenphp /d' "$TMPDIR/feeds/docker.tsv"
 out=$(run --images ghcr.io/o); check "  an image that cannot be read fails the run" $? 1 "$out" "frankenphp: could not be read from ghcr.io/o/twes-in-api:master"
