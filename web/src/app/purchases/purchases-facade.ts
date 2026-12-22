@@ -134,6 +134,7 @@ export class PurchasesFacade {
     revised: () => void,
   ): Promise<PurchaseOrderRow | null> {
     return this.step(async () => {
+      // write-steps: the save, whose outcome is kept and told at once, then the sending, whose refusal is the answer.
       this.orderSignal.set(await this.api.revise(companyId, id, input, version));
       revised();
       return this.api.send(companyId, id);

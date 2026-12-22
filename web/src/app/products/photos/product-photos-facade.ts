@@ -31,10 +31,10 @@ export class ProductPhotos {
   readonly loadedFor = this.loadedForSignal.asReadonly();
 
   async load(companyId: string, productId: string): Promise<void> {
-    await this.run(async () => {
+    await this.state.read(async () => {
       this.photosSignal.set(await this.api.list(companyId, productId));
       this.loadedForSignal.set(productId);
-    }, true);
+    });
   }
 
   /** A photo sent, last in the gallery; main when it is the first. */
@@ -89,18 +89,11 @@ export class ProductPhotos {
     productId: string,
     call: () => Promise<unknown>,
   ): Promise<boolean> {
-    return this.run(async () => {
-      try {
-        await call();
-      } finally {
-        // What the gallery holds now, whoever else changed it meanwhile.
-        this.photosSignal.set(await this.api.list(companyId, productId));
-      }
-    });
-  }
-
-  /** `reading` marks a read: one nobody asked for leaves busy as it is (QuietReads); a write is always marked. */
-  private async run(work: () => Promise<void>, reading = false): Promise<boolean> {
-    return reading ? this.state.read(work) : this.state.write(work);
+    // What the gallery holds now, whoever else changed it meanwhile.
+    const reread = async () => this.photosSignal.set(await this.api.list(companyId, productId));
+    if (await this.state.write(call, { reread })) return true;
+    // A refused change is read again too, a drag shown at once going back to the order kept.
+    await this.state.readAfter(reread);
+    return false;
   }
 }

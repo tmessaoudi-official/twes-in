@@ -2,6 +2,7 @@
 
 import { TestBed } from '@angular/core/testing';
 import { AuthFacade } from '../auth/auth-facade';
+import { QuietReads } from '../shared/feedback/quiet-reads';
 import { StepUp } from '../shared/step-up/step-up';
 import { PlatformApi, PlatformRefused } from './platform-api';
 import { PlatformFacade } from './platform-facade';
@@ -180,7 +181,10 @@ describe('PlatformFacade', () => {
     api.inviteOwner.mockResolvedValue(undefined);
     api.companies.mockResolvedValue({ rows: [row, opened], total: 2 });
 
-    expect(await facade.openCompany('Globex', 'FR', 'nadia@example.test')).toBe(true);
+    expect(await facade.openCompany('Globex', 'FR', 'nadia@example.test')).toEqual({
+      companyId: 'c9',
+      invited: true,
+    });
 
     expect(api.createCompany).toHaveBeenCalledWith({ name: 'Globex', countryCode: 'FR' });
     expect(api.inviteOwner).toHaveBeenCalledWith('c9', 'nadia@example.test');
@@ -195,11 +199,61 @@ describe('PlatformFacade', () => {
     await facade.loadCompanies(LIST);
     api.createCompany.mockRejectedValue(new PlatformRefused('name_taken'));
 
-    expect(await facade.openCompany('Globex', 'TN', 'nadia@example.test')).toBe(false);
+    expect(await facade.openCompany('Globex', 'TN', 'nadia@example.test')).toBeNull();
 
     expect(api.inviteOwner).not.toHaveBeenCalled();
     expect(facade.error()).toBe('name_taken');
     expect(facade.companies()).toEqual([row]);
+  });
+
+  it('tells a company opened from the invitation that did not leave, whose failure stays once the lists are read', async () => {
+    // Said as one failure, the company was opened again and refused as a name taken.
+    await facade.load();
+    await facade.loadCompanies(LIST);
+    api.createCompany.mockResolvedValue('c9');
+    api.inviteOwner.mockRejectedValue(new PlatformRefused('network'));
+    api.companies.mockResolvedValue({ rows: [row], total: 2 });
+
+    expect(await facade.openCompany('Globex', 'FR', 'nadia@example.test')).toEqual({
+      companyId: 'c9',
+      invited: false,
+    });
+
+    expect(facade.companiesTotal()).toBe(2);
+    expect(facade.error()).toBe('network');
+    expect(facade.readFailed()).toBe(false);
+    expect(facade.refused().at).toBe('owner:c9');
+    expect(facade.busy()).toBe(false);
+  });
+
+  it('keeps a refused write said while the lists are read again after another operator’s change', async () => {
+    await facade.loadCompanies(LIST);
+    api.actOnAccount.mockRejectedValue(new PlatformRefused('own_account'));
+    await facade.actOnAccount('u1', 'deactivate');
+
+    await TestBed.inject(QuietReads).quietly(() => facade.refresh());
+
+    expect(facade.error()).toBe('own_account');
+  });
+
+  it('calls a refused switch no read that failed, which « Réessayer » would not undo', async () => {
+    api.setSwitch.mockRejectedValue(new PlatformRefused('refused'));
+
+    expect(await facade.setSwitch('signup.enabled', true)).toBe(false);
+
+    expect(facade.error()).toBe('refused');
+    expect(facade.readFailed()).toBe(false);
+  });
+
+  it('still says a save met one made since when what is held now cannot be read', async () => {
+    await facade.load();
+    api.saveSettings.mockRejectedValue(new PlatformRefused('record_changed'));
+    api.settings.mockRejectedValue(new PlatformRefused('network'));
+
+    expect(await facade.saveDelays({})).toBe(false);
+
+    expect(facade.error()).toBe('record_changed');
+    expect(facade.readFailed()).toBe(false);
   });
 
   it('invites an owner into a listed company and reads the page shown again', async () => {
@@ -547,7 +601,7 @@ describe('PlatformFacade', () => {
     // A company opened afterwards starts from nothing refused, and is refused where it was written.
     const name = { field: 'name', reason: 'value_required', params: {} };
     api.createCompany.mockRejectedValue(new PlatformRefused('invalid', [name]));
-    expect(await facade.openCompany('', 'TN', 'nadia@example.test')).toBe(false);
+    expect(await facade.openCompany('', 'TN', 'nadia@example.test')).toBeNull();
     expect(facade.refused()).toEqual({ at: 'new-company', refusals: [name] });
 
     // Terms refused are kept for the subscription panel, under each field the API named.

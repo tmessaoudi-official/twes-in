@@ -3,6 +3,7 @@ const eslint = require('@eslint/js');
 const { defineConfig } = require('eslint/config');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
+const writeEndsAtTheWrite = require('./eslint-rules/write-ends-at-the-write.js');
 
 /** Where HttpClient and the generated OpenAPI types may appear: the API adapters and the application's own wiring. */
 // shared/testing builds the API's answers specs hand a facade, and only specs import it.
@@ -121,6 +122,12 @@ module.exports = defineConfig([
         },
       ],
     },
+  },
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    plugins: { twes: { rules: { 'write-ends-at-the-write': writeEndsAtTheWrite } } },
+    rules: { 'twes/write-ends-at-the-write': 'error' },
   },
   // A dialog's data is a contract: named at the open, a field added to the dialog is asked of every caller.
   // What a person typed or pasted loses its ends as the API's TypedText::trimmed takes them: String.trim() leaves the

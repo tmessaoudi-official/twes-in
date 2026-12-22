@@ -32,10 +32,7 @@ export class ProductReorderPoints {
   readonly readFailed = this.state.readFailed;
 
   async load(companyId: string, productId: string): Promise<void> {
-    await this.run(
-      async () => this.rowsSignal.set(await this.api.reorderPoints(companyId, productId)),
-      true,
-    );
+    await this.read(companyId, productId);
   }
 
   /**
@@ -51,20 +48,19 @@ export class ProductReorderPoints {
     quantity: string | null,
     version: number,
   ): Promise<ReorderPointWrite> {
-    const done = await this.run(async () => {
-      this.products.versionMoved(
-        productId,
-        await this.api.setReorderPoint(companyId, productId, establishmentId, quantity, version),
-      );
-      this.rowsSignal.set(await this.api.reorderPoints(companyId, productId));
-    });
-    if (done) return 'saved';
+    const left = await this.state.writeAnswer(
+      () => this.api.setReorderPoint(companyId, productId, establishmentId, quantity, version),
+      {
+        reread: (moved) => {
+          this.products.versionMoved(productId, moved);
+          return this.read(companyId, productId);
+        },
+      },
+    );
+    if (left !== null) return 'saved';
     if (this.state.error() !== 'record_changed') return 'refused';
     this.state.clearError();
-    const read = await this.run(
-      async () => this.rowsSignal.set(await this.api.reorderPoints(companyId, productId)),
-      true,
-    );
+    const read = await this.read(companyId, productId);
     // Sent again after its answer was lost, the point met the version its own first send moved on: the establishment
     // holding the quantity sent, it is this write, which the product page takes as saved beside its form.
     const held = this.rowsSignal().find((row) => row.establishmentId === establishmentId);
@@ -72,8 +68,9 @@ export class ProductReorderPoints {
     return 'changed';
   }
 
-  /** `reading` marks a read: one nobody asked for leaves busy as it is (QuietReads); a write is always marked. */
-  private async run(work: () => Promise<void>, reading = false): Promise<boolean> {
-    return reading ? this.state.read(work) : this.state.write(work);
+  private read(companyId: string, productId: string): Promise<boolean> {
+    return this.state.read(async () =>
+      this.rowsSignal.set(await this.api.reorderPoints(companyId, productId)),
+    );
   }
 }

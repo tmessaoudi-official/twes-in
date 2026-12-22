@@ -31,6 +31,7 @@ import {
   type PlatformSupport,
   type PlatformSupportRules,
 } from './platform-types';
+import { QuietReads } from '../shared/feedback/quiet-reads';
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import type { PhonesOutsideRanges } from '../shared/session/session';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
@@ -42,6 +43,7 @@ export class PlatformFacade {
   private readonly api = inject(PlatformApi);
   private readonly auth = inject(AuthFacade);
   private readonly stepUp = inject(StepUp);
+  private readonly quietReads = inject(QuietReads);
   private readonly waitingSignal = signal<readonly PlatformCompanyRow[]>([]);
   private readonly signupSignal = signal<PlatformSignup | null>(null);
   private readonly supportSignal = signal<PlatformSupport | null>(null);
@@ -160,30 +162,30 @@ export class PlatformFacade {
   async loadCompanies(search: PlatformCompanySearch): Promise<void> {
     this.companySearch = search;
     const current = this.companyPages.next();
-    this.state.clearError();
-    try {
-      const page = await this.api.companies(search);
-      if (!current()) return;
-      this.companiesSignal.set(page.rows);
-      this.companiesTotalSignal.set(page.total);
-    } catch (error) {
-      this.state.fail(error);
-    }
+    await this.state.read(
+      async () => {
+        const page = await this.api.companies(search);
+        if (!current()) return;
+        this.companiesSignal.set(page.rows);
+        this.companiesTotalSignal.set(page.total);
+      },
+      { current },
+    );
   }
 
   /** One page of accounts, each with its companies. */
   async loadAccounts(search: PlatformAccountSearch): Promise<void> {
     this.accountSearch = search;
     const current = this.accountPages.next();
-    this.state.clearError();
-    try {
-      const page = await this.api.accounts(search);
-      if (!current()) return;
-      this.accountsSignal.set(page.rows);
-      this.accountsTotalSignal.set(page.total);
-    } catch (error) {
-      this.state.fail(error);
-    }
+    await this.state.read(
+      async () => {
+        const page = await this.api.accounts(search);
+        if (!current()) return;
+        this.accountsSignal.set(page.rows);
+        this.accountsTotalSignal.set(page.total);
+      },
+      { current },
+    );
   }
 
   /**
@@ -193,9 +195,9 @@ export class PlatformFacade {
   async openSubscription(companyId: string): Promise<void> {
     this.openedSignal.set(companyId);
     this.subscriptionSignal.set(null);
-    await this.state.write(async () => {
-      this.subscriptionSignal.set(await this.api.subscription(companyId));
-    });
+    await this.state.read(async () =>
+      this.subscriptionSignal.set(await this.api.subscription(companyId)),
+    );
   }
 
   /**
@@ -228,38 +230,42 @@ export class PlatformFacade {
     version: number,
   ): Promise<boolean> {
     this.refusedSignal.set({ at: 'subscription', refusals: [] });
-    const saved = await this.state.write(
-      async () => {
-        this.subscriptionSignal.set(
-          await this.proven(() => this.api.setSubscription(companyId, terms, version)),
-        );
-        await this.refreshCompanies();
-        await this.auth.refresh();
-
-        return true;
+    const kept = await this.state.writeAnswer(
+      () => this.proven(() => this.api.setSubscription(companyId, terms, version)),
+      {
+        reread: (held) => {
+          this.subscriptionSignal.set(held);
+          return this.afterSubscription();
+        },
+        failed: this.refusedAt('subscription'),
       },
-      { failed: this.refusedAt('subscription') },
     );
-    if (saved === false && this.state.error() === 'record_changed') {
-      try {
-        const now = await this.api.subscription(companyId);
-        this.subscriptionSignal.set(now);
-        // Sent again after its answer was lost, the save met the version its own first send moved on: what is held
-        // now being what was sent, it is this save, said as saved.
-        if (now !== null && sameTerms(terms, now)) return await this.savedAfterAll();
-      } catch (error) {
-        this.state.fail(error);
-      }
-    }
+    if (kept !== null) return true;
+    if (this.state.error() !== 'record_changed') return false;
+    const read = await this.rereadSubscription(companyId);
+    const now = this.subscriptionSignal();
+    // Sent again after its answer was lost, the save met the version its own first send moved on: what is held now
+    // being what was sent, it is this save, said as saved.
+    return read && now !== null && sameTerms(terms, now) ? this.savedAfterAll() : false;
+  }
 
-    return saved;
+  /** What a subscription kept moves: the company's standing in the list, and the session when it is the open one. */
+  private async afterSubscription(): Promise<void> {
+    await this.refreshCompanies();
+    await this.auth.refresh();
+  }
+
+  /** The subscription held now, read under a refusal, which stays said when this read fails. */
+  private rereadSubscription(companyId: string): Promise<boolean> {
+    return this.state.readAfter(async () =>
+      this.subscriptionSignal.set(await this.api.subscription(companyId)),
+    );
   }
 
   /** A write the platform holds after all: the error is put aside and what its success reads is read. */
   private async savedAfterAll(): Promise<true> {
     this.state.clearError();
-    await this.refreshCompanies();
-    await this.auth.refresh();
+    await this.afterSubscription();
     return true;
   }
 
@@ -268,26 +274,19 @@ export class PlatformFacade {
    * read again, so the panel shows what is held now rather than terms another operator replaced.
    */
   async stopSubscription(companyId: string, version: number): Promise<boolean> {
-    const stopped = await this.state.write(async () => {
-      await this.proven(() => this.api.stopSubscription(companyId, version));
-      this.subscriptionSignal.set(null);
-      await this.refreshCompanies();
-      await this.auth.refresh();
-
-      return true;
-    });
-    if (stopped === false && this.state.error() === 'record_changed') {
-      try {
-        const now = await this.api.subscription(companyId);
-        this.subscriptionSignal.set(now);
-        // No terms left is what the stop asked: one sent again after its answer was lost is this stop.
-        if (now === null) return await this.savedAfterAll();
-      } catch (error) {
-        this.state.fail(error);
-      }
-    }
-
-    return stopped;
+    const stopped = await this.state.write(
+      () => this.proven(() => this.api.stopSubscription(companyId, version)),
+      {
+        reread: () => {
+          this.subscriptionSignal.set(null);
+          return this.afterSubscription();
+        },
+      },
+    );
+    if (stopped || this.state.error() !== 'record_changed') return stopped;
+    const read = await this.rereadSubscription(companyId);
+    // No terms left is what the stop asked: one sent again after its answer was lost is this stop.
+    return read && this.subscriptionSignal() === null ? this.savedAfterAll() : false;
   }
 
   /** The account is shown as the platform answers it, so a refused action leaves it as it was. */
@@ -309,28 +308,26 @@ export class PlatformFacade {
 
   /**
    * Opens a company in its country, which starts it with its preset's currency, language and zone, then invites its
-   * first owner. A company opened
-   * whose invitation is refused still exists, so the lists are read again whenever the opening went through.
+   * first owner. Two writes, each said for itself: a company opened whose invitation is refused exists all the same,
+   * so the outcome names it, the refusal is kept at that company's own owner field, and the lists read again after it
+   * leave the refusal said. Null when the company itself was refused.
    */
-  async openCompany(name: string, countryCode: string, ownerEmail: string): Promise<boolean> {
+  async openCompany(
+    name: string,
+    countryCode: string,
+    ownerEmail: string,
+  ): Promise<CompanyOpened | null> {
     this.refusedSignal.set({ at: 'new-company', refusals: [] });
     return this.state.marked(async () => {
-      this.state.clearError();
-      let opened = false;
-      try {
-        const companyId = await this.proven(() => this.api.createCompany({ name, countryCode }));
-        opened = true;
-        await this.proven(() => this.api.inviteOwner(companyId, ownerEmail));
-        return true;
-      } catch (error) {
-        this.state.fail(error);
-        this.refusedAt('new-company')(error);
-        return false;
-      } finally {
-        if (opened) {
-          await this.readCompanies();
-        }
-      }
+      // write-steps: each write here says its own outcome; this only holds the page busy between the two.
+      const companyId = await this.state.writeAnswer(
+        () => this.proven(() => this.api.createCompany({ name, countryCode })),
+        { failed: this.refusedAt('new-company') },
+      );
+      if (companyId === null) return null;
+      const invited = await this.inviteOwner(companyId, ownerEmail);
+      if (!invited) await this.quietReads.quietly(() => this.readCompanies());
+      return { companyId, invited };
     });
   }
 
@@ -338,13 +335,10 @@ export class PlatformFacade {
   async inviteOwner(companyId: string, email: string): Promise<boolean> {
     const at = `owner:${companyId}`;
     this.refusedSignal.set({ at, refusals: [] });
-    return this.state.write(
-      async () => {
-        await this.proven(() => this.api.inviteOwner(companyId, email));
-        await this.readCompanies();
-      },
-      { failed: this.refusedAt(at) },
-    );
+    return this.state.write(() => this.proven(() => this.api.inviteOwner(companyId, email)), {
+      reread: () => this.readCompanies(),
+      failed: this.refusedAt(at),
+    });
   }
 
   /** The list read again drops the invitation's line from the sheet. */
@@ -352,11 +346,8 @@ export class PlatformFacade {
     const at = `owner:${companyId}`;
     this.refusedSignal.set({ at, refusals: [] });
     return this.state.write(
-      async () => {
-        await this.proven(() => this.api.withdrawOwnerInvitation(companyId, invitationId));
-        await this.readCompanies();
-      },
-      { failed: this.refusedAt(at) },
+      () => this.proven(() => this.api.withdrawOwnerInvitation(companyId, invitationId)),
+      { reread: () => this.readCompanies(), failed: this.refusedAt(at) },
     );
   }
 
@@ -408,7 +399,7 @@ export class PlatformFacade {
       return true;
     } catch (error) {
       this.refusedAt('switch')(error);
-      this.state.fail(error);
+      this.state.refuse(error);
       return false;
     }
   }
@@ -475,22 +466,19 @@ export class PlatformFacade {
       async () => {
         const version = this.versions[key];
         if (version === undefined) throw new Error(`No version was read for ${key}.`);
-        await this.proven(() => this.api.resetSetting(key, version));
-        this.holdSettings(await this.api.settings());
-        return true;
+        return this.proven(() => this.api.resetSetting(key, version));
       },
-      // Said under the setting's row of the list, which is where « Réinitialiser » was pressed.
-      { failed: this.refusedAt('reset') },
+      {
+        reread: () => this.readSettings(),
+        // Said under the setting's row of the list, which is where « Réinitialiser » was pressed.
+        failed: this.refusedAt('reset'),
+      },
     );
     if (!reset && this.state.error() === 'record_changed') {
-      try {
-        this.holdSettings(await this.api.settings());
-        if (!this.overridesSignal().some((row) => row.key === key)) {
-          this.state.clearError();
-          reset = true;
-        }
-      } catch (error) {
-        this.state.fail(error);
+      const read = await this.state.readAfter(() => this.readSettings());
+      if (read && !this.overridesSignal().some((row) => row.key === key)) {
+        this.state.clearError();
+        reset = true;
       }
     }
     if (reset) await this.auth.refresh();
@@ -517,8 +505,8 @@ export class PlatformFacade {
   ): Promise<boolean> {
     this.refusedSignal.set({ at: 'settings', refusals: [] });
     const saved = await this.state.write(
-      async () => {
-        await this.proven(() =>
+      () =>
+        this.proven(() =>
           this.api.saveSettings(
             changes.map(({ key, value }) => {
               const version = this.versions[key];
@@ -526,26 +514,24 @@ export class PlatformFacade {
               return { key, value, version };
             }),
           ),
-        );
-        this.holdSettings(await this.api.settings());
-        return true;
-      },
-      { failed: this.refusedAt('settings') },
+        ),
+      { reread: () => this.readSettings(), failed: this.refusedAt('settings') },
     );
-    if (!saved && this.state.error() === 'record_changed') {
-      try {
-        const now = await this.api.settings();
-        this.holdSettings(now);
-        // Every key holding what was sent, the save met the versions its own first send moved on: it is this save.
-        if (changes.every(({ key, value }) => keptAs(value, fieldValue(now.values[key])))) {
-          this.state.clearError();
-          return true;
-        }
-      } catch (error) {
-        this.state.fail(error);
-      }
-    }
-    return saved;
+    if (saved || this.state.error() !== 'record_changed') return saved;
+    let same = false;
+    await this.state.readAfter(async () => {
+      const { values } = await this.readSettings();
+      // Every key holding what was sent, the save met the versions its own first send moved on: it is this save.
+      same = changes.every(({ key, value }) => keptAs(value, fieldValue(values[key])));
+    });
+    if (same) this.state.clearError();
+    return same;
+  }
+
+  private async readSettings(): Promise<PlatformSettings> {
+    const settings = await this.api.settings();
+    this.holdSettings(settings);
+    return settings;
   }
 
   private holdSettings(settings: PlatformSettings): void {
@@ -624,16 +610,15 @@ export class PlatformFacade {
   /** A decided company leaves the waiting list, so the list is read again rather than edited in place. */
   private async decide(call: () => Promise<unknown>): Promise<boolean> {
     this.refusedSignal.set({ at: 'decision', refusals: [] });
-    return this.state.write(
-      async () => {
-        await this.proven(call);
+    return this.state.write(() => this.proven(call), {
+      reread: async () => {
         await this.readCompanies();
         // An operator can act on the company they are themselves working in, and its status, access and
         // subscription are read from the session by the shell.
         await this.auth.refresh();
       },
-      { failed: this.refusedAt('decision') },
-    );
+      failed: this.refusedAt('decision'),
+    });
   }
 }
 
@@ -661,6 +646,12 @@ const ACCOUNT_COUNT_SEARCH: PlatformAccountSearch = {
   platformOperator: null,
   order: null,
 };
+
+/** A company the platform opened, and whether its first owner was then sent an invitation. */
+export interface CompanyOpened {
+  readonly companyId: string;
+  readonly invited: boolean;
+}
 
 /** What a write was refused on, field by field, and the place on the page it was written from. */
 export interface PlatformRefusals {

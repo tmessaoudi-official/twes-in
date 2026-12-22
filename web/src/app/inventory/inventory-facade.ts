@@ -334,16 +334,13 @@ export class InventoryFacade {
     movementId: string,
     unitCost: string,
     applyCost: CostBasis | null,
-  ): Promise<FormAnswer<void>> {
+  ): Promise<FormAnswer<unknown>> {
     // What the late cost did to the product's price or margin is said from its own answer (`PriceEffects`).
-    const answer = await this.state.writeOrRefuse(
-      async () => {
-        await this.api.enterReceiptCost(companyId, movementId, unitCost, applyCost);
-      },
+    return this.state.writeOrRefuse(
+      () => this.api.enterReceiptCost(companyId, movementId, unitCost, applyCost),
       (error) => (error instanceof InventoryRefused ? error.refusals : []),
+      { reread: () => this.reloadMovements(companyId) },
     );
-    if (answer !== null && 'kept' in answer) await this.reloadMovements(companyId);
-    return answer;
   }
 
   /**
@@ -355,18 +352,13 @@ export class InventoryFacade {
     movementId: string,
   ): Promise<true | InventoryError | UnknownRefusal | null> {
     let refused: InventoryError | UnknownRefusal | null = null;
-    const kept = await this.state.write(
-      async () => {
-        await this.api.takeBackMovement(companyId, movementId);
-        await this.reloadMovements(companyId);
+    const kept = await this.state.write(() => this.api.takeBackMovement(companyId, movementId), {
+      reread: () => this.reloadMovements(companyId),
+      code: () => null,
+      failed: (error) => {
+        refused = saidAlready(error) ? null : codeOf(error);
       },
-      {
-        code: () => null,
-        failed: (error) => {
-          refused = saidAlready(error) ? null : codeOf(error);
-        },
-      },
-    );
+    });
     return kept ? true : refused;
   }
 
@@ -386,11 +378,9 @@ export class InventoryFacade {
   async attachToLoss(companyId: string, movementId: string, file: File): Promise<boolean> {
     this.fileRefusalSignal.set(null);
     const answer = await this.state.writeOrRefuse(
-      async () => {
-        await this.api.attachToLoss(companyId, movementId, file);
-        await this.reloadMovements(companyId);
-      },
+      () => this.api.attachToLoss(companyId, movementId, file),
       (error) => (error instanceof InventoryRefused ? error.refusals : []),
+      { reread: () => this.reloadMovements(companyId) },
     );
     if (answer !== null && 'refused' in answer)
       this.fileRefusalSignal.set(answer.refused[0] ?? null);
@@ -665,23 +655,18 @@ export class InventoryFacade {
   ): Promise<StockPlanSaved | null> {
     this.refusedEntrySignal.set(null);
     this.refusalsSignal.set([]);
-    return this.state.writeAnswer(
-      async () => {
-        const saved = await this.api.changePlan(companyId, floorId, step);
-        await Promise.all([
+    return this.state.writeAnswer(() => this.api.changePlan(companyId, floorId, step), {
+      reread: () =>
+        Promise.all([
           this.afterDrawing(companyId, floorId),
           this.loadStructures(companyId, floorId),
           ...(step.newPlaces.length > 0 ? [this.reloadLocations(companyId)] : []),
-        ]);
-        return saved;
+        ]),
+      failed: (error) => {
+        this.refusedEntrySignal.set(error instanceof InventoryRefused ? error.entry : null);
+        this.refusalsSignal.set(error instanceof InventoryRefused ? error.refusals : []);
       },
-      {
-        failed: (error) => {
-          this.refusedEntrySignal.set(error instanceof InventoryRefused ? error.entry : null);
-          this.refusalsSignal.set(error instanceof InventoryRefused ? error.refusals : []);
-        },
-      },
-    );
+    });
   }
 
   /**
@@ -746,16 +731,11 @@ export class InventoryFacade {
 
   private async write(call: () => Promise<unknown>, reload: () => Promise<void>): Promise<boolean> {
     this.refusalsSignal.set([]);
-    return this.state.write(
-      async () => {
-        await call();
-        await reload();
-      },
-      {
-        failed: (error) =>
-          this.refusalsSignal.set(error instanceof InventoryRefused ? error.refusals : []),
-      },
-    );
+    return this.state.write(call, {
+      reread: reload,
+      failed: (error) =>
+        this.refusalsSignal.set(error instanceof InventoryRefused ? error.refusals : []),
+    });
   }
 }
 

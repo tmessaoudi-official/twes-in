@@ -12,7 +12,6 @@ import {
 } from './company-security-api';
 import { sessionSignal } from '../shared/session/session-data';
 import { SettingsApi, SettingsRefused } from '../shared/settings/settings-api';
-import { sessionLeft } from '../shared/errors/said-already';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import type { SettingRow } from '../shared/settings/settings-types';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
@@ -60,29 +59,23 @@ export class CompanySecurityFacade {
   async takePasskeys(companyId: string, on: boolean): Promise<boolean> {
     const current = this.passkeyEntrySignal();
     if (current === null) return false;
-    return this.state.write(async () => {
-      try {
-        await this.settings.changeAll(companyId, 'company', [
-          { key: PASSKEY_ENTRY, value: on, version: current.version },
-        ]);
-      } catch (error) {
-        if (
-          sessionLeft(error) ||
-          !(error instanceof SettingsRefused && error.code === 'record_changed')
-        ) {
-          throw error;
-        }
-        // Saved since: the switch shows what is saved now. When that is what was sent, this save was sent again after
-        // its answer was lost and is the person's own, said as saved; otherwise it was not kept.
-        const now = passkeyEntryOf(await this.settings.chain(companyId, 'presentation'));
-        this.passkeyEntrySignal.set(now);
-        if (now?.on !== on) throw error;
-        return;
-      }
+    const read = async (): Promise<void> =>
       this.passkeyEntrySignal.set(
         passkeyEntryOf(await this.settings.chain(companyId, 'presentation')),
       );
-    });
+    const kept = await this.state.write(
+      () =>
+        this.settings.changeAll(companyId, 'company', [
+          { key: PASSKEY_ENTRY, value: on, version: current.version },
+        ]),
+      { reread: read },
+    );
+    if (kept || this.state.error() !== 'record_changed') return kept;
+    // Saved since: the switch shows what is saved now. When that is what was sent, this save was sent again after its
+    // answer was lost and is the person's own, said as saved; otherwise it was not kept, which stays said.
+    if (!(await this.state.readAfter(read)) || this.passkeyEntrySignal()?.on !== on) return false;
+    this.state.clearError();
+    return true;
   }
 
   /**
@@ -90,19 +83,24 @@ export class CompanySecurityFacade {
    * now enrol a second factor before it can do anything else.
    */
   async requireSecondFactor(companyId: string, required: boolean): Promise<boolean> {
-    return this.state.write(async () => {
+    const kept = await this.state.writeAnswer(
       // Turning it off waits for the person to prove who they are again; turning it on asks nothing.
-      this.securitySignal.set(
-        await this.stepUp.retrying(
+      () =>
+        this.stepUp.retrying(
           () => this.api.requireSecondFactor(companyId, required),
           (error) => error instanceof CompanySecurityRefused && error.code === 'step_up_required',
           'step_up.intro_mfa_off',
         ),
-      );
-      // `refresh`, never `load`: the write succeeded, so a moment without the API afterwards must not sign
-      // the person out of a session that is still perfectly valid (developer sweep, 2026-09-20).
-      await this.auth.refresh();
-    });
+      {
+        reread: (security) => {
+          this.securitySignal.set(security);
+          // `refresh`, never `load`: the write succeeded, so a moment without the API afterwards must not sign
+          // the person out of a session that is still perfectly valid.
+          return this.auth.refresh();
+        },
+      },
+    );
+    return kept !== null;
   }
 }
 

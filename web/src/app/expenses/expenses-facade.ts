@@ -183,11 +183,9 @@ export class ExpensesFacade {
   async attach(companyId: string, expenseId: string, file: File): Promise<boolean> {
     this.fileRefusalSignal.set(null);
     const answer = await this.state.writeOrRefuse(
-      async () => {
-        await this.api.attach(companyId, expenseId, file);
-        await this.reloadFiles(companyId, expenseId);
-      },
+      () => this.api.attach(companyId, expenseId, file),
       (error) => (error instanceof ExpensesRefused ? error.refusals : []),
+      { reread: () => this.reloadFiles(companyId, expenseId) },
     );
     if (answer !== null && 'refused' in answer)
       this.fileRefusalSignal.set(answer.refused[0] ?? null);
@@ -219,10 +217,7 @@ export class ExpensesFacade {
         : refusedFor(error, new ExpensesRefused(codeOf(error)));
     }
     if (this.expenseSignal()?.id === expenseId) {
-      await this.write(
-        async () => undefined,
-        () => this.reloadFiles(companyId, expenseId),
-      );
+      await this.read(() => this.reloadFiles(companyId, expenseId));
     }
     return null;
   }
@@ -299,16 +294,11 @@ export class ExpensesFacade {
   /** A write whose refusal, a move the expense's state refuses, is kept with its reason for the page to say. */
   private async write(call: () => Promise<unknown>, reload: () => Promise<void>): Promise<boolean> {
     this.refusalsSignal.set([]);
-    return this.state.write(
-      async () => {
-        await call();
-        await reload();
-      },
-      {
-        failed: (error) =>
-          this.refusalsSignal.set(error instanceof ExpensesRefused ? error.refusals : []),
-      },
-    );
+    return this.state.write(call, {
+      reread: reload,
+      failed: (error) =>
+        this.refusalsSignal.set(error instanceof ExpensesRefused ? error.refusals : []),
+    });
   }
 }
 

@@ -55,7 +55,7 @@ export class PriceListsFacade {
   readonly unreadParts = this.unreadPartsSignal.asReadonly();
 
   async load(companyId: string): Promise<void> {
-    await this.run(async () => {
+    await this.state.read(async () => {
       const [lists, groups] = await Promise.all([
         this.api.list(companyId),
         readPart(
@@ -68,17 +68,15 @@ export class PriceListsFacade {
       this.listsSignal.set(lists);
       this.groupsSignal.set(groups.value);
       this.unreadPartsSignal.set(unreadOf(groups));
-      return true;
-    }, true);
+    });
   }
 
   /** The list with its prices, or null when it could not be read. */
   async open(companyId: string, id: string): Promise<PriceListRow | null> {
     let found: PriceListRow | null = null;
-    await this.run(async () => {
+    await this.state.read(async () => {
       found = await this.api.get(companyId, id);
-      return true;
-    }, true);
+    });
     return found;
   }
 
@@ -200,23 +198,10 @@ export class PriceListsFacade {
   /** A write, then the lists read again, since a save moves a list's price count. */
   private async write(companyId: string, call: () => Promise<unknown>): Promise<boolean> {
     this.refusalsSignal.set([]);
-    return this.state.write(
-      async () => {
-        await call();
-        this.listsSignal.set(await this.api.list(companyId));
-      },
-      {
-        failed: (error) =>
-          this.refusalsSignal.set(error instanceof PriceListsRefused ? error.refusals : []),
-      },
-    );
-  }
-
-  /** `reading` marks a read: one nobody asked for leaves busy as it is (QuietReads); a write is always marked. */
-  private async run(work: () => Promise<boolean>, reading = false): Promise<boolean> {
-    if (!reading) return this.state.write(work);
-    return this.state.read(async () => {
-      await work();
+    return this.state.write(call, {
+      reread: async () => this.listsSignal.set(await this.api.list(companyId)),
+      failed: (error) =>
+        this.refusalsSignal.set(error instanceof PriceListsRefused ? error.refusals : []),
     });
   }
 }

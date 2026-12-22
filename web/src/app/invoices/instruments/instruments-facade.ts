@@ -33,9 +33,7 @@ export class InstrumentsFacade {
   readonly readFailed = this.state.readFailed;
 
   async load(companyId: string, invoiceId: string): Promise<void> {
-    await this.run(async () => {
-      this.itemsSignal.set(await this.api.list(companyId, invoiceId));
-    }, true);
+    await this.state.read(() => this.reload(companyId, invoiceId));
   }
 
   /** The cheque or traite received, the list read again; a refusal naming fields is the form's to say under them. */
@@ -43,15 +41,13 @@ export class InstrumentsFacade {
     companyId: string,
     invoiceId: string,
     input: InstrumentInput,
-  ): Promise<FormAnswer<void>> {
+  ): Promise<FormAnswer<unknown>> {
     // The line under the list says this answer's refusal, never an earlier step's.
     this.refusalsSignal.set([]);
     return this.state.writeOrRefuse(
-      async () => {
-        await this.api.receive(companyId, invoiceId, input);
-        this.itemsSignal.set(await this.api.list(companyId, invoiceId));
-      },
+      () => this.api.receive(companyId, invoiceId, input),
       (error) => (error instanceof InvoicesRefused ? error.refusals : []),
+      { reread: () => this.reload(companyId, invoiceId) },
     );
   }
 
@@ -62,24 +58,18 @@ export class InstrumentsFacade {
     step: InstrumentStep,
   ): Promise<boolean> {
     this.refusalsSignal.set([]);
-    return this.state.write(
-      async () => {
-        await this.api.advance(companyId, invoiceId, instrumentId, step);
-        this.itemsSignal.set(await this.api.list(companyId, invoiceId));
-      },
-      {
-        failed: (error) =>
-          this.refusalsSignal.set(error instanceof InvoicesRefused ? error.refusals : []),
-      },
-    );
+    return this.state.write(() => this.api.advance(companyId, invoiceId, instrumentId, step), {
+      reread: () => this.reload(companyId, invoiceId),
+      failed: (error) =>
+        this.refusalsSignal.set(error instanceof InvoicesRefused ? error.refusals : []),
+    });
   }
 
   clearError(): void {
     this.state.clearError();
   }
 
-  /** `reading` marks a read: one nobody asked for leaves busy as it is (QuietReads); a write is always marked. */
-  private async run(work: () => Promise<void>, reading = false): Promise<boolean> {
-    return reading ? this.state.read(work) : this.state.write(work);
+  private async reload(companyId: string, invoiceId: string): Promise<void> {
+    this.itemsSignal.set(await this.api.list(companyId, invoiceId));
   }
 }

@@ -85,20 +85,23 @@ export class RolesFacade {
   private async write(companyId: string, call: () => Promise<unknown>): Promise<boolean> {
     this.heldSignal.set(null);
     return this.state.write(
-      async () => {
-        // A role changed waits for the person to prove who they are again.
-        await this.stepUp.retrying(
+      // A role changed waits for the person to prove who they are again.
+      () =>
+        this.stepUp.retrying(
           call,
           (error) => error instanceof RolesRefused && error.code === 'step_up_required',
           'step_up.intro_sensitive',
-        );
-        this.rolesSignal.set(await this.api.list(companyId));
-        // What was just written can be this person's OWN rights: the session is read again so the menu, the
-        // permission-gated controls and the record bars follow at once (developer, 2026-09-20). `refresh`, never
-        // `load`: a moment without the API after a successful write is not a sign-out.
-        await this.auth.refresh();
+        ),
+      {
+        reread: async () => {
+          // What was just written can be this person's OWN rights: the session is read again so the menu, the
+          // permission-gated controls and the record bars follow at once. `refresh`, never `load`: a moment without
+          // the API after a successful write is not a sign-out.
+          await this.auth.refresh();
+          this.rolesSignal.set(await this.api.list(companyId));
+        },
+        failed: (error) => this.heldSignal.set(refusalOf(error).held),
       },
-      { failed: (error) => this.heldSignal.set(refusalOf(error).held) },
     );
   }
 }

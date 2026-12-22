@@ -938,12 +938,24 @@ export class PlatformPage implements OnInit {
       this.focus(refused[0]?.field === 'name' ? 'platform-company-name' : 'platform-company-owner');
       return;
     }
-    if (await this.platform.openCompany(name, this.companyCountry(), email)) {
+    const outcome = await this.platform.openCompany(name, this.companyCountry(), email);
+    if (outcome === null) return;
+    this.companyName.set('');
+    this.ownerEmail.set('');
+    this.creating.set(false);
+    if (outcome.invited) {
       this.feedback.success('platform.companies.invited', { email });
-      this.companyName.set('');
-      this.ownerEmail.set('');
-      this.creating.set(false);
+      return;
     }
+    // The company exists: opened again it would be refused as a name taken. Its sheet, where an owner is invited,
+    // opens on the address just typed, and what was not done stays said until it is closed.
+    this.ownerEmails.update((typed) => ({ ...typed, [outcome.companyId]: email }));
+    this.feedback.failure('platform.companies.opened_uninvited', { name, email });
+    await this.router.navigate(['.'], {
+      relativeTo: this.route,
+      queryParams: { company: outcome.companyId },
+      queryParamsHandling: 'merge',
+    });
   }
 
   /** As opening does: an address the screen knows to be wrong is said under it before any proof is asked. */

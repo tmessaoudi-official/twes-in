@@ -241,7 +241,7 @@ export class StockMovementsPage {
       (await this.facade.receiptCost(companyId, receipt.productId, '1', '0'))?.mode ?? null;
     const descriptor = receiptCostForm(mode);
     const group = buildFormGroup(descriptor, receiptCostValues());
-    const enter = (values: FormValues): Promise<FormAnswer<void>> => {
+    const enter = (values: FormValues): Promise<FormAnswer<unknown>> => {
       const { unitCost, applyCost } = receiptCostInput(values);
       return this.facade.enterReceiptCost(companyId, receipt.id, unitCost, applyCost);
     };

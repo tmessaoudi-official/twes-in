@@ -42,6 +42,7 @@
       "create": "Ouvrir l’entreprise",
       "invite": "Inviter un propriétaire",
       "invited": "Invitation envoyée à {{email}}.",
+      "opened_uninvited": "{{name}} est ouverte, mais l’invitation de {{email}} n’est pas partie : envoyez-la depuis la fiche de l’entreprise.",
       "none": "Aucune entreprise.",
       "statuses": {
         "pending": "En attente",

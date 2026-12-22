@@ -202,6 +202,93 @@ describe('requestState', () => {
     expect(state.error()).toBeNull();
   });
 
+  it('keeps a write refused while a reload was on its way, and says a reload’s failure over a refusal gone since', async () => {
+    const reload = pending<void>();
+    const reloading = quiet.quietly(() => state.read(() => reload.promise));
+    await state.write(() => Promise.reject(new Refused('not_found')));
+    reload.refuse(new Error('unreachable'));
+    await reloading;
+    expect(state.error()).toBe('not_found');
+    expect(state.readFailed()).toBe(false);
+
+    // The other way round: the refusal the reload began under is gone, so its own failure is the only thing to say.
+    const second = pending<void>();
+    const again = quiet.quietly(() => state.read(() => second.promise));
+    await state.write(async () => undefined);
+    second.refuse(new Error('unreachable'));
+    await again;
+    expect(state.error()).toBe('network');
+    expect(state.readFailed()).toBe(true);
+  });
+
+  it('keeps a write refused since a read the person asked for began, which is their latest act', async () => {
+    const page = pending<void>();
+    const reading = state.read(() => page.promise);
+    await state.write(() => Promise.reject(new Refused('not_found')));
+    page.refuse(new Error('unreachable'));
+    await reading;
+    expect(state.error()).toBe('not_found');
+    expect(state.readFailed()).toBe(false);
+  });
+
+  it('keeps a refused write over a failure said outside a request while nobody asked, and only then', async () => {
+    await state.write(() => Promise.reject(new Refused('not_found')));
+    await quiet.quietly(async () => state.fail(new Error('unreachable')));
+    expect(state.error()).toBe('not_found');
+    expect(state.readFailed()).toBe(false);
+
+    state.fail(new Error('unreachable'));
+    expect(state.error()).toBe('network');
+    expect(state.readFailed()).toBe(true);
+  });
+
+  it('ends a write at the write: the read after it is told what was answered, holds busy, and says its own failure', async () => {
+    const after = pending<void>();
+    const seen: string[] = [];
+    const writing = state.writeAnswer(async () => 'p1', {
+      reread: (answer) => {
+        seen.push(answer);
+        return after.promise;
+      },
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(seen).toEqual(['p1']);
+    expect(state.busy()).toBe(true);
+    after.refuse(new Refused('not_found'));
+    expect(await writing).toBe('p1');
+    expect(state.busy()).toBe(false);
+    expect(state.error()).toBe('not_found');
+    expect(state.readFailed()).toBe(true);
+  });
+
+  it('hands a form what was kept though the read after it failed, and reads nothing after a refused write', async () => {
+    const reread = vi.fn(() => Promise.reject(new Error('unreachable')));
+    const failed = vi.fn();
+    expect(
+      await state.writeOrRefuse(
+        async () => 'p1',
+        () => [],
+        { reread },
+      ),
+    ).toEqual({ kept: 'p1' });
+    expect(state.readFailed()).toBe(true);
+    expect(await state.write(async () => undefined, { reread, failed })).toBe(true);
+    expect(failed).not.toHaveBeenCalled();
+    expect(reread).toHaveBeenCalledTimes(2);
+
+    expect(await state.write(() => Promise.reject(new Refused('held')), { reread })).toBe(false);
+    expect(reread).toHaveBeenCalledTimes(2);
+    expect(state.readFailed()).toBe(false);
+  });
+
+  it('says nothing of the read after a write once the session moved', async () => {
+    const reread = () => Promise.reject(new SessionLeft('/api/companies/x/a'));
+    expect(await state.write(async () => undefined, { reread })).toBe(true);
+    expect(state.error()).toBeNull();
+    expect(state.readFailed()).toBe(false);
+  });
+
   it('says whether the error shown came from a read, so a list never calls a refused save a list it could not read', async () => {
     expect(state.readFailed()).toBe(false);
     await state.read(() => Promise.reject(new Refused('not_found')));

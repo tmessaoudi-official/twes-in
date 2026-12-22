@@ -204,6 +204,7 @@ export class DeliveryNotesFacade {
     confirmedShort = false,
   ): Promise<DeliveryNoteRow | null> {
     return this.step(async () => {
+      // write-steps: the save, whose outcome is kept and told at once, then the numbering, whose refusal is the answer.
       this.noteSignal.set(await this.api.revise(companyId, id, input, version));
       revised();
       return this.api.validate(companyId, id, confirmedShort);
@@ -220,6 +221,7 @@ export class DeliveryNotesFacade {
     confirmedShort = false,
   ): Promise<DeliveryNoteRow | null> {
     return this.step(async () => {
+      // write-steps: the save, whose outcome is kept and told at once, then the numbering, whose refusal is the answer.
       this.noteSignal.set(await this.api.revise(companyId, id, input, version));
       revised();
       return this.api.validateAndDeliver(companyId, id, null, confirmedShort);

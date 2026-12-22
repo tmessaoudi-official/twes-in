@@ -67,20 +67,26 @@ export class MembersFacade {
   }
 
   private async mutate<T>(companyId: string, call: () => Promise<T>): Promise<T | null> {
-    return this.state.writeAnswer(async () => {
+    return this.state.writeAnswer(
       // Adding or removing somebody waits for the person to prove who they are again.
-      const result = await this.stepUp.retrying(
-        call,
-        (error) => error instanceof CompanyRefused && error.code === 'step_up_required',
-        'step_up.intro_sensitive',
-      );
-      this.membersSignal.set(await this.api.members(companyId));
-      // What was just written can be this person's OWN rights: the session is read again so the menu, the
-      // permission-gated controls and the record bars follow at once (developer, 2026-09-20). `refresh`, never
-      // `load`: a moment without the API after a successful write is not a sign-out.
-      await this.auth.refresh();
-      return result;
-    });
+      () =>
+        this.stepUp.retrying(
+          call,
+          (error) => error instanceof CompanyRefused && error.code === 'step_up_required',
+          'step_up.intro_sensitive',
+        ),
+      {
+        reread: async () => {
+          // What was just written can be this person's OWN rights: the session is read again so the menu, the
+          // permission-gated controls and the record bars follow at once. `refresh`, never `load`: a moment without
+          // the API after a successful write is not a sign-out.
+          await this.auth.refresh();
+          // Somebody who gave up reading the members is asked for no list the API would answer as a company not found.
+          if (!this.auth.hasPermission('user.read')) return;
+          this.membersSignal.set(await this.api.members(companyId));
+        },
+      },
+    );
   }
 }
 

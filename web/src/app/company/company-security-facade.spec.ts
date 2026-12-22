@@ -94,6 +94,29 @@ describe('CompanySecurityFacade', () => {
     expect(facade.passkeyEntry()).toEqual({ on: true, version: 4, writable: true });
   });
 
+  it('says a passkey entry kept as kept when the read after it fails', async () => {
+    api.read.mockResolvedValue({ mfaRequired: false, writable: true });
+    await facade.load('c1');
+    settings.chain.mockRejectedValue(new SettingsRefused('network'));
+
+    expect(await facade.takePasskeys('c1', false)).toBe(true);
+
+    expect(facade.readFailed()).toBe(true);
+    expect(facade.busy()).toBe(false);
+  });
+
+  it('still says a passkey entry was saved meanwhile when what is saved now cannot be read', async () => {
+    api.read.mockResolvedValue({ mfaRequired: false, writable: true });
+    await facade.load('c1');
+    settings.changeAll.mockRejectedValue(new SettingsRefused('record_changed'));
+    settings.chain.mockRejectedValue(new SettingsRefused('network'));
+
+    expect(await facade.takePasskeys('c1', false)).toBe(false);
+
+    expect(facade.error()).toBe('record_changed');
+    expect(facade.readFailed()).toBe(false);
+  });
+
   it('takes a passkey entry sent again after its answer was lost, saved as sent, as saved', async () => {
     api.read.mockResolvedValue({ mfaRequired: false, writable: true });
     await facade.load('c1');

@@ -243,7 +243,7 @@ describe('InvoicesFacade', () => {
 
   it('reads the invoice again after a payment is recorded or deleted, so its amount due is the API’s', async () => {
     api.invoice.mockResolvedValue(issued);
-    expect(await facade.recordPayment('c1', 'i1', payment)).toEqual({ kept: issued });
+    expect(await facade.recordPayment('c1', 'i1', payment)).toEqual({ kept: undefined });
     expect(api.recordPayment).toHaveBeenCalledWith('c1', 'i1', payment);
     expect(facade.invoice()).toEqual(issued);
 

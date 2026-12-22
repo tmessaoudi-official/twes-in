@@ -105,6 +105,18 @@ describe('ProductPhotos', () => {
     expect(api.list).toHaveBeenCalledWith('c1', 'p1');
   });
 
+  it('keeps the API’s refusal when the gallery cannot be read again after it either', async () => {
+    api.add.mockRejectedValue(
+      new ProductPhotosRefused({ code: 'too_many_photos', params: { max: 6 } }),
+    );
+    api.list.mockRejectedValue(new ProductPhotosRefused({ code: 'network', params: {} }));
+
+    expect(await gallery.add('c1', 'p1', new File(['x'], 'x.jpg'))).toBe(false);
+
+    expect(gallery.refusal()).toEqual({ code: 'too_many_photos', params: { max: 6 } });
+    expect(gallery.readFailed()).toBe(false);
+  });
+
   it('removes and puts back through the API, reading the gallery after each', async () => {
     api.remove.mockResolvedValue(undefined);
     api.restore.mockResolvedValue(undefined);

@@ -74,13 +74,10 @@ export class ArticleSettings {
     call: () => Promise<unknown>,
   ): Promise<boolean> {
     this.refusalsSignal.set([]);
-    return this.state.write(
-      async () => {
-        await call();
-        this.rowsSignal.set(await this.api.chain(companyId, 'articles', subject));
-      },
-      { failed: (error) => this.refusalsSignal.set(refusalsOf(error)) },
-    );
+    return this.state.write(call, {
+      reread: async () => this.rowsSignal.set(await this.api.chain(companyId, 'articles', subject)),
+      failed: (error) => this.refusalsSignal.set(refusalsOf(error)),
+    });
   }
 }
 

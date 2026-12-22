@@ -221,6 +221,7 @@ export class InvoicesFacade {
     confirmedShort = false,
   ): Promise<InvoiceRow | null> {
     return this.step(async () => {
+      // write-steps: the save, whose outcome is kept and told at once, then the issue, whose refusal is the answer.
       this.invoiceSignal.set(await this.api.revise(companyId, id, input, version));
       revised();
       return this.api.issue(companyId, id, excessTo, confirmedShort);
@@ -289,7 +290,7 @@ export class InvoicesFacade {
     companyId: string,
     id: string,
     payment: PaymentInput,
-  ): Promise<FormAnswer<InvoiceRow>> {
+  ): Promise<FormAnswer<void>> {
     return this.dialogPaymentStep(companyId, id, () =>
       this.api.recordPayment(companyId, id, payment),
     );
@@ -314,7 +315,7 @@ export class InvoicesFacade {
     companyId: string,
     id: string,
     overpayment: OverpaymentInput,
-  ): Promise<FormAnswer<InvoiceRow>> {
+  ): Promise<FormAnswer<void>> {
     return this.dialogPaymentStep(companyId, id, () =>
       this.api.overpay(companyId, id, overpayment),
     );
@@ -401,16 +402,17 @@ export class InvoicesFacade {
     );
   }
 
-  /** A payment step a dialog asked for, with the invoice read again once it is kept. */
+  /** A payment step a dialog asked for, kept once the API recorded it, with the invoice then read again. */
   private async dialogPaymentStep(
     companyId: string,
     id: string,
     call: () => Promise<void>,
-  ): Promise<FormAnswer<InvoiceRow>> {
-    return this.inDialog(async () => {
-      await call();
-      return this.api.invoice(companyId, id);
-    });
+  ): Promise<FormAnswer<void>> {
+    return this.state.writeOrRefuse(
+      call,
+      (error) => (error instanceof InvoicesRefused ? error.refusals : []),
+      { reread: () => this.reloadInvoice(companyId, id) },
+    );
   }
 
   /**
@@ -430,11 +432,16 @@ export class InvoicesFacade {
     id: string,
     call: () => Promise<void>,
   ): Promise<boolean> {
-    const invoice = await this.step(async () => {
-      await call();
-      return this.api.invoice(companyId, id);
+    this.refusalsSignal.set([]);
+    return this.state.write(call, {
+      reread: () => this.reloadInvoice(companyId, id),
+      failed: (error) =>
+        this.refusalsSignal.set(error instanceof InvoicesRefused ? error.refusals : []),
     });
-    return invoice !== null;
+  }
+
+  private async reloadInvoice(companyId: string, id: string): Promise<void> {
+    this.invoiceSignal.set(await this.api.invoice(companyId, id));
   }
 }
 

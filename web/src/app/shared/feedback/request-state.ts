@@ -22,7 +22,17 @@ export interface ReadOptions {
   readonly failed?: (error: unknown) => void;
 }
 
-export interface WriteOptions<E> {
+/** What a write is followed by, once the API kept it. */
+export interface Followed<T> {
+  /**
+   * The reads that show what the write did, handed what the API answered: the write stays marked busy until they end,
+   * and is kept whatever they answer. A failure of theirs is said as a read's (`readFailed`), which « Réessayer »
+   * answers: said as the write's own, a payment already recorded would be recorded again.
+   */
+  readonly reread?: (answer: T) => Promise<unknown>;
+}
+
+export interface WriteOptions<E, T = unknown> extends Followed<T> {
   /** This write's own code for a failure, such as a demo refusal already said, which shows no error (null). */
   readonly code?: (error: unknown) => E | null;
   /** Runs after the error is set, for what the facade keeps beside it (the fields refused). */
@@ -36,7 +46,10 @@ export interface WriteOptions<E> {
  * screen's actions would turn disabled for its moment and a click already on its way would be refused unseen. A write
  * is always marked. An error is cleared when the next request starts, and kept until then, but for a write's: a reload
  * nobody asked for (another member's change heard) is no act of the person, so it clears and replaces only what a read
- * said, and a refused save stays on the screen until they act again. A failure an interceptor
+ * said, and a refused save stays on the screen until they act again. A read's failure never replaces a save refused
+ * while it was on its way either: the refusal is the later answer. A write ends at the write: the reads that follow it
+ * go to `reread`, never into the write's own call, where their failure would say a kept write as refused; the lint rule
+ * `write-ends-at-the-write` holds it. A failure an interceptor
  * has already said in words (`saidAlready`: the demo's refusal, a write still being made or whose answer was lost)
  * sets no error, so the screen never says it a second time, nor something else; `failed` still runs. An answer
  * dropped because the session moved while it was on its way (`SessionLeft`) is not this screen's at all: it sets nothing
@@ -81,16 +94,14 @@ export class RequestState<E> {
   async read(load: () => Promise<void>, options: ReadOptions = {}): Promise<boolean> {
     const quiet = this.quietReads.quiet();
     const end = quiet ? () => undefined : this.begin();
-    // Untracked: a read started from an effect must not make that effect hang on this flag.
-    const keepsRefusal = quiet && untracked(this.writeRefusedSignal);
-    if (!keepsRefusal) this.say(null, false);
+    if (!(quiet && this.writeStandsRefused())) this.say(null, false);
     try {
       await load();
       return options.current?.() ?? true;
     } catch (error) {
       // An answer for a session that moved is no longer this screen's, as one no longer the latest is not.
       if (options.current?.() === false || sessionLeft(error)) return false;
-      if (!keepsRefusal) this.sayRead(error);
+      this.sayReadAfter(error);
       options.failed?.(error);
       return false;
     } finally {
@@ -104,7 +115,10 @@ export class RequestState<E> {
   }
 
   /** Writes, and answers what the API answered, or null when it refused. */
-  async writeAnswer<T>(call: () => Promise<T>, options: WriteOptions<E> = {}): Promise<T | null> {
+  async writeAnswer<T>(
+    call: () => Promise<T>,
+    options: WriteOptions<E, T> = {},
+  ): Promise<T | null> {
     const outcome = await this.attempt(call, options);
     return outcome.kept ? outcome.answer : null;
   }
@@ -116,9 +130,11 @@ export class RequestState<E> {
   async writeOrRefuse<T>(
     call: () => Promise<T>,
     refusalsOf: (error: unknown) => readonly FieldRefusal[],
+    followed: Followed<T> = {},
   ): Promise<FormAnswer<T>> {
     let refused: readonly FieldRefusal[] = [];
     const outcome = await this.attempt(call, {
+      ...followed,
       code: (error) => {
         refused = refusalsOf(error);
         return refused.length > 0 ? null : this.code(error);
@@ -126,6 +142,24 @@ export class RequestState<E> {
     });
     if (outcome.kept) return { kept: outcome.answer };
     return refused.length > 0 ? { refused } : null;
+  }
+
+  /**
+   * Reads what a write left, kept (`reread` runs here) or refused as saved since: marked busy as the write was, its
+   * failure said as a read's, and a refusal standing left said, since it names what the person has to act on. False
+   * when the read failed.
+   */
+  async readAfter(load: () => Promise<unknown>): Promise<boolean> {
+    const end = this.begin();
+    try {
+      await load();
+      return true;
+    } catch (error) {
+      if (!sessionLeft(error)) this.sayReadAfter(error);
+      return false;
+    } finally {
+      end();
+    }
   }
 
   /** Marks work busy and lets its failure through untouched, for a facade that keeps its own refusal. */
@@ -138,10 +172,14 @@ export class RequestState<E> {
     }
   }
 
-  /** A failure outside a marked request, such as a picker's search: said, busy left as it is. */
+  /**
+   * A failure outside a marked request, such as a picker's search: said, busy left as it is. Inside a reload nobody
+   * asked for it leaves a refused save as `read` does.
+   */
   fail(error: unknown): void {
     if (sessionLeft(error)) return;
-    this.sayRead(error);
+    if (this.quietReads.quiet()) this.sayReadAfter(error);
+    else this.sayRead(error);
   }
 
   /**
@@ -159,20 +197,36 @@ export class RequestState<E> {
 
   private async attempt<T>(
     call: () => Promise<T>,
-    options: WriteOptions<E>,
+    options: WriteOptions<E, T>,
   ): Promise<{ kept: true; answer: T } | { kept: false }> {
     const end = this.begin();
     this.say(null, false);
     try {
-      return { kept: true, answer: await call() };
-    } catch (error) {
-      if (sessionLeft(error)) return { kept: false };
-      this.say(this.shown(error, options.code ?? this.code), true);
-      options.failed?.(error);
-      return { kept: false };
+      let answer: T;
+      try {
+        answer = await call();
+      } catch (error) {
+        if (sessionLeft(error)) return { kept: false };
+        this.say(this.shown(error, options.code ?? this.code), true);
+        options.failed?.(error);
+        return { kept: false };
+      }
+      const reread = options.reread;
+      if (reread !== undefined) await this.readAfter(() => reread(answer));
+      return { kept: true, answer };
     } finally {
       end();
     }
+  }
+
+  /** Whether a save stands refused. Untracked: a read started from an effect must not make that effect hang on it. */
+  private writeStandsRefused(): boolean {
+    return untracked(this.writeRefusedSignal);
+  }
+
+  /** The failure of a read that was on its way: said, unless a save was refused by now, which the person has to see. */
+  private sayReadAfter(error: unknown): void {
+    if (!this.writeStandsRefused()) this.sayRead(error);
   }
 
   /** A read's failure: a refused filter as itself, with no code; any other as the facade's code. */

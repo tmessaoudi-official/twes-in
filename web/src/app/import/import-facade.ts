@@ -119,37 +119,43 @@ export class ImportFacade {
   ): Promise<void> {
     this.forget();
     const followed = this.following;
-    await this.state.write(async () => {
+    await this.state.writeAnswer(
       // A file changing a vendor's bank details waits for the person to prove who they are, then is sent again whole,
       // as a new job; a preview never asks (docs/SPEC.md § 7).
-      const report = await this.stepUp.retrying(
-        async () => {
-          const id = await this.api.send(
-            companyId,
-            subject,
-            file,
-            mode,
-            dryRun,
-            switches,
-            encoding,
-            pairing,
-            choices,
-            notation,
-          );
-          if (followed !== this.following) return null;
-          this.jobIdSignal.set(id);
-          const ended = await this.ended(companyId, id, followed);
-          return ended === null
-            ? null
-            : { ...ended, report: reportOf(ended.job, 'step_up_required') };
+      () =>
+        this.stepUp.retrying(
+          async () => {
+            const id = await this.api.send(
+              companyId,
+              subject,
+              file,
+              mode,
+              dryRun,
+              switches,
+              encoding,
+              pairing,
+              choices,
+              notation,
+            );
+            if (followed !== this.following) return null;
+            this.jobIdSignal.set(id);
+            const ended = await this.ended(companyId, id, followed);
+            return ended === null
+              ? null
+              : { ...ended, report: reportOf(ended.job, 'step_up_required') };
+          },
+          (error) => error instanceof ImportRefused && error.code === 'step_up_required',
+          'step_up.intro_sensitive',
+        ),
+      {
+        ...this.notKept,
+        reread: async (report) => {
+          if (report === null) return;
+          await this.kept(companyId, report.report, report.first);
+          if (report.first) this.effects.say(report.job.effects);
         },
-        (error) => error instanceof ImportRefused && error.code === 'step_up_required',
-        'step_up.intro_sensitive',
-      );
-      if (report === null) return;
-      await this.kept(companyId, report.report, report.first);
-      if (report.first) this.effects.say(report.job.effects);
-    }, this.notKept);
+      },
+    );
   }
 
   /**
@@ -161,6 +167,8 @@ export class ImportFacade {
     const followed = this.following;
     this.jobIdSignal.set(id);
     await this.state.write(async () => {
+      // write-steps: the job is read, then waited for: nothing is written here, and a job that stored nothing ends as
+      // the refused write it was.
       let first: ImportJob;
       try {
         first = await this.api.job(companyId, id);
@@ -244,6 +252,7 @@ export class ImportFacade {
   async undo(companyId: string, runId: string): Promise<boolean> {
     // Its failure is said by a toast, not on the page: the page's error is left as it is.
     return this.state.marked(async () => {
+      // write-steps: the undo, then « Imports récents », whose failed read says nothing and changes no outcome.
       try {
         // The worker takes it back; a proof that lapsed before it ran is asked again, and the undo sent again.
         const ended = await this.stepUp.retrying(

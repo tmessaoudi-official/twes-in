@@ -65,16 +65,11 @@ export class CustomFieldsFacade {
     call: () => Promise<unknown>,
   ): Promise<boolean> {
     this.refusalsSignal.set([]);
-    return this.state.write(
-      async () => {
-        await call();
-        this.fieldsSignal.set(await this.api.list(companyId, entity));
-      },
-      {
-        failed: (error) =>
-          this.refusalsSignal.set(error instanceof CustomFieldsRefused ? error.refusals : []),
-      },
-    );
+    return this.state.write(call, {
+      reread: async () => this.fieldsSignal.set(await this.api.list(companyId, entity)),
+      failed: (error) =>
+        this.refusalsSignal.set(error instanceof CustomFieldsRefused ? error.refusals : []),
+    });
   }
 }
 

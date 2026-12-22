@@ -36,13 +36,18 @@ describe('MembersFacade', () => {
     removeMember: vi.fn(),
     changeMemberRole: vi.fn(),
   };
-  const auth = { refresh: vi.fn(async () => undefined), load: vi.fn(async () => null) };
+  const auth = {
+    refresh: vi.fn(async () => undefined),
+    load: vi.fn(async () => null),
+    hasPermission: vi.fn<(permission: string) => boolean>(() => true),
+  };
   let facade: MembersFacade;
 
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset());
     auth.refresh.mockClear();
     auth.load.mockClear();
+    auth.hasPermission.mockReset().mockReturnValue(true);
     TestBed.configureTestingModule({
       providers: [
         { provide: CompanyApi, useValue: api },
@@ -140,6 +145,23 @@ describe('MembersFacade', () => {
     expect(api.changeMemberRole).toHaveBeenCalledWith('c1', 'u1', 'admin');
     expect(facade.members()).toEqual([{ ...owner, role: 'admin' }]);
     expect(auth.refresh).toHaveBeenCalled();
+  });
+
+  it('says a role given up as changed, and asks for no list the new role may not read', async () => {
+    // The API answers that list as a company not found, which the page would say of the change just made.
+    api.changeMemberRole.mockResolvedValue({ ...owner, role: 'member' });
+    api.members.mockRejectedValue(new CompanyRefused('not_found'));
+    auth.refresh.mockImplementation(async () => {
+      auth.hasPermission.mockImplementation((permission) => permission !== 'user.read');
+      return undefined;
+    });
+
+    expect(await facade.changeRole('c1', 'u1', 'member')).toBe(true);
+
+    expect(auth.refresh).toHaveBeenCalledTimes(1);
+    expect(api.members).not.toHaveBeenCalled();
+    expect(facade.error()).toBeNull();
+    auth.refresh.mockImplementation(async () => undefined);
   });
 
   it('says the last owner is kept when lowering them was refused', async () => {

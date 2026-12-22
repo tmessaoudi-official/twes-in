@@ -42,6 +42,7 @@
       "create": "Open the company",
       "invite": "Invite an owner",
       "invited": "Invitation sent to {{email}}.",
+      "opened_uninvited": "{{name}} is open, but the invitation to {{email}} was not sent: send it from the company’s sheet.",
       "none": "No company.",
       "statuses": {
         "pending": "Waiting",

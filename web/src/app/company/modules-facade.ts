@@ -32,12 +32,13 @@ export class ModulesFacade {
    * modules the company has on: the navigation and the module pages follow it.
    */
   async switch(companyId: string, key: string, enabled: boolean): Promise<boolean> {
-    return this.state.write(async () => {
-      await this.api.switch(companyId, key, enabled);
-      this.modulesSignal.set(await this.api.list(companyId));
-      // `refresh`, never `load`: the write succeeded, so a moment without the API afterwards must not sign
-      // the person out of a session that is still perfectly valid (developer sweep, 2026-09-20).
-      await this.auth.refresh();
+    return this.state.write(() => this.api.switch(companyId, key, enabled), {
+      reread: async () => {
+        // `refresh`, never `load`: the write succeeded, so a moment without the API afterwards must not sign
+        // the person out of a session that is still perfectly valid.
+        await this.auth.refresh();
+        this.modulesSignal.set(await this.api.list(companyId));
+      },
     });
   }
 

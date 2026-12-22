@@ -339,16 +339,11 @@ export class ProductsFacade {
 
   private async write(call: () => Promise<unknown>, reload: () => Promise<void>): Promise<boolean> {
     this.refusalsSignal.set([]);
-    return this.state.write(
-      async () => {
-        await call();
-        await reload();
-      },
-      {
-        failed: (error) =>
-          this.refusalsSignal.set(error instanceof ProductsRefused ? error.refusals : []),
-      },
-    );
+    return this.state.write(call, {
+      reread: reload,
+      failed: (error) =>
+        this.refusalsSignal.set(error instanceof ProductsRefused ? error.refusals : []),
+    });
   }
 }
 

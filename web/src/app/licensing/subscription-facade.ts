@@ -54,13 +54,10 @@ export class SubscriptionFacade {
   /** True when the API kept the declaration; the page then shows what it kept. */
   async declare(companyId: string, payment: DeclaredPayment): Promise<boolean> {
     this.refusalsSignal.set([]);
-    return this.state.write(
-      async () => {
-        await this.api.declare(companyId, payment);
-        await this.reread(companyId);
-      },
-      { failed: (error) => this.refusalsSignal.set(refusalsOf(error)) },
-    );
+    return this.state.write(() => this.api.declare(companyId, payment), {
+      reread: () => this.reread(companyId),
+      failed: (error) => this.refusalsSignal.set(refusalsOf(error)),
+    });
   }
 
   /** An operator's queue: every payment waiting for a decision, across all companies. */
@@ -79,28 +76,31 @@ export class SubscriptionFacade {
   private async decide(call: () => Promise<unknown>): Promise<boolean> {
     this.refusalsSignal.set([]);
     return this.state.write(
-      async () => {
-        // A decision is a platform write: it waits for the operator to prove who is at the screen (docs/SPEC.md § 7).
-        await this.stepUp.retrying(
+      // A decision is a platform write: it waits for the operator to prove who is at the screen (docs/SPEC.md § 7).
+      () =>
+        this.stepUp.retrying(
           call,
           (error) => error instanceof SubscriptionRefused && error.code === 'step_up_required',
           'step_up.intro_change',
-        );
-        this.waitingSignal.set(await this.api.waiting());
-        // An operator can decide about the company they are themselves working in, and its status, access and
-        // subscription are all things the shell reads from the session (developer sweep, 2026-09-20).
-        await this.auth.refresh();
+        ),
+      {
+        reread: async () => {
+          // An operator can decide about the company they are themselves working in, and its status, access and
+          // subscription are all things the shell reads from the session.
+          await this.auth.refresh();
+          this.waitingSignal.set(await this.api.waiting());
+        },
+        failed: (error) => this.refusalsSignal.set(refusalsOf(error)),
       },
-      { failed: (error) => this.refusalsSignal.set(refusalsOf(error)) },
     );
   }
 
   /** What the company may do has just changed, so the session is read again with the subscription. */
   private async reread(companyId: string): Promise<void> {
-    this.subscriptionSignal.set(await this.api.ofCompany(companyId));
     // `refresh`, never `load`: the write succeeded, so a moment without the API afterwards must not sign
-    // the person out of a session that is still perfectly valid (developer sweep, 2026-09-20).
+    // the person out of a session that is still perfectly valid.
     await this.auth.refresh();
+    this.subscriptionSignal.set(await this.api.ofCompany(companyId));
   }
 }
 

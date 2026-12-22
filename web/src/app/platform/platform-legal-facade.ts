@@ -26,8 +26,11 @@ export class PlatformLegalFacade {
   private readonly feedback = inject(Feedback);
   private readonly overviewSignal = sessionSignal<readonly LegalStatusRow[]>([]);
   private readonly versionsSignal = sessionSignal<readonly LegalVersionRow[]>([]);
-  /** A failure is one thing here, the API not reached or refusing: the page says so without a reason. */
-  private readonly state = requestState<true>(() => true);
+  /**
+   * A failure is one thing here, the API not reached or refusing: the page says so without a reason. A proof of who is
+   * at the screen the operator declined is their own choice, said nowhere.
+   */
+  private readonly state = requestState<true>((error) => (stepUpAsked(error) ? null : true));
   private readonly identitySignal = sessionSignal<Readonly<Record<string, string>>>({});
   private readonly identityRefusalsSignal = sessionSignal<readonly FieldRefusal[]>([]);
   private readonly bodyRefusalSignal = sessionSignal<FieldRefusal | null>(null);
@@ -59,11 +62,11 @@ export class PlatformLegalFacade {
   readonly bodyRefusal = this.bodyRefusalSignal.asReadonly();
 
   async load(): Promise<void> {
-    await this.run(async () => {
+    await this.state.read(async () => {
       const [overview, identity] = await Promise.all([this.api.overview(), this.api.identity()]);
       this.overviewSignal.set(overview);
       this.holdIdentity(identity);
-    }, true);
+    });
   }
 
   /**
@@ -71,7 +74,7 @@ export class PlatformLegalFacade {
    * was read at stay as they are, so a save still finds out what another operator saved since.
    */
   async rereadCountry(): Promise<void> {
-    await this.run(async () => this.countrySignal.set((await this.api.identity()).country), true);
+    await this.state.read(async () => this.countrySignal.set((await this.api.identity()).country));
   }
 
   /**
@@ -80,10 +83,10 @@ export class PlatformLegalFacade {
    */
   async rereadTexts(): Promise<void> {
     const opened = this.opened;
-    await this.run(async () => {
+    await this.state.read(async () => {
       if (opened === null) this.overviewSignal.set(await this.api.overview());
       else await this.refresh(opened.page, opened.language);
-    }, true);
+    });
   }
 
   /**
@@ -94,35 +97,29 @@ export class PlatformLegalFacade {
   async saveIdentity(
     changes: Readonly<Record<string, string>>,
   ): Promise<'saved' | 'saved_since' | 'refused' | 'failed'> {
-    let since = false;
-    let refused: readonly FieldRefusal[] = [];
-    const saved = await this.run(async () => {
+    const save = async (): Promise<'saved' | 'saved_since'> => {
       const versioned = Object.entries(changes).map(([placeholder, value]) => {
         const version = this.identityVersions[placeholder];
         if (version === undefined) throw new Error(`No version was read for ${placeholder}.`);
         return { placeholder, value, version };
       });
-      try {
-        since = (await this.proven(() => this.api.saveIdentity(versioned))) === 'saved_since';
-      } catch (error) {
-        if (!(error instanceof LegalIdentityRefused)) throw error;
-        refused = error.refusals;
-        return;
-      }
-      this.holdIdentity(await this.api.identity());
-    });
-    this.identityRefusalsSignal.set(refused);
-    if (!saved) return 'failed';
-    if (refused.length > 0) return 'refused';
-    return since ? 'saved_since' : 'saved';
+      return this.proven(() => this.api.saveIdentity(versioned));
+    };
+    const answer = await this.state.writeOrRefuse(
+      save,
+      (error) => (error instanceof LegalIdentityRefused ? error.refusals : []),
+      { reread: async () => this.holdIdentity(await this.api.identity()) },
+    );
+    this.identityRefusalsSignal.set(answer !== null && 'refused' in answer ? answer.refused : []);
+    if (answer === null) return 'failed';
+    return 'refused' in answer ? 'refused' : answer.kept;
   }
 
   async open(page: LegalPage, language: LegalLanguage): Promise<void> {
     this.opened = { page, language };
     this.versionsSignal.set([]);
-    await this.run(
-      async () => this.versionsSignal.set(await this.api.versions(page, language)),
-      true,
+    await this.state.read(async () =>
+      this.versionsSignal.set(await this.api.versions(page, language)),
     );
   }
 
@@ -131,12 +128,9 @@ export class PlatformLegalFacade {
     const opened = this.opened;
     if (opened === null) return false;
     this.bodyRefusalSignal.set(null);
-    return this.run(
-      async () => {
-        await this.proven(() => this.api.write(opened.page, opened.language, body));
-        await this.refresh(opened.page, opened.language);
-      },
-      false,
+    return this.change(
+      opened,
+      () => this.api.write(opened.page, opened.language, body),
       (error) =>
         this.bodyRefusalSignal.set(
           error instanceof LegalTextRefused ? (error.refusals[0] ?? null) : null,
@@ -176,10 +170,7 @@ export class PlatformLegalFacade {
   async validate(): Promise<boolean> {
     const opened = this.opened;
     if (opened === null) return false;
-    return this.run(async () => {
-      await this.proven(() => this.api.validate(opened.page, opened.language));
-      await this.refresh(opened.page, opened.language);
-    });
+    return this.change(opened, () => this.api.validate(opened.page, opened.language));
   }
 
   /** A platform write waits for the operator to prove who is at the screen again (docs/SPEC.md § 7, the step-up list). */
@@ -202,14 +193,15 @@ export class PlatformLegalFacade {
     this.identityVersions = identity.versions;
   }
 
-  /** `reading` marks a read: one nobody asked for leaves busy as it is (QuietReads); a write is always marked. */
-  private async run(
-    work: () => Promise<void>,
-    reading = false,
+  /** A write on the open page's text, whose overview and versions are then read again. */
+  private async change(
+    opened: { page: LegalPage; language: LegalLanguage },
+    call: () => Promise<unknown>,
     failed?: (error: unknown) => void,
   ): Promise<boolean> {
-    return reading
-      ? this.state.read(work)
-      : this.state.write(work, { code: (error) => (stepUpAsked(error) ? null : true), failed });
+    return this.state.write(() => this.proven(call), {
+      failed,
+      reread: () => this.refresh(opened.page, opened.language),
+    });
   }
 }

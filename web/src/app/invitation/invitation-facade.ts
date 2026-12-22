@@ -43,11 +43,10 @@ export class InvitationFacade {
     displayName: string | null = null,
     password: string | null = null,
   ): Promise<boolean> {
-    return this.state.write(async () => {
-      await this.api.accept(token, displayName, password);
+    return this.state.write(() => this.api.accept(token, displayName, password), {
       // Accepting creates a membership: without this the new company is missing from the switcher, and a person
-      // already signed in lands on a shell that does not know they joined (developer sweep, 2026-09-20).
-      await this.auth.refresh();
+      // already signed in lands on a shell that does not know they joined.
+      reread: () => this.auth.refresh(),
     });
   }
 }

@@ -514,6 +514,7 @@ describe('PlatformPage', () => {
     Object.values(facade)
       .filter((value) => typeof value === 'function' && 'mockReset' in value)
       .forEach((fn) => (fn as ReturnType<typeof vi.fn>).mockReset().mockResolvedValue(true));
+    facade.openCompany.mockResolvedValue({ companyId: 'c9', invited: true });
     await TestBed.configureTestingModule({
       imports: [PlatformPage],
       providers: [
@@ -2093,6 +2094,40 @@ describe('PlatformPage', () => {
         params: { email: 'nadia@example.test' },
       },
     ]);
+  });
+
+  it('says a company opened whose owner could not be invited, on its own sheet, the address ready to send again', async () => {
+    const { fixture, query } = await render('/?tab=companies');
+    facade.openCompany.mockResolvedValueOnce({ companyId: 'c1', invited: false });
+    query<HTMLButtonElement>('platform-company-new')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    for (const [field, typed] of [
+      ['platform-company-name', 'Globex'],
+      ['platform-company-owner', 'nadia@example.test'],
+    ] as const) {
+      const input = query<HTMLInputElement>(field)!;
+      input.value = typed;
+      input.dispatchEvent(new Event('input'));
+    }
+    query<HTMLButtonElement>('platform-company-create')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([
+      {
+        kind: 'failure',
+        key: 'platform.companies.opened_uninvited',
+        params: { name: 'Globex', email: 'nadia@example.test' },
+      },
+    ]);
+    expect(query('platform-company-create')).toBeNull();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(query<HTMLInputElement>('owner-email-Nouvelle Société')?.value).toBe(
+        'nadia@example.test',
+      );
+    });
   });
 
   it('lists a page of companies with their status, and reads the next one the list asks for', async () => {

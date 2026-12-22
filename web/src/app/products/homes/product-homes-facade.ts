@@ -60,7 +60,7 @@ export class ProductHomes {
   );
 
   async load(companyId: string, productId: string): Promise<void> {
-    await this.run(async () => {
+    await this.state.read(async () => {
       const [homes, locations] = await Promise.all([
         this.api.homes(companyId, productId),
         readPart(
@@ -73,7 +73,7 @@ export class ProductHomes {
       this.homesSignal.set(homes);
       this.locationsSignal.set(locations.value);
       this.unreadPartsSignal.set(unreadOf(locations));
-    }, true);
+    });
   }
 
   /** Where it lives, establishment by establishment, each in its order: the first of each is the main home. */
@@ -154,29 +154,26 @@ export class ProductHomes {
   ): Promise<HomesWrite> {
     const own = this.groups().find((group) => group.establishmentId === establishmentId);
     const ids = change((own?.homes ?? []).map((home) => home.locationId));
-    const done = await this.run(async () => {
-      this.products.versionMoved(
-        productId,
-        await this.api.replaceHomes(companyId, productId, establishmentId, ids, version),
-      );
-      this.homesSignal.set(await this.api.homes(companyId, productId));
-    });
-    if (done) return 'saved';
+    const read = async () => this.homesSignal.set(await this.api.homes(companyId, productId));
+    const left = await this.state.writeAnswer(
+      () => this.api.replaceHomes(companyId, productId, establishmentId, ids, version),
+      {
+        reread: (moved) => {
+          this.products.versionMoved(productId, moved);
+          return read();
+        },
+      },
+    );
+    if (left !== null) return 'saved';
     if (this.state.error() !== 'record_changed') return 'refused';
     this.state.clearError();
-    const read = await this.run(async () =>
-      this.homesSignal.set(await this.api.homes(companyId, productId)),
-    );
+    const answered = await this.state.read(read);
     // Sent again after its answer was lost, the list met the version its own first send moved on: the establishment's
     // homes being the list sent, in its order, it is this write, which the product page takes as saved beside its form.
     const held = this.groups().find((group) => group.establishmentId === establishmentId);
     const now = (held?.homes ?? []).map((home) => home.locationId);
-    if (read && now.length === ids.length && now.every((id, at) => id === ids[at])) return 'saved';
+    if (answered && now.length === ids.length && now.every((id, at) => id === ids[at]))
+      return 'saved';
     return 'changed';
-  }
-
-  /** `reading` marks a read: one nobody asked for leaves busy as it is (QuietReads); a write is always marked. */
-  private async run(work: () => Promise<void>, reading = false): Promise<boolean> {
-    return reading ? this.state.read(work) : this.state.write(work);
   }
 }

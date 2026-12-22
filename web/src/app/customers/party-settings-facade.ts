@@ -68,13 +68,10 @@ export class PartySettings {
     call: () => Promise<unknown>,
   ): Promise<boolean> {
     this.refusalsSignal.set([]);
-    return this.state.write(
-      async () => {
-        await call();
-        this.rowsSignal.set(await this.api.chain(companyId, 'parties', subject));
-      },
-      { failed: (error) => this.refusalsSignal.set(refusalsOf(error)) },
-    );
+    return this.state.write(call, {
+      reread: async () => this.rowsSignal.set(await this.api.chain(companyId, 'parties', subject)),
+      failed: (error) => this.refusalsSignal.set(refusalsOf(error)),
+    });
   }
 }
 

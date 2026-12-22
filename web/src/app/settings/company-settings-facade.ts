@@ -59,17 +59,17 @@ export class CompanySettings {
 
   private async write(companyId: string, call: () => Promise<unknown>): Promise<boolean> {
     this.refusalsSignal.set([]);
-    return this.state.write(
-      async () => {
-        await call();
-        await this.fetch(companyId);
+    return this.state.write(call, {
+      reread: () => {
         // What was just written is a value the whole application reads: the accent, the density, the language, the
         // company's defaults. A live change never comes back to the tab that caused it, so this tab reads the chain
-        // again itself — otherwise the colour changed only after a refresh (developer, 2026-09-20).
+        // again itself — otherwise the colour changed only after a refresh. Before this page's own read, whose failure
+        // must not keep it from the application.
         this.live.refresh();
+        return this.fetch(companyId);
       },
-      { failed: (error) => this.refusalsSignal.set(refusalsOf(error)) },
-    );
+      failed: (error) => this.refusalsSignal.set(refusalsOf(error)),
+    });
   }
 }
 

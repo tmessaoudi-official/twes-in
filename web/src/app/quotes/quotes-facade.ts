@@ -195,6 +195,7 @@ export class QuotesFacade implements LineCatalogue {
     revised: () => void,
   ): Promise<QuoteRow | null> {
     return this.step(async () => {
+      // write-steps: the save, whose outcome is kept and told at once, then the sending, whose refusal is the answer.
       this.quoteSignal.set(await this.api.revise(companyId, id, input, version));
       revised();
       return this.api.send(companyId, id);
@@ -310,11 +311,9 @@ export class QuotesFacade implements LineCatalogue {
   async attach(companyId: string, id: string, file: File): Promise<boolean> {
     this.fileRefusalSignal.set(null);
     const answer = await this.state.writeOrRefuse(
-      async () => {
-        await this.api.attach(companyId, id, file);
-        await this.reloadFiles(companyId, id);
-      },
+      () => this.api.attach(companyId, id, file),
       (error) => (error instanceof QuotesRefused ? error.refusals : []),
+      { reread: () => this.reloadFiles(companyId, id) },
     );
     if (answer !== null && 'refused' in answer)
       this.fileRefusalSignal.set(answer.refused[0] ?? null);
@@ -322,7 +321,12 @@ export class QuotesFacade implements LineCatalogue {
   }
 
   async detach(companyId: string, id: string, attachmentId: string): Promise<boolean> {
-    return this.fileStep(companyId, id, () => this.api.detach(companyId, id, attachmentId));
+    this.refusalsSignal.set([]);
+    return this.state.write(() => this.api.detach(companyId, id, attachmentId), {
+      reread: () => this.reloadFiles(companyId, id),
+      failed: (error) =>
+        this.refusalsSignal.set(error instanceof QuotesRefused ? error.refusals : []),
+    });
   }
 
   /**
@@ -340,7 +344,7 @@ export class QuotesFacade implements LineCatalogue {
     } catch (error) {
       return codeOf(error);
     }
-    if (this.quoteSignal()?.id === id) await this.fileStep(companyId, id, async () => undefined);
+    if (this.quoteSignal()?.id === id) await this.read(() => this.reloadFiles(companyId, id));
     return null;
   }
 
@@ -395,17 +399,6 @@ export class QuotesFacade implements LineCatalogue {
           this.refusalsSignal.set(error instanceof QuotesRefused ? error.refusals : []),
       },
     );
-  }
-
-  private async fileStep(
-    companyId: string,
-    id: string,
-    call: () => Promise<unknown>,
-  ): Promise<boolean> {
-    return this.state.write(async () => {
-      await call();
-      await this.reloadFiles(companyId, id);
-    });
   }
 
   private async reloadFiles(companyId: string, id: string): Promise<void> {
