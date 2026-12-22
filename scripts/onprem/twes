@@ -295,20 +295,26 @@ demo_said() {
 }
 
 # The deep health check through the edge, as the shop's browser reaches it, trusting the installation's own authority.
-# Prints what fails when it fails; a release just started gets three minutes to settle.
+# Prints what fails when it fails; a release just started gets three minutes to settle, its edge as much as its api: the
+# edge has no healthcheck, so compose counts it ready before it listens. The token reaches curl on its input, never its
+# command line, and is written nowhere: the state folder leaves the computer with an export.
 deep_health() {
-  local tries=${1:-1} code
-  curl -fsS --max-time 10 -o "$state/root.crt" http://localhost/root.crt || { echo edge; return 1; }
-  printf 'Authorization: Bearer %s\n' "$(value MONITOR_TOKEN)" > "$state/health.header"
+  local tries=${1:-1} code trusted=''
+  rm -f "$state/health.header" # where releases up to v2026.10.30.1 kept the token
   while :; do
-    code=$(curl -sS --max-time 15 --cacert "$state/root.crt" -H "@$state/health.header" -o "$state/health.json" \
-      -w '%{http_code}' https://localhost/api/health/deep) || code=000
-    [[ "$code" == 200 ]] && return 0
+    [[ -n "$trusted" ]] || ! curl -fsS --max-time 10 -o "$state/root.crt" http://localhost/root.crt || trusted=yes
+    if [[ -n "$trusted" ]]; then
+      code=$(printf 'Authorization: Bearer %s\n' "$(value MONITOR_TOKEN)" \
+        | curl -sS --max-time 15 --cacert "$state/root.crt" -H @- -o "$state/health.json" \
+          -w '%{http_code}' https://localhost/api/health/deep) || code=000
+      [[ "$code" == 200 ]] && return 0
+    fi
     tries=$((tries - 1))
     ((tries > 0)) || break
     sleep "${TWES_HEALTH_PAUSE:-10}"
   done
-  if [[ "$code" == 503 ]]; then
+  if [[ -z "$trusted" ]]; then echo edge
+  elif [[ "$code" == 503 ]]; then
     # A start step that failed is named, not only « startSteps »: which one decides what the developer looks at.
     local failing steps
     failing=$(sed -n 's/.*"failing":\[\([^]]*\)\].*/\1/p' "$state/health.json" | tr -d '"')

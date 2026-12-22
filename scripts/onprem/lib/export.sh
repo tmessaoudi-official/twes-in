@@ -111,8 +111,11 @@ export_write() { # folder, --with-images or nothing, passphrase, a record to car
   # a delete keeps the bytes: the values are sealed from their own file, the authority from this computer's TMPDIR.
   export_seal "$passphrase" "$values" "$work/values.env.gpg" || refuse "gpg could not seal the values: nothing exported"
   tar -C "$records" -cf "$work/releases.tar" .
-  # The export's own hold stays here: a computer given this state would otherwise start held.
-  tar -C "$state" --exclude='./*.lock' --exclude=./hold --exclude=./export-hold -cf "$work/state.tar" .
+  # The export's own hold stays here: a computer given this state would otherwise start held. So do the secrets this
+  # folder may hold, as the archive carries it plain: the monitor's token an earlier release kept there, and the mail
+  # account's password beside a mail whose sending was cut.
+  tar -C "$state" --exclude='./*.lock' --exclude=./hold --exclude=./export-hold --exclude=./health.header \
+    --exclude='./pending-mails/*.netrc' --exclude='./*.new.*' -cf "$work/state.tar" .
   tar -C "$keys" --exclude='./S.*' -cf "$work/release-keys.tar" .
   # The edge's local authority, which the shop's phones trust: carried, sealed, so they keep trusting the new computer.
   # An edge that never made one answers tar's « No such file », said nowhere: there is no authority to carry then.

@@ -616,6 +616,15 @@ check "  nor one rolled back" $? 0 "$out" "starting $OLD again"
 
 out=$(AT=$((NOON + 86400)) BAD=$NEW BACKUP_LABEL=$LABEL twes "$d" update)
 check "a release that failed may be tried again by hand" $? 1 "$(deployed)" "--release"
+# The edge has no healthcheck, so compose counts it ready before it listens: it gets the same time to settle as the api.
+d=$(installed)
+out=$(EDGE_FAILS=1 BACKUP_LABEL=$LABEL twes "$d" update); check "an edge that is still starting: asked again, the update kept" $? 0 "$out" "updated to $NEW"
+! grep -qsx "$NEW" "$d/etc/state/failed-releases"; check "  no failed release written down" $? 0 "" ""
+d=$(installed)
+out=$(EDGE_FAILS=99 BACKUP_LABEL=$LABEL twes "$d" update); check "  one that never answers: named, and rolled back" $? 1 "$out" "$NEW is unhealthy (edge)"
+d=$(installed)
+out=$(EDGE_FAILS=2 twes "$d" tick); check "  after a tick's own repair too" $? 0 "$(cat "$d/etc/state/twes.log")" "healthy again once started again"
+[[ "$(told)" != *installation.unhealthy* && -z "$(mailed)" ]]; check "    nobody told" $? 0 "$(told)$(mailed)" ""
 # signed releases
 d=$(UNPINNED=1 shop)
 out=$(twes "$d" pin-key "$TMPDIR/release-key.asc"); check "pin-key: the release key pinned, its fingerprint said" $? 0 "$out" "$DEV"
@@ -1175,6 +1184,23 @@ check "  by the digests compose names" 0 0 "$(cat "$TMPDIR/docker.save")" "save 
 check "  nothing secret ever plain where the archive goes" 0 0 "[$(grep -cxE 'values\.env|ca\.tar|twes-export-ca\..*' "$TMPDIR/folder-seen")]$(grep -cx values.env.gpg "$TMPDIR/folder-seen")" "[0]1"
 d=$(installed); o=$(mktemp -d); out=$(printf '%s\n%s\n' "$PASS" "$PASS" | exported "$d" export "$o")
 check "  no authority where the edge has none" $? 0 "[$(tar -tf "$(archive_in "$o")" | grep -c ca.tar.gpg)]" "[0]"
+# The archive leaves on a stick anyone may find: no member it carries plain holds a value of the shop's that is a key, the
+# state folder's included, where an earlier release kept the monitor's token and a mail cut while it left keeps its account's.
+d=$(installed); o6=$(mktemp -d); twes "$d" tick > /dev/null
+check "  the monitor's token kept in no file of the state folder" 0 0 "[$(grep -rlF -e "$(value_of "$d" MONITOR_TOKEN)" "$d/etc/state")]" "[]"
+check "    though the health check sent it" 0 0 "$(cat "$TMPDIR/curl.header")" "Authorization: Bearer $(value_of "$d" MONITOR_TOKEN)"
+printf 'Authorization: Bearer %s\n' "$(value_of "$d" MONITOR_TOKEN)" > "$d/etc/state/health.header"
+mkdir -p "$d/etc/state/pending-mails"; echo "machine smtp.gmail.com login shop@gmail.com password abcd efgh" > "$d/etc/state/pending-mails/1-2-3.netrc"
+printf '%s\n%s\n' "$PASS" "$PASS" | EDGE_CA=$TMPDIR/edge-ca exported "$d" export "$o6" > /dev/null
+u=$(mktemp -d); tar -C "$u" -xf "$(archive_in "$o6")"; for member in state releases release-keys backup; do mkdir "$u/$member"; tar -C "$u/$member" -xf "$u/$member.tar"; rm "$u/$member.tar"; done
+found='' slots=0
+while IFS='=' read -r name secret; do
+  [[ "$name" =~ (_KEY|_SECRET|_PASSPHRASE|_PASSWORD|_TOKEN)$ && -n "$secret" ]] || continue
+  slots=$((slots + 1)); ! grep -rqF -e "$secret" "$u" || found+="$name "
+done < "$d/etc/install.env"
+((slots >= 8)); check "  every key among the values looked for ($slots)" $? 0 "" ""
+check "    none in a member carried plain" 0 0 "[$found$(grep -rlF -e 'abcd efgh' "$u")]" "[]"
+rm -rf "$u"
 # An export cut short (the computer switched off mid-copy) leaves its hold: given back at the next start or tick, but
 # never while the export that took it still runs.
 d=$(installed); twes "$d" hold on >/dev/null; printf '%s %s\n' "$(cat /proc/sys/kernel/random/boot_id)" "$$" > "$d/etc/state/export-hold"
