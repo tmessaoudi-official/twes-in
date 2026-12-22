@@ -7,13 +7,15 @@
 #   logs       every service rotates its output, 10 MB × 5
 #   public     the status page is public, so every line of gatus.yaml hides its address, host, port, conditions and
 #              errors, and alerts by mail and Telegram
+#   first      a backup's heartbeat, once a day or once a week, is told by both channels at the first that fails or never
+#              comes, and again at the first good one: three in a row, right for a reading a minute, is three weeks there
 #   secrets    every token and Authorization header in gatus.yaml is a ${…} the compose file fills in: the repository is
 #              public, so a value written out is published
 #   names      a name is plain letters, digits and spaces (Gatus takes no heartbeat for an accented one), and the backups'
 #              heartbeats are exactly the ones infra/postgres/backup/twes-backup sends
 #   HSTS       infra/monitor/Caddyfile sends max-age=31536000 to each of its two hosts, no includeSubDomains, no preload
 # gatus.yaml is read line by line, in the shape it is written: a line per endpoint (`  - name:`), each pointing at the
-# `&alerts` and `&hidden` anchors the first one sets. No YAML parser is on the licence job.
+# `&alerts` (or `&heartbeats`) and `&hidden` anchors the first one sets. No YAML parser is on the licence job.
 # Usage: monitor-config.sh [--root DIR]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -77,17 +79,29 @@ done
 retention=$(jq -r '.services.glitchtip.environment.GLITCHTIP_RETENTION_DAYS // "(unset)"' <<<"$config")
 [[ "$retention" =~ ^[0-9]+$ ]] || problem "glitchtip GLITCHTIP_RETENTION_DAYS is $retention: error reports would be kept GlitchTip's default 90 days"
 
-# One record per endpoint: section, name, whether it points at the hidden set, whether it alerts.
+# One record per endpoint: section, name, whether it points at the hidden set, the set it alerts by.
 records=$(awk '
   /^[a-z-]+:/ { section = $1; sub(/:$/, "", section) }
-  /^  - name: / { if (name != "") print kind "\t" name "\t" hides "\t" alerts; kind = section; name = substr($0, 11); hides = 0; alerts = 0; next }
+  /^  - name: / { if (name != "") print kind "\t" name "\t" hides "\t" alerts; kind = section; name = substr($0, 11); hides = 0; alerts = "-"; next }
   /^    ui: [*&]hidden$/ { hides = 1 }
-  /^    alerts: [*&]alerts$/ { alerts = 1 }
+  /^    alerts: [*&](alerts|heartbeats)$/ { alerts = substr($2, 2) }
   END { if (name != "") print kind "\t" name "\t" hides "\t" alerts }
 ' "$monitor/gatus.yaml")
 hidden=$(awk '/^    ui: &hidden$/ { on = 1; next } on && /^      hide-[a-z]+: true$/ { sub(/^ +/, ""); sub(/: true$/, ""); print; next } on { exit }' "$monitor/gatus.yaml" | sort | tr '\n' ' ')
 for flag in hide-conditions hide-errors hide-hostname hide-port hide-url; do
   [[ " $hidden" == *" $flag "* ]] || problem "gatus.yaml's &hidden set lacks $flag: true, so every line shows that detail on the public page"
+done
+# The heartbeats' own set, a line per channel: what it is, and whether each threshold is one.
+told=$(awk '/^    alerts: &heartbeats$/ { on = 1; next }
+  on && /^      - type: / { type = $3; print type; next }
+  on && /^        (failure|success)-threshold: / { sub(/^ +/, ""); print type " " $0; next }
+  on { exit }' "$monitor/gatus.yaml")
+for channel in email telegram; do
+  grep -qxF -e "$channel" <<<"$told" || { problem "gatus.yaml's &heartbeats set does not tell by $channel"; continue; }
+  for threshold in failure-threshold success-threshold; do
+    grep -qxF -e "$channel $threshold: 1" <<<"$told" \
+      || problem "gatus.yaml's &heartbeats set lacks $threshold: 1 for $channel: a heartbeat a day or a week apart is told at the first"
+  done
 done
 expected=()
 while IFS=$'\t' read -r section name hides alerts; do
@@ -95,11 +109,16 @@ while IFS=$'\t' read -r section name hides alerts; do
   lines=$((lines + 1))
   [[ "$name" =~ ^[A-Za-z0-9\ ]+$ ]] || problem "gatus.yaml line \"$name\" is not plain letters, digits and spaces: Gatus takes no heartbeat for an accented name"
   [[ "$section" == endpoints && "$hides" != 1 ]] && problem "gatus.yaml line $name does not hide its details (ui: *hidden) on the public page"
-  [[ "$alerts" == 1 ]] || problem "gatus.yaml line $name alerts nobody (alerts: *alerts)"
+  case "$section:$alerts" in
+    *:-) problem "gatus.yaml line $name alerts nobody (alerts: *alerts, or *heartbeats for a backup's)" ;;
+    external-endpoints:alerts) problem "gatus.yaml line $name waits for three failures in a row, three days or three weeks for a backup's heartbeat (alerts: *heartbeats)" ;;
+  esac
   [[ "$section" == external-endpoints ]] && expected+=("$name")
 done <<<"$records"
 ((lines > 0)) || problem "gatus.yaml has no line at all: read in the shape it is written, one '  - name:' per line"
-sent=$(grep -oE "trap [\"']heartbeat [A-Za-z]+ " "$root/infra/postgres/backup/twes-backup" | awk '{print $3}' | sort -u | tr '\n' ' ')
+# Every name a step's trap or the script itself sends, whatever it is made of; `-` is a step with no line to tell.
+sent=$(grep -vE '^[[:space:]]*#' "$root/infra/postgres/backup/twes-backup" | grep -oE "(^|[^A-Za-z_])(heartbeat|beat) [^[:space:]\$\"'-][^[:space:]]* " \
+  | awk '{print $NF}' | sort -u | tr '\n' ' ')
 taken=$(printf '%s\n' "${expected[@]}" | sort -u | tr '\n' ' ')
 [[ "$sent" == "$taken" ]] || problem "the backups send heartbeats [${sent% }] and gatus.yaml takes [${taken% }]: each must be the other"
 

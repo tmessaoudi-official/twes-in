@@ -6,12 +6,13 @@
 #   settings    GlitchTip applies the values the compose file gives it, and warns of no name it ignores
 #   watched     Gatus reads the instance's deep health (/api/health/deep, with its token) green
 #   heartbeat   a base backup's heartbeat reaches Gatus, and its line is green
+#   first       one heartbeat saying the copy failed is alerted at once, never after three nights of them
 #   API errors  app:errors:test reaches GlitchTip, its address, quoted value and long number masked
 #   web errors  a report posted to /api/client-errors reaches GlitchTip, masked, its page without the query
 #   time        a tracker that never answers (a blackholed DSN) costs a failing command a few seconds at most
 # Certificates come from each edge's own authority (EDGE_TLS=internal); each side trusts the other's through CHECK_DIR
-# (scripts/monitor/instance.compose.yaml and monitor.compose.yaml). Not checked here: mail and Telegram alerts (the
-# relay and the bot are the operator's), and the Site line, which an internal certificate of hours always fails.
+# (scripts/monitor/instance.compose.yaml and monitor.compose.yaml). Not checked here: that a mail or a Telegram
+# message arrives (the relay and the bot are the operator's; Gatus's log says it sent one), and the Site line, which an internal certificate of hours always fails.
 # Runs under the compose projects twes-monitor-check-app and twes-monitor-check only, and removes their containers,
 # volumes and network at the end.
 # Usage: scripts/monitor/monitor-check.sh   (make monitor-check; CI's monitor-check workflow)
@@ -168,6 +169,20 @@ done
 [[ "$(line Traitements)" == true ]] || fail "Gatus does not read the deep health green: $(line Traitements)"
 [[ "$(line Base)" == true ]] || fail "Gatus took no successful Base heartbeat: $(line Base)"
 step "Gatus reads the deep health green and took the Base heartbeat"
+
+# As twes-backup's beat posts it, once: a heartbeat comes once a night, so the first failure is the alert.
+ask -f -o /dev/null -X POST -G -H "Authorization: Bearer $(value "$app_values" MONITOR_HEARTBEAT_TOKEN)" \
+  --data-urlencode success=false --data-urlencode 'error=copy exited 1' \
+  "https://$STATUS/api/v1/endpoints/Sauvegardes_Copie/external" || fail "Gatus did not take a failed copy's heartbeat"
+alerted=''
+for _ in $(seq 1 30); do
+  alerted=$(mon logs --no-color gatus | awk '/key=sauvegardes_copie/ && /TRIGGERED/')
+  [[ "$alerted" == *"Sending email alert"* && "$alerted" == *"Sending telegram alert"* ]] && break
+  sleep 1
+done
+[[ "$alerted" == *"Sending email alert"* && "$alerted" == *"Sending telegram alert"* ]] \
+  || fail "one failed copy alerted by [${alerted:-nothing}], wanted mail and Telegram"
+step "one failed copy's heartbeat alerted at once, by mail and Telegram"
 
 # What a report must never carry, put in both on purpose.
 ADDRESS=nobody@twes.invalid QUOTED='a quoted value'

@@ -916,11 +916,13 @@ What watches an instance must not fall with it, so the monitor runs on a small m
 if possible: `infra/monitor/compose.yaml`, three services behind a Caddy edge of their own.
 
 - **Gatus** reads the instance every minute, shows the public status page and alerts by mail and Telegram after three
-  failed reads in a row, then again once the line is back. Its lines (`infra/monitor/gatus.yaml`): the site answering
+  failed reads in a row (a backup's heartbeat, at the first), then again once the line is back. Its lines (`infra/monitor/gatus.yaml`): the site answering
   over a certificate with two weeks left at least; `/api/health/deep` read with `MONITOR_TOKEN` (the queue, the files
   volume's free space, the database's archiving and the start steps the api could not run, 503 when one fails); the error tracker itself; and the backups'
   heartbeats, which each step of `twes-backup` posts when it ends: `Base` (nightly, 26 hours), `Copie` (nightly, 26
-  hours) and `Relecture` (weekly, 8 days). Silence past a heartbeat's interval raises the alert. The page is public, so
+  hours) and `Relecture` (weekly, 8 days). A heartbeat that says its step failed, or that has not come within its interval,
+  alerts at once, and the next good one says it is over: three in a row would be three nights, or three weeks. `Base` also
+  goes red when `archive-check` finds a hole in the archive (§ 13), until the next good base backup. The page is public, so
   every line hides its address, host, port, conditions and errors, and no alert names a customer.
 - **GlitchTip** receives the errors. The API reports through Sentry's SDK, and the web posts its own errors to the
   API (`POST /api/client-errors`), which reports them the same way: no script from another site runs in the browser.
@@ -976,14 +978,15 @@ the instance (§ 14), and fill in the status page's address and the monitor's pr
 
 **The monitor check.** `make monitor-check` boots a deployment (as the deploy check does) and a monitor from values the
 two scripts wrote, joined by one network on which each edge answers under its names, each trusting the other's
-certificate authority. Then Gatus must read the deep health green and take a base backup's heartbeat, an API error and
+certificate authority. Then Gatus must read the deep health green, take a base backup's heartbeat and alert at the first
+one that says a copy failed, an API error and
 a web error must reach GlitchTip's API with no address, quoted value or long number in them, and a tracker that never
 answers must cost a failing command a few seconds at most. It runs as the compose projects `twes-monitor-check` and
 `twes-monitor-check-app`, publishes nothing, and removes everything at the end. CI runs it weekly, by hand, and on every
 push that changes the monitor or what reports to it (`.github/workflows/monitor-check.yml`).
 
-What it does not prove: the mail and Telegram alerts (the relay and the bot are yours: an alert that fires during the
-check goes nowhere); the « Site » line, which an internal certificate of hours always fails; a certificate from Let's
+What it does not prove: that a mail or a Telegram message arrives (the relay and the bot are yours: an alert that fires
+during the check goes nowhere, and the check reads in Gatus's log that it was sent); the « Site » line, which an internal certificate of hours always fails; a certificate from Let's
 Encrypt; and the monitor itself staying up, which nothing watches.
 
 ## 16. A shop's own computer
@@ -1193,15 +1196,15 @@ version 15 days after it was replaced. A repository is made only where restic sa
 a refused key or a wrong passphrase fails the step and makes nothing, as a second repository beside the first would
 hide the copies already made.
 
-**Alerts.** A failed or rolled-back update, a failing deep health that starting the installation again did not mend, a failed backup step and a backup schedule gone quiet
-are mailed through the shop's own account to `ALERT_EMAIL`, so a mail leaves while the application is down, and told
-to the platform's operators in the application (`app:installation:tell`), held under `~/.twes-in/state/` until it
 **The off-site copy is read back** by the computer itself, a part a day (`offsite-check`): what the bucket holds is
 listed whole, and one part in 28 downloaded and checked, the next part each time, so every byte is read in 28 days the
 computer is on. For 20 GB copied that is some 700 MB a day, twelve minutes at 1 MB/s, during which an update's own backup
 waits; read whole in one go it would hold the shop's line for hours. `BACKUP_OFFSITE_READ_PARTS` in the values says how
 many parts instead. A damaged part is mailed (« Sauvegarde en échec : offsite-check »), again each day until it is mended.
 
+**Alerts.** A failed or rolled-back update, a failing deep health that starting the installation again did not mend, a failed backup step and a backup schedule gone quiet
+are mailed through the shop's own account to `ALERT_EMAIL`, so a mail leaves while the application is down, and told
+to the platform's operators in the application (`app:installation:tell`), held under `~/.twes-in/state/` until it
 answers. A mail that does not leave (no internet that minute, a password revoked) is kept under `state/pending-mails`
 and sent by the next `tick`; `twes status` counts what waits. A release out is told to the owners only.
 

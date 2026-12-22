@@ -55,6 +55,22 @@ out=$(bash "$GATE" --root "$d" 2>&1); check "an accented name is refused" $? 1 "
 d=$(project); edit "$d/infra/postgres/backup/twes-backup" "s/heartbeat Relecture verify/heartbeat Verification verify/"
 out=$(bash "$GATE" --root "$d" 2>&1); check "a heartbeat the monitor does not expect is named" $? 1 "$out" "Verification"
 
+# A step's name is any word: one the gate could not read went by unseen, and its heartbeat to no line.
+d=$(project); edit "$d/infra/postgres/backup/twes-backup" "s/heartbeat Copie copy/heartbeat Hors_site copy/"
+out=$(bash "$GATE" --root "$d" 2>&1); check "a heartbeat whose name holds an underscore is read too" $? 1 "$out" "Hors_site"
+
+# A heartbeat comes once a day or once a week: told at the first that fails or never comes, not after three.
+for line in Base Copie Relecture; do
+  d=$(project); edit "$d/infra/monitor/gatus.yaml" "/name: $line\$/,/alerts:/s/alerts: .*/alerts: *alerts/"
+  out=$(bash "$GATE" --root "$d" 2>&1); check "the $line heartbeat told after three in a row is named" $? 1 "$out" "gatus.yaml line $line waits"
+done
+for set in failure success; do
+  d=$(project); edit "$d/infra/monitor/gatus.yaml" "/^external-endpoints:/,\$ s/$set-threshold: 1/$set-threshold: 2/"
+  out=$(bash "$GATE" --root "$d" 2>&1); check "a heartbeat set asking two in a row is refused ($set)" $? 1 "$out" "$set-threshold: 1"
+done
+d=$(project); edit "$d/infra/monitor/gatus.yaml" '/^external-endpoints:/,$ { /- type: telegram/,/success-threshold/d }'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a heartbeat set that tells one of the two channels only is refused" $? 1 "$out" "telegram"
+
 d=$(project); edit "$d/infra/monitor/gatus.yaml" 's/Bearer \${MONITOR_TOKEN}/Bearer 0123456789abcdef/'
 out=$(bash "$GATE" --root "$d" 2>&1); check "a token written into gatus.yaml is refused" $? 1 "$out" "written out"
 

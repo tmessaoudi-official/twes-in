@@ -73,24 +73,32 @@ endpoints:
     alerts: *alerts
     ui: *hidden
 
-# Each backup step says it ran (infra/postgres/backup/twes-backup); silence past its interval raises the alert. Base is
-# the nightly full or differential backup, Copie the files' nightly copy, Relecture the weekly read-back of both.
+# Each backup step says how it ended (infra/postgres/backup/twes-backup). Base is the nightly full or differential
+# backup, and a hole found in the archive it replays; Copie the files' nightly copy; Relecture the weekly read-back of both.
+# A heartbeat comes once a day or once a week, so the first one that says it failed, or that never comes, is told: the
+# endpoints' three in a row are minutes there, and three nights or three weeks here. The first good one says it is over.
 external-endpoints:
   - name: Base
     group: Sauvegardes
     token: "${MONITOR_HEARTBEAT_TOKEN}"
     heartbeat:
       interval: 26h
-    alerts: *alerts
+    alerts: &heartbeats
+      - type: email
+        failure-threshold: 1
+        success-threshold: 1
+      - type: telegram
+        failure-threshold: 1
+        success-threshold: 1
   - name: Copie
     group: Sauvegardes
     token: "${MONITOR_HEARTBEAT_TOKEN}"
     heartbeat:
       interval: 26h
-    alerts: *alerts
+    alerts: *heartbeats
   - name: Relecture
     group: Sauvegardes
     token: "${MONITOR_HEARTBEAT_TOKEN}"
     heartbeat:
       interval: 192h
-    alerts: *alerts
+    alerts: *heartbeats
