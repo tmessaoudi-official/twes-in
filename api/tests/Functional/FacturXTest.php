@@ -152,6 +152,81 @@ final class FacturXTest extends ApiTestCase
         self::assertValidIfTheSchemaIsGiven($xml);
     }
 
+    /**
+     * The VAT a deposit charged is given back as charged, and the credit note completing an invoice gives back what the
+     * others left of its VAT: a cent away from the rate times the base, which EN 16931 allows and the file keeps.
+     */
+    public function testAFinalInvoiceAndACompletingCreditNoteAreWrittenWithTheVatTheyCharge(): void
+    {
+        $this->signedIn();
+        $quotes = '/api/companies/'.$this->company->getId()->toRfc4122().'/quotes';
+        $this->postJson($quotes, ['customerId' => $this->customerId, 'establishmentId' => null, 'customerReference' => null, 'notesPrinted' => null, 'notesInternal' => null, 'discountAmount' => null, 'lines' => [$this->line('Tour CNC', '1', 'C62', '100.03', 'TVA20')]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $quote = $quotes.'/'.$this->stringAt($this->json(), 'id');
+        foreach (['/send' => null, '/accept' => ['answeredOn' => null], '/deposit-invoices' => ['depositPercentage' => '30', 'depositAmount' => null]] as $step => $body) {
+            $this->postJson($quote.$step, $body);
+            self::assertResponseIsSuccessful($step);
+        }
+        $deposits = $this->json()['deposits'];
+        self::assertIsArray($deposits);
+        self::assertIsArray($deposits[0]);
+        $this->issueAsServices($this->stringAt($deposits[0], 'invoiceId'));
+        $this->postJson($quote.'/invoice', null);
+        self::assertResponseIsSuccessful();
+        $finalId = $this->stringAt($this->json(), 'invoiceId');
+        $this->issueAsServices($finalId);
+        self::assertSame(['70.02', '14.01'], $this->vatWritten($finalId));
+
+        $invoiceId = $this->issued(['lines' => array_fill(0, 3, $this->line('Réglage', '1', 'C62', '3.33', 'TVA20'))]);
+        $written = [];
+        foreach ([0, 1, 2] as $line) {
+            $this->postJson($this->path($invoiceId).'/credit-notes', ['creditNoteReason' => 'Retour']);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            $credit = $this->json();
+            $creditId = $this->stringAt($credit, 'id');
+            self::assertIsArray($credit['lines']);
+            $this->saved($credit, ['lines' => \array_slice($credit['lines'], $line, 1)]);
+            $this->postJson($this->path($creditId).'/issue', null);
+            self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+            $written[] = $this->vatWritten($creditId);
+        }
+        self::assertSame([['3.33', '0.67'], ['3.33', '0.67'], ['3.33', '0.66']], $written);
+    }
+
+    /** @return list<string> the VAT base and the VAT of the document's Factur-X */
+    private function vatWritten(string $id): array
+    {
+        $this->client->request('GET', $this->path($id).'/factur-x.xml');
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        $xml = (string) $this->client->getResponse()->getContent();
+        self::assertValidIfTheSchemaIsGiven($xml);
+        $read = self::xpath($xml);
+
+        return [...self::strings($read, '//ram:ApplicableHeaderTradeSettlement/ram:ApplicableTradeTax/ram:BasisAmount'), ...self::strings($read, '//ram:ApplicableHeaderTradeSettlement/ram:ApplicableTradeTax/ram:CalculatedAmount')];
+    }
+
+    /** What is made from a quote says what its operations are before it is issued, as its lines name no product. */
+    private function issueAsServices(string $id): void
+    {
+        $this->getJson($this->path($id));
+        $this->saved($this->json(), ['operationCategory' => 'services']);
+        $this->postJson($this->path($id).'/issue', null);
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+    }
+
+    /**
+     * @param array<string, mixed> $draft
+     * @param array<string, mixed> $changes
+     */
+    private function saved(array $draft, array $changes): void
+    {
+        $body = [...array_intersect_key($draft, array_flip(['customerId', 'establishmentId', 'supplyDate', 'paymentTermsDays', 'customerReference', 'notesPrinted', 'notesInternal', 'discountAmount', 'operationCategory', 'documentTaxComponentIds', 'lines', 'version'])), ...$changes];
+        self::assertIsArray($body['lines']);
+        $body['lines'] = array_map(static fn (mixed $line): array => \is_array($line) ? array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'deductsInvoiceId', 'creditedLineId'])) : [], $body['lines']);
+        $this->sendJson('PUT', $this->path($this->stringAt($draft, 'id')), $body);
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+    }
+
     public function testADocumentLackingWhatEn16931AsksForAnswersEveryGapAndADraftIsNotAnInvoiceYet(): void
     {
         $this->signedIn();
@@ -514,7 +589,7 @@ final class FacturXTest extends ApiTestCase
 
     private function signedIn(): void
     {
-        $this->createUser('sales@twes.local', 'password-1234', $this->company, ['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit'], 'member');
+        $this->createUser('sales@twes.local', 'password-1234', $this->company, ['invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit', 'quote.read', 'quote.write'], 'member');
         $this->login('sales@twes.local', 'password-1234');
         self::assertResponseIsSuccessful();
     }

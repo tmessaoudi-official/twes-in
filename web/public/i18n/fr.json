@@ -1590,7 +1590,7 @@
         "vat_exemption_undeclared": "Ligne {{line}} : le motif d’exonération du régime {{regime}} n’est pas indiqué",
         "document_tax_unsupported": "La taxe {{code}} du document n’a pas d’équivalent en Factur-X",
         "vat_rate_shared": "Le taux de {{rate}} % est porté par deux TVA ({{codes}})",
-        "vat_rounding_differs": "Le total de la TVA à {{rate}} % ne retombe pas sur la somme de ses lignes"
+        "vat_rounding_differs": "La TVA à {{rate}} % n’est pas son taux appliqué à sa base, arrondi une fois"
       },
       "parts": {
         "line1": "la rue",

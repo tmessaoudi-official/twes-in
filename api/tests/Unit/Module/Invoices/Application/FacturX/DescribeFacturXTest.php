@@ -43,6 +43,7 @@ use App\Tests\Support\InMemoryTaxComponents;
 use App\Tests\Support\InMemoryUnits;
 use App\Tests\Support\KeptNames;
 use App\Tests\Support\ShippedFiscalPresets;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
@@ -175,6 +176,67 @@ final class DescribeFacturXTest extends TestCase
         self::assertSame([['S', '20.00', null, '700.00', '140.00']], array_map(self::breakdown(...), $cii->vatBreakdown));
         self::assertSame(['700.00', '0.00', '700.00', '140.00', '840.00', '840.00'], self::totals($cii));
         self::assertCoherent($cii);
+    }
+
+    /**
+     * A deposit's VAT was rounded on the deposit and is given back as charged, so what is left may be a cent away from the
+     * rate times what is left: 20 % of 100.03 less the 6.00 charged on 30.01 is 14.01, where 20 % of 70.02 is 14.00.
+     * EN 16931 allows it (docs/fiscal/FR.md § 7). A deposit charged at another rate than the invoice's is no rounding.
+     */
+    #[TestWith(['30.01', '6.00', '14.01'])]
+    #[TestWith(['30.01', '3.00', null])]
+    public function testAFinalInvoiceIsWrittenACentAwayFromItsRateForTheDepositItGivesBack(string $deposited, string $charged, ?string $left): void
+    {
+        $customer = $this->customer('standard');
+        $establishment = $this->establishments->ofCompany($this->company->getId())[0];
+        $deposit = Invoice::create($this->company, $establishment, $customer, new InvoiceHeader(paymentTermsDays: 30), [$this->line('Acompte', '1', 'C62', $deposited, null, 'TVA20')], [], $this->clock->now(), deposit: true);
+        $deposit->issue(new InvoiceIssue('FA-2026-00001', new \DateTimeImmutable('2026-09-15'), 30, 'fr', [], null, null, null, new PrintSettings('', 'auto', 'auto'), KeptNames::of($deposit)), fn (Invoice $issuing) => $this->totals->issued($issuing), $this->clock->now());
+        $this->invoices->save($deposit);
+        $back = $this->line('Acompte déjà facturé', '1', 'C62', $deposited, null, 'TVA20');
+        $final = $this->issued($customer, [
+            $this->line('Tour CNC', '1', 'C62', '100.03', null, 'TVA20'),
+            new InvoiceLineDetails(null, $back->description, '1', $back->unit, $deposited, null, $back->taxes, deduction: new Deduction($deposit, ['TVA20' => $charged])),
+        ]);
+
+        if (null === $left) {
+            $this->assertGaps([['code' => 'vat_rounding_differs', 'params' => ['rate' => '20.00']]], $final);
+
+            return;
+        }
+        $cii = $this->describe->describe($this->company, $final->getId());
+        self::assertSame([['S', '20.00', null, '70.02', $left]], array_map(self::breakdown(...), $cii->vatBreakdown));
+        self::assertSame(['70.02', '0.00', '70.02', '14.01', '84.03', '84.03'], self::totals($cii));
+    }
+
+    /**
+     * The credit note completing an invoice gives back what the others left of its VAT: three of 3.33 give back 0.67, 0.67
+     * and 0.66 of the 2.00 charged on 9.99, though 20 % of 3.33 is 0.67.
+     */
+    public function testTheCreditNoteCompletingAnInvoiceIsWrittenACentAwayFromItsRate(): void
+    {
+        $invoice = $this->issued($this->customer('standard'), array_fill(0, 3, $this->line('Réglage', '1', 'C62', '3.33', null, 'TVA20')));
+        $taxes = [];
+        foreach ([1, 2, 3] as $rank) {
+            $credit = Invoice::creditNoteFor($invoice, 'Retour', $this->clock->now());
+            $kept = $credit->getLines()[$rank - 1];
+            $credit->revise($invoice->getEstablishment(), $invoice->getCustomer(), new InvoiceHeader(), [new InvoiceLineDetails(null, 'Réglage', '1', $kept->getUnit(), '3.33', null, $this->line('Réglage', '1', 'C62', '3.33', null, 'TVA20')->taxes, creditedLineId: $invoice->getLines()[$rank - 1]->getId())], [], $this->clock->now());
+            $credit->issue(new InvoiceIssue('AV-2026-0000'.$rank, new \DateTimeImmutable('2026-09-20'), 0, 'fr', [], null, null, null, new PrintSettings('', 'auto', 'auto'), KeptNames::of($credit)), fn (Invoice $issuing) => $this->totals->issued($issuing), $this->clock->now());
+            $this->invoices->save($credit);
+            $taxes[] = $this->describe->describe($this->company, $credit->getId())->vatBreakdown[0]->tax;
+        }
+
+        self::assertSame(['0.67', '0.67', '0.66'], $taxes);
+    }
+
+    /** @param list<array{code: string, params: array<string, mixed>}> $gaps */
+    private function assertGaps(array $gaps, Invoice $invoice): void
+    {
+        try {
+            $this->describe->describe($this->company, $invoice->getId());
+            self::fail('A document lacking what EN 16931 asks for was described.');
+        } catch (FacturXRefused $refused) {
+            self::assertSame($gaps, $refused->gaps);
+        }
     }
 
     public function testASaleToAnotherEuBusinessCarriesNoVatUnderTheRegimesCategory(): void

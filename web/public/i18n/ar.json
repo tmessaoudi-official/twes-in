@@ -1590,7 +1590,7 @@
         "vat_exemption_undeclared": "السطر {{line}}: سبب الإعفاء في النظام {{regime}} غير مذكور",
         "document_tax_unsupported": "ليس لأداء الوثيقة {{code}} مقابل في Factur-X",
         "vat_rate_shared": "النسبة {{rate}} % مشتركة بين أداءين على القيمة المضافة ({{codes}})",
-        "vat_rounding_differs": "مجموع الأداء على القيمة المضافة بنسبة {{rate}} % لا يساوي مجموع أسطره"
+        "vat_rounding_differs": "الأداء على القيمة المضافة بنسبة {{rate}} % لا يساوي نسبته من أساسه مقرَّبة مرة واحدة"
       },
       "parts": {
         "line1": "النهج",

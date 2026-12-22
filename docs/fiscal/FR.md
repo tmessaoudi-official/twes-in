@@ -69,7 +69,7 @@ yet. It is never called « à déclarer ».
 | A deposit invoice may leave out a mention not known when it is issued (the exchange rate, the exact supply date, a variable quantity or price) | built: the deposit invoice names the quote it is drawn from and the share, in lines of its own | BOI-TVA-DECLA-30-20-20-20 § 160 and § 170 [16] | unvalidated |
 | The date of the advance is printed when it differs from the invoice's date and is known then | built: the deposit invoice is issued as the request for the advance, before it is received; an advance received before its invoice is a known gap | CGI annexe II art. 242 nonies A-I-10°; BOI-TVA-DECLA-30-20-20-10 § 160 [15] | unvalidated |
 | Deposit invoices are numbered and dated like any invoice, and the final invoice refers to each of them | built: the final invoice made from the quote names each deposit invoice by number and date and subtracts it as lines of its own, net and VAT rate by rate, so its totals stay exact; its Factur-X names each deposit invoice it gives back as a preceding invoice (BG-3: number BT-25, issue day BT-26), once, in the order its lines give them back | BOI-TVA-DECLA-30-20-20-10 § 60 [15]; EN 16931-1 BG-3 (0..n) and Factur-X 1.09 EN16931 XSD (`InvoiceReferencedDocument` 0..unbounded) [21]; XP Z12-014 use case 21, through a secondary summary [20] | unvalidated |
-| In the electronic invoice, a deposit invoice is type code 386; the final invoice either deducts the deposits as negative lines or reports them as the amount already paid (EN 16931 BT-113), the first keeping each rate's VAT exact | not produced yet (§ 9) | AFNOR XP Z12-014 use cases 20 and 21, through a secondary summary (Legifiscal) [18] | unvalidated |
+| In the electronic invoice, a deposit invoice is type code 386; the final invoice either deducts the deposits as negative lines or reports them as the amount already paid (EN 16931 BT-113), the first keeping each rate's VAT exact | built: the deposit invoice's Factur-X is a 386, and the final invoice, a 380, deducts it as lines of minus one at its price (§ 9) | AFNOR XP Z12-014 use cases 20 and 21, through a secondary summary (Legifiscal) [18] | unvalidated |
 | A credit note of part of a final invoice gives no deposit back: the goods or services returned are credited at what they cost, the deposit staying taken off what is kept | built: only a credit note of every line the final invoice sold, each charged as invoiced, carries its deposit lines; one of part of it carries none, and a return worth more than the final invoice still owes is refused there, the rest being corrected by a credit note of the deposit invoice; once credited whole, the final invoice no longer gives the deposit back, so the invoice replacing it does, once, and a deposit invoice counts against its quote for what its own credit notes left of it | the developer's ruling (docs/SPEC.md § 7, 2026-10-14 21:54); no text found | unvalidated |
 | Money received beyond what the customer's invoices owe is not an advance on a supply | the customer's « trop-perçu », recorded only while no issued invoice of theirs is still due | follows from the rules above; no text found | unvalidated |
 
@@ -229,6 +229,14 @@ invoice whose VAT was summed line by line can break BR-CO-17 (the Factur-X descr
 `vat_rounding_differs`). A French company is therefore refused « Ligne par ligne » in « Arrondi de la TVA »
 (`document.vat_rounding_point`), where a Tunisian one may choose it (TN.md § 10). Unvalidated.
 
+Two documents carry a VAT rounded in several documents, a cent or so away from their base times their rate: a final
+invoice, which gives back the VAT each deposit charged, rounded there (20 % of 100.03 less the 6.00 charged on 30.01 is
+14.01, where 20 % of 70.02 is 14.00); and the credit note completing an invoice credited in parts, which gives back what
+the others left of its VAT. The rule's official check compares the two amounts within one currency unit either way [24],
+so their Factur-X is written with the VAT they charge. The description lets a rate differ by one cent for each deposit
+line given back and each other credit note of the invoice, and still reports `vat_rounding_differs` beyond that: a
+deposit charged at another rate than the invoice's is not a rounding. Unvalidated.
+
 ## 7a. A stamp on a credit note
 
 The preset ships no stamp component: no stamp duty on French invoices was found to model. A company may still add a
@@ -297,3 +305,4 @@ value once written and sourced here. Unvalidated.
 21. Factur-X 1.09, EN16931 profile XSD, `HeaderTradeSettlementType/InvoiceReferencedDocument` minOccurs 0, maxOccurs unbounded, read in the copy shipped by the BSD-licensed `factur-x` library (akretion/factur-x, src/facturx/xsd_and_schematron/facturx-en16931/) on 2026-10-09; Peppol's semantic model gives BG-3 « one or more preceding invoices », 0..n: https://docs.peppol.eu/tdd/sk/tdd-sk/trn-tdd/semantic-model/bg-03/
 22. Livre des procédures fiscales, art. L102 B: https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000041471233/ (read through docs/research/tax-data-france.md § 3).
 23. Code de commerce, art. L123-22: https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006219327 (read through docs/research/tax-data-france.md § 3).
+24. CEN's validation artefacts for EN 16931, the CII schematron's BR-CO-17 assertion (`CalculatedAmount` within 1 of the rounded base times rate, either way): https://github.com/ConnectingEurope/eInvoicing-EN16931/blob/master/cii/schematron/CII/EN16931-CII-model.sch (read 2026-12-21).

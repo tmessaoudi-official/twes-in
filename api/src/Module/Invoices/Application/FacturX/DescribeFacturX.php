@@ -99,7 +99,7 @@ final readonly class DescribeFacturX
             $lineGaps[] = self::gap('document_tax_unsupported', ['code' => $tax->getCode()]);
         }
 
-        [$allowances, $breakdown, $breakdownGaps] = $this->vatGroups($figures, $lines, $vatCodeOfLine, $amount, $scale);
+        [$allowances, $breakdown, $breakdownGaps] = $this->vatGroups($invoice, $figures, $lines, $vatCodeOfLine, $amount, $scale);
         $categories = array_values(array_unique(array_map(static fn (CiiLine $line): string => $line->vat->category, $lines)));
 
         $sellerParty = self::seller($seller, $categories);
@@ -246,7 +246,7 @@ final readonly class DescribeFacturX
      *
      * @return array{0: list<CiiAllowance>, 1: list<CiiVatBreakdown>, 2: list<array{code: string, params: array<string, string|int|list<string>>}>}
      */
-    private function vatGroups(InvoiceFigures $figures, array $lines, array $vatCodeOfLine, \Closure $amount, int $scale): array
+    private function vatGroups(Invoice $invoice, InvoiceFigures $figures, array $lines, array $vatCodeOfLine, \Closure $amount, int $scale): array
     {
         $allowances = [];
         $breakdown = [];
@@ -272,8 +272,9 @@ final readonly class DescribeFacturX
                 $allowances[] = new CiiAllowance(Decimal::format($share, $scale), $vat);
             }
             $taxAmount = $amount($tax['amount']);
-            $expected = Decimal::format(Decimal::round(Decimal::of($basis)->mul(Decimal::of((string) $vat->rate))->div(100, Decimal::WORKING_SCALE), $scale), $scale);
-            if ($expected !== $taxAmount) {
+            $once = Decimal::round(Decimal::of($basis)->mul(Decimal::of((string) $vat->rate))->div(100, Decimal::WORKING_SCALE), $scale);
+            $reach = Decimal::of((string) self::roundedApart($invoice, $carriers))->div((new Number(10))->pow($scale), $scale);
+            if (Decimal::absolute($once->sub(Decimal::of($taxAmount)))->compare($reach) > 0) {
                 // BR-CO-17: a category's VAT is its base times its rate, rounded once; a preset rounding per line differs.
                 $gaps[] = self::gap('vat_rounding_differs', ['rate' => (string) $vat->rate]);
             }
@@ -295,6 +296,22 @@ final readonly class DescribeFacturX
         }
 
         return [$allowances, $breakdown, $gaps];
+    }
+
+    /**
+     * How many other documents rounded a share of the VAT these lines carry, each up to one unit of the currency away
+     * from the rate times the base: the deposits given back as charged, and, on a credit note, its invoice's other issued
+     * credit notes, the last one giving back what they left. EN 16931's own check allows more (docs/fiscal/FR.md § 7).
+     *
+     * @param list<int> $carriers the lines, by their index
+     */
+    private static function roundedApart(Invoice $invoice, array $carriers): int
+    {
+        $lines = $invoice->getLines();
+        $given = \count(array_filter($carriers, static fn (int $i): bool => null !== $lines[$i]->getDeduction()));
+        $others = array_filter($invoice->getCorrectedInvoice()?->getCorrections() ?? [], static fn (Invoice $other): bool => null !== $other->getIssuedFigures() && !$other->getId()->equals($invoice->getId()));
+
+        return $given + \count($others);
     }
 
     /**

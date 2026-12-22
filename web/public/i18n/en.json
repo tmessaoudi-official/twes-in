@@ -1590,7 +1590,7 @@
         "vat_exemption_undeclared": "Line {{line}}: the exemption reason of the {{regime}} regime is not given",
         "document_tax_unsupported": "The document’s tax {{code}} has no Factur-X equivalent",
         "vat_rate_shared": "The {{rate}}% rate is carried by two VAT taxes ({{codes}})",
-        "vat_rounding_differs": "The {{rate}}% VAT total does not add up to its lines"
+        "vat_rounding_differs": "The {{rate}}% VAT is not its rate on its base, rounded once"
       },
       "parts": {
         "line1": "the street",
