@@ -153,7 +153,7 @@ final class ProductResource
      * How its stock is told apart (docs/SPEC.md § 7, 2026-09-23 02:40): chosen before its first stock movement, `none`
      * for a service. Left out of a write, it is kept.
      */
-    #[ApiProperty(schema: ['type' => 'string', 'enum' => ['none', 'lot', 'serial']])]
+    #[ApiProperty(schema: ['type' => ['string', 'null'], 'enum' => ['none', 'lot', 'serial', null]])]
     #[Assert\Choice(choices: ['none', 'lot', 'serial'], groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $tracking = null;

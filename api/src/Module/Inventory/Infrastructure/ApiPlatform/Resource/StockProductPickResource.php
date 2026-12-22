@@ -100,7 +100,7 @@ final class StockProductPickResource
      * (docs/SPEC.md row 101). Null where the product has no home, and also where it has one in each of several
      * establishments: this picker knows which product was chosen, not where the goods are arriving.
      */
-    #[ApiProperty(schema: ['type' => 'string', 'format' => 'uuid', 'nullable' => true])]
+    #[ApiProperty(schema: ['type' => ['string', 'null'], 'format' => 'uuid'])]
     #[Groups([self::READ])]
     public ?string $homeLocationId = null;
 

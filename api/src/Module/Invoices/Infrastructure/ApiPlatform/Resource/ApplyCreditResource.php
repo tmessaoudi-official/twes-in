@@ -42,7 +42,7 @@ final class ApplyCreditResource
     public const string WRITE = 'apply_credit:write';
 
     /** Above 0, at most what is due and what is to the customer's credit, in the currency's decimals; left out, as much as fits. */
-    #[ApiProperty(schema: ['type' => 'string', 'pattern' => '^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$', 'example' => '100.000'])]
+    #[ApiProperty(schema: ['type' => ['string', 'null'], 'pattern' => '^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$', 'example' => '100.000'])]
     #[Groups([self::WRITE])]
     public ?string $amount = null;
 }

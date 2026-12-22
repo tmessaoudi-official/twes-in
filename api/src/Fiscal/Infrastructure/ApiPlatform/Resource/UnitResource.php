@@ -90,7 +90,7 @@ final class UnitResource
      *
      * @var array<array-key, mixed>|null
      */
-    #[ApiProperty(schema: ['type' => 'object', 'additionalProperties' => ['type' => 'string', 'maxLength' => 60]])]
+    #[ApiProperty(schema: ['type' => ['object', 'null'], 'additionalProperties' => ['type' => 'string', 'maxLength' => 60]])]
     #[Groups([self::READ, self::WRITE])]
     #[ListLimit(ListLimits::RECORD_NAMES, groups: [self::WRITE])]
     public ?array $names = null;

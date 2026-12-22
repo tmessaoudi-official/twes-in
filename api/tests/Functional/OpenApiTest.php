@@ -29,6 +29,7 @@ use App\Shared\Application\Spreadsheet\TextEncoding;
 use App\Shared\Application\Spreadsheet\UnreadableSpreadsheet;
 use App\Shared\Domain\Exception\InvalidFilter;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
 /**
  * The OpenAPI document is the contract the TypeScript client is generated from: a property the API always
@@ -131,6 +132,16 @@ final class OpenApiTest extends KernelTestCase
         foreach (self::ON_ROUTES_LEFT_OUT as $code => $path) {
             self::assertNull($openApi->getPaths()->getPath($path), "$path is in the contract now: name $code there");
         }
+    }
+
+    /** `nullable` is OpenAPI 3.0's word, which 3.1 reads as nothing: a property that may be null names it in its type. */
+    public function testNoSchemaSaysNullInAWordTheDocumentDoesNotRead(): void
+    {
+        self::bootKernel();
+        $document = json_encode(static::getContainer()->get(NormalizerInterface::class)->normalize(static::getContainer()->get(OpenApiFactoryInterface::class)(), 'json'), \JSON_THROW_ON_ERROR);
+
+        self::assertStringNotContainsString('"openapi":"3.0', $document);
+        self::assertStringNotContainsString('"nullable"', $document);
     }
 
     public function testTheProofOfACompanysEntryNamesWhatItReads(): void
@@ -335,7 +346,7 @@ final class OpenApiTest extends KernelTestCase
         self::assertSame([
             array_keys(ImportAnswers::report(new ImportReport(true, [], [], []), null)),
             array_keys(ImportAnswers::unreadable(new UnreadableImport(UnreadableImport::EMPTY), null)),
-            array_keys(ImportAnswers::undone(new ImportUndone(null, [], [], [], [], [], [], 0))),
+            ['removal', 'removed', 'kept', 'rowsKept', 'stockTakenBack', 'stockKept', 'costsKept', 'updated', 'changesPutBack', 'changesKept'],
             ['stands'],
             ['id', 'kind', 'subject', 'kept', 'items', 'removedAt', 'effectiveAt', 'state'],
             ['table'],

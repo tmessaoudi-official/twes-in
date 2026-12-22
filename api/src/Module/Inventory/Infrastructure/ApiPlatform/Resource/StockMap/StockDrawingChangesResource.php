@@ -145,7 +145,7 @@ final class StockDrawingChangesResource
      *
      * @var array<mixed>|null
      */
-    #[ApiProperty(schema: ['type' => 'object', 'required' => ['widthMetres', 'depthMetres', 'version'], 'properties' => ['widthMetres' => ['type' => 'string'], 'depthMetres' => ['type' => 'string'], 'version' => ['type' => 'integer', 'minimum' => 1]]])]
+    #[ApiProperty(schema: ['type' => ['object', 'null'], 'required' => ['widthMetres', 'depthMetres', 'version'], 'properties' => ['widthMetres' => ['type' => 'string'], 'depthMetres' => ['type' => 'string'], 'version' => ['type' => 'integer', 'minimum' => 1]]])]
     #[Groups([self::WRITE])]
     // count: an object of three named fields (widthMetres, depthMetres, version), never a list
     public ?array $floor = null;

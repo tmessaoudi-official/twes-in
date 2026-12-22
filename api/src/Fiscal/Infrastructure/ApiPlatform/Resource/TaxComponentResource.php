@@ -98,7 +98,7 @@ final class TaxComponentResource
      *
      * @var array<array-key, mixed>|null
      */
-    #[ApiProperty(schema: ['type' => 'object', 'additionalProperties' => ['type' => 'string', 'maxLength' => 120]])]
+    #[ApiProperty(schema: ['type' => ['object', 'null'], 'additionalProperties' => ['type' => 'string', 'maxLength' => 120]])]
     #[Groups([self::READ, self::WRITE])]
     #[ListLimit(ListLimits::RECORD_NAMES, groups: [self::WRITE])]
     public ?array $names = null;

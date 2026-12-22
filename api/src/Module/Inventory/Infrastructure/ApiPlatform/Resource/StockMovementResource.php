@@ -125,7 +125,7 @@ final class StockMovementResource
      * Where a move puts the goods; only a move has one. Read back as null, because a movement happens AT one location:
      * the other half of the pair is the one that says where they arrived.
      */
-    #[ApiProperty(schema: ['type' => 'string', 'format' => 'uuid', 'nullable' => true])]
+    #[ApiProperty(schema: ['type' => ['string', 'null'], 'format' => 'uuid'])]
     #[Assert\Uuid(groups: [self::WRITE], payload: ['reason' => 'unknown_choice'])]
     #[Assert\When(expression: 'this.operation === "'.self::MOVE.'"', constraints: [new Assert\NotBlank(payload: ['reason' => 'value_required'])], groups: [self::WRITE])]
     #[Groups([self::WRITE])]
