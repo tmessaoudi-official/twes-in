@@ -153,6 +153,23 @@ final class VendorMergeTest extends ApiTestCase
         self::assertSame($kept, $this->vendorOf('expense', $draft));
     }
 
+    /** An order sent since to the vendor kept went to that vendor: an undo would have it name another than its paper does. */
+    public function testTheMergeIsNotUndoneOnceAnOrderItMovedWasSent(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->vendorId('F-001'), $this->vendorId('F-002')];
+        $order = $this->anOrder($merged);
+        $merge = $this->stringAt($this->merged($kept, [$merged]), 'id');
+        $this->postJson($this->path("purchase-orders/$order/send"), null);
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+
+        $this->postJson($this->path('record-removals/'.$merge.'/restore'), null);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['error' => 'merge_transacted', 'uses' => [['table' => 'purchase_order', 'count' => 1]]], $this->json());
+        self::assertSame($kept, $this->vendorOf('purchase_order', $order));
+    }
+
     public function testAVendorStillInDraftsAloneSinceIsUndone(): void
     {
         $this->signedIn();

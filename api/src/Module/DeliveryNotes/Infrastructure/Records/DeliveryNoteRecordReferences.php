@@ -40,7 +40,8 @@ final readonly class DeliveryNoteRecordReferences implements DeclaresRecordRefer
                 ->below('delivery_note_line', 'delivery_note_id'),
             RecordReference::uses('delivery_note_line', 'product_id', 'product', RecordMerge::Moves, 'A delivery note line names the product it delivers; merged, a draft delivers the product kept, a validated note what it printed.')
                 ->through('delivery_note', 'delivery_note_id')
-                ->movingOnlyWhere('status', [DeliveryNoteStatus::Draft->value]),
+                ->movingOnlyWhere('status', [DeliveryNoteStatus::Draft->value])
+                ->transactingAt('updated_at'),
             RecordReference::ignored('delivery_note', 'received_by_contact_id', 'contact', 'A note copies who received by name; the contact it was picked from is kept beside it as history, so deleting or merging that contact leaves the note as printed.'),
             RecordReference::ignored('delivery_note', 'received_by_contact_id', 'customer', 'A note copies who received by name; the contact it was picked from is kept beside it as history, so deleting or merging that contact leaves the note as printed.')
                 ->below('contact', 'customer_id'),

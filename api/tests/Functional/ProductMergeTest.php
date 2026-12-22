@@ -246,6 +246,42 @@ final class ProductMergeTest extends ApiTestCase
         self::assertSame($kept, $this->em()->getConnection()->fetchOne('SELECT merged_into_id::text FROM product WHERE id = ?', [$merged]));
     }
 
+    /**
+     * A draft the merge pointed at the product kept, sent or validated since, printed that product: an undo would have it
+     * name another than its paper does, so it is refused, as it is once a new one names the product kept.
+     */
+    #[DataProvider('documentsHandedOver')]
+    public function testTheMergeIsNotUndoneOnceADocumentNamingTheProductKeptWasHandedOver(string $document, bool $moved): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->products['VIS-6'], $this->products['VIS-6B']];
+        $draft = fn (string $product): string => match ($document) {
+            'quote' => $this->aQuote($product),
+            'delivery_note' => $this->aDeliveryNote($product),
+            default => $this->anOrder($product),
+        };
+        $id = $moved ? $draft($merged) : null;
+        $merge = $this->stringAt($this->merged($kept, [$merged]), 'id');
+        $id ??= $draft($kept);
+        // issue-shortcut: the undo reads the document's state and when it was written; each hand-over has its own tests
+        $this->em()->getConnection()->executeStatement(\sprintf('UPDATE %s SET status = ?, updated_at = ? WHERE id = ?', $document), ['delivery_note' === $document ? 'validated' : 'sent', self::apiNow('+1 minute'), $id]);
+
+        $this->postJson($this->path('record-removals/'.$merge.'/restore'), null);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['error' => 'merge_transacted', 'uses' => [['table' => $document.'_line', 'count' => 1]]], $this->json());
+        self::assertSame($kept, $this->productOf($document.'_line', $document.'_id', $id));
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function documentsHandedOver(): iterable
+    {
+        foreach (['quote' => 'quote sent', 'delivery_note' => 'delivery note validated', 'purchase_order' => 'order sent'] as $document => $said) {
+            yield "a $said that the merge moved" => [$document, true];
+            yield "a new $said" => [$document, false];
+        }
+    }
+
     /** A draft written for the product kept since sells nothing yet: the merge is still undone. */
     public function testADraftForTheProductKeptSinceLeavesTheMergeUndone(): void
     {

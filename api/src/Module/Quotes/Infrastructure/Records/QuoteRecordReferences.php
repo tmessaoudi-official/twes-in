@@ -39,7 +39,8 @@ final readonly class QuoteRecordReferences implements DeclaresRecordReferences
                 ->where('entity_type', ManageQuotes::ENTITY_TYPE),
             RecordReference::uses('quote_line', 'product_id', 'product', RecordMerge::Moves, 'A quote line names the product it offers; merged, a draft offers the product kept, a sent quote what it printed.')
                 ->through('quote', 'quote_id')
-                ->movingOnlyWhere('status', [QuoteStatus::Draft->value]),
+                ->movingOnlyWhere('status', [QuoteStatus::Draft->value])
+                ->transactingAt('updated_at'),
             // The name is what the quote says; the contact is a link kept beside it, with no foreign key.
             RecordReference::ignored('quote', 'received_by_contact_id', 'contact', 'A quote keeps who answered as the name it copied: the contact it came from going, coming back or moving with a merge changes nothing it says.'),
             RecordReference::ignored('quote', 'received_by_contact_id', 'customer', 'A quote keeps who answered as the name it copied: the contact it came from going, coming back or moving with a merge changes nothing it says.')

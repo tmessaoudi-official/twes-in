@@ -27,7 +27,7 @@
       "alias": "« {{name}} » reste, désactivée, et renvoie vers la fiche gardée. Ce qui passe dans la fiche gardée : {{moves}}.",
       "alias_empty": "« {{name}} » reste, désactivée, et renvoie vers la fiche gardée. Rien ne passe dans la fiche gardée.",
       "alias_stays": "Ce qui reste au nom de « {{name}} », tel que les livres et le stock l’ont enregistré : {{stays}}.",
-      "undo_hint_alias": "La fusion peut être annulée pendant {{duration}}, depuis le message qui suit ou « Récemment supprimés », tant que rien n’a été reçu ni enregistré au nom de la fiche gardée.",
+      "undo_hint_alias": "La fusion peut être annulée pendant {{duration}}, depuis le message qui suit ou « Récemment supprimés », tant que rien n’a été reçu, enregistré, émis ni envoyé au nom de la fiche gardée.",
       "carries": {
         "stock": "Le stock de « {{name}} » passe à la fiche gardée : {{quantity}} sur {places, plural, one {{{places}} emplacement} other {{{places}} emplacements}}, d’une valeur de {{value}}.",
         "stock_units": "Le stock de « {{name}} » passe à la fiche gardée : {{quantity}} sur {places, plural, one {{{places}} emplacement} other {{{places}} emplacements}}.",

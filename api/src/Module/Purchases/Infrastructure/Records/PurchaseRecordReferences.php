@@ -38,10 +38,12 @@ final readonly class PurchaseRecordReferences implements DeclaresRecordReference
             RecordReference::uses('goods_receipt_line', 'purchase_order_line_id', 'purchase_order', RecordMerge::Ignored, 'A receipt\'s line names the order line it took in.')
                 ->below('purchase_order_line', 'purchase_order_id'),
             RecordReference::uses('purchase_order', 'vendor_id', 'vendor', RecordMerge::Moves, 'An order names the vendor it is placed with.')
-                ->movingOnlyWhere('status', [PurchaseOrderStatus::Draft->value]),
+                ->movingOnlyWhere('status', [PurchaseOrderStatus::Draft->value])
+                ->transactingAt('updated_at'),
             RecordReference::uses('purchase_order_line', 'product_id', 'product', RecordMerge::Moves, 'An order line names the product ordered; merged, a draft orders the product kept, a sent order what the vendor was sent.')
                 ->through('purchase_order', 'purchase_order_id')
-                ->movingOnlyWhere('status', [PurchaseOrderStatus::Draft->value]),
+                ->movingOnlyWhere('status', [PurchaseOrderStatus::Draft->value])
+                ->transactingAt('updated_at'),
         ];
     }
 }

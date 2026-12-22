@@ -27,7 +27,7 @@
       "alias": "“{{name}}” stays, switched off, and points to the record kept. What moves to the record kept: {{moves}}.",
       "alias_empty": "“{{name}}” stays, switched off, and points to the record kept. Nothing moves to the record kept.",
       "alias_stays": "What stays under “{{name}}”, as the books and the stock recorded it: {{stays}}.",
-      "undo_hint_alias": "The merge can be undone for {{duration}}, from the message that follows or from “Recently deleted”, as long as nothing has been received or recorded under the record kept.",
+      "undo_hint_alias": "The merge can be undone for {{duration}}, from the message that follows or from “Recently deleted”, as long as nothing has been received, recorded, issued or sent under the record kept.",
       "carries": {
         "stock": "The stock of “{{name}}” goes to the record kept: {{quantity}} in {places, plural, one {{{places}} place} other {{{places}} places}}, worth {{value}}.",
         "stock_units": "The stock of “{{name}}” goes to the record kept: {{quantity}} in {places, plural, one {{{places}} place} other {{{places}} places}}.",
