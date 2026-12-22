@@ -105,6 +105,11 @@ final class StockLocationResource
     #[Groups([self::READ])]
     public int $movementCount = 0;
 
+    /** The floor its rectangle is on, or none: it is drawn in one place, so no other floor's plan offers it. */
+    #[ApiProperty(writable: false)]
+    #[Groups([self::READ])]
+    public ?string $drawnOnFloorId = null;
+
     /** The version read; a revision sends back the one it was opened at, and one saved since answers 409. */
     #[Assert\NotNull(groups: [RecordVersion::REVISE], payload: ['reason' => 'value_required'])]
     #[Assert\Positive(groups: [RecordVersion::REVISE])]
@@ -129,6 +134,7 @@ final class StockLocationResource
         $resource->isDefault = $location->isDefault();
         $resource->childCount = $childCount;
         $resource->movementCount = $movementCount;
+        $resource->drawnOnFloorId = $location->getSpot()?->getArea()->getId()->toRfc4122();
         $resource->version = $location->getVersion();
 
         return $resource;

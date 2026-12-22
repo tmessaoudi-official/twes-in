@@ -517,6 +517,12 @@ final class InvitationTest extends ApiTestCase
         self::assertCount(1, $rows);
         self::assertSame($message->invitationId, $rows[0]['subjectId'] ?? null);
         self::assertSame('stranger@twes.local', $this->arrayAt($rows[0], 'params')['email'] ?? null);
+        // Both days are the company's: half past eleven in the evening UTC is the next day in Tunis.
+        $evening = self::heldNow()->setTimezone(new \DateTimeZone('UTC'))->setTime(23, 30);
+        $this->em()->getConnection()->executeStatement('UPDATE invitation SET created_at = ?, expires_at = ? WHERE id = ?', [$evening->modify('-3 days')->format('Y-m-d H:i:s'), $evening->modify('+3 days')->format('Y-m-d H:i:s'), $message->invitationId]);
+        $this->getJson($unsent);
+        $days = $this->arrayAt($this->jsonList()[0] ?? [], 'params');
+        self::assertSame([$evening->modify('-2 days')->format('Y-m-d'), $evening->modify('+4 days')->format('Y-m-d')], [$days['invitedOn'] ?? null, $days['expiresOn'] ?? null]);
 
         // Lapsing within the day, it leaves the subject with nothing written: the summary says to read it again just after,
         // in seconds from the API's clock, held still here.

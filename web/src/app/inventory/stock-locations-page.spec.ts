@@ -62,6 +62,7 @@ const site: StockLocationRow = {
   isDefault: true,
   childCount: 1,
   movementCount: 3,
+  drawnOnFloorId: null,
   version: 1,
 };
 const zone: StockLocationRow = {
@@ -74,6 +75,7 @@ const zone: StockLocationRow = {
   isDefault: false,
   childCount: 0,
   movementCount: 0,
+  drawnOnFloorId: null,
   version: 1,
 };
 const options: StockOptions = {

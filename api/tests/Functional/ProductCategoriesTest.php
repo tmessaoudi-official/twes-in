@@ -27,6 +27,25 @@ final class ProductCategoriesTest extends ApiTestCase
         $this->company = $this->createCompany('Acme');
     }
 
+    /** What each category holds is counted once for the list: as many categories again ask the database nothing more. */
+    public function testTheListAsksNoMoreForMoreCategories(): void
+    {
+        $this->signedIn(['product.read', 'product.write']);
+        $this->postJson($this->path(), ['name' => 'Matériel']);
+        $parent = $this->stringAt($this->json(), 'id');
+        $this->getJson($this->path());
+        $few = $this->tablesRead();
+        foreach (range(1, 8) as $at) {
+            $this->postJson($this->path(), ['name' => 'Rayon '.$at, 'parentId' => $parent]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        }
+
+        $this->getJson($this->path());
+
+        self::assertSame([8], array_values(array_filter(array_column($this->jsonList(), 'childCount'))));
+        self::assertSame($few, $this->tablesRead());
+    }
+
     public function testAWriterCreatesNestsRevisesAndDeletesCategories(): void
     {
         $this->signedIn(['product.read', 'product.write', 'product.remove']);

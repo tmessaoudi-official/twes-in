@@ -1091,6 +1091,7 @@ function toLocation(raw: StockLocationStockLocationRead): StockLocationRow {
     isDefault: raw.isDefault ?? false,
     childCount: raw.childCount ?? 0,
     movementCount: raw.movementCount ?? 0,
+    drawnOnFloorId: raw.drawnOnFloorId ?? null,
     // Every read carries it; a 0 would be refused by the API rather than taken for a version.
     version: raw.version ?? 0,
   };

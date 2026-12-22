@@ -100,6 +100,7 @@ final class SourceLayoutTest extends TestCase
         'App\Module\RecurringExpenses\Infrastructure\Scheduler\RunRecurringExpensesEveryHour',
         'App\Module\Recurring\Infrastructure\Scheduler\RunRecurringInvoicesEveryHour',
         'App\Module\Scanning\Infrastructure\Scheduler\ClearUntakenPhotos',
+        'App\Module\Scanning\Infrastructure\Scheduler\ForgetEndedPairings',
         'App\Module\Vendors\Infrastructure\Scheduler\MarkKeptVendorContactsEveryNight',
         'App\Records\Infrastructure\Scheduler\EndRemovalsEveryQuarterHour',
         'App\Shared\Infrastructure\Events\ListenerToRun',

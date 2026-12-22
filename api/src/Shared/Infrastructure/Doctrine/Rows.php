@@ -91,6 +91,26 @@ final class Rows
     }
 
     /**
+     * What a query grouping by an id counted, each row `id` and `counted`.
+     *
+     * @param array<array-key, mixed> $rows
+     *
+     * @return array<string, int>
+     */
+    public static function counts(array $rows): array
+    {
+        $counts = [];
+        foreach ($rows as $row) {
+            if (!\is_array($row)) {
+                throw new \UnexpectedValueException('A grouped count did not come back as rows.');
+            }
+            $counts[self::text($row['id'] ?? null)] = self::int($row['counted'] ?? null);
+        }
+
+        return $counts;
+    }
+
+    /**
      * @param list<mixed> $values
      *
      * @return list<string>

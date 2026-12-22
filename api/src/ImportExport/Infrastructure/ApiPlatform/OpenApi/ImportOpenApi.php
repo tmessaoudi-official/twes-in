@@ -106,11 +106,11 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
         $kept = ['type' => 'object', 'required' => ['reference', 'location', 'reason'], 'properties' => [
             'reference' => ['type' => 'string'],
             'location' => ['type' => 'string', 'description' => 'The stock location\'s code.'],
-            'reason' => ['type' => 'string', 'enum' => ['counted_since', 'below_zero'], 'description' => 'Counted there since, or goods gone out since so that taking it back would leave less than nothing.'],
+            'reason' => ['type' => 'string', 'enum' => ['counted_since', 'below_zero', 'product_merged'], 'description' => 'Counted there since, goods gone out since so that taking it back would leave less than nothing, or the product merged away since, whose stock went to the product kept.'],
         ]];
         $undone = [
             'type' => 'object',
-            'required' => ['removal', 'removed', 'kept', 'rowsKept', 'stockTakenBack', 'stockKept', 'updated', 'changesPutBack', 'changesKept'],
+            'required' => ['removal', 'removed', 'kept', 'rowsKept', 'stockTakenBack', 'stockKept', 'costsKept', 'updated', 'changesPutBack', 'changesKept'],
             'properties' => [
                 'removal' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'The delete « Récemment supprimés » restores whole; null when no record went.'],
                 'removed' => ['type' => 'array', 'items' => ['type' => 'object', 'required' => ['id', 'label'], 'properties' => ['id' => ['type' => 'string', 'format' => 'uuid'], 'label' => ['type' => 'string']]]],
@@ -129,6 +129,7 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                     'quantity' => ['type' => 'string', 'description' => 'What the file had brought, signed, in the unit\'s own decimals.'],
                 ]]],
                 'stockKept' => ['type' => 'array', 'items' => $kept],
+                'costsKept' => ['type' => 'array', 'description' => 'The products whose cost the goods had moved as they came in, by reference: their stock is taken back, that cost stays.', 'items' => ['type' => 'string']],
                 'updated' => ['type' => 'integer', 'description' => 'The records the file changed; for a run kept before its changes were, they stay as changed.'],
                 'changesPutBack' => ['type' => 'array', 'description' => 'The records the file changed that were written back as they were, by their label.', 'items' => ['type' => 'string']],
                 'changesKept' => ['type' => 'array', 'description' => 'What the file changed that stays: a cell someone changed since, a record gone since (no column), a value refused today, a column the undo does not put back (a product\'s home or reorder point).', 'items' => ['type' => 'object', 'required' => ['label', 'column', 'reason'], 'properties' => [

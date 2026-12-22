@@ -43,6 +43,7 @@ const location = (id: string, code: string, extra: Partial<StockLocationRow> = {
     isDefault: false,
     childCount: 0,
     movementCount: 0,
+    drawnOnFloorId: null,
     ...extra,
   }) as StockLocationRow;
 

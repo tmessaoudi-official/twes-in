@@ -832,7 +832,7 @@ export class StockMapPage implements OnInit {
       this.facade.locations(),
       rows.filter((one) => one.id !== id),
       isNewKey(id) ? null : row,
-      this.floor()?.establishmentId ?? null,
+      this.floor(),
     );
   });
   protected readonly drawingFormGroup = linkedSignal<
@@ -1795,6 +1795,7 @@ export class StockMapPage implements OnInit {
               isDefault: false,
               childCount: 0,
               movementCount: 0,
+              drawnOnFloorId: null,
               version: 0,
             },
           ]

@@ -346,8 +346,10 @@
       "stock_back": "{{reference}} à {{location}} : {{quantity}} repris.",
       "stock_kept": {
         "counted_since": "{{reference}} à {{location}} : compté depuis, le stock reste tel quel.",
-        "below_zero": "{{reference}} à {{location}} : des articles sont sortis depuis, le reprendre laisserait moins que rien."
+        "below_zero": "{{reference}} à {{location}} : des articles sont sortis depuis, le reprendre laisserait moins que rien.",
+        "product_merged": "{{reference}} à {{location}} : le produit a été fusionné depuis, son stock est passé au produit gardé."
       },
+      "cost_kept": "{{reference}} : le coût changé par ce fichier reste tel quel. Corrigez-le sur la fiche du produit.",
       "ends": {
         "not_a_member": "Rien n’est annulé : vous n’avez plus le droit d’annuler cet import depuis votre demande.",
         "company_closed": "Rien n’est annulé : l’entreprise a été fermée depuis votre demande.",

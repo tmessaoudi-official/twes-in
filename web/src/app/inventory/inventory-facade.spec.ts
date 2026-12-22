@@ -21,6 +21,7 @@ const site: StockLocationRow = {
   isDefault: true,
   childCount: 0,
   movementCount: 1,
+  drawnOnFloorId: null,
   version: 1,
 };
 const options: StockOptions = {

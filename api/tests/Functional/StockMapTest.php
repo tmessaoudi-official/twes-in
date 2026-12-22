@@ -9,8 +9,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Files\Domain\Model\StoredFile;
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Module\Inventory\Domain\ValueObject\StockLocationKind;
+use App\Records\Infrastructure\Scheduler\EndRemovalsEveryQuarterHour;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use Symfony\Component\HttpFoundation\Response;
@@ -113,11 +115,22 @@ final class StockMapTest extends ApiTestCase
 
     public function testAPlanBehindTheDrawingIsPlacedWithItsWidthInMetres(): void
     {
-        $this->signedIn(['stock.read', 'stock.write']);
+        $this->signedIn(['stock.read', 'stock.write', 'stock.remove']);
         $this->postJson($this->path('stock-floors'), ['establishmentId' => $this->establishmentId, 'name' => 'Rez-de-chaussée', 'level' => 0, 'widthMetres' => '24', 'depthMetres' => '15']);
         $ground = $this->stringAt($this->json(), 'id');
         $read = $this->intAt($this->json(), 'version');
-        $file = Uuid::v7()->toRfc4122();
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $other = $this->createCompany('Voisin');
+        [$picture, $theirs, $receipt] = [new StoredFile($company, 'plan.png', 'image/png', 'plan', null, self::heldNow()), new StoredFile($other, 'plan.png', 'image/png', 'plan', null, self::heldNow()), new StoredFile($company, 'recu.pdf', 'application/pdf', 'recu', null, self::heldNow())];
+        array_map($this->em()->persist(...), [$picture, $theirs, $receipt]);
+        $this->em()->flush();
+        $file = $picture->getId()->toRfc4122();
+        foreach (['no file at all' => Uuid::v7(), 'another company\'s' => $theirs->getId(), 'no picture' => $receipt->getId()] as $what => $wrong) {
+            $this->sendJson('PUT', $this->path('stock-floors', $ground), ['name' => 'Rez-de-chaussée', 'level' => 0, 'widthMetres' => '24', 'depthMetres' => '15', 'imageFileId' => $wrong->toRfc4122(), 'imageMetresWide' => '24', 'imageOpacity' => 40, 'version' => $read]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $what);
+            self::assertSame([['imageFileId', 'plan_not_a_picture']], array_map(static fn (array $one): array => [$one['propertyPath'], $one['reason']], $this->refusals()), $what);
+        }
 
         $this->sendJson('PUT', $this->path('stock-floors', $ground), ['name' => 'Rez-de-chaussée', 'level' => 0, 'widthMetres' => '24', 'depthMetres' => '15', 'imageFileId' => $file, 'imageMetresWide' => '24', 'imageOpacity' => 40, 'version' => $read]);
 
@@ -128,6 +141,17 @@ final class StockMapTest extends ApiTestCase
         $this->sendJson('PUT', $this->path('stock-floors', $ground), ['name' => 'Rez-de-chaussée', 'level' => 0, 'widthMetres' => '24', 'depthMetres' => '15', 'imageFileId' => $file, 'imageMetresWide' => null, 'imageOpacity' => 40, 'version' => $this->intAt($this->json(), 'version')]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertStringContainsString('imageMetresWide', (string) $this->client->getResponse()->getContent());
+
+        // The floor gone for good, its picture serves nothing: it goes with it, and no other file does.
+        $this->postJson($this->path('record-removals'), ['subject' => 'venue_area', 'ids' => [$ground]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->moveClock('+25 hours');
+        try {
+            static::getContainer()->get(EndRemovalsEveryQuarterHour::class)();
+            self::assertEqualsCanonicalizing([$theirs->getId()->toRfc4122(), $receipt->getId()->toRfc4122()], $this->em()->getConnection()->fetchFirstColumn('SELECT id::text FROM file'));
+        } finally {
+            $this->clockBack();
+        }
     }
 
     /**
@@ -170,6 +194,7 @@ final class StockMapTest extends ApiTestCase
         $this->getJson($this->path('stock-locations'));
         self::assertContains('R1', array_column($this->jsonList(), 'code'), 'a location that is no longer drawn is still a location');
         self::assertNull($this->spotOf($this->rackId), 'undrawn while its floor is in the bin');
+        self::assertSame(['R2' => $upstairs], array_column($this->jsonList(), 'drawnOnFloorId', 'code'), 'each place drawn says its floor');
         self::assertSame($upstairsSpot, $this->spotOf($upstairsRack), 'a location drawn on another floor stays drawn there');
 
         $this->postJson($this->path("record-removals/$removal/restore"), null);
@@ -217,6 +242,27 @@ final class StockMapTest extends ApiTestCase
         self::assertSame($spot, $this->spotOf($this->rackId), 'still drawn upstairs');
         $this->getJson($this->path('stock-floors', $ground).'/drawings');
         self::assertSame([], $this->jsonList(), 'nothing of it drawn on the floor put back');
+    }
+
+    /** What each place holds and where it is drawn is read once for the list: more places, drawn too, ask nothing more. */
+    public function testTheLocationsListAsksNoMoreForMorePlaces(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write']);
+        $this->locations();
+        $ground = $this->floor();
+        $this->postJson($this->path('stock-floors', $ground).'/drawings', $this->drawing(['locationId' => $this->rackId]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->getJson($this->path('stock-locations'));
+        $few = $this->tablesRead();
+        foreach (range(10, 15) as $at) {
+            $this->postJson($this->path('stock-floors', $ground).'/drawings', $this->drawing($this->newPlace('rack', 'R'.$at, 'Rayonnage '.$at)));
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        }
+
+        $this->getJson($this->path('stock-locations'));
+
+        self::assertSame(array_fill(0, 7, $ground), array_values(array_filter(array_column($this->jsonList(), 'drawnOnFloorId'))));
+        self::assertSame($few, $this->tablesRead());
     }
 
     /** A floor put back on a level another floor has taken since is refused, and stays in the bin. */
@@ -763,6 +809,9 @@ final class StockMapTest extends ApiTestCase
         $upstairs = $this->stringAt($this->json(), 'id');
         $this->postJson($this->path('stock-floors', $upstairs).'/drawings', $this->drawing($this->newPlace('rack', 'R3', 'Rayonnage 3')));
         $elsewhere = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path('stock-locations'), ['establishmentId' => $this->establishmentId, 'parentId' => null, 'kind' => 'rack', 'code' => 'R9', 'name' => 'Rayonnage 9']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $loose = $this->stringAt($this->json(), 'id');
         $changes = $this->path('stock-floors', $ground).'/drawing-changes';
 
         foreach ([
@@ -776,7 +825,8 @@ final class StockMapTest extends ApiTestCase
             ['moves[0].version', ['moves' => [['drawingId' => $rack, ...$this->drawing([])]]]],
             ['moves[1].version', ['moves' => [$this->moved($rack), $this->moved($other, ['version' => 0])]]],
             ['draws[0].locationId', ['moves' => [$this->moved($rack)], 'draws' => [['locationId' => Uuid::v7()->toRfc4122(), ...$this->drawing([])]]]],
-            ['draws[1].locationId', ['draws' => [['locationId' => $rackLocation, ...$this->drawing([])], ['locationId' => $rackLocation, ...$this->drawing([])]]]],
+            ['draws[0].locationId', ['draws' => [['locationId' => $rackLocation, ...$this->drawing([])]]]],
+            ['draws[1].locationId', ['draws' => [['locationId' => $loose, ...$this->drawing([])], ['locationId' => $loose, ...$this->drawing([])]]]],
             ['moves', ['moves' => ['first' => $this->moved($rack)]]],
             ['moves[0].y', ['moves' => [['drawingId' => $rack, 'x' => '7']]]],
         ] as [$field, $body]) {

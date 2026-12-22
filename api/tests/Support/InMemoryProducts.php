@@ -169,6 +169,19 @@ final class InMemoryProducts implements ProductRepository
         return \count(array_filter($this->products, static fn (Product $p) => true === $p->getCategory()?->getId()->equals($categoryId)));
     }
 
+    public function countsByCategory(Uuid $companyId): array
+    {
+        $counts = [];
+        foreach ($this->products as $one) {
+            $id = $one->getCategory()?->getId()->toRfc4122();
+            if (null !== $id && $one->getCompany()->getId()->equals($companyId)) {
+                $counts[$id] = ($counts[$id] ?? 0) + 1;
+            }
+        }
+
+        return $counts;
+    }
+
     public function save(Product $product): void
     {
         if (!\in_array($product, $this->products, true)) {

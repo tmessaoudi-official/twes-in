@@ -775,6 +775,19 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
         return $this->entityManager->getRepository(StockMovement::class)->count(['location' => $locationId]);
     }
 
+    public function countsByLocation(Uuid $companyId): array
+    {
+        return Rows::counts($this->entityManager->createQueryBuilder()
+            ->select('IDENTITY(m.location) AS id', 'COUNT(m.id) AS counted')
+            ->from(StockMovement::class, 'm')
+            ->where('m.company = :company')
+            ->andWhere('m.location IS NOT NULL')
+            ->setParameter('company', $companyId, 'uuid')
+            ->groupBy('m.location')
+            ->getQuery()
+            ->getArrayResult());
+    }
+
     public function countOf(Uuid $productId, Uuid $locationId): int
     {
         return $this->entityManager->getRepository(StockMovement::class)->count(['product' => $productId, 'location' => $locationId]);

@@ -119,6 +119,11 @@ class StoredFile implements CompanyOwned
         return $this->mime;
     }
 
+    public function isPicture(): bool
+    {
+        return str_starts_with($this->mime, 'image/');
+    }
+
     public function getSize(): int
     {
         return $this->size;

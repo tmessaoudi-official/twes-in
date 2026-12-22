@@ -191,7 +191,7 @@ final readonly class ScanningOpenApi implements OpenApiFactoryInterface
         $paths->addPath('/api/scan-pairings/{id}/realtime-token', new PathItem(post: new Operation(
             operationId: 'scanPairingRealtimeToken',
             tags: $tags,
-            responses: ['200' => $json('RealtimeToken', 'A connection token for the pairing\'s channel alone'), '404' => $refused, '410' => $refused],
+            responses: ['200' => $json('RealtimeToken', 'A connection token for the pairing\'s channel alone'), '404' => $refused, '410' => $refused, '429' => new Response('Too fast')],
             summary: 'The phone\'s realtime connection token',
             parameters: [$pairing, $key],
         )));

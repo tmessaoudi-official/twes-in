@@ -35,6 +35,9 @@ class ScanPairing implements CompanyOwned
     /** How long the pairing outlives the computer tab's last word; the tab renews it well within this. */
     public const int ALIVE_SECONDS = 90;
 
+    /** How long a pairing over stays, so its phone is still told it ended, before its row is forgotten. */
+    public const int FORGOTTEN_AFTER_SECONDS = 86_400;
+
     private const int TAB_MAX = 64;
 
     #[ORM\Id]
@@ -107,8 +110,10 @@ class ScanPairing implements CompanyOwned
         $this->claimedAt = $now;
     }
 
-    /** Refuses unless this is the claimed pairing's key and the computer tab is still there. */
-    /** The key before anything else: only the phone holding it may hear that the pairing has ended. */
+    /**
+     * Refuses unless this is the claimed pairing's key and the computer tab is still there: the key before anything
+     * else, since only the phone holding it may hear that the pairing has ended.
+     */
     public function authorise(string $key, \DateTimeImmutable $now): void
     {
         if (null === $this->keyHash || !hash_equals($this->keyHash, hash('sha256', $key))) {

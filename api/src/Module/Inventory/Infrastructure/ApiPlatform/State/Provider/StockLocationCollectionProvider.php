@@ -30,6 +30,13 @@ final readonly class StockLocationCollectionProvider implements ProviderInterfac
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), StockPermission::READ);
 
-        return array_map(fn (StockLocation $location) => StockLocationResource::of($location, $this->manage->childCount($location), $this->manage->movementCount($location)), $this->manage->list($company));
+        // The two counts of every location read once for the list, not once per row.
+        ['children' => $children, 'movements' => $movements] = $this->manage->counts($company);
+
+        return array_map(static function (StockLocation $location) use ($children, $movements): StockLocationResource {
+            $id = $location->getId()->toRfc4122();
+
+            return StockLocationResource::of($location, $children[$id] ?? 0, $movements[$id] ?? 0);
+        }, $this->manage->list($company));
     }
 }

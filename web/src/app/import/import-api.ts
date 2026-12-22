@@ -290,6 +290,10 @@ function undoneOf(answer: Readonly<Record<string, unknown>>): ImportUndone {
     Array.isArray(answer[key]) ? (answer[key] as Record<string, unknown>[]) : [];
   const text = (row: Record<string, unknown>, key: string): string =>
     typeof row[key] === 'string' ? row[key] : '';
+  const texts = (key: string): string[] =>
+    Array.isArray(answer[key])
+      ? (answer[key] as unknown[]).filter((item): item is string => typeof item === 'string')
+      : [];
   return {
     removal: typeof answer['removal'] === 'string' ? answer['removal'] : null,
     removed: rows('removed').map((item) => ({ id: text(item, 'id'), label: text(item, 'label') })),
@@ -318,12 +322,9 @@ function undoneOf(answer: Readonly<Record<string, unknown>>): ImportUndone {
       location: text(stock, 'location'),
       reason: text(stock, 'reason'),
     })),
+    costsKept: texts('costsKept'),
     updated: typeof answer['updated'] === 'number' ? answer['updated'] : 0,
-    changesPutBack: Array.isArray(answer['changesPutBack'])
-      ? (answer['changesPutBack'] as unknown[]).filter(
-          (label): label is string => typeof label === 'string',
-        )
-      : [],
+    changesPutBack: texts('changesPutBack'),
     changesKept: rows('changesKept').map((change) => ({
       label: text(change, 'label'),
       column: typeof change['column'] === 'string' ? change['column'] : null,

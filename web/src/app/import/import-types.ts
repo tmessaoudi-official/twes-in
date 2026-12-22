@@ -263,8 +263,10 @@ export interface ImportUndone {
   /** Rows that are no record of their own (a product's link to a vendor) left with why, `vendor_has_code`. */
   rowsKept: readonly { label: string; reason: string }[];
   stockTakenBack: readonly { reference: string; location: string; quantity: string }[];
-  /** Why stock stayed: `counted_since` or `below_zero`. */
+  /** Why stock stayed: `counted_since`, `below_zero` or `product_merged`. */
   stockKept: readonly { reference: string; location: string; reason: string }[];
+  /** The products whose cost the goods had moved, which stays as the file left it, by reference. */
+  costsKept: readonly string[];
   updated: number;
   /** The records whose values the file changed, put back as they were. */
   changesPutBack: readonly string[];

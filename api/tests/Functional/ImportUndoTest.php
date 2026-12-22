@@ -311,6 +311,71 @@ final class ImportUndoTest extends ApiTestCase
     }
 
     /**
+     * A product the file counted down, merged away since: its stock went to the product kept, so that part stays and is
+     * said, and the rest of the file is still taken back.
+     */
+    public function testStockOfAProductMergedAwaySinceIsKeptAndTheRestIsTakenBack(): void
+    {
+        [$run, $other] = $this->countedThenMerged();
+
+        $this->undo($run);
+
+        $this->assertImportStands();
+        $answer = $this->json();
+        self::assertSame([['reference' => 'P-OLD', 'reason' => 'product_merged']], $this->fields($this->arrayAt($answer, 'stockKept'), 'reference', 'reason'));
+        self::assertSame(['P-SEC'], array_column($this->arrayAt($answer, 'stockTakenBack'), 'reference'));
+        self::assertSame(['0.000', '4.000', '2.000'], [$this->onHand('P-OLD'), $this->onHand('P-SEC'), $this->onHand($other)]);
+    }
+
+    /** The other way round: merged after the undo, the product takes no stock back, so the bin says why and restores nothing. */
+    public function testAProductMergedAwaySinceTheUndoRefusesTheRestore(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.remove', 'product.cost.read', 'stock.read', 'stock.write']);
+        $run = $this->imported('products', "reference,name,unit_code,unit_price_net,cost_price,stock_add\nP-SEC,Vis,H87,1,0.2,\nVIS-NEW,Vis neuve,H87,1,0.2,5\nP-OLD,Marteau,H87,12,4,3\n", 'upsert');
+        $this->undo($run);
+        $this->assertImportStands();
+        $removal = $this->stringAt($this->json(), 'removal');
+        $this->postJson($this->path('products'), $this->product('P-KEPT'));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->path('record-merges'), ['subject' => 'product', 'keptId' => $this->stringAt($this->json(), 'id'), 'ids' => [$this->productId]]);
+        self::assertResponseIsSuccessful();
+
+        $this->queueJob($this->path('record-removals/'.$removal.'/restore-job'));
+
+        $this->assertImportStopped();
+        self::assertSame(['restore_conflict', 'stock_movement'], [$this->json()['error'], $this->json()['table']]);
+        self::assertSame('0.000', $this->onHand('P-OLD'));
+    }
+
+    /**
+     * Goods a file received moved their product's cost, as any receipt does where the company chose so: taking the goods
+     * back leaves that cost, and the undo names the product, without the figure, which not everybody may read.
+     */
+    public function testTheCostAFileMovedStaysAndIsSaid(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read', 'stock.read', 'stock.write']);
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $this->em()->persist(new Setting(SettingAddress::company($company), 'stock.cost_on_receive', 'last', self::heldNow()));
+        $this->em()->flush();
+        $run = $this->imported('opening-stock', "reference,stock_add,unit_cost\nP-OLD,5,12000\n");
+        self::assertSame('12000.0000', $this->em()->getConnection()->fetchOne('SELECT cost_price FROM product WHERE reference = ?', ['P-OLD']));
+
+        $this->undo($run);
+
+        $this->assertImportStands();
+        self::assertSame(['P-OLD'], array_column($this->arrayAt($this->json(), 'stockTakenBack'), 'reference'));
+        self::assertSame(['P-OLD'], $this->json()['costsKept'] ?? null);
+        self::assertSame('12000.0000', $this->em()->getConnection()->fetchOne('SELECT cost_price FROM product WHERE reference = ?', ['P-OLD']));
+        // The same undo, on a file that moved no cost, names nobody.
+        $this->em()->getConnection()->executeStatement("UPDATE setting SET value = '\"manual\"' WHERE key = 'stock.cost_on_receive'");
+        $quiet = $this->imported('opening-stock', "reference,stock_add,unit_cost\nP-OLD,5,9000\n", 'upsert');
+        $this->undo($quiet);
+        $this->assertImportStands();
+        self::assertSame([], $this->json()['costsKept'] ?? null);
+    }
+
+    /**
      * A company may have such an undo refused whole rather than keep part of the stock (import.undo_stock_conflict): it
      * names each product and place standing in its way, and nothing is taken back.
      */
@@ -747,6 +812,34 @@ final class ImportUndoTest extends ApiTestCase
     private function import(string $subject, string $contents, string $mode, bool $dryRun = false, array $choices = []): void
     {
         $this->importFile($this->path('import-jobs/'.$subject), $subject.'.csv', $contents, ['mode' => $mode, 'dryRun' => $dryRun ? '1' : '0', 'choices' => $choices]);
+    }
+
+    /** @return array{string, string} a file that counted P-OLD from 5 to 2 and P-SEC from 4 to 1, and the product P-OLD was merged into since */
+    private function countedThenMerged(): array
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.remove', 'product.cost.read', 'stock.read', 'stock.write']);
+        foreach (['P-SEC', 'P-KEPT'] as $reference) {
+            $this->postJson($this->path('products'), $this->product($reference));
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        }
+        $kept = $this->stringAt($this->json(), 'id');
+        $this->imported('opening-stock', "reference,stock_count\nP-OLD,5\nP-SEC,4\n", 'upsert');
+        // A count in the same second is taken as after, so the second file is a minute later.
+        $this->moveClock('+1 minute');
+        $run = $this->imported('opening-stock', "reference,stock_count\nP-OLD,2\nP-SEC,1\n", 'upsert');
+        $this->postJson($this->path('record-merges'), ['subject' => 'product', 'keptId' => $kept, 'ids' => [$this->productId]]);
+        self::assertResponseIsSuccessful();
+
+        return [$run, 'P-KEPT'];
+    }
+
+    /** @return array<string, mixed> */
+    private function product(string $reference): array
+    {
+        $unit = $this->em()->getConnection()->fetchOne('SELECT unit_id FROM product WHERE reference = ?', ['P-OLD']);
+        self::assertIsString($unit);
+
+        return ['reference' => $reference, 'name' => $reference, 'kind' => 'goods', 'unitId' => $unit, 'unitPriceNet' => '12'];
     }
 
     private function undo(string $run): void

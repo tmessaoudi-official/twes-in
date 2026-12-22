@@ -271,6 +271,19 @@ final readonly class DoctrineProductRepository implements ProductRepository
         return $this->entityManager->getRepository(Product::class)->count(['category' => $categoryId]);
     }
 
+    public function countsByCategory(Uuid $companyId): array
+    {
+        return Rows::counts($this->entityManager->createQueryBuilder()
+            ->select('IDENTITY(p.category) AS id', 'COUNT(p.id) AS counted')
+            ->from(Product::class, 'p')
+            ->where('p.company = :company')
+            ->andWhere('p.category IS NOT NULL')
+            ->setParameter('company', $companyId, 'uuid')
+            ->groupBy('p.category')
+            ->getQuery()
+            ->getArrayResult());
+    }
+
     public function save(Product $product): void
     {
         $this->entityManager->persist($product);

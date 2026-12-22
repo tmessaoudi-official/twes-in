@@ -10,12 +10,14 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Venue\Application;
 
 use App\Audit\Application\AuditEntry;
+use App\Files\Domain\Model\StoredFile;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
 use App\Tests\Support\FakeTransactions;
 use App\Tests\Support\InMemoryAuditTrail;
 use App\Tests\Support\InMemoryEstablishments;
 use App\Tests\Support\InMemoryRecordVersions;
+use App\Tests\Support\InMemoryStoredFiles;
 use App\Tests\Support\InMemoryVenueAreas;
 use App\Tests\Support\InMemoryVenueSpots;
 use App\Tests\Support\InMemoryVenueStructures;
@@ -48,6 +50,7 @@ final class ArrangeVenueTest extends TestCase
     private FakeTransactions $transactions;
     private ClockInterface $clock;
     private ArrangeVenue $venue;
+    private InMemoryStoredFiles $files;
     private Uuid $actor;
 
     protected function setUp(): void
@@ -58,12 +61,13 @@ final class ArrangeVenueTest extends TestCase
         $establishments = new InMemoryEstablishments();
         $establishments->save($this->establishment);
         $this->areas = new InMemoryVenueAreas();
+        $this->files = new InMemoryStoredFiles();
         $this->spots = new InMemoryVenueSpots();
         $this->structures = new InMemoryVenueStructures();
         $this->transactions = new FakeTransactions();
         $this->audit = new InMemoryAuditTrail($this->transactions);
         $this->actor = Uuid::v7();
-        $this->venue = new ArrangeVenue($this->areas, $this->spots, $this->structures, $establishments, $this->audit, $this->clock, $this->transactions, new InMemoryRecordVersions());
+        $this->venue = new ArrangeVenue($this->areas, $this->spots, $this->structures, $establishments, $this->audit, $this->clock, $this->transactions, new InMemoryRecordVersions(), $this->files);
     }
 
     public function testAFloorIsDrawnOncePerLevelAndIsListedFromTheGroundUp(): void
@@ -186,7 +190,7 @@ final class ArrangeVenueTest extends TestCase
     public function testAPlanBehindTheDrawingIsPlacedWithItsWidthInMetres(): void
     {
         $ground = $this->venue->addArea($this->company, $this->establishment->getId(), 'Rez-de-chaussée', 0, $this->actor);
-        $file = Uuid::v7();
+        $file = $this->picture();
 
         $shown = $this->venue->showPlan($this->company, $ground->getId(), $file, '24', 40, $this->actor);
 
@@ -203,7 +207,7 @@ final class ArrangeVenueTest extends TestCase
     public function testSavingTheSamePlanAgainTellsNobody(): void
     {
         $ground = $this->venue->addArea($this->company, $this->establishment->getId(), 'Rez-de-chaussée', 0, $this->actor);
-        $file = Uuid::v7();
+        $file = $this->picture();
         // The scale is written differently and means the same 24 metres, so it is the same plan.
         $this->venue->showPlan($this->company, $ground->getId(), $file, '24', 40, $this->actor);
         $recorded = \count($this->audit->entries);
@@ -213,6 +217,14 @@ final class ArrangeVenueTest extends TestCase
         self::assertCount($recorded, $this->audit->entries, 'an unchanged plan is not a revision, so no open plan is told to read itself again');
         $this->venue->showPlan($this->company, $ground->getId(), $file, '24', 35, $this->actor);
         self::assertCount($recorded + 1, $this->audit->entries, 'a changed opacity is');
+    }
+
+    private function picture(): Uuid
+    {
+        $picture = new StoredFile($this->company, 'plan.png', 'image/png', 'plan', null, $this->clock->now());
+        $this->files->save($picture);
+
+        return $picture->getId();
     }
 
     public function testAnAreaThatIsNotThisCompanysIsNotFound(): void

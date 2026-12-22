@@ -109,7 +109,7 @@ final class StockFloorResource
     #[Groups([self::READ, self::WRITE])]
     public int $imageOpacity = 35;
 
-    /** How many rectangles are drawn on it, so a screen can offer to remove an empty floor without asking first. */
+    /** How many rectangles are drawn on it: said beside the floor, whose delete the plan offers once nothing is drawn on it. */
     #[ApiProperty(writable: false)]
     #[Groups([self::READ])]
     public int $drawingCount = 0;

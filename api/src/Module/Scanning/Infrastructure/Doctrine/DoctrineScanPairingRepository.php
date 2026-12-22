@@ -73,4 +73,17 @@ final readonly class DoctrineScanPairingRepository implements ScanPairingReposit
 
         return $pairings;
     }
+
+    public function forgetOverBefore(\DateTimeImmutable $moment): int
+    {
+        // A pairing ended by its tab was alive until about then as well, so the tab's last word dates both.
+        $forgotten = $this->entityManager->createQueryBuilder()
+            ->delete(ScanPairing::class, 'p')
+            ->where('p.aliveUntil < :moment')
+            ->setParameter('moment', $moment)
+            ->getQuery()
+            ->execute();
+
+        return \is_int($forgotten) ? $forgotten : throw new \LogicException('A delete answers how many rows it took.');
+    }
 }

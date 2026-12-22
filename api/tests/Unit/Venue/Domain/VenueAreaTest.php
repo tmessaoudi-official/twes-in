@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Venue\Domain;
 
+use App\Files\Domain\Model\StoredFile;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
 use App\Venue\Domain\Exception\InvalidVenue;
@@ -16,7 +17,6 @@ use App\Venue\Domain\Model\VenueArea;
 use App\Venue\Domain\ValueObject\PlanRect;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Uid\Uuid;
 
 /**
  * A floor refused says why on the field of its form: the floor's form shows its name, its level, its size and the plan
@@ -31,9 +31,9 @@ final class VenueAreaTest extends TestCase
         yield 'a floor named past the column' => [static fn (VenueArea $floor, \DateTimeImmutable $now) => $floor->rename(str_repeat('é', VenueArea::NAME_MAX + 1), 0, $now), 'name', 'invalid_text', ['max' => VenueArea::NAME_MAX]];
         yield 'a level past the highest' => [static fn (VenueArea $floor, \DateTimeImmutable $now) => $floor->rename('Étage', VenueArea::LEVEL_MAX + 1, $now), 'level', 'whole_number_between', ['min' => VenueArea::LEVEL_MIN, 'max' => VenueArea::LEVEL_MAX]];
         yield 'a plan more than opaque' => [static fn (VenueArea $floor, \DateTimeImmutable $now) => $floor->showPlan(null, null, 101, $now), 'imageOpacity', 'whole_number_between', ['min' => 0, 'max' => 100]];
-        yield 'a plan with no width' => [static fn (VenueArea $floor, \DateTimeImmutable $now) => $floor->showPlan(Uuid::v7(), null, 40, $now), 'imageMetresWide', 'value_required', []];
-        yield 'a plan of no width' => [static fn (VenueArea $floor, \DateTimeImmutable $now) => $floor->showPlan(Uuid::v7(), '0', 40, $now), 'imageMetresWide', 'above_zero', []];
-        yield 'a plan wider than the limit' => [static fn (VenueArea $floor, \DateTimeImmutable $now) => $floor->showPlan(Uuid::v7(), '20000', 40, $now), 'imageMetresWide', 'at_most', ['max' => PlanRect::LIMIT]];
+        yield 'a plan with no width' => [static fn (VenueArea $floor, \DateTimeImmutable $now) => $floor->showPlan(new StoredFile($floor->getCompany(), 'plan.png', 'image/png', 'plan', null, $now), null, 40, $now), 'imageMetresWide', 'value_required', []];
+        yield 'a plan of no width' => [static fn (VenueArea $floor, \DateTimeImmutable $now) => $floor->showPlan(new StoredFile($floor->getCompany(), 'plan.png', 'image/png', 'plan', null, $now), '0', 40, $now), 'imageMetresWide', 'above_zero', []];
+        yield 'a plan wider than the limit' => [static fn (VenueArea $floor, \DateTimeImmutable $now) => $floor->showPlan(new StoredFile($floor->getCompany(), 'plan.png', 'image/png', 'plan', null, $now), '20000', 40, $now), 'imageMetresWide', 'at_most', ['max' => PlanRect::LIMIT]];
         yield 'a floor of no width' => [static fn (VenueArea $floor, \DateTimeImmutable $now) => $floor->measure('0', '12', $now), 'widthMetres', 'above_zero', []];
         yield 'a floor\'s depth in words' => [static fn (VenueArea $floor, \DateTimeImmutable $now) => $floor->measure('24', 'douze', $now), 'depthMetres', 'not_a_number', []];
     }

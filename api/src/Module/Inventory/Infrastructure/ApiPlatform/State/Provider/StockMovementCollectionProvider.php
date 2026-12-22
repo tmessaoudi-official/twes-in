@@ -62,6 +62,8 @@ final readonly class StockMovementCollectionProvider implements ProviderInterfac
             $resource->withoutStock = isset($short[$movement->getId()->toRfc4122()]);
             $resource->reversedById = $reversedBy[$movement->getId()->toRfc4122()] ?? null;
             $resource->reversible = $resource->reversible && null === $resource->reversedById;
+            // Nor does a receipt taken back wait for its cost any more.
+            $resource->costToComplete = $resource->costToComplete && null === $resource->reversedById;
 
             return $resource;
         });

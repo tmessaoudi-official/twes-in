@@ -27,7 +27,7 @@ final readonly class StockMoveFailureWatch implements DeclaresWatch
 {
     public const string MOVE_FAILED = 'stock.move_failed';
 
-    private const string ROWS = 'SELECT f.id, f.document_id, f.move, f.number, f.failed_at::date AS failed_on, f.failed_at
+    private const string ROWS = 'SELECT f.id, f.document_id, f.move, f.number, (f.failed_at AT TIME ZONE \'UTC\' AT TIME ZONE :zone)::date AS failed_on, f.failed_at
           FROM stock_move_failure f
          WHERE f.company_id = :company';
 
@@ -64,7 +64,7 @@ final readonly class StockMoveFailureWatch implements DeclaresWatch
     {
         self::known($kind);
 
-        return (int) self::text($this->connection->fetchOne('SELECT COUNT(*) FROM ('.self::ROWS.') watched', ['company' => $company->getId()->toRfc4122()]));
+        return (int) self::text($this->connection->fetchOne('SELECT COUNT(*) FROM ('.self::ROWS.') watched', ['company' => $company->getId()->toRfc4122(), 'zone' => $company->getTimezone()]));
     }
 
     public function page(string $kind, Company $company, \DateTimeImmutable $today, PageRequest $request): Page
@@ -75,7 +75,7 @@ final readonly class StockMoveFailureWatch implements DeclaresWatch
         }
         $rows = $this->connection->fetchAllAssociative(
             self::ROWS.' ORDER BY f.failed_at, f.id LIMIT :limit OFFSET :offset',
-            ['company' => $company->getId()->toRfc4122(), 'limit' => $request->size, 'offset' => $request->offset()],
+            ['company' => $company->getId()->toRfc4122(), 'zone' => $company->getTimezone(), 'limit' => $request->size, 'offset' => $request->offset()],
         );
 
         return new Page(array_map(static fn (array $row): WatchItem => new WatchItem(self::MOVE_FAILED, self::text($row['document_id']), [

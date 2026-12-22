@@ -712,7 +712,11 @@ export function rebased(
     return ok;
   };
   const drawnPlaces = new Set(savedDrawings.map((one) => one.locationId));
-  const known = new Set(locations.map((one) => one.id));
+  const known = new Set(
+    locations
+      .filter((one) => one.drawnOnFloorId === null || one.drawnOnFloorId === draft.floorId)
+      .map((one) => one.id),
+  );
   const keep = <V>(
     entries: Readonly<Record<string, V>>,
     test: (id: string, value: V) => boolean,

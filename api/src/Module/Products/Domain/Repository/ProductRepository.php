@@ -88,5 +88,8 @@ interface ProductRepository
     /** How many products, active or not, the category holds directly. */
     public function countInCategory(Uuid $categoryId): int;
 
+    /** @return array<string, int> by category id, how many products, active or not, each that holds any holds directly */
+    public function countsByCategory(Uuid $companyId): array;
+
     public function save(Product $product): void;
 }

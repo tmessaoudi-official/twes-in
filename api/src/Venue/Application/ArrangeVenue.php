@@ -14,6 +14,7 @@ use App\Audit\Application\AuditTrail;
 use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
+use App\Files\Domain\Repository\StoredFileRepository;
 use App\Shared\Application\RecordChanged;
 use App\Shared\Application\RecordVersions;
 use App\Shared\Application\Transactions;
@@ -62,6 +63,7 @@ final readonly class ArrangeVenue implements DeclaresAuditActions
         private ClockInterface $clock,
         private Transactions $transactions,
         private RecordVersions $versions,
+        private StoredFileRepository $files,
     ) {
     }
 
@@ -153,7 +155,11 @@ final readonly class ArrangeVenue implements DeclaresAuditActions
     {
         return $this->transactions->run(function () use ($company, $areaId, $imageFileId, $metresWide, $opacity, $actorUserId): VenueArea {
             $area = $this->area($company, $areaId);
-            if ($area->showPlan($imageFileId, $metresWide, $opacity, $this->clock->now())) {
+            $image = null === $imageFileId ? null : $this->files->ofIdsInCompany([$imageFileId], $company->getId())[0] ?? null;
+            if (null !== $imageFileId && true !== $image?->isPicture()) {
+                throw new InvalidVenue('imageFileId', 'A plan is a picture the company keeps.', 'plan_not_a_picture');
+            }
+            if ($area->showPlan($image, $metresWide, $opacity, $this->clock->now())) {
                 $this->areas->save($area);
                 $this->record(self::AREA_TYPE, $area->getId(), self::AREA_REVISED, $actorUserId, $company);
             }

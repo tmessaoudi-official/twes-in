@@ -156,6 +156,8 @@ export interface StockLocationRow {
   isDefault: boolean;
   childCount: number;
   movementCount: number;
+  /** The floor its rectangle is on, or null: drawn in one place, it is offered to no other floor's plan. */
+  drawnOnFloorId: string | null;
   /** The version read, which a revision sends back. */
   version: number;
 }

@@ -64,6 +64,7 @@ const place = (id: string, code: string): StockLocationRow => ({
   isDefault: false,
   childCount: 0,
   movementCount: 0,
+  drawnOnFloorId: null,
   version: 1,
 });
 
@@ -244,15 +245,16 @@ describe('the plan draft', () => {
     draft = placeStructure(draft, 'w1', { ...at(4, 8), depth: 0.25 }, wall);
     draft = addDrawing(draft, at(1, 1), { locationId: 'loc-gone' }).draft;
     draft = addDrawing(draft, at(2, 2), { locationId: 'loc-free' }).draft;
+    draft = addDrawing(draft, at(3, 3), { locationId: 'loc-upstairs' }).draft;
 
     const { draft: kept, dropped } = rebased(
       draft,
       [A, { ...B, version: 4 }],
       [],
-      [place('loc-free', 'R7')],
+      [place('loc-free', 'R7'), { ...place('loc-upstairs', 'R8'), drawnOnFloorId: 'f2' }],
     );
 
-    expect(dropped).toBe(3);
+    expect(dropped).toBe(4);
     expect(Object.keys(kept.drawings)).toEqual(['a']);
     expect(kept.structures).toEqual({});
     expect(kept.newDrawings.map((one) => one.place)).toEqual([{ locationId: 'loc-free' }]);

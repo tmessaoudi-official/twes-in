@@ -27,4 +27,7 @@ interface ScanPairingRepository
 
     /** @return list<ScanPairing> every pairing of that person not yet ended */
     public function unendedOf(Uuid $userId): array;
+
+    /** Removes every pairing over, ended or its tab gone, before that moment; how many were. */
+    public function forgetOverBefore(\DateTimeImmutable $moment): int;
 }

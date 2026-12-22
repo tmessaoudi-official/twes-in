@@ -114,6 +114,7 @@ PostgresSessionHandler::CONNECTION_IDLE_TTL kept when an idle database connectio
 DemoEntryController::TRY_AGAIN_AFTER kept the seconds a busy demo pool says to wait
 ScanPairing::CLAIM_WITHIN_SECONDS kept a pairing code's life, a security window
 ScanPairing::ALIVE_SECONDS kept the scanner's heartbeat
+ScanPairing::FORGOTTEN_AFTER_SECONDS kept how long a dead row nobody reads stays, a technical bound
 ScanPhoto::WAITS_SECONDS kept how long a phone's photo waits for its tab
 PhonePhotos::HELD_MAX kept the photos one pairing holds between phone and tab
 

@@ -477,6 +477,19 @@ final class InMemoryStockMovements implements StockMovementRepository
         return \count(array_filter($this->movements, static fn (StockMovement $m) => $m->getLocation()->getId()->equals($locationId)));
     }
 
+    public function countsByLocation(Uuid $companyId): array
+    {
+        $counts = [];
+        foreach ($this->movements as $one) {
+            $id = $one->getLocation()->getId()->toRfc4122();
+            if ($one->getCompany()->getId()->equals($companyId)) {
+                $counts[$id] = ($counts[$id] ?? 0) + 1;
+            }
+        }
+
+        return $counts;
+    }
+
     public function countOf(Uuid $productId, Uuid $locationId): int
     {
         return \count(array_filter(

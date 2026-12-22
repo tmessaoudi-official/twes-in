@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Venue\Domain\Model;
 
+use App\Files\Domain\Model\StoredFile;
 use App\Shared\Domain\Service\CompanyOwned;
 use App\Shared\Domain\Service\TypedText;
 use App\Tenancy\Domain\Model\Company;
@@ -32,6 +33,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Table(name: 'venue_area')]
 #[ORM\Index(name: 'idx_venue_area_company', columns: ['company_id'])]
 #[ORM\Index(name: 'idx_venue_area_establishment', columns: ['establishment_id'])]
+#[ORM\Index(name: 'idx_venue_area_image_file', columns: ['image_file_id'])]
 #[ORM\UniqueConstraint(name: 'uniq_venue_area_establishment_level', columns: ['establishment_id', 'level'])]
 class VenueArea implements CompanyOwned
 {
@@ -59,8 +61,9 @@ class VenueArea implements CompanyOwned
     #[ORM\Column]
     private int $level;
 
-    #[ORM\Column(type: 'uuid', nullable: true)]
-    private ?Uuid $imageFileId = null;
+    #[ORM\ManyToOne(targetEntity: StoredFile::class)]
+    #[ORM\JoinColumn(name: 'image_file_id', nullable: true)]
+    private ?StoredFile $imageFile = null;
 
     /** How much of the plan shows through, 0 to 100: a scan is a guide, never the drawing. */
     #[ORM\Column(options: ['default' => 35])]
@@ -137,13 +140,13 @@ class VenueArea implements CompanyOwned
      *
      * @throws InvalidVenue
      */
-    public function showPlan(?Uuid $imageFileId, ?string $metresWide, int $opacity, \DateTimeImmutable $now): bool
+    public function showPlan(?StoredFile $image, ?string $metresWide, int $opacity, \DateTimeImmutable $now): bool
     {
         if ($opacity < 0 || $opacity > 100) {
             throw new InvalidVenue('imageOpacity', 'An opacity is a whole number from 0 to 100.', 'whole_number_between', ['min' => 0, 'max' => 100]);
         }
         $width = null;
-        if (null !== $imageFileId) {
+        if (null !== $image) {
             if (null === $metresWide) {
                 throw new InvalidVenue('imageMetresWide', 'A plan is placed by saying how many metres wide it really is.', 'value_required');
             }
@@ -157,10 +160,10 @@ class VenueArea implements CompanyOwned
         }
         // Measured after normalizing, so re-saving an unchanged form says nothing: it is the same plan at the same
         // scale, and an audit row for it would tell every other open plan to read itself again for nothing.
-        if ([$imageFileId?->toRfc4122(), $width, $opacity] === [$this->imageFileId?->toRfc4122(), $this->imageMetresWide, $this->imageOpacity]) {
+        if ([$image?->getId()->toRfc4122(), $width, $opacity] === [$this->imageFile?->getId()->toRfc4122(), $this->imageMetresWide, $this->imageOpacity]) {
             return false;
         }
-        $this->imageFileId = $imageFileId;
+        $this->imageFile = $image;
         $this->imageMetresWide = $width;
         $this->imageOpacity = $opacity;
         $this->updatedAt = $now;
@@ -200,7 +203,7 @@ class VenueArea implements CompanyOwned
 
     public function getImageFileId(): ?Uuid
     {
-        return $this->imageFileId;
+        return $this->imageFile?->getId();
     }
 
     public function getImageOpacity(): int

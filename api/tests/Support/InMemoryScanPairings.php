@@ -55,4 +55,9 @@ final class InMemoryScanPairings implements ScanPairingRepository
             static fn (ScanPairing $pairing): bool => null === $pairing->getEndedAt() && $pairing->getUser()->getId()->equals($userId),
         ));
     }
+
+    public function forgetOverBefore(\DateTimeImmutable $moment): int
+    {
+        throw new \LogicException('Only the database forgets pairings: ScanPairingTest holds it.');
+    }
 }

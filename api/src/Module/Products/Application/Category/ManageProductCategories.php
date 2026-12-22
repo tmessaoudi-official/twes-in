@@ -65,6 +65,12 @@ final readonly class ManageProductCategories implements DeclaresAuditActions
         return $this->categories->countChildren($category->getId());
     }
 
+    /** @return array{children: array<string, int>, products: array<string, int>} both counts of every category, by its id, a category with none left out */
+    public function counts(Company $company): array
+    {
+        return ['children' => $this->categories->childCounts($company->getId()), 'products' => $this->products->countsByCategory($company->getId())];
+    }
+
     /**
      * @throws ProductCategoryNameTaken
      * @throws InvalidProductCategory

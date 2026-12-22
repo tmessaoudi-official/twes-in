@@ -44,7 +44,6 @@ use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tenancy\Domain\ValueObject\CompanyProfile;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Symfony\Bridge\Doctrine\Middleware\Debug\DebugDataHolder;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -1634,24 +1633,6 @@ Cheville 10 mm,6191234567897
     private function companyPath(): string
     {
         return '/api/companies/'.$this->company->getId()->toRfc4122();
-    }
-
-    /** @return array<string, int> how many times the last request read each table, from Doctrine's own record of it */
-    private function tablesRead(): array
-    {
-        $holder = $this->client->getContainer()->get('doctrine.debug_data_holder');
-        self::assertInstanceOf(DebugDataHolder::class, $holder);
-        $read = [];
-        foreach ($holder->getData() as $queries) {
-            foreach ($queries as $query) {
-                self::assertIsString($query['sql']);
-                if (1 === preg_match('/^\s*SELECT\b.*?\bFROM\s+(\w+)/is', $query['sql'], $from)) {
-                    $read[$from[1]] = ($read[$from[1]] ?? 0) + 1;
-                }
-            }
-        }
-
-        return $read;
     }
 
     private function products(): int

@@ -346,8 +346,10 @@
       "stock_back": "{{reference}} at {{location}}: {{quantity}} taken back.",
       "stock_kept": {
         "counted_since": "{{reference}} at {{location}}: counted since, the stock stays as it is.",
-        "below_zero": "{{reference}} at {{location}}: goods went out since, taking it back would leave less than nothing."
+        "below_zero": "{{reference}} at {{location}}: goods went out since, taking it back would leave less than nothing.",
+        "product_merged": "{{reference}} at {{location}}: the product was merged since, its stock went to the product kept."
       },
+      "cost_kept": "{{reference}}: the cost this file changed stays as it is. Correct it on the product’s page.",
       "ends": {
         "not_a_member": "Nothing was undone: since you asked, you may no longer undo this import.",
         "company_closed": "Nothing was undone: the company was closed since you asked.",

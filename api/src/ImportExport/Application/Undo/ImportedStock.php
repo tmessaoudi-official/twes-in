@@ -20,9 +20,10 @@ interface ImportedStock
 {
     /**
      * Takes back every movement the import wrote that still stands, where nothing has come to stand on it since: a count
-     * taken there since, or goods gone out so that taking it back would leave less than nothing, keep it.
+     * taken there since, goods gone out so that taking it back would leave less than nothing, or a product merged away
+     * since, keep it. `costsKept` names the products whose cost the goods had moved, which stays as they left it.
      *
-     * @return array{takenBack: list<array{reference: string, location: string, quantity: string}>, kept: list<array{reference: string, location: string, reason: string}>}
+     * @return array{takenBack: list<array{reference: string, location: string, quantity: string}>, kept: list<array{reference: string, location: string, reason: string}>, costsKept: list<string>}
      */
     public function takeBack(Company $company, Uuid $runId, Uuid $undoId, ?Uuid $actorUserId): array;
 

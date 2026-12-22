@@ -75,6 +75,7 @@ function place(id: string, code: string): StockLocationRow {
     isDefault: id === 'r1',
     childCount: 0,
     movementCount: 0,
+    drawnOnFloorId: null,
     version: 1,
   };
 }

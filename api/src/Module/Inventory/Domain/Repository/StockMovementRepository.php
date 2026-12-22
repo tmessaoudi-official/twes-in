@@ -223,6 +223,9 @@ interface StockMovementRepository
     /** How many movements a location has seen. */
     public function countAt(Uuid $locationId): int;
 
+    /** @return array<string, int> by location id, how many movements each that saw any has */
+    public function countsByLocation(Uuid $companyId): array;
+
     /** How many movements a product has seen at a location: none means its stock there was never opened. */
     public function countOf(Uuid $productId, Uuid $locationId): int;
 }

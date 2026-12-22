@@ -14,6 +14,7 @@ use App\ImportExport\Application\Export\ExportMomentsSettings;
 use App\ImportExport\Application\Export\ExportQuery;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Domain\Model\StockMovement;
+use App\Module\Inventory\Domain\Repository\StockMovementRepository;
 use App\Module\Inventory\Domain\ValueObject\StockMovementSearch;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Payload\StockMovementSearchReader;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Security\StockPermission;
@@ -33,7 +34,7 @@ final readonly class StockMovementExport implements DeclaresExport
 {
     private const int BATCH = 200;
 
-    public function __construct(private KeepStock $stock, private ReadSetting $settings)
+    public function __construct(private KeepStock $stock, private StockMovementRepository $movements, private ReadSetting $settings)
     {
     }
 
@@ -66,8 +67,11 @@ final readonly class StockMovementExport implements DeclaresExport
             $answer = $this->stock->searchMovements($company, $search, new PageRequest($page, self::BATCH));
             // What the list marks on a row is a column of its file, read once for the page as the list reads it.
             $short = array_flip($this->stock->soldWithoutStock($company, $answer->items));
+            // A receipt taken back waits for its cost no more, as the list says of it.
+            $reversed = $this->movements->reversalsOf(array_map(static fn (StockMovement $movement) => $movement->getId(), $answer->items), $company->getId());
             foreach ($answer->items as $movement) {
-                yield self::row($movement, $moments, isset($short[$movement->getId()->toRfc4122()]));
+                $id = $movement->getId()->toRfc4122();
+                yield self::row($movement, $moments, isset($short[$id]), isset($reversed[$id]));
             }
             if ($page * self::BATCH >= $answer->total || [] === $answer->items) {
                 return;
@@ -76,7 +80,7 @@ final readonly class StockMovementExport implements DeclaresExport
     }
 
     /** @return list<string> */
-    private static function row(StockMovement $movement, FileMoments $moments, bool $withoutStock): array
+    private static function row(StockMovement $movement, FileMoments $moments, bool $withoutStock, bool $takenBack): array
     {
         $product = $movement->getProduct();
         $location = $movement->getLocation();
@@ -95,7 +99,7 @@ final readonly class StockMovementExport implements DeclaresExport
             $movement->getLot()?->getExpiresOn()?->format('Y-m-d') ?? '',
             $movement->getReason()->value ?? '',
             $movement->getNote() ?? '',
-            $movement->isCostToComplete() ? 'yes' : 'no',
+            $movement->isCostToComplete() && !$takenBack ? 'yes' : 'no',
             $withoutStock ? 'yes' : 'no',
         ];
     }

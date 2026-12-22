@@ -590,6 +590,7 @@ describe('ImportApi', () => {
       rowsKept: [{ label: 'VIS-6X40', reason: 'vendor_has_code' }],
       stockTakenBack: [{ reference: 'VIS-6X40', location: 'A1', quantity: '3' }],
       stockKept: [{ reference: 'P-OLD', location: 'A1', reason: 'below_zero' }],
+      costsKept: ['VIS-6X40'],
       updated: 2,
       changesPutBack: ['CLI-0002 Atlas'],
       changesKept: [

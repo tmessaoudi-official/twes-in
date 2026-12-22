@@ -78,6 +78,7 @@ class StaticLoader implements TranslateLoader {
           stock_title: 'Stock',
           stock_back: '{{reference}} à {{location}} : {{quantity}} repris.',
           stock_kept: { below_zero: '{{reference}} à {{location}} : sorti depuis.' },
+          cost_kept: '{{reference}} : le coût reste.',
           put_back: '{{count}} remises comme avant',
           changes_kept_title: 'Modifications gardées',
           changes_kept: {
@@ -1575,6 +1576,7 @@ describe('ImportPage', () => {
         rowsKept: [{ label: 'VIS-6X40', reason: 'vendor_has_code' }],
         stockTakenBack: [{ reference: 'VIS-6X40', location: 'A1', quantity: '2.5' }],
         stockKept: [{ reference: 'P-OLD', location: 'A1', reason: 'below_zero' }],
+        costsKept: ['VIS-6X40'],
         updated: 2,
         changesPutBack: [],
         changesKept: [],
@@ -1596,7 +1598,11 @@ describe('ImportPage', () => {
       const stock = [
         ...fixture.nativeElement.querySelectorAll('[data-testid="import-undone-stock"] li'),
       ].map((item: Element) => item.textContent!.trim());
-      expect(stock).toEqual(['VIS-6X40 à A1 : 2,5 repris.', 'P-OLD à A1 : sorti depuis.']);
+      expect(stock).toEqual([
+        'VIS-6X40 à A1 : 2,5 repris.',
+        'P-OLD à A1 : sorti depuis.',
+        'VIS-6X40 : le coût reste.',
+      ]);
     });
 
     it('says what the undo put back as it was, and each change it kept with why', async () => {
@@ -1607,6 +1613,7 @@ describe('ImportPage', () => {
         rowsKept: [],
         stockTakenBack: [],
         stockKept: [],
+        costsKept: [],
         updated: 3,
         changesPutBack: ['CLI-0001 Carthage', 'CLI-0002 Atlas'],
         changesKept: [

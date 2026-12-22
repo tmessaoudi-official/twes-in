@@ -33,6 +33,7 @@ use App\Module\Products\Infrastructure\Scheduler\LetRemovedPhotosGoEveryHour;
 use App\Module\Recurring\Infrastructure\Scheduler\RunRecurringInvoicesEveryHour;
 use App\Module\RecurringExpenses\Infrastructure\Scheduler\RunRecurringExpensesEveryHour;
 use App\Module\Scanning\Infrastructure\Scheduler\ClearUntakenPhotos;
+use App\Module\Scanning\Infrastructure\Scheduler\ForgetEndedPairings;
 use App\Module\Vendors\Infrastructure\Scheduler\MarkKeptVendorContactsEveryNight;
 use App\Records\Infrastructure\Scheduler\EndRemovalsEveryQuarterHour;
 use App\Shared\Infrastructure\Events\RunListener;
@@ -59,6 +60,7 @@ final class BackgroundWorkScopeTest extends TestCase
     private const array SCOPES = [
         CheckDataEveryNight::class => 'every company at once, on purpose: each check groups its findings by company and tells the operators counts, never contents',
         ClearUntakenPhotos::class => 'every company at once, on purpose: a phone photo nobody took is cleared by its age alone',
+        ForgetEndedPairings::class => 'every company at once, on purpose: a phone lent as a scanner is forgotten by its age alone, once over for a day',
         TendDemoSandboxesEveryFiveMinutes::class => 'each sandbox done with, locked by its own id, removed with the one company and the one owner it names; then no company: it counts the sandboxes, read across companies, and queues new ones, which have none yet',
         SandboxToBuildHandler::class => 'the sandbox by its id, and the company it opens for that sandbox alone, named by id in every step',
         EndErasuresEveryQuarterHour::class => 'each due erasure, locked by its own id, ends the company or account it names',

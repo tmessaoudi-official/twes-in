@@ -259,6 +259,7 @@ final class StockMapStepTest extends ApiTestCase
         $this->postJson($this->path('stock-floors', $upstairs).'/drawings', $this->drawing(['newLocationKind' => 'rack', 'newLocationCode' => 'R9', 'newLocationName' => 'Rayonnage 9']));
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $upstairsRack = $this->stringAt($this->json(), 'id');
+        $upstairsPlace = $this->stringAt($this->json(), 'locationId');
         $before = $this->floorAsItStands();
         $codes = $this->codes();
         $since = $this->auditCount();
@@ -298,6 +299,10 @@ final class StockMapStepTest extends ApiTestCase
             ['moves[0].locationId', ['moves' => [['drawingId' => $other, ...$this->drawing([]), 'version' => 1, 'locationId' => $rackPlace]]], 'place_drawn_elsewhere'],
             ['moves[1].locationId', [...$start, 'moves' => [...$start['moves'], ['drawingId' => $other, ...$this->drawing([]), 'version' => 1, 'locationId' => $rackPlace]]], 'place_drawn_elsewhere'],
             ['moves[1].locationId', ['moves' => [['drawingId' => $rack, ...$this->drawing([]), 'version' => 1, 'locationId' => $loose], ['drawingId' => $other, ...$this->drawing([]), 'version' => 1, 'locationId' => $loose]]], 'place_drawn_twice'],
+            ['moves[1].locationId', [...$start, 'moves' => [...$start['moves'], ['drawingId' => $other, ...$this->drawing([]), 'version' => 1, 'locationId' => $upstairsPlace]]], 'place_on_other_floor', ['floor' => 'Étage 1']],
+            // Drawn again here, its rectangle upstairs, or the one here the step says nothing of, would go without a word.
+            ['draws[0].locationId', [...$start, 'draws' => [['locationId' => $upstairsPlace, ...$this->drawing(['y' => '12'])]]], 'place_on_other_floor', ['floor' => 'Étage 1']],
+            ['draws[0].locationId', ['draws' => [['locationId' => $rackPlace, ...$this->drawing(['y' => '12'])]]], 'place_drawn_elsewhere'],
             ['draws[0].locationId', [...$start, 'moves' => [['drawingId' => $rack, ...$this->drawing([]), 'version' => 1, 'locationId' => $loose]], 'draws' => [['locationId' => $loose, ...$this->drawing(['y' => '12'])]]], 'place_drawn_twice'],
             ['moves[1].drawingId', [...$start, 'moves' => [...$start['moves'], ['drawingId' => Uuid::v7()->toRfc4122(), ...$this->drawing([]), 'version' => 1]]], 'rectangle_gone'],
             ['moves[1].drawingId', [...$start, 'moves' => [...$start['moves'], ['drawingId' => $rack, ...$this->drawing([]), 'version' => 1]]], 'rectangle_named_twice'],

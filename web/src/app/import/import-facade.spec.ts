@@ -588,6 +588,7 @@ describe('ImportFacade', () => {
       rowsKept: [],
       stockTakenBack: [],
       stockKept: [],
+      costsKept: [],
       updated: 0,
       changesPutBack: [],
       changesKept: [],

@@ -13,6 +13,7 @@ use App\Identity\Domain\Model\User;
 use App\Module\Scanning\Domain\Model\ScanPairing;
 use App\Module\Scanning\Domain\Model\ScanPhoto;
 use App\Module\Scanning\Infrastructure\Scheduler\ClearUntakenPhotos;
+use App\Module\Scanning\Infrastructure\Scheduler\ForgetEndedPairings;
 use App\ModuleRegistry\Domain\Model\ModuleState;
 use App\Shared\Application\RealtimePublisher;
 use App\Shared\Infrastructure\Realtime\HmacJwt;
@@ -406,6 +407,32 @@ final class ScanPairingTest extends ApiTestCase
 
             static::getContainer()->get(ClearUntakenPhotos::class)();
             self::assertSame(0, $this->em()->getRepository(ScanPhoto::class)->count([]), 'and cleared');
+        } finally {
+            $this->clockBack();
+        }
+    }
+
+    /** A pairing over for a day serves nobody: its row, which names a person and a tab, goes; one still open stays. */
+    public function testAPairingOverForADayIsForgotten(): void
+    {
+        [$ended] = $this->open();
+        $this->sendJson('DELETE', $this->pairingPath($ended));
+        self::assertResponseIsSuccessful();
+        [$lapsed] = $this->open('tab-2');
+        [$live] = $this->open('tab-3');
+        $ids = fn (): array => $this->em()->getConnection()->fetchFirstColumn('SELECT id::text FROM scan_pairing ORDER BY created_at, id');
+        $forget = static fn () => static::getContainer()->get(ForgetEndedPairings::class)();
+
+        try {
+            $this->moveClock('+23 hours');
+            $forget();
+            self::assertEqualsCanonicalizing([$ended, $lapsed, $live], $ids(), 'over for less than a day');
+
+            $this->moveClock('+25 hours');
+            // The third's tab said it was there just now, however long ago it was opened.
+            $this->em()->getConnection()->executeStatement('UPDATE scan_pairing SET alive_until = ? WHERE id = ?', [self::apiNow('+1 minute'), $live]);
+            $forget();
+            self::assertSame([$live], $ids());
         } finally {
             $this->clockBack();
         }

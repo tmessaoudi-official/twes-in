@@ -41,6 +41,10 @@ final class ScanningOpenApiTest extends KernelTestCase
                 };
                 self::assertNotNull($operation, "$name answers $method in the document");
                 self::assertNotEmpty($operation->getOperationId(), "$name has an operationId");
+                // Every call the phone makes with its key spends that phone's budget, so each may be told it goes too fast.
+                if (str_starts_with($route->getPath(), '/api/scan-pairings/')) {
+                    self::assertArrayHasKey('429', $operation->getResponses() ?? [], "$name says it may answer « too fast »");
+                }
             }
             ++$checked;
         }

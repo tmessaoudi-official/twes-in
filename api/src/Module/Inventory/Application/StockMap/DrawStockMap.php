@@ -551,7 +551,9 @@ final readonly class DrawStockMap
                 continue;
             }
             $field = "moves[$at].locationId";
-            $drawnOn = $this->placeFor($company, $floor, $locationId, $field)->getSpot()?->getId();
+            $drawn = $this->placeFor($company, $floor, $locationId, $field)->getSpot();
+            $this->refuseDrawnOnAnotherFloor($drawn, $floor, $field);
+            $drawnOn = $drawn?->getId();
             if (isset($placed[$locationId->toRfc4122()])) {
                 throw new InvalidStockLocation($field, 'A place is drawn once in a step.', 'place_drawn_twice');
             }
@@ -562,11 +564,24 @@ final readonly class DrawStockMap
         }
         foreach ($step->draws as $at => [$locationId]) {
             $field = "draws[$at].locationId";
-            $drawnOn = $this->placeFor($company, $floor, $locationId, $field)->getSpot()?->getId()->toRfc4122();
-            if (isset($placed[$locationId->toRfc4122()]) || (null !== $drawnOn && isset($touched[$drawnOn]))) {
+            $drawn = $this->placeFor($company, $floor, $locationId, $field)->getSpot();
+            $this->refuseDrawnOnAnotherFloor($drawn, $floor, $field);
+            if (isset($placed[$locationId->toRfc4122()]) || (null !== $drawn && isset($touched[$drawn->getId()->toRfc4122()]))) {
                 throw new InvalidStockLocation($field, 'A place is drawn once in a step, and not over a rectangle the step moves or undraws.', 'place_drawn_twice');
             }
+            // Drawn over a rectangle the step says nothing of, that one would go unsaid and « Annuler » could not put it back.
+            if (null !== $drawn) {
+                throw new InvalidStockLocation($field, 'This place is drawn on another rectangle, which the step keeps: undraw that one in the same step.', 'place_drawn_elsewhere');
+            }
             $placed[$locationId->toRfc4122()] = true;
+        }
+    }
+
+    /** @throws InvalidStockLocation when the place is drawn on another floor, whose rectangle a step of this one cannot touch */
+    private function refuseDrawnOnAnotherFloor(?VenueSpot $drawn, VenueArea $floor, string $field): void
+    {
+        if (null !== $drawn && !$drawn->getArea()->getId()->equals($floor->getId())) {
+            throw new InvalidStockLocation($field, 'This place is drawn on another floor: undraw it there first.', 'place_on_other_floor', ['floor' => $drawn->getArea()->getName()]);
         }
     }
 

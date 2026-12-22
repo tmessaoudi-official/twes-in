@@ -11,6 +11,7 @@ namespace App\Module\Inventory\Infrastructure\Doctrine;
 
 use App\Module\Inventory\Domain\Model\StockLocation;
 use App\Module\Inventory\Domain\Repository\StockLocationRepository;
+use App\Shared\Infrastructure\Doctrine\Rows;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -22,7 +23,17 @@ final readonly class DoctrineStockLocationRepository implements StockLocationRep
 
     public function ofCompany(Uuid $companyId): array
     {
-        return $this->entityManager->getRepository(StockLocation::class)->findBy(['company' => $companyId], ['code' => 'ASC', 'id' => 'ASC']);
+        // Each place's rectangle comes with it, since the list says which floor it is on: one read, not one per place drawn.
+        return Rows::entities($this->entityManager->createQueryBuilder()
+            ->select('l', 's')
+            ->from(StockLocation::class, 'l')
+            ->leftJoin('l.spot', 's')
+            ->where('l.company = :company')
+            ->setParameter('company', $companyId)
+            ->orderBy('l.code', \SortDirection::Ascending)
+            ->addOrderBy('l.id', \SortDirection::Ascending)
+            ->getQuery()
+            ->getResult(), StockLocation::class);
     }
 
     public function ofIdsInCompany(array $ids, Uuid $companyId): array
@@ -73,6 +84,19 @@ final readonly class DoctrineStockLocationRepository implements StockLocationRep
     public function countChildren(Uuid $locationId): int
     {
         return $this->entityManager->getRepository(StockLocation::class)->count(['parent' => $locationId]);
+    }
+
+    public function childCounts(Uuid $companyId): array
+    {
+        return Rows::counts($this->entityManager->createQueryBuilder()
+            ->select('IDENTITY(l.parent) AS id', 'COUNT(l.id) AS counted')
+            ->from(StockLocation::class, 'l')
+            ->where('l.company = :company')
+            ->andWhere('l.parent IS NOT NULL')
+            ->setParameter('company', $companyId, 'uuid')
+            ->groupBy('l.parent')
+            ->getQuery()
+            ->getArrayResult());
     }
 
     public function save(StockLocation $location): void

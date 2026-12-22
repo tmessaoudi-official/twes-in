@@ -134,6 +134,7 @@ const rack: StockLocationRow = {
   isDefault: false,
   childCount: 0,
   movementCount: 0,
+  drawnOnFloorId: null,
   version: 1,
 };
 const zone: StockLocationRow = { ...rack, id: 'l2', kind: 'zone', code: 'Z1', name: 'Visserie' };

@@ -43,6 +43,7 @@ use App\Texts\Application\OverrideText;
 use App\Texts\Domain\ValueObject\TextAddress;
 use Doctrine\Bundle\DoctrineBundle\DataCollector\DoctrineDataCollector;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bridge\Doctrine\Middleware\Debug\DebugDataHolder;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\Clock;
@@ -653,6 +654,24 @@ abstract class ApiTestCase extends WebTestCase
         $em->persist(new Role(Role::CLERK, ['company.read'], null, self::heldNow()));
         $em->persist(new Role(Role::ACCOUNTANT, ['company.read'], null, self::heldNow()));
         $em->flush();
+    }
+
+    /** @return array<string, int> how many times the last request read each table, from Doctrine's own record of it */
+    protected function tablesRead(): array
+    {
+        $holder = $this->client->getContainer()->get('doctrine.debug_data_holder');
+        self::assertInstanceOf(DebugDataHolder::class, $holder);
+        $read = [];
+        foreach ($holder->getData() as $queries) {
+            foreach ($queries as $query) {
+                self::assertIsString($query['sql']);
+                if (1 === preg_match('/^\s*SELECT\b.*?\bFROM\s+(\w+)/is', $query['sql'], $from)) {
+                    $read[$from[1]] = ($read[$from[1]] ?? 0) + 1;
+                }
+            }
+        }
+
+        return $read;
     }
 
     /** Signs in; for an account createUser enrolled, the code step too, leaving the answer a one-step login gives. */

@@ -346,8 +346,10 @@
       "stock_back": "{{reference}} في {{location}}: سُحب {{quantity}}.",
       "stock_kept": {
         "counted_since": "{{reference}} في {{location}}: جُرد منذ ذلك، فيبقى المخزون كما هو.",
-        "below_zero": "{{reference}} في {{location}}: خرجت سلع منذ ذلك، وسحبه يترك أقل من لا شيء."
+        "below_zero": "{{reference}} في {{location}}: خرجت سلع منذ ذلك، وسحبه يترك أقل من لا شيء.",
+        "product_merged": "{{reference}} في {{location}}: دُمج المنتج منذ ذلك، وانتقل مخزونه إلى المنتج المحتفظ به."
       },
+      "cost_kept": "{{reference}}: تبقى التكلفة التي غيّرها هذا الملف كما هي. صحّحها في صفحة المنتج.",
       "ends": {
         "not_a_member": "لم يُلغَ شيء: لم يعد لديك حق إلغاء هذا الاستيراد منذ طلبك.",
         "company_closed": "لم يُلغَ شيء: أُغلقت الشركة منذ طلبك.",

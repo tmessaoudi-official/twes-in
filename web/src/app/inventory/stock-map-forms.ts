@@ -126,7 +126,7 @@ const EXISTING_PLACE = 'existing';
 
 /**
  * One rectangle: which location it is drawn for, and where it sits. A location is drawn in one place, so the ones
- * already drawn are not offered again — except the one being edited, which must stay offered or its own form could
+ * already drawn, on this floor or on another, are not offered again — except the one being edited, which must stay offered or its own form could
  * not be saved back. A bin is never offered: it is placed in its rack's front view (decision 2). Only the places of
  * the floor's own establishment are offered, since a floor belongs to one.
  *
@@ -138,7 +138,7 @@ export function drawingForm(
   locations: readonly StockLocationRow[],
   drawings: readonly StockDrawingRow[],
   editing: StockDrawingRow | null,
-  establishmentId: string | null = null,
+  floor: Pick<StockFloorRow, 'id' | 'establishmentId'> | null = null,
 ): FormDescriptor {
   const drawnElsewhere = new Set(
     drawings.filter((drawn) => drawn.id !== editing?.id).map((drawn) => drawn.locationId),
@@ -147,7 +147,9 @@ export function drawingForm(
     (location) =>
       DRAWABLE_STOCK_LOCATION_KINDS.includes(location.kind) &&
       !drawnElsewhere.has(location.id) &&
-      (establishmentId === null || location.establishmentId === establishmentId),
+      (floor === null ||
+        (location.establishmentId === floor.establishmentId &&
+          (location.drawnOnFloorId === null || location.drawnOnFloorId === floor.id))),
   );
   const picker = {
     id: 'locationId',

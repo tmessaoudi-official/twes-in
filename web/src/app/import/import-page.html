@@ -513,7 +513,11 @@
           }
         </ul>
       }
-      @if (undone.stockTakenBack.length > 0 || undone.stockKept.length > 0) {
+      @if (
+        undone.stockTakenBack.length > 0 ||
+        undone.stockKept.length > 0 ||
+        undone.costsKept.length > 0
+      ) {
         <h3 class="text-lg font-semibold">{{ 'import.undo.stock_title' | translate }}</h3>
         <ul class="m-0 flex list-none flex-col gap-1 p-0" data-testid="import-undone-stock">
           @for (stock of undone.stockTakenBack; track $index) {
@@ -537,6 +541,12 @@
                 'import.undo.stock_kept.' + stock.reason
                   | translate: { reference: stock.reference, location: stock.location }
               }}
+            </li>
+          }
+          @for (reference of undone.costsKept; track $index) {
+            <!-- value-direction: a text in the screen's language -->
+            <li class="text-on-surface-variant">
+              {{ 'import.undo.cost_kept' | translate: { reference } }}
             </li>
           }
         </ul>

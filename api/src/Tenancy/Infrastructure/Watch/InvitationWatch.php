@@ -30,7 +30,7 @@ final readonly class InvitationWatch implements DeclaresWatch, ComesDueWithTime
     public const string UNSENT = 'members.invitation_unsent';
 
     private const string ROWS = 'SELECT i.id, i.email, i.role_name, (r.id IS NOT NULL AND r.company_id IS NULL) AS built_in,
-               i.created_at::date AS invited_on, i.expires_at::date AS expires_on, i.mail_failed_at
+               (i.created_at AT TIME ZONE \'UTC\' AT TIME ZONE :zone)::date AS invited_on, (i.expires_at AT TIME ZONE \'UTC\' AT TIME ZONE :zone)::date AS expires_on, i.mail_failed_at
           FROM invitation i
           LEFT JOIN role r ON r.id = i.role_id
          WHERE i.company_id = :company AND i.mail_failed_at IS NOT NULL AND i.accepted_at IS NULL AND i.expires_at >= :now';
@@ -106,10 +106,10 @@ final readonly class InvitationWatch implements DeclaresWatch, ComesDueWithTime
         return new \DateTimeImmutable(self::text($lapses), $now->getTimezone())->modify('+1 second');
     }
 
-    /** @return array{company: string, now: string} */
+    /** @return array{company: string, now: string, zone: string} */
     private function parameters(Company $company): array
     {
-        return ['company' => $company->getId()->toRfc4122(), 'now' => $this->clock->now()->format('Y-m-d H:i:s')];
+        return ['company' => $company->getId()->toRfc4122(), 'now' => $this->clock->now()->format('Y-m-d H:i:s'), 'zone' => $company->getTimezone()];
     }
 
     private static function known(string $kind): void

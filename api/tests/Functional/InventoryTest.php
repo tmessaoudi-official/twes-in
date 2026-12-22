@@ -1406,6 +1406,10 @@ final class InventoryTest extends ApiTestCase
         $this->getJson($this->path('watch/stock.move_failed'));
         self::assertResponseIsSuccessful();
         self::assertSame([[$noteId, 'delivery_note']], array_map(fn (array $row): array => [$row['subjectId'] ?? null, $this->section($row, 'params')['move'] ?? null], $this->jsonList()), 'on « À surveiller » until moved again');
+        // Dated by the company's day: half past eleven in the evening UTC is the next day in Tunis.
+        $connection->executeStatement("UPDATE stock_move_failure SET failed_at = '2026-01-15 23:30:00'");
+        $this->getJson($this->path('watch/stock.move_failed'));
+        self::assertSame(['2026-01-16'], array_map(fn (array $row): mixed => $this->section($row, 'params')['date'] ?? null, $this->jsonList()));
 
         $this->postJson($this->path('stock-move-failures', $failureId).'/replay', null);
         self::assertResponseStatusCodeSame(Response::HTTP_OK);

@@ -33,6 +33,13 @@ final readonly class ProductCategoryCollectionProvider implements ProviderInterf
 
         $cleared = $this->links->cleared($company);
 
-        return array_map(fn (ProductCategory $category) => ProductCategoryResource::of($category, $this->manage->productCount($category), $this->manage->childCount($category), $cleared), $this->manage->list($company));
+        // The two counts of every category read once for the list, not once per row.
+        ['children' => $children, 'products' => $products] = $this->manage->counts($company);
+
+        return array_map(static function (ProductCategory $category) use ($children, $products, $cleared): ProductCategoryResource {
+            $id = $category->getId()->toRfc4122();
+
+            return ProductCategoryResource::of($category, $products[$id] ?? 0, $children[$id] ?? 0, $cleared);
+        }, $this->manage->list($company));
     }
 }

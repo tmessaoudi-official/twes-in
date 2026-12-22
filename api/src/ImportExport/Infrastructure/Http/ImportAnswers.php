@@ -39,7 +39,7 @@ final class ImportAnswers
     /**
      * What an import's undo did, as the undo answers it and its job keeps it.
      *
-     * @return array{removal: string|null, removed: list<array{id: string, label: string}>, kept: list<array{id: string, label: string, uses: list<array{table: string, column: string, count: int}>}>, rowsKept: list<array{label: string, reason: string}>, stockTakenBack: list<array{reference: string, location: string, quantity: string}>, stockKept: list<array{reference: string, location: string, reason: string}>, updated: int, changesPutBack: list<string>, changesKept: list<array{label: string, column: ?string, reason: string}>}
+     * @return array{removal: string|null, removed: list<array{id: string, label: string}>, kept: list<array{id: string, label: string, uses: list<array{table: string, column: string, count: int}>}>, rowsKept: list<array{label: string, reason: string}>, stockTakenBack: list<array{reference: string, location: string, quantity: string}>, stockKept: list<array{reference: string, location: string, reason: string}>, costsKept: list<string>, updated: int, changesPutBack: list<string>, changesKept: list<array{label: string, column: ?string, reason: string}>}
      */
     public static function undone(ImportUndone $undone): array
     {
@@ -50,6 +50,7 @@ final class ImportAnswers
             'rowsKept' => $undone->rowsKept,
             'stockTakenBack' => $undone->stockTakenBack,
             'stockKept' => $undone->stockKept,
+            'costsKept' => $undone->costsKept,
             'updated' => $undone->updated,
             'changesPutBack' => $undone->changesPutBack,
             'changesKept' => $undone->changesKept,

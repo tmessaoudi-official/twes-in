@@ -11,9 +11,11 @@ namespace App\Tests\Functional;
 
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Domain\Repository\UnitRepository;
+use App\ImportExport\Application\Export\ExportQuery;
 use App\Module\Inventory\Domain\Model\StockLocation;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\Repository\StockMovementRepository;
+use App\Module\Inventory\Infrastructure\Export\StockMovementExport;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
@@ -253,6 +255,16 @@ final class StockReversalTest extends ApiTestCase
         $this->login('keeper@twes.local', 'password-1234');
         $this->getJson($this->path('stock-movements?costToComplete=yes'));
         self::assertSame(0, $this->jsonPage()['totalItems']);
+        // Nor does its own row ask for it in the whole list, nor in the file made of that list.
+        $this->getJson($this->path('stock-movements'));
+        $row = $this->rowsById()[$wrong] ?? [];
+        self::assertNotNull($row['reversedById'] ?? null);
+        self::assertFalse($row['costToComplete'] ?? null);
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $file = iterator_to_array(static::getContainer()->get(StockMovementExport::class)->rows($company, new ExportQuery([])), false);
+        self::assertCount(2, $file);
+        self::assertSame(['no', 'no'], array_column($file, 13), 'cost_to_complete');
         // Nor does « À surveiller » send a cost reader to it.
         $this->getJson($this->path('watch/stock.receipt_cost_to_complete'));
         self::assertResponseIsSuccessful();
@@ -260,6 +272,20 @@ final class StockReversalTest extends ApiTestCase
         $this->postJson($this->path("stock-movements/$wrong/cost"), ['unitCost' => '500']);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame('0.000', $this->onHand($this->site()));
+    }
+
+    /** « À surveiller » dates a receipt by the company's day: half past eleven in the evening UTC is the next day in Tunis. */
+    public function testAReceiptWaitingForItsCostIsDatedByTheCompanysDay(): void
+    {
+        $this->login('blind@twes.local', 'password-1234');
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->laptopId, 'locationId' => $this->site(), 'quantity' => '4']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->em()->getConnection()->executeStatement("UPDATE stock_movement SET at = '2026-01-15 23:30:00', received_on = NULL");
+
+        $this->login('keeper@twes.local', 'password-1234');
+        $this->getJson($this->path('watch/stock.receipt_cost_to_complete'));
+        self::assertResponseIsSuccessful();
+        self::assertSame(['2026-01-16'], array_map(fn (array $row): mixed => $this->section($row, 'params')['receivedOn'] ?? null, $this->jsonList()));
     }
 
     public function testOnlySomeoneWhoKeepsTheStockTakesAMovementBack(): void

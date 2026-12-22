@@ -91,6 +91,12 @@ final readonly class ManageStockLocations implements DeclaresAuditActions
         return $this->movements->countAt($location->getId());
     }
 
+    /** @return array{children: array<string, int>, movements: array<string, int>} both counts of every location, by its id, a location with none left out */
+    public function counts(Company $company): array
+    {
+        return ['children' => $this->locations->childCounts($company->getId()), 'movements' => $this->movements->countsByLocation($company->getId())];
+    }
+
     /**
      * @throws StockLocationCodeTaken
      * @throws InvalidStockLocation

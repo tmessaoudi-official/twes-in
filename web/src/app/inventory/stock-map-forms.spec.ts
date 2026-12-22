@@ -60,6 +60,7 @@ const location = (over: Partial<StockLocationRow> = {}): StockLocationRow => ({
   isDefault: false,
   childCount: 0,
   movementCount: 0,
+  drawnOnFloorId: null,
   version: 1,
   ...over,
 });
@@ -169,6 +170,21 @@ describe('drawingForm', () => {
     expect(offered?.map((option) => option.value)).toEqual(['l1', 'l2']);
   });
 
+  /** A location is in one place: drawn upstairs, it is erased there first, never moved here without a word. */
+  it('leaves out what is drawn on another floor, and keeps what this one draws', () => {
+    const locations = [
+      location({ id: 'l1', code: 'R1' }),
+      location({ id: 'l2', code: 'R2', drawnOnFloorId: 'f2' }),
+      location({ id: 'l3', code: 'R3', drawnOnFloorId: 'f1' }),
+    ];
+    const offered = fieldOf(
+      drawingForm(locations, [], null, { id: 'f1', establishmentId: 'e1' }),
+      'locationId',
+    ).options;
+
+    expect(offered?.map((option) => option.value)).toEqual(['l1', 'l3']);
+  });
+
   /** A rectangle being edited still offers the location it is drawn for, or the form could not be saved back. */
   it('keeps the location the rectangle being edited is drawn for', () => {
     const locations = [location({ id: 'l1' }), location({ id: 'l4', code: 'R2' })];
@@ -214,7 +230,7 @@ describe('drawingForm', () => {
    * « Emplacement : ◉ nouveau — code [R9] nom [ ] ○ existant [picker] », « nouveau » first.
    */
   it('draws a new rectangle for a new place by default, and an existing one when asked', () => {
-    const form = drawingForm([location()], [], null, 'e1');
+    const form = drawingForm([location()], [], null, { id: 'f1', establishmentId: 'e1' });
     const origin = fieldOf(form, 'origin');
     expect(origin.options?.map((option) => option.value)).toEqual(['new', 'existing']);
     for (const id of ['newLocationKind', 'newLocationCode', 'newLocationName']) {
@@ -243,20 +259,27 @@ describe('drawingForm', () => {
   /** With nothing left to draw for, the form still opens, offering the new place alone, rather than an empty picker. */
   it('offers the new place alone when every place is drawn already', () => {
     const drawn = drawing({ locationId: 'l1' });
-    const origin = fieldOf(drawingForm([location()], [drawn], null, 'e1'), 'origin');
+    const origin = fieldOf(
+      drawingForm([location()], [drawn], null, { id: 'f1', establishmentId: 'e1' }),
+      'origin',
+    );
     expect(origin.options?.map((option) => option.value)).toEqual(['new']);
   });
 
   /** Moving a rectangle never creates a place: giving it another place is choosing among those that exist. */
   it('asks nothing of a new place when a rectangle is edited', () => {
     const drawn = drawing();
-    const ids = drawingForm([location()], [drawn], drawn, 'e1').sections.flatMap((section) =>
-      section.fields.map((field) => field.id),
-    );
+    const ids = drawingForm([location()], [drawn], drawn, {
+      id: 'f1',
+      establishmentId: 'e1',
+    }).sections.flatMap((section) => section.fields.map((field) => field.id));
     expect(ids).not.toContain('origin');
     expect(ids).not.toContain('newLocationCode');
     expect(
-      fieldOf(drawingForm([location()], [drawn], drawn, 'e1'), 'locationId').visibleWhen,
+      fieldOf(
+        drawingForm([location()], [drawn], drawn, { id: 'f1', establishmentId: 'e1' }),
+        'locationId',
+      ).visibleWhen,
     ).toBeUndefined();
   });
 
@@ -266,7 +289,10 @@ describe('drawingForm', () => {
       location({ id: 'l1' }),
       location({ id: 'l2', code: 'R2', establishmentId: 'e2' }),
     ];
-    const offered = fieldOf(drawingForm(locations, [], null, 'e1'), 'locationId').options;
+    const offered = fieldOf(
+      drawingForm(locations, [], null, { id: 'f1', establishmentId: 'e1' }),
+      'locationId',
+    ).options;
     expect(offered?.map((option) => option.value)).toEqual(['l1']);
   });
 

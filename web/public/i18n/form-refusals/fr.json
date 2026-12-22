@@ -169,6 +169,8 @@
       "rectangle_named_twice": "Ce rectangle est changé deux fois dans les mêmes changements : n’en gardez qu’un.",
       "place_drawn_twice": "Cet emplacement est dessiné deux fois dans les mêmes changements : n’en gardez qu’un.",
       "place_drawn_elsewhere": "Cet emplacement est déjà dessiné sur un autre rectangle : effacez d’abord celui-là, dans les mêmes changements.",
+      "place_on_other_floor": "Cet emplacement est déjà dessiné à l’étage « {{floor}} » : effacez-y d’abord son rectangle.",
+      "plan_not_a_picture": "Le fond du plan est une image de l’entreprise (JPEG, PNG ou WebP) : envoyez-la d’abord, puis choisissez-la.",
       "code_taken": "Le code {{code}} est déjà celui d’un autre emplacement de cet établissement : choisissez-en un autre.",
       "code_given_twice": "Ce code est donné à deux nouveaux emplacements : donnez-en un autre à l’un des deux.",
       "note_not_validated": "Le bon « {{reference}} » n’attend pas sa livraison : seul un bon validé, ou facturé avant le départ de ses marchandises, se livre, et une seule fois.",

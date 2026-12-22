@@ -20,6 +20,7 @@ const zone: StockLocationRow = {
   isDefault: false,
   childCount: 1,
   movementCount: 4,
+  drawnOnFloorId: null,
   version: 2,
 };
 

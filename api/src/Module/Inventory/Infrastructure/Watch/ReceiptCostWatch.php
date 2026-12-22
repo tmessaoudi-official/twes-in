@@ -27,7 +27,7 @@ final readonly class ReceiptCostWatch implements DeclaresWatch
 {
     public const string COST_TO_COMPLETE = 'stock.receipt_cost_to_complete';
 
-    private const string ROWS = 'SELECT m.id, m.product_id, p.name, p.reference, m.quantity, l.name AS location, COALESCE(m.received_on, m.at::date) AS received_on, m.at, (SELECT u.name FROM unit u WHERE u.id = p.unit_id) AS unit
+    private const string ROWS = 'SELECT m.id, m.product_id, p.name, p.reference, m.quantity, l.name AS location, COALESCE(m.received_on, (m.at AT TIME ZONE \'UTC\' AT TIME ZONE :zone)::date) AS received_on, m.at, (SELECT u.name FROM unit u WHERE u.id = p.unit_id) AS unit
           FROM stock_movement m
           JOIN product p ON p.id = m.product_id
           JOIN stock_location l ON l.id = m.location_id
@@ -67,7 +67,7 @@ final readonly class ReceiptCostWatch implements DeclaresWatch
     {
         self::known($kind);
 
-        return (int) self::text($this->connection->fetchOne('SELECT COUNT(*) FROM ('.self::ROWS.') watched', ['company' => $company->getId()->toRfc4122()]));
+        return (int) self::text($this->connection->fetchOne('SELECT COUNT(*) FROM ('.self::ROWS.') watched', ['company' => $company->getId()->toRfc4122(), 'zone' => $company->getTimezone()]));
     }
 
     public function page(string $kind, Company $company, \DateTimeImmutable $today, PageRequest $request): Page
@@ -78,7 +78,7 @@ final readonly class ReceiptCostWatch implements DeclaresWatch
         }
         $rows = $this->connection->fetchAllAssociative(
             self::ROWS.' ORDER BY m.at, m.id LIMIT :limit OFFSET :offset',
-            ['company' => $company->getId()->toRfc4122(), 'limit' => $request->size, 'offset' => $request->offset()],
+            ['company' => $company->getId()->toRfc4122(), 'zone' => $company->getTimezone(), 'limit' => $request->size, 'offset' => $request->offset()],
         );
 
         return new Page(array_map(static fn (array $row): WatchItem => new WatchItem(self::COST_TO_COMPLETE, self::text($row['id']), [

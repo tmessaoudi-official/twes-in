@@ -72,6 +72,7 @@ const site: StockLocationRow = {
   isDefault: true,
   childCount: 0,
   movementCount: 2,
+  drawnOnFloorId: null,
   version: 1,
 };
 /** A second location, so a move has somewhere to go. */
@@ -85,6 +86,7 @@ const rack: StockLocationRow = {
   isDefault: false,
   childCount: 0,
   movementCount: 0,
+  drawnOnFloorId: null,
   version: 1,
 };
 const options: StockOptions = {
