@@ -372,7 +372,7 @@ final class QuoteResource
     #[Groups([self::READ])]
     public ?string $invoiceId = null;
 
-    /** Whether that invoice still stands, so the quote reads « Facturé »; a cancelled draft leaves it accepted, to invoice again. */
+    /** Whether that invoice still stands, so the quote reads « Facturé »; a draft cancelled, or an invoice credited whole, leaves it accepted, to invoice again. */
     #[ApiProperty(writable: false)]
     #[Groups([self::READ])]
     public bool $invoiced = false;
@@ -380,18 +380,19 @@ final class QuoteResource
     /**
      * The deposit invoices drawn from the quote (POST .../deposit-invoices), cancelled drafts included, the oldest first.
      *
-     * @var list<array{invoiceId: string, number: string|null, status: string, total: string}>
+     * @var list<array{invoiceId: string, number: string|null, status: string, total: string, stands: bool}>
      */
     #[ApiProperty(writable: false, schema: [
         'type' => 'array',
         'items' => [
             'type' => 'object',
-            'required' => ['invoiceId', 'number', 'status', 'total'],
+            'required' => ['invoiceId', 'number', 'status', 'total', 'stands'],
             'properties' => [
                 'invoiceId' => self::ID,
                 'number' => self::TEXT_OR_NULL,
                 'status' => ['type' => 'string', 'enum' => ['draft', 'issued', 'partially_paid', 'paid', 'cancelled']],
                 'total' => ['type' => 'string', 'description' => 'Tax and fixed charges included, at the currency\'s scale.'],
+                'stands' => ['type' => 'boolean', 'description' => 'Whether it still charges any of the quote: false once it is cancelled or credited whole.'],
             ],
         ],
     ])]
@@ -580,7 +581,7 @@ final class QuoteResource
         $resource->invoiceId = $quote->getInvoiceId()?->toRfc4122();
         $resource->invoiced = $invoiced;
         $resource->attachmentCount = $attachmentCount;
-        $resource->deposits = array_map(static fn (QuoteDeposit $deposit): array => ['invoiceId' => $deposit->invoiceId, 'number' => $deposit->number, 'status' => $deposit->status, 'total' => $deposit->total], $deposits);
+        $resource->deposits = array_map(static fn (QuoteDeposit $deposit): array => ['invoiceId' => $deposit->invoiceId, 'number' => $deposit->number, 'status' => $deposit->status, 'total' => $deposit->total, 'stands' => $deposit->stands], $deposits);
         $resource->customerReference = $header->customerReference;
         $resource->notesPrinted = $header->notesPrinted;
         $resource->notesInternal = $header->notesInternal;

@@ -117,6 +117,18 @@ final readonly class InvoiceTotals
     }
 
     /**
+     * What a document still charges net of tax: what it comes to less what its issued credit notes took back, nothing
+     * once it is cancelled. What a deposit takes of its quote is this, wherever a quote's deposits are added up.
+     *
+     * @throws InvalidDocument           when a draft cannot be totalled
+     * @throws UnsupportedTaxCombination when a draft's lines combine taxes the calculator does not
+     */
+    public function netStillCharged(Invoice $invoice): Number
+    {
+        return InvoiceStatus::Cancelled === $invoice->getStatus() ? Decimal::zero() : Decimal::of($this->figures($invoice)->totalNet)->sub(Decimal::of($invoice->netCredited()));
+    }
+
+    /**
      * The figures issuing fixes, checked as a draft's are.
      *
      * @throws InvalidInvoice

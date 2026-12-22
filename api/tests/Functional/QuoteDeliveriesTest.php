@@ -191,7 +191,7 @@ final class QuoteDeliveriesTest extends ApiTestCase
 
     public function testAQuoteWithADocumentDiscountOrADepositIsInvoicedWholeAndNotDelivered(): void
     {
-        $this->signedIn(self::SELLER);
+        $this->signedIn([...self::SELLER, 'invoice.credit']);
         $discounted = $this->accepted(['discountAmount' => '10']);
         $this->postJson($this->deliver($discounted), ['quantities' => null]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -203,6 +203,21 @@ final class QuoteDeliveriesTest extends ApiTestCase
         $this->postJson($this->deliver($deposited), ['quantities' => null]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame('quote_has_deposit', $this->refusalOf('deposits')[0]);
+
+        // Issued, then credited whole, the deposit charges nothing an invoice of the whole would have to give back.
+        $depositId = $this->em()->getConnection()->fetchOne('SELECT id FROM invoice WHERE deposit');
+        self::assertIsString($depositId);
+        $this->postJson($this->path('invoices', $depositId).'/issue', []);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->path('invoices', $depositId).'/credit-notes', ['creditNoteReason' => 'Acompte annulé']);
+        self::assertResponseIsSuccessful();
+        $creditId = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->deliver($deposited), ['quantities' => null]);
+        self::assertSame('quote_has_deposit', $this->refusalOf('deposits')[0], 'while the credit note is a draft');
+        $this->postJson($this->path('invoices', $creditId).'/issue', []);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->deliver($deposited), ['quantities' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
 
         $delivered = $this->accepted();
         $this->postJson($this->deliver($delivered), ['quantities' => null]);

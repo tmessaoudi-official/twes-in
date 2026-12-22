@@ -240,6 +240,113 @@ final class DepositInvoicesTest extends ApiTestCase
     }
 
     /**
+     * A final invoice credited whole gave its deposit back to the customer, so the invoice replacing it takes it off again,
+     * once: written by hand, or made from the quote, whose only invoice no longer stands.
+     */
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testADepositIsGivenBackAgainOnceItsFinalInvoiceIsCreditedWhole(bool $fromTheQuote): void
+    {
+        $this->signedIn(self::WRITER);
+        $quoteId = $this->accepted();
+        $depositId = $this->deposit($quoteId, ['depositPercentage' => '30', 'depositAmount' => null]);
+        $this->issue($depositId);
+        $this->postJson($this->quotePath($quoteId).'/invoice', null);
+        $finalId = $this->stringAt($this->json(), 'invoiceId');
+        $this->issue($finalId);
+        $solde = ['description' => 'Solde', 'quantity' => '1', 'unitId' => $this->unitId('C62'), 'unitPriceNet' => '2000', 'taxComponentIds' => [$this->taxId('TVA19')]];
+        $replacing = $this->handInvoice([$solde, ['deductsInvoiceId' => $depositId, 'quantity' => '1']]);
+
+        // The credit note first drafted charges nothing back yet: the final invoice still gives the deposit back.
+        $this->postJson($this->companyPath().'/invoices/'.$finalId.'/credit-notes', ['creditNoteReason' => 'Erreur de prix']);
+        self::assertResponseIsSuccessful();
+        $creditId = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->companyPath().'/invoices', $replacing);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('deposit_given_back', $this->refusalOf('lines[1].deductsInvoiceId')[0]);
+        $this->postJson($this->quotePath($quoteId).'/invoice', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'nor is the quote invoiced again');
+
+        $this->issue($creditId);
+        if ($fromTheQuote) {
+            $this->getJson($this->quotePath($quoteId));
+            self::assertFalse($this->json()['invoiced'], 'its only invoice was credited whole');
+            $this->postJson($this->quotePath($quoteId).'/invoice', null);
+            self::assertResponseIsSuccessful();
+            $againId = $this->stringAt($this->json(), 'invoiceId');
+        } else {
+            $this->postJson($this->companyPath().'/invoices', $replacing);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            $againId = $this->stringAt($this->json(), 'id');
+        }
+        $this->issue($againId);
+        $again = $this->invoice($againId);
+        self::assertCount(2, array_filter($this->rows($again, 'lines'), static fn (array $line): bool => $depositId === $line['deductsInvoiceId']));
+        if ($fromTheQuote) {
+            self::assertSame(['1617.000', '325.972', '1943.972'], [$again['subtotalNet'], $again['totalTax'], $again['total']], 'the quote less what its deposit charged, as the invoice it replaces');
+        }
+
+        $depositNumber = $this->invoice($depositId)['number'];
+        $this->postJson($this->companyPath().'/invoices', $replacing);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'and it is given back once, still');
+        self::assertSame(['deposit_given_back', ['reference' => $depositNumber, 'invoice' => $again['number']]], $this->refusalOf('lines[1].deductsInvoiceId'));
+    }
+
+    /** A return on the final invoice leaves its deposit taken off what is kept, so no other invoice gives it back. */
+    public function testADepositStaysGivenBackByAFinalInvoiceCreditedInPart(): void
+    {
+        $this->signedIn(self::WRITER);
+        $quoteId = $this->accepted();
+        $depositId = $this->deposit($quoteId, ['depositPercentage' => '30', 'depositAmount' => null]);
+        $this->issue($depositId);
+        $this->postJson($this->quotePath($quoteId).'/invoice', null);
+        $finalId = $this->stringAt($this->json(), 'invoiceId');
+        $this->issue($finalId);
+        $this->creditFirstLines($finalId, 1, ['quantity' => '1']);
+
+        $this->postJson($this->companyPath().'/invoices', $this->handInvoice([['description' => 'Solde', 'quantity' => '1', 'unitId' => $this->unitId('C62'), 'unitPriceNet' => '2000', 'taxComponentIds' => [$this->taxId('TVA19')]], ['deductsInvoiceId' => $depositId, 'quantity' => '1']]));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('deposit_given_back', $this->refusalOf('lines[1].deductsInvoiceId')[0]);
+        $this->postJson($this->quotePath($quoteId).'/invoice', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'the quote is still on that invoice');
+    }
+
+    /**
+     * A deposit takes of its quote what it still charges: credited whole it takes nothing, credited in part it takes the
+     * rest, both when another is drawn and when that one is issued. The quote nets 2310.000 and a 40 % deposit 924.000.
+     */
+    public function testACreditedDepositTakesOfItsQuoteOnlyWhatItStillCharges(): void
+    {
+        $this->signedIn(self::WRITER);
+        $quoteId = $this->accepted();
+        $wrong = $this->deposit($quoteId, ['depositPercentage' => '40', 'depositAmount' => null]);
+        $this->issue($wrong);
+        $this->postJson($this->quotePath($quoteId).'/deposit-invoices', ['depositPercentage' => '70', 'depositAmount' => null]);
+        self::assertSame(['deposits_beyond_quote', ['amount' => '1386.000']], $this->refusalOf('depositPercentage'), 'while it stands');
+
+        $this->postJson($this->companyPath().'/invoices/'.$wrong.'/credit-notes', ['creditNoteReason' => 'Mauvais taux']);
+        $this->issue($this->stringAt($this->json(), 'id'));
+        $right = $this->deposit($quoteId, ['depositPercentage' => '70', 'depositAmount' => null]);
+        $this->issue($right);
+        $this->getJson($this->quotePath($quoteId));
+        self::assertSame([false, true], array_column($this->rows($this->json(), 'deposits'), 'stands'));
+
+        // 1575.000 and 42.000: crediting the first alone leaves 42.000 charged, so 2268.000 of the quote is left.
+        $this->creditFirstLines($right, 1);
+        $this->postJson($this->quotePath($quoteId).'/deposit-invoices', ['depositPercentage' => '99', 'depositAmount' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['deposits_beyond_quote', ['amount' => '2268.000']], $this->refusalOf('depositPercentage'), 'the part not credited still counts');
+        $rest = $this->deposit($quoteId, ['depositPercentage' => '50', 'depositAmount' => null]);
+        $this->priced($rest, ['2260', '8.001']);
+        $this->postJson($this->companyPath().'/invoices/'.$rest.'/issue', []);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['deposits_beyond_quote', ['amount' => '2268.000']], $this->refusalOf('deposit'), 'as issuing counts it');
+        $this->priced($rest, ['2260', '8']);
+        $this->issue($rest);
+    }
+
+    /**
      * Only a credit note of the whole final invoice gives its deposits back: one giving back part of it carries no deposit
      * line, so a return is credited at what the goods returned cost, the deposit staying deducted from what is kept, and
      * a return worth more than the final invoice still owes is refused there, for the deposit invoice to correct.
@@ -732,6 +839,22 @@ final class DepositInvoicesTest extends ApiTestCase
     {
         $this->postJson($this->companyPath().'/invoices/'.$invoiceId.'/issue', []);
         self::assertResponseIsSuccessful();
+    }
+
+    /**
+     * An issued credit note of an invoice's first lines alone, each changed as given.
+     *
+     * @param array<string, mixed> $changes
+     */
+    private function creditFirstLines(string $invoiceId, int $count, array $changes = []): void
+    {
+        $this->postJson($this->companyPath().'/invoices/'.$invoiceId.'/credit-notes', ['creditNoteReason' => 'Retour']);
+        self::assertResponseIsSuccessful();
+        $note = $this->json();
+        $lines = array_map(static fn (array $line): array => [...array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'creditedLineId'])), ...$changes], \array_slice($this->rows($note, 'lines'), 0, $count));
+        $this->sendJson('PUT', $this->companyPath().'/invoices/'.$this->stringAt($note, 'id'), [...$this->editable($note), 'lines' => $lines]);
+        self::assertResponseIsSuccessful();
+        $this->issue($this->stringAt($note, 'id'));
     }
 
     /**

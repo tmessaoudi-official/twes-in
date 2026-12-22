@@ -133,6 +133,11 @@ final class InMemoryInvoices implements InvoiceRepository
         return array_values(array_filter(array_map(fn (Uuid $id): ?Invoice => $this->stored($id, $companyId), $ids)));
     }
 
+    public function withCorrectionsOfIdsInCompany(array $ids, Uuid $companyId): array
+    {
+        return $this->ofIdsInCompany($ids, $companyId);
+    }
+
     private function stored(Uuid $id, Uuid $companyId): ?Invoice
     {
         foreach ($this->ofCompany($companyId) as $invoice) {
@@ -207,8 +212,7 @@ final class InMemoryInvoices implements InvoiceRepository
     public function givingBack(Uuid $companyId, Uuid $depositId): array
     {
         return array_values(array_filter($this->ofCompany($companyId), static fn (Invoice $invoice): bool => InvoiceType::Invoice === $invoice->getType()
-            && InvoiceStatus::Cancelled !== $invoice->getStatus()
-            && array_any($invoice->getLines(), static fn (InvoiceLine $line): bool => true === $line->getDeduction()?->deposit->getId()->equals($depositId))));
+            && $invoice->stillGivesBack($depositId)));
     }
 
     public function depositsOfQuotes(Uuid $companyId, array $quoteIds): array

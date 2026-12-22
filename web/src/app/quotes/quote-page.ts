@@ -1119,7 +1119,7 @@ export class QuotePage {
 
   /**
    * Whether « Livrer » is offered: an accepted quote not invoiced whole, with no discount on its total and no deposit
-   * (which only the invoice of the whole shares out or gives back), something left to deliver, and the right to.
+   * that stands (which only the invoice of the whole shares out or gives back), something left to deliver, and the right to.
    */
   protected readonly deliverable = computed(() => {
     const quote = this.current();
@@ -1128,7 +1128,7 @@ export class QuotePage {
       quote.status === 'accepted' &&
       !quote.invoiced &&
       !hasWholeDiscount(quote.discountAmount) &&
-      quote.deposits.every((deposit) => deposit.status === 'cancelled') &&
+      quote.deposits.every((deposit) => !deposit.stands) &&
       quote.deliveries.some((line) => /[1-9]/.test(line.left) && !line.left.startsWith('-')) &&
       this.mayWrite() &&
       this.mayDeliver()

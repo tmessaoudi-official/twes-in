@@ -99,7 +99,7 @@ export interface QuoteRow {
   offersCancel: boolean;
   /** A sent quote past its validity day, worked out by the API on the company's day. */
   expired: boolean;
-  /** An accepted quote whose invoice still stands, said by the API; false again once that invoice is cancelled. */
+  /** An accepted quote whose invoice still stands, said by the API; false once that invoice is cancelled or credited whole. */
   invoiced: boolean;
   customerId: string;
   /** The customer's name as the quote recorded it when sent; null for a draft. */
@@ -174,6 +174,8 @@ export interface QuoteDeposit {
   status: 'draft' | 'issued' | 'partially_paid' | 'paid' | 'cancelled';
   /** Tax and fixed charges included, at the currency's scale. */
   total: string;
+  /** Whether it still charges any of the quote: false once it is cancelled or credited whole. */
+  stands: boolean;
 }
 
 export type QuoteDelivery = 'none' | 'partly' | 'whole';

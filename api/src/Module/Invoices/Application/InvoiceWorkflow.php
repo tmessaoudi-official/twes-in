@@ -110,7 +110,7 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
      * @throws InvoiceNumberTaken   when another establishment of the company already gave the number
      * @throws PartyIdentityMissing when the seller or the customer cannot be named as the law asks
      * @throws InvalidInvoice       on `lines[i]` when a line takes more of its delivery note than is left, or its note was cancelled
-     * @throws InvalidInvoice       on `deposit` when a deposit invoice comes to more than its quote leaves once its other issued deposits are charged
+     * @throws InvalidInvoice       on `deposit` when a deposit invoice comes to more than its quote leaves once what its other issued deposits still charge is taken off
      *                              or its quote was billed otherwise since: its whole invoice stands, or notes that are not cancelled deliver it
      * @throws InvalidInvoice       on `lines[i].taxComponentIds` or `documentTaxComponentIds` when the customer's or the company's
      *                              regime, changed since the draft was saved, no longer charges one of its taxes
@@ -338,7 +338,7 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
 
     /**
      * A deposit draft is edited like any other, so what drawing it checked is checked again as it is charged: its net is
-     * at most what its quote comes to less what the quote's other issued deposits charged. A draft charges nothing yet
+     * at most what its quote comes to less what the quote's other issued deposits still charge. A draft charges nothing yet
      * and is held to the same when it is issued in turn; the quote is held first, so two deposits of it are issued one
      * after the other and neither reads the other as it was before.
      *
@@ -356,8 +356,8 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
         }
         $charged = Decimal::zero();
         foreach ($this->invoices->depositsOfQuotes($company->getId(), [$quoteId]) as $other) {
-            if (!$other->getId()->equals($deposit->getId()) && !\in_array($other->getStatus(), [InvoiceStatus::Draft, InvoiceStatus::Cancelled], true)) {
-                $charged = $charged->add(Decimal::of($this->totals->figures($other)->totalNet));
+            if (!$other->getId()->equals($deposit->getId()) && InvoiceStatus::Draft !== $other->getStatus()) {
+                $charged = $charged->add($this->totals->netStillCharged($other));
             }
         }
         $left = Decimal::of($quote)->sub($charged);

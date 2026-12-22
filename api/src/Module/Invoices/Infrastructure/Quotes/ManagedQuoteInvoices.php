@@ -144,9 +144,7 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
 
             $taken = Decimal::zero();
             foreach ($this->invoices->depositsOfQuotes($company->getId(), [$quote->getId()]) as $earlier) {
-                if (InvoiceStatus::Cancelled !== $earlier->getStatus()) {
-                    $taken = $taken->add(Decimal::of($this->totals->figures($earlier)->totalNet));
-                }
+                $taken = $taken->add($this->totals->netStillCharged($earlier));
             }
             $left = Decimal::of($whole->netAfterDocumentDiscount)->sub($taken);
             if (Decimal::sum($nets)->compare($left) > 0) {
@@ -191,7 +189,7 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
         $deposits = [];
         foreach ($this->invoices->depositsOfQuotes($company->getId(), $quoteIds) as $deposit) {
             $quoteId = $deposit->getQuoteId() ?? throw new \LogicException('A deposit drawn from a quote names it.');
-            $deposits[$quoteId->toRfc4122()][] = new QuoteDeposit($deposit->getId()->toRfc4122(), $deposit->getNumber(), $deposit->getStatus()->value, $this->totals->figures($deposit)->total);
+            $deposits[$quoteId->toRfc4122()][] = new QuoteDeposit($deposit->getId()->toRfc4122(), $deposit->getNumber(), $deposit->getStatus()->value, $this->totals->figures($deposit)->total, self::isStanding($deposit));
         }
 
         return $deposits;
@@ -201,19 +199,25 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
     {
         $invoice = $this->invoices->ofIdInCompany($invoiceId, $company->getId());
 
-        return null !== $invoice && InvoiceStatus::Cancelled !== $invoice->getStatus();
+        return null !== $invoice && self::isStanding($invoice);
     }
 
     public function standing(Company $company, array $invoiceIds): array
     {
         $standing = [];
-        foreach ([] === $invoiceIds ? [] : $this->invoices->ofIdsInCompany($invoiceIds, $company->getId()) as $invoice) {
-            if (InvoiceStatus::Cancelled !== $invoice->getStatus()) {
+        foreach ([] === $invoiceIds ? [] : $this->invoices->withCorrectionsOfIdsInCompany($invoiceIds, $company->getId()) as $invoice) {
+            if (self::isStanding($invoice)) {
                 $standing[$invoice->getId()->toRfc4122()] = true;
             }
         }
 
         return $standing;
+    }
+
+    /** Whether it still bills its quote: a draft abandoned never did, and one credited whole gave all of it back. */
+    private static function isStanding(Invoice $invoice): bool
+    {
+        return InvoiceStatus::Cancelled !== $invoice->getStatus() && !$invoice->isCreditedWhole();
     }
 
     /** What the quote's operations are, where the company's law asks; null when a line names no product, for the person to say. */

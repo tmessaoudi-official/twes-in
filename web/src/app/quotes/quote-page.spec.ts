@@ -339,8 +339,14 @@ describe('QuotePage', () => {
       kept: {
         ...accepted,
         deposits: [
-          { invoiceId: 'd1', number: 'F-2026-0003', status: 'issued', total: '500.000' },
-          { invoiceId: 'd2', number: null, status: 'draft', total: '803.250' },
+          {
+            invoiceId: 'd1',
+            number: 'F-2026-0003',
+            status: 'issued',
+            total: '500.000',
+            stands: true,
+          },
+          { invoiceId: 'd2', number: null, status: 'draft', total: '803.250', stands: true },
         ],
       },
     });
@@ -1264,8 +1270,14 @@ describe('QuotePage', () => {
     quote.set({
       ...accepted,
       deposits: [
-        { invoiceId: 'd0', number: null, status: 'cancelled', total: '100.000' },
-        { invoiceId: 'd1', number: 'F-2026-0003', status: 'issued', total: '500.000' },
+        { invoiceId: 'd0', number: null, status: 'cancelled', total: '100.000', stands: false },
+        {
+          invoiceId: 'd1',
+          number: 'F-2026-0003',
+          status: 'issued',
+          total: '500.000',
+          stands: true,
+        },
       ],
     });
     await open('q1');
@@ -1405,11 +1417,36 @@ describe('QuotePage', () => {
 
       quote.set({
         ...toDeliver,
-        deposits: [{ invoiceId: 'd1', number: 'F-2026-0003', status: 'issued', total: '500.000' }],
+        deposits: [
+          {
+            invoiceId: 'd1',
+            number: 'F-2026-0003',
+            status: 'issued',
+            total: '500.000',
+            stands: true,
+          },
+        ],
       });
       fixture.destroy();
       await open('q1');
       expect(q('document-action-deliver')).toBeNull();
+
+      // Credited whole, a deposit keeps its status and charges nothing more: the quote is delivered again.
+      quote.set({
+        ...toDeliver,
+        deposits: [
+          {
+            invoiceId: 'd1',
+            number: 'F-2026-0003',
+            status: 'paid',
+            total: '500.000',
+            stands: false,
+          },
+        ],
+      });
+      fixture.destroy();
+      await open('q1');
+      expect(q('document-action-deliver')).not.toBeNull();
 
       quote.set({
         ...toDeliver,

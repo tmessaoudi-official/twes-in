@@ -204,7 +204,7 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
 
     /**
      * An accepted quote drafted wholly into a new invoice, once: again only when the invoice it was drafted into has
-     * since been cancelled.
+     * since been cancelled or credited whole.
      *
      * @throws QuoteNotFound
      * @throws QuoteTransitionRefused

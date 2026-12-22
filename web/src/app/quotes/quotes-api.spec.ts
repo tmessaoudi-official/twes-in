@@ -284,11 +284,13 @@ describe('QuotesApi', () => {
     share.flush(
       raw({
         status: 'accepted',
-        deposits: [{ invoiceId: 'i1', number: null, status: 'draft', total: '803.250' }],
+        deposits: [
+          { invoiceId: 'i1', number: null, status: 'draft', total: '803.250', stands: true },
+        ],
       }),
     );
     expect((await byShare).deposits).toEqual([
-      { invoiceId: 'i1', number: null, status: 'draft', total: '803.250' },
+      { invoiceId: 'i1', number: null, status: 'draft', total: '803.250', stands: true },
     ]);
 
     const byAmount = api.deposit('c1', 'q1', { amount: '500.000' });

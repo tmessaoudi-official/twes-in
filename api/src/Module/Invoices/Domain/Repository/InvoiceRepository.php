@@ -67,6 +67,15 @@ interface InvoiceRepository
      */
     public function ofIdsInCompany(array $ids, Uuid $companyId): array;
 
+    /**
+     * As `ofIdsInCompany`, each with its credit notes and what tells whether they credit the whole of it, read at once.
+     *
+     * @param list<Uuid> $ids
+     *
+     * @return list<Invoice>
+     */
+    public function withCorrectionsOfIdsInCompany(array $ids, Uuid $companyId): array;
+
     /** The company's invoice created last that is not a cancelled draft, which a design preview shows; credit notes aside. */
     public function latestOfCompany(Uuid $companyId): ?Invoice;
 
@@ -106,8 +115,8 @@ interface InvoiceRepository
     public function invoicedQuantities(Uuid $companyId, array $deliveryNoteLineIds, bool $issuedOnly = false, ?Uuid $except = null): array;
 
     /**
-     * The company's invoices that are not cancelled with a line giving this deposit invoice back; a credit note
-     * reversing one is not among them.
+     * The company's invoices with a line giving this deposit invoice back that still take it off what they charge:
+     * neither cancelled nor credited whole. A credit note reversing one is not among them.
      *
      * @return list<Invoice>
      */

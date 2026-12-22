@@ -26,8 +26,8 @@ use Symfony\Component\Uid\Uuid;
 /**
  * A deposit invoice given back on another invoice (docs/fiscal FR.md and TN.md § 2b): one line per line of the deposit,
  * its net and the amount of each tax the deposit charged on it, written by the API from the issued deposit and never
- * from what a screen sends. A deposit is given back once, by one invoice that is not cancelled, while it is issued and
- * no issued credit note corrects it.
+ * from what a screen sends. A deposit is given back once, by one invoice that is neither cancelled nor credited whole,
+ * while it is issued and no issued credit note corrects it.
  */
 final readonly class DepositDeductions
 {

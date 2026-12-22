@@ -563,11 +563,12 @@ function toQuote(raw: QuoteQuoteRead | QuoteJsonldQuoteRead): QuoteRow {
       : null,
     receiverRule: raw.receiverRule ?? null,
     invoiceId: raw.invoiceId ?? null,
-    deposits: (raw.deposits ?? []).map(({ invoiceId, number, status, total }) => ({
+    deposits: (raw.deposits ?? []).map(({ invoiceId, number, status, total, stands }) => ({
       invoiceId,
       number: number ?? null,
       status,
       total,
+      stands,
     })),
     deliveryNotes: (raw.deliveryNotes ?? []).map(({ deliveryNoteId, number, status }) => ({
       deliveryNoteId,

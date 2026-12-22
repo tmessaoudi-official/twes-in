@@ -13,6 +13,7 @@ use App\Audit\Application\AuditEntry;
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Application\DocumentNames;
 use App\Fiscal\Application\Regime\ExcludedTaxFamilies;
+use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Model\CustomerTaxRegime;
 use App\Fiscal\Domain\Model\TaxComponent;
 use App\Fiscal\Domain\ValueObject\ChargeLeftOut;
@@ -44,6 +45,7 @@ use App\Module\Invoices\Domain\Exception\InvoiceTransitionRefused;
 use App\Module\Invoices\Domain\Model\Invoice;
 use App\Module\Invoices\Domain\Model\InvoiceLineTax;
 use App\Module\Invoices\Domain\Model\InvoiceTax;
+use App\Module\Invoices\Domain\ValueObject\Deduction;
 use App\Module\Invoices\Domain\ValueObject\InvoiceHeader;
 use App\Module\Invoices\Domain\ValueObject\InvoiceLineDetails;
 use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
@@ -409,6 +411,61 @@ final class InvoiceWorkflowTest extends TestCase
         $this->workflow->issue($this->company, $this->deposit($customer, $foreign, '1')->getId(), null);
     }
 
+    /** What a document still charges is its net less what its issued credit notes took back; whole once that is all of it. */
+    public function testWhatIssuedCreditNotesTookBackIsNoLongerCharged(): void
+    {
+        $totals = new InvoiceTotals(ShippedFiscalPresets::scales(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::stampOnCorrections());
+        $charged = static fn (Invoice $invoice): array => [Decimal::format($totals->netStillCharged($invoice), 3), $invoice->isCreditedWhole()];
+        $invoice = $this->withholdingDraft(['505', '495.5']);
+        self::assertSame(['1000.500', false], $charged($invoice), 'a draft, as it stands');
+        $this->workflow->issue($this->company, $invoice->getId(), null);
+        $first = $this->creditOf($invoice, 0);
+        self::assertSame(['1000.500', false], $charged($invoice), 'a draft credit note takes nothing back');
+        $this->workflow->issue($this->company, $first->getId(), null);
+        self::assertSame(['495.500', false], $charged($invoice));
+        $this->workflow->issue($this->company, $this->creditOf($invoice, 1)->getId(), null);
+        self::assertSame(['0.000', true], $charged($invoice), 'its credit notes together took all of it');
+
+        $cancelled = $this->withholdingDraft(['10']);
+        $cancelled->cancel($this->clock->now());
+        self::assertSame(['0.000', false], $charged($cancelled));
+    }
+
+    /**
+     * An invoice giving a deposit back nets less than it sold: credit notes of parts of it may reach that net with the
+     * deposit still taken off what is kept, so it is credited whole only once they carry the deposit too.
+     */
+    public function testAnInvoiceGivingADepositBackIsCreditedWholeOnlyWithItsDeposit(): void
+    {
+        $customer = $this->customer('standard', null);
+        $quoteId = Uuid::v7();
+        $this->quotes->quote($this->company, $quoteId, '200.000');
+        $finalOf = function () use ($customer, $quoteId): array {
+            $deposit = $this->workflow->issue($this->company, $this->deposit($customer, $quoteId, '60')->getId(), null);
+            $sold = $deposit->getLines()[0];
+            $taxes = array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $sold->getTaxes());
+
+            return [$deposit, $this->workflow->issue($this->company, $this->draft($customer, null, [
+                new InvoiceLineDetails(null, 'Pièce', '1', $sold->getUnit(), '40', null, $taxes),
+                new InvoiceLineDetails(null, 'Pièce', '1', $sold->getUnit(), '60', null, $taxes),
+                new InvoiceLineDetails(null, 'Acompte', '1', $sold->getUnit(), '60', null, $taxes, deduction: new Deduction($deposit, ['TVA19' => '11.400'])),
+            ])->getId(), null)];
+        };
+
+        [$deposit, $kept] = $finalOf();
+        $this->workflow->issue($this->company, $this->creditOf($kept, 0)->getId(), null);
+        self::assertSame(['40.000', '40.000'], [$kept->getIssuedFigures()?->totalNet, $kept->netCredited()]);
+        self::assertSame([false, true], [$kept->isCreditedWhole(), $kept->stillGivesBack($deposit->getId())], 'the piece at 60 is kept, paid by the deposit');
+
+        [$other, $annulled] = $finalOf();
+        $credit = Invoice::creditNoteFor($annulled, 'Annulation', $this->clock->now());
+        $this->invoices->save($credit);
+        self::assertTrue($annulled->stillGivesBack($other->getId()), 'a draft credit note takes nothing back');
+        $this->workflow->issue($this->company, $credit->getId(), null);
+        self::assertSame([true, false], [$annulled->isCreditedWhole(), $annulled->stillGivesBack($other->getId())]);
+        self::assertFalse($annulled->stillGivesBack($deposit->getId()), 'a deposit it never had');
+    }
+
     public function testIssuingACreditNoteNumbersItInItsOwnSeriesAndTakesItOffItsInvoiceInTheSameTransaction(): void
     {
         $invoice = $this->workflow->issue($this->company, $this->draft($this->customer('standard', null))->getId(), null);
@@ -739,7 +796,6 @@ final class InvoiceWorkflowTest extends TestCase
         return $invoice;
     }
 
-    /** A draft credit note of one of its invoice's lines, keeping the stamp or leaving it out. */
     /** A credit note of the line at `$index` alone, with the document taxes its invoice charged. */
     private function creditOf(Invoice $invoice, int $index): Invoice
     {

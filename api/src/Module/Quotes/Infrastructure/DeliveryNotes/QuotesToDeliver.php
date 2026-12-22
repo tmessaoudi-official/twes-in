@@ -83,7 +83,7 @@ final readonly class QuotesToDeliver implements DeliverableQuotes
             $quote->getHeader()->customerReference,
             null !== $invoiceId && isset($standing[$invoiceId->toRfc4122()]),
             null !== $discount && 0 !== Decimal::of($discount)->compare(0),
-            [] !== array_filter($deposits, static fn (QuoteDeposit $deposit): bool => 'cancelled' !== $deposit->status),
+            [] !== array_filter($deposits, static fn (QuoteDeposit $deposit): bool => $deposit->stands),
             array_map(static fn (QuoteLine $line): QuoteLineToDeliver => new QuoteLineToDeliver(
                 $line->getId(),
                 $line->getPosition(),

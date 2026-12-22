@@ -1873,8 +1873,60 @@ class Invoice implements CompanyOwned
      */
     public function isDeductible(): bool
     {
-        return $this->deposit && $this->isIssued()
-            && !array_any($this->getCorrections(), static fn (self $credit): bool => $credit->isIssued());
+        return $this->deposit && $this->isIssued() && [] === $this->issuedCorrections();
+    }
+
+    /** What its issued credit notes took back of its net, as a positive amount: a draft one has taken nothing. */
+    public function netCredited(): string
+    {
+        return Decimal::format(Decimal::sum(array_map(static fn (self $credit) => Decimal::absolute(Decimal::of($credit->totalNet ?? '0')), $this->issuedCorrections())), self::STORED_SCALE);
+    }
+
+    /**
+     * Whether its issued credit notes took back the whole of it, so it stands no more than a cancelled draft does: all
+     * it charged net, and each deposit it gives back, which credit notes of parts of it leave taken off what is kept.
+     */
+    public function isCreditedWhole(): bool
+    {
+        $credits = $this->issuedCorrections();
+        if ([] === $credits || Decimal::of($this->netCredited())->compare(Decimal::of($this->totalNet ?? '0')) < 0) {
+            return false;
+        }
+
+        return array_all($this->depositsGivenBack(), static fn (self $deposit): bool => array_any($credits, static fn (self $credit): bool => $credit->names($deposit->id)));
+    }
+
+    /** Whether it still takes this deposit off what it charges: it has a line for it, and stands. */
+    public function stillGivesBack(Uuid $depositId): bool
+    {
+        return InvoiceStatus::Cancelled !== $this->status
+            && $this->names($depositId)
+            && !$this->isCreditedWhole();
+    }
+
+    private function names(Uuid $depositId): bool
+    {
+        return array_any($this->depositsGivenBack(), static fn (self $deposit): bool => $deposit->id->equals($depositId));
+    }
+
+    /** @return list<self> each deposit its lines give back, once however many of them do */
+    public function depositsGivenBack(): array
+    {
+        $deposits = [];
+        foreach ($this->getLines() as $line) {
+            $deposit = $line->getDeduction()?->deposit;
+            if (null !== $deposit) {
+                $deposits[$deposit->id->toRfc4122()] = $deposit;
+            }
+        }
+
+        return array_values($deposits);
+    }
+
+    /** @return list<self> */
+    private function issuedCorrections(): array
+    {
+        return array_values(array_filter($this->getCorrections(), static fn (self $credit): bool => $credit->isIssued()));
     }
 
     /** The invoice a credit note corrects; null for an invoice. */

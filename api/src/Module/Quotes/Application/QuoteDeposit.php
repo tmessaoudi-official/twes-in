@@ -16,8 +16,9 @@ final readonly class QuoteDeposit
      * @param string|null $number null while it is a draft
      * @param string      $status the invoice's: draft, issued, partially_paid, paid or cancelled
      * @param string      $total  tax and fixed charges included, at the currency's scale
+     * @param bool        $stands whether it still charges any of the quote: false once cancelled or credited whole
      */
-    public function __construct(public string $invoiceId, public ?string $number, public string $status, public string $total)
+    public function __construct(public string $invoiceId, public ?string $number, public string $status, public string $total, public bool $stands)
     {
     }
 }

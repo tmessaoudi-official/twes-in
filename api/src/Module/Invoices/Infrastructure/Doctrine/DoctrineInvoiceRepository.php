@@ -240,6 +240,14 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         return $found;
     }
 
+    public function withCorrectionsOfIdsInCompany(array $ids, Uuid $companyId): array
+    {
+        $found = $this->ofIdsInCompany($ids, $companyId);
+        $this->loadWhatIsCredited($found);
+
+        return $found;
+    }
+
     public function latestOfCompany(Uuid $companyId): ?Invoice
     {
         // Walks idx_invoice_company_created backwards.
@@ -342,6 +350,26 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         }
     }
 
+    /**
+     * What says whether these invoices were credited whole: their lines, and their credit notes with theirs, read for
+     * all of them at once.
+     *
+     * @param list<Invoice> $invoices
+     */
+    private function loadWhatIsCredited(array $invoices): void
+    {
+        if ([] === $invoices) {
+            return;
+        }
+        $ids = array_map(static fn (Invoice $invoice): string => $invoice->getId()->toRfc4122(), $invoices);
+        foreach ([
+            'SELECT i, l FROM '.Invoice::class.' i LEFT JOIN i.lines l WHERE i.id IN (:ids)',
+            'SELECT i, c, cl FROM '.Invoice::class.' i LEFT JOIN i.corrections c LEFT JOIN c.lines cl WHERE i.id IN (:ids)',
+        ] as $dql) {
+            $this->entityManager->createQuery($dql)->setParameter('ids', $ids, ArrayParameterType::STRING)->getResult();
+        }
+    }
+
     public function givingBack(Uuid $companyId, Uuid $depositId): array
     {
         $invoices = $this->entityManager->createQueryBuilder()
@@ -360,7 +388,7 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             ->getQuery()
             ->getResult();
 
-        return Rows::entities($invoices, Invoice::class);
+        return array_values(array_filter(Rows::entities($invoices, Invoice::class), static fn (Invoice $invoice): bool => $invoice->stillGivesBack($depositId)));
     }
 
     public function depositsOfQuotes(Uuid $companyId, array $quoteIds): array
@@ -380,8 +408,10 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
             ->setParameter('quotes', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteIds), ArrayParameterType::STRING)
             ->getQuery()
             ->getResult();
+        $invoices = Rows::entities($invoices, Invoice::class);
+        $this->loadWhatIsCredited($invoices);
 
-        return Rows::entities($invoices, Invoice::class);
+        return $invoices;
     }
 
     public function carryingDeliveryNoteLines(Uuid $companyId, array $deliveryNoteLineIds): array
