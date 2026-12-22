@@ -5,11 +5,12 @@ TMPDIR=$(mktemp -d) || exit 1; export TMPDIR; trap 'rm -rf "$TMPDIR"' EXIT  # ev
 GATE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/xml-reads.sh
 pass=0; fail=0
 check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo "  ok   $1"; else fail=$((fail+1)); echo "  FAIL $1 (exit $2, wanted $3 with '$5')"; echo "$4" | sed 's/^/       /'; fi; }
-# A tree shaped like the real one: the two allowed files parse XML as they do, and a zip and a session open elsewhere.
+# A tree shaped like the real one: the three allowed files parse XML as they do, and a zip and a session open elsewhere.
 tree() {
   local d; d=$(mktemp -d); local s="$d/api/src/Shared/Infrastructure/Spreadsheet"; mkdir -p "$s" "$d/api/src/Other"
   printf '<?php\nuse OpenSpout\\Reader\\XLSX\\Reader as XlsxReader;\n$reader = new XlsxReader();\n$reader->open($path);\n' > "$s/OpenSpoutReader.php"
   printf '<?php\n$zip->open($path);\n$reader = \\XMLReader::fromString($xml, null, \\LIBXML_NONET);\n' > "$s/XlsxPercentCells.php"
+  printf '<?php\n$zip->open($path);\n$part = \\XMLReader::fromStream($stream, flags: \\LIBXML_NONET);\n' > "$s/XlsxSheetBounds.php"
   printf '<?php\n$zip = new \\ZipArchive();\n$zip->open($path);\n$this->pending->open($id);\n$this->load($key);\n' > "$d/api/src/Other/Plain.php"
   printf '<?php\n$document = new \\DOMDocument("1.0", "UTF-8");\n$document->appendChild($document->createElement("x"));\n$xml = $document->saveXML();\n' > "$d/api/src/Other/Writes.php"
   echo "$d"

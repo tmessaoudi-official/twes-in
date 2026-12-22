@@ -38,7 +38,7 @@ final readonly class ExpenseRecurringDrafts implements RecurringExpenseDrafts
                 'vendorId' === $refused->field => StopCause::Vendor,
                 'categoryId' === $refused->field => StopCause::Category,
                 // A line's rates or the bill's own charges, the line's place before them.
-                1 === preg_match('/(?:^|\.)(?:documentT|t)axComponentIds$/', $refused->field) => StopCause::Tax,
+                1 === preg_match('/(?:^|\.)(?:documentT|t)axComponentIds$/D', $refused->field) => StopCause::Tax,
                 default => StopCause::Refused,
             };
         }

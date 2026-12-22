@@ -199,12 +199,14 @@ describe('RecurringPage', () => {
     );
   });
 
-  it('says beside « En pause » what stopped one by itself, and nothing where a person paused it', async () => {
+  it('says beside « En pause » what stopped one by itself', async () => {
     api.list.mockResolvedValue([{ ...rent, paused: true, stoppedBy: 'cancelled' }]);
     await open();
     expect(q('recurring-r1')?.textContent).toContain('En pause');
     expect(q('recurring-r1')?.textContent).toContain('Le brouillon copié a été abandonné.');
+  });
 
+  it('says nothing beside « En pause » where a person paused it', async () => {
     api.list.mockResolvedValue([{ ...rent, paused: true }]);
     await open();
     expect(q('recurring-r1')?.textContent).toContain('En pause');

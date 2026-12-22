@@ -16,6 +16,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 declare -A allowed=(
   [api/src/Shared/Infrastructure/Spreadsheet/OpenSpoutReader.php]="refuses a workbook any part of which declares a document type (refuseDeclaredDocumentTypes) before openspout opens it"
   [api/src/Shared/Infrastructure/Spreadsheet/XlsxPercentCells.php]="called by OpenSpoutReader alone, after its document type refusal"
+  [api/src/Shared/Infrastructure/Spreadsheet/XlsxSheetBounds.php]="called by OpenSpoutReader alone, after its document type refusal"
 )
 problems=()
 declare -A seen=()

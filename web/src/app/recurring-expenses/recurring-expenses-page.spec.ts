@@ -230,14 +230,16 @@ describe('RecurringExpensesPage', () => {
     expect(q('recurring-expense-r1')?.textContent ?? '').toContain('جانفي');
   });
 
-  it('says beside « En pause » what stopped one by itself, and nothing where a person paused it', async () => {
+  it('says beside « En pause » what stopped one by itself', async () => {
     api.list.mockResolvedValue([{ ...rent, paused: true, stoppedBy: 'vendor' }]);
     await open();
     expect(q('recurring-expense-r1')?.textContent).toContain('En pause');
     expect(q('recurring-expense-r1')?.textContent).toContain(
       'Son fournisseur ne peut plus être choisi.',
     );
+  });
 
+  it('says nothing beside « En pause » where a person paused it', async () => {
     api.list.mockResolvedValue([{ ...rent, paused: true }]);
     await open();
     expect(q('recurring-expense-r1')?.textContent).toContain('En pause');

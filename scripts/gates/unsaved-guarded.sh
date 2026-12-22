@@ -40,6 +40,7 @@ declare -A exempt=(
   [web/src/app/products/labels/product-labels-page.ts]="what to print on labels, nothing saved"
   [web/src/app/purchases/purchase-order-lines.ts]="the lines of an order, counted by its page through its form"
   [web/src/app/recurring-expenses/recurring-expenses-page.ts]="its forms are dialogs, which close with their question"
+  [web/src/app/recurring/recurring-page.ts]="its forms are dialogs, which close with their question"
   [web/src/app/reports/report-page.ts]="a period and filters chosen to read a report, kept in the address"
   [web/src/app/shared/form/colour-field.ts]="a field of a form, counted by the page that owns the form"
   [web/src/app/shared/form/descriptor-form.ts]="draws a form a page counts"
