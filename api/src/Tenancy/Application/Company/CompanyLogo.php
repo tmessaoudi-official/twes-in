@@ -17,6 +17,7 @@ use App\Audit\Domain\ValueObject\Recorded;
 use App\Files\Application\AttachmentRefused;
 use App\Files\Application\Attachments;
 use App\Files\Application\Files;
+use App\Files\Application\Pictures;
 use App\Files\Application\StoredFileCorrupted;
 use App\Files\Application\StoredFileMissing;
 use App\Files\Domain\Model\Attachment;
@@ -32,7 +33,9 @@ use Symfony\Component\Uid\Uuid;
  * a vector file can carry a script, and a logo is shown on pages and rendered by a browser engine. Replacing or
  * removing it takes the old one off rather than deleting it: it waits in « Récemment supprimés » for the company's
  * window, as every file taken off a record does, and putting it back makes it the logo again, the one in place then
- * waiting in its turn, so no step loses a picture the company may not have kept elsewhere.
+ * waiting in its turn, so no step loses a picture the company may not have kept elsewhere. What a camera or an editor
+ * wrote in it (where it was taken, by whom) is left out when it is kept, and again when it is printed, for a logo kept
+ * before that: a renderer puts a JPEG's bytes whole in the PDF, which goes to every customer.
  */
 final readonly class CompanyLogo implements DeclaresAuditActions
 {
@@ -50,6 +53,7 @@ final readonly class CompanyLogo implements DeclaresAuditActions
         private AuditTrail $audit,
         private Transactions $transactions,
         private Files $files,
+        private Pictures $pictures,
     ) {
     }
 
@@ -57,6 +61,7 @@ final readonly class CompanyLogo implements DeclaresAuditActions
     public function set(Company $company, string $originalName, string $contents, ?Uuid $actorUserId): Attachment
     {
         self::check($contents);
+        $contents = $this->pictures->withoutMetadata($contents) ?? throw self::noPicture('cut short or damaged');
 
         return $this->transactions->run(function () use ($company, $originalName, $contents, $actorUserId): Attachment {
             $this->takeOff($company);
@@ -105,7 +110,7 @@ final readonly class CompanyLogo implements DeclaresAuditActions
             return null;
         }
         try {
-            return \sprintf('data:%s;base64,%s', $file->getMime(), base64_encode($this->files->contents($file)));
+            return $this->asUri($file->getMime(), $this->files->contents($file));
         } catch (StoredFileMissing|StoredFileCorrupted) {
             return null;
         }
@@ -131,7 +136,13 @@ final readonly class CompanyLogo implements DeclaresAuditActions
         $current = $this->current($company);
         $contents = null === $current ? null : $this->contentsOf($company);
 
-        return null === $current || null === $contents ? null : \sprintf('data:%s;base64,%s', $current->getFile()->getMime(), base64_encode($contents));
+        return null === $current || null === $contents ? null : $this->asUri($current->getFile()->getMime(), $contents);
+    }
+
+    /** A logo kept before its blocks were read, and that does not read to its end, is printed as it always was. */
+    private function asUri(string $mime, string $contents): string
+    {
+        return \sprintf('data:%s;base64,%s', $mime, base64_encode($this->pictures->withoutMetadata($contents) ?? $contents));
     }
 
     /** The logo taken off, which waits to be put back; null when the company had none. */
@@ -199,11 +210,16 @@ final readonly class CompanyLogo implements DeclaresAuditActions
         $type = (string) (new \finfo(\FILEINFO_MIME_TYPE))->buffer($contents);
         $size = \in_array($type, self::TYPES, true) ? @getimagesizefromstring($contents) : false;
         if (false === $size) {
-            throw new AttachmentRefused(\sprintf('A logo is a PNG, JPEG or WebP picture; this file is %s.', '' === $type ? 'unknown' : $type), AttachmentRefused::TYPE, ['types' => implode(',', self::TYPES)]);
+            throw self::noPicture('' === $type ? 'unknown' : $type);
         }
         if ($size[0] > self::MAX_SIDE || $size[1] > self::MAX_SIDE) {
             throw new AttachmentRefused(\sprintf('A logo is at most %d pixels on a side.', self::MAX_SIDE), AttachmentRefused::TOO_WIDE, ['pixels' => self::MAX_SIDE]);
         }
+    }
+
+    private static function noPicture(string $found): AttachmentRefused
+    {
+        return new AttachmentRefused(\sprintf('A logo is a PNG, JPEG or WebP picture; this file is %s.', $found), AttachmentRefused::TYPE, ['types' => implode(',', self::TYPES)]);
     }
 
     public function auditActions(): array

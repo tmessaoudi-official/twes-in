@@ -11,6 +11,7 @@ namespace App\Tests\Support;
 
 use App\Files\Application\Attachments;
 use App\Files\Application\Files;
+use App\Files\Infrastructure\Gd\GdPictures;
 use App\Tenancy\Application\Company\CompanyLogo;
 use Symfony\Component\Clock\MockClock;
 
@@ -27,6 +28,7 @@ final class InMemoryCompanyLogos
             new InMemoryAuditTrail(),
             new FakeTransactions(),
             $files,
+            new GdPictures(82),
         );
     }
 }

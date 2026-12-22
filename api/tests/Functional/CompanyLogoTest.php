@@ -9,7 +9,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Files\Application\Attachments;
 use App\Identity\Domain\Model\User;
+use App\Shared\Domain\ValueObject\DocumentDesign;
+use App\Shared\Domain\ValueObject\KeptLogo;
 use App\Tenancy\Application\Company\CompanyLogo;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\MakesPictures;
@@ -59,6 +62,40 @@ final class CompanyLogoTest extends ApiTestCase
         $this->uploadFile($this->path(), 'other.png', $this->png().'');
         $this->getJson('/api/companies/'.$this->company->getId()->toRfc4122().'/profile');
         self::assertNotSame($first, $this->stringAt($this->json(), 'logoVersion'), 'a replaced logo changes the version the screen caches by');
+    }
+
+    // A renderer puts a JPEG's bytes whole in the PDF it writes: a photographed logo carried where it was taken to every customer.
+    public function testALogoNeverCarriesWhatItsCameraWroteOntoADocument(): void
+    {
+        $this->signedIn(['company.read', 'company.settings']);
+        $photo = self::jpegFullOfMetadata(40, 20);
+        self::assertNotSame([], self::metadataWordsIn($photo));
+        $this->uploadFile($this->path(), 'shop.jpg', $photo);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->getJson($this->path());
+        self::assertSame([], self::metadataWordsIn((string) $this->client->getResponse()->getContent()), 'left out when it is kept');
+
+        // One kept before that, as it was sent.
+        $logos = static::getContainer()->get(CompanyLogo::class);
+        $files = static::getContainer()->get(Attachments::class);
+        $company = $this->em()->find(Company::class, $this->company->getId()) ?? throw new \LogicException('no company');
+        $logos->remove($company, null);
+        $kept = $files->attach($company, CompanyLogo::SUBJECT, $company->getId(), 'before.jpg', $photo, null);
+        self::assertNotSame([], self::metadataWordsIn($files->contents($kept)));
+        foreach ([null, new KeptLogo($kept->getFile()->getId())] as $logo) {
+            $printed = $logos->printed($company, new DocumentDesign(logo: $logo)) ?? '';
+            self::assertStringStartsWith('data:image/jpeg;base64,', $printed);
+            self::assertSame([], self::metadataWordsIn((string) base64_decode(substr($printed, 23), true)), 'left out when it is printed');
+        }
+    }
+
+    public function testAPictureCutShortIsNoLogo(): void
+    {
+        $this->signedIn(['company.read', 'company.settings']);
+        $this->uploadFile($this->path(), 'cut.jpg', substr(self::jpegFullOfMetadata(400, 200), 0, -40));
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->getJson($this->path());
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
     // docs/SPEC.md § 7, 2026-09-26 22:24: the company switcher shows each company's logo, in one read for all of them.
