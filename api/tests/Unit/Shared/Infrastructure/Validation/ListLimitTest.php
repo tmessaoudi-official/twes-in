@@ -56,25 +56,6 @@ final class ListLimitTest extends TestCase
         (new ParameterListLimits([]))->most(ListLimits::DOCUMENT_LINES);
     }
 
-    public function testALimitBelowOneIsRefusedAtStart(): void
-    {
-        $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('app.list_limits gives document.lines a limit of 0: it holds at least 1.');
-
-        new ParameterListLimits(['document.lines' => 0]);
-    }
-
-    /** The web asks for records by id in questions of a hundred, so the operator cannot set the limit below them. */
-    public function testTheLookupLimitIsRefusedBelowTheWebsQuestionsAtStart(): void
-    {
-        self::assertSame(100, (new ParameterListLimits([ListLimits::LOOKUP_IDS => 100]))->most(ListLimits::LOOKUP_IDS));
-
-        $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('app.list_limits gives lookup.ids a limit of 99: it holds at least 100.');
-
-        new ParameterListLimits([ListLimits::LOOKUP_IDS => 99]);
-    }
-
     /** The floor is the size of the web's questions, which it splits every lookup by id into. */
     public function testTheFloorIsTheWebsQuestionSize(): void
     {
@@ -182,9 +163,6 @@ final class ListLimitTest extends TestCase
         self::assertIsInt($largest);
 
         self::assertSame($largest, ParameterListLimits::FLOORS[ListLimits::SELECTION]);
-        $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage(\sprintf('app.list_limits gives bulk.selection a limit of %d: it holds at least %d.', $largest - 1, $largest));
-        new ParameterListLimits([ListLimits::SELECTION => $largest - 1]);
     }
 
     /** @param array<string, int> $limits */

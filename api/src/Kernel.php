@@ -46,6 +46,7 @@ use App\Shared\Infrastructure\Http\RateLimitBounds;
 use App\Shared\Infrastructure\Realtime\RealtimeTokenBounds;
 use App\Shared\Infrastructure\Submissions\SubmissionRetryBounds;
 use App\Shared\Infrastructure\Validation\DefaultRefusalReasonsPass;
+use App\Shared\Infrastructure\Validation\ListLimitsBounds;
 use App\Tenancy\Infrastructure\Console\EarlierNumberingDaysBounds;
 use App\Tenancy\Infrastructure\Http\CompaniesPerPersonBounds;
 use App\Tenancy\Infrastructure\Http\RoleHoldersBounds;
@@ -126,6 +127,7 @@ class Kernel extends BaseKernel
         $container->addCompilerPass(new PhotoCacheBounds());
         $container->addCompilerPass(new EarlierNumberingDaysBounds());
         $container->addCompilerPass(new RateLimitBounds());
+        $container->addCompilerPass(new ListLimitsBounds());
     }
 
     /**

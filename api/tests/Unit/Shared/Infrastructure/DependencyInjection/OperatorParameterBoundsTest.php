@@ -44,6 +44,7 @@ use App\Shared\Infrastructure\Http\PickerBounds;
 use App\Shared\Infrastructure\Http\RateLimitBounds;
 use App\Shared\Infrastructure\Realtime\RealtimeTokenBounds;
 use App\Shared\Infrastructure\Submissions\SubmissionRetryBounds;
+use App\Shared\Infrastructure\Validation\ListLimitsBounds;
 use App\Tenancy\Infrastructure\Console\EarlierNumberingDaysBounds;
 use App\Tenancy\Infrastructure\Http\CompaniesPerPersonBounds;
 use App\Tenancy\Infrastructure\Http\RoleHoldersBounds;
@@ -479,6 +480,8 @@ final class OperatorParameterBoundsTest extends TestCase
         // The window is held below what the API keeps, so what the API keeps must be a number to compare with.
         yield 'keys kept for no hour' => ['app.submissions.kept_hours', 0];
         yield 'keys kept as text' => ['app.submissions.kept_hours', '24'];
+        yield 'lists\' limits as a number' => ['app.list_limits', 1_000];
+        yield 'no list\'s limit' => ['app.list_limits', []];
     }
 
     /**
@@ -520,6 +523,38 @@ final class OperatorParameterBoundsTest extends TestCase
         self::assertSame(17 * 2, $held);
     }
 
+    /** @return iterable<string, array{array<string, mixed>, string}> the shipped limits changed so, and what is said */
+    public static function listLimitsOutOfBounds(): iterable
+    {
+        yield 'a lookup below the questions the web asks' => [['lookup.ids' => 99], 'app.list_limits: lookup.ids is a whole number of at least 100; 99 is not.'];
+        yield 'a selection below a whole list page' => [['bulk.selection' => 99], 'app.list_limits: bulk.selection is a whole number of at least 100; 99 is not.'];
+        yield 'a document of no line' => [['document.lines' => 0], 'app.list_limits: document.lines is a whole number of at least 1; 0 is not.'];
+        yield 'a limit as text' => [['document.lines' => '1000'], 'app.list_limits: document.lines is a whole number of at least 1; "1000" is not.'];
+        yield 'a list left out' => [['role.permissions' => null], 'app.list_limits: role.permissions is a whole number of at least 1; null is not.'];
+        yield 'a list no code reads' => [['document.line' => 1000], 'app.list_limits names a list nothing reads, document.line; those read are '];
+    }
+
+    /**
+     * Each list's limit is held on its own, and the one out of its bounds is named: a list left out, misspelt or given a
+     * limit the screens' own questions pass would answer the first request writing it with an error.
+     *
+     * @param array<string, mixed> $changed
+     */
+    #[DataProvider('listLimitsOutOfBounds')]
+    public function testAListsLimitOutOfItsBoundsStopsTheContainerNamingIt(array $changed, string $said): void
+    {
+        $shipped = $this->shipped()['app.list_limits'];
+        self::assertIsArray($shipped);
+        $container = $this->withShipped('app.list_limits', array_filter([...$shipped, ...$changed], static fn (mixed $most): bool => null !== $most));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($said);
+
+        foreach (self::passes() as $pass) {
+            $pass->process($container);
+        }
+    }
+
     /** @return iterable<string, array{string, int, array<string, int>, string}> */
     public static function boundByAnother(): iterable
     {
@@ -550,7 +585,7 @@ final class OperatorParameterBoundsTest extends TestCase
     /** @return list<CompilerPassInterface> */
     private static function passes(): array
     {
-        return [new SessionBounds(), new SupportVisitBounds(), new RecoveryCodeBounds(), new PasswordResetBounds(), new PasswordLengthBounds(), new MailStopKeysBounds(), new SupportWindowBounds(), new InvitationBounds(), new ErrorReportingMasksBounds(), new RestoreStepUpBounds(), new ClientErrorBounds(), new SubmissionRetryBounds(), new SignupBounds(), new RecordUndoBounds(), new ErasureUndoBounds(), new LockoutBounds(), new PendingSecondFactorBounds(), new CompanyProofBounds(), new RealtimeTokenBounds(), new DemoBounds(), new LongRequestBounds(), new HealthBounds(), new DraftWatchBounds(), new RecurringPassBounds(), new RecurringExpensePassBounds(), new PhotoQualityBounds(), new CostHistoryBounds(), new ReportDocumentsBounds(), new ReportPeriodBounds(), new JournalPeriodBounds(), new RoleHoldersBounds(), new PickerBounds(), new CustomerScreenBounds(), new SubscriptionHistoryBounds(), new CompaniesPerPersonBounds(), new RemovalNoticeBounds(), new LapseNoticeBounds(), new UnnamedBytesBounds(), new ImportJobBounds(), new RemovedPhotosBounds(), new PhotoCacheBounds(), new EarlierNumberingDaysBounds(), new RateLimitBounds()];
+        return [new SessionBounds(), new SupportVisitBounds(), new RecoveryCodeBounds(), new PasswordResetBounds(), new PasswordLengthBounds(), new MailStopKeysBounds(), new SupportWindowBounds(), new InvitationBounds(), new ErrorReportingMasksBounds(), new RestoreStepUpBounds(), new ClientErrorBounds(), new SubmissionRetryBounds(), new SignupBounds(), new RecordUndoBounds(), new ErasureUndoBounds(), new LockoutBounds(), new PendingSecondFactorBounds(), new CompanyProofBounds(), new RealtimeTokenBounds(), new DemoBounds(), new LongRequestBounds(), new HealthBounds(), new DraftWatchBounds(), new RecurringPassBounds(), new RecurringExpensePassBounds(), new PhotoQualityBounds(), new CostHistoryBounds(), new ReportDocumentsBounds(), new ReportPeriodBounds(), new JournalPeriodBounds(), new RoleHoldersBounds(), new PickerBounds(), new CustomerScreenBounds(), new SubscriptionHistoryBounds(), new CompaniesPerPersonBounds(), new RemovalNoticeBounds(), new LapseNoticeBounds(), new UnnamedBytesBounds(), new ImportJobBounds(), new RemovedPhotosBounds(), new PhotoCacheBounds(), new EarlierNumberingDaysBounds(), new RateLimitBounds(), new ListLimitsBounds()];
     }
 
     /**
@@ -577,7 +612,7 @@ final class OperatorParameterBoundsTest extends TestCase
         $file = Yaml::parseFile(__DIR__.'/../../../../../config/services.yaml', Yaml::PARSE_CONSTANT | Yaml::PARSE_CUSTOM_TAGS);
         self::assertIsArray($file);
         self::assertIsArray($file['parameters'] ?? null);
-        $names = ['app.session.touch_every', 'app.support.read_recorded_every', 'app.recovery_codes.per_set', 'app.password_reset.valid_for', 'app.password.min_length', 'app.notification.stop_keys', 'app.support.windows_hours', 'app.support.default_window_hours', 'app.health.public_build', 'app.products.removed_photos_kept_for', 'app.products.photo_cache_max_age', 'app.error_reporting.extra_masks', 'app.step_up.on_restore', 'app.client_errors.max_body', 'app.client_errors.max_message', 'app.client_errors.max_stack', 'app.client_errors.per_page', 'app.submissions.retry_minutes', 'app.submissions.kept_hours', 'app.signup.valid_for', 'app.records.undoable_for', 'app.erasure.undoable_for', 'app.session.idle_ttl', 'app.session.absolute_ttl', 'app.auth.lock_duration', 'app.mfa.pending_ttl', 'app.company_proof.idle', 'app.company_proof.lifetime', 'app.realtime.token_lifetime', 'app.invitation.expired_shown_for', 'app.demo.idle_ttl', 'app.demo.build_gives_up_after', 'app.long_request.max_seconds', 'app.health.oldest_waiting_seconds', 'app.watch.drafts_to_validate_after_hours', 'app.recurring.invoices_per_pass', 'app.recurring.expenses_per_pass', 'app.files.photo_quality', 'app.products.cost_history_shown', 'app.company.removal_notice_days', 'app.reports.documents_shown', 'app.reports.longest_days', 'app.accounting_export.longest_days', 'app.roles.named_holders', 'app.pickers.shown', 'app.customer_screen.shown', 'app.subscription.history_shown', 'app.companies.per_person', 'app.subscription.lapse_notice_days', 'app.numbering.earlier_days_hours_max', 'app.auth.lock_after_failures', 'app.auth.account_lock_after_failures', 'app.files.unnamed_removed_after', 'app.imports.jobs_kept_for'];
+        $names = ['app.session.touch_every', 'app.support.read_recorded_every', 'app.recovery_codes.per_set', 'app.password_reset.valid_for', 'app.password.min_length', 'app.notification.stop_keys', 'app.support.windows_hours', 'app.support.default_window_hours', 'app.health.public_build', 'app.products.removed_photos_kept_for', 'app.products.photo_cache_max_age', 'app.error_reporting.extra_masks', 'app.step_up.on_restore', 'app.client_errors.max_body', 'app.client_errors.max_message', 'app.client_errors.max_stack', 'app.client_errors.per_page', 'app.submissions.retry_minutes', 'app.submissions.kept_hours', 'app.signup.valid_for', 'app.records.undoable_for', 'app.erasure.undoable_for', 'app.session.idle_ttl', 'app.session.absolute_ttl', 'app.auth.lock_duration', 'app.mfa.pending_ttl', 'app.company_proof.idle', 'app.company_proof.lifetime', 'app.realtime.token_lifetime', 'app.invitation.expired_shown_for', 'app.demo.idle_ttl', 'app.demo.build_gives_up_after', 'app.long_request.max_seconds', 'app.health.oldest_waiting_seconds', 'app.watch.drafts_to_validate_after_hours', 'app.recurring.invoices_per_pass', 'app.recurring.expenses_per_pass', 'app.files.photo_quality', 'app.products.cost_history_shown', 'app.company.removal_notice_days', 'app.reports.documents_shown', 'app.reports.longest_days', 'app.accounting_export.longest_days', 'app.roles.named_holders', 'app.pickers.shown', 'app.customer_screen.shown', 'app.subscription.history_shown', 'app.companies.per_person', 'app.subscription.lapse_notice_days', 'app.numbering.earlier_days_hours_max', 'app.auth.lock_after_failures', 'app.auth.account_lock_after_failures', 'app.files.unnamed_removed_after', 'app.imports.jobs_kept_for', 'app.list_limits'];
         $names = [...$names, ...array_values(array_filter(array_map('strval', array_keys($file['parameters'])), static fn (string $name): bool => str_starts_with($name, 'app.rate_limit.')))];
         $shipped = [];
         foreach ($names as $name) {

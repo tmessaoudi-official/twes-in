@@ -129,6 +129,7 @@ parameters:
     app.import.max_inflated_bytes: 67108864
     # The most entries a list handed in may hold (ListLimits): a document of 10,000 lines took 15 s to create on a
     # developer's machine and held the worker all that while; 1,000 take under 2 s, more than a shop's longest invoice.
+    # Checked when the container is built (ListLimitsBounds): every list named, each a whole number from its floor.
     app.list_limits:
         document.lines: 1000
         # The other written lists, each far above what a business reaches, so the default refuses nothing anyone sends
@@ -144,7 +145,7 @@ parameters:
         price_list.items: 1000
         custom_field.choices: 50
         # The records one question names by id (a form's lines, a stock column): the web asks a hundred at a time, so
-        # it is checked at start to be at least that (ParameterListLimits::FLOORS); more is refused, never cut.
+        # it is at least that (ParameterListLimits::FLOORS); more is refused, never cut.
         lookup.ids: 200
         # What one action on a list's selection takes (invoices checked, printed or paid at once, delivery notes
         # invoiced at once, a sheet of labels): at least a whole list page (ParameterListLimits::FLOORS, 100), since
