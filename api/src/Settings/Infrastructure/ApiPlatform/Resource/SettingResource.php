@@ -18,6 +18,7 @@ use ApiPlatform\Metadata\QueryParameter;
 use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use ApiPlatform\OpenApi\Model\Parameter;
 use App\Settings\Application\ResolvedSetting;
+use App\Settings\Domain\ValueObject\SettingChain;
 use App\Settings\Infrastructure\ApiPlatform\Output\SettingLevelValue;
 use App\Settings\Infrastructure\ApiPlatform\State\Processor\ChangePlatformSettingProcessor;
 use App\Settings\Infrastructure\ApiPlatform\State\Processor\ChangeSettingProcessor;
@@ -44,7 +45,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             security: 'is_granted("ROLE_USER")',
             normalizationContext: ['groups' => [self::READ]],
             openapi: new OpenApiOperation(parameters: [
-                new Parameter('chain', 'query', 'One chain; every chain when absent', false, schema: ['type' => 'string', 'enum' => ['presentation', 'parties', 'articles']]),
+                new Parameter('chain', 'query', 'One chain; every chain when absent', false, schema: ['type' => 'string', 'enum' => self::CHAINS]),
                 new Parameter('customerId', 'query', 'Read the chain as this customer sees it, its group included', false, schema: ['type' => 'string', 'format' => 'uuid']),
                 new Parameter('customerGroupId', 'query', 'Read the chain as this customer group sees it', false, schema: ['type' => 'string', 'format' => 'uuid']),
                 new Parameter('productId', 'query', 'Read the chain as this product sees it, its category included', false, schema: ['type' => 'string', 'format' => 'uuid']),
@@ -117,6 +118,8 @@ final class SettingResource
     public const string WRITE = 'setting:write';
     /** A platform value names no level: the platform is the only one there is. */
     public const string PLATFORM_WRITE = 'setting:platform_write';
+    /** `SettingChain::ofCompanies()`, spelled out: an attribute calls no method, and `OpenApiTest` holds the two equal. */
+    public const array CHAINS = [SettingChain::Parties->value, SettingChain::Articles->value, SettingChain::Presentation->value, SettingChain::Venue->value];
     public const string KEY = '[a-z][a-z0-9_.-]*';
     /** A setting's value is any JSON value its type allows; the contract says so rather than "string". */
     public const array ANY_VALUE = ['anyOf' => [['type' => 'string'], ['type' => 'number'], ['type' => 'boolean'], ['type' => 'array'], ['type' => 'object', 'additionalProperties' => true], ['type' => 'null']]];

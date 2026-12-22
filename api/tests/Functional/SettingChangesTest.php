@@ -48,6 +48,13 @@ final class SettingChangesTest extends ApiTestCase
         self::assertSame([60, ['company' => 2]], [$this->valueOf(self::TERMS), $this->versionsOf(self::TERMS)]);
     }
 
+    public function testAKeyLongerThanOneIsKeptUnderIsUnknownInASaveOfSeveralToo(): void
+    {
+        $this->save([['presentation.list.'.str_repeat('a', 200), ['hidden' => []], 0]], 'user');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
     public function testAKeySavedSinceItWasReadRefusesTheWholeSave(): void
     {
         $this->save([[self::TERMS, 45, 0]]);
@@ -153,10 +160,10 @@ final class SettingChangesTest extends ApiTestCase
     }
 
     /** @param list<array{string, mixed, int}> $changes */
-    private function save(array $changes): void
+    private function save(array $changes, string $level = 'company'): void
     {
         $this->sendJson('PUT', $this->path(), [
-            'level' => 'company',
+            'level' => $level,
             'changes' => array_map(static fn (array $change): array => ['key' => $change[0], 'value' => $change[1], 'version' => $change[2]], $changes),
         ]);
     }

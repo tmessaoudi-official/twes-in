@@ -31,8 +31,8 @@ final readonly class PresentationSettings implements DeclaresSettings
     public function __construct(private Languages $languages)
     {
     }
-    private const string LIST = '/^presentation\.list\.[a-z][a-z0-9-]*$/';
-    private const string LIST_VIEWS = '/^presentation\.list\.[a-z][a-z0-9-]*\.views$/';
+    private const string LIST = '/^presentation\.list\.[a-z][a-z0-9-]*\z/';
+    private const string LIST_VIEWS = '/^presentation\.list\.[a-z][a-z0-9-]*\.views\z/';
 
     public function settings(): iterable
     {

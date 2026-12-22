@@ -11,8 +11,10 @@ namespace App\Tests\Functional;
 
 use ApiPlatform\OpenApi\Factory\OpenApiFactoryInterface;
 use ApiPlatform\OpenApi\Model\MediaType;
+use ApiPlatform\OpenApi\Model\Parameter;
 use ApiPlatform\OpenApi\Model\Response;
 use App\Module\Invoices\Application\FacturX\FacturXRefused;
+use App\Settings\Domain\ValueObject\SettingChain;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
@@ -222,6 +224,15 @@ final class OpenApiTest extends KernelTestCase
         self::assertIsArray($levels);
         self::assertIsArray($levels['items'] ?? null);
         self::assertSame(['level', 'value'], $levels['items']['required'] ?? null);
+    }
+
+    public function testTheChainsACompanyReadsAreAllInTheContract(): void
+    {
+        self::bootKernel();
+        $read = static::getContainer()->get(OpenApiFactoryInterface::class)()->getPaths()->getPath('/api/companies/{companyId}/settings')?->getGet();
+        $chain = array_find($read?->getParameters() ?? [], static fn (Parameter $one): bool => 'chain' === $one->getName());
+
+        self::assertSame(array_map(static fn (SettingChain $one): string => $one->value, SettingChain::ofCompanies()), $chain?->getSchema()['enum'] ?? null);
     }
 
     public function testTheFacturXFilesAndWhyThereIsNoneAreInTheContract(): void

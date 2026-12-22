@@ -13,6 +13,8 @@ use App\Identity\Domain\Model\User;
 use App\Identity\Domain\ValueObject\Email;
 use App\Identity\Infrastructure\Settings\KeepAccountLanguageOnSettings;
 use App\Settings\Domain\Event\PersonalSettingChanged;
+use App\Settings\Domain\ValueObject\SettingChain;
+use App\Settings\Domain\ValueObject\SettingDefinition;
 use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Role;
@@ -257,6 +259,21 @@ final class SettingsTest extends ApiTestCase
         self::assertEquals($layout, $this->row('presentation.list.members')['value']);
     }
 
+    /** A key a list could never have is one no setting covers, not a write the database cuts short. */
+    public function testAListLayoutsKeyLongerThanOneIsKeptUnderIsUnknown(): void
+    {
+        $this->signedIn(['company.read']);
+        $longest = 'presentation.list.'.str_repeat('a', SettingDefinition::KEY_MAX - \strlen('presentation.list.'));
+
+        foreach ([$longest.'a', 'presentation.list.'.str_repeat('a', 200).'.views'] as $key) {
+            $this->sendJson('PUT', $this->path().'/'.$key, ['level' => 'user', 'value' => ['hidden' => []]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        }
+
+        $this->sendJson('PUT', $this->path().'/'.$longest, ['level' => 'user', 'value' => ['hidden' => []]]);
+        self::assertResponseIsSuccessful();
+    }
+
     public function testAnAdministratorSetsTheCompanysPaymentTerms(): void
     {
         $this->signedIn(['company.read', 'company.settings']);
@@ -450,6 +467,9 @@ final class SettingsTest extends ApiTestCase
         $this->getJson($this->path().'?chain=galaxy');
 
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        foreach (SettingChain::ofCompanies() as $chain) {
+            self::assertStringContainsString($chain->value, $this->stringAt($this->json(), 'detail'));
+        }
     }
 
     public function testAnotherCompanysSettingsAreNotFound(): void

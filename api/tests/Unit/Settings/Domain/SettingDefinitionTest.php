@@ -154,13 +154,22 @@ final class SettingDefinitionTest extends TestCase
 
     public function testAPatternDefinitionCoversEveryKeyOfItsShapeAndNothingElse(): void
     {
-        $list = new SettingDefinition('presentation.list.<id>', SettingType::Json, null, SettingChain::Presentation, [SettingLevel::User], 'settings.presentation.list', 'core', keyPattern: '/^presentation\.list\.[a-z][a-z0-9-]*$/');
+        $list = new SettingDefinition('presentation.list.<id>', SettingType::Json, null, SettingChain::Presentation, [SettingLevel::User], 'settings.presentation.list', 'core', keyPattern: '/^presentation\.list\.[a-z][a-z0-9-]*\z/');
 
         self::assertTrue($list->isPattern());
         self::assertTrue($list->matches('presentation.list.members'));
         self::assertFalse($list->matches('presentation.list.members.views'));
         self::assertFalse($list->matches('presentation.list.<id>'));
         self::assertFalse($list->matches('presentation.density'));
+        self::assertFalse($list->matches("presentation.list.members\n"));
+    }
+
+    public function testAPatternCoversNoKeyLongerThanAKeyIsKept(): void
+    {
+        $any = new SettingDefinition('presentation.list.<id>', SettingType::Json, null, SettingChain::Presentation, [SettingLevel::User], 'settings.presentation.list', 'core', keyPattern: '/^[a-z.]+$/D');
+
+        self::assertTrue($any->matches(str_repeat('a', SettingDefinition::KEY_MAX)));
+        self::assertFalse($any->matches(str_repeat('a', SettingDefinition::KEY_MAX + 1)));
     }
 
     public function testEachChainRunsFromTheMostGeneralLevel(): void

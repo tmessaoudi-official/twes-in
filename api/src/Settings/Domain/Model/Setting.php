@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Settings\Domain\Model;
 
 use App\Settings\Domain\ValueObject\SettingAddress;
+use App\Settings\Domain\ValueObject\SettingDefinition;
 use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Tenancy\Domain\Model\Company;
 use Doctrine\DBAL\Types\Types;
@@ -36,7 +37,7 @@ class Setting
     #[ORM\JoinColumn(name: 'company_id', nullable: true, onDelete: 'CASCADE')]
     private ?Company $company;
 
-    #[ORM\Column(length: 160)]
+    #[ORM\Column(length: SettingDefinition::KEY_MAX)]
     private string $key;
 
     #[ORM\Column(type: Types::JSON, options: ['jsonb' => true])]

@@ -22,6 +22,9 @@ use BcMath\Number;
  */
 final readonly class SettingDefinition
 {
+    /** The longest key a stored value has, its column's length. */
+    public const int KEY_MAX = 160;
+
     public const int TEXT_MAX_LENGTH = 4000;
     public const int JSON_MAX_BYTES = 32768;
     private const string KEY = '/^[a-z][a-z0-9_]*(\.[a-z0-9_<>-]+)+$/';
@@ -96,7 +99,7 @@ final readonly class SettingDefinition
 
     public function matches(string $key): bool
     {
-        return null === $this->keyPattern ? $key === $this->key : 1 === preg_match($this->keyPattern, $key);
+        return null === $this->keyPattern ? $key === $this->key : \strlen($key) <= self::KEY_MAX && 1 === preg_match($this->keyPattern, $key);
     }
 
     public function allows(SettingLevel $level): bool
