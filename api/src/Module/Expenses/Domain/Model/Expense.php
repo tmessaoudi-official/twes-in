@@ -55,7 +55,10 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(name: 'idx_expense_amount_to_check', columns: ['company_id', 'expense_date'], options: ['where' => 'amount_to_check'])]
 class Expense implements CompanyOwned
 {
-    private const string WITHHOLDING_RATE = '/^(0|[1-9][0-9]{0,2})(\.[0-9]{1,3})?$/D';
+    private const string WITHHOLDING_RATE = '/^(0|[1-9][0-9]{0,2})(\.[0-9]{1,3})?$/';
+    /** The part of a bill no VAT taxes, among its parts by VAT code. */
+    private const string NO_VAT = '';
+
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
     private Uuid $id;
@@ -631,33 +634,76 @@ class Expense implements CompanyOwned
 
     /**
      * The bill by VAT rate, as TEJ declares a payment (docs/research/tax-data-tunisia.md § 2.2): each rate's base,
-     * FODEC inside it, with its VAT; what no VAT taxes is one more part at no rate.
+     * FODEC inside it, with its VAT; what no VAT taxes is one more part at no rate. The bases are taken on the levies as
+     * worked out, so what a bill prints of a levy beyond that is added to the part bearing it: the parts add up to the
+     * bill less its fixed charges, and a supplier's rounding never makes a part of its own.
      *
      * @return list<WithholdingOperation>
      */
     public function getWithholdingOperations(): array
     {
-        $operations = [];
-        $excluding = Decimal::of($this->amountNet);
-        $vatBases = Decimal::zero();
+        $rates = [];
+        $excluding = [];
+        $vat = [];
+        $untaxed = Decimal::of($this->amountNet);
         foreach ($this->getTaxes() as $tax) {
             if (TaxKind::PercentageLine !== $tax->getKind()) {
                 continue;
             }
             if ($tax->entersVatBase()) {
-                $excluding = $excluding->add(Decimal::of($tax->getAmount()));
+                $untaxed = $untaxed->add(Decimal::of($tax->getWorkedOutAmount()));
                 continue;
             }
             $base = Decimal::of($tax->getBase() ?? '0');
-            $vatBases = $vatBases->add($base);
-            $operations[] = new WithholdingOperation($tax->getRate(), self::stored($base), $tax->getAmount(), self::stored($base->add(Decimal::of($tax->getAmount()))));
+            $untaxed = $untaxed->sub($base);
+            $rates[$tax->getCode()] = $tax->getRate();
+            $excluding[$tax->getCode()] = $base;
+            $vat[$tax->getCode()] = Decimal::of($tax->getAmount());
         }
-        $untaxed = $excluding->sub($vatBases);
         if ($untaxed->compare(0) > 0) {
-            $operations[] = new WithholdingOperation(null, self::stored($untaxed), '0.000', self::stored($untaxed));
+            $rates[self::NO_VAT] = null;
+            $excluding[self::NO_VAT] = $untaxed;
+            $vat[self::NO_VAT] = Decimal::zero();
+        }
+        foreach ($this->getTaxes() as $tax) {
+            if ($tax->entersVatBase() && $tax->isPrinted()) {
+                $part = $this->partBearing($tax);
+                $excluding[$part] = ($excluding[$part] ?? throw new \LogicException(\sprintf('No part of the bill bears %s.', $tax->getCode())))->add(Decimal::of($tax->getAmount())->sub(Decimal::of($tax->getWorkedOutAmount())));
+            }
+        }
+
+        $operations = [];
+        foreach ($excluding as $part => $amount) {
+            $operations[] = new WithholdingOperation($rates[$part], self::stored($amount), self::stored($vat[$part]), self::stored($amount->add($vat[$part])));
         }
 
         return $operations;
+    }
+
+    /** The code of the VAT whose lines bear the most of a levy, the first printed when several bear as much. */
+    private function partBearing(ExpenseTax $levy): string
+    {
+        $borne = [];
+        foreach ($this->getLines() as $line) {
+            if (!\in_array($levy->getCode(), $line->getTaxCodes(), true)) {
+                continue;
+            }
+            $part = self::NO_VAT;
+            foreach ($line->getTaxes() as $tax) {
+                if (!$tax->entersVatBase()) {
+                    $part = $tax->getCode();
+                }
+            }
+            $borne[$part] = ($borne[$part] ?? Decimal::zero())->add(Decimal::of($line->getAmountNet()));
+        }
+        $most = self::NO_VAT;
+        foreach ($borne as $part => $net) {
+            if (!isset($borne[$most]) || $net->compare($borne[$most]) > 0) {
+                $most = $part;
+            }
+        }
+
+        return $most;
     }
 
     /** The percentage withheld from the supplier at payment, three decimals; null when nothing was. */

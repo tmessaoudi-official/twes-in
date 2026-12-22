@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Module\Expenses\Domain;
 
+use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\Model\TaxComponent;
 use App\Fiscal\Domain\ValueObject\TaxFamily;
@@ -22,6 +23,7 @@ use App\Module\Expenses\Domain\ValueObject\ExpenseDetails;
 use App\Module\Expenses\Domain\ValueObject\WithholdingOperation;
 use App\Shared\Domain\ValueObject\PaymentMethod;
 use App\Tenancy\Domain\Model\Company;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -105,6 +107,47 @@ final class ExpenseBillTest extends TestCase
             new WithholdingOperation('19.000', '1000.000', '190.000', '1190.000'),
             new WithholdingOperation(null, '200.000', '0.000', '200.000'),
         ], $expense->getWithholdingOperations());
+    }
+
+    /**
+     * A levy printed a millime from what it works out to goes with the lines bearing it: the operations add up to the
+     * bill, and none is made for the millime alone. Each operation as rate, amount excluding VAT, VAT and their sum.
+     *
+     * @param \Closure(self): list<ExpenseAmountLine>      $lines
+     * @param list<array{?string, string, string, string}> $operations
+     */
+    #[DataProvider('leviesPrintedOtherwise')]
+    public function testALevyPrintedAMillimeOffStaysInTheOperationOfTheLinesBearingIt(\Closure $lines, string $printed, array $operations): void
+    {
+        $expense = $this->expense(new ExpenseAmounts($lines($this), printed: ['FODEC' => $printed]));
+
+        self::assertSame($operations, array_map(static fn (WithholdingOperation $operation): array => [$operation->vatRate, $operation->amountExcludingVat, $operation->vat, $operation->amountIncludingVat], $expense->getWithholdingOperations()));
+        self::assertSame($expense->getWithholdingBase(), Decimal::format(Decimal::sum(array_map(static fn (WithholdingOperation $operation) => Decimal::of($operation->amountIncludingVat), $expense->getWithholdingOperations())), 3), 'the operations add up to the bill without its stamp');
+    }
+
+    /** @return iterable<string, array{\Closure(self): list<ExpenseAmountLine>, string, list<array{?string, string, string, string}>}> */
+    public static function leviesPrintedOtherwise(): iterable
+    {
+        // 1 % of 100.050 is 1.0005, worked out as 1.001: 101.051 at 19 % is 19.200.
+        $one = static fn (self $test): array => [new ExpenseAmountLine('100.050', [$test->vat19, $test->fodec], 3)];
+        yield 'one millime above' => [$one, '1.002', [['19.000', '101.052', '19.200', '120.252']]];
+        yield 'one millime below' => [$one, '1.000', [['19.000', '101.050', '19.200', '120.250']]];
+        yield 'beside a line no tax reaches' => [
+            static fn (self $test): array => [new ExpenseAmountLine('100.050', [$test->vat19, $test->fodec], 3), new ExpenseAmountLine('50', [], 3)],
+            '1.000',
+            [['19.000', '101.050', '19.200', '120.250'], [null, '50.000', '0.000', '50.000']],
+        ];
+        yield 'on lines no VAT taxes' => [
+            static fn (self $test): array => [new ExpenseAmountLine('200', [$test->vat19], 3), new ExpenseAmountLine('100.050', [$test->fodec], 3)],
+            '1.002',
+            [['19.000', '200.000', '38.000', '238.000'], [null, '101.052', '0.000', '101.052']],
+        ];
+        // 3.000 worked out, 1.000 under the first rate and 2.000 under the second, which bears the most of it.
+        yield 'on lines at two rates' => [
+            static fn (self $test): array => [new ExpenseAmountLine('100', [$test->vat7, $test->fodec], 3), new ExpenseAmountLine('200', [$test->vat19, $test->fodec], 3)],
+            '3.001',
+            [['7.000', '101.000', '7.070', '108.070'], ['19.000', '202.001', '38.380', '240.381']],
+        ];
     }
 
     public function testABillNamesAtLeastOneLineOfItsCompanysActiveRatesAndOnlyFixedChargesBesideThem(): void
