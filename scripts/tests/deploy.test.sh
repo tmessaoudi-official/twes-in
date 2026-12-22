@@ -11,7 +11,8 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 DIGEST=$(printf 'a%.0s' {1..64})
 # A checkout with the deploy script and the version script, committed and tagged as a release, and a docker that writes
 # down how compose was called and with which images, pulls whatever it is given (PULL_CUT: nothing comes), and says every
-# image was built from LABEL_REV. An up says whether releases/starting stood as it ran, when STARTING names it.
+# image was built from LABEL_REV. An up says whether releases/starting stood as it ran, when STARTING names it. An exec or
+# a run reads its caller's input whole, as compose's does: one not given /dev/null takes the answers typed after it.
 repo() {
   local d; d=$(mktemp -d)
   mkdir -p "$d/scripts/deploy" "$d/api" "$d/web"
@@ -32,6 +33,9 @@ case "$1" in
     # --reset: the counts (SUMMARY, exiting 3 when it names a fiscal record), the backup's label (BACKUP_LABEL), the
     # emptying (EMPTY_EXIT) and the operator, each call and what it was given written down.
     echo "$*" >> "$TMPDIR/compose.calls"
+    if [[ " $* " == *" exec "* || " $* " == *" run "* ]] && [[ ! -t 0 ]]; then
+      cat > "$TMPDIR/compose-input.$$"; exec < "$TMPDIR/compose-input.$$"; rm -f "$TMPDIR/compose-input.$$"
+    fi
     case "$*" in
       *"app:fiscal:inventory --summary"*) echo "${SUMMARY:-fiscal-records=0 fiscal-companies=0 companies=2}"; [[ "${SUMMARY:-}" != fiscal-records=[1-9]* ]] || exit 3; exit 0 ;;
       *"twes-backup before-update"*) [[ -z "${BACKUP_LABEL:-}" ]] || { echo "x before-update: $BACKUP_LABEL"; exit 0; } ;;

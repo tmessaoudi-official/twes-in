@@ -262,7 +262,10 @@ if [[ "$mode" == --reset ]]; then
   export TWES_API_IMAGE=${release_value[TWES_API_IMAGE]} TWES_WEB_IMAGE=${release_value[TWES_WEB_IMAGE]}
   export TWES_DATABASE_IMAGE=${release_value[TWES_DATABASE_IMAGE]}
   cd "$root"
-  dc() { docker compose --env-file "$values" "${files[@]}" -f compose.release.yaml "$@"; }
+  # An exec or a run hands the container its caller's input, read whole: the answers typed below are never compose's, and
+  # what is fed on purpose goes through dc_fed.
+  dc_fed() { docker compose --env-file "$values" "${files[@]}" -f compose.release.yaml "$@"; }
+  dc() { dc_fed "$@" < /dev/null; }
   code=0
   summary=$(dc exec -T api bin/console app:fiscal:inventory --summary --no-interaction) || code=$?
   ((code == 0 || code == 3)) && [[ "$summary" =~ fiscal-records=([0-9]+)\ fiscal-companies=([0-9]+)\ companies=([0-9]+) ]] \
@@ -285,10 +288,10 @@ if [[ "$mode" == --reset ]]; then
     "$project" "$(id -un)" "$at" "$companies" "$label")
   umask 077; mkdir -p "$records"
   echo "$at began $record" >> "$records/resets.log"
-  emptied=$(printf '%s\n' "$project" | dc run -T --rm --no-deps migrate bin/console app:platform:reset --force \
+  emptied=$(printf '%s\n' "$project" | dc_fed run -T --rm --no-deps migrate bin/console app:platform:reset --force \
     "--installation=$project" "--by=$(id -un)" --json) \
     || refuse "app:platform:reset did not empty the installation: read its answer above; the backup $label takes it back"
-  printf '%s\n' "$first" | dc exec -T api bin/console app:seed --no-interaction "--operator-email=$email" \
+  printf '%s\n' "$first" | dc_fed exec -T api bin/console app:seed --no-interaction "--operator-email=$email" \
     --operator-password-stdin --without-company >&2 || refuse "the application did not make the operator: read its answer above"
   # Done whatever the log takes: failed for its last line, it would be run again over the installation just made.
   echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) done $record" >> "$records/resets.log" \
