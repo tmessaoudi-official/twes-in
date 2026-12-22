@@ -43,7 +43,7 @@ class AuditLog
     #[ORM\Column(length: 64)]
     private string $action;
 
-    /** Null when nobody is authenticated (a failed login names the attempted email in changes instead). */
+    /** Null when nobody is signed in; a failed sign-in names the account it was tried on, where one matches, as the entity. */
     #[ORM\Column(type: 'uuid', nullable: true)]
     private ?Uuid $actorUserId;
 
