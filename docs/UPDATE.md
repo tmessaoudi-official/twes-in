@@ -24,7 +24,9 @@ make versions
    the licence gate refuses a package after a bump, stop: do not widen the allowed list.
 5. **The newest stable release is taken, an x.y.0 included**, runtime and dev tools alike. What stays behind is only
    what cannot be taken: a pre-release, a version another package's range refuses (TypeScript 7, while Angular and
-   typescript-eslint ask for less than 6.1), a changed licence (rule 4), or a major that rewrites a shop's stored data
+   typescript-eslint ask for less than 6.1), one that breaks what a screen relies on until the code is ready for it
+   (Doctrine ORM 3.8, which no longer counts two saves of one second as a change, so a document whose lines alone moved
+   kept its version and a stale editor was not refused), a changed licence (rule 4), or a major that rewrites a shop's stored data
    and needs its own upgrade path first (PostgreSQL 19). `composer update … -W`, and `-w` too, moves transitive
    packages: compare the new lock with the old one before gating, so each move is seen.
 

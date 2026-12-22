@@ -34,8 +34,9 @@ final class AskedQuantity
     {
         $field = "quantities[$lineId]";
         $quantity = TypedText::trimmed($typed);
-        $asked = Decimal::tryOf($quantity);
+        $asked = Decimal::written($quantity);
         if (null !== $asked && $asked->compare(0) > 0 && $asked->compare($left) > 0) {
+            $left = Decimal::atLeastZero($left);
             throw new InvalidDeliveryNote($field, \sprintf('Only %s of the line %s is left.', Decimal::format($left, DeliveryNoteLineDetails::QUANTITY_DECIMALS), $lineId), $reason, ['quantity' => Decimal::format($left, $unit->getDecimals())]);
         }
         try {

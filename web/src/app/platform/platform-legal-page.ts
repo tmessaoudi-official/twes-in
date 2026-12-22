@@ -187,8 +187,18 @@ export class PlatformLegalPage implements OnInit {
   /** Whether the editor shows the latest version as published: only a text read there is validated. */
   protected readonly showsLatest = computed(() => this.text() === this.latest()?.body);
 
-  /** The identity as typed, until saved: the saved one again after every load or save. */
-  protected readonly identityDraft = linkedSignal<Readonly<Record<string, string>>>(() => ({
+  /** Whether a version came after the one the text being written started from: said beside it, never put over it. */
+  protected readonly publishedSince = computed(() => {
+    const latest = this.latest();
+    return latest !== null && !this.loading() && latest.id !== this.from()?.id && this.changed();
+  });
+
+  /** The identity as saved, and over it what is typed and not saved. */
+  private readonly identityTyped = typedOver<string>(
+    () => this.facade.identity(),
+    'platform.typed_replaced',
+  );
+  protected readonly identityDraft = computed<Readonly<Record<string, string>>>(() => ({
     ...this.facade.identity(),
     ...this.identityTyped.typed(),
   }));
@@ -413,6 +423,32 @@ export class PlatformLegalPage implements OnInit {
     this.show({ text: body, from: latest });
     this.previewing.set(false);
     this.facade.forgetBodyRefusal();
+    if (typed === null || opened === null || typed.text === body) return;
+    this.feedback.success(
+      'platform.legal.replaced',
+      {},
+      {
+        key: 'platform.legal.put_back',
+        run: () => {
+          if (this.isOpen(opened.page, opened.language)) this.show(typed);
+          else
+            this.drafts.update((drafts) => kept(drafts, key(opened.page, opened.language), typed));
+        },
+      },
+    );
+  }
+
+  private draft(): Draft {
+    return { text: this.text(), from: this.from() };
+  }
+
+  private show(draft: Draft): void {
+    this.text.set(draft.text);
+    this.from.set(draft.from);
+  }
+
+  private startFrom(version: LegalVersionRow | null): void {
+    this.show({ text: version?.body ?? '', from: version });
   }
 
   /**
@@ -428,10 +464,17 @@ export class PlatformLegalPage implements OnInit {
 
   protected async publish(): Promise<void> {
     const opened = this.opened();
-    if (opened === null || !(await this.facade.write(this.text()))) return;
-    this.drafts.update((drafts) => kept(drafts, key(opened.page, opened.language), null));
+    const sent = this.text();
+    if (opened === null || !(await this.facade.write(sent))) return;
+    const page = key(opened.page, opened.language);
     if (this.isOpen(opened.page, opened.language)) {
-      this.text.set(this.latest()?.body ?? this.text());
+      this.drafts.update((drafts) => kept(drafts, page, null));
+      const latest = this.latest();
+      if (this.text() === sent) this.show({ text: latest?.body ?? sent, from: latest });
+      // Written on while it was being published: that text now starts from the version just published.
+      else this.from.set(latest);
+    } else if (this.drafts().get(page)?.text === sent) {
+      this.drafts.update((drafts) => kept(drafts, page, null));
     }
     this.feedback.success('platform.legal.published');
   }

@@ -55,7 +55,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(name: 'idx_expense_amount_to_check', columns: ['company_id', 'expense_date'], options: ['where' => 'amount_to_check'])]
 class Expense implements CompanyOwned
 {
-    private const string WITHHOLDING_RATE = '/^(0|[1-9][0-9]{0,2})(\.[0-9]{1,3})?$/';
+    private const string WITHHOLDING_RATE = '/^(0|[1-9][0-9]{0,2})(\.[0-9]{1,3})?$/D';
     /** The part of a bill no VAT taxes, among its parts by VAT code. */
     private const string NO_VAT = '';
 

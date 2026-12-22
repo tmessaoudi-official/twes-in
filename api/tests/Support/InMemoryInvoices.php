@@ -135,9 +135,14 @@ final class InMemoryInvoices implements InvoiceRepository
 
     public function uncorrectedOfIdsInCompany(array $ids, Uuid $companyId): array
     {
-        $uncorrected = array_filter($this->ofIdsInCompany($ids, $companyId), static fn (Invoice $invoice): bool => InvoiceStatus::Cancelled !== $invoice->getStatus() && [] === $invoice->getCorrections());
+        $uncorrected = [];
+        foreach ($this->ofIdsInCompany($ids, $companyId) as $invoice) {
+            if (InvoiceStatus::Cancelled !== $invoice->getStatus() && [] === $invoice->getCorrections()) {
+                $uncorrected[$invoice->getId()->toRfc4122()] = $invoice->getNumber();
+            }
+        }
 
-        return array_values(array_map(static fn (Invoice $invoice): Uuid => $invoice->getId(), $uncorrected));
+        return $uncorrected;
     }
 
     public function withCorrectionsOfIdsInCompany(array $ids, Uuid $companyId): array

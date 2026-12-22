@@ -83,7 +83,6 @@ import type { PlannedAction } from '../shared/actions/planned-actions';
 import { kindAmong, type ScreenAction } from '../shared/actions/screen-action';
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { LiveChanges } from '../shared/realtime/live-changes';
-import { followPickedNames } from '../shared/realtime/picked-names';
 import type { FormAnswer } from '../shared/feedback/request-state';
 import { DeliverDialog, type DeliverDialogData } from './deliver-dialog';
 import { type ReceiverContact, receiverChoice, receiverForm } from '../shared/receivers/receiver';
@@ -108,7 +107,6 @@ import { StockMoveFailures } from '../inventory/stock-move-failures';
 import { ShortSales } from '../inventory/short-sale-dialog';
 import { RecordColumns } from '../shared/ui/record-columns';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
-import { LatestRequest } from '../shared/feedback/request-state';
 
 /** What a delivery note will offer once its planned modules ship (docs/SPEC.md § 7, 2026-09-26 18:17, row 150), shown « Bientôt » beside what it offers today. */
 export const DELIVERY_NOTE_PLANNED: readonly PlannedAction[] = [
@@ -258,6 +256,7 @@ export class DeliveryNotePage {
   });
   /** Who the note is for: the picker beside the form, its row read for the regime and the discount it brings. */
   private readonly named = new DocumentCustomer<CustomerOption>({
+    kind: 'customer',
     of: this.documentKey,
     saved: () => this.current()?.customerId ?? null,
     read: async (ids) => {
@@ -514,23 +513,8 @@ export class DeliveryNotePage {
     if (customer !== null) picked['customerId'] = customer.name;
     return picked;
   });
-  /** Every customer any picker here has answered, so what is chosen can be found again from the option's id. */
-  private readonly knownCustomers = new Map<string, CustomerOption>();
-  /**
-   * The read of the customer an open note names while it is under way, which lands after the note: every caller of
-   * `collect()` waits for it first, or a save pressed meanwhile is refused as naming nobody and sends nothing. Null
-   * once read, so that nothing waits a turn for no reason.
-   */
-  private customerRead: Promise<void> | null = null;
-  /** The saved note and its customer the picker was last filled from, so reading them again as they were moves nothing. */
-  private customerReadFor: string | null = null;
   /** Set when saving was asked for with nobody named, since the customer is not a field the form can mark. */
   protected readonly customerMissing = signal(false);
-  /** Set while the customer the open note names could not be read: said under the picker, which offers it again. */
-  protected readonly customerUnread = signal(false);
-  private readonly customerReads = new LatestRequest();
-  /** The note whose customer was read last. */
-  private customerReadOf: string | null = null;
   private readonly customerReread = viewChild('customerReread', {
     read: ElementRef<HTMLButtonElement>,
   });
@@ -920,17 +904,6 @@ export class DeliveryNotePage {
   }
 
   constructor() {
-    this.unsaved.declare(this.customerChanges);
-    followPickedNames({
-      kind: 'customer',
-      picked: this.customer,
-      known: this.knownCustomers,
-      saved: () => this.current()?.customerId,
-      read: async (ids) => {
-        const companyId = this.company()?.id;
-        return companyId ? this.facade.readCustomers(companyId, ids) : null;
-      },
-    });
     // « Reçu par » offers the contacts of the customer the draft names now.
     effect(() => {
       const companyId = this.company()?.id;
@@ -1060,46 +1033,12 @@ export class DeliveryNotePage {
 
   /** The customer the open note names, read again after a read that failed. */
   protected rereadCustomer(): void {
-    const companyId = this.company()?.id;
-    const current = this.current();
-    if (companyId && current) this.readCustomerOf(companyId, current);
-  }
-
-  /**
-   * Reads the row of the customer the note names, kept in `customerRead` while under way. A read that fails leaves the
-   * note naming its customer: it is said as unread, with a way to read it again, never as nobody named.
-   */
-  private readCustomerOf(companyId: string, current: DeliveryNoteRow): void {
-    const customerId = current.customerId;
-    const latest = this.customerReads.next();
-    if (this.customerReadOf !== current.id) {
-      this.customerReadOf = current.id;
-      // Another note's customer is never shown on this one, nor a customer it could not read said of this one's.
-      this.customerUnread.set(false);
-      if (this.customer()?.id !== customerId) this.customer.set(null);
-    }
-    const read = (async () => {
-      if (this.customer()?.id === customerId) return;
-      const known = this.knownCustomers.get(customerId);
-      const found = known ? [known] : await this.facade.readCustomers(companyId, [customerId]);
-      // Another note opened, or a customer picked, meanwhile: what this read says is no longer asked.
-      if (!latest()) return;
-      this.customerUnread.set(found === null);
-      if (found === null) return;
-      const [named] = found;
-      if (named) this.knownCustomers.set(named.id, named);
-      this.customer.set(named ?? null);
-    })();
-    this.customerRead = read;
-    const done = (): void => {
-      if (this.customerRead === read) this.customerRead = null;
-    };
-    void read.then(done, done);
+    this.named.readAgain();
   }
 
   protected chooseCustomer(option: PickOption | null): void {
-    this.customerReads.next();
-    const customer = option === null ? null : (this.knownCustomers.get(option.id) ?? null);
+    const before = this.customer()?.id;
+    const customer = this.named.choose(option?.id ?? null);
     // A contact is the customer's: named for another, it stays as a name typed.
     if (customer?.id !== before) this.receiver()?.controls.contactId.setValue(null);
     this.customerMissing.set(customer === null);

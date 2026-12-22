@@ -63,8 +63,9 @@ done
 # `erasure-waiting` is the same state seen from « Effacer des données », said where the next erasure would be chosen.
 # `list-selection-count` is how many rows a list holds selected, changing with every box ticked: a state of the page that
 # the next action will act on, never the outcome of one.
-# `document-taxes-stamp-status` holds what a credit note's figures as typed leave of the stamp chosen on it: that the note
-# completing the invoice gives it back, true until the lines change again, and never the outcome of a save.
+# `document-taxes-stamp-status` holds which chosen charges the figures as typed leave out and why: a stamp the credit note
+# completing the invoice gives back, a withholding under its threshold; true until the lines change again, and never the
+# outcome of a save.
 # `product-price-review` is that a delivery moved the product's cost and its price waits to be looked at: true, on every
 # visit, until the price is adjusted or kept; what was then decided is a toast.
 # `import-waiting` is a file sent to the worker, waiting its turn or being imported: what the import screen IS until
@@ -73,7 +74,8 @@ done
 # another operator published one while this was being written, true until it is taken or this one goes before it.
 # `*-changes` is the record bar's count of what is typed and not saved, its test id bound from the page's own prefix
 # (`testId() + '-changes'`): a bound id is read by its fixed end.
-page_states=' document-taxes-stamp-status list-loading statement-loading list-status stock-contents-status phone-photo-sending stop-mail-done new-version login-expired signup-sent forgot-sent reset-done activity-slow command-empty record-changed *-changes stock-plan-unsaved stock-plan-kept stock-repeat-summary subscription-waiting product-scan-loading product-scan-found product-scan-none phone-loading phone-ended phone-pair-opening phone-pair-status placement-status documents-preview-loading documents-preview-message stock-map-found stock-map-note stock-volume-missing stock-volume-failed erasure-banner support-banner demo-banner passkeys-moved-banner erasure-waiting list-selection-count product-price-review notifications-failed import-waiting '
+page_states=' document-taxes-stamp-status list-loading statement-loading list-status stock-contents-status phone-photo-sending stop-mail-done new-version login-expired signup-sent forgot-sent reset-done activity-slow command-empty record-changed *-changes stock-plan-unsaved stock-plan-kept stock-repeat-summary subscription-waiting product-scan-loading product-scan-found product-scan-none phone-loading phone-ended phone-pair-opening phone-pair-status placement-status documents-preview-loading documents-preview-message stock-map-found stock-map-note stock-volume-missing stock-volume-failed erasure-banner support-banner demo-banner passkeys-moved-banner erasure-waiting list-selection-count product-price-review import-waiting legal-published-since notifications-failed '
+[[ -n "$states" ]] && page_states=$states
 mapfile -t files < <(git -C "$root" ls-files -- 'web/src/app/*.html' 'web/src/app/*.ts' | grep -v '\.spec\.ts$')
 result=$(cd "$root" && perl -0777 -ne '
   while (/<[a-z][\w-]*\b[^>]*?\brole="status"[^>]*>/sg) {

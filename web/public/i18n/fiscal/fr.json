@@ -20,7 +20,7 @@
       "section_identity": "Taxe",
       "section_value": "Valeur",
       "code": "Code",
-      "code_hint": "Majuscules, chiffres et tirets bas, par exemple TVA19. Il ne pourra plus changer.",
+      "code_hint": "Majuscules latines, chiffres et soulignés, par exemple TVA19. Il ne pourra plus changer.",
       "name": "Nom",
       "family": "Famille",
       "value": "Taux ou montant",

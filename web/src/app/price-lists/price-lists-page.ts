@@ -77,6 +77,7 @@ import { typedText } from '../shared/form/typed-text';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
 import { SettingsFacade } from '../shared/settings/settings-facade';
 import { PRESENTATION } from '../shared/settings/settings-registry';
+import { DayPipe } from '../shared/i18n/format-pipes';
 import { LatestRequest } from '../shared/feedback/request-state';
 
 const SCOPES: readonly PriceListScope[] = ['everyone', 'group', 'customer'];
@@ -428,10 +429,10 @@ export class PriceListsPage implements OnInit {
     let customer: PickOption | null = null;
     if (target !== 'new') {
       row = companyId ? await this.facade.open(companyId, target.id) : null;
-      if (row === null) return;
+      if (row === null) return true;
       if (row.customerId) customer = await this.customerOf(row);
       // Everything is read before the editor changes hands: the fields of one list never stand over another's id.
-      if (!latest()) return;
+      if (!latest()) return true;
     }
     this.form.reset({
       name: row?.name ?? '',

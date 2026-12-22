@@ -11,8 +11,11 @@ import {
 } from '@angular/core';
 import type { LivePart } from '../form/live-record';
 import { UnsavedChanges } from '../form/unsaved-changes';
+import { followPickedNames, type PickedRecord } from '../realtime/picked-names';
 
 export interface DocumentCustomerOptions<C> {
+  /** The kind a change of such a customer is said as, whose new name the picker then shows. */
+  readonly kind: string;
   /** The document on the page, by its id and its state; null until it is read. */
   readonly of: () => string | null;
   /** The customer the saved document names; null for a document nobody saved yet. */
@@ -33,7 +36,7 @@ export interface DocumentCustomerOptions<C> {
  * as unsaved, and is a part of the live record (`part`): another person's choice comes in only where nobody chose here.
  * Call it in the page's injection context.
  */
-export class DocumentCustomer<C extends { readonly id: string }> {
+export class DocumentCustomer<C extends PickedRecord> {
   /** The id the document names on the screen, saved or picked; '' for nobody. */
   private readonly named = linkedSignal<string | null, string>({
     source: () => this.options.of(),
@@ -63,6 +66,13 @@ export class DocumentCustomer<C extends { readonly id: string }> {
 
   constructor(private readonly options: DocumentCustomerOptions<C>) {
     inject(UnsavedChanges).declare(this.changes);
+    followPickedNames({
+      kind: options.kind,
+      picked: this.rowSignal,
+      known: this.known,
+      saved: options.saved,
+      read: options.read,
+    });
     // Each reading of the document tries again a customer that could not be read.
     effect(() => {
       const named = this.named();

@@ -176,12 +176,9 @@
           <span>
             {{ chip.labelKey | translate }} :
             @if (chip.kind === 'range') {
-              <!-- value-direction: a sentence in the screen's language, read in the screen's direction -->
-              {{ chipRange(chip) }}
-            } @else if (chip.valueKey) {
-              {{ chip.valueKey | translate }}
+              <bdi>{{ chipRange(chip) }}</bdi>
             } @else {
-              <bdi>{{ chip.valueText }}</bdi>
+              <bdi>{{ chipValue(chip) }}</bdi>
             }
           </span>
           <button
@@ -1077,7 +1074,7 @@
   @if (cellTemplates().get(column.id); as template) {
     <ng-container *ngTemplateOutlet="template; context: { $implicit: row }" />
   } @else {
-    <!-- value-direction: each slot drawing this cell sits it in a <bdi> of its own -->
-    {{ column.value(row) }}
+    <!-- value-direction: each slot drawing a value sets it apart, the cell a column declared included -->
+    {{ written(column, row) }}
   }
 </ng-template>

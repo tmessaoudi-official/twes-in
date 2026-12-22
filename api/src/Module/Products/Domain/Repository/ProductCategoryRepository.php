@@ -25,6 +25,9 @@ interface ProductCategoryRepository
     /** How many categories sit directly under this one. */
     public function countChildren(Uuid $categoryId): int;
 
+    /** @return array<string, int> by category id, how many categories sit directly under each that holds any */
+    public function childCounts(Uuid $companyId): array;
+
     /** No other request moves a category of the company under another until the transaction ends. */
     public function holdTree(Uuid $companyId): void;
 

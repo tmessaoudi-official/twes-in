@@ -82,7 +82,7 @@ interface InvoiceRepository
      *
      * @param list<Uuid> $ids
      *
-     * @return list<Uuid>
+     * @return array<string, ?string> by id, the number of each: null on a draft
      */
     public function uncorrectedOfIdsInCompany(array $ids, Uuid $companyId): array;
 

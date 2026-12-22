@@ -359,7 +359,7 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
         foreach (['1e3', '1.', '.5', '+1', 'abc'] as $typed) {
             $this->postJson($this->fromNotesPath(), ['deliveryNoteIds' => [$note], 'quantities' => [$goods => $typed]]);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $typed);
-            self::assertSame(['quantity_above_zero', []], $this->refusalOf("quantities[$goods]"), $typed);
+            self::assertSame(['invalid_quantity', []], $this->refusalOf("quantities[$goods]"), $typed);
         }
         $this->postJson($this->fromNotesPath(), ['deliveryNoteIds' => [$note], 'quantities' => [self::ABSENT => '1']]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a quantity names a line of the notes asked for');

@@ -97,7 +97,7 @@ final readonly class MoveStockOnInvoices
      */
     private function returnedSince(InvoiceIssued $credit): void
     {
-        if ($this->returned($credit, sayLeftOut: false) && $this->move->allBack($credit->invoiceId, $credit->companyId, self::linesBack($credit))) {
+        if (null !== $this->returned($credit, sayLeftOut: false) && $this->move->allBack($credit->invoiceId, $credit->companyId, self::linesBack($credit))) {
             $this->failures->madeGood($credit->companyId, FailedMove::CreditNote, $credit->invoiceId);
         }
     }
@@ -126,7 +126,7 @@ final readonly class MoveStockOnInvoices
         if (!$back->settled && [] !== $back->leftOut && $sayLeftOut) {
             $this->told(fn () => $this->tell->creditLinesNotReturned($event->companyId, $event->invoiceId, $event->number, $event->actorId));
         }
-        if ([] === $reasons && $this->move->allBack($event->invoiceId, $event->companyId, $lines)) {
+        if ([] === $back->leftOut && $this->move->allBack($event->invoiceId, $event->companyId, $lines)) {
             $this->told(fn () => $this->tell->creditLinesReturned($event->companyId, $event->invoiceId, $event->number));
         }
 

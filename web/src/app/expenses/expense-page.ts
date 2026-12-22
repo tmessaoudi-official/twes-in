@@ -21,7 +21,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import type { PickOption } from '../shared/form/pick-field';
-import { liveRecord } from '../shared/form/live-record';
+import { liveRecord, type Shown } from '../shared/form/live-record';
 import { followPickedNames } from '../shared/realtime/picked-names';
 import { RecordChanged } from '../shared/form/record-changed';
 import { buildFormGroup } from '../shared/form/form-builder';
@@ -86,7 +86,7 @@ import { refusedError, sayRefusal } from '../shared/form/refusal-words';
 import { saidAlready } from '../shared/errors/said-already';
 import { refusalKey } from '../shared/errors/unknown-refusal';
 import { FileRemovals } from '../shared/records/file-removals';
-import { LatestRequest } from '../shared/feedback/request-state';
+import { FileSizePipe } from '../shared/files/file-size-pipe';
 
 /**
  * One expense: a draft to fill in, revise, attach receipts to and record; a recorded one to pay. A new expense takes
@@ -287,11 +287,13 @@ export class ExpensePage {
     const vendor = this.vendor();
     return vendor === null ? null : { id: vendor.id, code: vendor.number, name: vendor.name };
   });
-  private readonly vendorReads = new LatestRequest();
+  /** The vendor the saved expense names, which a conflict shows by its name. */
+  protected readonly savedVendor = computed((): PickOption | null => {
+    const { vendorId, vendorName } = this.current() ?? { vendorId: null, vendorName: null };
+    return vendorId === null ? null : { id: vendorId, code: '', name: vendorName ?? '' };
+  });
   /** Every vendor the picker has answered, so what the form names can be read back from its id. */
   private readonly known = new Map<string, ExpenseVendorOption>();
-  /** The vendor last asked for, so a slow answer never replaces one named since. */
-  private vendorAsked: unknown = null;
   protected readonly searchVendors = async (words: string): Promise<readonly PickOption[]> => {
     const companyId = this.company()?.id;
     if (!companyId) return [];
@@ -377,6 +379,8 @@ export class ExpensePage {
           this.vendor.set(known);
           return;
         }
+        // Another expense's vendor is never shown on this one while its own is read.
+        this.vendor.set(null);
         // Retired or not, a vendor is read back by id: the book is never read whole.
         void this.facade.pickVendors(companyId, { ids: [vendorId] }).then(([found]) => {
           if (found) this.known.set(found.id, found);
@@ -388,9 +392,10 @@ export class ExpensePage {
         .get('vendorId')
         ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((vendorId) => {
+          show(vendorId);
+          // A category follows the vendor a person picks, never one that comes with a saved version.
+          if (fromSave()) return;
           const vendor = typeof vendorId === 'string' ? (this.known.get(vendorId) ?? null) : null;
-          this.vendorReads.next();
-          this.vendor.set(vendor);
           const category = form.get('categoryId');
           if (category && !category.value && vendor?.defaultExpenseCategoryId) {
             category.setValue(vendor.defaultExpenseCategoryId);
@@ -399,59 +404,16 @@ export class ExpensePage {
       onCleanup(() => subscription?.unsubscribe());
     });
 
-    // An expense opened on an existing vendor is read back by id, retired or not: the book is never read whole.
-    effect(() => {
-      const companyId = this.company()?.id;
-      const current = this.current();
-      if (!companyId || current === undefined || current === null) return;
-      const vendorId = current.vendorId;
-      untracked(async () => {
-        const latest = this.vendorReads.next();
-        if (vendorId === null) {
-          this.vendor.set(null);
-          return;
-        }
-        if (this.vendor()?.id === vendorId) return;
-        // Another expense's vendor is never shown on this one while its own is read.
-        this.vendor.set(null);
-        const known = this.known.get(vendorId);
-        const [found] = known
-          ? [known]
-          : await this.facade.pickVendors(companyId, { ids: [vendorId] });
-        if (found) this.known.set(found.id, found);
-        // Another expense opened, or a vendor picked, meanwhile: the picker shows that one's.
-        if (latest()) this.vendor.set(found ?? null);
-      });
+    followPickedNames({
+      kind: 'vendor',
+      picked: this.vendor,
+      known: this.known,
+      saved: () => this.current()?.vendorId,
+      read: async (ids) => {
+        const companyId = this.company()?.id;
+        return companyId ? this.facade.pickVendors(companyId, { ids }) : null;
+      },
     });
-    // An expense opened on an existing vendor is read back by id, retired or not: the book is never read whole. Read
-    // again while another vendor is picked and not saved yet, the box goes on showing the one the form names.
-    effect(() => {
-      const current = this.current();
-      const form = this.form();
-      if (!this.company() || current === undefined || current === null) return;
-      const named = form?.get('vendorId');
-      untracked(() => void this.showVendor(named ? named.value : current.vendorId));
-    });
-  }
-
-  /** Shows the vendor of that id in the picker, read by its id unless the picker has already answered it. */
-  private async showVendor(vendorId: unknown): Promise<void> {
-    const companyId = this.company()?.id;
-    this.vendorAsked = vendorId;
-    if (!companyId || typeof vendorId !== 'string' || vendorId === '') {
-      this.vendor.set(null);
-      return;
-    }
-    if (this.vendor()?.id === vendorId) return;
-    const known = this.known.get(vendorId);
-    const [found] = known ? [known] : await this.facade.pickVendors(companyId, { ids: [vendorId] });
-    if (found) this.known.set(found.id, found);
-    if (this.vendorAsked === vendorId) this.vendor.set(found ?? null);
-  }
-
-  /** Whole kilobytes, rounded up: a receipt of a few bytes is not shown as nothing. */
-  protected kilobytes(size: number): number {
-    return Math.max(1, Math.ceil(size / 1024));
   }
 
   protected attachmentUrl(attachment: ExpenseAttachment): string {

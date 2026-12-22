@@ -89,7 +89,7 @@ final class QuoteDeliveriesTest extends ApiTestCase
         foreach (['1e3', '1.', '.5', '+1', 'abc'] as $typed) {
             $this->postJson($this->deliver($quoteId), ['quantities' => [$lathe => $typed]]);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $typed);
-            self::assertSame(['quantity_above_zero', []], $this->refusalOf("quantities[$lathe]"), $typed);
+            self::assertSame(['invalid_quantity', []], $this->refusalOf("quantities[$lathe]"), $typed);
         }
         $this->postJson($this->deliver($quoteId), ['quantities' => [self::ABSENT => '1']]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -147,6 +147,13 @@ final class QuoteDeliveriesTest extends ApiTestCase
             $this->sendJson('PUT', $this->path('delivery-notes', $noteId), [...$this->writable($note), 'lines' => [[...$this->writableLine($line), $field => $value]]]);
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $field);
             self::assertSame($reason, $this->refusalOf("lines[0].$field")[0], $field);
+        }
+        foreach (['quantity' => ['1e3', '1.', 'abc'], 'unitPriceNet' => ['1e3', '1250.', 'abc']] as $field => $typed) {
+            foreach ($typed as $value) {
+                $this->sendJson('PUT', $this->path('delivery-notes', $noteId), [...$this->writable($note), 'lines' => [[...$this->writableLine($line), $field => $value]]]);
+                self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, "$field $value");
+                self::assertNotSame('', $this->refusalOf("lines[0].$field")[0], "$field $value: said on its field");
+            }
         }
         foreach ([['quantity', '05', 'invalid_quantity'], ['quantity', ' 7 ', 'left_to_deliver'], ['unitPriceNet', '1e3', 'source_price']] as [$field, $value, $reason]) {
             $this->sendJson('PUT', $this->path('delivery-notes', $noteId), [...$this->writable($note), 'lines' => [[...$this->writableLine($line), $field => $value]]]);

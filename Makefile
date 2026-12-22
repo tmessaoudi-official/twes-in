@@ -182,7 +182,7 @@ reset-empty:   ## DESTRUCTIVE: this installation emptied in place, its schema ke
 backup-drill:  ## the restore drill (docs/START.md § 13; DRILL=local for a shop's folder and off-site copy, § 16): the production images with the backup overlay, backed up, restored from the bucket alone into empty volumes to a moment and to the latest, checked; its own compose project (twes-drill), removed at the end
 	bash scripts/backup/restore-drill.sh $(DRILL)
 
-deploy-check:  ## the deploy check (docs/START.md § 14): a deployment booted from new-instance.sh's values with the deployment's compose files behind its Caddy edge, then asked through it for HSTS, the HTTPS redirect, health, a sign-in, the realtime socket and the client address; its own compose project (twes-deploy-check), removed at the end
+deploy-check:  ## the deploy check (docs/START.md § 14): a deployment booted from new-instance.sh's values with a server's compose files behind its Caddy edge, then asked through it for HSTS, the HTTPS redirect, health, a sign-in, the realtime socket and the client address; its own compose project (twes-deploy-check), removed at the end
 	bash scripts/deploy/deploy-check.sh
 
 onprem-check:  ## the on-premises check (docs/START.md § 16): a shop's installation from a clone of release tags in a local registry, run by scripts/onprem/twes: installed, both doors and a sign-in, a release with a migration more and an unhealthy api rolled back on its schema, then the restore commands taken back to the backup before it; its own compose project (twes-onprem-check) on 80 and 443, removed at the end

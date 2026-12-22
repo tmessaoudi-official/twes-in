@@ -456,7 +456,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
         return null === $found ? null : $this->products->lockedOfIdInCompany($found->getId(), $company->getId());
     }
 
-    /** The product whose UNIT code the cell writes,the one code a file carries; a pack's or a supplier's is not it. */
+    /** The product whose UNIT code the cell writes: a pack's or a supplier's, which a file names in columns of their own, is not it. */
     private function ofUnitCode(Company $company, ?string $code): ?Product
     {
         if (null === $code) {

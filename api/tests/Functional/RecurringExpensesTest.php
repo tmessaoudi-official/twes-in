@@ -265,6 +265,35 @@ final class RecurringExpensesTest extends ApiTestCase
         self::assertSame(['vendor'], $this->causesTold());
     }
 
+    public function testAModelPrintingItsTaxAtARateRevisedSinceIsStillDrafted(): void
+    {
+        $recurring = $this->recurring($this->expense([['code' => 'TVA19', 'amount' => '19.002']]), ['unit' => 'week', 'every' => 1]);
+        $this->em()->getConnection()->executeStatement('UPDATE tax_component SET rate = 20 WHERE id = ?', [$this->taxId('TVA19')]);
+
+        $this->passEachDay();
+
+        $this->getJson($this->path().'/recurring-expenses/'.$recurring);
+        self::assertFalse($this->json()['paused'], 'the amount printed is the old bill\'s, no reason to stop');
+        $drafts = $this->draftsOf($recurring);
+        self::assertCount(1, $drafts);
+        $this->getJson($this->path().'/expenses/'.$drafts[0]);
+        self::assertSame(['20.001', []], [$this->json()['taxAmount'], $this->json()['printedTaxes']], 'worked out at the rate as it now is');
+    }
+
+    public function testAModelNamingAVendorStopsOnceVendorsIsSwitchedOff(): void
+    {
+        $recurring = $this->recurring($this->expense(), ['unit' => 'week', 'every' => 1]);
+        // Orders to vendors need the vendors module, so they go first.
+        $this->switchModule('purchases', false);
+        $this->switchModule('vendors', false);
+
+        $this->passEachDay();
+
+        self::assertSame([], $this->draftsOf($recurring), 'a new expense names no vendor while Vendors is off, so no copy is made');
+        $this->getJson($this->path().'/recurring-expenses/'.$recurring);
+        self::assertTrue($this->json()['paused']);
+    }
+
     /** Put back from « Récemment supprimés » after the expense it copied was deleted in turn, it has nothing to copy. */
     public function testOneWhoseModelIsGonePausesAndSaysSoOnce(): void
     {

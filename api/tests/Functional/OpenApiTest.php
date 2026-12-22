@@ -425,7 +425,7 @@ final class OpenApiTest extends KernelTestCase
         self::assertSame([
             array_keys(ImportAnswers::report(new ImportReport(true, [], [], []), null)),
             array_keys(ImportAnswers::unreadable(new UnreadableImport(UnreadableImport::EMPTY), null)),
-            ['removal', 'removed', 'kept', 'rowsKept', 'stockTakenBack', 'stockKept', 'costsKept', 'updated', 'changesPutBack', 'changesKept'],
+            array_keys(ImportAnswers::undone(new ImportUndone(null, [], [], [], [], [], [], 0))),
             ['stands'],
             ['id', 'kind', 'subject', 'kept', 'items', 'removedAt', 'effectiveAt', 'state'],
             ['table'],

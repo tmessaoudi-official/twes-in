@@ -177,26 +177,22 @@ export class ArticleDefaults {
     effect(() => {
       const key = this.subjectKey();
       untracked(() => {
-        if (companyId) {
-          this.ready.set(false);
-          this.read(companyId, subject);
-        }
+        // Another subject's rows can describe the same fields: its form starts once they are read.
+        void this.read().then(() => {
+          if (key === this.subjectKey()) this.loaded.set(key);
+        });
       });
     });
   }
 
-  private read(companyId: string, subject: ArticleSubject): void {
-    const current = this.readings.next();
+  private async read(): Promise<void> {
+    const companyId = this.companyId();
+    if (!companyId) return;
     // The units name the default unit's choices; without them the field stays the code it is held as.
     const units = this.auth.hasPermission('fiscal.read')
       ? this.fiscal.loadUnits(companyId)
       : Promise.resolve();
-    // Another subject's rows can describe the same fields: build the form again once they are read.
-    void Promise.all([this.settings.load(companyId, subject), units]).then(() => {
-      if (!current()) return;
-      this.ready.set(true);
-      this.revision.update((revision) => revision + 1);
-    });
+    await Promise.all([this.settings.load(companyId, this.subject()), units]);
   }
 
   /** The chain's values at this form's level, for the fields it shows. */
@@ -247,9 +243,9 @@ export class ArticleDefaults {
       rowsToUndo: () => this.settings.rowsOf(companyId, subject),
       reset: () => this.settings.reset(companyId, subject, key),
       save: (changes) => this.settings.save(companyId, subject, changes),
-      // The form is built again on the chain just written, unless it shows another subject's by now.
+      // The value given up leaves the form, unless it shows another subject's by now.
       written: () => {
-        if (shown()) this.revision.update((revision) => revision + 1);
+        if (shown()) this.sync.savedField(this.form(), fieldIdOf(key));
       },
       // A value saved since is said the same way on this screen, whose line has no words for it.
       undoRefused: () => {
@@ -262,8 +258,10 @@ export class ArticleDefaults {
 
   /** « Réessayer », offered only after a read failed: read again as on opening. */
   protected readAgain(): void {
-    const companyId = this.companyId();
-    if (companyId) this.read(companyId, this.subject());
+    const key = this.subjectKey();
+    void this.read().then(() => {
+      if (key === this.subjectKey()) this.sync.takeOwn(this.form(), this.values());
+    });
   }
 }
 

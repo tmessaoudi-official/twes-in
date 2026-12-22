@@ -104,7 +104,12 @@ export class ProductReorderPointsSection implements OnInit {
 
   constructor() {
     inject(UnsavedChanges).declare(this.unsaved);
-    inject(LiveChanges).reloadOn(['product_reorder_point'], () => this.load(), this.destroyRef);
+    // Each point names its establishment, which may be renamed elsewhere.
+    inject(LiveChanges).reloadOn(
+      ['product_reorder_point', 'establishment'],
+      () => this.load(),
+      this.destroyRef,
+    );
   }
 
   /** « Réessayer », offered only after a read failed: read again as on opening. */

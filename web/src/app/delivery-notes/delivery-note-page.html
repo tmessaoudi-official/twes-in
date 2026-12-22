@@ -159,8 +159,7 @@
                 @for (tax of note.taxes; track tax.code + '|' + tax.rate) {
                   <dt>
                     <bdi>{{
-                      taxName()(tax.code, tax.rate) ??
-                        tax.code + ' ' + (tax.rate | amount: 0) + ' %'
+                      taxName()(tax.code, tax.rate) ?? tax.code + ' ' + (tax.rate | rate)
                     }}</bdi>
                   </dt>
                   <dd class="text-end">{{ tax.amount | amount: scale() }}</dd>

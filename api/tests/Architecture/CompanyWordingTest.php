@@ -62,6 +62,21 @@ final class CompanyWordingTest extends TestCase
     }
 
     /**
+     * A printed label the API writes itself, outside a template (a deposit's line, a late fee's), is the company's too. A
+     * `format.*` text is no wording: it says how a language writes a day or a figure, and no company rewrites it.
+     */
+    public function testEveryPrintedLabelWrittenOutsideATemplateIsInItsCompanysWording(): void
+    {
+        $labels = 0;
+        foreach (self::sources() as $file => $source) {
+            $written = preg_match_all('/translator->trans\\(\'(?!format\\.)[^;]*\'pdf\', /', $source);
+            $labels += (int) $written;
+            self::assertSame((int) $written, preg_match_all('/texts->for\\(\\$company->getId\\(\\), fn \\(\\): string => \\$this->translator->trans\\(\'(?!format\\.)[^;]*\'pdf\', /', $source), "$file writes a printed label outside its company's wording");
+        }
+        self::assertGreaterThanOrEqual(4, $labels, 'the deposit lines and the late fee, found by the texts they read');
+    }
+
+    /**
      * The words of the « À vérifier » notes (`imports`) are written by the classes below, each called where a record is
      * marked: a call of one names the company, a job of the import worker once for all it writes.
      */

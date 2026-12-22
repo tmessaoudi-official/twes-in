@@ -127,7 +127,8 @@ final class PlainRouteAnswersTest extends ApiTestCase
             \is_float($answer) => 'number',
             \is_string($answer) => 'string',
             [] === $answer => \in_array('object', $types, true) ? 'object' : 'array',
-            default => array_is_list($answer) ? 'array' : 'object',
+            \is_array($answer) && array_is_list($answer) => 'array',
+            default => 'object',
         };
         if ([] !== $types && !\in_array($type, $types, true)) {
             return ["$where: $type, said ".implode('|', array_filter($types, is_string(...)))];

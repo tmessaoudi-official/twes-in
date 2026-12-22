@@ -307,7 +307,7 @@
               @if (tax.name) {
                 <bdi>{{ tax.name }}</bdi>
               } @else {
-                <bdi>{{ tax.code }}</bdi> {{ tax.rate | amount: 0 }}&nbsp;%
+                <bdi>{{ tax.code }}</bdi> {{ tax.rate | rate }}
               }
               {{ tax.amount | amount: s.currencyScale }}
             </li>

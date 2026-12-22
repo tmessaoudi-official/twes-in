@@ -660,10 +660,13 @@ and compile time: the first attempt spent about 2 minutes on those alone.
   classes (<https://symfony.com/doc/current/performance.html>);
 - installs no dev packages (`composer install --no-dev`) and warms the cache at build.
 
-`compose.prod.yaml` switches the api and both workers to that target; the worker is the same image reading the queue
-(`messenger:consume async events scheduler_default`: the mails, the outbox and the schedule), and a deployment runs one, and only one,
-beside the API. The `demo-worker` reads the demo sandboxes' builds alone (`messenger:consume demo`), a quarter of a
-minute or more each, which a mail would otherwise wait behind. Production refuses to start without secrets of
+`compose.prod.yaml` switches the api, the migrations and the three workers to that target, each the same image reading its own queue, and
+a deployment runs one, and only one, of each beside the API. The `worker` reads the mails and PDFs, the changes other
+modules answer to, such as the stock a document moves, and the schedule (`messenger:consume async events
+scheduler_default`). The `demo-worker` reads the demo sandboxes' builds alone (`messenger:consume demo`), a quarter of a
+minute or more each, and the `import-worker` the files to import, an import's undo or restore and the files to write
+(`messenger:consume imports`), minutes each,
+which a mail would otherwise wait behind. Production refuses to start without secrets of
 its own, so give it six, and the mail catcher's address. Each reaches its container as a compose secret, a file under `/run/secrets` (docs/SPEC.md § 7,
 Docker secrets), never as its environment, where `docker inspect` would show it: the api image reads them through
 `Shared/Infrastructure/Secrets/ContainerSecrets`, loaded with Composer's autoloader, so a `docker compose exec`'d console
@@ -894,7 +897,7 @@ bash scripts/deploy/deploy.sh --release /etc/twes-in/deploy.env
 
 `deploy.sh` refuses unless HEAD is exactly at a release tag and the checkout is clean, untracked files included, and
 unless the values file is mode 600. `--release` builds nothing: it pulls the tag's images by digest, refuses one that
-says it was built from another commit, and starts the deployment's compose files with `compose.release.yaml` and `--env-file`; it
+says it was built from another commit, and starts a server's files with `compose.release.yaml` and `--env-file`; it
 writes what it started under `releases/` beside the values, which a rollback deploys again. A self-hosted instance
 that builds its own images from the tag runs `deploy.sh --build` instead, which builds them as the version git gives
 (§ 11). Staging runs `--staging`, from `scripts/deploy/staging-follow.sh` (`docs/RUNBOOK.md`). Always deploy through it: a bare `docker compose` on the server

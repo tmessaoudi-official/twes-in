@@ -39,7 +39,12 @@ import {
 } from './make-recurring';
 import { RecurringApi, RecurringRefused } from './recurring-api';
 import { RECURRING_TABS } from './recurring-nav';
-import { recurringState, type RecurringError, type RecurringInvoiceRow } from './recurring-types';
+import {
+  recurringState,
+  type RecurringError,
+  type RecurringInvoiceRevision,
+  type RecurringInvoiceRow,
+} from './recurring-types';
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
@@ -334,14 +339,14 @@ export class RecurringPage implements OnInit {
     this.busy.set(true);
     this.requests.clearError();
     try {
-      const saved = await this.api.revise(companyId, row.id, {
-        schedule: row.schedule,
-        endsOn: row.endsOn,
-        paused,
-        version: row.version,
-      });
-      // answer-order: the one row saved, over whatever list is held.
-      this.rows.update((rows) => rows.map((one) => (one.id === saved.id ? saved : one)));
+      this.replace(
+        await this.api.revise(companyId, row.id, {
+          schedule: row.schedule,
+          endsOn: row.endsOn,
+          paused,
+          version: row.version,
+        }),
+      );
       this.feedback.success(paused ? 'recurring.paused' : 'recurring.resumed', {
         customer: row.customerName,
       });

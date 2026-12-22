@@ -164,19 +164,17 @@ export class PartyDefaults {
     effect(() => {
       const key = this.subjectKey();
       untracked(() => {
-        if (companyId) {
-          this.read(companyId, subject);
-        }
+        // Another subject's rows can describe the same fields: its form starts once they are read.
+        void this.read().then(() => {
+          if (key === this.subjectKey()) this.loaded.set(key);
+        });
       });
     });
   }
 
-  /** Another subject's rows can describe the same fields: the form is built again once they are read. */
-  private read(companyId: string, subject: PartySubject): void {
-    const current = this.readings.next();
-    void this.settings.load(companyId, subject).then(() => {
-      if (current()) this.revision.update((revision) => revision + 1);
-    });
+  private async read(): Promise<void> {
+    const companyId = this.companyId();
+    if (companyId) await this.settings.load(companyId, this.subject());
   }
 
   /** The chain's values at this form's level, for the fields it shows. */
@@ -227,9 +225,9 @@ export class PartyDefaults {
       rowsToUndo: () => this.settings.rowsOf(companyId, subject),
       reset: () => this.settings.reset(companyId, subject, key),
       save: (changes) => this.settings.save(companyId, subject, changes),
-      // The form is built again on the chain just written, unless it shows another subject's by now.
+      // The value given up leaves the form, unless it shows another subject's by now.
       written: () => {
-        if (shown()) this.revision.update((revision) => revision + 1);
+        if (shown()) this.sync.savedField(this.form(), fieldIdOf(key));
       },
       // A value saved since is said the same way on this screen, whose line has no words for it.
       undoRefused: () => {
@@ -242,10 +240,10 @@ export class PartyDefaults {
 
   /** « Réessayer », offered only after a read failed: read again as on opening. */
   protected readAgain(): void {
-    const companyId = this.companyId();
-    if (companyId) {
-      this.read(companyId, this.subject());
-    }
+    const key = this.subjectKey();
+    void this.read().then(() => {
+      if (key === this.subjectKey()) this.sync.takeOwn(this.form(), this.values());
+    });
   }
 }
 

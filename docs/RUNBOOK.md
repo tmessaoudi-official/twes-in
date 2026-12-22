@@ -17,7 +17,7 @@ Bring-up, the values and the first deployment are in `docs/START.md` § 13–15;
 
 | Machine | Runs | Gets new code |
 |---|---|---|
-| Production | the deployment's compose files with `compose.release.yaml`: the images CI published, by digest | `deploy.sh --release`, by hand, on a release tag |
+| Production | a server's compose files with `compose.release.yaml` (`deploy.sh` holds the list): the images CI published, by digest | `deploy.sh --release`, by hand, on a release tag |
 | Staging | the same files, with its own values (`DEPLOY_ENV=staging`), its own bucket and keys | `staging-follow.sh`, every five minutes (`STAGING_FOLLOW_INTERVAL`), from the registry |
 | Monitor | `infra/monitor/compose.yaml`, on a machine of its own | by hand, `git pull` then START § 15's start, which hands the mounted files' digest |
 
@@ -592,9 +592,9 @@ all. While the worker is down none of it happens, and none of it is lost: each i
 The deep health turns red when a message waited over 600 seconds or any message failed for good.
 
 1. Is the worker running? `docker compose … ps worker` and `… logs --tail 100 worker`. It reads the mails' queue
-   (`async`), then `events`, then the schedule. The demo sandboxes' builds are
-   the `demo-worker`'s, and the files sent to be imported the `import-worker`'s, each on a queue of its own, so a mail
-   never waits behind one.
+   (`async`), then `events`, then the schedule. The demo sandboxes' builds are the `demo-worker`'s, and the files to
+   import, an import's undo or restore and the files to write the `import-worker`'s, each on a queue of its own, so a
+   mail never waits behind one.
 2. What waits: `docker compose … exec api bin/console messenger:stats`.
 3. What failed for good after three tries: `… exec api bin/console messenger:failed:show`. Fix the cause (the mail
    relay, usually), then `messenger:failed:retry`. The operators are told by the bell whose mail never left, and

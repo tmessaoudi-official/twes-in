@@ -18,7 +18,16 @@ import { ProductScans } from '../products/scan/product-scans';
 import type { ProductScan } from '../products/products-types';
 import { ScanBus } from '../shared/scan/scan-bus';
 import { MatDialog, MatDialogState } from '@angular/material/dialog';
-import { effectToasts, failureToasts, provideQuietFeedback } from '../shared/testing/feedback';
+import {
+  effectToasts,
+  failureToasts,
+  provideQuietFeedback,
+  type RecordedFeedback,
+} from '../shared/testing/feedback';
+import { Feedback } from '../shared/feedback/feedback';
+import { TextsParts } from '../shared/i18n/texts-part';
+import { refusedByTheDemo } from '../shared/testing/said-answers';
+import { InventoryRefused } from './inventory-api';
 import { announceSaved } from '../shared/testing/live';
 import { Session } from '../shared/session/session';
 import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';

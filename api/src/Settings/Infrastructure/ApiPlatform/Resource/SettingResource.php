@@ -120,6 +120,8 @@ final class SettingResource
     public const string WRITE = 'setting:write';
     /** A platform value names no level: the platform is the only one there is. */
     public const string PLATFORM_WRITE = 'setting:platform_write';
+    /** `SettingChain::ofCompanies()`, spelled out: an attribute calls no method, and `OpenApiTest` holds the two equal. */
+    public const array CHAINS = [SettingChain::Parties->value, SettingChain::Articles->value, SettingChain::Presentation->value, SettingChain::Venue->value];
     private const array NORMALIZATION = [
         'groups' => [self::READ],
         AbstractObjectNormalizer::PRESERVE_EMPTY_OBJECTS => true,

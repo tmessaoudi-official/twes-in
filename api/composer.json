@@ -17,7 +17,7 @@
     "api-platform/core": "^5.1.0",
     "doctrine/doctrine-bundle": "^3.4.2",
     "doctrine/doctrine-migrations-bundle": "^4.0",
-    "doctrine/orm": "^3.8.0",
+    "doctrine/orm": "~3.7.7",
     "giggsey/libphonenumber-for-php-lite": "^9.0.46",
     "league/flysystem": "^3",
     "league/flysystem-async-aws-s3": "^3",

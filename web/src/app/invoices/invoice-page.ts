@@ -60,7 +60,6 @@ import { CustomerDisplay } from '../shared/customer-display/customer-display';
 import { linePriced } from '../shared/customer-display/line-price';
 import { liveRecord, type Shown } from '../shared/form/live-record';
 import { LiveChanges } from '../shared/realtime/live-changes';
-import { followPickedNames } from '../shared/realtime/picked-names';
 import { PartConflict } from '../shared/form/part-conflict';
 import { type ReceiverContact, receiverChoice, receiverForm } from '../shared/receivers/receiver';
 import { ReceiverField } from '../shared/receivers/receiver-field';
@@ -113,7 +112,6 @@ import { ShortSales } from '../inventory/short-sale-dialog';
 import { RecordColumns } from '../shared/ui/record-columns';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { typedText } from '../shared/form/typed-text';
-import { LatestRequest } from '../shared/feedback/request-state';
 
 /**
  * What an invoice will offer once its planned modules ship (docs/SPEC.md § 7, 2026-09-26 18:17, row 150), shown
@@ -322,6 +320,7 @@ export class InvoicePage {
   });
   /** Who the document is for: the picker beside the form, its row read for the regime and the discount it brings. */
   private readonly named = new DocumentCustomer<CustomerOption>({
+    kind: 'customer',
     of: this.documentKey,
     saved: () => this.current()?.customerId ?? null,
     read: async (ids) => {
@@ -582,23 +581,8 @@ export class InvoicePage {
     if (customer !== null) picked['customerId'] = customer.name;
     return picked;
   });
-  /** Every customer any picker here has answered, so what is chosen can be found again from the option's id. */
-  private readonly knownCustomers = new Map<string, CustomerOption>();
-  /**
-   * The read of the customer an open document names while it is under way, which lands after the document: every
-   * caller of `collect()` waits for it first, or a save pressed meanwhile is refused as naming nobody and sends
-   * nothing. Null once read, so that nothing waits a turn for no reason.
-   */
-  private customerRead: Promise<void> | null = null;
-  /** The saved document and its customer the picker was last filled from, so reading them again as they were moves nothing. */
-  private customerReadFor: string | null = null;
   /** Set when saving was asked for with nobody named, since the customer is not a field the form can mark. */
   protected readonly customerMissing = signal(false);
-  /** Set while the customer the open document names could not be read: said under the picker, which offers it again. */
-  protected readonly customerUnread = signal(false);
-  private readonly customerReads = new LatestRequest();
-  /** The document whose customer was read last. */
-  private customerReadOf: string | null = null;
   private readonly customerReread = viewChild('customerReread', {
     read: ElementRef<HTMLButtonElement>,
   });
@@ -1027,17 +1011,7 @@ export class InvoicePage {
   }
 
   constructor() {
-    this.unsaved.declare(this.customerChanges);
-    followPickedNames({
-      kind: 'customer',
-      picked: this.customer,
-      known: this.knownCustomers,
-      saved: () => this.current()?.customerId,
-      read: async (ids) => {
-        const companyId = this.company()?.id;
-        return companyId ? this.facade.readCustomers(companyId, ids) : null;
-      },
-    });
+    this.unsaved.declare(this.documentTaxChanges);
     // « Reçu par » offers the contacts of the customer the draft names now.
     effect(() => {
       const companyId = this.company()?.id;
@@ -1193,11 +1167,10 @@ export class InvoicePage {
           queryParamsHandling: 'merge',
           replaceUrl: true,
         });
-        const latest = this.customerReads.next();
         const [found] = await this.facade.pickCustomers(companyId, { ids: [customerId] });
         // A customer picked meanwhile is the person's later word.
-        if (found === undefined || !latest()) return;
-        this.knownCustomers.set(found.id, found);
+        if (found === undefined || this.customer() !== null) return;
+        this.named.know([found]);
         this.chooseCustomer({ id: found.id, code: found.number, name: found.name });
       });
     });
@@ -1230,54 +1203,13 @@ export class InvoicePage {
 
   /** The customer the open document names, read again after a read that failed. */
   protected rereadCustomer(): void {
-    const companyId = this.company()?.id;
-    const current = this.current();
-    if (companyId && current) this.readCustomerOf(companyId, current);
-  }
-
-  /**
-   * Reads the row of the customer the document names, kept in `customerRead` while under way. A read that fails leaves
-   * the document naming its customer: it is said as unread, with a way to read it again, never as nobody named.
-   */
-  private readCustomerOf(companyId: string, current: InvoiceRow): void {
-    const customerId = current.customerId;
-    const latest = this.customerReads.next();
-    if (this.customerReadOf !== current.id) {
-      this.customerReadOf = current.id;
-      // Another document's customer is never shown on this one, nor a customer it could not read said of this one's.
-      this.customerUnread.set(false);
-      if (this.customer()?.id !== customerId) this.customer.set(null);
-    }
-    const read = (async () => {
-      if (this.customer()?.id !== customerId) {
-        const known = this.knownCustomers.get(customerId);
-        const found = known ? [known] : await this.facade.readCustomers(companyId, [customerId]);
-        // Another document opened, or a customer picked, meanwhile: what this read says is no longer asked.
-        if (!latest()) return;
-        this.customerUnread.set(found === null);
-        if (found === null) return;
-        const [named] = found;
-        if (named) this.knownCustomers.set(named.id, named);
-        this.customer.set(named ?? null);
-      }
-      // What the document itself is charged, or — where it named nothing — what this customer would be.
-      const options = this.options();
-      this.documentTaxes.set(
-        current.documentTaxComponentIds ??
-          (options === null ? [] : defaultDocumentTaxes(options, this.customer())),
-      );
-    })();
-    this.customerRead = read;
-    const done = (): void => {
-      if (this.customerRead === read) this.customerRead = null;
-    };
-    void read.then(done, done);
+    this.named.readAgain();
   }
 
   /** Naming another customer charges the document what that customer would be charged, and discounts its lines so. */
   protected chooseCustomer(option: PickOption | null): void {
-    this.customerReads.next();
-    const customer = option === null ? null : (this.knownCustomers.get(option.id) ?? null);
+    const before = this.customer()?.id;
+    const customer = this.named.choose(option?.id ?? null);
     // A contact is the customer's: named for another, it stays as a name typed.
     if (customer?.id !== before) this.receiver()?.controls.contactId.setValue(null);
     this.customerMissing.set(customer === null);

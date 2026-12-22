@@ -169,14 +169,15 @@ export class ApiSettings extends SettingsFacade {
     if (scope === null) return;
 
     const latest = this.chains.next();
-    let rows: SettingRow[] = [];
+    let rows: SettingRow[] | null = null;
     try {
       rows = await this.api.chain(scope.companyId, 'presentation');
     } catch {
       // failure-kept: an unreadable chain leaves what is on screen in force; choices made meanwhile are still kept.
     }
     // A chain asked before the last change was said would show the setting as it was before it.
-    if (!latest() || !sameScope(this.state().scope, scope)) return;
+    const state = this.state();
+    if (!latest() || !sameScope(state.scope, scope)) return;
 
     let known: ReadonlyMap<string, Known> =
       rows === null ? state.known : new Map(rows.map((row) => [row.key, toKnown(row)]));

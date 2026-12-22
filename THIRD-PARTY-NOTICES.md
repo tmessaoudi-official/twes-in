@@ -34,7 +34,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | doctrine/instantiator | 2.2.0 | MIT | runtime |
 | doctrine/lexer | 3.0.3 | MIT | runtime |
 | doctrine/migrations | 3.10.0 | MIT | runtime |
-| doctrine/orm | 3.8.0 | MIT | runtime |
+| doctrine/orm | 3.7.7 | MIT | runtime |
 | doctrine/persistence | 4.2.1 | MIT | runtime |
 | doctrine/sql-formatter | 1.5.4 | MIT | runtime |
 | egulias/email-validator | 4.0.5 | MIT | runtime |

@@ -19,6 +19,7 @@ import { refusalKey } from '../shared/errors/unknown-refusal';
 import { sayRefusal } from '../shared/form/refusal-words';
 import { FileRemovals } from '../shared/records/file-removals';
 import { saidAlready } from '../shared/errors/said-already';
+import { FileSizePipe } from '../shared/files/file-size-pipe';
 import { LatestRequest } from '../shared/feedback/request-state';
 
 export interface LossFilesDialogData {

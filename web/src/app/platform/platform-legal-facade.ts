@@ -210,9 +210,8 @@ export class PlatformLegalFacade {
     const opened = this.opened;
     if (opened === null) return 'failed';
     let outcome: 'validated' | 'published_since' = 'validated';
-    const answered = await this.run(async () => {
-      outcome = await this.proven(() => this.api.validate(opened.page, opened.language, versionId));
-      await this.refresh(opened.page, opened.language);
+    const answered = await this.change(opened, async () => {
+      outcome = await this.api.validate(opened.page, opened.language, versionId);
     });
     return answered ? outcome : 'failed';
   }

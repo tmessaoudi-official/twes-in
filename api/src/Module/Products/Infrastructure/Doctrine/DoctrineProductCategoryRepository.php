@@ -12,6 +12,7 @@ namespace App\Module\Products\Infrastructure\Doctrine;
 use App\Module\Products\Domain\Model\ProductCategory;
 use App\Module\Products\Domain\Repository\ProductCategoryRepository;
 use App\Shared\Infrastructure\Doctrine\HeldTree;
+use App\Shared\Infrastructure\Doctrine\Rows;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -41,6 +42,19 @@ final readonly class DoctrineProductCategoryRepository implements ProductCategor
     public function countChildren(Uuid $categoryId): int
     {
         return $this->entityManager->getRepository(ProductCategory::class)->count(['parent' => $categoryId]);
+    }
+
+    public function childCounts(Uuid $companyId): array
+    {
+        return Rows::counts($this->entityManager->createQueryBuilder()
+            ->select('IDENTITY(c.parent) AS id', 'COUNT(c.id) AS counted')
+            ->from(ProductCategory::class, 'c')
+            ->where('c.company = :company')
+            ->andWhere('c.parent IS NOT NULL')
+            ->setParameter('company', $companyId, 'uuid')
+            ->groupBy('c.parent')
+            ->getQuery()
+            ->getArrayResult());
     }
 
     public function holdTree(Uuid $companyId): void

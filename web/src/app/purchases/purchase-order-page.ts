@@ -37,8 +37,8 @@ import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
 import { refusedError } from '../shared/form/refusal-words';
 import { unsavedChanges } from '../shared/form/dirty-count';
 import { typedText } from '../shared/form/typed-text';
-import { buildFormGroup } from '../shared/form/form-builder';
-import { liveRecord } from '../shared/form/live-record';
+import { keptForm } from '../shared/form/kept/kept-form';
+import { liveRecord, type Shown } from '../shared/form/live-record';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { followPickedNames } from '../shared/realtime/picked-names';
 import { PartConflict } from '../shared/form/part-conflict';
@@ -68,6 +68,7 @@ import {
   PURCHASE_ORDER_STATUS_STAGES,
   PURCHASE_ORDER_STATUS_TONES,
   type PurchaseOrderInput,
+  type PurchaseOrderRow,
   type Receipt,
   receivable,
   type VendorOption,
@@ -643,7 +644,8 @@ export class PurchaseOrderPage {
     const form = this.form();
     const lines = this.lines();
     const saved = this.current()?.lines ?? null;
-    if (lines !== null && saved !== null && saved.length === lines.length) {
+    const asSent = JSON.stringify(lines?.getRawValue() ?? []) === showed.parts.get('lines');
+    if (lines !== null && saved !== null && asSent && saved.length === lines.length) {
       showSaved(lines, saved);
       lines.markAsPristine();
       lines.markAsUntouched();

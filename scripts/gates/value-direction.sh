@@ -10,10 +10,10 @@
 # (a component's label, handed over already in the screen's words).
 # A third rule holds what is not cut: a value standing alone between two tags (« TVA 19 % », « Livrer au quai 3. »),
 # its trailing sign or full stop being neutral, goes to the wrong end of a Latin value on an Arabic screen. Such a value
-# sits in a `<bdi>` (or a `dir="auto"` box), which reads it its own way and leaves the line's alignment alone. A screen
-# text (`| translate`, `| refusal`, a `@let` holding one), a figure (`| amount`, `| day`, `| moment`, `| measure`, whose sign the formatter marks) and what
-# is no running text (an icon's ligature, a key cap, code, SVG) are left alone; a line saying
-# `value-direction: <why>` on the box's line or the value's, or the one above either, leaves it alone too. What stands
+# sits in a `<bdi>` (or a `dir="auto"` box), its own or one further out, which reads it its own way and leaves the line's
+# alignment alone. A screen text (`| translate`, `| refusal`, a `@let` holding one), a figure (`| amount`, `| quantity`,
+# `| rate`, `| fileSize`, `| day`, `| moment`, `| measure`, `| duration`, whose sign the formatter marks) and what is no
+# running text (an icon's ligature, a key cap, code, SVG) are left alone; a line saying `value-direction: <why>` on the box's line or the value's, or the one above either, leaves it alone too. What stands
 # in an @if, @else or @case block is read on its own, and an expression that may write a typed value or a screen text
 # (`row.number ?? ('x' | translate)`) is a value.
 # A fourth holds signed figures: a change written « +6,2 % » or « −3,1 % » goes through the `signed` pipe
@@ -52,7 +52,7 @@ result=$(cd "$root" && perl -CSD -0777 -ne '
     # conditions and fallbacks is a quoted text or goes through one of those pipes. « row.name ?? (key | translate) »
     # may write the name, so it is a value.
     sub outcomes_own { my ($e) = @_;
-      return 1 if $e =~ /(?<!\|)\|(?!\|)\s*(?:translate|refusal|amount|day|moment|measure|signed)\b/;
+      return 1 if $e =~ /(?<!\|)\|(?!\|)\s*(?:translate|refusal|amount|quantity|rate|fileSize|day|moment|measure|signed|duration)\b/;
       $e =~ s/(?:^|(?<=:))[^:]*?\s\?\s/ /g;
       for my $part (split /\s(?:\?\?|\|\||[:+])\s/, $e) { return 0 unless $part =~ /^\s*(?:~|[\d.]+)?\s*$/ }
       return 1 }
@@ -106,8 +106,10 @@ result=$(cd "$root" && perl -CSD -0777 -ne '
       return unless @values;
       my $box = $open[-1] // { tag => "template", attrs => "", at => $values[0][1] };
       return if $box->{tag} =~ /^(?:mat-icon|kbd|code|text|title|tspan|option|textarea|script|style)$/;
-      my ($class) = $box->{attrs} =~ /(?:^|\s)class="([^"]*)"/;
-      if ($box->{tag} eq "bdi" || $box->{attrs} =~ /(?:^|\s)dir="auto"/ || (defined $class && $class =~ /(?:^|\s)twes-value(?:\s|$)/)) {
+      # Any element around it may set it apart, not its own alone: « <bdi><b>{{ … }}</b></bdi> ».
+      my $boxed = grep { my ($class) = $_->{attrs} =~ /(?:^|\s)class="([^"]*)"/;
+        $_->{tag} eq "bdi" || $_->{attrs} =~ /(?:^|\s)dir="auto"/ || (defined $class && $class =~ /(?:^|\s)twes-value(?:\s|$)/) } @open;
+      if ($boxed) {
         $isolated++;
         return;
       }

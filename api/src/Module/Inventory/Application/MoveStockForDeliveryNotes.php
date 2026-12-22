@@ -511,26 +511,7 @@ final readonly class MoveStockForDeliveryNotes
         }
         $sales = array_values(array_filter(array_merge(...$sources), static fn (StockMovement $movement): bool => StockMovementKind::Out === $movement->getKind()));
 
-        $skipped = [];
-        $asked = [];
-        foreach ($lines as $line) {
-            // Goods coming back for a product merged away since come back to the product kept.
-            $product = null === $line->productId ? null : $this->products->ofIdInCompany($line->productId, $companyId)?->standingFor();
-            if (null === $product) {
-                continue;
-            }
-            if (!$product->getUnit()->getId()->equals($line->unitId)) {
-                $skipped[] = \sprintf('a line of %s is counted in another unit than its stock, so it returned no stock', $product->getReference());
-                continue;
-            }
-            if (!is_numeric($line->quantity)) {
-                $skipped[] = \sprintf('a line of %s has no quantity, so it returned no stock', $product->getReference());
-                continue;
-            }
-            $lot = ProductTracking::None === $product->getTracking() ? null : $line->lotCode;
-            $key = $product->getId()->toRfc4122().(null === $lot ? '' : "\0".mb_strtolower($lot));
-            $asked[$key] = [$product, ($asked[$key][1] ?? new Number(0))->add($line->quantity), $lot];
-        }
+        [$asked, $skipped] = $this->askedBack($lines, $companyId);
         // A line that could not be read may still come back once its document's product is put right.
         $settled = [] === $skipped;
         if ([] === $asked) {

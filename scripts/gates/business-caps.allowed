@@ -78,8 +78,8 @@ SearchText::SHORTEST kept the trigram index's grain: three letters
 ShowAuthenticatorCodeCommand::STEP kept the authenticator code's period, RFC 6238
 WebauthnPasskeyCeremonies::ES256 kept a COSE algorithm identifier
 WebauthnPasskeyCeremonies::RS256 kept a COSE algorithm identifier
-XlsxSheetBounds::COLUMNS kept a workbook's own sheet size
 XlsxPercentCells::FORMATS kept the most cell formats Excel keeps in a workbook
+XlsxSheetBounds::COLUMNS kept a workbook's own sheet size
 XlsxSheetBounds::LAST_LINE kept a workbook's own sheet size
 FiscalInventoryCommand::FISCAL kept an exit code
 ExpenseAmountLine::STORED kept the stored decimals of an amount

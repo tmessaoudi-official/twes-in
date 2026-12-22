@@ -207,8 +207,8 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
     {
         // Most invoices were never corrected and stand as they are; only the others are read, with their credit notes.
         $standing = [];
-        foreach ($this->invoices->uncorrectedOfIdsInCompany($invoiceIds, $company->getId()) as $id) {
-            $standing[$id->toRfc4122()] = true;
+        foreach ($this->invoices->uncorrectedOfIdsInCompany($invoiceIds, $company->getId()) as $id => $number) {
+            $standing[$id] = new StandingInvoice($number);
         }
         $corrected = array_values(array_filter($invoiceIds, static fn (Uuid $id): bool => !isset($standing[$id->toRfc4122()])));
         foreach ([] === $corrected ? [] : $this->invoices->withCorrectionsOfIdsInCompany($corrected, $company->getId()) as $invoice) {

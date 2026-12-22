@@ -182,6 +182,7 @@ export class InvoiceActions {
   private readonly format = inject(FormatFacade);
   private readonly texts = inject(TextsParts);
   private readonly deletes = inject(RecordDeletes);
+  private readonly unsaved = inject(UnsavedChanges);
   private readonly receiverCorrections = inject(ReceiverCorrections);
 
   rights(): InvoiceRights {

@@ -262,17 +262,24 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
     {
         $found = [];
         foreach (array_chunk($ids, self::IDS_PER_READ) as $some) {
-            // A single column is handed back as the database gives it, its type never converted: the id's text.
-            $found[] = $this->entityManager->createQueryBuilder()
-                ->select('i.id')->from(Invoice::class, 'i')
+            $rows = $this->entityManager->createQueryBuilder()
+                ->select('i.id', 'i.number')->from(Invoice::class, 'i')
                 ->where('i.company = :company')->setParameter('company', $companyId, 'uuid')
                 ->andWhere('i.id IN (:ids)')->setParameter('ids', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $some), ArrayParameterType::STRING)
                 ->andWhere('i.status <> :cancelled')->setParameter('cancelled', InvoiceStatus::Cancelled->value)
                 ->andWhere('NOT EXISTS (SELECT n.id FROM '.Invoice::class.' n WHERE n.correctsInvoice = i)')
-                ->getQuery()->getSingleColumnResult();
+                ->getQuery()->getArrayResult();
+            foreach ($rows as $row) {
+                $row = Rows::row($row);
+                $id = $row['id'] ?? null;
+                if (!$id instanceof Uuid) {
+                    throw new \UnexpectedValueException('An invoice the query names came back without its id.');
+                }
+                $found[$id->toRfc4122()] = Rows::textOrNull($row['number'] ?? null);
+            }
         }
 
-        return array_values(array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), array_merge(...$found)));
+        return $found;
     }
 
     public function latestOfCompany(Uuid $companyId): ?Invoice
