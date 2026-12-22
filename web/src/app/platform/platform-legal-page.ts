@@ -184,18 +184,11 @@ export class PlatformLegalPage implements OnInit {
     () => typedText(this.text()) !== '' && this.text() !== (this.latest()?.body ?? ''),
   );
 
-  /** Whether a version came after the one the text being written started from: said beside it, never put over it. */
-  protected readonly publishedSince = computed(() => {
-    const latest = this.latest();
-    return latest !== null && !this.loading() && latest.id !== this.from()?.id && this.changed();
-  });
+  /** Whether the editor shows the latest version as published: only a text read there is validated. */
+  protected readonly showsLatest = computed(() => this.text() === this.latest()?.body);
 
-  /** The identity as saved, and over it what is typed and not saved. */
-  private readonly identityTyped = typedOver<string>(
-    () => this.facade.identity(),
-    'platform.typed_replaced',
-  );
-  protected readonly identityDraft = computed<Readonly<Record<string, string>>>(() => ({
+  /** The identity as typed, until saved: the saved one again after every load or save. */
+  protected readonly identityDraft = linkedSignal<Readonly<Record<string, string>>>(() => ({
     ...this.facade.identity(),
     ...this.identityTyped.typed(),
   }));
@@ -476,10 +469,11 @@ export class PlatformLegalPage implements OnInit {
     this.feedback.success('platform.legal.published');
   }
 
-  protected async validate(): Promise<void> {
-    if (await this.facade.validate()) {
-      this.feedback.success('platform.legal.validated_toast');
-    }
+  /** Validates the version the editor shows, never one another operator published while it was read. */
+  protected async validate(version: LegalVersionRow): Promise<void> {
+    const outcome = await this.facade.validate(version.id);
+    if (outcome === 'validated') this.feedback.success('platform.legal.validated_toast');
+    else if (outcome === 'published_since') this.feedback.failure('platform.legal.validated_since');
   }
 }
 

@@ -9,6 +9,8 @@ import type {
   SettingChangesSettingChangesWriteRecordReviseValidationSettingChangesWriteRecordRevise as PlatformSettingChangesBody,
   SettingSettingRead,
   PlatformLegalTextPlatformLegalTextRead,
+  PlatformLegalTextPlatformLegalTextReadValidationPlatformLegalTextValidate as LegalValidateAnswer,
+  PlatformLegalTextPlatformLegalTextValidateValidationPlatformLegalTextValidate as LegalValidateBody,
   PlatformLegalTextPlatformLegalTextWrite,
 } from '../api/types.gen';
 import type { LegalLanguage } from '../shared/legal/legal-api';
@@ -90,15 +92,28 @@ export class PlatformLegalApi {
     }
   }
 
-  async validate(page: LegalPage, language: LegalLanguage): Promise<LegalVersionRow> {
-    return toRow(
+  /** Validates the version read, by its id. `published_since`: another one was, and nothing was validated. */
+  async validate(
+    page: LegalPage,
+    language: LegalLanguage,
+    versionId: string,
+  ): Promise<'validated' | 'published_since'> {
+    const body: LegalValidateBody = { versionId };
+    try {
       await firstValueFrom(
-        this.http.post<PlatformLegalTextPlatformLegalTextRead>(
-          this.path(page, language, 'validate'),
-          {},
-        ),
-      ),
-    );
+        this.http.post<LegalValidateAnswer>(this.path(page, language, 'validate'), body),
+      );
+      return 'validated';
+    } catch (error) {
+      if (
+        error instanceof HttpErrorResponse &&
+        error.status === 409 &&
+        isRecordChanged(error.error)
+      ) {
+        return 'published_since';
+      }
+      throw error;
+    }
   }
 
   /** The identity by placeholder, the empty ones included, with each one's row version, 0 where none is stored. */

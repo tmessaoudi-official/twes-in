@@ -272,8 +272,9 @@
             <button
               mat-stroked-button
               type="button"
-              [disabled]="facade.busy()"
-              (click)="validate()"
+              [disabled]="!showsLatest() || facade.busy()"
+              (click)="validate(shown)"
+              [attr.aria-describedby]="showsLatest() ? null : 'legal-validate-unread'"
               data-testid="legal-validate"
             >
               {{ 'platform.legal.validate' | translate }}
@@ -281,6 +282,15 @@
           }
         }
       </div>
+      @if (latest()?.validated === false && !loading() && !showsLatest()) {
+        <p
+          id="legal-validate-unread"
+          class="max-w-prose text-sm"
+          data-testid="legal-validate-unread"
+        >
+          {{ 'platform.legal.validate_unread' | translate }}
+        </p>
+      }
 
       <h3 class="text-lg font-semibold">{{ 'platform.legal.history' | translate }}</h3>
       <ol class="flex flex-col gap-2">

@@ -18,6 +18,7 @@ use App\Legal\Domain\Model\LegalText;
 use App\Legal\Domain\ValueObject\LegalLanguage;
 use App\Legal\Domain\ValueObject\LegalPage;
 use App\Shared\Application\LiveChange;
+use App\Shared\Application\RecordChanged;
 use App\Tests\Support\FakeTransactions;
 use App\Tests\Support\InMemoryAuditTrail;
 use App\Tests\Support\InMemoryLegalTexts;
@@ -82,8 +83,8 @@ final class ManageLegalTextsTest extends TestCase
         $this->clock->sleep(60);
         $latest = $this->manage->write(LegalPage::Cookies, LegalLanguage::of('en'), 'latest', $this->operator, 'operator@twes.local');
 
-        $validated = $this->manage->validate(LegalPage::Cookies, LegalLanguage::of('en'), $this->operator, 'reviewer@twes.local');
-        $again = $this->manage->validate(LegalPage::Cookies, LegalLanguage::of('en'), $this->operator, 'someone@twes.local');
+        $validated = $this->manage->validate(LegalPage::Cookies, LegalLanguage::of('en'), $latest->getId(), $this->operator, 'reviewer@twes.local');
+        $again = $this->manage->validate(LegalPage::Cookies, LegalLanguage::of('en'), $latest->getId(), $this->operator, 'someone@twes.local');
 
         self::assertSame($latest, $validated);
         self::assertSame($latest, $again);
@@ -91,10 +92,25 @@ final class ManageLegalTextsTest extends TestCase
         self::assertSame(1, \count(array_filter($this->audit->entries, static fn ($entry) => 'legal_text.validated' === $entry->action)));
     }
 
+    public function testAVersionReadBeforeAnotherWasPublishedIsNeverValidatedInItsPlace(): void
+    {
+        $read = $this->manage->write(LegalPage::Cookies, LegalLanguage::of('en'), 'older', $this->operator, 'operator@twes.local');
+        $this->clock->sleep(60);
+        $latest = $this->manage->write(LegalPage::Cookies, LegalLanguage::of('en'), 'latest', $this->operator, 'operator@twes.local');
+
+        try {
+            $this->manage->validate(LegalPage::Cookies, LegalLanguage::of('en'), $read->getId(), $this->operator, 'reviewer@twes.local');
+            self::fail('A version no longer the latest was validated.');
+        } catch (RecordChanged) {
+            self::assertFalse($read->isValidated());
+            self::assertFalse($latest->isValidated());
+        }
+    }
+
     public function testValidatingAPageNeverWrittenIsRefused(): void
     {
         $this->expectException(LegalTextNotWritten::class);
-        $this->manage->validate(LegalPage::Security, LegalLanguage::of('ar'), $this->operator, 'operator@twes.local');
+        $this->manage->validate(LegalPage::Security, LegalLanguage::of('ar'), Uuid::v7(), $this->operator, 'operator@twes.local');
     }
 
     public function testTheOverviewNamesEveryPageInEveryLanguageWithItsLatestVersionOrNone(): void
@@ -114,9 +130,9 @@ final class ManageLegalTextsTest extends TestCase
     /** The legal pages are public and every operator's « Pages légales » shows their state: a change is said to everyone, by kind alone. */
     public function testWritingAndValidatingAreSaidToEveryScreenAndAValidationThatChangesNothingIsNot(): void
     {
-        $this->manage->write(LegalPage::Cookies, LegalLanguage::of('en'), 'text', $this->operator, 'operator@twes.local');
-        $this->manage->validate(LegalPage::Cookies, LegalLanguage::of('en'), $this->operator, 'reviewer@twes.local');
-        $this->manage->validate(LegalPage::Cookies, LegalLanguage::of('en'), $this->operator, 'someone@twes.local');
+        $text = $this->manage->write(LegalPage::Cookies, LegalLanguage::of('en'), 'text', $this->operator, 'operator@twes.local');
+        $this->manage->validate(LegalPage::Cookies, LegalLanguage::of('en'), $text->getId(), $this->operator, 'reviewer@twes.local');
+        $this->manage->validate(LegalPage::Cookies, LegalLanguage::of('en'), $text->getId(), $this->operator, 'someone@twes.local');
 
         self::assertEquals([
             LiveChange::everyone('legal_text', 'legal_text.written'),

@@ -86,6 +86,22 @@ describe('PlatformLegalFacade', () => {
     expect(facade.failed()).toBe(false);
   });
 
+  it('validates the version read, and reads the versions again when another was published since', async () => {
+    await facade.open('mentions', 'fr');
+    api.validate.mockResolvedValueOnce('validated');
+    expect(await facade.validate('v1')).toBe('validated');
+    expect(api.validate).toHaveBeenLastCalledWith('mentions', 'fr', 'v1');
+
+    const version = { id: 'v2' } as never;
+    api.validate.mockResolvedValueOnce('published_since');
+    api.versions.mockResolvedValueOnce([version]);
+    expect(await facade.validate('v1')).toBe('published_since');
+    expect(facade.versions()).toEqual([version]);
+
+    api.validate.mockRejectedValueOnce(new Error('offline'));
+    expect(await facade.validate('v2')).toBe('failed');
+  });
+
   it("reads the pages' overview and the open page's versions again when another operator wrote or validated one", async () => {
     await facade.open('mentions', 'fr');
     const row = { page: 'mentions', language: 'fr' } as never;

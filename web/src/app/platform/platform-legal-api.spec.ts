@@ -150,8 +150,10 @@ describe('PlatformLegalApi', () => {
     });
     expect((await written).createdBy).toBe('op@twes.local');
 
-    const validated = api.validate('mentions', 'ar');
-    http.expectOne('/api/platform/legal-texts/mentions/ar/validate').flush({
+    const validated = api.validate('mentions', 'ar', 'v1');
+    const validate = http.expectOne('/api/platform/legal-texts/mentions/ar/validate');
+    expect(validate.request.body).toEqual({ versionId: 'v1' });
+    validate.flush({
       id: 'v1',
       page: 'mentions',
       language: 'ar',
@@ -163,6 +165,17 @@ describe('PlatformLegalApi', () => {
       createdAt: '2026-09-27T10:00:00+00:00',
       createdBy: 'op@twes.local',
     });
-    expect((await validated).validated).toBe(true);
+    expect(await validated).toBe('validated');
+  });
+
+  it('says a version published since the one read, which validates nothing', async () => {
+    const validated = api.validate('mentions', 'ar', 'v1');
+    http
+      .expectOne('/api/platform/legal-texts/mentions/ar/validate')
+      .flush(
+        { type: '/problems/record-changed', status: 409 },
+        { status: 409, statusText: 'Conflict' },
+      );
+    expect(await validated).toBe('published_since');
   });
 });

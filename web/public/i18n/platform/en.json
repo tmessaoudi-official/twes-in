@@ -226,6 +226,8 @@
       "validate": "Validate the latest version",
       "published": "New version published, marked a draft.",
       "validated_toast": "Latest version validated.",
+      "validated_since": "Nothing was validated: another version was published in the meantime. Read it, then validate it.",
+      "validate_unread": "The text shown is not the latest version: under “Versions”, choose “Start from this text” to read it before you validate it.",
       "history": "Versions",
       "shipped": "Shipped with the platform",
       "by": "by {{who}}",

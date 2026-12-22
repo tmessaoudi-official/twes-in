@@ -52,7 +52,7 @@ final class PlatformLegalTextsTest extends ApiTestCase
         $this->postJson(self::VERSIONS, ['body' => 'first']);
         $this->postJson(self::VERSIONS, ['body' => 'second']);
 
-        $this->postJson('/api/platform/legal-texts/mentions/fr/validate', []);
+        $this->postJson('/api/platform/legal-texts/mentions/fr/validate', ['versionId' => $this->json()['id']]);
 
         self::assertResponseIsSuccessful();
         self::assertSame('second', $this->json()['body']);
@@ -62,6 +62,27 @@ final class PlatformLegalTextsTest extends ApiTestCase
         self::assertSame(['second', 'first'], array_column($this->jsonList(), 'body'));
         self::assertSame([true, false], array_column($this->jsonList(), 'validated'));
         self::assertEqualsCanonicalizing(['legal_text.written', 'legal_text.written', 'legal_text.validated'], $this->auditedActions($operator));
+    }
+
+    /** Whoever validates answers for the text they read: a version another operator published since is not validated unread. */
+    public function testAVersionNoLongerTheLatestIsNotValidatedNorTheOnePublishedSince(): void
+    {
+        $operator = $this->signedInAsOperator();
+        $this->postJson(self::VERSIONS, ['body' => 'first']);
+        $read = $this->json()['id'];
+        $this->postJson(self::VERSIONS, ['body' => 'second']);
+
+        $this->postJson('/api/platform/legal-texts/mentions/fr/validate', ['versionId' => $read]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame('/problems/record-changed', $this->json()['type']);
+        $this->getJson(self::VERSIONS);
+        self::assertSame([false, false], array_column($this->jsonList(), 'validated'));
+        self::assertNotContains('legal_text.validated', $this->auditedActions($operator));
+
+        $this->postJson('/api/platform/legal-texts/mentions/fr/validate', []);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['value_required', []], $this->refusalOf('versionId'));
     }
 
     public function testTheOverviewNamesEveryPageInEveryLanguage(): void
@@ -129,7 +150,7 @@ final class PlatformLegalTextsTest extends ApiTestCase
         self::assertSame(['invalid_text', ['max' => ManageLegalTexts::MAX_LENGTH]], $this->refusalOf('body'));
         $this->postJson('/api/platform/legal-texts/nothing/fr/versions', ['body' => 'x']);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
-        $this->postJson('/api/platform/legal-texts/security/ar/validate', []);
+        $this->postJson('/api/platform/legal-texts/security/ar/validate', ['versionId' => '0199a000-0000-7000-8000-000000000001']);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 

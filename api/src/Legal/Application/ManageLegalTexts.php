@@ -20,6 +20,7 @@ use App\Legal\Domain\ValueObject\LegalLanguage;
 use App\Legal\Domain\ValueObject\LegalPage;
 use App\Shared\Application\LiveChange;
 use App\Shared\Application\LiveChanges;
+use App\Shared\Application\RecordChanged;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\Service\TypedText;
 use Psr\Clock\ClockInterface;
@@ -69,11 +70,22 @@ final readonly class ManageLegalTexts implements DeclaresAuditActions
         });
     }
 
-    /** Validates the latest version; one already validated stays as it was, with who validated it first. */
-    public function validate(LegalPage $page, LegalLanguage $language, ?Uuid $actorUserId, string $actorEmail): LegalText
+    /**
+     * Validates the latest version, which must be the one read: whoever validates answers for a text they saw, never
+     * for one published while they read or proved who they are. One already validated stays as it was, with who
+     * validated it first.
+     *
+     * @param Uuid $read the version read on screen
+     *
+     * @throws RecordChanged when another version was published since
+     */
+    public function validate(LegalPage $page, LegalLanguage $language, Uuid $read, ?Uuid $actorUserId, string $actorEmail): LegalText
     {
-        return $this->transactions->run(function () use ($page, $language, $actorUserId, $actorEmail): LegalText {
+        return $this->transactions->run(function () use ($page, $language, $read, $actorUserId, $actorEmail): LegalText {
             $text = $this->texts->latest($page, $language) ?? throw new LegalTextNotWritten($page, $language);
+            if (!$text->getId()->equals($read)) {
+                throw new RecordChanged();
+            }
             if ($text->isValidated()) {
                 return $text;
             }

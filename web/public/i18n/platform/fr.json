@@ -226,6 +226,8 @@
       "validate": "Valider la dernière version",
       "published": "Nouvelle version publiée, marquée brouillon.",
       "validated_toast": "Dernière version validée.",
+      "validated_since": "Rien n’a été validé : une autre version a été publiée entre-temps. Lisez-la, puis validez-la.",
+      "validate_unread": "Le texte affiché n’est pas la dernière version : sous « Versions », choisissez « Reprendre ce texte » pour la lire avant de la valider.",
       "history": "Versions",
       "shipped": "Livrée avec la plateforme",
       "by": "par {{who}}",

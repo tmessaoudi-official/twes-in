@@ -216,7 +216,7 @@ describe('PlatformLegalPage', () => {
         facade.versions.set(histories[`${page}.${language}`] ?? []);
       }),
       write: vi.fn(async () => true),
-      validate: vi.fn(async () => true),
+      validate: vi.fn(async (): Promise<'validated' | 'published_since' | 'failed'> => 'validated'),
       shippedDraft: vi.fn(async () => '## Éditeur\n\nle texte livré'),
     };
   });
@@ -505,7 +505,7 @@ describe('PlatformLegalPage', () => {
     await settle();
     q('legal-validate')!.click();
     await settle();
-    expect(facade.validate).toHaveBeenCalled();
+    expect(facade.validate).toHaveBeenCalledWith(histories['mentions.fr'][0].id);
     expect(said()).toContainEqual(
       expect.objectContaining({ key: 'platform.legal.validated_toast' }),
     );
@@ -516,6 +516,31 @@ describe('PlatformLegalPage', () => {
     q('legal-cell-mentions-fr')!.click();
     await settle();
     expect(q('legal-validate')).toBeNull();
+  });
+
+  it('validates only the version the editor shows, and says one published since', async () => {
+    await render();
+    q('legal-cell-mentions-fr')!.click();
+    await settle();
+    expect(q('legal-validate-unread')).toBeNull();
+
+    await type('un autre texte');
+    expect((q('legal-validate') as HTMLButtonElement).disabled).toBe(true);
+    expect(q('legal-validate-unread')).not.toBeNull();
+    expect(q('legal-validate')!.getAttribute('aria-describedby')).toBe('legal-validate-unread');
+
+    q('legal-reuse')!.click();
+    await settle();
+    expect((q('legal-validate') as HTMLButtonElement).disabled).toBe(false);
+    facade.validate.mockResolvedValueOnce('published_since');
+    q('legal-validate')!.click();
+    await settle();
+    expect(said()).toContainEqual(
+      expect.objectContaining({ key: 'platform.legal.validated_since' }),
+    );
+    expect(said()).not.toContainEqual(
+      expect.objectContaining({ key: 'platform.legal.validated_toast' }),
+    );
   });
 
   it('previews the text as the public page renders it, never running what it carries', async () => {

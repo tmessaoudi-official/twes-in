@@ -20,8 +20,9 @@ use App\Legal\Infrastructure\ApiPlatform\Resource\PlatformLegalTextResource;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
+use Symfony\Component\Uid\Uuid;
 
-/** @implements ProcessorInterface<null, PlatformLegalTextResource> */
+/** @implements ProcessorInterface<PlatformLegalTextResource, PlatformLegalTextResource> */
 final readonly class ValidateLegalTextProcessor implements ProcessorInterface
 {
     public function __construct(private ManageLegalTexts $manage, private Security $security, private LegalLanguages $languages)
@@ -38,7 +39,7 @@ final readonly class ValidateLegalTextProcessor implements ProcessorInterface
         }
 
         try {
-            $text = $this->manage->validate($path->page, $path->language, $account->getId(), $account->getUserIdentifier());
+            $text = $this->manage->validate($path->page, $path->language, Uuid::fromString($data->versionId), $account->getId(), $account->getUserIdentifier());
         } catch (LegalTextNotWritten $absent) {
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         }

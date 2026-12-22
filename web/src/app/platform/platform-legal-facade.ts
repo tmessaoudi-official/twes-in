@@ -166,11 +166,19 @@ export class PlatformLegalFacade {
     this.bodyRefusalSignal.set(null);
   }
 
-  /** @returns whether the latest version is now validated */
-  async validate(): Promise<boolean> {
+  /**
+   * Validates the version read, by its id. `published_since`: another operator published one while this one was read or
+   * the proof was given, so nothing was validated, and the versions are read again.
+   */
+  async validate(versionId: string): Promise<'validated' | 'published_since' | 'failed'> {
     const opened = this.opened;
-    if (opened === null) return false;
-    return this.change(opened, () => this.api.validate(opened.page, opened.language));
+    if (opened === null) return 'failed';
+    let outcome: 'validated' | 'published_since' = 'validated';
+    const answered = await this.run(async () => {
+      outcome = await this.proven(() => this.api.validate(opened.page, opened.language, versionId));
+      await this.refresh(opened.page, opened.language);
+    });
+    return answered ? outcome : 'failed';
   }
 
   /** A platform write waits for the operator to prove who is at the screen again (docs/SPEC.md § 7, the step-up list). */

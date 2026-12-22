@@ -19,6 +19,7 @@ use App\Legal\Infrastructure\ApiPlatform\State\Processor\ValidateLegalTextProces
 use App\Legal\Infrastructure\ApiPlatform\State\Processor\WriteLegalTextProcessor;
 use App\Legal\Infrastructure\ApiPlatform\State\Provider\LegalTextVersionsProvider;
 use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * One version of a legal page in one language, as the platform's operators write, read back and validate it
@@ -49,10 +50,11 @@ use Symfony\Component\Serializer\Attribute\Groups;
             requirements: self::REQUIREMENTS,
             name: 'platform_legal_text_validate',
             status: 200,
-            input: false,
             processor: ValidateLegalTextProcessor::class,
             security: 'is_granted("'.self::PERMISSION.'")',
             normalizationContext: ['groups' => [self::READ]],
+            denormalizationContext: ['groups' => [self::VALIDATE]],
+            validationContext: ['groups' => [self::VALIDATE]],
         ),
     ],
 )]
@@ -60,6 +62,7 @@ final class PlatformLegalTextResource
 {
     public const string READ = 'platform_legal_text:read';
     public const string WRITE = 'platform_legal_text:write';
+    public const string VALIDATE = 'platform_legal_text:validate';
     public const string PERMISSION = 'platform.legal.manage';
     public const array REQUIREMENTS = ['page' => '[a-z]+', 'language' => LegalLanguage::PATTERN];
 
@@ -106,6 +109,13 @@ final class PlatformLegalTextResource
     #[ApiProperty(writable: false, required: true)]
     #[Groups([self::READ])]
     public ?string $createdBy = null;
+
+    /** The version read on screen, which must still be the latest: 409 once another was published. */
+    #[ApiProperty(readable: false, required: true, schema: ['type' => 'string', 'format' => 'uuid'])]
+    #[Assert\NotBlank(groups: [self::VALIDATE])]
+    #[Assert\Uuid(groups: [self::VALIDATE])]
+    #[Groups([self::VALIDATE])]
+    public string $versionId = '';
 
     public static function of(LegalText $text): self
     {
