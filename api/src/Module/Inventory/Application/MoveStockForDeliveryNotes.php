@@ -651,6 +651,8 @@ final readonly class MoveStockForDeliveryNotes
     /**
      * What a credit note's lines still ask for once what it already brought back is counted, per product and lot: a line
      * naming its lot is met by that lot's returns first, a line naming none by whatever the product's returns leave.
+     * Those naming a lot come first in the answer too: what they ask for can come back to that lot alone, so they are
+     * served before a line that any lot can meet.
      *
      * @param array<string, array{Product, Number, ?string}> $asked
      * @param list<StockMovement>                            $given this credit note's returns so far
@@ -683,9 +685,9 @@ final readonly class MoveStockForDeliveryNotes
             }
         }
         $left = [];
-        foreach ($asked as $key => [$product, , $lot]) {
-            if (1 === $want[$key]->compare(0)) {
-                $left[$key] = [$product, $want[$key], $lot];
+        foreach ($want as $key => $still) {
+            if (1 === $still->compare(0)) {
+                $left[$key] = [$asked[$key][0], $still, $asked[$key][2]];
             }
         }
 

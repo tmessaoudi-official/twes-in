@@ -654,6 +654,27 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         self::assertSame([], $this->move->returned(Uuid::v7(), Uuid::v7(), $this->company->getId(), []), 'a credit note with no returned line moves nothing and says nothing');
     }
 
+    /** A line naming its lot can come back to that lot alone, so it is served first whatever the order of the lines. */
+    public function testALineNamingItsLotIsReturnedBeforeOneNamingNoneTakesWhatThatLotGaveOut(): void
+    {
+        $this->laptop->track(ProductTracking::Lot, $this->clock->now());
+        $depot = $this->manage->defaultOf($this->depot)->getId();
+        foreach ([['OCTOBER', '2026-10-01'], ['NOVEMBER', '2026-11-01']] as [$code, $date]) {
+            $this->keep->receive($this->company, $this->laptop->getId(), $depot, '1', null, new NamedLot($code, new \DateTimeImmutable($date)));
+        }
+        $invoice = Uuid::v7();
+        $this->move->invoiced($invoice, $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '2.000', $this->piece)]);
+        $sold = \count($this->movements->movements);
+
+        $skipped = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [
+            $this->line($this->laptop, '1.000', $this->piece),
+            $this->line($this->laptop, '1.000', $this->piece, 'OCTOBER'),
+        ]);
+
+        self::assertSame([], $skipped, 'both pieces the invoice sold come back');
+        self::assertEqualsCanonicalizing([['OCTOBER', '1.000'], ['NOVEMBER', '1.000']], $this->lotsWritten($sold));
+    }
+
     /**
      * An invoice built from delivery notes sold what the notes took out, so its credit note returns against them
      * (docs/SPEC.md § 7, audit 2026-10-06 E-5): once per place, at what the goods left at across the notes, and named
