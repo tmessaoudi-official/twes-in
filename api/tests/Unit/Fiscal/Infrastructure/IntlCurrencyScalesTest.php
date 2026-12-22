@@ -28,10 +28,12 @@ final class IntlCurrencyScalesTest extends TestCase
     public function testACurrencyHasItsIsoDecimals(string $currency, int $decimals): void
     {
         self::assertSame($decimals, (new IntlCurrencyScales())->of($currency));
+        self::assertTrue((new IntlCurrencyScales())->knows($currency));
     }
 
     public function testAnInventedCurrencyIsRefused(): void
     {
+        self::assertFalse((new IntlCurrencyScales())->knows('ZZZ'));
         $this->expectException(\InvalidArgumentException::class);
         (new IntlCurrencyScales())->of('ZZZ');
     }

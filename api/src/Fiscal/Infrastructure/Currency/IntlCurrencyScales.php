@@ -19,10 +19,15 @@ final readonly class IntlCurrencyScales implements CurrencyScales
     {
         $code = strtoupper($currency);
         // getFractionDigits answers CLDR's default of 2 for a code it does not know, which would hide a typo.
-        if (!Currencies::exists($code)) {
+        if (!$this->knows($code)) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not an ISO 4217 currency.', $currency));
         }
 
         return Currencies::getFractionDigits($code);
+    }
+
+    public function knows(string $currency): bool
+    {
+        return Currencies::exists(strtoupper($currency));
     }
 }

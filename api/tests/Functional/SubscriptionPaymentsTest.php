@@ -575,15 +575,17 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         foreach ([
             'amount' => [['amount' => '0'], ['invalid_amount', ['decimals' => 3]]],
             'currency' => [['currency' => 'dinar'], ['invalid_value', []]],
+            'currency, a code ISO 4217 has not' => [['currency' => 'ZZZ'], ['invalid_value', []]],
             'method' => [['method' => 'barter'], ['invalid_value', []]],
             'paidOn' => [['paidOn' => '16/09/2026'], ['not_a_date', []]],
             'reference' => [['reference' => str_repeat('R', DeclaredPayment::REFERENCE_MAX + 1)], ['invalid_text', ['max' => DeclaredPayment::REFERENCE_MAX]]],
             'note' => [['note' => str_repeat('n', DeclaredPayment::NOTE_MAX + 1)], ['invalid_text', ['max' => DeclaredPayment::NOTE_MAX]]],
-        ] as $field => [$overrides, $refusal]) {
+        ] as $case => [$overrides, $refusal]) {
             $this->postJson($this->paymentsOf($company), $this->payment($overrides));
-            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $field);
-            self::assertSame($refusal, $this->refusalOf($field), $field.': said under its field, with why');
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $case);
+            self::assertSame($refusal, $this->refusalOf(array_key_first($overrides)), $case.': said under its field, with why');
         }
+        self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM payment_declaration'));
     }
 
     /** @return list<array<string, mixed>> the declarations the company-side answer carries, newest first */

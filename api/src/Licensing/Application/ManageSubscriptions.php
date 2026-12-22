@@ -14,6 +14,8 @@ use App\Audit\Application\AuditTrail;
 use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
+use App\Fiscal\Application\CurrencyScales;
+use App\Licensing\Domain\Exception\InvalidSubscription;
 use App\Licensing\Domain\Model\Subscription;
 use App\Licensing\Domain\Repository\SubscriptionRepository;
 use App\Licensing\Domain\ValueObject\SubscriptionTerms;
@@ -47,6 +49,7 @@ final readonly class ManageSubscriptions implements DeclaresAuditActions
         private Transactions $transactions,
         private RecordVersions $versions,
         private Notifications $notifications,
+        private CurrencyScales $scales,
     ) {
     }
 
@@ -60,11 +63,15 @@ final readonly class ManageSubscriptions implements DeclaresAuditActions
      * @param int $version the version of the subscription the terms were read at, 0 when the company had none
      *
      * @throws CompanyNotFound
-     * @throws RecordChanged   when the subscription was set, stopped or carried forward since
+     * @throws InvalidSubscription when the price is in a currency there is not, in which no payment could be declared
+     * @throws RecordChanged       when the subscription was set, stopped or carried forward since
      */
     public function set(Uuid $companyId, SubscriptionTerms $terms, Uuid $operatorId, int $version): Subscription
     {
         $this->companyOf($companyId);
+        if (null !== $terms->currency && !$this->scales->knows($terms->currency)) {
+            throw new InvalidSubscription('currency', 'A currency is an ISO 4217 code.', 'invalid_value');
+        }
 
         return $this->transactions->run(function () use ($companyId, $terms, $operatorId, $version): Subscription {
             // The company's row is held first, so two operators starting to manage it never both find none.
