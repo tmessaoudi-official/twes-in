@@ -262,6 +262,26 @@ final class PriceListsTest extends ApiTestCase
         self::assertSame(['Public', 'Revendeurs'], array_column($this->jsonList(), 'name'), 'a refused list leaves nothing behind');
     }
 
+    /** A price is for the product kept: a list made or saved from a page opened before the merge names the one to choose. */
+    public function testAListPricesNoProductMergedAway(): void
+    {
+        $this->signedIn(['product.read', 'product.write']);
+        $this->postJson($this->lists(), ['name' => 'Public', 'items' => [['productId' => $this->nut, 'minQuantity' => '1', 'unitPriceNet' => '280']]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $list = $this->json();
+        $this->em()->getConnection()->executeStatement('UPDATE product SET merged_into_id = ?, is_active = false WHERE id = ?', [$this->nut, $this->screw]);
+        $items = [['productId' => $this->nut, 'minQuantity' => '1', 'unitPriceNet' => '280'], ['productId' => $this->screw, 'minQuantity' => '1', 'unitPriceNet' => '1100']];
+        $refusal = [['propertyPath' => 'items.1.productId', 'reason' => 'product_merged_choose', 'params' => ['reference' => 'ART-001', 'kept' => 'ART-002']]];
+
+        $this->postJson($this->lists(), ['name' => 'Revendeurs', 'items' => $items]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame($refusal, $this->refusals());
+        $this->sendJson('PUT', $this->lists($this->stringAt($list, 'id')), ['name' => 'Public', 'items' => $items, 'version' => $list['version'] ?? null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame($refusal, $this->refusals());
+        self::assertEquals(1, $this->em()->getConnection()->fetchOne('SELECT COUNT(*) FROM price_list_item'), 'neither wrote a price');
+    }
+
     public function testAReaderReadsOnlyAndAnotherCompanysListIsNotFound(): void
     {
         $globex = $this->createCompany('Globex 2');

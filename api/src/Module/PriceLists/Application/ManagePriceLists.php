@@ -150,6 +150,9 @@ final readonly class ManagePriceLists implements DeclaresAuditActions
         $items = [];
         foreach ($rows as $index => $row) {
             $product = $products[$row->productId->toRfc4122()] ?? throw new InvalidPriceList(\sprintf('items.%d.productId', $index), 'No product of this company has this id.', 'unknown_choice');
+            if ($product->isMergedAway()) {
+                throw new InvalidPriceList(\sprintf('items.%d.productId', $index), \sprintf('The product %s was merged into %s: a price is for the product kept.', $product->getReference(), $product->standingFor()->getReference()), 'product_merged_choose', ['reference' => $product->getReference(), 'kept' => $product->standingFor()->getReference()]);
+            }
             try {
                 $items[] = new PriceListItem($list, $product, $row->minQuantity, $row->unitPriceNet);
             } catch (InvalidPriceList $refused) {
