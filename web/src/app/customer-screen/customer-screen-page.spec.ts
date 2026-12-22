@@ -348,6 +348,40 @@ describe('CustomerScreenPage', () => {
       expect(q('customer-screen-place')!.textContent).toContain('Agence de Sfax');
     });
 
+    /** Standing at the main place, moved to Sfax. */
+    async function moveToSfax(): Promise<void> {
+      q('customer-screen-place-change')!.click();
+      await settle();
+      q('customer-screen-place-001')!.click();
+    }
+
+    it('drops what was looked up at the place it has left', async () => {
+      api.places.mockResolvedValue([main, sfax]);
+      storage.setItem('twes.customer-screen.place', JSON.stringify({ c1: 'e1' }));
+      await reopen();
+      let late: (found: ScreenProduct[]) => void = () => undefined;
+      api.find.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+      await look('vis');
+
+      await moveToSfax();
+      late([screw]);
+      await settle();
+      expect(q('customer-screen-p1')).toBeNull();
+    });
+
+    it('no longer says of the place it stands at that the one it left could not look', async () => {
+      api.places.mockResolvedValue([main, sfax]);
+      storage.setItem('twes.customer-screen.place', JSON.stringify({ c1: 'e1' }));
+      await reopen();
+      api.find.mockRejectedValueOnce(new Error('down'));
+      await look('vis');
+      expect(q('customer-screen-failed')).not.toBeNull();
+
+      await moveToSfax();
+      await settle();
+      expect(q('customer-screen-failed')).toBeNull();
+    });
+
     it('asks nothing of a company with one establishment', async () => {
       api.places.mockResolvedValue([main]);
       await reopen();

@@ -146,9 +146,12 @@ export class CustomerScreenPage {
     const companyId = this.session.me()?.company?.id;
     if (companyId === undefined) return;
     rememberPlace(this.storage, companyId, placeId);
+    // What is still being looked up was asked where the screen stood before.
+    this.turn++;
     this.place.set(placeId);
     this.choosing.set(false);
     this.results.set(null);
+    this.failed.set(false);
     this.focusLater();
   }
 
@@ -194,7 +197,8 @@ export class CustomerScreenPage {
     } catch {
       return;
     }
-    if (places.some((place) => place.id === placeId)) return;
+    // Another place chosen meanwhile is the person's, and stands.
+    if (this.place() !== placeId || places.some((place) => place.id === placeId)) return;
     forgetPlace(this.storage, companyId);
     this.places.set(places);
     this.place.set(null);
