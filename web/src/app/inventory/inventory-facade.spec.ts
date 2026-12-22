@@ -343,7 +343,7 @@ describe('InventoryFacade', () => {
     expect(api.movements).toHaveBeenCalledTimes(2);
 
     api.restoreToLoss.mockRejectedValue(new InventoryRefused('files_full'));
-    expect(await facade.restoreToLoss('c1', 'm3', 'f1')).toBe('files_full');
+    expect(await facade.restoreToLoss('c1', 'm3', 'f1')).toMatchObject({ code: 'files_full' });
     expect(facade.error()).toBeNull();
   });
 

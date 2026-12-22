@@ -18,7 +18,16 @@ import { ProductScans } from '../products/scan/product-scans';
 import type { ProductScan } from '../products/products-types';
 import { ScanBus } from '../shared/scan/scan-bus';
 import { MatDialog, MatDialogState } from '@angular/material/dialog';
-import { effectToasts, failureToasts, provideQuietFeedback } from '../shared/testing/feedback';
+import {
+  effectToasts,
+  failureToasts,
+  provideQuietFeedback,
+  type RecordedFeedback,
+} from '../shared/testing/feedback';
+import { Feedback } from '../shared/feedback/feedback';
+import { TextsParts } from '../shared/i18n/texts-part';
+import { refusedByTheDemo } from '../shared/testing/said-answers';
+import { InventoryRefused } from './inventory-api';
 import { Session } from '../shared/session/session';
 import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';
 import {
@@ -55,6 +64,7 @@ class StaticLoader implements TranslateLoader {
         rejections: {
           invalid_price: 'Prix refusé : un montant à partir de 0.',
           file_empty: 'Ce fichier est vide\u00a0: choisissez-en un autre.',
+          record_closed: 'Cette fiche est close.',
         },
       },
     });
@@ -187,6 +197,7 @@ describe('StockMovementsPage', () => {
     fileRefusal: lossFileRefusal.asReadonly(),
     attachToLoss: vi.fn(),
     detachFromLoss: vi.fn(),
+    restoreToLoss: vi.fn(),
     clearError: vi.fn(),
     lossFileUrl: vi.fn(
       (companyId: string, movementId: string, fileId: string) =>
@@ -236,6 +247,7 @@ describe('StockMovementsPage', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: TextsParts, useValue: { open: () => Promise.resolve() } },
         provideRouter([]),
         provideTranslateService({
           lang: 'fr',
@@ -678,6 +690,32 @@ describe('StockMovementsPage', () => {
     expect(document.body.querySelector('[data-testid="loss-file-open-carton.jpg"]')).not.toBeNull();
     expect(document.body.querySelector('[data-testid="loss-files-add"]')).toBeNull();
     expect(document.body.querySelector('[data-testid="loss-file-remove-carton.jpg"]')).toBeNull();
+  });
+
+  it('says why a file taken off a loss could not go back, in the reason the API named, and once', async () => {
+    shown.set([lost]);
+    await settle();
+    q('row-action-loss-files-m3')!.click();
+    await settle();
+    document.body
+      .querySelector<HTMLElement>('[data-testid="loss-file-remove-carton.jpg"]')!
+      .click();
+    await vi.waitFor(() => expect(effectToasts()).toEqual(['records.file_removed:annulable']));
+    const putBack = (TestBed.inject(Feedback) as RecordedFeedback).said.at(-1)?.action;
+
+    const closed = { field: '', reason: 'record_closed', params: {} };
+    facade.restoreToLoss.mockResolvedValue(new InventoryRefused('invalid', null, [closed]));
+    putBack?.run();
+    await vi.waitFor(() =>
+      expect(failureToasts()).toEqual(['import.rejections.record_closed']),
+    );
+
+    facade.restoreToLoss.mockResolvedValue(refusedByTheDemo(new InventoryRefused('not_found')));
+    putBack?.run();
+    await settle();
+    expect(failureToasts()).toHaveLength(1);
+    document.body.querySelector<HTMLElement>('[data-testid="loss-files-close"]')!.click();
+    await settle();
   });
 
   it('names the lot a row moved once its column is asked for', async () => {

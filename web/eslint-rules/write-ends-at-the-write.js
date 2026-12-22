@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // @ts-check
 
+const { FUNCTIONS, under } = require('./under.js');
+
 /**
  * A write ends at the write: the call handed to `RequestState.write`, `writeAnswer`, `writeOrRefuse` or `marked` awaits
  * one thing, what the API answers to it. A read awaited after it in the same call says a write the API kept as refused
@@ -15,7 +17,6 @@
  */
 
 const WRITES = new Set(['write', 'writeAnswer', 'writeOrRefuse', 'marked']);
-const FUNCTIONS = new Set(['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration']);
 const SAID = /\bwrite-steps:\s*\S/;
 
 /** The name of `this.<name>`, or null. */
@@ -32,18 +33,6 @@ function isRequestState(node) {
   return (
     node.callee.type === 'Identifier' && /^(requestState|RequestState)$/.test(node.callee.name)
   );
-}
-
-/** Every node under one, itself first; `into` says whether to go below a node. */
-function* under(node, keys, into = () => true) {
-  yield node;
-  if (!into(node)) return;
-  for (const key of keys[node.type] ?? []) {
-    const child = node[key];
-    for (const one of Array.isArray(child) ? child : [child]) {
-      if (one && typeof one.type === 'string') yield* under(one, keys, into);
-    }
-  }
 }
 
 /** What a function waits for, one after the other, outside any function it holds and any refusal it catches. */

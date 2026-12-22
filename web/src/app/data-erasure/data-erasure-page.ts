@@ -31,6 +31,7 @@ import {
 import { ErasurePreviewDialog, type ErasurePreviewLine } from './erasure-preview-dialog';
 import { refusalToast } from './erasure-texts';
 import { PendingErasure } from './pending-erasure';
+import { saidAlready } from '../shared/errors/said-already';
 
 /** How long the open page waits for anything to be done on it before it closes again. */
 export const ERASURE_PAGE_IDLE_MS = 10 * 60 * 1000;
@@ -183,6 +184,7 @@ export class DataErasurePage {
         }
         return;
       }
+      if (saidAlready(error)) return;
       const toast = refusalToast(error, this.translate);
       this.feedback.failure(toast.key, toast.params);
     }
@@ -200,7 +202,7 @@ export class DataErasurePage {
     } catch (error) {
       if (error instanceof ErasureRefused && error.code === 'step_up_required') {
         this.close();
-      } else {
+      } else if (!saidAlready(error)) {
         const toast = refusalToast(error, this.translate);
         this.feedback.failure(toast.key, toast.params);
       }

@@ -330,8 +330,12 @@ export class RecordDeletes {
     return one === null ? { count: removal.items.length } : { name: one.label };
   }
 
-  /** Says why the API refused; `undoing` when it refused to put back what a delete or a merge took. */
+  /**
+   * Says why the API refused, unless an interceptor has said it in words already; `undoing` when it refused to put back
+   * what a delete or a merge took.
+   */
   private refused(error: unknown, undoing = false): void {
+    if (saidAlready(error)) return;
     const refusal =
       error instanceof RemovalRefused
         ? error

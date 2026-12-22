@@ -159,7 +159,7 @@ describe('AccountPage', () => {
   const company = {
     companies,
     current: signal({ id: 'c1', name: 'Acme', role: 'owner' }),
-    error: signal(null),
+    error: signal<string | null>(null),
     load: vi.fn(),
     pinAtSignIn: vi.fn(),
   };
@@ -773,6 +773,7 @@ describe('AccountPage', () => {
   it('puts the toggle and the choice back, and says so, when the pin is refused', async () => {
     const root = await render('preferences');
     company.pinAtSignIn.mockResolvedValue(false);
+    company.error.set('forbidden');
     const toggle = () =>
       byTestId(root, 'account-company-at-sign-in')
         ?.querySelector('button')
@@ -791,10 +792,17 @@ describe('AccountPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(shownIn(root, 'account-company-at-sign-in-pick')).toBe(acme.name);
-    expect((TestBed.inject(Feedback) as RecordedFeedback).said.map((said) => said.key)).toEqual([
-      'account.pin_failed',
-      'account.pin_failed',
-    ]);
+    const said = (): string[] =>
+      (TestBed.inject(Feedback) as RecordedFeedback).said.map((one) => one.key);
+    expect(said()).toEqual(['account.pin_failed', 'account.pin_failed']);
+
+    // No error left is a refusal an interceptor said already: put back all the same, and said once.
+    company.error.set(null);
+    await choose(root, 'account-company-at-sign-in-pick', 'c2');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(shownIn(root, 'account-company-at-sign-in-pick')).toBe(acme.name);
+    expect(said()).toHaveLength(2);
   });
 
   it('offers no company to pin to somebody in one company only', async () => {

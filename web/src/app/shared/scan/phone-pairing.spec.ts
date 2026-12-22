@@ -13,6 +13,7 @@ import { HEARTBEAT_MS, PhonePairing } from './phone-pairing';
 import { type ScanOutcome, ScanBus } from './scan-bus';
 import { SCAN_DETAILS } from './scan-details';
 import { ScanOffers } from './scan-offers';
+import { refusedByTheDemo } from '../testing/said-answers';
 
 const SCAN = '0199aaaa-0000-4000-8000-000000000001';
 
@@ -268,6 +269,16 @@ describe('PhonePairing', () => {
       outcome: 'refused',
       message: 'scan.phone.photo.lost',
     });
+  });
+
+  it('lets the phone go, saying nothing more, when an interceptor said why already', async () => {
+    api.renew.mockRejectedValue(refusedByTheDemo(new PairingRefused('ended')));
+
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_MS);
+
+    expect(pairing.state()).toBeNull();
+    const said = (TestBed.inject(Feedback) as RecordedFeedback).said;
+    expect(said.filter((each) => each.kind === 'failure')).toEqual([]);
   });
 
   it('lets the phone go when the API says the pairing is over', async () => {

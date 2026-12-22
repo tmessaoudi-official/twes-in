@@ -16,7 +16,8 @@ import {
   SETTINGS_STORAGE,
   SettingsFacade,
 } from '../shared/settings/settings-facade';
-import { provideQuietFeedback, successToasts } from '../shared/testing/feedback';
+import { failureToasts, provideQuietFeedback, successToasts } from '../shared/testing/feedback';
+import { refusedByTheDemo } from '../shared/testing/said-answers';
 import { DataErasureApi, ErasureRefused, type Erasure } from './data-erasure-api';
 import { ErasureBanner } from './erasure-banner';
 
@@ -100,6 +101,19 @@ describe('ErasureBanner', () => {
     expect(api.undo).toHaveBeenCalledWith('c1', 'e1');
     expect(successToasts()).toEqual(['data_erasure.undone']);
     expect(q('erasure-banner')).toBeNull();
+  });
+
+  it('keeps the banner, and says nothing more, when an interceptor said the refusal already', async () => {
+    api.pending.mockResolvedValue(ERASURE);
+    fixture = TestBed.createComponent(ErasureBanner);
+    await settle();
+    api.undo.mockRejectedValue(refusedByTheDemo(new ErasureRefused('erasure_conflict', 'x')));
+
+    q('erasure-undo')!.click();
+    await settle();
+
+    expect(q('erasure-banner')).not.toBeNull();
+    expect(failureToasts()).toEqual([]);
   });
 
   it('keeps the banner and says why when something made since stands in the way', async () => {

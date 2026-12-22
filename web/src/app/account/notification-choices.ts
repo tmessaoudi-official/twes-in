@@ -21,6 +21,7 @@ import {
   type NotificationChoice,
   NotificationChoicesApi,
 } from './notification-choices-api';
+import { saidAlready } from '../shared/errors/said-already';
 
 /** What stands where the e-mail switch would be, for a kind the notification centre does not mail. */
 const APART_KEYS: Readonly<Record<MailedApart, string>> = {
@@ -102,11 +103,11 @@ export class NotificationChoices implements OnInit {
     this.replace(choice, changed);
     try {
       await this.api.change(changed);
-    } catch {
+    } catch (error) {
       this.replace(changed, choice);
       // The binding reads the same value it last drew, so it would not move the switch back by itself.
       event.source.checked = choice[channel];
-      this.feedback.failure('account.notifications.failed');
+      if (!saidAlready(error)) this.feedback.failure('account.notifications.failed');
       return;
     }
     // The bell counts on the API's side, and this tab hears no live change it caused itself.

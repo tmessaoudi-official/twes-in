@@ -277,7 +277,14 @@ describe('PlaceMovement', () => {
     await submit();
     facade.record.mockResolvedValue(false);
 
-    said().at(-1)?.action?.run();
+    // No error left is a refusal an interceptor said already: nothing is added to it.
+    const moved = said().at(-1);
+    moved?.action?.run();
+    await settle();
+    expect(said().at(-1)).toBe(moved);
+
+    error.set('conflict');
+    moved?.action?.run();
     await settle();
 
     expect(said().at(-1)).toMatchObject({

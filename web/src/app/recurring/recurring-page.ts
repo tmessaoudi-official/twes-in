@@ -262,6 +262,7 @@ export class RecurringPage implements OnInit {
             customer: row.customerName,
           });
         } else {
+          // said-once: a changed version is the API's own refusal, which no interceptor says
           this.feedback.failure('live.saved_since');
         }
       } else {

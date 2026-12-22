@@ -14,6 +14,7 @@ import { SESSION_KINDS } from '../shared/session/session-kinds';
 import { provideQuietFeedback, RecordedFeedback } from '../shared/testing/feedback';
 import { type NotificationChoice, NotificationChoicesApi } from './notification-choices-api';
 import { NotificationChoices } from './notification-choices';
+import { demoAnswer } from '../shared/testing/said-answers';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -292,6 +293,19 @@ describe('NotificationChoices', () => {
       params: undefined,
     });
     expect(bell.refresh).not.toHaveBeenCalled();
+  });
+
+  it('puts the switch back, and says nothing more, when an interceptor said the refusal already', async () => {
+    api.change.mockRejectedValue(demoAnswer());
+    const root = await render();
+    switchOf(root, 'notification-c1-stock.low-bell')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(switchOf(root, 'notification-c1-stock.low-bell')?.getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect((TestBed.inject(Feedback) as unknown as RecordedFeedback).said).toEqual([]);
   });
 
   it('says the list could not be read', async () => {

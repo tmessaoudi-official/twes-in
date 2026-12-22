@@ -22,6 +22,7 @@ import { FormatFacade } from '../shared/i18n/format-facade';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { refusalToast } from './erasure-texts';
 import { PendingErasure } from './pending-erasure';
+import { saidAlready } from '../shared/errors/said-already';
 
 /** Where the banner ends, from the top of the window; `styles.scss` sets the toasts below it. */
 const TOP_NOTICE_BOTTOM = '--twes-top-notice-bottom';
@@ -121,6 +122,7 @@ export class ErasureBanner {
       await this.pending.undo(companyId);
       this.feedback.success('data_erasure.undone');
     } catch (error) {
+      if (saidAlready(error)) return;
       const toast = refusalToast(error, this.translate);
       this.feedback.failure(toast.key, toast.params);
     } finally {

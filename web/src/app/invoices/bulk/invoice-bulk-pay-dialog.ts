@@ -266,6 +266,7 @@ export class InvoiceBulkPayDialog {
       });
       this.ref.close(paid);
     } catch (error) {
+      if (saidAlready(error)) return;
       const code = error instanceof InvoicesRefused ? error.code : failureOf(error);
       const refusals = error instanceof InvoicesRefused ? error.refusals : [];
       if (refusals.length > 0) {

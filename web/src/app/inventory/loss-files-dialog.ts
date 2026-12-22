@@ -16,8 +16,9 @@ import type { StockLossFile } from './inventory-types';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { refusalKey } from '../shared/errors/unknown-refusal';
+import { sayRefusal } from '../shared/form/refusal-words';
 import { FileRemovals } from '../shared/records/file-removals';
-import { FileSizePipe } from '../shared/files/file-size-pipe';
+import { saidAlready } from '../shared/errors/said-already';
 
 export interface LossFilesDialogData {
   companyId: string;
@@ -140,7 +141,8 @@ export class LossFilesDialog {
   protected readonly busy = this.facade.busy;
   protected readonly error = this.facade.error;
   protected readonly readFailed = this.facade.readFailed;
-  private readonly words = new FormStep(inject(TranslateService), inject(RefusalFigures));
+  private readonly translate = inject(TranslateService);
+  private readonly words = new FormStep(this.translate, inject(RefusalFigures));
   /** What the API refused of the file last sent, in its words, said where files are chosen until one is kept. */
   protected readonly fileRefused = computed((): FieldError | null => {
     const refusal = this.facade.fileRefusal();
@@ -178,11 +180,16 @@ export class LossFilesDialog {
       this.data.movementId,
       file.id,
     );
+    // A failure an interceptor has said in words (the demo's refusal, a write still being made) is not said again.
+    if (refused !== null && saidAlready(refused)) return;
+    const reason = refused?.refusals[0];
     if (refused === null) {
       this.feedback.success('inventory.loss.files.restored', { name: file.name });
       await this.read();
+    } else if (reason !== undefined) {
+      sayRefusal(this.feedback, this.translate, reason);
     } else {
-      const said = refusalKey('inventory.errors', refused);
+      const said = refusalKey('inventory.errors', refused.code);
       this.feedback.failure(said.key, said.params);
     }
   }

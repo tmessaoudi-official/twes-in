@@ -530,6 +530,7 @@ export class ExpensePage {
         },
       );
     } catch (error) {
+      if (saidAlready(error)) return;
       const said = recurringExpenseFailure(error);
       this.feedback.failure(said.key, said.params);
     }

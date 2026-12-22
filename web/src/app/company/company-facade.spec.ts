@@ -11,6 +11,7 @@ import { CompanyApi, CompanyRefused } from './company-api';
 import { CompanyFacade } from './company-facade';
 import type { CompanyOption } from './company-types';
 import { refusedFor } from '../shared/errors/said-already';
+import { refusedByTheDemo } from '../shared/testing/said-answers';
 import { SessionLeft } from '../shared/session/session-left';
 import { sayNothingFound } from '../shared/submissions/found-nothing-api';
 
@@ -285,6 +286,21 @@ describe('CompanyFacade', () => {
 
     expect(facade.error()).toBe('forbidden');
     expect(facade.companies()).toEqual([acme, globex]);
+  });
+
+  it('adds nothing to a pin or a switch refused in words by an interceptor already', async () => {
+    const refused = () => refusedByTheDemo(new CompanyRefused('forbidden'));
+    api.companies.mockResolvedValue([acme, globex]);
+    await facade.load();
+    api.pinAtSignIn.mockRejectedValue(refused());
+    api.switchTo.mockRejectedValue(refused());
+
+    expect(await facade.pinAtSignIn('c2')).toBe(false);
+    expect(facade.error()).toBeNull();
+
+    expect(await facade.switchTo('c2')).toBe(false);
+    expect(facade.error()).toBeNull();
+    expect(failureToasts()).toEqual([]);
   });
 
   it('keeps what it shows when an answer is dropped because the session moved, saying nothing', async () => {

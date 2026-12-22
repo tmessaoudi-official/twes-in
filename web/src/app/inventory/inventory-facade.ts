@@ -40,7 +40,7 @@ import { sessionSignal } from '../shared/session/session-data';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
-import { saidAlready } from '../shared/errors/said-already';
+import { refusedFor, saidAlready } from '../shared/errors/said-already';
 
 /** The stock of the company being worked in: what is on hand, how it moved, where it is kept, and the forms' options. */
 @Injectable({ providedIn: 'root' })
@@ -402,11 +402,13 @@ export class InventoryFacade {
     companyId: string,
     movementId: string,
     fileId: string,
-  ): Promise<InventoryError | UnknownRefusal | null> {
+  ): Promise<InventoryRefused | null> {
     try {
       await this.api.restoreToLoss(companyId, movementId, fileId);
     } catch (error) {
-      return codeOf(error);
+      return error instanceof InventoryRefused
+        ? error
+        : refusedFor(error, new InventoryRefused(codeOf(error)));
     }
     // Read again as the movements list reads itself, which says its own failure.
     await this.reloadMovements(companyId);

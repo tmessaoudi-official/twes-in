@@ -49,6 +49,7 @@ import { requestState } from '../shared/feedback/request-state';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
+import { saidAlready } from '../shared/errors/said-already';
 
 const TEXTS = 'expenses.recurring';
 
@@ -329,7 +330,7 @@ export class RecurringExpensesPage implements OnInit {
     } catch (error) {
       if (error instanceof RecurringExpenseRefused && error.code === 'record_changed') {
         saved = await this.readAgain(company.id, row.id);
-      } else {
+      } else if (!saidAlready(error)) {
         const said = recurringExpenseFailure(error);
         this.feedback.failure(said.key, said.params);
       }
@@ -388,6 +389,7 @@ export class RecurringExpensesPage implements OnInit {
             description: row.description,
           });
         } else {
+          // said-once: a changed version is the API's own refusal, which no interceptor says
           this.feedback.failure('live.saved_since');
         }
       } else {

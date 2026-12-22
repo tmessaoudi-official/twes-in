@@ -27,6 +27,7 @@ export const supportReadOnlyInterceptor: HttpInterceptorFn = (request, next) => 
           'error' in body &&
           body.error === SUPPORT_READ_ONLY
         ) {
+          // said-once: said here first, by the interceptor itself
           feedback.failure('support_access.read_only');
         }
       },

@@ -27,6 +27,7 @@ import {
 } from '../shared/settings/settings-facade';
 import { failureToasts, provideQuietFeedback, successToasts } from '../shared/testing/feedback';
 import { RecurringExpenseRefused, RecurringExpensesApi } from './recurring-expenses-api';
+import { refusedByTheDemo } from '../shared/testing/said-answers';
 import { recurringExpenseFailure } from './recurring-expense-form';
 import { UNKNOWN_REFUSAL } from '../shared/errors/unknown-refusal';
 import { RecurringExpensesPage } from './recurring-expenses-page';
@@ -429,6 +430,19 @@ describe('RecurringExpensesPage', () => {
     await settle();
 
     expect(q('recurring-expense-r1')).not.toBeNull();
+  });
+
+  it('says nothing more of a revision an interceptor refused in words already', async () => {
+    api.revise.mockRejectedValueOnce(refusedByTheDemo(new RecurringExpenseRefused('not_found')));
+    await open();
+
+    await rowAction('revise', 'r1');
+    anywhere('recurring-expense-dialog-confirm')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(api.revise).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(failureToasts()).toEqual([]);
   });
 
   it('says what the API refused', async () => {

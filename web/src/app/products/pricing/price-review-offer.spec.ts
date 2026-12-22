@@ -15,6 +15,7 @@ import type { RecordedFeedback } from '../../shared/testing/feedback';
 import { PriceReviewOffer } from './price-review-offer';
 import { SessionLeft } from '../../shared/session/session-left';
 import { ProductsApi, ProductsRefused } from '../products-api';
+import { refusedByTheDemo } from '../../shared/testing/said-answers';
 import type { ProductRow } from '../products-types';
 import type { SaidEffect } from '../../shared/effects/effects';
 import { Session } from '../../shared/session/session';
@@ -153,6 +154,17 @@ describe('PriceReviewOffer', () => {
 
     offeredNext()?.run();
     await vi.waitFor(() => expect(failureToasts()).toEqual(['products.errors.record_changed']));
+  });
+
+  it('says nothing more of an adjustment refused in words by an interceptor already', async () => {
+    api.settlePriceReview.mockRejectedValue(refusedByTheDemo(new ProductsRefused('not_found', [])));
+    await offer().said([marginMoved('p1')]);
+
+    offeredNext()?.run();
+    await vi.waitFor(() => expect(api.settlePriceReview).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(failureToasts()).toEqual([]);
   });
 
   it('only says the margin to someone who reads costs but does not write products', async () => {

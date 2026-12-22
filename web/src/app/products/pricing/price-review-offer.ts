@@ -12,7 +12,7 @@ import type { SaidEffect } from '../../shared/effects/effects';
 import { MARGIN_MOVED, PRICE_FOLLOWED } from './price-effects';
 import { refusalKey } from '../../shared/errors/unknown-refusal';
 import { failureOf } from '../../shared/errors/unknown-refusal-api';
-import { orNone, sessionLeft } from '../../shared/errors/said-already';
+import { orNone, saidAlready, sessionLeft } from '../../shared/errors/said-already';
 
 /**
  * What a receipt did to the margins and prices of the products it moved, said to whoever made it (docs/SPEC.md § 7,
@@ -132,6 +132,7 @@ export class PriceReviewOffer {
       try {
         await this.api.settlePriceReview(companyId, product.id, 'restore', product.version);
       } catch (error) {
+        if (saidAlready(error)) return;
         const said = refusalKey(
           'products.errors',
           error instanceof ProductsRefused ? error.code : failureOf(error),
@@ -190,6 +191,7 @@ export class PriceReviewOffer {
         'corrigeable',
       );
     } catch (error) {
+      if (saidAlready(error)) return;
       const said = refusalKey(
         'products.errors',
         error instanceof ProductsRefused ? error.code : failureOf(error),

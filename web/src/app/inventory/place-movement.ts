@@ -313,7 +313,8 @@ export class PlaceMovement implements OnInit {
         product: this.asked().line.productName,
         from: this.codeOf(moved.locationId),
       });
-    } else {
+    } else if (this.facade.error() !== null) {
+      // No error is a failure an interceptor said in words already, which is not said again.
       this.feedback.failure('inventory.plan.move.undo_failed', {
         product: this.asked().line.productName,
       });

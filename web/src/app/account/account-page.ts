@@ -416,7 +416,7 @@ export class AccountPage implements OnInit {
       ))
     ) {
       change.source.checked = this.pinned() !== null;
-      this.feedback.failure('account.pin_failed');
+      this.sayPinFailed();
     }
   }
 
@@ -427,8 +427,13 @@ export class AccountPage implements OnInit {
         emitEvent: false,
         emitViewToModelChange: false,
       });
-      this.feedback.failure('account.pin_failed');
+      this.sayPinFailed();
     }
+  }
+
+  /** A failure an interceptor said in words already leaves no error, and is not said again. */
+  private sayPinFailed(): void {
+    if (this.company.error() !== null) this.feedback.failure('account.pin_failed');
   }
 
   /**

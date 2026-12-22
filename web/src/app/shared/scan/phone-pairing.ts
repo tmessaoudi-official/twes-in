@@ -301,7 +301,7 @@ export class PhonePairing {
       return;
     }
     this.stop();
-    this.feedback.failure('scan.phone.ended');
+    if (!saidAlready(error)) this.feedback.failure('scan.phone.ended');
   }
 
   /**

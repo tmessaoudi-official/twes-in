@@ -105,7 +105,8 @@ export class CompanyFacade {
     try {
       await this.api.pinAtSignIn(companyId);
     } catch (error) {
-      if (sessionLeft(error)) return false;
+      // Left in no error, a failure an interceptor said in words already is not said again by the page.
+      if (saidAlready(error)) return false;
       this.errorSignal.set(error instanceof CompanyRefused ? error.code : failureOf(error));
       return false;
     }
@@ -135,9 +136,11 @@ export class CompanyFacade {
       // Said here, for every caller: the menu closes and the bar still names the company the session stayed in. The
       // list is read again, so a company suspended or a membership removed since it was read is no longer offered;
       // what stays in error is the switch, not that read.
-      this.feedback.failure('company.switch_failed');
+      const said = saidAlready(error);
+      if (!said) this.feedback.failure('company.switch_failed');
       await this.load();
-      this.errorSignal.set(error instanceof CompanyRefused ? error.code : failureOf(error));
+      const code = error instanceof CompanyRefused ? error.code : failureOf(error);
+      this.errorSignal.set(said ? null : code);
       return false;
     } finally {
       this.switchingSignal.set(false);

@@ -50,6 +50,7 @@ import { OverpaymentDialog, type OverpaymentDialogData } from './payments/overpa
 import { overpaymentForm, overpaymentInput, overpaymentValues } from './payments/overpayment-form';
 import { PaymentDialog, type PaymentDialogData } from './payments/payment-dialog';
 import { typedText } from '../shared/form/typed-text';
+import { saidAlready } from '../shared/errors/said-already';
 
 /** What the person working may do to invoices, and what the company has switched on: all the guards read besides the document. */
 export interface InvoiceRights {
@@ -567,6 +568,7 @@ export class InvoiceActions {
         { key: 'recurring.open', run: () => void this.router.navigate(['/invoices/recurring']) },
       );
     } catch (error) {
+      if (saidAlready(error)) return;
       const said = recurringFailure(error);
       this.feedback.failure(said.key, said.params);
     }

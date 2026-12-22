@@ -27,6 +27,7 @@ import type { SaidEffect } from '../effects/effects';
 import type { ImportJobState } from '../import/import-jobs';
 import { RecordRemovalsApi, RemovalRefused, type RecordRemoval } from './record-removals-api';
 import { FileRestoreRefused, RemovedFilesApi, type RemovedFile } from './removed-files-api';
+import { refusedByTheDemo } from '../testing/said-answers';
 
 /** The French texts the refusal is built from; the parity spec holds the shipped files to these keys. */
 const FR = {
@@ -261,6 +262,16 @@ describe('RecordDeletes', () => {
       records:
         '«\u00a0F-001 Sotumag\u00a0» figure dans 2 mouvements de stock, 1 commande fournisseur et 1 autre fiche',
     });
+  });
+
+  it('says nothing more of a delete or a restore an interceptor refused in words already', async () => {
+    api.remove.mockRejectedValue(refusedByTheDemo(new RemovalRefused('not_found')));
+    api.restore.mockRejectedValue(refusedByTheDemo(new RemovalRefused('not_found')));
+
+    expect(await deletes.remove('c1', 'vendor', [{ id: 'v1', label: 'F-001 Sotumag' }])).toBe(false);
+    expect(await deletes.restore('c1', REMOVAL)).toBe(false);
+
+    expect(failureToasts()).toEqual([]);
   });
 
   it('says why a restore was refused', async () => {
