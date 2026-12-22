@@ -104,7 +104,8 @@ final readonly class VerifySecondFactor implements DeclaresAuditActions
     {
         $secret = $user->getTotpSecret();
 
-        if (null === $secret) {
+        // One begun and never confirmed is no factor yet: beside a passkey, it would be read as an app in force.
+        if (null === $secret || !$user->hasTotp()) {
             return false;
         }
 

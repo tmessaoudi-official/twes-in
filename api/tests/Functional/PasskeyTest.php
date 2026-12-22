@@ -86,6 +86,24 @@ final class PasskeyTest extends ApiTestCase
         self::assertResponseIsSuccessful();
     }
 
+    /** An app begun and never confirmed is no factor: its right code is a wrong one, never a code spent twice. */
+    public function testACodeFromAnAppNeverConfirmedIsAWrongCodeAtTheSignIn(): void
+    {
+        $this->withPasskey('someone@twes.local', new FakeAuthenticator());
+        $this->stepUp(self::PASSWORD);
+        $this->postJson('/api/auth/mfa/enrolment', null);
+        self::assertResponseIsSuccessful();
+        $secret = $this->stringAt($this->json(), 'secret');
+        $this->signOut();
+        $this->login('someone@twes.local', self::PASSWORD);
+
+        $this->postJson('/api/auth/mfa/verify', ['code' => self::authenticatorCode($secret)]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+        self::assertSame('invalid_code', $this->stringAt($this->json(), 'error'));
+        self::assertSame(['bad_code'], $this->em()->getConnection()->fetchFirstColumn("SELECT changes->>'reason' FROM audit_log WHERE action = 'auth.mfa_failed'"));
+    }
+
     /** What its owner reads in the mail is the name their list shows. */
     #[TestWith(['   ', 'Passkey'])]
     #[TestWith(['  Phone ', 'Phone'])]
