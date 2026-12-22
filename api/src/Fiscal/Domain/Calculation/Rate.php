@@ -30,11 +30,6 @@ final readonly class Rate
         return new self(Decimal::round(Decimal::of($percentage)->div(100, Decimal::WORKING_SCALE), self::FRACTION_SCALE));
     }
 
-    public static function fromFraction(Number $fraction): self
-    {
-        return new self(Decimal::round($fraction, self::FRACTION_SCALE));
-    }
-
     public function fraction(): Number
     {
         return $this->fraction;

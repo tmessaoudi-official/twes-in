@@ -10,14 +10,12 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Fiscal\Domain;
 
 use App\Fiscal\Domain\Calculation\AmountTooPrecise;
-use App\Fiscal\Domain\Calculation\AuthoredPrice;
 use App\Fiscal\Domain\Calculation\DocumentCalculator;
 use App\Fiscal\Domain\Calculation\DocumentInput;
 use App\Fiscal\Domain\Calculation\DocumentTotals;
 use App\Fiscal\Domain\Calculation\InvalidDocument;
 use App\Fiscal\Domain\Calculation\LineInput;
 use App\Fiscal\Domain\Calculation\LineTax;
-use App\Fiscal\Domain\Calculation\ProductPricing;
 use App\Fiscal\Domain\Calculation\Rate;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\Calculation\TaxBasis;
@@ -29,7 +27,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Intl\Currencies;
 
 /**
- * docs/spec/pricing-vectors.json is the pricing arithmetic's source of truth, and this is its consumer: every section,
+ * docs/spec/pricing-vectors.json is the document arithmetic's source of truth, and this is its consumer: every section,
  * every case. A case missing a field this test reads fails rather than being skipped.
  */
 final class PricingVectorsTest extends TestCase
@@ -48,94 +46,12 @@ final class PricingVectorsTest extends TestCase
         'line_discount_negative' => InvalidDocument::class,
     ];
 
-    public function testEverySectionHasCases(): void
+    public function testTheFileHoldsItsCasesAndNoSectionNothingReads(): void
     {
-        // A fixture that silently lost its cases would leave every data-provided test below with nothing to run.
-        self::assertGreaterThanOrEqual(10, \count(self::section('cases')));
-        self::assertGreaterThanOrEqual(8, \count(self::section('edit_directions')));
-        self::assertGreaterThanOrEqual(4, \count(self::section('authored_field')));
+        // A fixture that silently lost its cases would leave every data-provided test below with nothing to run, and a
+        // section no test reads would state an arithmetic nothing holds.
+        self::assertSame(['version', 'purpose', 'rules', 'conventions', 'document_totals', 'schema'], array_keys(self::vectors()));
         self::assertGreaterThanOrEqual(35, \count(self::section('document_totals')));
-    }
-
-    /** @return iterable<string, array{array<string, mixed>}> */
-    public static function productCases(): iterable
-    {
-        return self::byId('cases');
-    }
-
-    /** @param array<string, mixed> $case */
-    #[DataProvider('productCases')]
-    public function testProductPricing(array $case): void
-    {
-        $scale = self::scaleOf($case);
-        $expected = self::object($case, 'expected');
-
-        $net = ProductPricing::net(self::string($case, 'cost'), Rate::fromPercentage(self::string($case, 'profit_rate')), $scale);
-        $tax = ProductPricing::tax($net, Rate::fromPercentage(self::string($case, 'vat_rate')), $scale);
-
-        self::assertSame(self::string($expected, 'net'), $net);
-        self::assertSame(self::string($expected, 'vat'), $tax);
-        self::assertSame(self::string($expected, 'gross'), ProductPricing::gross($net, $tax, $scale));
-    }
-
-    /** @return iterable<string, array{array<string, mixed>}> */
-    public static function editDirections(): iterable
-    {
-        return self::byId('edit_directions');
-    }
-
-    /** @param array<string, mixed> $case */
-    #[DataProvider('editDirections')]
-    public function testEditDirection(array $case): void
-    {
-        $scale = self::scaleOf($case);
-        $expected = self::object($case, 'expected');
-        $cost = self::string($case, 'cost');
-
-        switch (self::string($case, 'edited_field')) {
-            case 'profit_rate':
-            case 'cost':
-                $price = AuthoredPrice::byProfitRate($cost, Rate::fromPercentage(self::string($case, 'profit_rate')), $scale);
-                self::assertSame(self::string($expected, 'net_price'), $price->netPrice);
-                break;
-            case 'net_price':
-                $price = AuthoredPrice::byNetPrice($cost, self::string($case, 'net_price'), $scale);
-                self::assertSame(self::nullableString($expected, 'profit_rate'), $price->profitRate?->percentage());
-                break;
-            default:
-                self::fail('Unknown edited_field.');
-        }
-    }
-
-    /** @return iterable<string, array{array<string, mixed>}> */
-    public static function authoredFields(): iterable
-    {
-        return self::byId('authored_field');
-    }
-
-    /** @param array<string, mixed> $case */
-    #[DataProvider('authoredFields')]
-    public function testAuthoredField(array $case): void
-    {
-        $scale = self::scaleOf($case);
-        $cost = self::string($case, 'cost');
-        $expected = self::object($case, 'expected');
-
-        if (AuthoredPrice::BY_NET_PRICE === self::string($case, 'authored_by')) {
-            $price = AuthoredPrice::byNetPrice($cost, self::string($case, 'net_price'), $scale);
-            self::assertSame(self::nullableString($expected, 'profit_rate'), $price->profitRate?->percentage());
-        } else {
-            $price = AuthoredPrice::byProfitRate($cost, Rate::fromPercentage(self::string($case, 'profit_rate')), $scale);
-            self::assertSame(self::string($expected, 'net_price'), $price->netPrice);
-        }
-
-        $after = $price->withCost(self::string($case, 'then_cost_becomes'));
-        $expectedAfter = self::object($case, 'expected_after');
-        self::assertSame(self::string($expectedAfter, 'net_price'), $after->netPrice);
-        self::assertSame(self::string($expectedAfter, 'authored_by'), $after->authoredBy);
-        if (\array_key_exists('profit_rate', $expectedAfter)) {
-            self::assertSame(self::nullableString($expectedAfter, 'profit_rate'), $after->profitRate?->percentage());
-        }
     }
 
     /** @return iterable<string, array{array<string, mixed>}> */
@@ -358,10 +274,16 @@ final class PricingVectorsTest extends TestCase
     /** @return list<array<string, mixed>> */
     private static function section(string $name): array
     {
+        return self::objects(self::vectors(), $name);
+    }
+
+    /** @return array<string, mixed> */
+    private static function vectors(): array
+    {
         $vectors = json_decode((string) file_get_contents(self::VECTORS), true, 512, \JSON_THROW_ON_ERROR);
         self::assertIsArray($vectors);
 
-        return self::objects(self::keyed($vectors), $name);
+        return self::keyed($vectors);
     }
 
     /**
