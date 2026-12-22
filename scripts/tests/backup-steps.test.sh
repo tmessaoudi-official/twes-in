@@ -69,7 +69,8 @@ printf '\\.\n\n'
 # What a real dump writes after the table's rows, DUMP_TAIL lines of it: more than a pipe holds.
 for ((line = 0; line < ${DUMP_TAIL:-0}; line++)); do printf 'SELECT pg_catalog.setval(%s, 1, true);\n' "$line"; done
 EOF
-for tool in pg_isready pg_dump curl supercronic; do printf '#!/usr/bin/env bash\necho "%s $*" >> "$TMPDIR/calls"\n' "$tool" > "$TMPDIR/bin/$tool"; done
+for tool in pg_isready pg_dump supercronic; do printf '#!/usr/bin/env bash\necho "%s $*" >> "$TMPDIR/calls"\n' "$tool" > "$TMPDIR/bin/$tool"; done
+printf '#!/usr/bin/env bash\necho "curl $*" >> "$TMPDIR/calls"\nexit "${CURL_STATUS:-0}"\n' > "$TMPDIR/bin/curl"
 # mv stands in for the dump's move, whose file the stand-in pg_dump never wrote; an outcome, written beside its file and
 # renamed over it, is moved for real.
 cat > "$TMPDIR/bin/mv" <<'EOF'
@@ -347,6 +348,39 @@ out=$(STEP=archive-check run ARCHIVE="$whole" LAST_WAL=000000010000000100000001 
 check "  once the hole has left the window, its line says so" $? 0 "$(cat "$O/archive-hole")" " ok the archive holds every change again"
 rm -rf "$O"; out=$(STEP=archive-check run ARCHIVE="18-1/0000000100000000000000FE@1796000000" LAST_WAL=000000010000000100000003 INFO_JSON="$(base 0000000100000000000000FE)")
 check "the last segments PostgreSQL was told are archived not there: a hole up to now" $? 0 "$(cat "$O/archive-hole" 2>&1)" " failed the archive misses the changes written between 2026-11-30 00:53 and "
+# After an outage the asynchronous push goes on past a segment it failed, which PostgreSQL still holds and tries again: a
+# gap past the last one it was told is archived is a segment on its way, not a hole.
+rm -rf "$O"; out=$(STEP=archive-check run ARCHIVE="$holed" LAST_WAL=0000000100000000000000FE INFO_JSON="$(base 0000000100000000000000FE)" MONITOR_URL=https://monitor.test MONITOR_HEARTBEAT_TOKEN=beat)
+check "a gap past the last segment PostgreSQL was told of: still to come, no hole" $? 0 "$out" "the archive holds every change"
+[[ ! -e "$O/archive-hole" && "$(calls)" != *" backup"* && "$(calls)" != *curl* ]]; check "  none told, no base backup taken" $? 0 "$(calls)" ""
+rm -rf "$O"; out=$(STEP=archive-check run ARCHIVE="$holed" LAST_WAL=0000000100000000000000FF INFO_JSON="$(base 0000000100000000000000FE)")
+check "  but a gap that starts at one it was told of is a hole" $? 0 "$(cat "$O/archive-hole" 2>&1)" " failed the archive misses the changes"
+# After a base backup the last one told is its label, named by the segment it starts in; every one before was told too.
+rm -rf "$O"; out=$(STEP=archive-check run ARCHIVE="$holed" LAST_WAL=000000010000000100000001.00000028.backup INFO_JSON="$(base 0000000100000000000000FE)")
+check "a backup's label the last one told: a hole before it is told" $? 0 "$(cat "$O/archive-hole" 2>&1)" " failed the archive misses the changes"
+rm -rf "$O"; out=$(STEP=archive-check run ARCHIVE="$holed" LAST_WAL=0000000100000000000000FE.00000028.backup INFO_JSON="$(base 0000000100000000000000FE)")
+[[ $? -eq 0 && ! -e "$O/archive-hole" ]]; check "  one after it is not" $? 0 "$out" ""
+# A crash empties PostgreSQL's account of what it archived, until the next segment: nothing is judged meanwhile, neither
+# a hole told nor one told before said to be over.
+rm -rf "$O"; out=$(STEP=archive-check run ARCHIVE="$holed" LAST_WAL= INFO_JSON="$(base 0000000100000000000000FE)")
+check "nothing told as archived since a crash: the look left to the next run" $? 0 "$out" "looked at again at the next run"
+[[ ! -e "$O/archive-hole" && "$(calls)" != *" backup"* ]]; check "  no hole told, no backup taken" $? 0 "$(calls)" ""
+echo "2026-11-30T01:45:00Z failed the archive misses" > "$O/archive-hole"; out=$(STEP=archive-check run ARCHIVE="$whole" LAST_WAL=)
+check "  and a hole told before not said to be over" $? 0 "$(cat "$O/archive-hole")" "failed the archive misses"
+# The outage that made the hole may keep the monitor out of reach too: this heartbeat comes once, and the night's good
+# base backup would leave nothing missing for the monitor to notice.
+rm -rf "$O"; out=$(STEP=archive-check run ARCHIVE="$holed" LAST_WAL=000000010000000100000001 INFO_JSON="$(base 000000010000000100000001)" MONITOR_URL=https://monitor.test MONITOR_HEARTBEAT_TOKEN=beat CURL_STATUS=7)
+check "a hole the monitor did not take: the look itself did not fail" $? 0 "$out" "the monitor did not take the Base heartbeat"
+told=$(cat "$O/archive-hole")
+out=$(STEP=archive-check run ARCHIVE="$holed" LAST_WAL=000000010000000100000001 INFO_JSON="$(base 000000010000000100000001)" MONITOR_URL=https://monitor.test MONITOR_HEARTBEAT_TOKEN=beat)
+check "  told it again at the next run" $? 0 "$(calls)" "success=false --data-urlencode error=the archive misses the changes written between 2026-11-30 00:53"
+[[ "$(cat "$O/archive-hole")" == "$told" ]]; check "  the outcome a shop's tick mails left as it was: one mail" $? 0 "$(cat "$O/archive-hole")" ""
+out=$(STEP=archive-check run ARCHIVE="$holed" LAST_WAL=000000010000000100000001 INFO_JSON="$(base 000000010000000100000001)" MONITOR_URL=https://monitor.test MONITOR_HEARTBEAT_TOKEN=beat)
+[[ "$(calls)" != *curl* ]]; check "  and once it took it, no more" $? 0 "$(calls)" ""
+rm -rf "$O"; out=$(STEP=archive-check run ARCHIVE="$holed" LAST_WAL=000000010000000100000001 INFO_JSON="$(base 000000010000000100000001)" MONITOR_URL=https://monitor.test MONITOR_HEARTBEAT_TOKEN=beat CURL_STATUS=7)
+out=$(STEP=archive-check run ARCHIVE="$whole" LAST_WAL=000000010000000100000001 MONITOR_URL=https://monitor.test MONITOR_HEARTBEAT_TOKEN=beat)
+out+=$(STEP=archive-check run ARCHIVE="$whole" LAST_WAL=000000010000000100000001 MONITOR_URL=https://monitor.test MONITOR_HEARTBEAT_TOKEN=beat)
+[[ "$out" == *"holds every change"* && "$(calls)" != *curl* ]]; check "  nor one gone from the archive's window meanwhile" $? 0 "$(calls)" ""
 # A restore starts a timeline from the segment it left, and an upgraded stanza an archive of its own: no hole either.
 rm -rf "$O"; out=$(STEP=archive-check run LAST_WAL=000000010000000000000001 INFO_JSON="$(base 000000020000000000000005)" \
   ARCHIVE="18-1/000000010000000000000004@1796000000 18-1/000000010000000000000005@1796000300 18-1/000000010000000000000006@1796000600 18-1/000000020000000000000005@1796000900 18-2/000000010000000000000001@1796000900")

@@ -335,7 +335,8 @@ dropped them so that the disk does not fill (`archive-push-queue-max`). Tried in
   info`, whose last backup must start after the second time. While none does, the step tries again every hour.
 - Find why the archive was out of reach (`… logs postgres`, the lines naming `archive-push`): a bucket's key, its line, a
   drive unplugged. The deep health's archive line is red while it lasts, and turns green at the drop itself.
-- It is told once. The hole leaves by itself with the 14 days, which `archive-hole` then says in `twes status`.
+- It is told once; a server's monitor that was out of reach is told again each hour until it takes it. The hole leaves by
+  itself with the 14 days, which `archive-hole` then says in `twes status`.
 
 ## Restore a shop
 

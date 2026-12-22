@@ -31,7 +31,8 @@
 # heartbeat Gatus expects at its interval: base (full and diff), copy and verify. A shop's own steps (restore-check,
 # the off-site copy and its read-back) have no line there: its twes tick tells them. Without it (development, the drill)
 # no heartbeat is sent; that is the setting, not a failure. A heartbeat the monitor does not take never fails the
-# step: a monitor that hears nothing raises the alert for a missing heartbeat itself.
+# step: a monitor that hears nothing raises the alert for a missing heartbeat itself. A hole in the archive has no
+# heartbeat to miss, so it is sent until it is taken (archive-check).
 # Every scheduled step also writes down how it ended under OUTCOME_DIRECTORY, monitor or not: <step> the last outcome,
 # <step>.ok the moment of its last success, which due reads and a shop's twes tick alerts on. One step runs at a time,
 # so the copy taken before an update never meets a scheduled one in pgBackRest's own lock.
@@ -273,16 +274,18 @@ offsite_check() {
 # Past archive-push-queue-max pgBackRest drops every change waiting and answers PostgreSQL that each is archived, so the
 # deep health turns green over a hole that no restore to the latest crosses. Neither tool tells it, so the archive's own
 # list is read: within a timeline each segment follows the one before, and the last PostgreSQL was told is archived is
-# there. A new hole is told once, as an outcome of its own (archive-hole, which stays for a shop's twes tick to read) and
-# on the base backups' line of a server's monitor; while no base backup is past the last hole one is taken, so that every
-# moment after it restores.
+# there. Past that last one a gap is no hole: the asynchronous push goes on past a segment it failed, which PostgreSQL
+# still holds and pushes again. A new hole is told once, as an outcome of its own (archive-hole, which stays for a shop's
+# twes tick to read) and on the base backups' line of a server's monitor, there again each hour until it is taken; while
+# no base backup is past the last hole one is taken, so that every moment after it restores.
 archive_check() {
   wait_for_database
-  local last listing segments id segment at before='' before_id='' before_at=0
+  local last listing segments writing id segment at before='' before_id='' before_at=0
   local -a holes=()
   last=$(gosu postgres psql -h /var/run/postgresql -U twes -d twes -tAc 'SELECT last_archived_wal FROM pg_stat_archiver')
-  # A timeline's history or a backup's label may be the last one archived: no segment to look for.
-  [[ "$last" =~ ^[0-9A-F]{24}$ ]] || last=''
+  # A backup's label may be the last one archived: PostgreSQL archives by name, so the segment that names it went before.
+  # A timeline's history names none.
+  if [[ "$last" =~ ^([0-9A-F]{24})(\.[0-9A-F]{8}\.backup)?$ ]]; then last=${BASH_REMATCH[1]}; else last=''; fi
   listing=$(pgbr --log-level-console=warn --output=json --recurse repo-ls "archive/$STANZA")
   segments=$(tr '}' '\n' <<<"$listing" \
     | sed -nE 's#.*"([0-9]+-[0-9]+)/[0-9A-F]{16}/([0-9A-F]{24})-[^"]*":.*"time":([0-9]+).*#\1 \2 \3#p' | LC_ALL=C sort -k1,1V -k2,2)
@@ -293,23 +296,32 @@ archive_check() {
     say "$because"
     return 1
   fi
+  # PostgreSQL's account starts empty after a crash or a restore, until it archives again: a gap cannot be told from a
+  # segment on its way, and no hole told before can be said to be over. What keeps it from archiving, the deep health tells.
+  if [[ -z "$last" ]]; then
+    say "PostgreSQL names no segment as the last it archived (after a crash or a restore, until the next one): looked at again at the next run"
+    return 0
+  fi
+  # The archive the server writes now, the last listed: an older one takes nothing more, so every gap in it is a hole.
+  writing=${segments##*$'\n'} writing=${writing%% *}
   while read -r id segment at; do
     # 256 segments of 16 MB a log file, as initdb makes the server.
-    if [[ "$id ${segment:0:8}" == "$before_id ${before:0:8}" ]] \
+    if [[ "$id ${segment:0:8}" == "$before_id ${before:0:8}" && ("$id" != "$writing" || "$last" > "$before") ]] \
       && ((16#${segment:8:8} * 256 + 16#${segment:16:8} > 16#${before:8:8} * 256 + 16#${before:16:8} + 1)); then
       holes+=("$id $before $before_at $at")
     fi
     before_id=$id before=$segment before_at=$at
   done <<<"$segments"
-  [[ -z "$last" || ! "$last" > "$before" ]] || holes+=("$before_id $before $before_at $(date +%s)")
+  [[ ! "$last" > "$before" ]] || holes+=("$before_id $before $before_at $(date +%s)")
   if ((${#holes[@]} == 0)); then
     put archive-holes-told ''
+    put archive-hole-unsent ''
     [[ ! -f "$OUTCOME_DIRECTORY/archive-hole" ]] || put archive-hole "$(date -u +%Y-%m-%dT%H:%M:%SZ) ok the archive holds every change again"
-    say "the archive holds every change, up to $before"
+    say "the archive holds every change PostgreSQL was told it does, up to $last"
     return 0
   fi
 
-  local hole from to reason='' known='' new=0 info newest=''
+  local hole from to reason='' known='' unsent='' new=0 info newest=''
   [[ ! -f "$OUTCOME_DIRECTORY/archive-holes-told" ]] || known=$(< "$OUTCOME_DIRECTORY/archive-holes-told")
   for hole in "${holes[@]}"; do
     read -r id segment from to <<<"$hole"
@@ -321,9 +333,12 @@ archive_check() {
     ((new == 1)) || reason+=", and $((new - 1)) more hole(s) before it (the log names each)"
     reason+=": no restore reaches a moment between them; a base backup taken at once brings back the later ones"
     put archive-hole "$(date -u +%Y-%m-%dT%H:%M:%SZ) failed $reason"
-    beat Base false "$reason"
+    put archive-hole-unsent "$reason"
     put archive-holes-told "$(printf '%s\n' "${holes[@]}" | cut -d' ' -f1,2)"
   fi
+  # Until the monitor takes it: the night's good base backup turns its line green, so no missing heartbeat would say it.
+  [[ ! -f "$OUTCOME_DIRECTORY/archive-hole-unsent" ]] || unsent=$(< "$OUTCOME_DIRECTORY/archive-hole-unsent")
+  if [[ -n "$unsent" ]] && beat Base false "$unsent"; then put archive-hole-unsent ''; fi
   info=$(pgbr --log-level-console=warn --output=json info)
   while [[ "$info" =~ \"archive\":\{\"start\":\"([0-9A-F]{24})\" ]]; do newest=${BASH_REMATCH[1]}; info=${info#*"${BASH_REMATCH[0]}"}; done
   # The last hole's place, in the archive the server writes now: an older archive's is behind every backup of this one.
@@ -418,12 +433,13 @@ check_down() {
 }
 
 # One heartbeat to the monitor, when there is one: a line of the public status page, whether it went well, and why not.
+# It fails when the monitor did not take it, for the caller to say what that means to it.
 beat() { # endpoint success reason
   [[ -n "${MONITOR_URL:-}" ]] || return 0
   curl -fsS --max-time 15 -o /dev/null -X POST -H "Authorization: Bearer ${MONITOR_HEARTBEAT_TOKEN:?set MONITOR_HEARTBEAT_TOKEN with MONITOR_URL}" \
     --data-urlencode "success=$2" --data-urlencode "error=$3" -G \
     "$MONITOR_URL/api/v1/endpoints/Sauvegardes_$1/external" \
-    || say "the monitor did not take the $1 heartbeat"
+    || { say "the monitor did not take the $1 heartbeat"; return 1; }
 }
 
 # The step's heartbeat, whichever way it ended: sent from the exit trap, so the step runs under `set -e` unchanged and
@@ -448,8 +464,9 @@ heartbeat() { # endpoint step [status, when the trap ran something after the ste
   else
     put "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ) failed $reason"
   fi; then :; else say "the outcome of $2 could not be written under $OUTCOME_DIRECTORY"; fi
-  # A step with no line on the monitor (endpoint -) tells it nothing.
-  [[ "$endpoint" == - ]] || beat "$endpoint" "$success" "$reason"
+  # A step with no line on the monitor (endpoint -) tells it nothing. One it did not take is said by beat and never the
+  # step's failure: the monitor alerts for the missing heartbeat, and the step's next run sends its own.
+  [[ "$endpoint" == - ]] || beat "$endpoint" "$success" "$reason" || true
   exit "$status"
 }
 

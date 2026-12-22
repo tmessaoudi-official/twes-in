@@ -758,8 +758,9 @@ on (§ 16). Without a destination the layer archives nowhere, so every command b
   costs only time. A read-back that fails is tried again the next day where steps run when due, the next week on a server.
 - Every hour `archive-check` reads the list of what is archived and looks for a hole. When the bucket is out of reach for
   long, pgBackRest drops the changes waiting past 4 GiB (`archive-push-queue-max`) so that the disk does not fill, and
-  tells PostgreSQL they are archived: nothing else shows it. A hole is told once, and a base backup is taken at once, so
-  only the moments inside it are lost to a restore.
+  tells PostgreSQL they are archived: nothing else shows it. A hole is told once (to a server's monitor, again each hour
+  until it takes it), and a base backup is taken at once, so only the moments inside it are lost to a restore. A segment
+  PostgreSQL still holds and pushes again is no hole, though later ones arrived before it.
 - A deployment storing files in a bucket (`FILES_STORAGE=s3`) has an empty files volume: its files rest on that
   bucket's own versioning and replication, which its provider configures. `deploy.sh` refuses `FILES_STORAGE=s3` until
   the bucket's key, `FILES_S3_SECRET_KEY`, is mounted as a compose secret like every other secret; today files stay on
