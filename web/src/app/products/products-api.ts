@@ -41,7 +41,7 @@ import { isRecordChanged } from '../shared/errors/record-changed';
 import { type ExportFormat, exportAddress } from '../shared/list/export-address';
 import { type FieldRefusal, refusalsIn } from '../shared/form/field-refusals';
 import { formRefusalsIn } from '../shared/form/form-refusals-api';
-import { type PickAsked, pickRows } from '../shared/form/pick-api';
+import { type PickAsked, idQuestions, pickRows } from '../shared/form/pick-api';
 import { apiRangeKey } from '../shared/list/list-filters';
 import type { ListPage } from '../shared/list/list-types';
 import {
@@ -585,21 +585,27 @@ export class ProductsApi {
     );
   }
 
-  /** What is on hand of each product asked for, by its id, every location together. */
+  /**
+   * What is on hand of each product asked for, by its id, every location together. A list longer than one question
+   * names is asked in questions of `IDS_PER_QUESTION`, one after the other.
+   */
   async stockTotals(
     companyId: string,
     productIds: readonly string[],
   ): Promise<Map<string, string>> {
-    if (productIds.length === 0) return new Map();
-    let params = new HttpParams();
-    for (const id of productIds) params = params.append('productId[]', id);
     return this.guard(async () => {
-      const rows = await firstValueFrom(
-        this.http.get<StockTotalStockTotalRead[]>(path(companyId, 'stock-totals'), {
-          params,
-        }),
-      );
-      return new Map(rows.map((row) => [row.productId ?? '', row.quantity ?? '0.000']));
+      const totals = new Map<string, string>();
+      for (const ids of idQuestions(productIds)) {
+        let params = new HttpParams();
+        for (const id of ids) params = params.append('productId[]', id);
+        const rows = await firstValueFrom(
+          this.http.get<StockTotalStockTotalRead[]>(path(companyId, 'stock-totals'), {
+            params,
+          }),
+        );
+        for (const row of rows) totals.set(row.productId ?? '', row.quantity ?? '0.000');
+      }
+      return totals;
     });
   }
 

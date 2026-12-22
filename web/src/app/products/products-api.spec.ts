@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { FORM_REFUSAL_TEXTS } from '../shared/form/form-refusal-texts';
+import { IDS_PER_QUESTION, idQuestions } from '../shared/form/pick-api';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { ProductsApi, ProductsRefused } from './products-api';
 import type { ProductInput, ProductSearch } from './products-types';
@@ -208,6 +209,22 @@ describe('ProductsApi', () => {
       ['p3', '0.000'],
     ]);
     expect((await api.stockTotals('c1', [])).size).toBe(0);
+  });
+
+  it('asks a long list of products’ stock in questions of IDS_PER_QUESTION, never more at once', async () => {
+    const ids = Array.from({ length: IDS_PER_QUESTION + 1 }, (_, at) => `p${at}`);
+    const totals = api.stockTotals('c1', ids);
+
+    for (const question of idQuestions(ids)) {
+      const request = await vi.waitFor(() =>
+        http.expectOne((each) => each.url === '/api/companies/c1/stock-totals'),
+      );
+      expect(request.request.params.getAll('productId[]')).toEqual(question);
+      request.flush(question.map((productId) => ({ productId, quantity: '1.000' })));
+    }
+
+    expect([...(await totals).keys()]).toEqual(ids);
+    http.verify();
   });
 
   // docs/SPEC.md § 7, 2026-09-24 11:40.

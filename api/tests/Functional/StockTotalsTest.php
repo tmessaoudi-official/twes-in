@@ -16,9 +16,11 @@ use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
+use App\Shared\Application\ListLimits;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * What is on hand of each product asked for, all locations together: how a screen shows the stock of a product's
@@ -83,6 +85,22 @@ final class StockTotalsTest extends ApiTestCase
         $this->getJson($this->path('stock-totals').'?productId[]=nope');
         self::assertResponseIsSuccessful();
         self::assertSame([], $this->jsonList(), 'a value that is no id names no product');
+    }
+
+    /** The products a question names are held to what one question may name: up to it all answered, more refused with it. */
+    public function testOneQuestionNamesAsManyProductsAsAnyLookupMay(): void
+    {
+        $most = static::getContainer()->getParameter('app.list_limits')[ListLimits::LOOKUP_IDS];
+        $ids = static fn (int $count): string => implode('&', array_map(static fn (): string => 'productId[]='.Uuid::v7()->toRfc4122(), range(1, $count)));
+        $this->login('keeper@twes.local', 'password-1234');
+
+        $this->getJson($this->path('stock-totals').'?'.$ids($most));
+        self::assertResponseIsSuccessful();
+        self::assertCount($most, $this->jsonList());
+
+        $this->getJson($this->path('stock-totals').'?'.$ids($most + 1));
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'productId', 'reason' => 'selection_count', 'params' => ['max' => $most]]], $this->refusals());
     }
 
     /**

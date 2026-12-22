@@ -30,8 +30,9 @@ use Symfony\Component\Serializer\Attribute\Groups;
             normalizationContext: ['groups' => [self::READ]],
             parameters: [
                 'productId' => new QueryParameter(
-                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid'], 'maxItems' => 50],
-                    description: 'The products to answer for.',
+                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid']],
+                    description: 'The products to answer for, at most what one question may name (app.list_limits lookup.ids), more refused as selection_count. Left out, nothing is answered.',
+                    constraints: [],
                 ),
             ],
         ),
