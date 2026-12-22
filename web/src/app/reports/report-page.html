@@ -373,7 +373,10 @@
         {{ text(value) | amount: null }}
       }
       @case ('quantity') {
-        {{ text(value) | amount: null }}
+        {{ text(value) | quantity }}
+      }
+      @case ('rate') {
+        {{ text(value) | rate }}
       }
       @case ('count') {
         {{ text(value) | amount: 0 }}
@@ -385,7 +388,7 @@
         {{ 'reports.choices.' + column.key + '.' + value | translate }}
       }
       @default {
-        {{ value }}
+        <bdi>{{ value }}</bdi>
       }
     }
   }

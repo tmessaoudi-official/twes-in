@@ -46,7 +46,7 @@ final class ReportCatalogueResource
             'required' => ['key', 'kind', 'params'],
             'properties' => [
                 'key' => ['type' => 'string'],
-                'kind' => ['type' => 'string', 'enum' => ['label', 'choice', 'day', 'amount', 'quantity', 'count', 'days']],
+                'kind' => ['type' => 'string', 'enum' => ['label', 'choice', 'day', 'amount', 'quantity', 'rate', 'count', 'days']],
                 'params' => ['type' => 'object', 'additionalProperties' => ['type' => 'integer']],
             ],
         ],

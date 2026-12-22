@@ -21,6 +21,7 @@ import { LiveChanges } from '../shared/realtime/live-changes';
 import { SESSION_KINDS } from '../shared/session/session-kinds';
 import { StepUp } from '../shared/step-up/step-up';
 import { provideQuietFeedback } from '../shared/testing/feedback';
+import { figuresIn } from '../shared/testing/format';
 import { ReportDocumentsDialog } from './report-documents-dialog';
 import { ReportPage } from './report-page';
 import { ReportsFacade, type ReportState } from './reports-facade';
@@ -159,6 +160,7 @@ describe('ReportPage', () => {
         {
           provide: FormatFacade,
           useValue: {
+            ...figuresIn(),
             amount: (v: string) => v,
             day: (v: string) => v,
             locale: () => 'fr',
@@ -292,6 +294,31 @@ describe('ReportPage', () => {
       '179.000 Période comparée 40.000',
       '3 Période comparée 1',
     ]);
+  });
+
+  it('writes a rate as the reader reads a percentage, its zeros and its point left to the API', async () => {
+    report.set({
+      status: 'ready',
+      result: {
+        ...SEPTEMBER,
+        columns: [
+          { key: 'tax', kind: 'label', params: {} },
+          { key: 'rate', kind: 'rate', params: {} },
+          { key: 'vat', kind: 'amount', params: {} },
+        ],
+        rows: [
+          {
+            key: 'TVA@5.500',
+            cells: { tax: 'TVA', rate: '5.500', vat: '11.000' },
+            previous: null,
+            drill: { list: null, filters: {} },
+          },
+        ],
+      },
+    });
+    const { el } = await open('/reports/expenses-by-category');
+
+    expect(cells(el.querySelector('[data-row="TVA@5.500"]'))[1]).toBe('5,5 %');
   });
 
   it('says « — » for a figure the period on screen had none of, so the period compared never reads as this one', async () => {

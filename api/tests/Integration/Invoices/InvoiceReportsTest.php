@@ -46,6 +46,7 @@ use App\Module\Products\Domain\Model\ProductCategory;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Module\Reports\Application\DeclaresReport;
+use App\Module\Reports\Application\ReportColumn;
 use App\Module\Reports\Application\ReportComparison;
 use App\Module\Reports\Application\ReportContext;
 use App\Module\Reports\Application\ReportDocument;
@@ -464,6 +465,9 @@ final class InvoiceReportsTest extends KernelTestCase
 
         $result = $this->report(VatByRateReport::class, '2026-09-01', '2026-09-21');
 
+        // The rate says it is one, so the screen writes it as the reader reads a percentage and no total adds it up.
+        self::assertSame(['label', 'rate', 'amount', 'amount', 'count'], array_map(static fn (ReportColumn $column): string => $column->kind->value, $result->columns));
+        self::assertArrayNotHasKey('rate', $result->totals);
         // A levy charged beside it is no VAT: FODEC is left out, as on the home.
         $vat = static::getContainer()->get(TaxComponentRepository::class)->ofCodeInCompany('TVA19', $this->company->getId())?->getName();
         self::assertSame([['TVA19@19.000', $vat, '19.000', '1100.000', '209.000', 3]], array_map(static fn (array $line): array => [$line['row']->key, ...array_values($line['row']->cells)], $result->rows));

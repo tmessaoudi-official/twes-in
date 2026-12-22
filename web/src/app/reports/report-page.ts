@@ -29,7 +29,7 @@ import { DayInput } from '../shared/form/day-input';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { refusedError } from '../shared/form/refusal-words';
 import { FormatFacade } from '../shared/i18n/format-facade';
-import { AmountPipe, DayPipe } from '../shared/i18n/format-pipes';
+import { AmountPipe, DayPipe, QuantityPipe, RatePipe } from '../shared/i18n/format-pipes';
 import { todayIn } from '../shared/i18n/format';
 import { namedAfterPeriod, type ExportFormat } from '../shared/list/export-address';
 import { ListExport } from '../shared/list/list-export';
@@ -91,6 +91,8 @@ const NO_OPTIONS = { options: [] } as const;
     DayCalendarButton,
     DayInput,
     DayPipe,
+    QuantityPipe,
+    RatePipe,
     FormsModule,
     ListExport,
     MatButtonModule,
@@ -314,7 +316,8 @@ export class ReportPage implements OnInit {
   /** A cell as words, where words are needed whole: the row's name in the dialog's title. */
   private shown(column: ReportColumn, value: ReportCell): string {
     if (value === null) return this.translate.instant('reports.unnamed') as string;
-    return column.kind === 'day' ? this.format.day(String(value)) : String(value);
+    if (column.kind === 'day') return this.format.day(String(value));
+    return column.kind === 'rate' ? this.format.percent(String(value)) : String(value);
   }
 
   protected text(value: ReportCell | undefined): string | null {

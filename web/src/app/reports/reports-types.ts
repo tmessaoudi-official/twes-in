@@ -2,9 +2,9 @@
 
 import type { FieldRefusal } from '../shared/form/field-refusals';
 
-/** How a column's figures read: a name, a key the screen translates, a day, money, a quantity, a count or a span of days. */
+/** How a column's figures read: a name, a key the screen translates, a day, money, a quantity, a percentage, a count or a span of days. */
 export type ReportColumnKind =
-  'label' | 'choice' | 'day' | 'amount' | 'quantity' | 'count' | 'days';
+  'label' | 'choice' | 'day' | 'amount' | 'quantity' | 'rate' | 'count' | 'days';
 
 /** One column, with the values that make it say what it counts (an age bracket's days). */
 export interface ReportColumn {

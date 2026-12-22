@@ -22,19 +22,21 @@ enum ReportColumnKind: string
     case Day = 'day';
     case Amount = 'amount';
     case Quantity = 'quantity';
+    /** A percentage, a decimal string such as a VAT rate: the row's name in part, so nothing adds it up or compares it. */
+    case Rate = 'rate';
     case Count = 'count';
     /** How many days a span lasted, such as how long a product has not sold. */
     case Days = 'days';
 
     /**
-     * A figure the total row adds up: a sum of amounts or counts is meaningful, a sum of days or names is not, nor is a
+     * A figure the total row adds up: a sum of amounts or counts is meaningful, a sum of days, names or rates is not, nor is a
      * sum of quantities, whose rows are other goods in other units, nor of spans, which each row measured on its own.
      */
     public function adds(): bool
     {
         return match ($this) {
             self::Amount, self::Count => true,
-            self::Label, self::Choice, self::Day, self::Quantity, self::Days => false,
+            self::Label, self::Choice, self::Day, self::Quantity, self::Rate, self::Days => false,
         };
     }
 
@@ -43,7 +45,7 @@ enum ReportColumnKind: string
     {
         return match ($this) {
             self::Amount, self::Quantity, self::Count, self::Days => true,
-            self::Label, self::Choice, self::Day => false,
+            self::Label, self::Choice, self::Day, self::Rate => false,
         };
     }
 }

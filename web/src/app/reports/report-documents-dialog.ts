@@ -88,7 +88,7 @@ export interface ReportDocumentsData {
                           ><bdi>{{ named }}</bdi></a
                         >
                       } @else {
-                        {{ named }}
+                        <bdi>{{ named }}</bdi>
                       }
                     </th>
                     <td class="p-2" [attr.data-label]="'reports.documents.party' | translate">

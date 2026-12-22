@@ -84,7 +84,7 @@ final readonly class VatByRateReport implements DeclaresReport
     {
         return [
             new ReportColumn('tax', ReportColumnKind::Label),
-            new ReportColumn('rate', ReportColumnKind::Label),
+            new ReportColumn('rate', ReportColumnKind::Rate),
             new ReportColumn('base', ReportColumnKind::Amount),
             new ReportColumn('vat', ReportColumnKind::Amount),
             new ReportColumn('documents', ReportColumnKind::Count),
