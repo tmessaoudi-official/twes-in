@@ -1677,9 +1677,10 @@ class Invoice implements CompanyOwned
     }
 
     /**
-     * Lines giving deposits back, each of a deposit of the same company and customer, and only on an invoice that is not
-     * itself a deposit: a credit note carries them from the invoice it corrects. Whether a deposit may still be given
-     * back is the use case's to say, which sees the company's other invoices.
+     * Lines giving deposits back, each of a deposit of the same company and customer (a deposit issued before its customer
+     * was merged into another is the customer's kept), and only on an invoice that is not itself a deposit: a credit note
+     * carries them from the invoice it corrects. Whether a deposit may still be given back is the use case's to say, which
+     * sees the company's other invoices.
      *
      * @param list<InvoiceLineDetails> $lines
      *
@@ -1695,7 +1696,7 @@ class Invoice implements CompanyOwned
             if ($this->deposit) {
                 throw new InvalidInvoice("lines[$index].deductsInvoiceId", 'A deposit invoice gives no other deposit back.', 'deposit_gives_no_deposit');
             }
-            if (!$deposit->company->getId()->equals($this->company->getId()) || !$deposit->customer->getId()->equals($customer->getId())) {
+            if (!$deposit->company->getId()->equals($this->company->getId()) || !$deposit->customer->standingFor()->getId()->equals($customer->standingFor()->getId())) {
                 throw new InvalidInvoice("lines[$index].deductsInvoiceId", 'An invoice gives back the deposits of its own customer.', 'deposit_other_customer');
             }
         }

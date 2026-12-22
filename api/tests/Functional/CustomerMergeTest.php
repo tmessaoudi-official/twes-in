@@ -650,6 +650,66 @@ final class CustomerMergeTest extends ApiTestCase
     }
 
     /**
+     * A deposit issued before the merge stays on the customer it printed, and is still given back to the customer kept:
+     * on the invoice of its quote, on an open draft of the customer kept, and on a final draft the merge itself moved.
+     */
+    public function testADepositIssuedToTheCustomerMergedAwayIsGivenBackToTheCustomerKept(): void
+    {
+        $this->signedIn();
+        [$kept, $merged, $stranger] = [$this->customerId('C-002'), $this->customerId('C-001'), $this->customerId('C-003')];
+        $quotes = [$this->aQuote($merged, sent: true), $this->aQuote($merged, sent: true), $this->aQuote($merged, sent: true)];
+        // issue-shortcut: three quotes accepted with numbers in one step, the merge reading only their state
+        $this->em()->getConnection()->executeStatement("UPDATE quote SET status = 'accepted', number = 'DEV-' || right(id::text, 12) WHERE id IN (?, ?, ?)", $quotes);
+        $deposits = [];
+        foreach ($quotes as $quote) {
+            $this->postJson($this->path("quotes/$quote/deposit-invoices"), ['depositPercentage' => '10', 'depositAmount' => null]);
+            self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+            $deposit = $this->em()->getConnection()->fetchOne('SELECT id::text FROM invoice WHERE quote_id = ? AND deposit', [$quote]);
+            self::assertIsString($deposit);
+            $this->postJson($this->path("invoices/$deposit/issue"), null);
+            self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+            $deposits[] = $deposit;
+        }
+        [$whole, $added, $drafted] = $quotes;
+        $this->postJson($this->path("quotes/$drafted/invoice"), null);
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        $final = $this->stringAt($this->json(), 'invoiceId');
+        $this->merged($kept, [$merged]);
+        self::assertSame([$merged, $kept], [$this->customerOf('invoice', $deposits[2]), $this->customerOf('invoice', $final)], 'the deposit stays, its final draft moves');
+
+        $this->postJson($this->path("quotes/$whole/invoice"), null);
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        $invoice = $this->stringAt($this->json(), 'invoiceId');
+        self::assertSame([$kept, 1], [$this->customerOf('invoice', $invoice), $this->givingBack($invoice, $deposits[0])]);
+        $draft = $this->anInvoice($kept);
+        $this->postJson($this->path("quotes/$added/invoices/$draft"), null);
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        self::assertSame(1, $this->givingBack($draft, $deposits[1]));
+
+        $this->getJson($this->path("invoices/$final"));
+        $read = $this->json();
+        $lines = array_map(static fn (mixed $line): array => \is_array($line) ? array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'taxComponentIds', 'deductsInvoiceId'])) : [], $this->arrayAt($read, 'lines'));
+        $body = ['version' => $read['version'], 'customerId' => $kept, 'establishmentId' => $read['establishmentId'], 'notesPrinted' => 'Merci', 'documentTaxComponentIds' => $read['documentTaxComponentIds'], 'lines' => $lines];
+        $this->sendJson('PUT', $this->path("invoices/$final"), $body);
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        self::assertSame(1, $this->givingBack($final, $deposits[2]));
+
+        // Another customer's deposit is refused as it was.
+        $this->sendJson('PUT', $this->path("invoices/$final"), ['version' => $this->json()['version'], 'customerId' => $stranger] + $body);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('deposit_other_customer', $this->refusalOf('lines[1].deductsInvoiceId')[0]);
+    }
+
+    /** How many lines of the invoice give the deposit back. */
+    private function givingBack(string $invoice, string $deposit): int
+    {
+        $lines = $this->em()->getConnection()->fetchOne('SELECT COUNT(*) FROM invoice_line WHERE invoice_id = ? AND deducts_invoice_id = ?', [$invoice, $deposit]);
+        self::assertIsInt($lines);
+
+        return $lines;
+    }
+
+    /**
      * What is asked by the address of the customer merged away, its settings, contacts and prices, is the customer kept's,
      * which the merge handed them to; a new record naming it is refused, as a picker never offers it.
      */
