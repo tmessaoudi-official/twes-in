@@ -10,13 +10,12 @@
 # (a component's label, handed over already in the screen's words).
 # A third rule holds what is not cut: a value standing alone between two tags (« TVA 19 % », « Livrer au quai 3. »),
 # its trailing sign or full stop being neutral, goes to the wrong end of a Latin value on an Arabic screen. Such a value
-# sits in a `<bdi>` (or a `dir="auto"` box), which reads it its own way and leaves the line's alignment alone. Alone
-# means with no word of the template around it: after a « · », beside another value or after a screen text it is alone
-# too, whichever tag or `@if` it follows. A value that falls back on a screen text (`name ?? (… | translate)`) is a value.
-# A screen text (`| translate`, `| refusal`), a figure (`| amount`, `| quantity`, `| rate`, `| fileSize`, `| day`,
-# `| moment`, `| measure`, `| duration`, whose sign the formatter marks) and what is no running text (an icon's
-# ligature, a key cap, code, SVG) are left alone; a line saying `value-direction: <why>` on the value's or the box's
-# line or the one above leaves it alone too.
+# sits in a `<bdi>` (or a `dir="auto"` box), which reads it its own way and leaves the line's alignment alone. A screen
+# text (`| translate`, `| refusal`, a `@let` holding one), a figure (`| amount`, `| day`, `| moment`, `| measure`, whose sign the formatter marks) and what
+# is no running text (an icon's ligature, a key cap, code, SVG) are left alone; a line saying
+# `value-direction: <why>` on the box's line or the value's, or the one above either, leaves it alone too. What stands
+# in an @if, @else or @case block is read on its own, and an expression that may write a typed value or a screen text
+# (`row.number ?? ('x' | translate)`) is a value.
 # A fourth holds signed figures: a change written « +6,2 % » or « −3,1 % » goes through the `signed` pipe
 # (shared/i18n/format-pipes.ts), drawn in a `<bdi dir="ltr">` so its sign stays at its start and its percent at its end
 # in Arabic. Angular's `percent` pipe, a `signDisplay` and a « + » built by hand (written before a value or as a quoted
@@ -29,10 +28,10 @@
 # Usage: value-direction.sh [--root DIR] [--min N] [--min-isolated N] [--min-read N]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-min=17
-min_isolated=340
-# Interpolations read for the fourth rule: losing one feature's templates (the invoices hold about 300) reds.
-min_read=2900
+min=18
+min_isolated=376
+# Interpolations read for the fourth rule. The three floors sit three under what the tree holds.
+min_read=3131
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;
@@ -49,30 +48,18 @@ result=$(cd "$root" && perl -CSD -0777 -ne '
     sub said { my ($at) = @_; my $from = rindex($_, "\n", rindex($_, "\n", $at) - 1); my $to = index($_, "\n", $at);
       return substr($_, $from + 1, ($to < 0 ? length($_) : $to) - $from - 1) =~ /value-direction:/ }
     sub line_of { 1 + (substr($_, 0, $_[0]) =~ tr/\n//) }
-    # Whether an interpolation may draw what a person typed. One pipe over the whole of it makes it a screen text or a
-    # figure; without one, each thing it chooses between is read by itself, « name ?? (… | translate) », « a ? b : c ».
-    sub typed {
-      my ($value) = @_;
-      my @kept;
-      my $keep = sub { @kept = (@kept, $_[0]); "\x01" . $#kept . "\x01" };
-      $value =~ s/(\x27[^\x27]*\x27|"[^"]*")/$keep->($1)/ge;
-      1 while $value =~ s/(\([^()]*\)|\[[^\[\]]*\]|\{[^{}]*\})/$keep->($1)/ge;
-      return 0 if $value =~ /(?<!\|)\|\s*(?:translate|refusal|amount|quantity|rate|fileSize|day|moment|measure|signed|duration)\b/;
-      my @parts = split /(\s\?\?\s|\s\|\|\s|\s\?\s|\s:\s)/, $value;
-      for (my $n = 0; $n < @parts; $n += 2) {
-        # What stands before a « ? » is asked, never drawn.
-        next if $n + 1 < @parts && $parts[$n + 1] =~ /\A\s\?\s\z/;
-        (my $part = $parts[$n]) =~ s/\A\s+|\s+\z//g;
-        if ($part =~ /\A\x01(\d+)\x01\z/) {
-          my $inner = $kept[$1];
-          next if $inner =~ /\A[\x27"]/;
-          1 while $inner =~ s/\x01(\d+)\x01/$kept[$1]/g;
-          if ($inner =~ /\A\((.*)\)\z/s) { return 1 if typed($1); next }
-        }
-        return 1;
-      }
-      return 0;
-    }
+    # Whether an expression only ever writes the words of the screen, a figure or a mark: every outcome of its
+    # conditions and fallbacks is a quoted text or goes through one of those pipes. « row.name ?? (key | translate) »
+    # may write the name, so it is a value.
+    sub outcomes_own { my ($e) = @_;
+      return 1 if $e =~ /(?<!\|)\|(?!\|)\s*(?:translate|refusal|amount|day|moment|measure|signed)\b/;
+      $e =~ s/(?:^|(?<=:))[^:]*?\s\?\s/ /g;
+      for my $part (split /\s(?:\?\?|\|\||[:+])\s/, $e) { return 0 unless $part =~ /^\s*(?:~|[\d.]+)?\s*$/ }
+      return 1 }
+    sub own { my ($e) = @_;
+      $e =~ s/\x27(?:[^\x27\\]|\\.)*\x27/~/g;
+      1 while $e =~ s/([\w)\]]?)\(([^()]*)\)/$1 ne "" ? $1 : outcomes_own($2) ? "~" : "V"/e;
+      return outcomes_own($e) }
   }
   while (/<([a-zA-Z][\w-]*)\b((?:[^>"]|"[^"]*")*)>/sg) {
     my ($tag, $attrs, $at, $end) = ($1, $2, $-[0], $+[0]);
@@ -101,49 +88,65 @@ result=$(cd "$root" && perl -CSD -0777 -ne '
     $expression =~ s/\s+/ /g;
     print "CUT $ARGV:$line {{ $expression }}\n" unless said($at);
   }
-  # The third rule, over the text of every template, run by run between two tags and branch by branch inside a run, the
-  # element around each branch known from the tags opened and not yet closed.
-  my @templates = $ARGV =~ /\.html$/ ? ([0, $_]) : ();
-  if ($ARGV =~ /\.ts$/) { @templates = (@templates, [$-[1], $1]) while /\btemplate:\s*`((?:[^`\\]|\\.)*)`/sg }
-  for my $template (@templates) {
-    my ($offset, $html) = @$template;
-    $html =~ s/(<!--.*?-->)/(my $blank = $1) =~ s{[^\n]}{ }g; $blank/gse;
-    my (@open, $from);
-    $from = 0;
-    while ($html =~ /<(\/?)([a-zA-Z][\w-]*)((?:[^>"]|"[^"]*")*)>/g) {
-      my ($closing, $tag, $attrs, $at, $next) = ($1, $2, $3, $-[0], $+[0]);
-      my $run = substr($html, $from, $at - $from);
-      while ($run =~ /((?:\{\{.*?\}\}|[^{}])+)/gs) {
-        my ($branch, $start) = ($1, $offset + $from + $-[1]);
-        next unless $branch =~ /\{\{/;
-        (my $around = $branch) =~ s/\{\{.*?\}\}//gs;
-        # The head of the block that follows, « @if (…) », is no word of the text.
-        $around =~ s/\@(?:else if|if|for|switch|case|else|empty|default|let)\b[^\n]*\z//;
-        next if $around =~ /[\p{L}\d]/;
-        my (@values, @at);
-        while ($branch =~ /\{\{\s*(.*?)\s*\}\}/gs) {
-          my ($value, $where) = ($1, $start + $-[0]);
-          next unless typed($value);
-          @values = (@values, $value); @at = (@at, $where);
-        }
-        next unless @values;
-        my $name = @open ? $open[-1][0] : "template";
-        next if $name =~ /^(?:mat-icon|kbd|code|text|title|tspan|option|textarea|script|style)$/;
-        if (grep { $_->[1] } @open) { $isolated++; next; }
-        next if said($at[0]) || (@open && said($open[-1][2]));
-        (my $shown = join(" ", @values)) =~ s/\s+/ /g;
-        print "BARE $ARGV:", line_of($at[0]), " <$name> {{ $shown }}\n";
+  # The third rule, over every run of text that holds a value and nothing to read around it. A run ends at a tag and at
+  # the braces of a control-flow block alike, so a value alone in an @else is judged as one alone in its tag is.
+  my %said_by_screen;
+  while (/\@let\s+(\w+)\s*=\s*([^;]*);/g) { $said_by_screen{$1} = 1 if own($2) }
+  my @spans = $ARGV =~ /\.ts\z/ ? () : ([0, length]);
+  if ($ARGV =~ /\.ts\z/) { push @spans, [$-[1], $+[1]] while /\btemplate:\s*`((?:[^`\\]|\\.)*)`/gs }
+  for my $span (@spans) {
+    my (@open, @run, $around, $blocks);
+    ($around, $blocks) = ("", 0);
+    my $judge = sub {
+      my @held = @run;
+      (my $text = $around) =~ s/&(?:#\w+|\w+);/ /g;
+      ($around, @run) = ("");
+      return if !@held || $text =~ /[\p{L}\d]/;
+      my @values = grep { !own($_->[0]) && !$said_by_screen{$_->[0]} } @held;
+      return unless @values;
+      my $box = $open[-1] // { tag => "template", attrs => "", at => $values[0][1] };
+      return if $box->{tag} =~ /^(?:mat-icon|kbd|code|text|title|tspan|option|textarea|script|style)$/;
+      my ($class) = $box->{attrs} =~ /(?:^|\s)class="([^"]*)"/;
+      if ($box->{tag} eq "bdi" || $box->{attrs} =~ /(?:^|\s)dir="auto"/ || (defined $class && $class =~ /(?:^|\s)twes-value(?:\s|$)/)) {
+        $isolated++;
+        return;
       }
-      $from = $next;
-      if ($closing) {
-        while (@open) { last if (pop @open)->[0] eq $tag }
-      } elsif ($tag !~ /^(?:input|img|br|hr|link|meta|source|col|area|wbr)$/ && $attrs !~ /\/\s*\z/) {
-        my ($class) = $attrs =~ /(?:^|\s)class="([^"]*)"/;
-        my $boxed = $tag eq "bdi" || $attrs =~ /(?:^|\s)dir="auto"/ || (defined $class && $class =~ /(?:^|\s)twes-value(?:\s|$)/);
-        @open = (@open, [$tag, $boxed, $offset + $at]);
+      return if said($box->{at}) || said($values[0][1]);
+      (my $shown = join(" ", map { $_->[0] } @values)) =~ s/\s+/ /g;
+      print "BARE $ARGV:", line_of($values[0][1]), " <$box->{tag}> {{ $shown }}\n";
+    };
+    pos($_) = $span->[0];
+    while (pos($_) < $span->[1]) {
+      if (/\G<!--.*?-->/gcs || /\G\@let\b[^;]*;/gc) { next }
+      if (/\G\{\{\s*(.*?)\s*\}\}/gcs) { push @run, [$1, $-[0]]; next }
+      if (/\G<\/([\w-]+)\s*>/gc) {
+        my ($tag, $last, $after) = ($1, $#open, $+[0]);
+        $judge->();
+        $last-- while $last >= 0 && $open[$last]{tag} ne $tag;
+        $#open = $last - 1 if $last >= 0;
+        pos($_) = $after;
+      } elsif (/\G<([a-zA-Z][\w-]*)\b((?:[^>"]|"[^"]*")*)>/gcs) {
+        my ($tag, $after) = ({ tag => $1, attrs => $2, at => $-[0] }, $+[0]);
+        $judge->();
+        push @open, $tag unless $tag->{tag} =~ /^(?:input|br|hr|img|wbr|col|link|meta|source)$/ || $tag->{attrs} =~ /\/\s*\z/;
+        pos($_) = $after;
+      } elsif (/\G\@[a-z]+(?:\s+[a-z]+)*\s*(?:(\((?:[^()"\x27]|"[^"]*"|\x27[^\x27]*\x27|(?1))*\))\s*)?\{/gc) {
+        my $after = $+[0];
+        $judge->();
+        $blocks++;
+        pos($_) = $after;
+      } elsif ($blocks && /\G\}/gc) {
+        my $after = $+[0];
+        $judge->();
+        $blocks--;
+        pos($_) = $after;
+      } else {
+        /\G(.)/gcs;
+        $around .= $1;
       }
     }
   }
+  pos($_) = undef;
   # The fourth rule: Angular'"'"'s percent pipe and a signDisplay anywhere, a sign built by hand around a value, and a
   # signed figure outside a left-to-right bdi.
   while (/\|\s*percent\b|\bsignDisplay\b/g) {

@@ -318,7 +318,11 @@
       }
     </ng-template>
     <ng-template appDataListCell="validity" let-row>
-      {{ validityKey(row) | translate: { from: (row.validFrom | day), to: (row.validTo | day) } }}
+      @if (row.validFrom || row.validTo) {
+        <bdi>{{ row.validFrom ?? '…' }} → {{ row.validTo ?? '…' }}</bdi>
+      } @else {
+        {{ 'price_lists.always' | translate }}
+      }
     </ng-template>
     <ng-template appDataListCell="state" let-row>
       <app-status-badge [tone]="row.isActive ? 'success' : 'neutral'">

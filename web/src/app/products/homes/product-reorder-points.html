@@ -29,11 +29,9 @@
         </span>
         @if (readOnly()) {
           <span [attr.data-testid]="'product-reorder-value-' + row.establishmentCode">
-            {{
-              row.quantity === null
-                ? ('products.reorder.none' | translate)
-                : (row.quantity | quantity)
-            }}
+            <bdi>{{
+              row.quantity === null ? ('products.reorder.none' | translate) : valueOf(row)
+            }}</bdi>
           </span>
         } @else {
           <div class="flex flex-wrap items-start gap-2">

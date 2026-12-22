@@ -176,9 +176,12 @@
           <span>
             {{ chip.labelKey | translate }} :
             @if (chip.kind === 'range') {
-              <bdi>{{ chipRange(chip) }}</bdi>
+              <!-- value-direction: a sentence in the screen's language, read in the screen's direction -->
+              {{ chipRange(chip) }}
+            } @else if (chip.valueKey) {
+              {{ chip.valueKey | translate }}
             } @else {
-              <bdi>{{ chipValue(chip) }}</bdi>
+              <bdi>{{ chip.valueText }}</bdi>
             }
           </span>
           <button
@@ -393,9 +396,13 @@
                   class="shrink-0"
                   [attr.data-testid]="'list-card-status-' + descriptor().rowId(row)"
                 >
-                  <ng-container
-                    *ngTemplateOutlet="cardCell; context: { $implicit: row, column: slots.status }"
-                  />
+                  <bdi
+                    ><ng-container
+                      *ngTemplateOutlet="
+                        cardCell;
+                        context: { $implicit: row, column: slots.status }
+                      "
+                  /></bdi>
                 </span>
               }
               @if (hasRowControls()) {
@@ -1070,7 +1077,7 @@
   @if (cellTemplates().get(column.id); as template) {
     <ng-container *ngTemplateOutlet="template; context: { $implicit: row }" />
   } @else {
-    <!-- value-direction: each slot drawing a value sets it apart, the cell a column declared included -->
-    {{ written(column, row) }}
+    <!-- value-direction: each slot drawing this cell sits it in a <bdi> of its own -->
+    {{ column.value(row) }}
   }
 </ng-template>

@@ -47,6 +47,105 @@ d=$(repo); printf '<span>{{ place.code }} · {{ place.name }}</span>\n' > "$d/we
 out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "two values with only a separator between them are caught too" $? 1 "$out" "a.html:1 <span> {{ place.code place.name }}"
 d=$(repo); printf '<!-- value-direction: a count, which has no letter to turn -->\n<span>{{ n }}</span>\n@if (shown()) {\n  <p>{{ x }}</p>\n}\n' > "$d/web/src/app/x/a.html"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "a value whose line says why, and only that one, is left alone" $? 1 "$out" "a.html:4 <p> {{ x }}"
+d=$(repo); cat > "$d/web/src/app/x/a.html" <<'HTML'
+<h1>
+  @if (a()) {
+    {{ row.name }}
+  } @else {
+    {{ 'x.new' | translate }}
+  }
+</h1>
+HTML
+git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "a value alone in an @if block is caught, whatever the other block says" $? 1 "$out" "a.html:3 <h1> {{ row.name }}"
+d=$(repo); cat > "$d/web/src/app/x/a.html" <<'HTML'
+<h1>
+  @if (a(')') > 0 && b(c())) {
+    {{ 'x.new' | translate }}
+  } @else if (d) {
+    · {{ row.name }}
+  }
+</h1>
+HTML
+git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "a value beside a separator in an @else if is caught, the condition's own brackets and signs read whole" $? 1 "$out" "a.html:5 <h1> {{ row.name }}"
+d=$(repo); cat > "$d/web/src/app/x/a.html" <<'HTML'
+<h1>
+  @if (a()) {
+    <bdi>{{ row.name }}</bdi>
+  } @else {
+    {{ 'x.new' | translate }}
+  }
+</h1>
+HTML
+git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 1 --min-read 0 2>&1); check "the same value in its own bdi passes" $? 0 "$out" "and 1 value standing alone"
+d=$(repo); cat > "$d/web/src/app/x/a.html" <<'HTML'
+<ng-template let-row>
+  @switch (row.kind) {
+    @case ('day') {
+      {{ row.day | day }}
+    }
+    @default {
+      {{ value }}
+    }
+  }
+</ng-template>
+HTML
+git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "a value alone in an @default is caught, a figure in its @case is not" $? 1 "$out" "a.html:7 <ng-template> {{ value }}"
+d=$(repo); cat > "$d/web/src/app/x/a.html" <<'HTML'
+<button>
+  <mat-icon aria-hidden="true">check</mat-icon>
+  {{ view.name }}
+</button>
+HTML
+git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "a value after another element is alone too" $? 1 "$out" "a.html:3 <button> {{ view.name }}"
+d=$(repo); cat > "$d/web/src/app/x/a.html" <<'HTML'
+<p>{{ a }}&nbsp;&middot; {{ b }}</p>
+HTML
+git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "an entity between two values is no text to read around them" $? 1 "$out" "a.html:1 <p> {{ a b }}"
+d=$(repo); cat > "$d/web/src/app/x/a.html" <<'HTML'
+<td>{{ row.actor ?? (key(row) | translate) }}</td>
+HTML
+git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "a value that falls back on a screen text is still a value" $? 1 "$out" "a.html:1 <td>"
+d=$(repo); cat > "$d/web/src/app/x/a.html" <<'HTML'
+<td>{{ a ? ('x.a' | translate: { n: f(n) }) : b ? '—' : ('x.b' | translate) }}{{ last ? '' : ' · ' }}</td>
+@let label = 'x.do' | translate: action.params?.(row);
+<button><mat-icon>add</mat-icon>{{ label }}</button>
+<p>{{ row.due ? (row.due | day) : '—' }}</p>
+HTML
+git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "what only ever writes the screen's words, a figure or a mark is no value" $? 0 "$out" "OK"
+d=$(repo); cat > "$d/web/src/app/x/a.html" <<'HTML'
+<p>
+  @if (a()) {
+    <!-- value-direction: a text in the screen's language -->
+    {{ sentence() }}
+  } @else {
+    {{ row.name }}
+  }
+</p>
+HTML
+git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "a reason above the value of one block does not cover the other" $? 1 "$out" "a.html:6 <p> {{ row.name }}"
+d=$(repo); cat > "$d/web/src/app/x/a.ts" <<'HTML'
+@Component({
+  template: `
+    <p>
+      @if (a) {
+        {{ named }}
+      }
+    </p>
+  `,
+})
+export class A { b = c<D>(`{{ e }}`); }
+HTML
+git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "an inline template's blocks are read, and nothing but its template" $? 1 "$out" "a.ts:5 <p> {{ named }}"
 d=$(repo); printf '<span><bdi>{{ a }}</bdi></span>\n' > "$d/web/src/app/x/a.html"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 2 --min-read 0 2>&1); check "fewer values reading their own way than the floor is a failure" $? 1 "$out" "1 value standing alone in its own box, fewer than the 2 expected"
 d=$(repo); printf '<span>{{ row.change | percent: %s }}</span>\n' "'1.1-1'" > "$d/web/src/app/x/a.html"; git -C "$d" add -A
