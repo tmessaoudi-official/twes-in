@@ -343,7 +343,11 @@ final class OpenApiTest extends KernelTestCase
             array_keys(new ExportRefused('month', 'why', 'invalid')->report()),
         ], $reports, 'a file, its refusal, an undo and its refusal, a restore and its refusal, a file written and its two');
         self::assertEqualsCanonicalizing(
-            array_values(array_unique([...array_values((new \ReflectionClass(UnreadableImport::class))->getConstants(\ReflectionClassConstant::IS_PUBLIC)), ...array_values((new \ReflectionClass(UnreadableSpreadsheet::class))->getConstants(\ReflectionClassConstant::IS_PUBLIC))])),
+            // Both say `unreadable`: a key each, so it counts once.
+            array_keys(array_flip(array_filter([
+                ...array_values((new \ReflectionClass(UnreadableImport::class))->getConstants(\ReflectionClassConstant::IS_PUBLIC)),
+                ...array_values((new \ReflectionClass(UnreadableSpreadsheet::class))->getConstants(\ReflectionClassConstant::IS_PUBLIC)),
+            ], is_string(...)))),
             $this->arrayAt($refusals, 'error')['enum'] ?? null,
         );
     }

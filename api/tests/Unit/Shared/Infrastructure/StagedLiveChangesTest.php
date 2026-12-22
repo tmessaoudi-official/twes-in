@@ -108,7 +108,7 @@ final class StagedLiveChangesTest extends TestCase
         self::assertSame([], $this->publisher->pushed);
         $this->changes->commit();
 
-        self::assertSame([$outer->toRfc4122(), $after->toRfc4122()], array_map(static fn (array $push): mixed => $push['data']['id'], $this->publisher->pushed));
+        self::assertSame([$outer->toRfc4122(), $after->toRfc4122()], array_map(static fn (array $push): ?string => self::told($push)[2], $this->publisher->pushed));
     }
 
     /** The refused unit's eleventh change folded what the outer unit had staged: those are said one by one again. */
@@ -413,37 +413,36 @@ final class StagedLiveChangesTest extends TestCase
         $actions = ['product.created', 'product.updated', 'product.deleted'];
         mt_srand(20261222);
         for ($round = 0; $round < 200; ++$round) {
-            $from = \count($this->publisher->pushed);
+            $before = \count($this->publisher->pushed);
             $this->changes->reset();
             $this->changes->begin();
-            /** @var non-empty-list<list<LiveChange>> $open what each open unit staged, its committed inner ones included */
-            $open = [[]];
+            // What stands so far, and how much of it stood when each unit still open began.
+            $standing = [];
+            $from = [];
             for ($i = 0; $i < 80; ++$i) {
-                $inner = \count($open) - 1;
                 $what = mt_rand(0, 9);
                 if (0 === $what) {
                     $this->changes->begin();
-                    $open[] = [];
-                } elseif (1 === $what && $inner > 0) {
+                    $from[] = \count($standing);
+                } elseif (1 === $what && [] !== $from) {
                     $this->changes->rollBack();
-                    array_pop($open);
-                } elseif (2 === $what && $inner > 0) {
+                    $standing = \array_slice($standing, 0, array_pop($from));
+                } elseif (2 === $what && [] !== $from) {
                     $this->changes->commit();
-                    $done = array_pop($open);
-                    $open[$inner - 1] = [...$open[$inner - 1], ...$done];
+                    array_pop($from);
                 } else {
                     $action = $actions[0 === $round % 2 ? 0 : mt_rand(0, 2)];
                     $change = new LiveChange('product', $records[mt_rand(0, 13)], $action, $this->nadia->getId(), $this->company);
                     $this->changes->stage($change);
-                    $open[$inner][] = $change;
+                    $standing[] = $change;
                 }
             }
-            foreach ($open as $_) {
+            for ($open = \count($from); $open >= 0; --$open) {
                 $this->changes->commit();
             }
 
-            [$pushes, $said] = self::foldedAtTheCommit(array_merge(...$open));
-            self::assertSame($pushes, array_map(self::told(...), \array_slice($this->publisher->pushed, $from)), "round $round");
+            [$pushes, $said] = self::foldedAtTheCommit($standing);
+            self::assertSame($pushes, array_map(self::told(...), \array_slice($this->publisher->pushed, $before)), "round $round");
             self::assertSame($said, $this->changes->saidHere(), "round $round");
         }
     }
