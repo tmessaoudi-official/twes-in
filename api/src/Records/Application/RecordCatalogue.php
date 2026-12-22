@@ -98,6 +98,12 @@ final readonly class RecordCatalogue
         return array_values(array_filter($this->references, static fn (RecordReference $reference): bool => $subject === $reference->subject));
     }
 
+    /** Whether a subject's records sit under one another, which a merge or a restore changes only with their tree held. */
+    public function sitsUnderItsOwn(string $subject): bool
+    {
+        return array_any($this->naming($subject), static fn (RecordReference $reference): bool => $reference->isTreeLink());
+    }
+
     /**
      * What names one subject's records as a person sees it, for a use or a count: a record merged away into another names
      * nothing by its own columns, but as the alias of what it was merged into.

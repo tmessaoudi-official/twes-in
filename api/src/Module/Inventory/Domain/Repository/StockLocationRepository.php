@@ -51,8 +51,11 @@ interface StockLocationRepository
     /** How many locations sit directly under this one. */
     public function countChildren(Uuid $locationId): int;
 
-    /** @return array<string, int> by location id, how many locations sit directly under each that holds any */
-    public function childCounts(Uuid $companyId): array;
+    /** No other request moves a location of the company under another until the transaction ends. */
+    public function holdTree(Uuid $companyId): void;
+
+    /** Reads this location and those above it again, once the tree is held, as another request may have moved one since. */
+    public function readLineAgain(StockLocation $location): void;
 
     public function save(StockLocation $location): void;
 }

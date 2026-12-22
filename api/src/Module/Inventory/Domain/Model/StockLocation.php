@@ -171,10 +171,14 @@ class StockLocation implements CompanyOwned
         if (!$parent->establishment->getId()->equals($this->establishment->getId())) {
             throw new InvalidStockLocation('parentId', 'A location sits under another location of its establishment.', 'other_establishment');
         }
+        // One met twice sits under itself already: nothing goes under it, and the walk ends.
+        $met = [$this->id->toRfc4122() => true];
         for ($above = $parent; null !== $above; $above = $above->parent) {
-            if ($above->id->equals($this->id)) {
+            $id = $above->id->toRfc4122();
+            if (isset($met[$id])) {
                 throw new InvalidStockLocation('parentId', 'A location never sits under itself or under one of its own locations.', 'under_itself');
             }
+            $met[$id] = true;
         }
 
         return $parent;

@@ -68,6 +68,12 @@ interface RecordStore
     public function clear(Uuid $companyId, Uuid $removalId, array $ids, array $cleared): array;
 
     /**
+     * Holds the company's records of a table that sit under one another, until the transaction ends: taken before any of
+     * their rows, as whoever moves one takes it.
+     */
+    public function holdTree(Uuid $companyId, string $table): void;
+
+    /**
      * Whether the record to keep sits, through the reference that holds a subject's records under one another, under
      * one of those merged into it.
      *

@@ -22,5 +22,11 @@ interface ExpenseCategoryRepository
 
     public function ofNameInCompany(string $name, Uuid $companyId): ?ExpenseCategory;
 
+    /** No other request moves a category of the company under another until the transaction ends. */
+    public function holdTree(Uuid $companyId): void;
+
+    /** Reads this category and those above it again, once the tree is held, as another request may have moved one since. */
+    public function readLineAgain(ExpenseCategory $category): void;
+
     public function save(ExpenseCategory $category): void;
 }

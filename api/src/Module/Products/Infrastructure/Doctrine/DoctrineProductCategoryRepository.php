@@ -11,7 +11,7 @@ namespace App\Module\Products\Infrastructure\Doctrine;
 
 use App\Module\Products\Domain\Model\ProductCategory;
 use App\Module\Products\Domain\Repository\ProductCategoryRepository;
-use App\Shared\Infrastructure\Doctrine\Rows;
+use App\Shared\Infrastructure\Doctrine\HeldTree;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -43,17 +43,14 @@ final readonly class DoctrineProductCategoryRepository implements ProductCategor
         return $this->entityManager->getRepository(ProductCategory::class)->count(['parent' => $categoryId]);
     }
 
-    public function childCounts(Uuid $companyId): array
+    public function holdTree(Uuid $companyId): void
     {
-        return Rows::counts($this->entityManager->createQueryBuilder()
-            ->select('IDENTITY(c.parent) AS id', 'COUNT(c.id) AS counted')
-            ->from(ProductCategory::class, 'c')
-            ->where('c.company = :company')
-            ->andWhere('c.parent IS NOT NULL')
-            ->setParameter('company', $companyId, 'uuid')
-            ->groupBy('c.parent')
-            ->getQuery()
-            ->getArrayResult());
+        HeldTree::hold($this->entityManager->getConnection(), 'product_category', $companyId);
+    }
+
+    public function readLineAgain(ProductCategory $category): void
+    {
+        HeldTree::readAgain($this->entityManager, $category, static fn (ProductCategory $at): ?ProductCategory => $at->getParent());
     }
 
     public function save(ProductCategory $category): void

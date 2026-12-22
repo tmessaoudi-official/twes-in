@@ -178,4 +178,23 @@ final class StockLocationTest extends TestCase
         }
         self::assertNull($rack->getSpot());
     }
+
+    /** Two moves at the same moment once put two of them under each other: nothing goes under them, and the walk ends. */
+    public function testNothingGoesUnderLocationsThatSitUnderEachOther(): void
+    {
+        $site = StockLocation::defaultOf($this->main, $this->now);
+        $first = StockLocation::create($this->main, $site, StockLocationKind::Zone, 'Z1', 'Zone 1', $this->now);
+        $second = StockLocation::create($this->main, $first, StockLocationKind::Zone, 'Z2', 'Zone 2', $this->now);
+        $third = StockLocation::create($this->main, $site, StockLocationKind::Zone, 'Z3', 'Zone 3', $this->now);
+        new \ReflectionProperty(StockLocation::class, 'parent')->setValue($first, $second);
+
+        try {
+            $third->revise($first, StockLocationKind::Zone, 'Z3', 'Zone 3', $this->now);
+            self::fail('A loop has no top to sit under.');
+        } catch (InvalidStockLocation $refused) {
+            self::assertSame('under_itself', $refused->reason);
+        }
+        $first->revise($site, StockLocationKind::Zone, 'Z1', 'Zone 1', $this->now);
+        self::assertSame($site, $first->getParent(), 'the loop is opened by taking one of them out');
+    }
 }

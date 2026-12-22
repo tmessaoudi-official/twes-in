@@ -11,7 +11,7 @@ namespace App\Module\Inventory\Infrastructure\Doctrine;
 
 use App\Module\Inventory\Domain\Model\StockLocation;
 use App\Module\Inventory\Domain\Repository\StockLocationRepository;
-use App\Shared\Infrastructure\Doctrine\Rows;
+use App\Shared\Infrastructure\Doctrine\HeldTree;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -86,17 +86,14 @@ final readonly class DoctrineStockLocationRepository implements StockLocationRep
         return $this->entityManager->getRepository(StockLocation::class)->count(['parent' => $locationId]);
     }
 
-    public function childCounts(Uuid $companyId): array
+    public function holdTree(Uuid $companyId): void
     {
-        return Rows::counts($this->entityManager->createQueryBuilder()
-            ->select('IDENTITY(l.parent) AS id', 'COUNT(l.id) AS counted')
-            ->from(StockLocation::class, 'l')
-            ->where('l.company = :company')
-            ->andWhere('l.parent IS NOT NULL')
-            ->setParameter('company', $companyId, 'uuid')
-            ->groupBy('l.parent')
-            ->getQuery()
-            ->getArrayResult());
+        HeldTree::hold($this->entityManager->getConnection(), 'stock_location', $companyId);
+    }
+
+    public function readLineAgain(StockLocation $location): void
+    {
+        HeldTree::readAgain($this->entityManager, $location, static fn (StockLocation $at): ?StockLocation => $at->getParent());
     }
 
     public function save(StockLocation $location): void

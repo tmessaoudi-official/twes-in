@@ -106,6 +106,12 @@ final readonly class RecordReference
         return new self($table, $column, $subject, RecordUse::Ignored, RecordMerge::Ignored, RecordLink::Id, $why);
     }
 
+    /** Whether it holds a subject's records under one another, a merge moving those under one to the record kept. */
+    public function isTreeLink(): bool
+    {
+        return $this->table === $this->subject && \in_array($this->onMerge, [RecordMerge::Moves, RecordMerge::MovesOrDrops], true);
+    }
+
     /**
      * Only the rows whose column holds one of the values move in a merge; the others stay with the merged-away record.
      *

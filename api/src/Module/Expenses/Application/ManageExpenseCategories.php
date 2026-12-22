@@ -81,6 +81,7 @@ final readonly class ManageExpenseCategories implements DeclaresAuditActions
     public function revise(Company $company, Uuid $id, string $name, ?Uuid $parentId, bool $isActive, ?Uuid $actorUserId, ?int $version = null): ExpenseCategory
     {
         return $this->transactions->run(function () use ($company, $id, $name, $parentId, $isActive, $actorUserId, $version): ExpenseCategory {
+            $this->categories->holdTree($company->getId());
             $category = $this->categories->ofIdInCompany($id, $company->getId()) ?? throw new ExpenseCategoryNotFound();
             if (null !== $version) {
                 $this->versions->expect($category, $version);
@@ -90,7 +91,12 @@ final readonly class ManageExpenseCategories implements DeclaresAuditActions
                 throw new ExpenseCategoryNameTaken();
             }
 
-            $changed = $category->revise($name, $this->parent($company, $parentId), $isActive, $this->clock->now());
+            $parent = $this->parent($company, $parentId);
+            if (null !== $parent) {
+                $this->categories->readLineAgain($parent);
+            }
+
+            $changed = $category->revise($name, $parent, $isActive, $this->clock->now());
             if ([] !== $changed) {
                 $this->categories->save($category);
                 $this->record($company, $category->getId(), self::REVISED, ['fields' => $changed], $actorUserId);

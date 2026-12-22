@@ -87,6 +87,9 @@ final readonly class MergeRecords implements DeclaresAuditActions
         }
 
         return $this->transactions->run(function () use ($company, $subject, $kept, $merged, $actor, $actorUserId): RecordRemoval {
+            if ($this->catalogue->sitsUnderItsOwn($subject->table)) {
+                $this->store->holdTree($company->getId(), $subject->table);
+            }
             $all = [$kept, ...$merged];
             $labels = $this->store->lockedLabels($company->getId(), $subject, $all);
             if (\count($labels) !== \count($all)) {
@@ -104,7 +107,7 @@ final readonly class MergeRecords implements DeclaresAuditActions
             $naming = $this->catalogue->naming($subject->table);
             foreach ($naming as $reference) {
                 // A link a delete may empty moves in a merge as its own declaration says, as a use does.
-                if ($reference->table === $subject->table && \in_array($reference->onMerge, [RecordMerge::Moves, RecordMerge::MovesOrDrops], true) && $this->store->descendsFrom($company->getId(), $kept, $merged, $reference)) {
+                if ($reference->isTreeLink() && $this->store->descendsFrom($company->getId(), $kept, $merged, $reference)) {
                     throw new MergeCycle(\sprintf('The %s kept sits under one merged into it.', $subject->table));
                 }
             }

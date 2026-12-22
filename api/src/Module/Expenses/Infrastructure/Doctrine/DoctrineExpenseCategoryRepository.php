@@ -11,6 +11,7 @@ namespace App\Module\Expenses\Infrastructure\Doctrine;
 
 use App\Module\Expenses\Domain\Model\ExpenseCategory;
 use App\Module\Expenses\Domain\Repository\ExpenseCategoryRepository;
+use App\Shared\Infrastructure\Doctrine\HeldTree;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -38,6 +39,16 @@ final readonly class DoctrineExpenseCategoryRepository implements ExpenseCategor
     public function ofNameInCompany(string $name, Uuid $companyId): ?ExpenseCategory
     {
         return $this->entityManager->getRepository(ExpenseCategory::class)->findOneBy(['company' => $companyId, 'name' => $name]);
+    }
+
+    public function holdTree(Uuid $companyId): void
+    {
+        HeldTree::hold($this->entityManager->getConnection(), 'expense_category', $companyId);
+    }
+
+    public function readLineAgain(ExpenseCategory $category): void
+    {
+        HeldTree::readAgain($this->entityManager, $category, static fn (ExpenseCategory $at): ?ExpenseCategory => $at->getParent());
     }
 
     public function save(ExpenseCategory $category): void

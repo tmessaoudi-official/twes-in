@@ -85,4 +85,22 @@ final class ProductCategoryTest extends TestCase
         self::assertSame(['name', 'parentId'], $laptops->revise('Ordinateurs', null, $this->now));
         self::assertNull($laptops->getParent());
     }
+
+    /** Two moves at the same moment once put two of them under each other: nothing goes under them, and the walk ends. */
+    public function testNothingGoesUnderCategoriesThatSitUnderEachOther(): void
+    {
+        $first = ProductCategory::create($this->company, 'Matériel', null, $this->now);
+        $second = ProductCategory::create($this->company, 'Portables', $first, $this->now);
+        $third = ProductCategory::create($this->company, 'Gaming', null, $this->now);
+        new \ReflectionProperty(ProductCategory::class, 'parent')->setValue($first, $second);
+
+        try {
+            $third->revise('Gaming', $first, $this->now);
+            self::fail('A loop has no top to sit under.');
+        } catch (InvalidProductCategory $refused) {
+            self::assertSame('under_itself', $refused->reason);
+        }
+        $first->revise('Matériel', null, $this->now);
+        self::assertNull($first->getParent(), 'the loop is opened by taking one of them out');
+    }
 }

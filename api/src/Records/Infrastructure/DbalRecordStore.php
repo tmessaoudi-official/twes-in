@@ -22,6 +22,7 @@ use App\Records\Application\RecordUse;
 use App\Records\Application\RemovalConflict;
 use App\Records\Domain\ValueObject\RemovalKind;
 use App\Records\Domain\ValueObject\RemovalState;
+use App\Shared\Infrastructure\Doctrine\HeldTree;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\ConstraintViolationException;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
@@ -252,6 +253,11 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
         }
 
         return array_values($left);
+    }
+
+    public function holdTree(Uuid $companyId, string $table): void
+    {
+        HeldTree::hold($this->connection, $table, $companyId);
     }
 
     public function descendsFrom(Uuid $companyId, Uuid $keptId, array $mergedIds, RecordReference $holding): bool

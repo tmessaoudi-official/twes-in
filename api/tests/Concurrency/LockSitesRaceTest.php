@@ -19,13 +19,17 @@ use App\Licensing\Domain\ValueObject\PaymentMethod as SubscriptionPaymentMethod;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\CustomerKind;
 use App\Module\Customers\Domain\ValueObject\CustomerProfile;
+use App\Module\Expenses\Application\ManageExpenseCategories;
 use App\Module\Inventory\Application\KeepStock;
+use App\Module\Inventory\Application\Location\ManageStockLocations;
 use App\Module\Inventory\Domain\ValueObject\NamedLot;
+use App\Module\Inventory\Domain\ValueObject\StockLocationKind;
 use App\Module\Inventory\Domain\ValueObject\StockLossReason;
 use App\Module\Invoices\Application\Credit\ManageCustomerCredit;
 use App\Module\Invoices\Application\InvoiceWorkflow;
 use App\Module\Invoices\Application\Payment\ManagePayments;
 use App\Module\Invoices\Domain\ValueObject\PaymentDetails;
+use App\Module\Products\Application\Category\ManageProductCategories;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
@@ -42,6 +46,7 @@ use App\Tests\Concurrency\Support\Steps\ChangeCost;
 use App\Tests\Concurrency\Support\Steps\DecidePaymentDeclaration;
 use App\Tests\Concurrency\Support\Steps\DeleteRecords;
 use App\Tests\Concurrency\Support\Steps\IssueOrMergeCustomer;
+use App\Tests\Concurrency\Support\Steps\MoveUnderTheOther;
 use App\Tests\Concurrency\Support\Steps\ReceiveLot;
 use App\Tests\Concurrency\Support\Steps\RunRecurring;
 use App\Tests\Concurrency\Support\Steps\TakeBackLossOrReceiveLot;
@@ -79,6 +84,8 @@ use Symfony\Component\Uid\Uuid;
  * | Records DbalRecordStore::lockMoved (FOR UPDATE OF what a merge moved)      | testAMergeIsNotUndoneAroundASendOfTheDraftItMoved           | a document sent during the undo refuses it              |
  * | Customers ManageContacts::heldCustomer, Settings HoldsSettingRecord (both  | testNothingWrittenDuringAMergeStaysUnderTheCustomerMergedAway | nothing left under a customer merged away             |
  * |   FOR UPDATE), Shared NothingUnderAnAlias (FOR KEY SHARE)                  |                                                             |                                                         |
+ * | Shared HeldTree::hold (advisory, table and company), first of a move's,    | testTwoRecordsMovedUnderEachOtherAtOnceKeepTheTree          | no two categories or places under each other            |
+ * |   a merge's and a restore's locks                                          |                                                             |                                                         |
  */
 final class LockSitesRaceTest extends SaleRaceTestCase
 {
@@ -340,6 +347,39 @@ final class LockSitesRaceTest extends SaleRaceTestCase
         } else {
             self::assertStringContainsString($answered, $outcomes[1]->message, $said);
         }
+    }
+
+    /** @return iterable<string, array{string}> every table whose records a person moves under one another */
+    public static function trees(): iterable
+    {
+        yield 'product categories' => ['product_category'];
+        yield 'expense categories' => ['expense_category'];
+        yield 'stock locations' => ['stock_location'];
+    }
+
+    #[DataProvider('trees')]
+    public function testTwoRecordsMovedUnderEachOtherAtOnceKeepTheTree(string $table): void
+    {
+        $company = $this->freshCompany();
+        $top = 'stock_location' === $table ? Uuid::fromString($this->defaultPlace()) : null;
+        $ids = [];
+        foreach (['Z0', 'Z1'] as $name) {
+            $ids[] = match ($table) {
+                'product_category' => static::getContainer()->get(ManageProductCategories::class)->create($company, $name, null, null)->getId()->toRfc4122(),
+                'expense_category' => static::getContainer()->get(ManageExpenseCategories::class)->create($company, $name, null, true, null)->getId()->toRfc4122(),
+                default => static::getContainer()->get(ManageStockLocations::class)->create($this->freshCompany(), Uuid::fromString($this->establishmentOf($top)), $top, StockLocationKind::Zone, $name, $name, null)->getId()->toRfc4122(),
+            };
+        }
+
+        $outcomes = Race::run(MoveUnderTheOther::class, 2, ['company' => $this->companyId(), 'kind' => $table, 'ids' => $ids, 'lingerMs' => 1500]);
+
+        $this->oneWonOneRefused($outcomes, 'never sits under itself');
+        self::assertSame(1, $this->rows("SELECT count(*) FROM $table WHERE id IN (?, ?) AND parent_id IN (?, ?)", ...$ids, ...$ids), 'one under the other, never both');
+    }
+
+    private function establishmentOf(?Uuid $place): string
+    {
+        return Rows::text($this->em()->getConnection()->fetchOne('SELECT establishment_id::text FROM stock_location WHERE id = ?', [$place?->toRfc4122()]));
     }
 
     /** @param list<Outcome> $outcomes */

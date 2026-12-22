@@ -87,6 +87,42 @@ final class CategoryMergeTest extends ApiTestCase
         self::assertSame('merge_undone', $this->json()['error'] ?? null);
     }
 
+    /** A restore links a category to its parent again, and a merge moves the subcategories: neither runs beside a move. */
+    public function testARestoreHoldsTheCompanysTree(): void
+    {
+        $this->signedIn();
+        $bolts = $this->aCategory('Boulons');
+        $this->postJson($this->path('record-removals'), ['subject' => 'product_category', 'ids' => [$bolts]]);
+        $removal = $this->stringAt($this->json(), 'id');
+        self::assertSame(0, $this->treesHeld(), 'a delete puts nothing under anything');
+
+        $this->postJson($this->path("record-removals/$removal/restore"), null);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(1, $this->treesHeld());
+    }
+
+    public function testAMergeHoldsTheCompanysTree(): void
+    {
+        $this->signedIn();
+        $kept = $this->aCategory('Visserie');
+        $screws = $this->aCategory('Vis');
+        self::assertSame(0, $this->treesHeld());
+
+        $this->merged($kept, [$screws]);
+
+        self::assertSame(1, $this->treesHeld());
+    }
+
+    private function treesHeld(): int
+    {
+        return $this->integer(
+            "SELECT count(*) FROM pg_locks l, (SELECT hashtextextended(?, 0) AS k) h WHERE l.locktype = 'advisory' AND l.pid = pg_backend_pid()"
+            .' AND l.classid::bigint = ((h.k >> 32) & 4294967295) AND l.objid::bigint = (h.k & 4294967295)',
+            ['tree:product_category:'.$this->companyId()],
+        );
+    }
+
     /** What someone filed elsewhere since the merge stays where they put it. */
     public function testALinkChangedSinceTheMergeStaysAsItWasSet(): void
     {

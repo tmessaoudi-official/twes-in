@@ -88,10 +88,14 @@ class ExpenseCategory implements CompanyOwned
     {
         $name = self::name($name);
         $parent = $this->parentOfThisCompany($parent);
+        // One met twice sits under itself already: nothing goes under it, and the walk ends.
+        $met = [$this->id->toRfc4122() => true];
         for ($above = $parent; null !== $above; $above = $above->parent) {
-            if ($above->id->equals($this->id)) {
+            $id = $above->id->toRfc4122();
+            if (isset($met[$id])) {
                 throw new InvalidExpense('parentId', 'A category never sits under itself or under one of its own subcategories.', 'under_itself');
             }
+            $met[$id] = true;
         }
 
         $changed = $name === $this->name ? [] : ['name'];

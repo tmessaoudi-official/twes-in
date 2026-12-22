@@ -63,17 +63,12 @@ final class InMemoryStockLocations implements StockLocationRepository
         return \count(array_filter($this->locations, static fn (StockLocation $l) => true === $l->getParent()?->getId()->equals($locationId)));
     }
 
-    public function childCounts(Uuid $companyId): array
+    public function holdTree(Uuid $companyId): void
     {
-        $counts = [];
-        foreach ($this->locations as $one) {
-            $id = $one->getParent()?->getId()->toRfc4122();
-            if (null !== $id && $one->getCompany()->getId()->equals($companyId)) {
-                $counts[$id] = ($counts[$id] ?? 0) + 1;
-            }
-        }
+    }
 
-        return $counts;
+    public function readLineAgain(StockLocation $location): void
+    {
     }
 
     public function save(StockLocation $location): void

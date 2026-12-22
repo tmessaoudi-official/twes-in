@@ -53,17 +53,12 @@ final class InMemoryProductCategories implements ProductCategoryRepository
         return \count(array_filter($this->categories, static fn (ProductCategory $c) => true === $c->getParent()?->getId()->equals($categoryId)));
     }
 
-    public function childCounts(Uuid $companyId): array
+    public function holdTree(Uuid $companyId): void
     {
-        $counts = [];
-        foreach ($this->categories as $one) {
-            $id = $one->getParent()?->getId()->toRfc4122();
-            if (null !== $id && $one->getCompany()->getId()->equals($companyId)) {
-                $counts[$id] = ($counts[$id] ?? 0) + 1;
-            }
-        }
+    }
 
-        return $counts;
+    public function readLineAgain(ProductCategory $category): void
+    {
     }
 
     public function save(ProductCategory $category): void

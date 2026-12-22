@@ -92,6 +92,10 @@ final readonly class RestoreRecords implements DeclaresAuditActions
         return $this->transactions->run(function () use ($company, $removalId, $actorUserId): RecordRemoval {
             $removal = $this->removals->lockedOfId($company->getId(), $removalId) ?? throw new UnknownRecords('The company has no such delete.');
             $now = $this->clock->now();
+            // What it puts back under a record of its kind is read against the tree as it stands.
+            if ($this->catalogue->sitsUnderItsOwn($removal->getSubject())) {
+                $this->store->holdTree($company->getId(), $removal->getSubject());
+            }
             $merge = RemovalKind::Merge === $removal->getKind();
             $naming = $this->catalogue->naming($removal->getSubject());
             $kept = $removal->kept();

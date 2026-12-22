@@ -130,6 +130,7 @@ final readonly class ManageStockLocations implements DeclaresAuditActions
     public function revise(Company $company, Uuid $id, ?Uuid $parentId, StockLocationKind $kind, string $code, string $name, ?Uuid $actorUserId, ?int $version = null): array
     {
         return $this->transactions->run(function () use ($company, $id, $parentId, $kind, $code, $name, $actorUserId, $version): array {
+            $this->locations->holdTree($company->getId());
             $location = $this->get($company, $id);
             if (null !== $version) {
                 $this->versions->expect($location, $version);
@@ -142,6 +143,10 @@ final readonly class ManageStockLocations implements DeclaresAuditActions
             $holder = $this->locations->ofCodeInEstablishment(TypedText::trimmed($code), $location->getEstablishment()->getId());
             if (null !== $holder && !$holder->getId()->equals($location->getId())) {
                 throw new StockLocationCodeTaken(TypedText::trimmed($code));
+            }
+
+            if (null !== $parent) {
+                $this->locations->readLineAgain($parent);
             }
 
             $changed = $location->revise($parent, $kind, $code, $name, $this->clock->now());
