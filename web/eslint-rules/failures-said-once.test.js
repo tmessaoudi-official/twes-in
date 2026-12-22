@@ -20,7 +20,9 @@ new RuleTester({ languageOptions: { parser } }).run('failures-said-once', rule, 
         this.feedback.failure('x.failed');
       }
     }`),
-    page(`private refused(error: unknown) { if (!saidAlready(error)) this.feedback.failure('x.failed'); }`),
+    page(
+      `private refused(error: unknown) { if (!saidAlready(error)) this.feedback.failure('x.failed'); }`,
+    ),
     // Nothing was caught, and a catch saying nothing is another rule's.
     page(`async save() { if (!(await this.facade.save())) this.feedback.failure('x.failed'); }`),
     page(`async save() { try { await this.api.save(); } catch { this.failed.set(true); } }`),
@@ -39,7 +41,9 @@ new RuleTester({ languageOptions: { parser } }).run('failures-said-once', rule, 
       errors,
     },
     {
-      code: page(`async save() { try { await this.api.save(); } catch { this.feedback.failure('x.failed'); } }`),
+      code: page(
+        `async save() { try { await this.api.save(); } catch { this.feedback.failure('x.failed'); } }`,
+      ),
       errors,
     },
     {

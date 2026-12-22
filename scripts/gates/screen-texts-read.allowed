@@ -3,3 +3,19 @@
 # <key> <how it is made>. A key named whole, or under a prefix with its last word, needs no line here.
 
 notifications.types.subscription_payment_decided_confirmed the kind `subscription.payment_decided` and its decision, « confirmed »
+notifications.types.expense_recurring_stopped_category the kind `expense.recurring_stopped` and its reason, « category »
+notifications.types.expense_recurring_stopped_gone the kind `expense.recurring_stopped` and its reason, « gone »
+notifications.types.expense_recurring_stopped_refused the kind `expense.recurring_stopped` and its reason, « refused »
+notifications.types.expense_recurring_stopped_tax the kind `expense.recurring_stopped` and its reason, « tax »
+notifications.types.expense_recurring_stopped_vendor the kind `expense.recurring_stopped` and its reason, « vendor »
+notifications.types.invoice_recurring_drafted_draft the kind `invoice.recurring_drafted` and what was drafted, « draft »
+notifications.types.invoice_recurring_stopped_cancelled the kind `invoice.recurring_stopped` and its reason, « cancelled »
+notifications.types.invoice_recurring_stopped_gone the kind `invoice.recurring_stopped` and its reason, « gone »
+notifications.types.invoice_recurring_stopped_refused the kind `invoice.recurring_stopped` and its reason, « refused »
+notifications.types.mail_not_sent_account_deletion the kind `mail.not_sent` and the mail given up, « account_deletion »
+notifications.types.mail_not_sent_account_deletion_kept the kind `mail.not_sent` and the mail given up, « account_deletion_kept »
+notifications.types.mail_not_sent_company_decision the kind `mail.not_sent` and the mail given up, « company_decision »
+notifications.types.mail_not_sent_notification the kind `mail.not_sent` and the mail given up, « notification »
+notifications.types.mail_not_sent_security_notice the kind `mail.not_sent` and the mail given up, « security_notice »
+notifications.types.support_access_ended_installation the kind `support_access.ended` and what ended it, « installation »
+notifications.types.support_access_ended_installation_unnamed the kind `support_access.ended` and what ended it, « installation_unnamed »

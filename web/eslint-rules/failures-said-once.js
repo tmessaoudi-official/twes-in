@@ -27,7 +27,9 @@ function saysFailure(node) {
 module.exports = {
   meta: {
     type: 'problem',
-    docs: { description: 'a caught failure is said by the screen only when nobody said it already' },
+    docs: {
+      description: 'a caught failure is said by the screen only when nobody said it already',
+    },
     schema: [],
     messages: {
       twice:
@@ -39,7 +41,8 @@ module.exports = {
     const keys = source.visitorKeys;
 
     function read(node, body) {
-      const into = (one) => one === body || (!FUNCTIONS.has(one.type) && one.type !== 'CatchClause');
+      const into = (one) =>
+        one === body || (!FUNCTIONS.has(one.type) && one.type !== 'CatchClause');
       const all = [...under(body, keys, into)];
       const said = all.find(saysFailure);
       if (said === undefined) return;
