@@ -3,11 +3,21 @@
 # What a person just did (saved, added, recorded, invited) is said by a toast through the Feedback port, never by a
 # status line a screen keeps under its title: one voice, one place, and the
 # line never lingers after the next edit. A role="status" element stays only where it names the page's own state,
-# and each of those is listed below by its test id, so adding one is a decision. Reads templates and inline
-# component templates from the index, specs excluded. Usage: outcomes-as-toasts.sh [--root DIR]
+# and each of those is listed below by its test id, so adding one is a decision, and one no status line carries any more
+# leaves the list. Reads templates and inline component templates from the index, specs excluded; a floor three below the
+# status lines found today. Usage: outcomes-as-toasts.sh [--root DIR] [--floor N] [--states "ID ID"]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-[[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
+floor=39
+states=
+while (($#)); do
+  case $1 in
+    --root) root=$2; shift 2 ;;
+    --floor) floor=$2; shift 2 ;;
+    --states) states=" $2 "; shift 2 ;;
+    *) echo "outcomes-as-toasts: unknown argument $1" >&2; exit 2 ;;
+  esac
+done
 # The page states: the session that ended, the sign-up or password-link request sent, and a password chosen, in place of its form, the slow request, an empty
 # palette search, a list or a place's contents holding nothing or matching nothing (`list-status`, `stock-contents-status`,
 # said in a region there before the answer, so it is heard), a record another person saved while it was being edited here, and a declared payment waiting for the
@@ -52,18 +62,18 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 # `erasure-waiting` is the same state seen from « Effacer des données », said where the next erasure would be chosen.
 # `list-selection-count` is how many rows a list holds selected, changing with every box ticked: a state of the page that
 # the next action will act on, never the outcome of one.
-# `document-taxes-stamp-status` holds which chosen charges the figures as typed leave out and why: a stamp the credit note
-# completing the invoice gives back, a withholding under its threshold; true until the lines change again, and never the
-# outcome of a save.
-# `notifications-failed` is that the bell's list could not be read, true while it stays unread, in place of « Aucune
-# notification », which reads as nothing having happened; it is never the outcome of something the person did there.
+# `document-taxes-stamp-status` holds what a credit note's figures as typed leave of the stamp chosen on it: that the note
+# completing the invoice gives it back, true until the lines change again, and never the outcome of a save.
+# `product-price-review` is that a delivery moved the product's cost and its price waits to be looked at: true, on every
+# visit, until the price is adjusted or kept; what was then decided is a toast.
 # `import-waiting` is a file sent to the worker, waiting its turn or being imported: what the import screen IS until
 # the job ends, which then says its outcome as every other does.
 # `legal-published-since` is `record-changed` for a legal text, whose history has versions and no fields to choose between:
 # another operator published one while this was being written, true until it is taken or this one goes before it.
 # `*-changes` is the record bar's count of what is typed and not saved, its test id bound from the page's own prefix
 # (`testId() + '-changes'`): a bound id is read by its fixed end.
-page_states=' document-taxes-stamp-status list-loading list-status stock-contents-status phone-photo-sending stop-mail-done new-version login-expired signup-sent forgot-sent reset-done activity-slow command-empty record-changed legal-published-since *-changes stock-plan-unsaved stock-plan-kept stock-repeat-summary subscription-waiting product-scan-loading product-scan-found product-scan-none phone-loading phone-ended phone-pair-opening phone-pair-status placement-status documents-preview-loading documents-preview-message stock-map-found stock-map-note stock-volume-missing stock-volume-failed erasure-banner support-banner demo-banner passkeys-moved-banner erasure-waiting list-selection-count product-price-review notifications-failed import-waiting '
+page_states=' document-taxes-stamp-status list-loading list-status stock-contents-status phone-photo-sending stop-mail-done new-version login-expired signup-sent forgot-sent reset-done activity-slow command-empty record-changed *-changes stock-plan-unsaved stock-plan-kept stock-repeat-summary subscription-waiting product-scan-loading product-scan-found product-scan-none phone-loading phone-ended phone-pair-opening phone-pair-status placement-status documents-preview-loading documents-preview-message stock-map-found stock-map-note stock-volume-missing stock-volume-failed erasure-banner support-banner demo-banner passkeys-moved-banner erasure-waiting list-selection-count product-price-review import-waiting '
+[[ -n "$states" ]] && page_states=$states
 mapfile -t files < <(git -C "$root" ls-files -- 'web/src/app/*.html' 'web/src/app/*.ts' | grep -v '\.spec\.ts$')
 result=$(cd "$root" && perl -0777 -ne '
   while (/<[a-z][\w-]*\b[^>]*?\brole="status"[^>]*>/sg) {
@@ -75,13 +85,26 @@ result=$(cd "$root" && perl -0777 -ne '
     print "STATUS $ARGV:$line $id\n";
   }
 ' "${files[@]}" /dev/null)
-checked=0; wrong=()
+checked=0; wrong=(); carried=" "
 while IFS= read -r entry; do
   [[ -z "$entry" ]] && continue
   checked=$((checked + 1))
   id=${entry##* }
+  carried+="$id "
   [[ "$page_states" == *" $id "* ]] || wrong+=("$entry")
 done < <(sed -n 's/^STATUS //p' <<<"$result")
+if ((checked < floor)); then
+  printf 'outcomes-as-toasts: FAIL — read %d status line(s), below the floor of %d: the search reads less than it should\n' "$checked" "$floor"
+  exit 1
+fi
+unused=()
+read -ra allowed <<<"$page_states"  # never split by the shell itself: `*-changes` is an id, not a pattern of files
+for id in "${allowed[@]}"; do [[ "$carried" == *" $id "* ]] || unused+=("$id"); done
+if ((${#unused[@]})); then
+  printf 'outcomes-as-toasts: FAIL — %d page state(s) this gate lists that no status line carries (take the id and its reason out):\n' "${#unused[@]}"
+  printf '  %s\n' "${unused[@]}"
+  exit 1
+fi
 if ((${#wrong[@]})); then
   printf 'outcomes-as-toasts: FAIL — %d status line(s) that are not a page state (fix: feedback.success(key) from the component, or list a real page state in this gate):\n' "${#wrong[@]}"
   printf '  %s\n' "${wrong[@]}"
