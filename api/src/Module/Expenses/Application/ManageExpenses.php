@@ -257,7 +257,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
 
     /**
      * Pays a recorded expense. What is withheld from the supplier is the rate said, "0" for none, or — no rate said —
-     * the preset's withholding when the expense reaches its threshold (docs/SPEC.md § 7, 2026-09-24 11:40, RPT-09).
+     * the preset's withholding when the expense reaches its threshold (docs/SPEC.md § 7, RPT-09).
      *
      * @throws ExpenseNotFound
      * @throws ExpenseTransitionRefused

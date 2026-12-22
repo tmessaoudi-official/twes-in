@@ -82,7 +82,7 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/produ
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/icons-declared.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/npm-install-scripts.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/float-casts.test.sh
-test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/stacked-docblocks.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/doc-comments.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/taken-conflicts.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/unavailable-answers.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/git-pipe-readers.test.sh
@@ -221,7 +221,7 @@ gate parallel bash scripts/gates/stored-items.sh
 gate parallel bash scripts/gates/icons-declared.sh
 gate parallel bash scripts/gates/npm-install-scripts.sh
 gate parallel bash scripts/gates/float-casts.sh
-gate parallel bash scripts/gates/stacked-docblocks.sh
+gate parallel bash scripts/gates/doc-comments.sh
 gate parallel bash scripts/gates/taken-conflicts.sh
 gate parallel bash scripts/gates/unavailable-answers.sh
 gate parallel bash scripts/gates/git-pipe-readers.sh
