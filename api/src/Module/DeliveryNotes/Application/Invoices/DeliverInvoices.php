@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Module\DeliveryNotes\Application\Invoices;
 
 use App\Fiscal\Domain\Calculation\Decimal;
+use App\Module\DeliveryNotes\Application\AskedQuantity;
 use App\Module\DeliveryNotes\Application\DeliveryNoteInput;
 use App\Module\DeliveryNotes\Application\DeliveryNoteLineInput;
 use App\Module\DeliveryNotes\Application\ManageDeliveryNotes;
@@ -59,10 +60,10 @@ final readonly class DeliverInvoices
             }
             $taken = $this->notes->invoiceLineQuantities($company->getId(), array_map(static fn (InvoiceLineToDeliver $line): Uuid => $line->id, $invoice->lines));
             $left = [];
-            $decimals = [];
+            $units = [];
             foreach ($invoice->lines as $line) {
                 $left[$line->id->toRfc4122()] = InvoiceDelivery::left($line, $taken);
-                $decimals[$line->id->toRfc4122()] = $line->unit->getDecimals();
+                $units[$line->id->toRfc4122()] = $line->unit;
             }
             if ([] === $left) {
                 throw new DeliveryNoteTransitionRefused(\sprintf('The invoice %s bills no goods of its own to deliver: its lines are services, deductions or goods its delivery notes already handed over.', InvoiceDelivery::reference($invoice)), 'invoice_bills_no_goods', ['reference' => InvoiceDelivery::reference($invoice)]);
@@ -72,13 +73,7 @@ final readonly class DeliverInvoices
                     if (!isset($left[$lineId])) {
                         throw new InvalidDeliveryNote("quantities[$lineId]", \sprintf('The line %s is not among the goods the invoice %s billed.', $lineId, InvoiceDelivery::reference($invoice)), 'unknown_choice');
                     }
-                    $asked = Decimal::written($quantity);
-                    if (null === $asked || $asked->compare(0) <= 0) {
-                        throw new InvalidDeliveryNote("quantities[$lineId]", \sprintf('The quantity of the line %s is more than nothing.', $lineId), 'quantity_above_zero');
-                    }
-                    if ($asked->compare($left[$lineId]) > 0) {
-                        throw new InvalidDeliveryNote("quantities[$lineId]", \sprintf('Only %s of the line %s is left to deliver.', Decimal::format($left[$lineId]->compare(0) < 0 ? Decimal::zero() : $left[$lineId], 3), $lineId), 'left_to_deliver', ['quantity' => Decimal::format($left[$lineId]->compare(0) < 0 ? Decimal::zero() : $left[$lineId], $decimals[$lineId])]);
-                    }
+                    $quantities[$lineId] = AskedQuantity::of($lineId, $quantity, $units[$lineId], $left[$lineId], 'left_to_deliver');
                 }
             } elseif ([] === array_filter($left, static fn (\BcMath\Number $each): bool => $each->compare(0) > 0)) {
                 throw new DeliveryNoteTransitionRefused(\sprintf('Nothing is left to deliver on the invoice %s: its credit notes and its notes that are not cancelled take all of it.', InvoiceDelivery::reference($invoice)), 'invoice_delivered_whole', ['reference' => InvoiceDelivery::reference($invoice)]);

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Module\DeliveryNotes\Application\Quotes;
 
 use App\Fiscal\Domain\Calculation\Decimal;
+use App\Module\DeliveryNotes\Application\AskedQuantity;
 use App\Module\DeliveryNotes\Application\DeliveryNoteInput;
 use App\Module\DeliveryNotes\Application\DeliveryNoteLineInput;
 use App\Module\DeliveryNotes\Application\ManageDeliveryNotes;
@@ -56,22 +57,16 @@ final readonly class DeliverQuotes
                 throw $refused[0] ? new DeliveryNoteTransitionRefused($refused[2], ...\array_slice($refused, 3)) : new InvalidDeliveryNote(...\array_slice($refused, 1));
             }
             $left = $this->leftOf($company, $quote);
-            $decimals = [];
+            $units = [];
             foreach ($quote->lines as $line) {
-                $decimals[$line->id->toRfc4122()] = $line->unit->getDecimals();
+                $units[$line->id->toRfc4122()] = $line->unit;
             }
             if (null !== $quantities) {
                 foreach ($quantities as $lineId => $quantity) {
                     if (!isset($left[$lineId])) {
                         throw new InvalidDeliveryNote("quantities[$lineId]", \sprintf('The line %s is not on the quote %s.', $lineId, QuoteDelivery::reference($quote)), 'unknown_choice');
                     }
-                    $asked = Decimal::written($quantity);
-                    if (null === $asked || $asked->compare(0) <= 0) {
-                        throw new InvalidDeliveryNote("quantities[$lineId]", \sprintf('The quantity of the line %s is more than nothing.', $lineId), 'quantity_above_zero');
-                    }
-                    if ($asked->compare($left[$lineId]) > 0) {
-                        throw new InvalidDeliveryNote("quantities[$lineId]", \sprintf('Only %s of the line %s is left to deliver.', Decimal::format($left[$lineId], 3), $lineId), 'left_to_deliver', ['quantity' => Decimal::format($left[$lineId], $decimals[$lineId])]);
-                    }
+                    $quantities[$lineId] = AskedQuantity::of($lineId, $quantity, $units[$lineId], $left[$lineId], 'left_to_deliver');
                 }
             } elseif ([] === array_filter($left, static fn (\BcMath\Number $each): bool => $each->compare(0) > 0)) {
                 throw new DeliveryNoteTransitionRefused(\sprintf('Nothing is left to deliver on the quote %s: its notes that are not cancelled take all of it.', QuoteDelivery::reference($quote)), 'quote_delivered_whole', ['reference' => QuoteDelivery::reference($quote)]);
@@ -119,7 +114,7 @@ final readonly class DeliverQuotes
                 'quantity' => Decimal::format(Decimal::of($line->quantity), 3),
                 'onNotes' => Decimal::format($taken, 3),
                 'delivered' => Decimal::format(Decimal::of($delivered[$key] ?? '0'), 3),
-                'left' => Decimal::format(Decimal::of($line->quantity)->sub($taken), 3),
+                'left' => Decimal::format(QuoteDelivery::left($line, $onNotes), 3),
             ];
         }, $quote->lines);
     }
@@ -130,8 +125,7 @@ final readonly class DeliverQuotes
         $taken = $this->notes->quoteLineQuantities($company->getId(), array_map(static fn (QuoteLineToDeliver $line): Uuid => $line->id, $quote->lines));
         $left = [];
         foreach ($quote->lines as $line) {
-            $key = $line->id->toRfc4122();
-            $left[$key] = Decimal::of($line->quantity)->sub(Decimal::of($taken[$key] ?? '0'));
+            $left[$line->id->toRfc4122()] = QuoteDelivery::left($line, $taken);
         }
 
         return $left;

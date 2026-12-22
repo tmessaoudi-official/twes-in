@@ -19,6 +19,12 @@ export function perUnit(amount: string, quantity: string, scale: number): string
   return written(negative && rounded !== 0n ? -rounded : rounded, scale);
 }
 
+/** What is left of a quantity once `taken` came off it: never less than nothing, whatever a draft put back takes. */
+export function leftOf(quantity: string, taken: string): string {
+  const left = minus(quantity, taken);
+  return left.startsWith('-') ? '0' : left;
+}
+
 /** One exact decimal less another, at the finer of their two scales. */
 export function minus(from: string, taken: string): string {
   const [a, aScale] = units(from);

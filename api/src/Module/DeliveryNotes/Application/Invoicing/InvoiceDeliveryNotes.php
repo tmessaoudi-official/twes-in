@@ -16,6 +16,7 @@ use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Model\TaxComponent;
+use App\Module\DeliveryNotes\Application\AskedQuantity;
 use App\Module\DeliveryNotes\Application\DeliveryNoteNotFound;
 use App\Module\DeliveryNotes\Application\ManageDeliveryNotes;
 use App\Module\DeliveryNotes\Application\Quotes\QuoteDiscounts;
@@ -289,12 +290,12 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
         }
         $taken = $this->invoiced->taken($company->getId(), self::lineIds($notes));
         $left = [];
-        $decimals = [];
+        $units = [];
         foreach ($notes as $note) {
             foreach ($note->getLines() as $line) {
                 $key = $line->getId()->toRfc4122();
-                $left[$key] = Decimal::of($line->getQuantity())->sub(Decimal::of($taken[$key] ?? '0'));
-                $decimals[$key] = $line->getUnit()->getDecimals();
+                $left[$key] = Decimal::atLeastZero(Decimal::of($line->getQuantity())->sub(Decimal::of($taken[$key] ?? '0')));
+                $units[$key] = $line->getUnit();
             }
         }
         if (null !== $quantities) {
@@ -302,13 +303,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
                 if (!isset($left[$lineId])) {
                     throw new InvalidDeliveryNote("quantities[$lineId]", \sprintf('The line %s is not on the notes asked for.', $lineId), 'unknown_choice');
                 }
-                $asked = Decimal::written($quantity);
-                if (null === $asked || $asked->compare(0) <= 0) {
-                    throw new InvalidDeliveryNote("quantities[$lineId]", \sprintf('The quantity of the line %s is more than nothing.', $lineId), 'quantity_above_zero');
-                }
-                if ($asked->compare($left[$lineId]) > 0) {
-                    throw new InvalidDeliveryNote("quantities[$lineId]", \sprintf('Only %s of the line %s is left to invoice.', Decimal::format($left[$lineId], 3), $lineId), 'left_to_invoice', ['quantity' => Decimal::format($left[$lineId], $decimals[$lineId])]);
-                }
+                $quantities[$lineId] = AskedQuantity::of($lineId, $quantity, $units[$lineId], $left[$lineId], 'left_to_invoice');
             }
         } elseif ([] === array_filter($left, static fn (\BcMath\Number $each): bool => $each->compare(0) > 0)) {
             $held = $this->invoiced->carrying($company->getId(), self::lineIds($notes))[0] ?? null;
@@ -378,7 +373,7 @@ final readonly class InvoiceDeliveryNotes implements DeclaresAuditActions
                 'lineId' => $key,
                 'quantity' => Decimal::format(Decimal::of($line->getQuantity()), 3),
                 'invoiced' => Decimal::format($invoiced, 3),
-                'left' => Decimal::format(Decimal::of($line->getQuantity())->sub($invoiced), 3),
+                'left' => Decimal::format(Decimal::atLeastZero(Decimal::of($line->getQuantity())->sub($invoiced)), 3),
             ];
         }
 

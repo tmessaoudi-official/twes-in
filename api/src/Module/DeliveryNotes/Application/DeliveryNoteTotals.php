@@ -99,9 +99,7 @@ final readonly class DeliveryNoteTotals
     /** @param array<string, string> $taken */
     private static function left(DeliveryNoteLine $line, array $taken): string
     {
-        $left = Decimal::of($line->getQuantity())->sub(Decimal::of($taken[$line->getId()->toRfc4122()] ?? '0'));
-
-        return Decimal::format($left->compare(0) > 0 ? $left : Decimal::zero(), 3);
+        return Decimal::format(Decimal::atLeastZero(Decimal::of($line->getQuantity())->sub(Decimal::of($taken[$line->getId()->toRfc4122()] ?? '0'))), 3);
     }
 
     /** Reads once what each of a company's drafts on a page will ask, so a page costs the same whatever its rows. */

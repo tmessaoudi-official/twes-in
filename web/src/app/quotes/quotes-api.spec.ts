@@ -353,6 +353,30 @@ describe('QuotesApi', () => {
     ]);
   });
 
+  it('leaves nothing of a line its notes take beyond what was quoted, never less than nothing', async () => {
+    // A draft put back from the bin takes again what another note took meanwhile.
+    const pending = api.quote('c1', 'q1');
+    http.expectOne('/api/companies/c1/quotes/q1').flush(
+      raw({
+        status: 'accepted',
+        lines: [
+          {
+            id: 'ql1',
+            description: 'Tour CNC',
+            quantity: '6.000',
+            unitId: 'u1',
+            unitPriceNet: '1250.0000',
+            taxComponentIds: [],
+            net: '7500.000',
+            onNotes: '10.000',
+            delivered: '6.000',
+          },
+        ],
+      }),
+    );
+    expect((await pending).deliveries.map((line) => line.left)).toEqual(['0']);
+  });
+
   it('delivers every line or the quantities given, and names a refusal for what it is', async () => {
     const whole = api.deliver('c1', 'q 1', null);
     const all = http.expectOne('/api/companies/c1/quotes/q%201/delivery-notes');

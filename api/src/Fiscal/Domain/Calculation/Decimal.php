@@ -38,6 +38,18 @@ final class Decimal
         return 1 === preg_match(self::SHAPE, $value) && is_numeric($value) ? new Number($value) : null;
     }
 
+    /** What a person typed as a number, or null when it is none the calculation reads: « ,5 », « 05 », « 1e3 ». */
+    public static function tryOf(string $typed): ?Number
+    {
+        return 1 === preg_match(self::SHAPE, $typed) ? self::of($typed) : null;
+    }
+
+    /** What is left of a quantity others already took from: never less than nothing. */
+    public static function atLeastZero(Number $value): Number
+    {
+        return $value->compare(0) < 0 ? self::zero() : $value;
+    }
+
     public static function zero(): Number
     {
         return new Number(0);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { minus, perUnit } from './per-unit';
+import { leftOf, minus, perUnit } from './per-unit';
 
 describe('perUnit', () => {
   it('divides an amount by a quantity at the currency’s scale', () => {
@@ -30,5 +30,14 @@ describe('minus', () => {
   it('takes one exact decimal from another', () => {
     expect(minus('3600.000', '360.000')).toBe('3240.000');
     expect(minus('1.5', '2.25')).toBe('-0.75');
+  });
+});
+
+describe('leftOf', () => {
+  it('is what was not taken, and never less than nothing', () => {
+    expect(leftOf('6.000', '4.500')).toBe('1.500');
+    expect(leftOf('6.000', '6.000')).toBe('0.000');
+    // Two notes of the same goods, one put back from the bin once the other took them.
+    expect(leftOf('6.000', '10.000')).toBe('0');
   });
 });

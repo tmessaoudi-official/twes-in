@@ -1130,7 +1130,7 @@ export class QuotePage {
       !quote.invoiced &&
       !hasWholeDiscount(quote.discountAmount) &&
       quote.deposits.every((deposit) => !deposit.stands) &&
-      quote.deliveries.some((line) => /[1-9]/.test(line.left) && !line.left.startsWith('-')) &&
+      quote.deliveries.some((line) => /[1-9]/.test(line.left)) &&
       this.mayWrite() &&
       this.mayDeliver()
     );

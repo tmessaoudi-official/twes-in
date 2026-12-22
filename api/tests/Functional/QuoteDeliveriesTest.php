@@ -97,6 +97,13 @@ final class QuoteDeliveriesTest extends ApiTestCase
         $this->postJson($this->deliver($quoteId), ['quantities' => [$lathe => '0']]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame(['quantity_above_zero', []], $this->refusalOf("quantities[$lathe]"));
+        foreach (['.5', '5.', '05', '05.5', '1e1', ' ', 'deux'] as $typed) {
+            $this->postJson($this->deliver($quoteId), ['quantities' => [$lathe => $typed]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $typed);
+            self::assertSame(['invalid_quantity', []], $this->refusalOf("quantities[$lathe]"), 'what is not a quantity is said beside its line: '.$typed);
+        }
+        $this->postJson($this->deliver($quoteId), ['quantities' => [$lathe => '1.5']]);
+        self::assertSame('quantity_decimals', $this->refusalOf("quantities[$lathe]")[0], 'a piece is whole, said beside its line too');
 
         $this->postJson($this->deliver($quoteId), ['quantities' => null]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
@@ -141,12 +148,10 @@ final class QuoteDeliveriesTest extends ApiTestCase
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $field);
             self::assertSame($reason, $this->refusalOf("lines[0].$field")[0], $field);
         }
-        foreach (['quantity' => ['1e3', '1.', 'abc'], 'unitPriceNet' => ['1e3', '1250.', 'abc']] as $field => $typed) {
-            foreach ($typed as $value) {
-                $this->sendJson('PUT', $this->path('delivery-notes', $noteId), [...$this->writable($note), 'lines' => [[...$this->writableLine($line), $field => $value]]]);
-                self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, "$field $value");
-                self::assertNotSame('', $this->refusalOf("lines[0].$field")[0], "$field $value: said on its field");
-            }
+        foreach ([['quantity', '05', 'invalid_quantity'], ['quantity', ' 7 ', 'left_to_deliver'], ['unitPriceNet', '1e3', 'source_price']] as [$field, $value, $reason]) {
+            $this->sendJson('PUT', $this->path('delivery-notes', $noteId), [...$this->writable($note), 'lines' => [[...$this->writableLine($line), $field => $value]]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $value);
+            self::assertSame($reason, $this->refusalOf("lines[0].$field")[0], $value);
         }
         $this->sendJson('PUT', $this->path('delivery-notes', $noteId), [...$this->writable($note), 'lines' => [$this->writableLine($line), $this->writableLine($line)]]);
         self::assertSame(['line_drawn_once', []], $this->refusalOf('lines[1].sourceQuoteLineId'), 'a quote line once on a note');
@@ -292,6 +297,11 @@ final class QuoteDeliveriesTest extends ApiTestCase
         $onHand = $this->onHand();
         $this->postJson($this->path('record-removals/'.$removal.'/restore'), null);
         self::assertResponseIsSuccessful();
+
+        $this->getJson($this->path('quotes', $quoteId).'/left');
+        self::assertSame(['0.000', '1.500'], array_column($this->listOf($this->json(), 'lines'), 'left'), 'ten on notes of the six accepted leave nothing, never less than nothing');
+        $this->postJson($this->deliver($quoteId), ['quantities' => [$lathe => '1']]);
+        self::assertSame(['left_to_deliver', ['quantity' => '0']], $this->refusalOf("quantities[$lathe]"));
 
         $this->postJson($this->path('delivery-notes', $binned).'/validate', null);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'the six accepted are all on the other note');

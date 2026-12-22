@@ -2,7 +2,7 @@
 
 import { HttpClient, HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import type { PreviewBody } from '../shared/documents/document-figures';
-import { minus } from '../shared/documents/per-unit';
+import { leftOf } from '../shared/documents/per-unit';
 import { isRecordChanged } from '../shared/errors/record-changed';
 import { SILENT } from '../shared/feedback/activity-interceptor';
 import { restoreRefusalsIn } from '../shared/files/restore-refusals-api';
@@ -582,7 +582,7 @@ function toQuote(raw: QuoteQuoteRead | QuoteJsonldQuoteRead): QuoteRow {
       quantity: line.quantity,
       onNotes: line.onNotes ?? '0',
       delivered: line.delivered ?? '0',
-      left: minus(line.quantity, line.onNotes ?? '0'),
+      left: leftOf(line.quantity, line.onNotes ?? '0'),
     })),
     attachmentCount: raw.attachmentCount ?? 0,
     customerReference: raw.customerReference ?? null,

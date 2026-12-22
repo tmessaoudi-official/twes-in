@@ -60,12 +60,13 @@ final class InvoiceDelivery
 
     /**
      * What of the line is still owed to the customer: its quantity less what credit notes took back into stock and what
-     * the notes that are not cancelled take of it.
+     * the notes that are not cancelled take of it. A credit note issued after a note, or a draft put back from « Récemment
+     * supprimés », can take more than was left, so it is never less than nothing.
      *
      * @param array<string, string> $taken by invoice line id
      */
     public static function left(InvoiceLineToDeliver $line, array $taken): \BcMath\Number
     {
-        return Decimal::of($line->quantity)->sub(Decimal::of($line->returned))->sub(Decimal::of($taken[$line->id->toRfc4122()] ?? '0'));
+        return Decimal::atLeastZero(Decimal::of($line->quantity)->sub(Decimal::of($line->returned))->sub(Decimal::of($taken[$line->id->toRfc4122()] ?? '0')));
     }
 }

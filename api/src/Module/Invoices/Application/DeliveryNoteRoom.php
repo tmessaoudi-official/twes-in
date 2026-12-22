@@ -13,6 +13,7 @@ use App\Fiscal\Domain\Calculation\Decimal;
 use App\Module\Invoices\Domain\Exception\InvalidInvoice;
 use App\Module\Invoices\Domain\Model\Invoice;
 use App\Module\Invoices\Domain\Repository\InvoiceRepository;
+use App\Shared\Domain\Service\TypedText;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -43,7 +44,7 @@ final readonly class DeliveryNoteRoom
         $elsewhere = $this->invoices->invoicedQuantities($companyId, $ids, false, $invoice->getId());
         $room = [];
         foreach ($sources as $id => $source) {
-            $room[$id] = $source->cancelled ? '0.000' : Decimal::format(Decimal::of($source->quantity)->sub(Decimal::of($elsewhere[$id] ?? '0')), 3);
+            $room[$id] = $source->cancelled ? '0.000' : Decimal::format(Decimal::atLeastZero(Decimal::of($source->quantity)->sub(Decimal::of($elsewhere[$id] ?? '0'))), 3);
         }
 
         return [$sources, $room];
@@ -78,7 +79,7 @@ final readonly class DeliveryNoteRoom
             if (!(null === $source->productId ? null === $line['product'] : null !== $line['product'] && $source->productId->equals($line['product']))) {
                 throw (new InvalidInvoice('productId', 'A line taken from a delivery note keeps the product the note delivered.', 'source_product'))->within("lines[$index]");
             }
-            if ((Decimal::written($line['quantity'])?->compare(Decimal::of($room[$id])) ?? -1) > 0) {
+            if (Decimal::tryOf(TypedText::trimmed($line['quantity']))?->compare(Decimal::of($room[$id])) > 0) {
                 throw (new InvalidInvoice('quantity', \sprintf('Only %s of this delivery note line is left to invoice.', $room[$id]), 'left_to_invoice', ['quantity' => Decimal::format(Decimal::of($room[$id]), $source->unitDecimals)]))->within("lines[$index]");
             }
         }

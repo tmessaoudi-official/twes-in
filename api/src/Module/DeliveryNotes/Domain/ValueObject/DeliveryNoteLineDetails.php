@@ -94,7 +94,12 @@ final readonly class DeliveryNoteLineDetails
         ];
     }
 
-    private static function quantity(string $quantity, Unit $unit): string
+    /**
+     * The quantity as a line keeps it, with three decimals.
+     *
+     * @throws InvalidDeliveryNote on `quantity`
+     */
+    public static function quantity(string $quantity, Unit $unit): string
     {
         if (1 !== preg_match(self::QUANTITY, $quantity)) {
             throw new InvalidDeliveryNote('quantity', 'A quantity is a decimal number with at most three decimals.', 'invalid_quantity');

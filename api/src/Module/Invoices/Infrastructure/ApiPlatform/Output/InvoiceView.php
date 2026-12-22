@@ -157,7 +157,6 @@ final readonly class InvoiceView
             $onNotes = Decimal::of($its->onNotes[$key] ?? '0');
             $delivered = Decimal::of($its->delivered[$key] ?? '0');
             $owed = Decimal::of($line->getQuantity())->sub($back);
-            $left = $owed->sub($onNotes);
             $some = $some || $delivered->compare(0) > 0;
             $all = $all && $delivered->compare($owed) >= 0;
             $resource->deliveries[] = [
@@ -166,7 +165,7 @@ final readonly class InvoiceView
                 'returned' => Decimal::format($back, 3),
                 'onNotes' => Decimal::format($onNotes, 3),
                 'delivered' => Decimal::format($delivered, 3),
-                'left' => Decimal::format($left->compare(0) < 0 ? Decimal::zero() : $left, 3),
+                'left' => Decimal::format(Decimal::atLeastZero($owed->sub($onNotes)), 3),
             ];
         }
         $resource->deliveredBy = array_map(static fn (InvoiceDeliveryNote $note): array => ['deliveryNoteId' => $note->id, 'number' => $note->number, 'status' => $note->status], $its->notes ?? []);

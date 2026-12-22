@@ -365,6 +365,11 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a quantity names a line of the notes asked for');
         $this->postJson($this->fromNotesPath(), ['deliveryNoteIds' => [$note], 'quantities' => [$goods => '0']]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a quantity is more than nothing');
+        foreach (['.5', '5.', '05', '05.5', '1e1', ' ', 'deux'] as $typed) {
+            $this->postJson($this->fromNotesPath(), ['deliveryNoteIds' => [$note], 'quantities' => [$goods => $typed]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $typed);
+            self::assertSame(['invalid_quantity', []], $this->refusalOf("quantities[$goods]"), 'what is not a quantity is said beside its line: '.$typed);
+        }
 
         $this->postJson($this->fromNotesPath(), ['deliveryNoteIds' => [$note]]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED, 'with no quantities, what is left of every line');
@@ -568,6 +573,12 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a note line keeps its product');
         self::assertStringContainsString('lines[0].productId', (string) $this->client->getResponse()->getContent());
 
+        foreach ([['05', 'invalid_quantity'], [' 7 ', 'left_to_invoice']] as [$typed, $reason]) {
+            $revise([[...$line, 'quantity' => $typed]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $typed);
+            self::assertSame($reason, $this->refusalOf('lines[0].quantity')[0], 'read as the line keeps it: '.$typed);
+        }
+
         $revise([[...$line, 'quantity' => '5']]);
         self::assertResponseStatusCodeSame(Response::HTTP_OK, 'less is always fine');
         $answered = $this->arrayAt($this->json(), 'lines')[0];
@@ -592,6 +603,8 @@ final class InvoicesFromDeliveryNotesTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $this->postJson($this->companyPath().'/record-removals/'.$removal.'/restore', null);
         self::assertResponseIsSuccessful();
+        $this->getJson($this->notePath($note).'/left');
+        self::assertSame(['0.000'], array_column($this->arrayAt($this->json(), 'lines'), 'left'), 'twenty on invoices of the ten delivered leave nothing, never less than nothing');
 
         $this->postJson($this->invoicePath($restored).'/issue', null);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'the same ten units are never invoiced twice');

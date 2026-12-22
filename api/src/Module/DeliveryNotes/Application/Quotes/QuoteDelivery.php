@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\DeliveryNotes\Application\Quotes;
 
+use App\Fiscal\Domain\Calculation\Decimal;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -43,6 +44,17 @@ final class QuoteDelivery
     public static function reference(QuoteToDeliver $quote): string
     {
         return $quote->number ?? $quote->id->toRfc4122();
+    }
+
+    /**
+     * What of the line is still to deliver: its quantity less what the notes that are not cancelled take of it. A draft
+     * put back from « Récemment supprimés » can take more than was left, so it is never less than nothing.
+     *
+     * @param array<string, string> $taken by quote line id
+     */
+    public static function left(QuoteLineToDeliver $line, array $taken): \BcMath\Number
+    {
+        return Decimal::atLeastZero(Decimal::of($line->quantity)->sub(Decimal::of($taken[$line->id->toRfc4122()] ?? '0')));
     }
 
     public static function line(QuoteToDeliver $quote, Uuid $id): ?QuoteLineToDeliver
