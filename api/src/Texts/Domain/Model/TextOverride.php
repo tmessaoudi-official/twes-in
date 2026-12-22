@@ -37,7 +37,7 @@ class TextOverride
     #[ORM\Column(length: 16)]
     private string $language;
 
-    #[ORM\Column(length: 64)]
+    #[ORM\Column(length: TextAddress::NAME_MAX)]
     private string $domain;
 
     #[ORM\Column(name: 'text_key', length: 255)]

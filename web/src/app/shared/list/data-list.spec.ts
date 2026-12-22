@@ -1382,6 +1382,16 @@ describe('DataList', () => {
       expect((await facetReads()).trigger).toContain('Archived');
     });
 
+    it('opens on the first page when the address names one no list counts to', async () => {
+      server.destroy();
+      await mount(undefined, undefined, all, { page: '9223372036854775807' });
+      fixture.destroy();
+      server = TestBed.createComponent(ServerHost);
+      await settleServer();
+
+      expect(queries().map((query) => query.pageIndex)).toEqual([0]);
+    });
+
     it('keeps what the address names for a facet whose options the screen has not read yet', async () => {
       server.destroy();
       await mount(undefined, undefined, all, { status: 'archived,gone', city: 'Sfax,Tunis' });

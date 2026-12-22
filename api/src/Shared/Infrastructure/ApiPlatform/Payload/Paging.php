@@ -37,7 +37,12 @@ final readonly class Paging
             throw new InvalidArgumentException('A page holds at least one row.');
         }
 
-        return new PageRequest($this->pagination->getPage($context), $size);
+        $page = $this->pagination->getPage($context);
+        try {
+            return new PageRequest($page, $size);
+        } catch (\InvalidArgumentException $refused) {
+            throw new InvalidArgumentException($refused->getMessage(), previous: $refused);
+        }
     }
 
     /**

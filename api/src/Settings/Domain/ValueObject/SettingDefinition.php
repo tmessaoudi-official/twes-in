@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Settings\Domain\ValueObject;
 
 use App\Shared\Domain\Service\ContactRules;
+use App\Shared\Domain\Service\StorableText;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\Refusal;
 use BcMath\Number;
@@ -114,6 +115,9 @@ final readonly class SettingDefinition
     public function refusal(mixed $value): ?Refusal
     {
         $value = $this->typed($value);
+        if (null !== StorableText::firstRefused($value)) {
+            return self::unstorable();
+        }
 
         return match ($this->type) {
             SettingType::Bool => \is_bool($value) ? null : self::notYesOrNo(),
@@ -139,7 +143,7 @@ final readonly class SettingDefinition
             SettingType::Bool => [self::notYesOrNo()],
             SettingType::Int => [self::notAWholeNumber(), ...(null === $this->min && null === $this->max ? [] : [$this->outOfBounds(true)])],
             SettingType::Decimal, SettingType::Money => [self::notANumber(), ...(is_numeric($this->min) || is_numeric($this->max) ? [$this->outOfBounds(false)] : [])],
-            SettingType::Text => [self::notText(), $this->tooLong(), ...(null === $this->pattern ? [] : [$this->outsidePattern()]), ...($this->phone ? self::phoneRefusals() : []), ...($this->url ? [ContactRules::notASecureWebsite()] : [])],
+            SettingType::Text => [self::notText(), self::unstorable(), $this->tooLong(), ...(null === $this->pattern ? [] : [$this->outsidePattern()]), ...($this->phone ? self::phoneRefusals() : []), ...($this->url ? [ContactRules::notASecureWebsite()] : [])],
             SettingType::Enum, SettingType::Choices => [$this->unknownChoice()],
             SettingType::Colour => [new Refusal('not_a_colour', 'expected a colour written #rrggbb')],
             SettingType::Json => [new Refusal('invalid_value', 'expected a list or an object')],
@@ -158,6 +162,11 @@ final readonly class SettingDefinition
         }
 
         return SettingType::Colour === $this->type && \is_string($value) ? strtolower($value) : $value;
+    }
+
+    private static function unstorable(): Refusal
+    {
+        return new Refusal('invalid_value', 'expected no character that cannot be kept');
     }
 
     private function unknownChoice(): Refusal

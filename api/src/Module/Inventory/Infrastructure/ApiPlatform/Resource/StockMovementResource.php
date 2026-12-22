@@ -45,11 +45,11 @@ use Symfony\Component\Validator\Constraints as Assert;
             security: 'is_granted("ROLE_USER")',
             normalizationContext: ['groups' => [self::READ]],
             parameters: [
-                'q' => new QueryParameter(description: "Words found in the product's reference or name or the location's code or name."),
+                'q' => new QueryParameter(schema: ['type' => 'string', 'maxLength' => 100], description: "Words found in the product's reference or name or the location's code or name."),
                 'productId[]' => new QueryParameter(schema: ['type' => 'array', 'items' => self::ID], description: 'Several products, OR\'d; a single `productId=…` still works.', constraints: []),
                 'locationId[]' => new QueryParameter(schema: ['type' => 'array', 'items' => self::ID], description: 'Several locations, OR\'d, each with every location under it; a single `locationId=…` still works.', constraints: []),
                 'kind[]' => new QueryParameter(schema: ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['in', 'out', 'adjustment']]], description: 'Several ways of moving, OR\'d; a single `kind=in` still works.', constraints: []),
-                'lot' => new QueryParameter(description: 'Only what moved this lot or serial number, its code matched whole and whatever its case.'),
+                'lot' => new QueryParameter(schema: ['type' => 'string', 'maxLength' => StockLot::CODE_MAX], description: 'Only what moved this lot or serial number, its code matched whole and whatever its case.'),
                 'sourceType[]' => new QueryParameter(schema: ['type' => 'array', 'items' => ['type' => 'string', 'enum' => StockMovementSearchReader::SOURCES]], description: 'Several kinds of document, OR\'d; a single `sourceType=receipt` still works.', constraints: []),
                 'reason[]' => new QueryParameter(schema: ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['lost', 'broken', 'expired', 'stolen', 'internal_use', 'sample']]], description: 'Several reasons goods were written off, OR\'d; a movement that is not a loss has none.', constraints: []),
                 'costToComplete' => new QueryParameter(schema: ['type' => 'string', 'enum' => ['yes', 'no']], description: '`yes`: a receipt whose cost waits to be entered by someone who sees costs; `no`: every other movement.'),

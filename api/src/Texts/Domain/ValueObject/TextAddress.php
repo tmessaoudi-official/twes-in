@@ -16,6 +16,7 @@ namespace App\Texts\Domain\ValueObject;
 final readonly class TextAddress
 {
     public const string SCREEN = 'screen';
+    public const int NAME_MAX = 64;
 
     public function __construct(public string $language, public string $domain, public string $key)
     {

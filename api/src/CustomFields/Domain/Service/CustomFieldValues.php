@@ -12,6 +12,7 @@ namespace App\CustomFields\Domain\Service;
 use App\CustomFields\Domain\Exception\InvalidCustomFieldValue;
 use App\CustomFields\Domain\ValueObject\CustomFieldRule;
 use App\CustomFields\Domain\ValueObject\CustomFieldType;
+use App\Shared\Domain\Service\StorableText;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\Service\WrittenDay;
 
@@ -75,6 +76,10 @@ final class CustomFieldValues
     /** @throws InvalidCustomFieldValue */
     private static function check(CustomFieldRule $rule, mixed $value): string|int|float|bool
     {
+        if (\is_string($value) && !StorableText::holds($value)) {
+            self::refuse($rule, 'This text holds a character that cannot be kept.', 'invalid_value');
+        }
+
         return match ($rule->type) {
             CustomFieldType::Text => \is_string($value) && mb_strlen($value) <= self::TEXT_MAX ? $value : self::refuse($rule, \sprintf('Text of at most %d characters.', self::TEXT_MAX), 'invalid_text', ['max' => self::TEXT_MAX]),
             CustomFieldType::Number => \is_int($value) || (\is_float($value) && is_finite($value)) ? $value : self::refuse($rule, 'A number.', 'not_a_number'),

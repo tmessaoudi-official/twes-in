@@ -1055,7 +1055,7 @@ export class DataList<Row> implements OnInit {
     const size = Number(params.get('size'));
     if (this.pageSizes().includes(size)) this.pageSize.set(size);
     const page = Number(params.get('page'));
-    if (Number.isInteger(page) && page > 1) this.pageIndex.set(page - 1);
+    if (Number.isSafeInteger(page) && page > 1) this.pageIndex.set(page - 1);
   }
 
   /** The page a person's choices ask for. */

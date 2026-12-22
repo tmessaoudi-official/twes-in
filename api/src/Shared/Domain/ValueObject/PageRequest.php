@@ -17,6 +17,10 @@ final readonly class PageRequest
         if ($page < 1 || $size < 1) {
             throw new \InvalidArgumentException('A page is numbered from 1 and holds at least one row.');
         }
+        // Past this the rows to skip are more than an integer holds, and PHP would hand the database a float.
+        if ($page > intdiv(\PHP_INT_MAX, $size)) {
+            throw new \InvalidArgumentException('No list has that many pages.');
+        }
     }
 
     public function offset(): int

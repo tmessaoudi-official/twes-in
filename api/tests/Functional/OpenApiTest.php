@@ -12,6 +12,7 @@ namespace App\Tests\Functional;
 use ApiPlatform\OpenApi\Factory\OpenApiFactoryInterface;
 use ApiPlatform\OpenApi\Model\MediaType;
 use ApiPlatform\OpenApi\Model\Parameter;
+use ApiPlatform\OpenApi\Model\PathItem;
 use ApiPlatform\OpenApi\Model\Response;
 use App\ImportExport\Application\Export\ExportRefused;
 use App\ImportExport\Application\ImportReport;
@@ -28,6 +29,7 @@ use App\Settings\Domain\ValueObject\SettingChain;
 use App\Shared\Application\Spreadsheet\TextEncoding;
 use App\Shared\Application\Spreadsheet\UnreadableSpreadsheet;
 use App\Shared\Domain\Exception\InvalidFilter;
+use App\Shared\Domain\ValueObject\ListFilters;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
@@ -142,6 +144,34 @@ final class OpenApiTest extends KernelTestCase
 
         self::assertStringNotContainsString('"openapi":"3.0', $document);
         self::assertStringNotContainsString('"nullable"', $document);
+    }
+
+    /**
+     * A text asked in an address is as long as what it is looked for in: one with no maximum searches for whatever is
+     * sent, and a screen or a client reads no bound to hold a person to. A date, an identifier or a choice bounds itself.
+     */
+    public function testEveryTextAskedInAnAddressSaysItsLongest(): void
+    {
+        self::bootKernel();
+        $words = 0;
+        $unbounded = [];
+        foreach (static::getContainer()->get(OpenApiFactoryInterface::class)()->getPaths()->getPaths() as $path => $item) {
+            \assert($item instanceof PathItem);
+            foreach ($item->getGet()?->getParameters() ?? [] as $parameter) {
+                if ('query' !== $parameter->getIn()) {
+                    continue;
+                }
+                $schema = $parameter->getSchema();
+                // What a list's file reads its words by too (`ExportQuery`).
+                $words += (int) ('q' === $parameter->getName() && ListFilters::TEXT_MAX === ($schema['maxLength'] ?? null));
+                if ('string' === ($schema['type'] ?? 'string') && [] === array_intersect(['maxLength', 'enum', 'format', 'pattern'], array_keys($schema))) {
+                    $unbounded[] = $path.' ?'.$parameter->getName();
+                }
+            }
+        }
+
+        self::assertGreaterThan(25, $words, 'the lists searched by words are found');
+        self::assertSame([], $unbounded);
     }
 
     public function testTheProofOfACompanysEntryNamesWhatItReads(): void

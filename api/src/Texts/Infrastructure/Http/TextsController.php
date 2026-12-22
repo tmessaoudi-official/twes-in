@@ -12,7 +12,7 @@ namespace App\Texts\Infrastructure\Http;
 use App\Identity\Infrastructure\Security\SecurityUser;
 use App\Shared\Application\RecordChanged;
 use App\Shared\Domain\Exception\InvalidFilter;
-use App\Shared\Domain\Service\TypedText;
+use App\Shared\Domain\ValueObject\ListFilters;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Shared\Infrastructure\ApiPlatform\Output\RecordChangedProblem;
 use App\Tenancy\Domain\Model\Company;
@@ -63,6 +63,7 @@ final readonly class TextsController
         private TextCatalogue $catalogue,
         #[Autowire(param: 'app.texts.catalogue_page_size')] private int $pageSize,
         #[Autowire(param: 'app.texts.catalogue_page_max')] private int $pageMax,
+        #[Autowire(param: 'app.texts.max_length')] private int $textMax,
     ) {
     }
 
@@ -149,8 +150,10 @@ final readonly class TextsController
         $asked = $request->query;
         $page = $asked->getString('page', '1');
         $perPage = $asked->getString('itemsPerPage', (string) $this->pageSize);
-        $search = $asked->has('q') ? $asked->getString('q') : null;
-        $domain = $asked->has('domain') ? $asked->getString('domain') : null;
+        // A whole text may be pasted to find where it is said, so the search is as long as one may be.
+        $filters = new ListFilters($asked->all());
+        $search = $filters->text('q', $this->textMax);
+        $domain = $filters->text('domain', TextAddress::NAME_MAX);
         $changed = $asked->getString('changed', '0');
         $forms = $asked->getString('forms', '0');
         if (1 !== preg_match('/^[1-9][0-9]{0,5}$/D', $page)) {
@@ -164,7 +167,7 @@ final readonly class TextsController
                 throw new InvalidFilter($switch, 'a switch is 1 or 0');
             }
         }
-        $query = new TextCatalogueQuery(TypedText::trimmedOrNull($search), TypedText::trimmedOrNull($domain), \in_array($changed, ['1', 'true'], true), \in_array($forms, ['1', 'true'], true), (int) $page, (int) $perPage);
+        $query = new TextCatalogueQuery($search, $domain, \in_array($changed, ['1', 'true'], true), \in_array($forms, ['1', 'true'], true), (int) $page, (int) $perPage);
         $found = $this->catalogue->page($company, $language, $query);
 
         return new JsonResponse([

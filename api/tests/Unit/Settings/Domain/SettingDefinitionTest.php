@@ -33,6 +33,8 @@ final class SettingDefinitionTest extends TestCase
         yield 'a decimal below its only bound' => [self::of(SettingType::Money, '0', min: '0'), '-1', 'at_least', ['min' => '0']];
         yield 'money as a number' => [self::of(SettingType::Money, '0.000'), 12, 'not_a_number', []];
         yield 'text longer than allowed' => [self::of(SettingType::Text, '', maxLength: 5), 'abcdef', 'invalid_text', ['max' => 5]];
+        yield 'text holding a byte the database cannot' => [self::of(SettingType::Text, ''), "a\0b", 'invalid_value', []];
+        yield 'json holding a byte the database cannot' => [self::of(SettingType::Json, null), ['stages' => [['label' => "a\0b"]]], 'invalid_value', []];
         yield 'text outside its pattern' => [self::of(SettingType::Text, 'C62', pattern: '/^[A-Z0-9]{3}$/'), 'kilo', 'invalid_unit_code', []];
         yield 'a choice nobody declared' => [self::of(SettingType::Enum, 'light', choices: ['light', 'dark']), 'purple', 'unknown_choice', []];
         yield 'a choice nobody declared among several' => [self::of(SettingType::Choices, [], choices: ['light', 'dark']), ['dark', 'purple'], 'unknown_choice', []];
@@ -66,9 +68,9 @@ final class SettingDefinitionTest extends TestCase
         $reasons = static fn (SettingDefinition $definition): array => array_map(static fn ($refusal): array => [$refusal->reason, $refusal->params], $definition->refusals());
 
         self::assertSame([['not_a_whole_number', []], ['whole_number_between', ['min' => 0, 'max' => 365]]], $reasons(self::of(SettingType::Int, 30, min: 0, max: 365)));
-        self::assertSame([['invalid_value', []], ['invalid_text', ['max' => 3]], ['invalid_unit_code', []]], $reasons(self::of(SettingType::Text, 'C62', maxLength: 3, pattern: '/^[A-Z0-9]{3}$/')));
+        self::assertSame([['invalid_value', []], ['invalid_value', []], ['invalid_text', ['max' => 3]], ['invalid_unit_code', []]], $reasons(self::of(SettingType::Text, 'C62', maxLength: 3, pattern: '/^[A-Z0-9]{3}$/')));
         $address = new SettingDefinition('legal.source.url', SettingType::Text, '', SettingChain::Platform, [SettingLevel::Platform], 'settings.example', 'core', url: true);
-        self::assertSame([['invalid_value', []], ['invalid_text', ['max' => SettingDefinition::TEXT_MAX_LENGTH]], ['invalid_secure_website', []]], $reasons($address));
+        self::assertSame([['invalid_value', []], ['invalid_value', []], ['invalid_text', ['max' => SettingDefinition::TEXT_MAX_LENGTH]], ['invalid_secure_website', []]], $reasons($address));
     }
 
     /** A pattern says what it refuses with: its own sentence, the format and an example, never a bare « refusé ». */

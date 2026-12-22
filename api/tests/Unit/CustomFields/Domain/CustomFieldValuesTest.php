@@ -54,6 +54,7 @@ final class CustomFieldValuesTest extends TestCase
         yield 'a choice that is not a string' => ['sector', 1, 'not_one_of', $choices];
         yield 'text that is a number' => ['account_manager', 12, 'invalid_text', ['max' => 2000]];
         yield 'text too long' => ['account_manager', str_repeat('a', 2001), 'invalid_text', ['max' => 2000]];
+        yield 'text holding a byte the database cannot' => ['account_manager', "a\0b", 'invalid_value', []];
         yield 'a number written as text' => ['credit_limit', '12', 'not_a_number', []];
         yield 'a number that is a boolean' => ['credit_limit', true, 'not_a_number', []];
         yield 'a date that does not exist' => ['client_since', '2026-02-30', 'not_a_date', []];

@@ -9,12 +9,12 @@ declare(strict_types=1);
 
 namespace App\Module\Inventory\Infrastructure\ApiPlatform\Payload;
 
+use App\Module\Inventory\Domain\Model\StockLot;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\ValueObject\StockLossReason;
 use App\Module\Inventory\Domain\ValueObject\StockMovementKind;
 use App\Module\Inventory\Domain\ValueObject\StockMovementSearch;
 use App\Shared\Domain\Exception\InvalidFilter;
-use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\ListFilters;
 use App\Tenancy\Domain\Model\Company;
 
@@ -52,7 +52,6 @@ final class StockMovementSearchReader
         $costToComplete = $filters->choices('costToComplete', ['yes', 'no']);
         $withoutStock = $filters->choices('withoutStock', ['yes', 'no']);
         $movedOn = $filters->dateRange('movedAt');
-        $lot = $parameters['lot'] ?? null;
 
         return new StockMovementSearch(
             $filters->uuids('productId'),
@@ -61,7 +60,7 @@ final class StockMovementSearchReader
             array_map(StockMovementKind::from(...), $filters->choices('kind', array_column(StockMovementKind::cases(), 'value'))),
             $filters->choices('sourceType', self::SOURCES),
             $order,
-            \is_string($lot) && '' !== TypedText::trimmed($lot) ? TypedText::trimmed($lot) : null,
+            $filters->text('lot', StockLot::CODE_MAX),
             array_map(StockLossReason::from(...), $filters->choices('reason', array_column(StockLossReason::cases(), 'value'))),
             [] === $costToComplete ? null : 'yes' === $costToComplete[0],
             $movedOn->isOpen() ? null : $movedOn,

@@ -9,7 +9,8 @@ declare(strict_types=1);
 
 namespace App\ImportExport\Application\Export;
 
-use App\Shared\Domain\Service\TypedText;
+use App\Shared\Domain\Exception\InvalidFilter;
+use App\Shared\Domain\ValueObject\ListFilters;
 
 /**
  * What a list asked for, as its own query string says it: the words, the choices that narrow it and the order. The same
@@ -37,11 +38,14 @@ final readonly class ExportQuery
         return $this->parameters;
     }
 
+    /**
+     * The words searched, as long as the list takes them.
+     *
+     * @throws InvalidFilter
+     */
     public function text(string $key = 'q'): ?string
     {
-        $value = $this->parameters[$key] ?? null;
-
-        return \is_string($value) && '' !== TypedText::trimmed($value) ? TypedText::trimmed($value) : null;
+        return new ListFilters($this->parameters)->text($key);
     }
 
     /** @param list<string> $allowed */

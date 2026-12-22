@@ -18,8 +18,10 @@ use ApiPlatform\OpenApi\Model\RequestBody;
 use ApiPlatform\OpenApi\Model\Response;
 use ApiPlatform\OpenApi\OpenApi;
 use App\Texts\Application\TextOverrideRefused;
+use App\Texts\Domain\ValueObject\TextAddress;
 use App\Texts\Domain\ValueObject\TextRefusal;
 use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * TextsController's endpoints are plain controllers, unknown to API Platform; the SPA's types come from this document,
@@ -28,8 +30,10 @@ use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
 #[AsDecorator('api_platform.openapi.factory')]
 final readonly class TextsOpenApi implements OpenApiFactoryInterface
 {
-    public function __construct(private OpenApiFactoryInterface $decorated)
-    {
+    public function __construct(
+        private OpenApiFactoryInterface $decorated,
+        #[Autowire(param: 'app.texts.max_length')] private int $textMax,
+    ) {
     }
 
     public function __invoke(array $context = []): OpenApi
@@ -115,14 +119,14 @@ final readonly class TextsOpenApi implements OpenApiFactoryInterface
         $notSpoken = new Response('Not a language the screens speak');
 
         $find = [
-            new Parameter('q', 'query', 'Words the text says in any wording, or its key; case and accents aside', false, schema: ['type' => 'string']),
-            new Parameter('domain', 'query', 'One file and its pages: `screen` is the language\'s file and every `screen:<part>`', false, schema: ['type' => 'string']),
+            new Parameter('q', 'query', 'Words the text says in any wording, or its key; case and accents aside', false, schema: ['type' => 'string', 'maxLength' => $this->textMax]),
+            new Parameter('domain', 'query', 'One file and its pages: `screen` is the language\'s file and every `screen:<part>`', false, schema: ['type' => 'string', 'maxLength' => TextAddress::NAME_MAX]),
             new Parameter('changed', 'query', 'Only the texts whose original changed since the reader\'s own was written', false, schema: ['type' => 'boolean']),
             new Parameter('forms', 'query', 'Only the texts whose own wording gives some count no form', false, schema: ['type' => 'boolean']),
             new Parameter('page', 'query', 'From 1', false, schema: ['type' => 'integer', 'minimum' => 1]),
             new Parameter('itemsPerPage', 'query', 'Up to app.texts.catalogue_page_max', false, schema: ['type' => 'integer', 'minimum' => 1]),
         ];
-        $badQuery = new Response('A page, a page size or a switch the catalogue does not read: a violation on it, filter_refused, as every list answers', new \ArrayObject(['application/json' => new MediaType(new \ArrayObject(['$ref' => '#/components/schemas/ConstraintViolation']))]));
+        $badQuery = new Response('A page, a page size, a switch or words too long the catalogue does not read: a violation on it, filter_refused, as every list answers', new \ArrayObject(['application/json' => new MediaType(new \ArrayObject(['$ref' => '#/components/schemas/ConstraintViolation']))]));
 
         $paths = $openApi->getPaths();
         $paths->addPath('/api/texts/{language}', new PathItem(get: new Operation(

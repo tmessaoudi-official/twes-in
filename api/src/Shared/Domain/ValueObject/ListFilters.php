@@ -23,6 +23,9 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class ListFilters
 {
+    /** The most a list's search takes, on its screen, in its address and in its file. */
+    public const int TEXT_MAX = 100;
+
     private const string DAY = '/^\d{4}-\d{2}-\d{2}$/D';
     private const string DECIMAL = '/^(0|[1-9]\d{0,10})(\.\d{1,4})?$/D';
 
@@ -65,6 +68,22 @@ final readonly class ListFilters
         }
 
         return array_values($values);
+    }
+
+    /**
+     * What a person typed to look for, never longer than what it is looked for in.
+     *
+     * @throws InvalidFilter
+     */
+    public function text(string $key, int $max = self::TEXT_MAX): ?string
+    {
+        $given = $this->parameters[$key] ?? null;
+        $text = \is_string($given) ? TypedText::trimmedOrNull($given) : null;
+        if (null !== $text && mb_strlen($text) > $max) {
+            throw new InvalidFilter($key, \sprintf('at most %d characters are looked for.', $max));
+        }
+
+        return $text;
     }
 
     /**
