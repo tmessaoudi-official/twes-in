@@ -27,6 +27,18 @@ out=$(run "$d" "$(stances "${ALL_BUT_ROWS[@]}" 'x/b-page#list|bulk=r')"); check 
 
 out=$(run "$d" "$(stances 'x/a-page#list|selection=r' 'x/a-page#list|bulk=' 'x/a-page|import=r' 'x/a-page|export=r')"); check "an empty reason is no reason" $? 1 "$out" "x/a-page#list|bulk has an empty reason"
 
+# A reason that waits for something names the row that builds it, and that row is still open: the matrix was ruled and 93
+# lines went on saying it was not.
+out=$(run "$d" "$(stances 'x/a-page#list|selection=not-ruled' 'x/a-page#list|bulk=r' 'x/a-page|import=r' 'x/a-page|export=r')"); check "« not ruled yet » is a reason no more: the matrix is ruled" $? 1 "$out" "x/a-page#list|selection gives « not-ruled », which names no reason"
+mkdir -p "$d/docs/plans"
+printf '| # | Step | Size | State | Evidence | Files |\n|---|---|---|---|---|---|\n| S5.27d | Lists, `a \\| b` told apart | L | todo | - | web/** |\n| S5.27c | Deletes | S | done | abc | web/** |\n' > "$d/docs/plans/stable-release.plan.md"
+printf '| 66 | Places from a file | M | dropped | - | web/** |\n' > "$d/docs/plans/first-client.plan.md"
+printf '## 8. Status\n| 334 | Taxes imported by code | M | doing | - | api/** |\n' > "$d/docs/SPEC.md"
+out=$(run "$d" "$(stances 'x/a-page#list|selection=not built: plan row S5.27d' 'x/a-page#list|bulk=not built: row 334' 'x/a-page|import=r' 'x/a-page|export=r')"); check "a reason naming an open row passes, a plan's or the spec's" $? 0 "$out" "OK"
+out=$(run "$d" "$(stances 'x/a-page#list|selection=not built: plan row S5.27c' 'x/a-page#list|bulk=r' 'x/a-page|import=r' 'x/a-page|export=r')"); check "one naming a row since done is named" $? 1 "$out" "x/a-page#list|selection waits on row S5.27c, which is not open"
+out=$(run "$d" "$(stances 'x/a-page#list|selection=r' 'x/a-page#list|bulk=r' 'x/a-page|import=not built: first-client plan row 66' 'x/a-page|export=r')"); check "one naming another plan's dropped row is named" $? 1 "$out" "x/a-page|import waits on row 66, which is not open"
+out=$(run "$d" "$(stances 'x/a-page#list|selection=r' 'x/a-page#list|bulk=r' 'x/a-page|import=r' 'x/a-page|export=not built: row 335')"); check "one naming a row nothing holds is named" $? 1 "$out" "x/a-page|export waits on row 335, which is not open"
+
 d=$(repo); page "$d" '<app-data-list [descriptor]="list" [rows]="rows()" />' \
   'export class APage { protected readonly list = ELSEWHERE; }'
 out=$(run "$d" "$(stances "${NONE[@]}")"); check "a descriptor that cannot be read reds rather than judging nothing" $? 1 "$out" "x/a-page#list: its descriptor could not be read"

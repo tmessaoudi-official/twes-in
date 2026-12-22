@@ -23,8 +23,8 @@ set -uo pipefail
 export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 stances_file=
-# Every list drawn today, 31, says what it holds when empty.
-empty_floor=31
+# Every list drawn today, 33, says what it holds when empty.
+empty_floor=33
 while (($#)); do
   case "$1" in
     --root) root=$2; shift 2 ;;
@@ -34,121 +34,123 @@ while (($#)); do
   esac
 done
 # One line per aspect not offered: `<key>|<aspect>=<reason>`, the reason written out or named from the list in the
-# Python below. « not-ruled » is the list × action matrix's to settle (plan step 7); each ruling replaces its lines.
+# Python below. A reason that waits for something to be built names its row (`plan row S5.27d`, any plan's;
+# `first-client plan row 66`, that plan's; `row 334`, the spec's own table), which is held open: once it closes, the line
+# is offered or says a reason of its own.
 read -r -d '' STANCES <<'EOF'
-activity/activity-page|import=not-ruled
-activity/activity-page#list|bulk=not-ruled
-activity/activity-page#list|row-actions=not-ruled
-activity/activity-page#list|selection=not-ruled
+activity/activity-page|import=the journal is evidence of what was done, never typed in
+activity/activity-page#list|bulk=ruled-list
+activity/activity-page#list|row-actions=ruled-list
+activity/activity-page#list|selection=ruled-list
 activity/activity-page#list|empty-action=a journal of what was done: nothing is created here
-company/custom-fields-page|export=not-ruled
-company/custom-fields-page|import=not-ruled
-company/custom-fields-page#list|bulk=not-ruled
-company/custom-fields-page#list|selection=not-ruled
-company/establishments-page|export=not-ruled
-company/establishments-page|import=not-ruled
-company/establishments-page#list|bulk=not-ruled
-company/establishments-page#list|selection=not-ruled
-company/members-page|export=not-ruled
-company/members-page|import=not-ruled
-company/members-page#list|bulk=not-ruled
-company/members-page#list|selection=not-ruled
+company/custom-fields-page|export=ruled-list
+company/custom-fields-page|import=ruled-import
+company/custom-fields-page#list|bulk=ruled-list
+company/custom-fields-page#list|selection=ruled-list
+company/establishments-page|export=ruled-list
+company/establishments-page|import=ruled-import
+company/establishments-page#list|bulk=ruled-list
+company/establishments-page#list|selection=ruled-list
+company/members-page|export=ruled-list
+company/members-page|import=ruled to go through a dry-run preview, since each invitation is mailed; not built here yet: plan row S5.27
+company/members-page#list|bulk=ruled-list
+company/members-page#list|selection=ruled-list
 company/members-page#list|empty-action=never empty, whoever reads it is a member; inviting is the form beside the list
-company/numbering-page|export=not-ruled
-company/numbering-page|import=not-ruled
-company/numbering-page#list|bulk=not-ruled
-company/numbering-page#list|selection=not-ruled
+company/numbering-page|export=ruled-list
+company/numbering-page|import=ruled for a series that has issued nothing, since its numbers are gapless and given at issue; not built here yet: plan row S5.27
+company/numbering-page#list|bulk=ruled-list
+company/numbering-page#list|selection=ruled-list
 company/numbering-page#list|empty-action=a series is opened by the first document of its kind in an establishment, never by hand
-customers/customer-groups-page|export=not-ruled
-customers/customer-groups-page|import=not-ruled
-customers/customer-groups-page#list|bulk=not-ruled
-customers/customer-groups-page#list|selection=not-ruled
-customers/customer-page|export=not-ruled
-customers/customer-page|import=not-ruled
-customers/customer-page#contactList|bulk=not-ruled
-customers/customer-page#contactList|selection=not-ruled
+customers/customer-groups-page|export=ruled-list
+customers/customer-groups-page|import=ruled-import
+customers/customer-groups-page#list|bulk=ruled-list
+customers/customer-groups-page#list|selection=ruled-list
+customers/customer-page|export=ruled-list
+customers/customer-page|import=ruled-import
+customers/customer-page#contactList|bulk=ruled-list
+customers/customer-page#contactList|selection=ruled-list
 customers/customers-page#list|row-actions=row-260
-delivery-notes/delivery-notes-page|import=not-ruled
+delivery-notes/delivery-notes-page|import=foreign-documents
 delivery-notes/delivery-notes-page#list|row-actions=row-260
-expenses/expense-categories-page|export=not-ruled
-expenses/expense-categories-page|import=not-ruled
-expenses/expense-categories-page#list|bulk=not-ruled
-expenses/expense-categories-page#list|selection=not-ruled
-expenses/expenses-page|import=not-ruled
-expenses/expenses-page#list|bulk=not-ruled
+expenses/expense-categories-page|export=ruled-list
+expenses/expense-categories-page|import=ruled-import
+expenses/expense-categories-page#list|bulk=ruled-list
+expenses/expense-categories-page#list|selection=ruled-list
+expenses/expenses-page|import=ruled-import
+expenses/expenses-page#list|bulk=ruled-list
 expenses/expenses-page#list|row-actions=row-260
-expenses/expenses-page#list|selection=not-ruled
-fiscal/fiscal-taxes-page|export=not-ruled
-fiscal/fiscal-taxes-page|import=not-ruled
-fiscal/fiscal-taxes-page#list|bulk=not-ruled
-fiscal/fiscal-taxes-page#list|selection=not-ruled
-fiscal/fiscal-taxes-page#regimeList|bulk=not-ruled
-fiscal/fiscal-taxes-page#regimeList|row-actions=not-ruled
-fiscal/fiscal-taxes-page#regimeList|selection=not-ruled
+expenses/expenses-page#list|selection=ruled-list
+fiscal/fiscal-taxes-page|export=ruled-list
+fiscal/fiscal-taxes-page|import=taxes-by-code
+fiscal/fiscal-taxes-page#list|bulk=taxes-by-code
+fiscal/fiscal-taxes-page#list|selection=taxes-by-code
+fiscal/fiscal-taxes-page#regimeList|bulk=taxes-by-code
+fiscal/fiscal-taxes-page#regimeList|row-actions=ruled-list
+fiscal/fiscal-taxes-page#regimeList|selection=taxes-by-code
 fiscal/fiscal-taxes-page#regimeList|empty-action=the regimes are the country preset's, never created by a company
-fiscal/fiscal-units-page|export=not-ruled
-fiscal/fiscal-units-page|import=not-ruled
-fiscal/fiscal-units-page#list|bulk=not-ruled
-fiscal/fiscal-units-page#list|selection=not-ruled
-inventory/stock-locations-page|export=not-ruled
-inventory/stock-locations-page|import=not-ruled
-inventory/stock-locations-page#list|bulk=not-ruled
-inventory/stock-locations-page#list|selection=not-ruled
-inventory/stock-movements-page|import=not-ruled
-inventory/stock-movements-page#list|bulk=not-ruled
-inventory/stock-movements-page#list|selection=not-ruled
+fiscal/fiscal-units-page|export=ruled-list
+fiscal/fiscal-units-page|import=ruled-import
+fiscal/fiscal-units-page#list|bulk=ruled-list
+fiscal/fiscal-units-page#list|selection=ruled-list
+inventory/stock-locations-page|export=ruled-list
+inventory/stock-locations-page|import=ruled to come with the stock plan drawn from a file, places alone; not built here yet: first-client plan row 66
+inventory/stock-locations-page#list|bulk=ruled-list
+inventory/stock-locations-page#list|selection=ruled-list
+inventory/stock-movements-page|import=ruled-import
+inventory/stock-movements-page#list|bulk=ruled-list
+inventory/stock-movements-page#list|selection=ruled-list
 inventory/stock-movements-page#list|empty-action=a movement is made by receiving, selling or moving stock, on the stock page and the documents
 inventory/stock-valuation-page|import=a valuation is worked out from the stock and its costs, never typed in
 inventory/stock-valuation-page#list|bulk=a line is a figure worked out, with nothing to do to several at once
 inventory/stock-valuation-page#list|row-actions=a line is a figure worked out from the stock, acted on through the product and its receipts
 inventory/stock-valuation-page#list|selection=a line is a figure worked out, with nothing to do to several at once
 inventory/stock-valuation-page#list|empty-action=stock is valued once it comes in, on the stock page
-inventory/stock-page#list|bulk=not-ruled
-inventory/stock-page#list|selection=not-ruled
-invoices/invoices-page|import=not-ruled
+inventory/stock-page#list|bulk=ruled-list
+inventory/stock-page#list|selection=ruled-list
+invoices/invoices-page|import=foreign-documents
 invoices/invoices-page#list|row-actions=row-260
-invoices/portfolio/portfolio-page|export=not-ruled
-invoices/portfolio/portfolio-page|import=not-ruled
-invoices/portfolio/portfolio-page#list|bulk=not-ruled
-invoices/portfolio/portfolio-page#list|row-actions=not-ruled
-invoices/portfolio/portfolio-page#list|selection=not-ruled
+invoices/portfolio/portfolio-page|export=ruled-list
+invoices/portfolio/portfolio-page|import=ruled a design question, put to the developer before anything is built: plan row S5.27
+invoices/portfolio/portfolio-page#list|bulk=ruled-list
+invoices/portfolio/portfolio-page#list|row-actions=ruled-list
+invoices/portfolio/portfolio-page#list|selection=ruled-list
 invoices/portfolio/portfolio-page#list|empty-action=a cheque or a bill is recorded with the payment it settles, on the invoice
-platform/platform-page|export=not-ruled
-platform/platform-page|import=not-ruled
-platform/platform-page#accountsList|bulk=not-ruled
-platform/platform-page#accountsList|selection=not-ruled
+platform/platform-page|export=ruled-list
+platform/platform-page|import=ruled to go through a dry-run preview, since a company's signing key is made with it; not built here yet: plan row S5.27
+platform/platform-page#accountsList|bulk=ruled-list
+platform/platform-page#accountsList|selection=ruled-list
 platform/platform-page#accountsList|empty-action=an account is made by its own sign-up or an accepted invitation, never by the operator
-platform/platform-page#companiesList|bulk=not-ruled
-platform/platform-page#companiesList|selection=not-ruled
-price-lists/price-lists-page|export=not-ruled
-price-lists/price-lists-page|import=not-ruled
-price-lists/price-lists-page#list|bulk=not-ruled
-price-lists/price-lists-page#list|selection=not-ruled
+platform/platform-page#companiesList|bulk=ruled-list
+platform/platform-page#companiesList|selection=ruled-list
+price-lists/price-lists-page|export=ruled-list
+price-lists/price-lists-page|import=ruled-import
+price-lists/price-lists-page#list|bulk=ruled-list
+price-lists/price-lists-page#list|selection=ruled-list
 products/products-page#list|row-actions=row-260
-purchases/purchases-page|export=not-ruled
-purchases/purchases-page|import=not-ruled
-purchases/purchases-page#list|bulk=not-ruled
+purchases/purchases-page|export=ruled-list
+purchases/purchases-page|import=ruled-import
+purchases/purchases-page#list|bulk=ruled-list
 purchases/purchases-page#list|row-actions=row-260
-purchases/purchases-page#list|selection=not-ruled
-quotes/quotes-page|export=not-ruled
-quotes/quotes-page|import=not-ruled
-quotes/quotes-page#list|bulk=not-ruled
+purchases/purchases-page#list|selection=ruled-list
+quotes/quotes-page|export=ruled-list
+quotes/quotes-page|import=foreign-documents
+quotes/quotes-page#list|bulk=ruled-list
 quotes/quotes-page#list|row-actions=row-260
-quotes/quotes-page#list|selection=not-ruled
-recently-deleted/recently-deleted-page|export=not-ruled
+quotes/quotes-page#list|selection=ruled-list
+recently-deleted/recently-deleted-page|export=whether the bin gives a file waits for an answer: plan row S5.93
 recently-deleted/recently-deleted-page|import=what is here was taken away by a delete, a merge or an undone import, never typed in
 recently-deleted/recently-deleted-page#list|bulk=each removal is put back on its own, so its toast says what came back or why not
 recently-deleted/recently-deleted-page#list|selection=each removal is put back on its own, so its toast says what came back or why not
 recently-deleted/recently-deleted-page#list|empty-action=a removal arrives from a delete, a merge or an undone import on its own screen
-recurring-expenses/recurring-expenses-page|export=not-ruled
-recurring-expenses/recurring-expenses-page|import=not-ruled
-recurring-expenses/recurring-expenses-page#list|bulk=not-ruled
-recurring-expenses/recurring-expenses-page#list|selection=not-ruled
+recurring-expenses/recurring-expenses-page|export=ruled-list
+recurring-expenses/recurring-expenses-page|import=ruled-import
+recurring-expenses/recurring-expenses-page#list|bulk=ruled-list
+recurring-expenses/recurring-expenses-page#list|selection=ruled-list
 recurring-expenses/recurring-expenses-page#list|empty-action=made from an expense's « Rendre récurrente », which the empty title names
-recurring/recurring-page|export=not-ruled
-recurring/recurring-page|import=not-ruled
-recurring/recurring-page#list|bulk=not-ruled
-recurring/recurring-page#list|selection=not-ruled
+recurring/recurring-page|export=ruled-list
+recurring/recurring-page|import=ruled-import
+recurring/recurring-page#list|bulk=ruled-list
+recurring/recurring-page#list|selection=ruled-list
 recurring/recurring-page#list|empty-action=made from an invoice's « Rendre récurrente » in « ⋮ », which the empty title names
 texts/texts-page|export=a text is worded one at a time, beside its original, in the dialog its row opens
 texts/texts-page|import=a text is worded one at a time, beside its original, in the dialog its row opens
@@ -156,21 +158,24 @@ texts/texts-page#list|bulk=a text is worded one at a time, beside its original, 
 texts/texts-page#list|selection=a text is worded one at a time, beside its original, in the dialog its row opens
 texts/texts-page#list|empty-action=the texts are the release's, worded otherwise here, never created
 vendors/vendors-page#list|row-actions=row-260
-watch/watch-subject-page|export=not-ruled
-watch/watch-subject-page|import=not-ruled
-watch/watch-subject-page#list|bulk=not-ruled
-watch/watch-subject-page#list|selection=not-ruled
+watch/watch-subject-page|export=ruled-list
+watch/watch-subject-page|import=what is watched is worked out from the records, never typed in
+watch/watch-subject-page#list|bulk=ruled-list
+watch/watch-subject-page#list|selection=ruled-list
 watch/watch-subject-page#list|empty-action=what is watched is computed from the records, nothing is created here
 EOF
 [[ -n "$stances_file" ]] && STANCES=$(cat "$stances_file")
 export STANCES
 export EMPTY_FLOOR=$empty_floor
 cd "$root" && python3 -I - <<'PY'
-import os, re, subprocess, sys
+import glob, os, re, subprocess, sys
 
 REASONS = {
-    'not-ruled': 'not ruled yet: the list × action matrix (docs/plans/source-layout.plan.md step 7)',
-    'row-260': 'ruled 2026-10-11 01:24 (row 260: every action of a record reachable from its list row): not built here yet',
+    'ruled-list': 'ruled to be offered as the list × action matrix marks it, not built here yet: plan row S5.27d',
+    'ruled-import': 'ruled to be offered as the list × action matrix marks it, not built here yet: plan row S5.27',
+    'foreign-documents': 'a document another system issued enters no series, no chain and no PDF: what is owed comes in as an opening balance instead',
+    'taxes-by-code': 'ruled: imported matched by code, the selected archived or restored together; not built here yet: row 334',
+    'row-260': 'ruled: every action of a record reachable from its list row; not built here yet: row 260',
 }
 ASPECTS_OF_LIST = ('selection', 'bulk', 'row-actions', 'empty')
 ASPECTS_OF_PAGE = ('import', 'export')
@@ -232,6 +237,30 @@ def descriptor(path, name, depth=0):
         if re.search(r'(?m)^(?:export\s+)?(?:const|(?:async\s+)?function)\s+' + re.escape(other) + r'\b', text):
             body += '\n' + descriptor(path, other, depth + 1)
     return body
+
+
+def table_state(path, wanted):
+    """The state of the row `wanted` in a file's tables (`| id | step | size | state | …`), or None."""
+    if not os.path.isfile(path):
+        return None
+    for line in read(path).splitlines():
+        cells = re.split(r'(?<!\\)\|', line)  # a `\|` inside a cell is that cell's text
+        if len(cells) > 5 and cells[1].strip() == wanted:
+            return cells[4].strip()
+    return None
+
+
+def closed_rows(reason):
+    """The rows a reason waits on that are no longer open, or that nothing holds."""
+    for wanted in re.findall(r'\brow (S[0-9]+\.[0-9a-z-]+|[0-9]+)\b', reason):
+        if wanted.startswith('S'):
+            paths = sorted(glob.glob('docs/plans/*.plan.md'))
+        else:
+            named = re.search(r'\b([a-z-]+) plan row ' + wanted + r'\b', reason)
+            paths = [f'docs/plans/{named.group(1)}.plan.md' if named else 'docs/SPEC.md']
+        states = [state for state in (table_state(path, wanted) for path in paths) if state is not None]
+        if not states or all(state in ('done', 'dropped') for state in states):
+            yield wanted
 
 
 templates = subprocess.run(['git', 'ls-files', '--', APP + '*.html'], capture_output=True, text=True, check=True).stdout.split()
@@ -305,7 +334,11 @@ for line in os.environ.get('STANCES', '').splitlines():
     if not line.strip():
         continue
     aspect_key, _, reason = line.partition('=')
-    reasons[aspect_key.strip()] = REASONS.get(reason.strip(), reason.strip())
+    aspect_key, reason = aspect_key.strip(), reason.strip()
+    if reason not in REASONS and re.fullmatch(r'[a-z]+(?:-[a-z0-9]+)+', reason):
+        print(f'list-stances: FAIL — {aspect_key} gives « {reason} », which names no reason: say why it is not offered, or name the open row that builds it')
+        status = 1
+    reasons[aspect_key] = REASONS.get(reason, reason)
 for aspect_key, reason in sorted(reasons.items()):
     if aspect_key not in offered:
         if aspect_key.split('|')[0] not in unread:
@@ -316,6 +349,9 @@ for aspect_key, reason in sorted(reasons.items()):
         status = 1
     elif offered.get(aspect_key):
         print(f'list-stances: FAIL — {aspect_key} is listed with a reason but offered: remove its line')
+        status = 1
+    for row in closed_rows(reason):
+        print(f'list-stances: FAIL — {aspect_key} waits on row {row}, which is not open: offer it, or say why it is not')
         status = 1
 for aspect_key, has in sorted(offered.items()):
     if not has and aspect_key not in reasons:
