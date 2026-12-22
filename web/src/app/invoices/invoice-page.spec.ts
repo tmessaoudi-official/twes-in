@@ -624,9 +624,8 @@ describe('InvoicePage', () => {
     expect((q('invoice-customer') as HTMLInputElement).value).toBe('');
 
     unread(null);
-    await settle();
+    await vi.waitFor(() => expect(q('invoice-customer-unread')).not.toBeNull());
     expect((q('invoice-customer') as HTMLInputElement).value).toBe('');
-    expect(q('invoice-customer-unread')).not.toBeNull();
   });
 
   // A refused save shows every error and puts the cursor where the first one is, the customer first, then the lines.

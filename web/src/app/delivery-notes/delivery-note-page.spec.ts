@@ -799,9 +799,8 @@ describe('DeliveryNotePage', () => {
     expect((q('delivery-note-customer') as HTMLInputElement).value).toBe('');
 
     unread(null);
-    await settle();
+    await vi.waitFor(() => expect(q('delivery-note-customer-unread')).not.toBeNull());
     expect((q('delivery-note-customer') as HTMLInputElement).value).toBe('');
-    expect(q('delivery-note-customer-unread')).not.toBeNull();
   });
 
   // An open note's customer is read after the note: a save pressed before it lands waits for it.

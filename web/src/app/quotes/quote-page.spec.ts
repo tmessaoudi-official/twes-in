@@ -518,9 +518,8 @@ describe('QuotePage', () => {
     expect((q('quote-customer') as HTMLInputElement).value).toBe('');
 
     unread(null);
-    await settle();
+    await vi.waitFor(() => expect(q('quote-customer-unread')).not.toBeNull());
     expect((q('quote-customer') as HTMLInputElement).value).toBe('');
-    expect(q('quote-customer-unread')).not.toBeNull();
   });
 
   // An open quote's customer is read after the quote: a save pressed before it lands waits for it.
