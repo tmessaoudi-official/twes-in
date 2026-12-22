@@ -32,7 +32,7 @@
         <div>{{ ('fiscal.identifier.' ~ country ~ '.' ~ key)|trans({}, 'fiscal', locale) }} : <bdi>{{ value }}</bdi></div>
       {%- endfor %}
       {%- if buyer.address.line1 %}
-        {% include 'pdf/_address.html.twig' with {address: buyer.address, country: country, abroad: abroad} only %}
+        {% include 'pdf/_address.html.twig' with {address: buyer.address, country: country, abroad: abroad, locale: locale} only %}
       {%- endif %}
       {% if buyer.phone %}<div>{{ 'company.phone'|trans({}, t, locale) }} <bdi dir="ltr">{{ buyer.phone|phone }}</bdi></div>{% endif %}
       {% if buyer.email %}<div>{{ 'company.email'|trans({}, t, locale) }} <bdi>{{ buyer.email }}</bdi></div>{% endif %}
@@ -45,7 +45,7 @@
       {%- for key, value in vendor.identifiers %}
         <div>{{ ('fiscal.identifier.' ~ country ~ '.' ~ key)|trans({}, 'fiscal', locale) }} : <bdi>{{ value }}</bdi></div>
       {%- endfor %}
-      {% include 'pdf/_address.html.twig' with {address: vendor, country: country, abroad: false} only %}
+      {% include 'pdf/_address.html.twig' with {address: vendor, country: country, abroad: false, locale: locale} only %}
       {% if vendor.phone %}<div>{{ 'company.phone'|trans({}, t, locale) }} <bdi dir="ltr">{{ vendor.phone|phone }}</bdi></div>{% endif %}
       {% if vendor.email %}<div>{{ 'company.email'|trans({}, t, locale) }} <bdi>{{ vendor.email }}</bdi></div>{% endif %}
     </div>

@@ -221,7 +221,7 @@ security_notice:
     account_locked:
         heading: 'Mot de passe verrouillé'
         body: 'Votre mot de passe a été verrouillé après plusieurs mots de passe ou codes erronés : personne ne peut se connecter avec lui pour l’instant, pas même s’il est le bon.'
-    locked_until: 'Il reste verrouillé jusqu’au %moment% (fuseau horaire %zone%).'
+    locked_until: 'Il reste verrouillé jusqu’au %moment%, %zone%.'
     unlock: 'Pour le déverrouiller tout de suite, choisissez un nouveau mot de passe avec « Mot de passe oublié » : le lien est envoyé à cette adresse.'
     locked_not_you: 'Si ce n’est pas vous qui avez essayé, quelqu’un tente de deviner votre mot de passe : choisissez-en un que vous n’utilisez nulle part ailleurs, et activez la vérification en deux étapes.'
     code_locked_not_you: 'Si ce n’est pas vous qui avez essayé, votre mot de passe est connu de quelqu’un d’autre : changez-le dès maintenant avec « Mot de passe oublié », et ne le réutilisez nulle part ailleurs.'

@@ -44,8 +44,8 @@ final class TwigStatementTemplateTest extends KernelTestCase
     {
         $html = $this->html('fr', '0.000');
 
-        self::assertStringContainsString('<div><bdi>75001 Paris FR</bdi></div>', $html);
-        self::assertStringContainsString('<div><bdi>1000 Tunis TN</bdi></div>', $html);
+        self::assertStringContainsString('<div><bdi>75001 Paris</bdi></div><div>France</div>', $html);
+        self::assertStringContainsString('<div><bdi>1000 Tunis</bdi></div><div>Tunisie</div>', $html);
     }
 
     private function html(string $language, string $creditBalance): string

@@ -226,7 +226,7 @@ security_notice:
     account_locked:
         heading: 'Password locked'
         body: 'Your password was locked after several wrong passwords or codes: nobody can sign in with it for now, not even when it is the right one.'
-    locked_until: 'It stays locked until %moment% (time zone %zone%).'
+    locked_until: 'It stays locked until %moment%, %zone%.'
     unlock: 'To unlock it now, choose a new password with “Forgot password”: the link is sent to this address.'
     locked_not_you: 'If this was not you trying, someone is guessing your password: choose one you use nowhere else, and turn on two-step verification.'
     code_locked_not_you: 'If it was not you, your password is known to someone else: change it now with “Forgot password”, and use it nowhere else.'

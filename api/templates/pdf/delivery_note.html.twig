@@ -41,7 +41,7 @@
         <div>{{ ('fiscal.identifier.' ~ country ~ '.' ~ key)|trans({}, 'fiscal', locale) }} : <bdi>{{ value }}</bdi></div>
       {%- endfor %}
       {%- if seller.address.line1 %}
-        {% include 'pdf/_address.html.twig' with {address: seller.address, country: country, abroad: abroad} only %}
+        {% include 'pdf/_address.html.twig' with {address: seller.address, country: country, abroad: abroad, locale: locale} only %}
       {%- endif %}
       {% if seller.phone %}<div>{{ 'company.phone'|trans({}, t, locale) }} <bdi dir="ltr">{{ seller.phone|phone }}</bdi></div>{% endif %}
       {% if seller.email %}<div>{{ 'company.email'|trans({}, t, locale) }} <bdi>{{ seller.email }}</bdi></div>{% endif %}
@@ -54,11 +54,11 @@
       {%- for key, value in customer.identifiers %}
         <div>{{ ('fiscal.identifier.' ~ country ~ '.' ~ key)|trans({}, 'fiscal', locale) }} : <bdi>{{ value }}</bdi></div>
       {%- endfor %}
-      {% include 'pdf/_address.html.twig' with {address: customer.billingAddress, country: country, abroad: false} only %}
+      {% include 'pdf/_address.html.twig' with {address: customer.billingAddress, country: country, abroad: false, locale: locale} only %}
       {%- set delivery = header.deliveryAddress %}
       {%- if not delivery.isEmpty() %}
         <h2 style="margin-top: 10px;">{{ 'delivery_note.delivery_address'|trans({}, t, locale) }}</h2>
-        {% include 'pdf/_address.html.twig' with {address: delivery, country: country, abroad: false} only %}
+        {% include 'pdf/_address.html.twig' with {address: delivery, country: country, abroad: false, locale: locale} only %}
       {%- endif %}
     </div>
   </div>

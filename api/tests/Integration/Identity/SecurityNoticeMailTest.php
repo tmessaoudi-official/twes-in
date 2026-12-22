@@ -88,15 +88,18 @@ final class SecurityNoticeMailTest extends KernelTestCase
         $html = (string) $mail->getHtmlBody();
 
         self::assertSame('Sécurité de votre compte twes-in : Mot de passe verrouillé', str_replace("\u{a0}", ' ', (string) $mail->getSubject()));
-        self::assertStringContainsString('jusqu’au 25/10/2026 14:30 (fuseau horaire Africa/Tunis)', $html);
+        self::assertStringContainsString('jusqu’au 25/10/2026 14:30, heure d’Europe centrale (Tunis).', $html);
         self::assertStringContainsString('Mot de passe oublié', $html);
         self::assertStringNotContainsString('il n’y a rien à faire', $html);
 
+        // Where the account has no zone of its own the moment is universal time, which has a name in every language too.
+        $universal = ['fr' => 'temps universel coordonné', 'en' => 'Coordinated Universal Time', 'ar' => 'التوقيت العالمي المنسق'];
         foreach (ShippedLanguages::catalogue()->interface() as $language) {
             $mailer->send(new SecurityNoticeMail('someone@twes.local', $language, SecurityChange::AccountLocked, lockEnd: new LockEnd('2026-10-25 14:30', 'UTC')));
             $html = (string) $this->lastMail()->getHtmlBody();
             self::assertStringNotContainsString('security_notice', $html, $language);
-            self::assertStringContainsString('UTC', $html, $language);
+            self::assertStringContainsString($universal[$language], $html, $language);
+            self::assertDoesNotMatchRegularExpression('#UTC|[A-Z][a-z]+/[A-Z][a-z]+#', strip_tags($html), "$language: a zone's identifier is a code, not a word");
             self::assertStringContainsString('14:30', $html, $language);
         }
     }
@@ -111,7 +114,7 @@ final class SecurityNoticeMailTest extends KernelTestCase
         $mailer->send(new SecurityNoticeMail('someone@twes.local', 'fr', SecurityChange::SecondFactorLocked, lockEnd: new LockEnd('2026-10-25 14:30', 'Africa/Tunis', 'dmy')));
         $html = (string) $this->lastMail()->getHtmlBody();
 
-        self::assertStringContainsString('jusqu’au 25/10/2026 14:30 (fuseau horaire Africa/Tunis)', $html);
+        self::assertStringContainsString('jusqu’au 25/10/2026 14:30, heure d’Europe centrale (Tunis).', $html);
         self::assertStringContainsString('votre mot de passe est connu de quelqu’un d’autre', $html);
         self::assertStringNotContainsString('tente de deviner votre mot de passe', $html);
         self::assertStringNotContainsString('il n’y a rien à faire', $html);
