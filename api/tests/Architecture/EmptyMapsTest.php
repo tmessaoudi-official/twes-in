@@ -73,7 +73,7 @@ final class EmptyMapsTest extends KernelTestCase
     /**
      * The properties of these groups whose schema holds a map, each with whether it is the map itself rather than holds one deeper.
      *
-     * @param class-string $class
+     * @param class-string  $class
      * @param array<string> $groups
      *
      * @return array<string, bool>

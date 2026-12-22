@@ -361,10 +361,10 @@ const WRITES: readonly Kept<Says>[] = [
     name: 'a legal text validated',
     facade: PlatformLegalFacade,
     api: [PlatformLegalApi],
-    keeps: { validate: undefined },
+    keeps: { validate: 'validated' },
     write: async (facade) => {
       await facade.open('mentions', 'fr');
-      return facade.validate();
+      return (await facade.validate('v1')) === 'validated';
     },
   }),
   kept({
