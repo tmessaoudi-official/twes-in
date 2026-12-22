@@ -56,6 +56,7 @@ out=$(run "$d" opcache.interned_strings_buffer=8); check "the default interned s
 out=$(run "$d" realpath_cache_ttl=120); check "the default realpath cache lifetime is refused" $? 1 "$out" "realpath_cache_ttl"
 out=$(run "$d" opcache.preload=); check "no preload is refused" $? 1 "$out" "opcache.preload"
 out=$(run "$d" opcache.preload=/elsewhere/preload.php); check "a preload of another file is refused" $? 1 "$out" "opcache.preload"
+out=$(run "$d" opcache.preload_user=root); check "a preload user named for a server that is not root is refused: PHP ignores it, and it says the server is root" $? 1 "$out" "opcache.preload_user is \"root\""
 d=$(app true); out=$(run "$d"); check "dev packages installed are refused" $? 1 "$out" "dev packages"
 d=$(app false no); out=$(run "$d"); check "a cache not warmed at build, with nothing to preload, is refused" $? 1 "$out" "var/cache/prod"
 d=$(app false yes "0	0	0	0"); out=$(run "$d"); check "a server running as root is refused" $? 1 "$out" "root"

@@ -70,6 +70,10 @@ $preload = (string) ini_get('opcache.preload');
 if ($preload !== $app.'/config/preload.php' || !is_file($preload)) {
     $problems[] = \sprintf('opcache.preload is "%s", not %s/config/preload.php', $preload, $app);
 }
+// The server is not root (below), and PHP then ignores a named preload user, with a warning at every start, and preloads all the same.
+if ('' !== (string) ini_get('opcache.preload_user')) {
+    $problems[] = \sprintf('opcache.preload_user is "%s": PHP reads it only in a server started as root, which this one never is', (string) ini_get('opcache.preload_user'));
+}
 if ([] === (glob($app.'/var/cache/prod/*.preload.php') ?: [])) {
     $problems[] = 'var/cache/prod holds no preload list: the cache was not warmed at build, so nothing is preloaded';
 }

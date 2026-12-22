@@ -101,15 +101,16 @@ services:
       postgres:
         condition: service_healthy
 
-  # The worker (docs/SPEC.md § 7, 2026-10-06 02:44): the api image, reading the queue the API writes to
-  # (api/config/packages/messenger.yaml). It starts once the api is up, so the rows a release expects are brought up to
-  # date one container at a time. It leaves after an hour, or at 96 MB, under PHP's 128, and is started again: a long-lived PHP process is
-  # renewed rather than trusted to free everything. It also runs the schedule
+  # The worker: the api image, reading the queue the API writes to (api/config/packages/messenger.yaml). It starts once
+  # the api is up, so the rows a release expects are brought up to date one container at a time. It leaves after an hour,
+  # or once a message leaves it above 96 MB, far under PHP's own limit (infra/api/conf.d/10-app.ini), and is started
+  # again: a long-lived PHP process is renewed rather than trusted to free everything. It also runs the schedule
   # (api/src/Shared/Infrastructure/Scheduler/Schedule.php), read as the `scheduler_default` transport: one worker, so
   # each task runs once. A consumer reads its transports in order, the next only once the one before is empty: `async`,
   # the mails a person waits for, comes first, then `events`, the outbox a change's listeners wait in, so a signup link
-  # never waits behind every PDF to store (BackgroundTransportsTest). Every 30 seconds it tells the database it still holds its message, so one a killed consumer held is
-  # handed out again after two minutes (messenger.yaml) rather than an hour.
+  # never waits behind every PDF to store (BackgroundTransportsTest). Every 30 seconds it tells the database it still
+  # holds its message, so one a killed consumer held is handed out again after two minutes (messenger.yaml) rather than
+  # an hour.
   worker: &worker
     logging: *logging
     networks: [default, pdf]

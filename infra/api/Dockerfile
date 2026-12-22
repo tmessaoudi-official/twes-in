@@ -81,8 +81,8 @@ ENV BUILD_VERSION=$BUILD_VERSION \
 FROM base AS tools
 ENV APP_ENV=dev
 RUN cp "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
-# php.ini-development caps a CLI process at 128M, and the functional suite alone peaks at 216M: the first container run
-# died with "Allowed memory size of 134217728 bytes exhausted" in the DOM crawler. A test runner is not a web worker.
+# 10-app.ini holds every process to 256M, what a server needs; the whole functional suite in one process, or an
+# analysis of the whole tree, may take more, and grows with the tree. A test runner is not a web worker.
 RUN printf 'memory_limit=-1\n' > "$PHP_INI_DIR/conf.d/40-tools.ini"
 # gnupg: the release tags are signed, and the tests of what signs and verifies them run here.
 # hadolint ignore=DL3008
