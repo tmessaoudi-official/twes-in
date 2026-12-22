@@ -584,12 +584,15 @@ kept something before the connection went keeps its own error: sent again, it wo
 
 ## The queue is stuck
 
-Untried. Mails (invitations, password resets, notifications) leave through the Messenger queue on PostgreSQL; the deep
-health turns red when a message waited over 600 seconds or any message failed for good.
+Untried. Mails (invitations, password resets, notifications) leave through the Messenger queue on PostgreSQL, and so does
+what one module does when another changes, on a queue of its own, `events`: the stock an issued document moves, first of
+all. While the worker is down none of it happens, and none of it is lost: each is stored with the change that caused it.
+The deep health turns red when a message waited over 600 seconds or any message failed for good.
 
-1. Is the worker running? `docker compose … ps worker` and `… logs --tail 100 worker`. The demo sandboxes' builds are
-   the `demo-worker`'s, and the files to import, an import's undo or restore and the files to write the
-   `import-worker`'s, each on a queue of its own, so a mail never waits behind one.
+1. Is the worker running? `docker compose … ps worker` and `… logs --tail 100 worker`. It reads the mails' queue
+   (`async`), then `events`, then the schedule. The demo sandboxes' builds are
+   the `demo-worker`'s, and the files sent to be imported the `import-worker`'s, each on a queue of its own, so a mail
+   never waits behind one.
 2. What waits: `docker compose … exec api bin/console messenger:stats`.
 3. What failed for good after three tries: `… exec api bin/console messenger:failed:show`. Fix the cause (the mail
    relay, usually), then `messenger:failed:retry`.
@@ -601,19 +604,24 @@ health turns red when a message waited over 600 seconds or any message failed fo
 Untried on staging; `app:stock:replay-delivery-note` and `app:stock:replay-invoice` have their tests.
 
 The nightly `app:data:check` mails the operators the check, the company and a count, never a document's contents.
-Stock moves when a delivery note is validated or cancelled, or an invoice or credit note issued, in a listener after the
-commit, so a crash between the two can lose the move; the stock keepers are notified with the document's number.
-A move that failed with an error is recorded: the document's page offers « Remettre le stock à jour » and « C'est réglé »
-to whoever writes the stock, and « À surveiller » lists it, so the company puts it right itself. The steps below are for
-a move lost without a record (a crash), or a company that asks.
+Stock moves when a delivery note is validated or cancelled, or an invoice or credit note issued. The move is stored on
+the `events` queue in the document's own transaction, and the worker runs it: a crash loses nothing, since a move whose
+worker died is handed out again two minutes later, and one that breaks is tried three times more.
+A move that failed with an error is recorded: the stock keepers are notified with the document's number, the document's
+page offers « Remettre le stock à jour » and « C'est réglé » to whoever writes the stock, and « À surveiller » lists it,
+so the company puts it right itself. The replay commands below are for a move that failed for good without that record,
+or a company that asks.
 
-1. Run the check by hand to see the current state: `docker compose … exec api bin/console app:data:check`.
-2. For a delivery note whose move is missing: `… exec api bin/console app:stock:replay-delivery-note <company id>
+1. Is it only waiting? `… exec api bin/console messenger:stats`: messages on `events` are moves still to run, so go to
+   « The queue is stuck » above and replay nothing; they run once the worker does. One on `failed` failed for good: read
+   it (`messenger:failed:show`), fix its cause and `messenger:failed:retry` it, which is the move itself.
+2. Run the check by hand to see the current state: `docker compose … exec api bin/console app:data:check`.
+3. For a delivery note whose move is missing: `… exec api bin/console app:stock:replay-delivery-note <company id>
    <delivery note id>`. It moves what the note says, and answers « already moved: nothing to do » for a note whose stock moved; either
    way the note's recorded failure is settled with it, and leaves its page.
-3. For an issued invoice or credit note whose move is missing: `… exec api bin/console app:stock:replay-invoice <company id>
+4. For an issued invoice or credit note whose move is missing: `… exec api bin/console app:stock:replay-invoice <company id>
    <invoice id>`. It runs the move its issue ran, from the same lines, and answers the same way for one whose stock moved.
-4. Anything else the check names has no replay command yet: read the record, correct it through the screens (an
+5. Anything else the check names has no replay command yet: read the record, correct it through the screens (an
    inventory adjustment says why), and tell the company.
 
 ## A suspected breach
