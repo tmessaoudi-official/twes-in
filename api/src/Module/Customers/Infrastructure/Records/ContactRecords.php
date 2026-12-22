@@ -15,9 +15,9 @@ use App\Records\Application\DeclaresRecordReferences;
 use App\Records\Application\RecordSubject;
 
 /**
- * A contact is deleted through the bin by whoever writes customers, kept a day and put back as it was; what a document
- * received from one is copied there as a name, which no delete touches. What deleting a customer's main contact does
- * to the others is `ContactRemovals`'. Contacts are not merged: a customer's merge moves them.
+ * A contact is deleted through the bin by whoever may delete customers, and put back as it was by whoever writes them;
+ * what a document received from one is copied there as a name, which no delete touches. What deleting a customer's main
+ * contact does to the others is `ContactRemovals`'. Contacts are not merged: a customer's merge moves them.
  */
 final readonly class ContactRecords implements DeclaresRecordReferences
 {

@@ -28,7 +28,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * The people at one customer, reached only through that customer of that company. Read with customer.read, changed
- * with customer.write; the first contact is the primary one, and setting `isPrimary` on another hands it over.
+ * with customer.write; the first contact is the primary one, and setting `isPrimary` on another hands it over. Deleting
+ * one is the records engine's (`record-removals`), with customer.remove.
  */
 #[ApiResource(
     shortName: 'Contact',

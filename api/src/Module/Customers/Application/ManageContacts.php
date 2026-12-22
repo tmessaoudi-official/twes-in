@@ -31,8 +31,8 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * The people at a customer. A customer's first contact is its primary one; making another primary hands it over, and
- * removing the primary contact makes the next one primary. Audited without values: contacts are people.
+ * The people at a customer. A customer's first contact is its primary one; making another primary hands it over, as
+ * deleting it does, which is the records engine's (`ContactRemovals`). Audited without values: contacts are people.
  */
 final readonly class ManageContacts implements DeclaresAuditActions
 {

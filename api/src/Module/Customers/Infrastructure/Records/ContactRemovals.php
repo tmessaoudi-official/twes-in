@@ -116,8 +116,10 @@ final readonly class ContactRemovals implements RemovalEffects, RemovalRestored
     }
 
     /**
-     * The contacts of the customers the query names, locked in the order of their ids so two writers never wait on each
-     * other, then listed by customer in the order the screens list them: the main one first, then by when each was added.
+     * The contacts of the customers the query names, locked in the order of their ids, so two restores never wait on each
+     * other crosswise, then listed by customer in the order the screens list them: the main one first, then by when each
+     * was added. A delete holds the contacts chosen before it comes here, so it can meet another writer crosswise: the
+     * database then stops one of the two, which is answered as busy with nothing done.
      *
      * @param list<string> $ids
      *
