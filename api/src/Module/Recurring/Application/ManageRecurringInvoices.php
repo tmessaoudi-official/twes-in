@@ -60,7 +60,8 @@ final readonly class ManageRecurringInvoices implements DeclaresAuditActions
     }
 
     /**
-     * What the list and a page show of each model, keyed by the model's id.
+     * What the list and a page show of each model and of the last draft made, keyed by its id; one that is not there
+     * any more is left out.
      *
      * @param list<RecurringInvoice> $recurring
      *
@@ -71,6 +72,9 @@ final readonly class ManageRecurringInvoices implements DeclaresAuditActions
         $ids = [];
         foreach ($recurring as $one) {
             $ids[$one->getModelInvoiceId()->toRfc4122()] = $one->getModelInvoiceId();
+            if (null !== $last = $one->getLastInvoiceId()) {
+                $ids[$last->toRfc4122()] = $last;
+            }
         }
 
         return $this->models->describeAll($company, array_values($ids));

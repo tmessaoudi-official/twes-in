@@ -24,7 +24,7 @@ final readonly class RecurringExpenseErasureReferences implements DeclaresErasur
     {
         return [
             ErasureReference::keep('recurring_expense', 'model_expense_id', 'expense', 'The expense a recurring expense copies stays while it does.'),
-            ErasureReference::keep('recurring_expense', 'last_expense_id', 'expense', 'The last expense a recurring expense made stays while it names it.'),
+            ErasureReference::link('recurring_expense', 'last_expense_id', 'expense', 'A schedule that stays no longer points at the last draft it made, until the undo names it again.'),
         ];
     }
 

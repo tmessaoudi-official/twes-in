@@ -35,6 +35,6 @@ final readonly class RecurringInvoiceItemProvider implements ProviderInterface
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         }
 
-        return RecurringInvoiceResource::of($recurring, $this->manage->models($company, [$recurring])[$recurring->getModelInvoiceId()->toRfc4122()] ?? null);
+        return RecurringInvoiceResource::of($recurring, $this->manage->models($company, [$recurring]));
     }
 }

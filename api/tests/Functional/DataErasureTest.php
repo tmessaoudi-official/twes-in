@@ -195,7 +195,7 @@ final class DataErasureTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $erasure = $this->json();
         self::assertSame(['stock_map', 'drafts'], $erasure['parts']);
-        self::assertEqualsCanonicalizing(['venue_area', 'venue_spot', 'venue_structure', 'stock_location', 'invoice', 'payment', 'delivery_note', 'quote'], $erasure['kinds'], 'what the screens read again');
+        self::assertEqualsCanonicalizing(['venue_area', 'venue_spot', 'venue_structure', 'stock_location', 'invoice', 'payment', 'delivery_note', 'quote', 'recurring_invoice'], $erasure['kinds'], 'what the screens read again');
         $kinds = $erasure['kinds'];
         self::assertIsArray($kinds);
         self::assertEqualsCanonicalizing([...$kinds, 'data_erasure'], $this->kindsNamed('data.erased'), 'the answer tells this tab every kind, and the erasure itself');
@@ -487,6 +487,30 @@ final class DataErasureTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
 
         return $this->stringAt($this->json(), 'id');
+    }
+
+    /** The last draft a schedule made is a draft like the others: a link to it keeps nothing, and is put back with it. */
+    public function testTheLastDraftAScheduleMadeGoesWithTheOthersAndIsNamedAgainByTheUndo(): void
+    {
+        $this->signedIn('owner@twes.local', 'owner');
+        $model = $this->invoice();
+        $company = $this->em()->find(Company::class, $this->company->getId()) ?? self::fail('the company vanished');
+        static::getContainer()->get(ManageRecurringInvoices::class)->create($company, Uuid::fromString($model), new Schedule(ScheduleUnit::Month, 1, ScheduleAnchor::LastDay), self::dayAsDate($company, 'first day of next month'), null, null);
+        $last = $this->invoice();
+        $this->em()->getConnection()->executeStatement('UPDATE recurring_invoice SET last_invoice_id = ? WHERE company_id = ?', [$last, $this->companyId()]);
+        $named = fn (): array => $this->texts("SELECT COALESCE(last_invoice_id::text, 'none') FROM recurring_invoice WHERE company_id = '{$this->companyId()}'");
+        $this->stepUp(self::PASSWORD);
+
+        $this->postJson($this->path('data-erasures'), ['parts' => ['drafts']]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $erasureId = $this->stringAt($this->json(), 'id');
+        self::assertSame([$model], $this->texts("SELECT id::text FROM invoice WHERE company_id = '{$this->companyId()}'"), 'only the model stays');
+        self::assertSame(['none'], $named());
+
+        $this->postJson($this->path("data-erasures/$erasureId/undo"), null);
+        self::assertResponseIsSuccessful();
+        self::assertSame([$last], $named());
     }
 
     /**

@@ -149,12 +149,16 @@ final class RecurringInvoiceResource implements ScheduleRequest
     #[Groups([self::READ])]
     public int $drafted = 0;
 
+    /** The last draft made; null while none was, or once that one is deleted. */
     #[ApiProperty(writable: false)]
     #[Groups([self::READ])]
     public ?string $lastInvoiceId = null;
 
-    public static function of(RecurringInvoice $recurring, ?RecurringModel $model): self
+    /** @param array<string, RecurringModel> $models what `models()` read, by id: the model's own words, and whether the last draft is still there */
+    public static function of(RecurringInvoice $recurring, array $models): self
     {
+        $model = $models[$recurring->getModelInvoiceId()->toRfc4122()] ?? null;
+        $last = $recurring->getLastInvoiceId()?->toRfc4122();
         $resource = new self();
         $resource->id = $recurring->getId()->toRfc4122();
         $resource->modelInvoiceId = $recurring->getModelInvoiceId()->toRfc4122();
@@ -174,7 +178,7 @@ final class RecurringInvoiceResource implements ScheduleRequest
         $resource->version = $recurring->getVersion();
         $resource->nextOn = $recurrence->nextOn?->format('Y-m-d');
         $resource->drafted = $recurrence->drafted;
-        $resource->lastInvoiceId = $recurring->getLastInvoiceId()?->toRfc4122();
+        $resource->lastInvoiceId = null !== $last && isset($models[$last]) ? $last : null;
 
         return $resource;
     }

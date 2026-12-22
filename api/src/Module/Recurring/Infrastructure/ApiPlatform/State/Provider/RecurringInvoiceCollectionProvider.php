@@ -31,6 +31,6 @@ final readonly class RecurringInvoiceCollectionProvider implements ProviderInter
         $recurring = $this->manage->list($company);
         $models = $this->manage->models($company, $recurring);
 
-        return array_map(static fn ($one): RecurringInvoiceResource => RecurringInvoiceResource::of($one, $models[$one->getModelInvoiceId()->toRfc4122()] ?? null), $recurring);
+        return array_map(static fn ($one): RecurringInvoiceResource => RecurringInvoiceResource::of($one, $models), $recurring);
     }
 }

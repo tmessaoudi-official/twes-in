@@ -49,6 +49,6 @@ final readonly class ReviseRecurringInvoiceProcessor implements ProcessorInterfa
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason, $refused->params, $refused);
         }
 
-        return RecurringInvoiceResource::of($recurring, $this->manage->models($company, [$recurring])[$recurring->getModelInvoiceId()->toRfc4122()] ?? null);
+        return RecurringInvoiceResource::of($recurring, $this->manage->models($company, [$recurring]));
     }
 }

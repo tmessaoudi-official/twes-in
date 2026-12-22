@@ -226,6 +226,28 @@ final class RecurringExpensesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED, 'nothing copies it any more');
     }
 
+    public function testTheDraftItJustMadeIsDeletedAsAnyDraftAndComesBackAsItsLast(): void
+    {
+        $recurring = $this->recurring($this->expense(), ['unit' => 'week', 'every' => 1]);
+        $this->passEachDay();
+        $draft = $this->draftsOf($recurring)[0];
+        $read = function () use ($recurring): array {
+            $this->getJson($this->path().'/recurring-expenses/'.$recurring);
+            self::assertResponseIsSuccessful();
+
+            return [$this->json()['nextOn'], $this->json()['drafted'], $this->json()['lastExpenseId'] ?? null];
+        };
+
+        $this->postJson($this->path().'/record-removals', ['subject' => 'expense', 'ids' => [$draft]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+        self::assertSame([$this->day(7), 1, null], $read(), 'the schedule goes on, and names no draft that is not there');
+
+        $this->postJson($this->path().'/record-removals/'.$removal.'/restore', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame([$this->day(7), 1, $draft], $read());
+    }
+
     public function testAModelThatCanNoLongerBeCopiedPausesItAndSaysSoOnce(): void
     {
         $stopped = $this->recurring($this->expense(), ['unit' => 'week', 'every' => 1]);

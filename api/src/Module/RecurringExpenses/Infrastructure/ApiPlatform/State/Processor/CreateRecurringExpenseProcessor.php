@@ -47,6 +47,6 @@ final readonly class CreateRecurringExpenseProcessor implements ProcessorInterfa
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason, $refused->params, $refused);
         }
 
-        return RecurringExpenseResource::of($recurring, $this->manage->models($company, [$recurring])[$recurring->getModelExpenseId()->toRfc4122()] ?? null);
+        return RecurringExpenseResource::of($recurring, $this->manage->models($company, [$recurring]));
     }
 }

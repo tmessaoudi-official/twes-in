@@ -332,6 +332,30 @@ final class RecurringInvoicesTest extends ApiTestCase
         self::assertSame($before, $row(), 'put back within the day, as it was');
     }
 
+    /** What comes next is counted from the schedule, never from the last draft: that one is deleted as any draft is. */
+    public function testTheDraftItJustMadeIsDeletedAsAnyDraftAndComesBackAsItsLast(): void
+    {
+        $recurring = $this->recurring($this->issued('100'), self::WEEK, $this->day(0));
+        $this->passEachDay();
+        $draft = $this->draftsOf($recurring)[0];
+        $read = function () use ($recurring): array {
+            $this->getJson($this->path().'/recurring-invoices/'.$recurring);
+            self::assertResponseIsSuccessful();
+
+            return [$this->json()['nextOn'], $this->json()['drafted'], $this->json()['lastInvoiceId'] ?? null];
+        };
+        self::assertSame([$this->day(7), 1, $draft], $read());
+
+        $this->postJson($this->path().'/record-removals', ['subject' => 'invoice', 'ids' => [$draft]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+        self::assertSame([$this->day(7), 1, null], $read(), 'the schedule goes on, and names no draft that is not there');
+
+        $this->postJson($this->path().'/record-removals/'.$removal.'/restore', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame([$this->day(7), 1, $draft], $read());
+    }
+
     public function testSwitchedOffItIsNeitherReadNorRun(): void
     {
         $recurring = $this->recurring($this->issued('100'), $this->monthly($this->day(0)), $this->day(0));

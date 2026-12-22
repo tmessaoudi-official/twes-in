@@ -31,6 +31,6 @@ final readonly class RecurringExpenseCollectionProvider implements ProviderInter
         $recurring = $this->manage->list($company);
         $models = $this->manage->models($company, $recurring);
 
-        return array_map(static fn ($one): RecurringExpenseResource => RecurringExpenseResource::of($one, $models[$one->getModelExpenseId()->toRfc4122()] ?? null), $recurring);
+        return array_map(static fn ($one): RecurringExpenseResource => RecurringExpenseResource::of($one, $models), $recurring);
     }
 }

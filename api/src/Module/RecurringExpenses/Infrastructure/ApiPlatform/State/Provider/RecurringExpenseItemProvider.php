@@ -35,6 +35,6 @@ final readonly class RecurringExpenseItemProvider implements ProviderInterface
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         }
 
-        return RecurringExpenseResource::of($recurring, $this->manage->models($company, [$recurring])[$recurring->getModelExpenseId()->toRfc4122()] ?? null);
+        return RecurringExpenseResource::of($recurring, $this->manage->models($company, [$recurring]));
     }
 }

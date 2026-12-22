@@ -24,7 +24,7 @@ final readonly class RecurringErasureReferences implements DeclaresErasure
     {
         return [
             ErasureReference::keep('recurring_invoice', 'model_invoice_id', 'invoice', 'The invoice a recurring invoice copies stays while it does.'),
-            ErasureReference::keep('recurring_invoice', 'last_invoice_id', 'invoice', 'The last invoice a recurring invoice made stays while it names it.'),
+            ErasureReference::link('recurring_invoice', 'last_invoice_id', 'invoice', 'A schedule that stays no longer points at the last draft it made, until the undo names it again.'),
         ];
     }
 

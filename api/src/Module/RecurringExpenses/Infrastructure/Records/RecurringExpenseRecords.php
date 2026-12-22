@@ -31,7 +31,7 @@ final readonly class RecurringExpenseRecords implements DeclaresRecordReferences
     {
         return [
             RecordReference::uses('recurring_expense', 'model_expense_id', 'expense', RecordMerge::Ignored, 'A schedule drafts from its model: the model stays while the schedule does.'),
-            RecordReference::ignored('recurring_expense', 'last_expense_id', 'expense', 'A schedule points at the last draft it made, a link and not a use: deleting that draft leaves the link to a page that says it is gone, and a restore brings it back.'),
+            RecordReference::ignored('recurring_expense', 'last_expense_id', 'expense', 'A schedule points at the last draft it made, a link and not a use: what comes next is counted from its days. That draft deleted, its list shows no link, and a restore brings it back.'),
         ];
     }
 }

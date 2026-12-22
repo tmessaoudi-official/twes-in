@@ -162,12 +162,16 @@ final class RecurringExpenseResource implements ScheduleRequest
     #[Groups([self::READ])]
     public int $drafted = 0;
 
+    /** The last draft made; null while none was, or once that one is deleted. */
     #[ApiProperty(writable: false)]
     #[Groups([self::READ])]
     public ?string $lastExpenseId = null;
 
-    public static function of(RecurringExpense $recurring, ?RecurringExpenseModel $model): self
+    /** @param array<string, RecurringExpenseModel> $models what `models()` read, by id: the model's own words, and whether the last draft is still there */
+    public static function of(RecurringExpense $recurring, array $models): self
     {
+        $model = $models[$recurring->getModelExpenseId()->toRfc4122()] ?? null;
+        $last = $recurring->getLastExpenseId()?->toRfc4122();
         $recurrence = $recurring->getRecurrence();
         $schedule = $recurrence->schedule;
         $resource = new self();
@@ -190,7 +194,7 @@ final class RecurringExpenseResource implements ScheduleRequest
         $resource->version = $recurring->getVersion();
         $resource->nextOn = $recurrence->nextOn?->format('Y-m-d');
         $resource->drafted = $recurrence->drafted;
-        $resource->lastExpenseId = $recurring->getLastExpenseId()?->toRfc4122();
+        $resource->lastExpenseId = null !== $last && isset($models[$last]) ? $last : null;
 
         return $resource;
     }

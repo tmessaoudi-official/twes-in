@@ -61,7 +61,8 @@ final readonly class ManageRecurringExpenses implements DeclaresAuditActions
     }
 
     /**
-     * What the list and a page show of each model, keyed by the model's id.
+     * What the list and a page show of each model and of the last draft made, keyed by its id; one that is not there
+     * any more is left out.
      *
      * @param list<RecurringExpense> $recurring
      *
@@ -72,6 +73,9 @@ final readonly class ManageRecurringExpenses implements DeclaresAuditActions
         $ids = [];
         foreach ($recurring as $one) {
             $ids[$one->getModelExpenseId()->toRfc4122()] = $one->getModelExpenseId();
+            if (null !== $last = $one->getLastExpenseId()) {
+                $ids[$last->toRfc4122()] = $last;
+            }
         }
 
         return $this->models->describeAll($company, array_values($ids));

@@ -54,7 +54,7 @@ final readonly class InvoiceRecordReferences implements DeclaresRecordReferences
             RecordReference::uses('invoice_reminder', 'invoice_id', 'invoice', RecordMerge::Ignored, 'A reminder chases an issued invoice; one naming a draft keeps it.'),
             RecordReference::uses('invoice_reminder', 'late_fee_invoice_id', 'invoice', RecordMerge::Ignored, 'A reminder names the late-fee invoice it made; that draft is kept, cancelled rather than deleted.'),
             RecordReference::uses('recurring_invoice', 'model_invoice_id', 'invoice', RecordMerge::Ignored, 'A recurring invoice copies its model; the model is kept while it does.'),
-            RecordReference::uses('recurring_invoice', 'last_invoice_id', 'invoice', RecordMerge::Ignored, 'A recurring invoice names the last invoice it made, from which it counts the next; that one is kept.'),
+            RecordReference::ignored('recurring_invoice', 'last_invoice_id', 'invoice', 'A schedule points at the last draft it made, a link and not a use: what comes next is counted from its days. That draft deleted, its list shows no link, and a restore brings it back.'),
             RecordReference::owned('invoice_line', 'invoice_id', 'invoice', RecordMerge::Ignored, 'A line is part of its draft: it goes with it and comes back with it.'),
             RecordReference::owned('invoice_line_tax', 'line_id', 'invoice', RecordMerge::Ignored, 'A line\'s tax is part of its line: it goes before it and comes back after it.')
                 ->below('invoice_line', 'invoice_id'),
