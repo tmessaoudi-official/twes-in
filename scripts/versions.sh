@@ -19,8 +19,7 @@ while read -r file line; do row "${line##* }" "$file" ""; done < <(
   # Every Dockerfile git holds, so one added later is read too.
   git ls-files -z -- '*Dockerfile' '*.Dockerfile' | xargs -0 grep -HoE '^FROM [^[:space:]]+:[^[:space:]]+|COPY --from=[^[:space:]]+:[^[:space:]]+' \
     | sed -E 's/:(FROM |COPY --from=)/ /'
-  grep -HoE '^(REGISTRY|TRIVY)_IMAGE=[^[:space:]]+' scripts/onprem/onprem-check.sh scripts/staging/staging-check.sh \
-    scripts/security/image-scan.sh | sed -E 's/:(REGISTRY|TRIVY)_IMAGE=/ /')
+  git grep -oE '^(REGISTRY|TRIVY)_IMAGE=[^[:space:]]+' -- scripts | grep -v 'tests/' | sed -E 's/:(REGISTRY|TRIVY)_IMAGE=/ /')
 
 echo
 echo "Runtimes"
@@ -28,7 +27,8 @@ row "PHP (api image)" "infra/api/Dockerfile" "$(grep -oE 'php[0-9]+\.[0-9]+' inf
 row "PHP extensions" "infra/api/Dockerfile" "$(grep -oE 'install-php-extensions .*' infra/api/Dockerfile | cut -d' ' -f2-)"
 row "Node major" "web/.nvmrc" "$(cat web/.nvmrc)"
 row "Node engines" "web/package.json" "$(jq -r '.engines.node' web/package.json)"
-row "PostgreSQL serverVersion" "compose.yaml, api/.env, ci.yml" "$(git grep -ohE 'serverVersion=[0-9.]+' -- compose.yaml api/.env .github/workflows/ci.yml | sed 's/^serverVersion=//' | sort -u | paste -sd' ')"
+while IFS=: read -r file version; do row "PostgreSQL serverVersion" "$file" "${version#serverVersion=}"; done < <(
+  git grep -oE 'serverVersion=[0-9.]+' | grep -vE '^(docs/|[^:]*\.md:|([^:]*/)?tests/)' | sort -u)
 # Every version a Dockerfile takes as a build argument (pgBackRest, restic, curl, PSScriptAnalyzer, Playwright, and any
 # added later); an empty default, such as the build's own number, is filled at build and is no pin.
 while IFS=: read -r file _ arg; do row "${arg%%=*}" "$file" "${arg#*=}"; done < <(

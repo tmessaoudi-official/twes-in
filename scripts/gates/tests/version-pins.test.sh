@@ -8,7 +8,7 @@ pass=0; fail=0
 check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo "  ok   $1"; else fail=$((fail+1)); echo "  FAIL $1 (exit $2, wanted $3 with '$5')"; echo "$4" | sed 's/^/       /'; fi; }
 # A tree in which every copy of every pin agrees, shaped like the real files.
 tree() {
-  local d; d=$(mktemp -d)
+  local d; d=$(mktemp -d); git -C "$d" init -q
   mkdir -p "$d/infra/api" "$d/infra/web" "$d/infra/postgres" "$d/infra/monitor" "$d/api" "$d/web"
   cat > "$d/compose.yaml" <<'EOF'
 services:
@@ -63,7 +63,7 @@ EOF
 EOF
   echo "$d"
 }
-run() { bash "$GATE" --root "$1" 2>&1; }
+run() { git -C "$1" add -A && bash "$GATE" --root "$1" 2>&1; }
 echo "version-pins gate"
 
 d=$(tree); out=$(run "$d"); check "every copy agreeing passes" $? 0 "$out" "OK — 12 pins agree"
@@ -76,6 +76,17 @@ out=$(run "$d"); check "the deploy overlay's database address on another major i
 
 d=$(tree); sed -i 's/serverVersion=18/serverVersion=17/' "$d/api/.env"
 out=$(run "$d"); check "a serverVersion that is not the image's major is named with its file" $? 1 "$out" "api/.env"
+
+# A copy is found wherever it is written: the shop's script served a restored copy to a Doctrine told another major.
+for copy in scripts/onprem/twes scripts/backup/restore-drill.sh Makefile; do
+  d=$(tree); mkdir -p "$d/scripts/backup"
+  printf 'compose exec -e "DATABASE_URL_TEMPLATE=postgresql://twes_app:{p}@backup:1/twes?serverVersion=17&charset=utf8" api true\n' > "$d/$copy"
+  out=$(run "$d"); check "a serverVersion on another major in $copy is named with its file" $? 1 "$out" "serverVersion=17 in $copy, the postgres image is 18"
+done
+d=$(tree); mkdir -p "$d/docs" "$d/api/tests"; printf 'serverVersion=16 as an example\n' | tee "$d/docs/OLD.md" > "$d/api/tests/UrlTest.php"
+out=$(run "$d"); check "an example in a document or a test is no address" $? 0 "$out" "OK"
+d=$(tree); printf 'APP_ENV=dev\n' > "$d/api/.env"
+out=$(run "$d"); check "an address that disappeared from api/.env is refused, not skipped" $? 1 "$out" "serverVersion: found none in api/.env"
 
 d=$(tree); sed -i 's/">=8.5"/">=8.4"/' "$d/api/composer.json"
 out=$(run "$d"); check "composer.json's php floor apart from the image is refused" $? 1 "$out" "PHP"

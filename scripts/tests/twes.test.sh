@@ -938,8 +938,9 @@ out=$(OUTCOME_DIR=$TMPDIR/outcome twes "$d" tick); check "a monthly restore chec
 # that hold on a copy against it, from the api, as the application's own role, and tells the backup service what they
 # found, which writes it down as restore-check-data, read and told as every outcome.
 rm -f "$TMPDIR/outcome/restore-check"; echo "1796850000 5499" > "$TMPDIR/outcome/restore-check.serving"; rm -f "$TMPDIR/copy-checked" "$TMPDIR/served"
+served_major=$(sed -nE 's/^ *image: postgres:([0-9]+).*/\1/p' "$HERE/../compose.yaml")  # the server the copy is served by
 d=$(installed); out=$(COPY_SAID=' [OK] Nothing found.\n' OUTCOME_DIR=$TMPDIR/outcome twes "$d" tick)
-check "a copy served: the data checks that hold on a copy run on it" $? 0 "$(cat "$TMPDIR/copy-checked" 2>&1)" "postgresql://twes_app:{postgres_app_password}@backup:5499/twes?serverVersion=18&charset=utf8 api bin/console app:data:check --restored-copy"
+check "a copy served: the data checks that hold on a copy run on it" $? 0 "$(cat "$TMPDIR/copy-checked" 2>&1)" "postgresql://twes_app:{postgres_app_password}@backup:5499/twes?serverVersion=$served_major&charset=utf8 api bin/console app:data:check --restored-copy"
 check "  and what they found told the backup service" 0 0 "$(cat "$TMPDIR/served" 2>&1)" "exec -T backup twes-backup served clean"
 rm -f "$TMPDIR/served"; d=$(installed); out=$(COPY_EXIT=1 COPY_SAID=' [ERROR] Found: 3.\n' OUTCOME_DIR=$TMPDIR/outcome twes "$d" tick)
 check "  what they found counted" $? 0 "$(cat "$TMPDIR/served" 2>&1)" "twes-backup served found 3"

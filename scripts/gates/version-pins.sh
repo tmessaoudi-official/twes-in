@@ -10,7 +10,9 @@
 #                          monitor's edge (infra/monitor/compose.yaml), tag and digest alike (release-overlay.sh wants both)
 #   monitor postgres       the monitor's error-tracker database (infra/monitor/compose.yaml) = compose.yaml's postgres,
 #                          so one bump moves every server this project runs
-#   serverVersion          every database address (compose.yaml, compose.prod.yaml's templates, compose.deploy.yaml, api/.env*) = the postgres image's major
+#   serverVersion          every database address of the tree, wherever a tracked file writes one (the compose files,
+#                          api/.env*, the shop's script, the restore drill, the Makefile; the tests and the documents
+#                          write examples) = the postgres image's major
 #   PHP                    infra/api/Dockerfile's frankenphp tag = composer.json's floor
 #   Node                   web/.nvmrc = infra/web/Dockerfile's node image = web/package.json engines; and the
 #                          tools image (infra/web/tools.Dockerfile) runs the same full version
@@ -67,15 +69,17 @@ if [[ -z "$monitor_pg" ]]; then problem "postgres image: found none in infra/mon
 elif [[ -n "$compose_pg" && "$monitor_pg" != "$compose_pg" ]]; then problem "postgres image: infra/monitor/compose.yaml runs $(inline "$monitor_pg"), compose.yaml $compose_pg"; fi
 
 # serverVersion follows the image's major
-found=0
-for file in compose.yaml compose.prod.yaml compose.deploy.yaml api/.env api/.env.*; do
-  [[ -f "$root/$file" ]] || continue
-  while read -r v; do
-    found=$((found + 1))
-    [[ -n "$pg_major" && "${v%%.*}" != "$pg_major" ]] && problem "serverVersion=$v in $file, the postgres image is $pg_major"
-  done < <(grep -oE 'serverVersion=[0-9.]+' "$root/$file" | sed 's/^serverVersion=//')
+declare -A addressed=()
+while IFS=: read -r file v; do
+  [[ "$file" == docs/* || "$file" == *.md || "$file" == tests/* || "$file" == */tests/* ]] && continue
+  addressed[$file]=1
+  v=${v#serverVersion=}
+  [[ -n "$pg_major" && "${v%%.*}" != "$pg_major" ]] && problem "serverVersion=$v in $file, the postgres image is $pg_major"
+done < <(git -C "$root" grep -oE 'serverVersion=[0-9.]+')
+# The two addresses every clone needs: one gone, or a tree git cannot search, is refused rather than read as agreement.
+for file in compose.yaml api/.env; do
+  [[ -n "${addressed[$file]:-}" ]] || problem "serverVersion: found none in $file"
 done
-((found)) || problem "serverVersion: found none in compose.yaml or api/.env*"
 
 # PHP minor
 image_php=$(grab infra/api/Dockerfile 'frankenphp:[^[:space:]]*-php[0-9]+\.[0-9]+' | sed 's/.*-php//' | head -1)
