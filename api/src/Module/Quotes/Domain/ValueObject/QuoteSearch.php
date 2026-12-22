@@ -26,7 +26,9 @@ final readonly class QuoteSearch
     /**
      * @param list<QuoteStatus>           $statuses
      * @param list<Uuid>                  $customers
-     * @param array<string, 'asc'|'desc'> $order     one of SORTS per key, in the order it applies
+     * @param array<string, 'asc'|'desc'> $order          one of SORTS per key, in the order it applies
+     * @param list<Uuid>                  $customersNamed the customers the list shows by a name holding the words, whose
+     *                                                    documents the words find too; empty, only what the documents hold
      */
     public function __construct(
         public ?string $text = null,
@@ -34,12 +36,23 @@ final readonly class QuoteSearch
         public array $customers = [],
         public array $order = [],
         public ?DateRange $issueDate = null,
+        public array $customersNamed = [],
     ) {
+    }
+
+    /**
+     * The same search finding too the documents of these customers, whom the list shows by a name holding the words.
+     *
+     * @param list<Uuid> $customersNamed
+     */
+    public function withCustomersNamed(array $customersNamed): self
+    {
+        return clone($this, ['customersNamed' => $customersNamed]);
     }
 
     /** The same search with no status named, which is what a status chip's count is made under. */
     public function withoutStatus(): self
     {
-        return new self($this->text, [], $this->customers, [], $this->issueDate);
+        return new self($this->text, [], $this->customers, [], $this->issueDate, $this->customersNamed);
     }
 }

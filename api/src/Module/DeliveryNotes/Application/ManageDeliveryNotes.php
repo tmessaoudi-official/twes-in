@@ -96,7 +96,13 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
      */
     public function search(Company $company, DeliveryNoteSearch $search, PageRequest $page): Page
     {
-        return $this->notes->search($company->getId(), $search, $page);
+        return $this->notes->search($company->getId(), $this->findingShownNames($company, $search), $page);
+    }
+
+    /** Words find a document by its customer's name today as well as by the one it kept: a draft keeps none, and a customer renamed or merged since goes by another. */
+    private function findingShownNames(Company $company, DeliveryNoteSearch $search): DeliveryNoteSearch
+    {
+        return $search->withCustomersNamed($this->customers->idsShownAs($company->getId(), $search->text ?? ''));
     }
 
     /**
@@ -106,7 +112,7 @@ final readonly class ManageDeliveryNotes implements DeclaresAuditActions
      */
     public function statusCounts(Company $company, DeliveryNoteSearch $search): array
     {
-        return $this->notes->statusCounts($company->getId(), $search);
+        return $this->notes->statusCounts($company->getId(), $this->findingShownNames($company, $search));
     }
 
     /** @throws DeliveryNoteNotFound */

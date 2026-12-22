@@ -30,8 +30,10 @@ final readonly class DeliveryNoteSearch
     /**
      * @param list<DeliveryNoteStatus>    $statuses
      * @param list<Uuid>                  $customers
-     * @param array<string, 'asc'|'desc'> $order     one of SORTS per key, in the order it applies
-     * @param string                      $timezone  the company's, which a delivery's day is read in
+     * @param array<string, 'asc'|'desc'> $order          one of SORTS per key, in the order it applies
+     * @param string                      $timezone       the company's, which a delivery's day is read in
+     * @param list<Uuid>                  $customersNamed the customers the list shows by a name holding the words, whose
+     *                                                    documents the words find too; empty, only what the documents hold
      */
     public function __construct(
         public ?string $text = null,
@@ -41,12 +43,23 @@ final readonly class DeliveryNoteSearch
         public ?DateRange $issueDate = null,
         public ?DateRange $deliveryDate = null,
         public string $timezone = 'UTC',
+        public array $customersNamed = [],
     ) {
+    }
+
+    /**
+     * The same search finding too the documents of these customers, whom the list shows by a name holding the words.
+     *
+     * @param list<Uuid> $customersNamed
+     */
+    public function withCustomersNamed(array $customersNamed): self
+    {
+        return clone($this, ['customersNamed' => $customersNamed]);
     }
 
     /** The same search with no status named, which is what a status chip's count is made under. */
     public function withoutStatus(): self
     {
-        return new self($this->text, [], $this->customers, [], $this->issueDate, $this->deliveryDate, $this->timezone);
+        return new self($this->text, [], $this->customers, [], $this->issueDate, $this->deliveryDate, $this->timezone, $this->customersNamed);
     }
 }

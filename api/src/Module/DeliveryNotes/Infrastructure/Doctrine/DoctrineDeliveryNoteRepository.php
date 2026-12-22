@@ -33,6 +33,11 @@ final readonly class DoctrineDeliveryNoteRepository implements DeliveryNoteRepos
 {
     /** The condition the delivery note trigram index answers; `SearchIndexesTest` proves the pair. */
     public const string MATCHES_WORDS = "SEARCH_TEXT(n.number, n.customerReference, JSON_VALUES(n.customerSnapshot), n.receivedByName) LIKE CONCAT('%', SEARCH_TEXT(:text), '%')";
+    /**
+     * The words, or the customers the list shows by them: an OR on the document's own columns, each half answered by its
+     * own index (idx_delivery_note_search, idx_delivery_note_customer), as `SearchIndexesTest` holds.
+     */
+    public const string MATCHES_WORDS_OR_CUSTOMERS = '('.self::MATCHES_WORDS.' OR n.customer IN (:customersNamed))';
 
     private const array SORTED_BY = [
         'number' => 'n.number',
@@ -111,7 +116,10 @@ final readonly class DoctrineDeliveryNoteRepository implements DeliveryNoteRepos
             ->leftJoin('c.mergedInto', 'ck')
             ->where('n.company = :company')->setParameter('company', $companyId, 'uuid');
         $words = TypedText::trimmed($search->text ?? '');
-        if (mb_strlen($words) >= SearchText::SHORTEST) {
+        if (mb_strlen($words) >= SearchText::SHORTEST && [] !== $search->customersNamed) {
+            $query->andWhere(self::MATCHES_WORDS_OR_CUSTOMERS)->setParameter('text', SearchText::escapeLike($words))
+                ->setParameter('customersNamed', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->customersNamed), ArrayParameterType::STRING);
+        } elseif (mb_strlen($words) >= SearchText::SHORTEST) {
             $query->andWhere(self::MATCHES_WORDS)->setParameter('text', SearchText::escapeLike($words));
         } elseif ('' !== $words) {
             $query->andWhere('LOWER(n.number) = LOWER(:number)')->setParameter('number', $words);

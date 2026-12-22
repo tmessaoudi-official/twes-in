@@ -108,7 +108,13 @@ final readonly class ManageInvoices implements DeclaresAuditActions
      */
     public function search(Company $company, InvoiceSearch $search, PageRequest $page): Page
     {
-        return $this->invoices->search($company->getId(), $search, $page);
+        return $this->invoices->search($company->getId(), $this->findingShownNames($company, $search), $page);
+    }
+
+    /** Words find a document by its customer's name today as well as by the one it kept: a draft keeps none, and a customer renamed or merged since goes by another. */
+    private function findingShownNames(Company $company, InvoiceSearch $search): InvoiceSearch
+    {
+        return $search->withCustomersNamed($this->customers->idsShownAs($company->getId(), $search->text ?? ''));
     }
 
     /**
@@ -119,7 +125,7 @@ final readonly class ManageInvoices implements DeclaresAuditActions
      */
     public function statusCounts(Company $company, InvoiceSearch $search): array
     {
-        return $this->invoices->statusCounts($company->getId(), $search, $this->clock->now()->setTimezone(new \DateTimeZone($company->getTimezone()))->setTime(0, 0));
+        return $this->invoices->statusCounts($company->getId(), $this->findingShownNames($company, $search), $this->clock->now()->setTimezone(new \DateTimeZone($company->getTimezone()))->setTime(0, 0));
     }
 
     /** @throws InvoiceNotFound */

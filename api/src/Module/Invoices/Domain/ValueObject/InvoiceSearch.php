@@ -31,16 +31,18 @@ final readonly class InvoiceSearch
 
     /**
      * @param list<InvoiceStatus>         $statuses
-     * @param list<InvoiceKind>           $documentTypes the kinds a person sees, a deposit told apart from an invoice
+     * @param list<InvoiceKind>           $documentTypes  the kinds a person sees, a deposit told apart from an invoice
      * @param list<Uuid>                  $customers
-     * @param array<string, 'asc'|'desc'> $order         one of SORTS per key, in the order it applies
-     * @param ?\DateTimeImmutable         $overdueOn     the company's own day, when overdue is among the statuses wanted: an
-     *                                                   invoice, issued or partly paid, whose due day has passed. Overdue is
-     *                                                   what a person sees in the status column and not a status the
-     *                                                   document holds, so it is asked for as one and answered by the same
-     *                                                   rule the screen shows (docs/SPEC.md § 7, 2026-09-16), OR'd with the
-     *                                                   statuses.
-     * @param list<Uuid>                  $ids           the rows a person selected, for a file of just those; empty, any
+     * @param array<string, 'asc'|'desc'> $order          one of SORTS per key, in the order it applies
+     * @param ?\DateTimeImmutable         $overdueOn      the company's own day, when overdue is among the statuses wanted: an
+     *                                                    invoice, issued or partly paid, whose due day has passed. Overdue is
+     *                                                    what a person sees in the status column and not a status the
+     *                                                    document holds, so it is asked for as one and answered by the same
+     *                                                    rule the screen shows (docs/SPEC.md § 7, 2026-09-16), OR'd with the
+     *                                                    statuses.
+     * @param list<Uuid>                  $ids            the rows a person selected, for a file of just those; empty, any
+     * @param list<Uuid>                  $customersNamed the customers the list shows by a name holding the words, whose
+     *                                                    documents the words find too; empty, only what the documents hold
      */
     public function __construct(
         public ?string $text = null,
@@ -54,18 +56,29 @@ final readonly class InvoiceSearch
         public ?DecimalRange $totalGross = null,
         public ?DecimalRange $amountDue = null,
         public array $ids = [],
+        public array $customersNamed = [],
     ) {
+    }
+
+    /**
+     * The same search finding too the documents of these customers, whom the list shows by a name holding the words.
+     *
+     * @param list<Uuid> $customersNamed
+     */
+    public function withCustomersNamed(array $customersNamed): self
+    {
+        return clone($this, ['customersNamed' => $customersNamed]);
     }
 
     /** The same search with no status named, which is what a status chip's count is made under. */
     public function withoutStatus(): self
     {
-        return new self($this->text, [], $this->documentTypes, $this->customers, [], null, $this->issueDate, $this->dueDate, $this->totalGross, $this->amountDue, $this->ids);
+        return new self($this->text, [], $this->documentTypes, $this->customers, [], null, $this->issueDate, $this->dueDate, $this->totalGross, $this->amountDue, $this->ids, $this->customersNamed);
     }
 
     /** The same search asking only for what is overdue on that day: what the overdue chip would list. */
     public function onlyOverdue(\DateTimeImmutable $today): self
     {
-        return new self($this->text, [], $this->documentTypes, $this->customers, [], $today, $this->issueDate, $this->dueDate, $this->totalGross, $this->amountDue, $this->ids);
+        return new self($this->text, [], $this->documentTypes, $this->customers, [], $today, $this->issueDate, $this->dueDate, $this->totalGross, $this->amountDue, $this->ids, $this->customersNamed);
     }
 }

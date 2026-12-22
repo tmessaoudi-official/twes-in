@@ -33,6 +33,15 @@ interface CustomerRepository
     public function pick(Uuid $companyId, string $words, int $limit): array;
 
     /**
+     * The customers whose documents show a name holding the words: each customer so named today, a deactivated one too,
+     * and every customer merged into it, whose documents show the customer kept; the own name of a customer merged away
+     * is shown nowhere. Uncapped, as it narrows a list rather than fills a picker; none for words too short to search.
+     *
+     * @return list<Uuid>
+     */
+    public function idsShownAs(Uuid $companyId, string $words): array;
+
+    /**
      * Those of these ids that belong to the company, in no particular order. Unlike `pick`, it does NOT leave out a
      * customer that has been deactivated: a document written last year still names who it was for.
      *

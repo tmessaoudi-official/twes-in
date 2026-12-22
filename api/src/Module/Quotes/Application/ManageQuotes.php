@@ -86,7 +86,13 @@ final readonly class ManageQuotes implements DeclaresAuditActions
      */
     public function search(Company $company, QuoteSearch $search, PageRequest $page): Page
     {
-        return $this->quotes->search($company->getId(), $search, $page);
+        return $this->quotes->search($company->getId(), $this->findingShownNames($company, $search), $page);
+    }
+
+    /** Words find a document by its customer's name today as well as by the one it kept: a draft keeps none, and a customer renamed or merged since goes by another. */
+    private function findingShownNames(Company $company, QuoteSearch $search): QuoteSearch
+    {
+        return $search->withCustomersNamed($this->customers->idsShownAs($company->getId(), $search->text ?? ''));
     }
 
     /**
@@ -96,7 +102,7 @@ final readonly class ManageQuotes implements DeclaresAuditActions
      */
     public function statusCounts(Company $company, QuoteSearch $search): array
     {
-        return $this->quotes->statusCounts($company->getId(), $search);
+        return $this->quotes->statusCounts($company->getId(), $this->findingShownNames($company, $search));
     }
 
     /** @throws QuoteNotFound */

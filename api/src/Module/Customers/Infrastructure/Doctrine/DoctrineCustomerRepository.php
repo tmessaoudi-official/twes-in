@@ -19,6 +19,7 @@ use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
 use App\Shared\Infrastructure\Doctrine\Intervals;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
+use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Shared\Infrastructure\Doctrine\SearchText;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\LockMode;
@@ -178,6 +179,37 @@ final readonly class DoctrineCustomerRepository implements CustomerRepository
         $customers = $query->orderBy('c.number', \SortDirection::Ascending)->setMaxResults($limit)->getQuery()->getResult();
 
         return $customers;
+    }
+
+    public function idsShownAs(Uuid $companyId, string $words): array
+    {
+        $words = TypedText::trimmed($words);
+        if (mb_strlen($words) < SearchText::SHORTEST) {
+            return [];
+        }
+        // A name holding the words is also a customer the list's own search finds, whose index reads few rows; the name
+        // alone then decides among them.
+        $named = self::ids($this->entityManager->createQueryBuilder()
+            ->select('c.id')->from(Customer::class, 'c')
+            ->where('c.company = :company')->setParameter('company', $companyId, 'uuid')
+            ->andWhere('c.mergedInto IS NULL')
+            ->andWhere(self::MATCHES_WORDS)->setParameter('text', SearchText::escapeLike($words))
+            ->andWhere("SEARCH_TEXT(c.name) LIKE CONCAT('%', SEARCH_TEXT(:text), '%')"));
+        if ([] === $named) {
+            return [];
+        }
+
+        return [...$named, ...self::ids($this->entityManager->createQueryBuilder()
+            ->select('c.id')->from(Customer::class, 'c')
+            ->where('c.company = :company')->setParameter('company', $companyId, 'uuid')
+            ->andWhere('c.mergedInto IN (:kept)')
+            ->setParameter('kept', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $named), ArrayParameterType::STRING))];
+    }
+
+    /** @return list<Uuid> a single column is handed back as the database gives it, its type never converted: the id's text */
+    private static function ids(QueryBuilder $query): array
+    {
+        return array_values(array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $query->getQuery()->getSingleColumnResult()));
     }
 
     public function ofNumberInCompany(string $number, Uuid $companyId): ?Customer

@@ -531,6 +531,86 @@ final class CustomerMergeTest extends ApiTestCase
         self::assertSame([[$issued[1], 'Carthage Conseil']], array_map(static fn (mixed $document): array => \is_array($document) ? [$document['id'] ?? null, $document['party'] ?? null] : [], $this->arrayAt($this->json(), 'documents')));
     }
 
+    /** @return iterable<string, array{string, string, string}> a list, its status chips, and the act that gives one of its drafts its number */
+    public static function documentLists(): iterable
+    {
+        yield 'invoices' => ['invoices', 'invoice-status-counts', 'issue'];
+        yield 'quotes' => ['quotes', 'quote-status-counts', 'send'];
+        yield 'delivery notes' => ['delivery-notes', 'delivery-note-status-counts', 'validate'];
+    }
+
+    /**
+     * Each documents list finds a document by the customer name it shows as well as by the one the document kept when it
+     * was issued, sent or validated: the customer kept for one merged away, a customer renamed by its name now, and a
+     * draft, which keeps no name yet, by its customer's. Its status chips count what it finds.
+     */
+    #[DataProvider('documentLists')]
+    public function testDocumentsAreFoundByTheCustomerNameTheListShows(string $list, string $counts, string $act): void
+    {
+        $this->signedIn();
+        [$kept, $merged, $renamed] = [$this->customerId('C-001'), $this->customerId('C-002'), $this->customerId('C-004')];
+        // Issued for real, so each document keeps its customer's name as it was that day.
+        foreach (['C-002', 'C-004'] as $number) {
+            $customer = $this->em()->find(Customer::class, Uuid::fromString($this->customerId($number)));
+            self::assertNotNull($customer);
+            $profile = $customer->getProfile();
+            $customer->revise($number, new CustomerProfile($profile->kind, $profile->name, identifiers: $profile->identifiers, billingAddress: new PostalAddress('12, rue du Lac', null, '1053', 'Tunis', 'TN')), null, $customer->getTaxRegime(), [], true, self::heldNow());
+        }
+        $this->em()->flush();
+        $drafted = fn (string $customer): string => match ($list) {
+            'invoices' => $this->anInvoice($customer),
+            'quotes' => $this->aQuote($customer),
+            default => $this->aDeliveryNote($customer),
+        };
+        $issued = function (string $customer) use ($drafted, $list, $act): string {
+            $id = $drafted($customer);
+            $this->postJson($this->path("$list/$id/$act"), null);
+            self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+
+            return $id;
+        };
+        $draft = $drafted($renamed);
+        self::assertSame([$draft], $this->documentsFound($list, 'visserie'));
+        self::assertSame(1, $this->documentsCounted($counts, 'visserie'));
+
+        // Issued, so the document of the customer merged away still names it: a merge moves a draft to the customer kept.
+        [$sfax, $sud] = [$issued($merged), $issued($renamed)];
+        $this->merged($kept, [$merged]);
+        // The customer merged away is now « Comptoir Sfax », a name no screen shows, as its documents show the one kept.
+        foreach ([$kept => 'Quincaillerie Nord', $renamed => 'Atlas Boulonnerie', $merged => 'Comptoir Sfax'] as $id => $name) {
+            $this->em()->getConnection()->executeStatement('UPDATE customer SET name = ? WHERE id = ?', [$name, $id]);
+        }
+
+        $both = [$draft, $sud];
+        sort($both);
+        self::assertSame($both, $this->documentsFound($list, 'atlas'));
+        self::assertSame([$sfax], $this->documentsFound($list, 'quincaillerie'));
+        self::assertSame([], $this->documentsFound($list, 'comptoir'));
+        self::assertSame([$sud], $this->documentsFound($list, 'visserie du sud'), 'by the name it was issued to as well');
+        self::assertSame([$sfax], $this->documentsFound($list, 'carthage conseil sfax'), 'by the name it was issued to as well');
+        self::assertSame([1, 2, 0], [$this->documentsCounted($counts, 'quincaillerie'), $this->documentsCounted($counts, 'atlas'), $this->documentsCounted($counts, 'comptoir')]);
+    }
+
+    /** @return list<string> the ids of the documents a list finds for these words, sorted */
+    private function documentsFound(string $list, string $words): array
+    {
+        $this->getJson($this->path($list.'?q='.rawurlencode($words)));
+        self::assertResponseIsSuccessful();
+        $ids = array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList());
+        sort($ids);
+
+        return $ids;
+    }
+
+    /** How many documents a list's status chips count for these words, all statuses together. */
+    private function documentsCounted(string $counts, string $words): mixed
+    {
+        $this->getJson($this->path($counts.'?q='.rawurlencode($words)));
+        self::assertResponseIsSuccessful();
+
+        return $this->json()['all'] ?? null;
+    }
+
     /**
      * The lists narrowed to the customer kept show what stays with the customer merged away too, named and sorted as the
      * customer kept, while each document still names the customer it was made out to.

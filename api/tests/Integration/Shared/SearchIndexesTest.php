@@ -97,17 +97,29 @@ final class SearchIndexesTest extends KernelTestCase
         self::assertMatchesRegularExpression('/\b(\w+)\.company_id = \? AND LOWER\(\1\.name\) = LOWER\(\?\)/', $sql);
     }
 
+    /** @return iterable<string, array{class-string, string, string, string, string}> the entity, its alias, the condition, its words' index and its party's */
+    public static function searchesByPartyToo(): iterable
+    {
+        yield 'invoices' => [Invoice::class, 'i', DoctrineInvoiceRepository::MATCHES_WORDS_OR_CUSTOMERS, 'idx_invoice_search', 'idx_invoice_customer'];
+        yield 'delivery notes' => [DeliveryNote::class, 'n', DoctrineDeliveryNoteRepository::MATCHES_WORDS_OR_CUSTOMERS, 'idx_delivery_note_search', 'idx_delivery_note_customer'];
+        yield 'quotes' => [Quote::class, 'q', DoctrineQuoteRepository::MATCHES_WORDS_OR_CUSTOMERS, 'idx_quote_search', 'idx_quote_customer'];
+        yield 'purchase orders' => [PurchaseOrder::class, 'o', DoctrinePurchaseOrderRepository::MATCHES_WORDS_OR_VENDORS, 'idx_purchase_order_search', 'idx_purchase_order_vendor'];
+    }
+
     /**
-     * The orders list's words also take the orders of the vendors it shows by those words. The OR stays on the order's own
-     * columns, so each half keeps its index: the words their trigram one, the vendors the order's vendor one; a half no
-     * index answers would read the table whole, which no result would show.
+     * A documents list's words also take the documents of the customers, or the vendors, it shows by those words. The OR
+     * stays on the document's own columns, so each half keeps its index: the words their trigram one, the parties the
+     * document's party one; a half no index answers would read the table whole, which no result would show.
+     *
+     * @param class-string $entity
      */
-    public function testTheOrdersWordsOrTheirVendorsAreAnsweredByTheirTwoIndexes(): void
+    #[DataProvider('searchesByPartyToo')]
+    public function testTheWordsOrThePartiesAreAnsweredByTheirTwoIndexes(string $entity, string $alias, string $condition, string $words, string $party): void
     {
         self::bootKernel();
         $em = static::getContainer()->get(EntityManagerInterface::class);
-        $sql = $em->createQueryBuilder()->select('o.id')->from(PurchaseOrder::class, 'o')
-            ->where(DoctrinePurchaseOrderRepository::MATCHES_WORDS_OR_VENDORS)
+        $sql = $em->createQueryBuilder()->select("$alias.id")->from($entity, $alias)
+            ->where($condition)
             ->getQuery()->getSQL();
         self::assertIsString($sql);
         self::assertSame(2, substr_count($sql, '?'), $sql);
@@ -123,8 +135,8 @@ final class SearchIndexesTest extends KernelTestCase
             $connection->rollBack();
         }
 
-        self::assertStringContainsString('idx_purchase_order_search', $plan, $plan);
-        self::assertStringContainsString('idx_purchase_order_vendor', $plan, $plan);
+        self::assertStringContainsString($words, $plan, $plan);
+        self::assertStringContainsString($party, $plan, $plan);
         self::assertStringNotContainsString('Seq Scan', $plan, $plan);
     }
 }

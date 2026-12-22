@@ -61,6 +61,13 @@ final class InMemoryCustomers implements CustomerRepository
         return \array_slice($found, 0, $limit);
     }
 
+    public function idsShownAs(Uuid $companyId, string $words): array
+    {
+        $shown = array_filter($this->ofCompany($companyId), static fn (Customer $c): bool => '' !== $words && InMemorySearch::finds($words, '', [$c->standingFor()->getProfile()->name]));
+
+        return array_values(array_map(static fn (Customer $c): Uuid => $c->getId(), $shown));
+    }
+
     public function ofIdsInCompany(array $ids, Uuid $companyId): array
     {
         $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
