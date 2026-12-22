@@ -125,6 +125,23 @@ describe('ProductScanDetails', () => {
     expect(lines.join('|')).not.toContain('Empty');
   });
 
+  it('counts everything in stock of a product held in more lots and serials than one page lists', async () => {
+    const held = Array.from({ length: 150 }, (_, at) =>
+      level({ id: `s${at}`, quantity: '1.000', lotId: `n${at}`, lotCode: `SN-${at}` }),
+    );
+    inventory.levels.mockImplementation(
+      async (_company: string, search: { page: number; itemsPerPage: number }) => ({
+        rows: held.slice(
+          (search.page - 1) * search.itemsPerPage,
+          search.page * search.itemsPerPage,
+        ),
+        total: held.length,
+      }),
+    );
+
+    expect(await details().of('x')).toContain('In stock: 150');
+  });
+
   it('marks the nearest use-by of what is in stock, and a past one as such', async () => {
     inventory.levels.mockResolvedValue({
       rows: [

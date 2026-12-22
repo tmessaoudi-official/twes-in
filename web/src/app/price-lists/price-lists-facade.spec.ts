@@ -167,7 +167,7 @@ describe('PriceListsFacade', () => {
     ]);
     expect(products.products).toHaveBeenCalledWith(
       'c1',
-      expect.objectContaining({ q: 'sty', isActive: true, itemsPerPage: 10 }),
+      expect.objectContaining({ q: 'sty', isActive: true, itemsPerPage: 20 }),
     );
     expect(await facade.pickCustomers('c1', 'acme')).toEqual([
       { id: 'k1', code: 'CLI-0001', name: 'Acme' },
@@ -214,6 +214,26 @@ describe('PriceListsFacade', () => {
 
     expect(products.product).toHaveBeenCalledTimes(2);
     expect([...facade.figures().keys()]).toEqual(['p1']);
+  });
+
+  it('reads the figures of every product a long list holds, a hundred at a time', async () => {
+    let asked = 0;
+    let most = 0;
+    products.product.mockReset().mockImplementation(async (_company: string, id: string) => {
+      asked++;
+      most = Math.max(most, asked);
+      await Promise.resolve();
+      asked--;
+      return { id, unitPriceNet: '10.0000', costPrice: '12.0000' };
+    });
+    const ids = Array.from({ length: 250 }, (_, at) => `p${at + 1}`);
+
+    await facade.loadFigures('c1', ids);
+
+    expect(facade.figures().size).toBe(250);
+    expect(facade.figures().get('p120')).toEqual({ unitPriceNet: '10.0000', costPrice: '12.0000' });
+    expect(products.product).toHaveBeenCalledTimes(250);
+    expect(most).toBeLessThanOrEqual(100);
   });
 
   it('keeps none of the figures read before the session moved, a cost among them', async () => {

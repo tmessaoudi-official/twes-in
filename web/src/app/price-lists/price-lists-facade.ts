@@ -16,11 +16,14 @@ import type { PriceListInput, PriceListRow, PriceListsError } from './price-list
 import { sessionSignal } from '../shared/session/session-data';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
 
-/** How many products or customers a picker offers for the words typed. */
-const PICK_SIZE = 10;
+/**
+ * How many products or customers a picker offers for the words typed: as many as the documents' pickers offer unless
+ * the operator says otherwise (`app.pickers.shown`), which only the API reads.
+ */
+const PICK_SIZE = 20;
 
-/** How many products a list being opened is asked the figures of; a longer list shows none beside its rows. */
-const FIGURES_CAP = 100;
+/** How many products are asked for at once: each is a request of its own, and a list may hold any number of them. */
+const FIGURES_AT_ONCE = 100;
 
 /** The price lists of the company being worked in, the customer groups they can be for, and the pickers an editor uses. */
 @Injectable({ providedIn: 'root' })
@@ -132,13 +135,17 @@ export class PriceListsFacade {
   /** The figures of the products a list holds, read once each; a product that cannot be read shows none. */
   async loadFigures(companyId: string, productIds: readonly string[]): Promise<void> {
     const known = this.figuresSignal();
-    const missing = [...new Set(productIds)].filter((id) => !known.has(id)).slice(0, FIGURES_CAP);
+    const missing = [...new Set(productIds)].filter((id) => !known.has(id));
     try {
-      const read = await Promise.all(
-        // failure-kept: a product that cannot be read shows no figures; the list itself is read.
-        missing.map((id) => orNone(this.products.product(companyId, id))),
-      );
-      this.remember(read.filter((row): row is NonNullable<typeof row> => row !== null));
+      for (let at = 0; at < missing.length; at += FIGURES_AT_ONCE) {
+        const read = await Promise.all(
+          missing
+            .slice(at, at + FIGURES_AT_ONCE)
+            // failure-kept: a product that cannot be read shows no figures; the list itself is read.
+            .map((id) => orNone(this.products.product(companyId, id))),
+        );
+        this.remember(read.filter((row): row is NonNullable<typeof row> => row !== null));
+      }
     } catch (error) {
       // The session moved while they were read: the figures answered before it belong to the company left, and a cost
       // kept here would show to the next person on this browser, whatever they may read.

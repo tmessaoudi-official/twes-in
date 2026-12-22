@@ -6,6 +6,7 @@ import { unreadPart } from '../../shared/errors/unknown-refusal';
 import { BarcodesRefused, ProductsApi } from '../products-api';
 import { ProductsFacade } from '../products-facade';
 import { keptAs } from '../../shared/form/form-merge';
+import { everyRow } from '../../shared/list/every-row';
 import type { BarcodesRefusal, BarcodesShown, ProductBarcode } from '../products-types';
 import { failureOf } from '../../shared/errors/unknown-refusal-api';
 
@@ -36,22 +37,25 @@ export class ProductBarcodes {
   readonly suppliers = this.suppliersSignal.asReadonly();
 
   /**
-   * The company's active suppliers a supplier's code may name, the first hundred. Asked only where the vendors module
-   * is on and the person may read vendors: the screen decides, since only it knows both.
+   * The company's active suppliers a supplier's code may name, every one: the choice says nothing of one it leaves
+   * out. Asked only where the vendors module is on and the person may read vendors: the screen decides, since only it
+   * knows both.
    */
   async loadSuppliers(companyId: string): Promise<void> {
     try {
-      const page = await this.vendors.vendors(companyId, {
-        page: 1,
-        itemsPerPage: 100,
-        q: '',
-        isActive: true,
-        toCheck: null,
-        intervals: {},
-        order: null,
-      });
+      const vendors = await everyRow((page, itemsPerPage) =>
+        this.vendors.vendors(companyId, {
+          page,
+          itemsPerPage,
+          q: '',
+          isActive: true,
+          toCheck: null,
+          intervals: {},
+          order: null,
+        }),
+      );
       this.suppliersSignal.set(
-        page.rows.map((vendor) => ({ id: vendor.id, label: `${vendor.number} · ${vendor.name}` })),
+        vendors.map((vendor) => ({ id: vendor.id, label: `${vendor.number} · ${vendor.name}` })),
       );
     } catch (error) {
       this.refusalSignal.set({

@@ -105,6 +105,25 @@ describe('ProductBarcodes', () => {
     expect(facade.refusal()).toBeNull();
   });
 
+  it('offers every active vendor as the supplier of a code, past the first page of them', async () => {
+    const all = Array.from({ length: 130 }, (_, at) => ({
+      id: `v${at + 1}`,
+      number: `F-${at + 1}`,
+      name: `Fournisseur ${at + 1}`,
+    }));
+    vendors.vendors.mockImplementation(
+      async (_company: string, search: { page: number; itemsPerPage: number }) => ({
+        rows: all.slice((search.page - 1) * search.itemsPerPage, search.page * search.itemsPerPage),
+        total: all.length,
+      }),
+    );
+
+    await facade.loadSuppliers('c1');
+
+    expect(facade.suppliers()).toHaveLength(130);
+    expect(facade.suppliers().at(-1)).toEqual({ id: 'v130', label: 'F-130 · Fournisseur 130' });
+  });
+
   it('names the vendors when they could not be read for the supplier choice, and the network only when it was', async () => {
     vendors.vendors.mockRejectedValueOnce(new VendorsRefused('invalid'));
     await facade.loadSuppliers('c1');

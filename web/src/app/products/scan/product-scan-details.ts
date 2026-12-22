@@ -5,6 +5,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { AuthFacade } from '../../auth/auth-facade';
 import type { StockLevelRow } from '../../inventory/inventory-types';
 import { FormatFacade } from '../../shared/i18n/format-facade';
+import { everyRow } from '../../shared/list/every-row';
 import type { ScanDetails } from '../../shared/scan/scan-details';
 import { ProductScans } from './product-scans';
 
@@ -44,19 +45,23 @@ export class ProductScanDetails implements ScanDetails {
     // The stock's client is read on the first scan, not with the first page: this card is in the shell's bundle, and
     // the whole client there would grow the first page with every change to the stock screens.
     const { InventoryApi } = await import('../../inventory/inventory-api');
-    const page = await this.injector.get(InventoryApi).levels(companyId, {
-      page: 1,
-      itemsPerPage: 100,
-      q: reference,
-      locationIds: [],
-      establishmentIds: [],
-      productIds: [productId],
-      negative: null,
-      expired: null,
-      intervals: {},
-      order: null,
-    });
-    const held = page.rows.filter((row) => row.productId === productId && Number(row.quantity) > 0);
+    const inventory = this.injector.get(InventoryApi);
+    // A product followed by lots or serial numbers holds a row for each, and the sum is of all of them.
+    const levels = await everyRow((page, itemsPerPage) =>
+      inventory.levels(companyId, {
+        page,
+        itemsPerPage,
+        q: reference,
+        locationIds: [],
+        establishmentIds: [],
+        productIds: [productId],
+        negative: null,
+        expired: null,
+        intervals: {},
+        order: null,
+      }),
+    );
+    const held = levels.filter((row) => row.productId === productId && Number(row.quantity) > 0);
     if (held.length === 0) return [this.say('none')];
     const lines = [this.say('stock', { count: this.counted(held, sum(held)) })];
     const places = new Map<string, StockLevelRow[]>();
