@@ -90,11 +90,10 @@ final class InvitationResource
     public ?string $displayName = null;
 
     /**
-     * Needed only to make an account. Twelve characters is the floor; everything else about the password is
-     * judged by the breached-password check, which asks whether this exact password is already known to attackers.
+     * Needed only to make an account. Its length and whether it was seen in a breach are `NewPasswordPolicy`'s alone
+     * to judge, which says which.
      */
     #[Assert\NotBlank(allowNull: true, groups: ['accept'])]
-    #[Assert\Length(min: NewPasswordPolicy::MIN_LENGTH, max: NewPasswordPolicy::MAX_LENGTH, groups: ['accept'])]
     #[Groups([self::WRITE])]
     public ?string $password = null;
 

@@ -270,6 +270,18 @@ final class SignupTest extends ApiTestCase
         self::assertResponseIsSuccessful();
     }
 
+    public function testAPasswordTooShortOrTooLongIsRefusedWithItsReason(): void
+    {
+        $this->openSignup();
+        $token = $this->requestALink();
+
+        $this->postJson('/api/signup/'.$token.'/complete', $this->finish(['password' => 'short']));
+        self::assertSame(['password_too_short', ['min' => 12]], $this->refusalOf('password'));
+
+        $this->postJson('/api/signup/'.$token.'/complete', $this->finish(['password' => str_repeat('é', 2049)]));
+        self::assertSame(['password_too_long', []], $this->refusalOf('password'));
+    }
+
     /**
      * A link is not spent by a refused finish, so it could otherwise ask, without end, which company names are taken.
      * Ten tries a quarter of an hour from one address, then even a right one waits.

@@ -74,6 +74,10 @@ final class ChangePasswordTest extends ApiTestCase
         $this->sendJson('PUT', self::PATH, ['currentPassword' => self::PASSWORD, 'newPassword' => 'short']);
         self::assertSame(['too_short', []], $this->refusalOf('newPassword'));
 
+        // Fewer characters than the most, in more bytes than the hasher takes: « é » is two.
+        $this->sendJson('PUT', self::PATH, ['currentPassword' => self::PASSWORD, 'newPassword' => str_repeat('é', 2049)]);
+        self::assertSame(['too_long', []], $this->refusalOf('newPassword'));
+
         $this->sendJson('PUT', self::PATH, ['currentPassword' => self::PASSWORD, 'newPassword' => self::PASSWORD]);
         self::assertSame(['unchanged', []], $this->refusalOf('newPassword'));
 

@@ -127,6 +127,16 @@ describe('ResetPasswordPage', () => {
     );
   });
 
+  it('says the length asked when the API itself refuses a shorter one', async () => {
+    facade.reset.mockResolvedValue(false);
+    error.set('too_short');
+
+    const { fixture, query } = await render();
+    await submit(fixture, query, LONG, LONG);
+
+    expect(query('reset-error')?.textContent).toContain('Au moins 14 caractères, pas moins.');
+  });
+
   it('says a link that cannot be used is, and keeps the form with the way to ask again', async () => {
     facade.reset.mockResolvedValue(false);
     error.set('link_not_usable');

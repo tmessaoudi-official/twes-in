@@ -164,6 +164,8 @@ final class PasswordResetTest extends ApiTestCase
         $token = $this->tokenInMail();
         $this->postJson(self::RESET, ['token' => $token, 'newPassword' => 'short']);
         self::assertSame(['too_short', []], $this->refusalOf('newPassword'));
+        $this->postJson(self::RESET, ['token' => $token, 'newPassword' => str_repeat('é', 2049)]);
+        self::assertSame(['too_long', []], $this->refusalOf('newPassword'));
 
         $this->postJson(self::RESET, ['token' => $token, 'newPassword' => self::NEXT]);
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT, 'a refused password leaves the link usable');

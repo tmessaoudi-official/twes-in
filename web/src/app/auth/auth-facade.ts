@@ -316,6 +316,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
       switch (code) {
         case 'current_password':
         case 'too_short':
+        case 'too_long':
         case 'unchanged':
         case 'breached':
         case 'network':

@@ -30,6 +30,7 @@
       "problems": {
         "current_password": "The current password is not the right one.",
         "too_short": "The new password must be at least {{min}} characters long.",
+        "too_long": "This password is too long: choose a shorter one.",
         "unchanged": "Choose a password different from the current one.",
         "breached": "This password appears in a data breach: choose another.",
         "mismatch": "The two entries of the new password differ.",

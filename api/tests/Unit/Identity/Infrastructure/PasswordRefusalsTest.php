@@ -25,6 +25,7 @@ final class PasswordRefusalsTest extends TestCase
     {
         yield 'the current password is wrong' => [NewPasswordRefused::CURRENT_PASSWORD, 'currentPassword'];
         yield 'the new one is too short' => [NewPasswordRefused::TOO_SHORT, 'newPassword'];
+        yield 'the new one is too long' => [NewPasswordRefused::TOO_LONG, 'newPassword'];
         yield 'the new one is the current one' => [NewPasswordRefused::UNCHANGED, 'newPassword'];
         yield 'the new one is in a known breach' => [NewPasswordRefused::BREACHED, 'newPassword'];
     }

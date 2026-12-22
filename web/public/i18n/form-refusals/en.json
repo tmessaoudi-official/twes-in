@@ -59,6 +59,7 @@
       "too_many_files": "There {max, plural, one {is already {{max}} file} other {are already {{max}} files}} here, the most kept: take one off before adding another.",
       "breached": "This password appears in known data breaches: choose another one.",
       "password_too_short": "The password must be at least {{min}} characters.",
+      "password_too_long": "This password is too long: choose a shorter one.",
       "company_name_taken": "A company already has this name here: choose another, for example by adding your town.",
       "name_taken": "This name is already taken here: choose another.",
       "number_taken": "This number is already taken: choose another.",

@@ -43,16 +43,16 @@ describe('PasswordResetApi', () => {
       .flush({ error: 'link_not_usable' }, { status: 422, statusText: 'Unprocessable Content' });
     await expect(refused).rejects.toEqual(new PasswordResetRefused('link_not_usable'));
 
-    const short = api.reset('c'.repeat(64), 'x');
-    http.expectOne('/api/auth/password/reset').flush(
-      {
-        violations: [
-          { propertyPath: 'newPassword', message: 'Too short', payload: { reason: 'too_short' } },
-        ],
-      },
-      { status: 422, statusText: 'Unprocessable Content' },
-    );
-    await expect(short).rejects.toEqual(new PasswordResetRefused('too_short'));
+    for (const reason of ['too_short', 'too_long'] as const) {
+      const refusedLength = api.reset('c'.repeat(64), 'x');
+      http
+        .expectOne('/api/auth/password/reset')
+        .flush(
+          { violations: [{ propertyPath: 'newPassword', message: 'm', payload: { reason } }] },
+          { status: 422, statusText: 'Unprocessable Content' },
+        );
+      await expect(refusedLength).rejects.toEqual(new PasswordResetRefused(reason));
+    }
   });
 
   it('says an address that is none by the reason on its field', async () => {

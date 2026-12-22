@@ -24,6 +24,7 @@ export type InvitationError =
   | 'not_usable'
   | 'password_refused'
   | 'password_too_short'
+  | 'password_too_long'
   | 'role_gone'
   | 'too_many'
   | 'invalid'

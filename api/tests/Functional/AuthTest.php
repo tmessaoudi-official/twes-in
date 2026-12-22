@@ -13,6 +13,7 @@ use App\Audit\Domain\Model\AuditLog;
 use App\Identity\Application\Login\LoginAudit;
 use App\Identity\Domain\Model\PasswordAddressLock;
 use App\Identity\Domain\Model\User;
+use Symfony\Component\PasswordHasher\PasswordHasherInterface;
 
 final class AuthTest extends ApiTestCase
 {
@@ -310,6 +311,26 @@ final class AuthTest extends ApiTestCase
         self::assertSame([401, ['error' => 'invalid_credentials']], $unknown);
         self::assertSame($unknown, $locked);
         self::assertSame($unknown, $deactivated);
+    }
+
+    /** A password longer than the hasher takes is a wrong one wherever it is sent, whatever the address is. */
+    public function testAPasswordTooLongToHashAnswersTheSameWhateverTheAddress(): void
+    {
+        $this->createUser('known@example.test', self::PASSWORD, $this->createCompany());
+        $this->createUser('locked@example.test', self::PASSWORD, $this->createCompany());
+        $this->createUser('gone@example.test', self::PASSWORD, active: false);
+        for ($i = 0; $i < 5; ++$i) {
+            $this->login('locked@example.test', 'wrong');
+        }
+        $tooLong = str_repeat('a', PasswordHasherInterface::MAX_PASSWORD_LENGTH + 1);
+
+        $answers = [];
+        foreach (['known', 'locked', 'gone', 'nobody'] as $who) {
+            $this->login($who.'@example.test', $tooLong);
+            $answers[$who] = [$this->client->getResponse()->getStatusCode(), $this->json()];
+        }
+
+        self::assertSame(array_fill_keys(['known', 'locked', 'gone', 'nobody'], [401, ['error' => 'invalid_credentials']]), $answers);
     }
 
     /** Guesses against an account already locked buy nothing, not even a longer lock for its owner. */

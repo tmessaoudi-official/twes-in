@@ -34,14 +34,10 @@ final class PasswordRuleTest extends ApiTestCase
         self::assertSame(['minLength' => 12, 'maxLength' => 4096], $this->json());
     }
 
-    public function testEveryWayOfChoosingAPasswordHoldsItToThatLength(): void
+    public function testNoRequestJudgesTheLengthBesideThePolicy(): void
     {
         foreach ([[InvitationResource::class, 'password'], [SignupResource::class, 'password']] as [$class, $property]) {
-            $lengths = (new \ReflectionProperty($class, $property))->getAttributes(Length::class);
-            self::assertCount(1, $lengths, "$class::\$$property");
-            $length = $lengths[0]->newInstance();
-            self::assertSame(NewPasswordPolicy::MIN_LENGTH, $length->min, "$class::\$$property");
-            self::assertSame(NewPasswordPolicy::MAX_LENGTH, $length->max, "$class::\$$property");
+            self::assertCount(0, (new \ReflectionProperty($class, $property))->getAttributes(Length::class), "$class::\$$property is judged by the policy alone, which says why and names the length set");
         }
     }
 

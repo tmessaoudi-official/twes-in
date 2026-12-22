@@ -2650,6 +2650,7 @@
       "invalid_email": "This email address is not valid.",
       "link_not_usable": "This link is no longer valid: it was used, it expired, or a newer one replaced it. Ask for a new one.",
       "too_short": "The password must have at least {{min}} characters.",
+      "too_long": "This password is too long: choose a shorter one.",
       "breached": "This password appears in known data breaches. Choose another one.",
       "mismatch": "The two passwords are not the same.",
       "too_many_attempts": "Too many attempts. {{retry}}",

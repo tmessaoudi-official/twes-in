@@ -14,13 +14,14 @@ use App\Identity\Application\BreachedPasswordCheck;
 /**
  * What a password chosen now must satisfy, every way one is chosen (signing up, accepting an invitation, a change by a
  * signed-in person, a reset by mail): at least the length the operator set (`app.password.min_length`, never under the
- * floor of twelve) and at most 4096 characters, and not one that has appeared in a breach. An unreachable breach service
- * accepts the password, and the caller audits that it did, so the answer is carried back rather than hidden.
+ * floor of twelve) in characters, at most 4096 bytes, and not one that has appeared in a breach. An unreachable breach
+ * service accepts the password, and the caller audits that it did, so the answer is carried back rather than hidden.
  */
 final readonly class NewPasswordPolicy
 {
-    /** The floor no installation goes under, which the request attributes hold before a use case reads the length set. */
+    /** The floor no installation goes under, in characters. */
     public const int MIN_LENGTH = 12;
+    /** The most the hasher takes, in bytes: an accented letter is two. */
     public const int MAX_LENGTH = 4096;
 
     public function __construct(private BreachedPasswordCheck $breached, private int $minLength = self::MIN_LENGTH)
@@ -43,9 +44,11 @@ final readonly class NewPasswordPolicy
      */
     public function check(string $newPassword): ?bool
     {
-        $length = mb_strlen($newPassword);
-        if ($length < $this->minLength || $length > self::MAX_LENGTH) {
+        if (mb_strlen($newPassword) < $this->minLength) {
             throw new NewPasswordRefused(NewPasswordRefused::TOO_SHORT, $this->minLength);
+        }
+        if (\strlen($newPassword) > self::MAX_LENGTH) {
+            throw new NewPasswordRefused(NewPasswordRefused::TOO_LONG);
         }
 
         $breached = $this->breached->isBreached($newPassword);

@@ -480,7 +480,13 @@ describe('AuthFacade', () => {
     expect(api.changePassword).toHaveBeenCalledWith('ancien', 'nouveau-long-mot');
     expect(facade.me()).toBeNull();
 
-    for (const code of ['current_password', 'too_short', 'unchanged', 'breached'] as const) {
+    for (const code of [
+      'current_password',
+      'too_short',
+      'too_long',
+      'unchanged',
+      'breached',
+    ] as const) {
       api.changePassword.mockRejectedValueOnce(new AuthRefused(code));
       expect(await facade.changePassword('a', 'b')).toBe(code);
     }

@@ -13,6 +13,7 @@ use App\Identity\Application\Password\NewPasswordPolicy;
 use App\Identity\Application\Password\NewPasswordRefused;
 use App\Tests\Support\FakeBreachedPasswordCheck;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\PasswordHasher\PasswordHasherInterface;
 
 final class NewPasswordPolicyTest extends TestCase
 {
@@ -51,7 +52,21 @@ final class NewPasswordPolicyTest extends TestCase
     {
         $policy = new NewPasswordPolicy(new FakeBreachedPasswordCheck(false), 20);
 
-        $this->expectException(NewPasswordRefused::class);
-        $policy->check(str_repeat('a', NewPasswordPolicy::MAX_LENGTH + 1));
+        // Counted in bytes, as the hasher counts them: 2,048 « é » are taken, one more is refused as too long.
+        self::assertFalse($policy->check(str_repeat('a', NewPasswordPolicy::MAX_LENGTH)));
+        self::assertFalse($policy->check(str_repeat('é', 2048)));
+        foreach ([str_repeat('a', NewPasswordPolicy::MAX_LENGTH + 1), str_repeat('é', 2049)] as $tooLong) {
+            try {
+                $policy->check($tooLong);
+                self::fail('a password the hasher refuses was accepted');
+            } catch (NewPasswordRefused $refused) {
+                self::assertSame(NewPasswordRefused::TOO_LONG, $refused->reason);
+            }
+        }
+    }
+
+    public function testTheLongestPasswordIsTheOneTheHasherTakes(): void
+    {
+        self::assertSame(PasswordHasherInterface::MAX_PASSWORD_LENGTH, NewPasswordPolicy::MAX_LENGTH);
     }
 }

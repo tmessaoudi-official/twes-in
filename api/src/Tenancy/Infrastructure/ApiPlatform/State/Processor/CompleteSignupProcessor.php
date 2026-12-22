@@ -61,9 +61,9 @@ final readonly class CompleteSignupProcessor implements ProcessorInterface
             throw DomainRule::refused($refused->field, $refused->getMessage(), 'invalid_value', [], $refused);
         } catch (PasswordBreached $breached) {
             throw DomainRule::refused('password', $breached->getMessage(), 'breached', [], $breached);
-        } catch (NewPasswordRefused $short) {
-            // Shorter than the length the operator set, which the request's own floor of twelve does not know.
-            throw DomainRule::refused('password', 'The password is shorter than this installation asks.', 'password_too_short', ['min' => $short->min ?? NewPasswordPolicy::MIN_LENGTH], $short);
+        } catch (NewPasswordRefused $length) {
+            // Shorter than the length the operator set, or longer than the hasher takes.
+            throw NewPasswordRefused::TOO_LONG === $length->reason ? DomainRule::refused('password', 'The password is longer than one can be.', 'password_too_long', [], $length) : DomainRule::refused('password', 'The password is shorter than this installation asks.', 'password_too_short', ['min' => $length->min ?? NewPasswordPolicy::MIN_LENGTH], $length);
         } catch (CompanyNameTaken $taken) {
             throw DomainRule::refused('companyName', $taken->getMessage(), 'company_name_taken', [], $taken);
         }

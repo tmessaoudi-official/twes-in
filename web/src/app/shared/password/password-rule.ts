@@ -44,7 +44,7 @@ export class PasswordRule {
 
   /**
    * Holds a control to the shortest length as read, counted in characters as the API counts them, under Angular's own
-   * key (`minlength`); nothing until the rule is read. The longest, thousands of characters, is left to the API.
+   * key (`minlength`); nothing until the rule is read. The longest, thousands of bytes, is left to the API.
    */
   readonly validator: ValidatorFn = (control) => {
     const lengths = this.lengthsSignal();

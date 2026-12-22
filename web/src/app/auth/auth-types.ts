@@ -39,6 +39,7 @@ export const LOGIN_ERRORS = [
   // A password change that did not go through (the API's own reasons).
   'current_password',
   'too_short',
+  'too_long',
   'unchanged',
   'breached',
   // Leaving the customer screen without a fresh proof of who is at it.
@@ -229,6 +230,7 @@ export type PasswordChangeOutcome =
   | 'changed'
   | 'current_password'
   | 'too_short'
+  | 'too_long'
   | 'unchanged'
   | 'breached'
   | 'too_many'

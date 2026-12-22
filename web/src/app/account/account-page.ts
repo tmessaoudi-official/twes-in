@@ -86,6 +86,7 @@ const PASSWORD_PROBLEM_FIELDS: Readonly<
 > = {
   current_password: 'current',
   too_short: 'new',
+  too_long: 'new',
   unchanged: 'new',
   breached: 'new',
 };

@@ -14,6 +14,7 @@ final class NewPasswordRefused extends \DomainException
 {
     public const string CURRENT_PASSWORD = 'current_password';
     public const string TOO_SHORT = 'too_short';
+    public const string TOO_LONG = 'too_long';
     public const string UNCHANGED = 'unchanged';
     public const string BREACHED = 'breached';
 

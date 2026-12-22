@@ -83,13 +83,15 @@ function codeOf(error: unknown): InvitationError | UnknownRefusal {
     case 422: {
       const refusals = refusalsIn(error.error);
       const fields = refusals.map((refusal) => refusal.field);
-      // Shorter than the length the installation asks (its operator may raise it): said as such, never as a breach.
-      if (
-        refusals.some(
-          (refusal) => refusal.field === 'password' && refusal.reason === 'password_too_short',
-        )
-      ) {
-        return 'password_too_short';
+      // Shorter than the length the installation asks (its operator may raise it), or longer than one can be: said as
+      // such, never as a breach.
+      const length = refusals.find(
+        ({ field, reason }) =>
+          field === 'password' &&
+          (reason === 'password_too_short' || reason === 'password_too_long'),
+      );
+      if (length !== undefined) {
+        return length.reason as 'password_too_short' | 'password_too_long';
       }
       if (fields.includes('password')) {
         return 'password_refused';

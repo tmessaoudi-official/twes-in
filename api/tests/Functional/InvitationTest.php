@@ -350,14 +350,18 @@ final class InvitationTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
-    public function testAShortPasswordIsRefusedAndNoAccountIsMade(): void
+    public function testAPasswordTooShortOrTooLongIsRefusedWithItsReasonAndNoAccountIsMade(): void
     {
         $token = $this->inviteAndReadTheToken();
         $this->signOut();
 
         $this->postJson('/api/invitations/'.$token.'/accept', ['displayName' => 'New Person', 'password' => 'short']);
-
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['password_too_short', ['min' => 12]], $this->refusalOf('password'));
+
+        $this->postJson('/api/invitations/'.$token.'/accept', ['displayName' => 'New Person', 'password' => str_repeat('é', 2049)]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['password_too_long', []], $this->refusalOf('password'));
         self::assertNull($this->em()->getRepository(User::class)->findOneBy(['email' => Email::fromString('stranger@twes.local')]));
     }
 

@@ -5,6 +5,7 @@ export type PasswordResetError =
   | 'invalid_email'
   | 'link_not_usable'
   | 'too_short'
+  | 'too_long'
   | 'breached'
   | 'too_many_attempts'
   | 'network'
@@ -14,6 +15,7 @@ const KNOWN: readonly PasswordResetError[] = [
   'invalid_email',
   'link_not_usable',
   'too_short',
+  'too_long',
   'breached',
   'too_many_attempts',
   'network',

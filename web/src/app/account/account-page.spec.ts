@@ -551,6 +551,7 @@ describe('AccountPage', () => {
       ['breached', 'account-password-new'],
       ['unchanged', 'account-password-new'],
       ['too_short', 'account-password-new'],
+      ['too_long', 'account-password-new'],
     ] as const)(
       'says the refusal « %s » under the new password, which it concerns',
       async (outcome, field) => {

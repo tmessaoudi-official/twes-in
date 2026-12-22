@@ -82,6 +82,20 @@ describe('InvitationApi', () => {
         },
         'password_too_short',
       ],
+      // Longer than one can be: said as such too.
+      [
+        422,
+        {
+          violations: [
+            {
+              propertyPath: 'password',
+              message: 'm',
+              payload: { reason: 'password_too_long', params: {} },
+            },
+          ],
+        },
+        'password_too_long',
+      ],
       // The role the invitation was sent for has gone since: asking again is the way on.
       [422, on('role'), 'role_gone'],
       // A refusal of anything but the password, a missing name among them, is no refused password.

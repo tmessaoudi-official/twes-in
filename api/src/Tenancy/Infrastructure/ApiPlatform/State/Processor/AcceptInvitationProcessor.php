@@ -61,9 +61,9 @@ final readonly class AcceptInvitationProcessor implements ProcessorInterface
             throw DomainRule::refused(null === $data->displayName ? 'displayName' : 'password', $missing->getMessage(), 'value_required', [], $missing);
         } catch (PasswordBreached $breached) {
             throw DomainRule::refused('password', $breached->getMessage(), 'breached', [], $breached);
-        } catch (NewPasswordRefused $short) {
-            // Shorter than the length the operator set, which the request's own floor of twelve does not know.
-            throw DomainRule::refused('password', 'The password is shorter than this installation asks.', 'password_too_short', ['min' => $short->min ?? NewPasswordPolicy::MIN_LENGTH], $short);
+        } catch (NewPasswordRefused $length) {
+            // Shorter than the length the operator set, or longer than the hasher takes.
+            throw NewPasswordRefused::TOO_LONG === $length->reason ? DomainRule::refused('password', 'The password is longer than one can be.', 'password_too_long', [], $length) : DomainRule::refused('password', 'The password is shorter than this installation asks.', 'password_too_short', ['min' => $length->min ?? NewPasswordPolicy::MIN_LENGTH], $length);
         } catch (UnknownRole $gone) {
             // The role was deleted after the link was sent: the person accepting cannot choose another, so they are
             // told it has gone and to ask again, rather than joining at a role nobody chose.

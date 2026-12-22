@@ -95,9 +95,8 @@ final class SignupResource
     #[Groups([self::COMPLETE])]
     public string $displayName = '';
 
-    /** Twelve characters is the floor; the breached-password check judges the rest. */
+    /** Its length and whether it was seen in a breach are `NewPasswordPolicy`'s alone to judge, which says which. */
     #[Assert\NotBlank(groups: [self::COMPLETE])]
-    #[Assert\Length(min: NewPasswordPolicy::MIN_LENGTH, max: NewPasswordPolicy::MAX_LENGTH, groups: [self::COMPLETE])]
     #[Groups([self::COMPLETE])]
     public string $password = '';
 
