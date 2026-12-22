@@ -186,10 +186,16 @@ final class AmountInWords
             return self::english($number).' '.(1 === $number ? $singular : $plural);
         }
 
-        // « un million de dinars »: a whole count of millions or more is followed by « de ».
-        $of = $number >= 1_000_000 && 0 === $number % 1_000_000 ? ' de' : '';
+        $noun = $number >= 2 ? $plural : $singular;
+        // « un million de dinars », « un million d’euros »: a whole count of millions or more is followed by « de »,
+        // elided before a vowel.
+        $of = match (true) {
+            $number < 1_000_000 || 0 !== $number % 1_000_000 => ' ',
+            1 === preg_match('/^[aeiouy]/', $noun) => ' d’',
+            default => ' de ',
+        };
 
-        return self::french($number).$of.' '.($number >= 2 ? $plural : $singular);
+        return self::french($number).$of.$noun;
     }
 
     private static function french(int $number): string

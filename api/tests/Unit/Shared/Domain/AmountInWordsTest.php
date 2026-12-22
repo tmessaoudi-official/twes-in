@@ -36,6 +36,11 @@ final class AmountInWordsTest extends TestCase
         yield 'un million' => ['1000000.000', 'TND', 'fr', 'un million de dinars'];
         yield 'millions agree and take de' => ['2500000.000', 'TND', 'fr', 'deux millions cinq cent mille dinars'];
         yield 'a round million count takes de' => ['3000000.000', 'TND', 'fr', 'trois millions de dinars'];
+        yield 'a million euros elides de' => ['1000000.00', 'EUR', 'fr', 'un million d’euros'];
+        yield 'millions of euros elide de' => ['2000000.00', 'EUR', 'fr', 'deux millions d’euros'];
+        yield 'a milliard of euros elides de' => ['1000000000.00', 'EUR', 'fr', 'un milliard d’euros'];
+        yield 'a million euros and centimes' => ['1000000.12', 'EUR', 'fr', 'un million d’euros et douze centimes'];
+        yield 'a million dollars' => ['1000000.00', 'USD', 'fr', 'un million de dollars'];
         yield 'euros and centimes' => ['12.34', 'EUR', 'fr', 'douze euros et trente-quatre centimes'];
         yield 'english' => ['1234.578', 'TND', 'en', 'one thousand two hundred thirty-four dinars and five hundred seventy-eight millimes'];
         yield 'english singular' => ['1.010', 'TND', 'en', 'one dinar and ten millimes'];
