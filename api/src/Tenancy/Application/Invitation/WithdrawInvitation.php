@@ -48,7 +48,7 @@ final readonly class WithdrawInvitation implements DeclaresAuditActions
      */
     public function assertMayWithdraw(Uuid $companyId, Uuid $invitationId, ?Uuid $actorUserId): void
     {
-        $this->bounded($companyId, $invitationId, $actorUserId);
+        $this->bounded($companyId, $this->invitations->ofId($invitationId), $invitationId, $actorUserId);
     }
 
     /** @throws InvitationNotFound|RoleNotManageable */
@@ -74,7 +74,8 @@ final readonly class WithdrawInvitation implements DeclaresAuditActions
         $this->transactions->run(function () use ($companyId, $invitationId, $actorUserId, $forPlatform): void {
             // Held first, so that whoever acts is what they still are once a change of the members under way is over.
             $this->memberships->lockedOfCompany($companyId);
-            $invitation = $this->bounded($companyId, $invitationId, $actorUserId, $forPlatform);
+            // The invitation too: one accepted meanwhile is a member now, removed as one, and nothing is left to take back.
+            $invitation = $this->bounded($companyId, $this->invitations->lockedOfId($invitationId), $invitationId, $actorUserId, $forPlatform);
 
             $this->invitations->remove($invitation);
 
@@ -95,9 +96,8 @@ final readonly class WithdrawInvitation implements DeclaresAuditActions
      *
      * @throws InvitationNotFound|RoleNotManageable
      */
-    private function bounded(Uuid $companyId, Uuid $invitationId, ?Uuid $actorUserId, bool $forPlatform = false): Invitation
+    private function bounded(Uuid $companyId, ?Invitation $invitation, Uuid $invitationId, ?Uuid $actorUserId, bool $forPlatform = false): Invitation
     {
-        $invitation = $this->invitations->ofId($invitationId);
         if (null === $invitation || !$invitation->getCompany()->getId()->equals($companyId) || null !== $invitation->getAcceptedAt()
             || ($forPlatform && Role::OWNER !== $invitation->getRoleName())) {
             throw new InvitationNotFound(\sprintf('No open invitation %s here.', $invitationId->toRfc4122()));

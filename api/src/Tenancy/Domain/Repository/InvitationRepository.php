@@ -22,6 +22,16 @@ interface InvitationRepository
     /** The invitation still open for that address in that company, if any. */
     public function pendingFor(Uuid $companyId, string $email): ?Invitation;
 
+    /**
+     * The same three, read again and held until the current transaction ends: accepting an invitation, taking it back and
+     * replacing it each decide on what the one before left. Outside a transaction they refuse.
+     */
+    public function lockedOfId(Uuid $id): ?Invitation;
+
+    public function lockedOfTokenHash(string $tokenHash): ?Invitation;
+
+    public function lockedPendingFor(Uuid $companyId, string $email): ?Invitation;
+
     /** @return list<Invitation> the company's invitations nobody has used and that have not expired, oldest first */
     public function openOfCompany(Uuid $companyId, \DateTimeImmutable $now): array;
 

@@ -68,28 +68,40 @@ final readonly class AcceptInvitation implements DeclaresAuditActions
     /** @throws InvitationNotUsable|AccountDetailsRequired|PasswordBreached|UnknownRole */
     public function handle(AcceptRequest $request): AcceptOutcome
     {
-        return $this->transactions->run(function () use ($request): AcceptOutcome {
-            $invitation = $this->usable($request->rawToken);
+        $tokenHash = self::hashOf($request->rawToken);
+        $opened = $this->usable($this->invitations->ofTokenHash($tokenHash));
+        self::roleOf($opened);
+        // Asked before the transaction opens: the breach check is a call to another service, and hashing is slow on
+        // purpose, so nobody waits behind either for the invitation.
+        $account = null === $this->users->ofEmail($opened->getEmail()) ? $this->newAccount($request) : null;
+
+        return $this->transactions->run(function () use ($tokenHash, $account): AcceptOutcome {
+            // Read again and held: whatever became of it since it was opened, taken back, sent again for another role or
+            // used, is what this answer is judged on.
+            $invitation = $this->usable($this->invitations->lockedOfTokenHash($tokenHash));
             $company = $invitation->getCompany();
-            // The role it was sent for, by identity: whoever sent it was allowed to give that role then, and a rename
-            // since, or another role renamed onto its old name, changes nothing about which one it is. A role the
-            // company deleted in between leaves nothing, and refusing is the safe answer: joining at some other role
-            // would be a silent grant nobody chose.
-            $role = $invitation->getRole()
-                ?? throw new UnknownRole(\sprintf('"%s" is no longer a role %s gives.', $invitation->getRoleName(), $company->getName()));
+            $role = self::roleOf($invitation);
 
             $now = $this->clock->now();
             $user = $this->users->ofEmail($invitation->getEmail());
             $passwordSet = null === $user;
 
             if (null === $user) {
-                $displayName = TypedText::trimmedOrNull($request->displayName);
-                if (null === $displayName || null === $request->plainPassword) {
-                    throw new AccountDetailsRequired('A new account needs a name and a password.');
+                if (null === $account) {
+                    throw self::detailsRequired();
                 }
-                $this->refuseABreachedPassword($request->plainPassword, $invitation);
-                $user = new User($invitation->getEmail(), $displayName, $this->languages->interfaceOr($company->getLocale()), $now);
-                $user->setPasswordHash($this->hasher->hash($request->plainPassword), $now);
+                if (!$account['breachChecked']) {
+                    $this->audit->record(new AuditEntry(
+                        self::ENTITY_TYPE,
+                        $invitation->getId(),
+                        self::BREACH_CHECK_SKIPPED,
+                        null,
+                        ['reason' => 'the breach service could not be reached'],
+                        $company->getId(),
+                    ));
+                }
+                $user = new User($invitation->getEmail(), $account['displayName'], $this->languages->interfaceOr($company->getLocale()), $now);
+                $user->setPasswordHash($account['passwordHash'], $now);
                 $this->users->save($user);
             }
 
@@ -138,15 +150,17 @@ final readonly class AcceptInvitation implements DeclaresAuditActions
         });
     }
 
-    private function usable(string $rawToken): Invitation
+    private static function hashOf(string $rawToken): string
     {
         try {
-            $token = InvitationToken::fromRaw($rawToken);
+            return InvitationToken::fromRaw($rawToken)->hash();
         } catch (\InvalidArgumentException $malformed) {
             throw new InvitationNotUsable('That invitation cannot be used.', 0, $malformed);
         }
+    }
 
-        $invitation = $this->invitations->ofTokenHash($token->hash());
+    private function usable(?Invitation $invitation): Invitation
+    {
         if (null === $invitation || !$invitation->isUsableAt($this->clock->now())) {
             throw new InvitationNotUsable('That invitation cannot be used.');
         }
@@ -155,27 +169,44 @@ final readonly class AcceptInvitation implements DeclaresAuditActions
     }
 
     /**
-     * Held to the one policy every way of choosing a password asks, so the length the operator set holds here too.
+     * The role it was sent for, by identity: whoever sent it was allowed to give that role then, and a rename since, or
+     * another role renamed onto its old name, changes nothing about which one it is. A role the company deleted in between
+     * leaves nothing, and refusing is the safe answer: joining at some other role would be a silent grant nobody chose.
      *
-     * @throws PasswordBreached|NewPasswordRefused
+     * @throws UnknownRole
      */
-    private function refuseABreachedPassword(string $plainPassword, Invitation $invitation): void
+    private static function roleOf(Invitation $invitation): Role
     {
+        return $invitation->getRole()
+            ?? throw new UnknownRole(\sprintf('"%s" is no longer a role %s gives.', $invitation->getRoleName(), $invitation->getCompany()->getName()));
+    }
+
+    /**
+     * What a new account is made of, its password held to the one policy every way of choosing one asks, so the length the
+     * operator set holds here too.
+     *
+     * @return array{displayName: string, passwordHash: string, breachChecked: bool}
+     *
+     * @throws AccountDetailsRequired|PasswordBreached|NewPasswordRefused
+     */
+    private function newAccount(AcceptRequest $request): array
+    {
+        $displayName = TypedText::trimmedOrNull($request->displayName);
+        if (null === $displayName || null === $request->plainPassword) {
+            throw self::detailsRequired();
+        }
         try {
-            $breached = $this->passwords->check($plainPassword);
+            $breached = $this->passwords->check($request->plainPassword);
         } catch (NewPasswordRefused $refused) {
             throw NewPasswordRefused::BREACHED === $refused->reason ? new PasswordBreached('That password has appeared in a data breach; choose another.', previous: $refused) : $refused;
         }
-        if (null === $breached) {
-            $this->audit->record(new AuditEntry(
-                self::ENTITY_TYPE,
-                $invitation->getId(),
-                self::BREACH_CHECK_SKIPPED,
-                null,
-                ['reason' => 'the breach service could not be reached'],
-                $invitation->getCompany()->getId(),
-            ));
-        }
+
+        return ['displayName' => $displayName, 'passwordHash' => $this->hasher->hash($request->plainPassword), 'breachChecked' => null !== $breached];
+    }
+
+    private static function detailsRequired(): AccountDetailsRequired
+    {
+        return new AccountDetailsRequired('A new account needs a name and a password.');
     }
 
     public function auditActions(): array

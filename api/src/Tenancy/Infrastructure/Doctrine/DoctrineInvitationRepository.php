@@ -12,8 +12,11 @@ namespace App\Tenancy\Infrastructure\Doctrine;
 use App\Tenancy\Domain\Model\Invitation;
 use App\Tenancy\Domain\Repository\InvitationRepository;
 use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\LockMode;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Query;
+use Doctrine\ORM\QueryBuilder;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class DoctrineInvitationRepository implements InvitationRepository
@@ -36,6 +39,41 @@ final readonly class DoctrineInvitationRepository implements InvitationRepositor
     {
         return $this->entityManager->getRepository(Invitation::class)
             ->findOneBy(['company' => $companyId, 'email' => $email, 'acceptedAt' => null]);
+    }
+
+    public function lockedOfId(Uuid $id): ?Invitation
+    {
+        return $this->held($this->entityManager->createQueryBuilder()
+            ->select('i')->from(Invitation::class, 'i')
+            ->where('i.id = :id')->setParameter('id', $id, 'uuid'));
+    }
+
+    public function lockedOfTokenHash(string $tokenHash): ?Invitation
+    {
+        return $this->held($this->entityManager->createQueryBuilder()
+            ->select('i')->from(Invitation::class, 'i')
+            ->where('i.tokenHash = :hash')->setParameter('hash', $tokenHash));
+    }
+
+    public function lockedPendingFor(Uuid $companyId, string $email): ?Invitation
+    {
+        return $this->held($this->entityManager->createQueryBuilder()
+            ->select('i')->from(Invitation::class, 'i')
+            ->where('i.company = :company')->setParameter('company', $companyId, 'uuid')
+            ->andWhere('i.email = :email')->setParameter('email', $email)
+            ->andWhere('i.acceptedAt IS NULL'));
+    }
+
+    private function held(QueryBuilder $one): ?Invitation
+    {
+        $invitation = $one->getQuery()
+            // SELECT … FOR UPDATE, which Doctrine refuses outside a transaction; the refresh hint replaces whatever an
+            // earlier read of the row in this request left in memory with what the lock just read.
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->setHint(Query::HINT_REFRESH, true)
+            ->getOneOrNullResult();
+
+        return $invitation instanceof Invitation ? $invitation : null;
     }
 
     public function openOfCompany(Uuid $companyId, \DateTimeImmutable $now): array

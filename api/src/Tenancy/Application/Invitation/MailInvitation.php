@@ -38,7 +38,7 @@ final readonly class MailInvitation
     public function handle(Uuid $invitationId): void
     {
         $mail = $this->transactions->run(function () use ($invitationId): ?InvitationMail {
-            $invitation = $this->invitations->ofId($invitationId);
+            $invitation = $this->invitations->lockedOfId($invitationId);
             if (null === $invitation || !$invitation->isUsableAt($this->clock->now())) {
                 return null;
             }

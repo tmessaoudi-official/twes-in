@@ -53,6 +53,21 @@ final class InMemoryInvitations implements InvitationRepository
         return null;
     }
 
+    public function lockedOfId(Uuid $id): ?Invitation
+    {
+        return $this->ofId($id);
+    }
+
+    public function lockedOfTokenHash(string $tokenHash): ?Invitation
+    {
+        return $this->ofTokenHash($tokenHash);
+    }
+
+    public function lockedPendingFor(Uuid $companyId, string $email): ?Invitation
+    {
+        return $this->pendingFor($companyId, $email);
+    }
+
     public function openOfCompany(Uuid $companyId, \DateTimeImmutable $now): array
     {
         return array_values(array_filter(

@@ -97,7 +97,9 @@ final readonly class InviteToCompany implements DeclaresAuditActions
             // Held first, so that whoever acts is what they still are once a change of the members under way is over;
             // checked before anything is written or sent, so a bad role cannot leave a half-made invitation behind.
             $this->memberships->lockedOfCompany($request->companyId);
-            [$company, $role] = $this->bounded($request, $actorUserId, $forPlatform);
+            // The invitation this one replaces is held too, before who already belongs is read: accepted meanwhile, its
+            // address is a member's.
+            [$company, $role, $open] = $this->bounded($request, $actorUserId, $forPlatform, true);
 
             $email = Email::fromString($request->email);
             $existing = $this->users->ofEmail($email);
@@ -107,7 +109,6 @@ final readonly class InviteToCompany implements DeclaresAuditActions
             $now = $this->clock->now();
 
             // Inviting again replaces the open invitation: two live tokens for one address is one more than anybody needs.
-            $open = $this->invitations->pendingFor($company->getId(), $email->value);
             if (null !== $open) {
                 $this->invitations->remove($open);
             }
@@ -161,11 +162,13 @@ final readonly class InviteToCompany implements DeclaresAuditActions
      * that one back: it is bounded as withdrawing it is, or an admin re-inviting an owner's address as a member would
      * withdraw what they may not.
      *
-     * @return array{Company, Role}
+     * @param bool $held whether the open invitation is held until the transaction ends, as replacing it needs
+     *
+     * @return array{Company, Role, ?Invitation} the company, the role, and the open invitation of that address
      *
      * @throws CompanyNotFound|UnknownRole|RoleNotManageable
      */
-    private function bounded(InviteRequest $request, ?Uuid $actorUserId, bool $forPlatform = false): array
+    private function bounded(InviteRequest $request, ?Uuid $actorUserId, bool $forPlatform = false, bool $held = false): array
     {
         $company = $this->companies->ofId($request->companyId)
             ?? throw new CompanyNotFound(\sprintf('No company %s.', $request->companyId->toRfc4122()));
@@ -175,12 +178,14 @@ final readonly class InviteToCompany implements DeclaresAuditActions
             ? fn (Role $given) => $this->bounds->assertPlatformMayGrant($company->getId(), $actorUserId, $given)
             : fn (Role $given) => $this->bounds->assertMayGrant($company->getId(), $actorUserId, $given);
         $mayGrant($role);
-        $replaced = $this->invitations->pendingFor($company->getId(), Email::fromString($request->email)->value)?->getRole();
+        $email = Email::fromString($request->email)->value;
+        $open = $held ? $this->invitations->lockedPendingFor($company->getId(), $email) : $this->invitations->pendingFor($company->getId(), $email);
+        $replaced = $open?->getRole();
         if (null !== $replaced) {
             $mayGrant($replaced);
         }
 
-        return [$company, $role];
+        return [$company, $role, $open];
     }
 
     public function auditActions(): array
