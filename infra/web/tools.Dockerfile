@@ -3,9 +3,9 @@
 # Playwright. It is Debian, not the Alpine of infra/web/Dockerfile, because Playwright's Chromium does not run on
 # Alpine's libc. The Node version and the Playwright version are each written once more here, and
 # scripts/gates/version-pins.sh refuses a copy that disagrees with infra/web/Dockerfile and web/package-lock.json.
-FROM node:26.13.1-trixie-slim
+FROM node:26.15.1-trixie-slim
 
-ARG PLAYWRIGHT_VERSION=1.65.1
+ARG PLAYWRIGHT_VERSION=1.66.1
 
 # Only the system libraries Chromium and WebKit need are installed here: WebKit is Safari's engine, which the phone
 # scenarios also run on, since a shop's iPhones run no other. The browsers themselves are downloaded by `make e2e`

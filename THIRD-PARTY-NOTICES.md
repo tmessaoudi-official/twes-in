@@ -205,7 +205,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | @angular/material | 22.3.4 | MIT | runtime |
 | @angular/platform-browser | 22.3.4 | MIT | runtime |
 | @angular/router | 22.3.4 | MIT | runtime |
-| @axe-core/playwright | 4.14.0 | MPL-2.0 | dev |
+| @axe-core/playwright | 4.14.1 | MPL-2.0 | dev |
 | @babel/code-frame | 8.0.6 | MIT | dev |
 | @babel/compat-data | 8.0.5 | MIT | dev |
 | @babel/core | 8.1.0 | MIT | dev |
@@ -382,7 +382,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | @parcel/watcher-linux-x64-musl | 2.6.0 | MIT | dev |
 | @parcel/watcher-win32-arm64 | 2.6.0 | MIT | dev |
 | @parcel/watcher-win32-x64 | 2.6.0 | MIT | dev |
-| @playwright/test | 1.65.1 | Apache-2.0 | dev |
+| @playwright/test | 1.66.1 | Apache-2.0 | dev |
 | @protobufjs/aspromise | 1.1.2 | BSD-3-Clause | runtime |
 | @protobufjs/base64 | 1.1.2 | BSD-3-Clause | runtime |
 | @protobufjs/codegen | 2.0.5 | BSD-3-Clause | runtime |
@@ -490,7 +490,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | argparse | 2.0.1 | Python-2.0 | dev |
 | aria-query | 5.3.2 | Apache-2.0 | dev |
 | assertion-error | 2.0.1 | MIT | dev |
-| axe-core | 4.14.0 | MPL-2.0 | dev |
+| axe-core | 4.14.1 | MPL-2.0 | dev |
 | axobject-query | 4.1.0 | Apache-2.0 | dev |
 | balanced-match | 4.0.4 | MIT | dev |
 | baseline-browser-mapping | 2.11.35 | Apache-2.0 | dev |
@@ -693,8 +693,8 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | picomatch | 4.0.7 | MIT | dev |
 | piscina | 5.3.2 | MIT | dev |
 | pkg-types | 2.4.0 | MIT | dev |
-| playwright | 1.65.1 | Apache-2.0 | dev |
-| playwright-core | 1.65.1 | Apache-2.0 | dev |
+| playwright | 1.66.1 | Apache-2.0 | dev |
+| playwright-core | 1.66.1 | Apache-2.0 | dev |
 | postcss | 8.5.33 | MIT | dev |
 | postcss-media-query-parser | 0.2.3 | MIT | dev |
 | postcss-safe-parser | 7.1.0 | MIT | dev |
