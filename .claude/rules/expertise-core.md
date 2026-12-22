@@ -82,7 +82,7 @@ UI and product:
 - Ideas mid-work are refined or rejected and re-asked; audit DDD/hexagonal layering every goal; judge by what people SEE and USE.  [Ruled: user 2026-09-16, 2026-09-22]
 - Sabotage the INVARIANT, not the diff; a reviewer's lost lens is completed inline, disclosed.  [Ruled: user 2026-08-19; Observed: 2026-08-28]
 
-- Every dependency is kept up to date always: an alert or an outdated package is a bump now. Symfony 8.2 (beta) and PHP 8.6.0 on FrankenPHP 1.14.0 set the « x.y.0 waits » rule aside for themselves; no release tag ships a pre-release.  [Ruled: user 2026-11-11 11:21, 2026-11-23 10:35]
+- Every dependency is kept up to date always: an alert or an outdated package is a bump now. an x.y.0 is taken as soon as it is out; no release tag ships a pre-release.  [Ruled: user 2026-11-11 11:21, 2026-11-23 10:35, 2026-12-22 00:50]
 - A finding graded P2 or P3 becomes a next-release row (`deferred`) unless it breaks a law, loses data or opens a security hole.  [Ruled: user 2026-11-10 23:42]
 - Picks: a clear recommended option is taken, pure preferences become a parameter (today's behaviour the default), only the hard ones go to the developer.  [Ruled: user 2026-11-16 13:02]
 - npm install scripts are denied unless reviewed; every install says `--strict-allow-scripts`.  [Ruled: user 2026-11-23 18:45]
