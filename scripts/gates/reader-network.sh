@@ -60,7 +60,13 @@ said_list=$(perl -0777 -ne '
   my %at;
   sub kept { grep { $_ >= 1 && $lines[$_ - 1] =~ /network-kept:/ } $_[0], $_[0] - 1 }
   sub line_of { 1 + (substr($_, 0, $_[0]) =~ tr/\n//) }
-  $at{line_of($-[1])} = 1 while /instanceof\s+\w+Refused\s*\?[^;?]*?:\s*(?:\/\/[^\n]*\s*)*(\x27network\x27)/g;
+  # The branch the refusal takes, whatever it holds: texts, brackets, `?.`, `??` and choices of its own up to the colon that is its.
+  $at{line_of($-[1])} = 1 while /instanceof\s+\w+Refused\b(?:[^;:?{}]|\?\.|\?\?)*\?(?![.?])(?&branch):\s*(?:\/\/[^\n]*\s*)*(\x27network\x27)
+    (?(DEFINE)
+      (?<text>\x27(?:[^\x27\\\n]|\\.)*\x27|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`|\/\/[^\n]*|\/\*.*?\*\/)
+      (?<inside>(?:(?&text)|[(\[{](?&inside)[)\]}]|[^()\[\]{}])*+)
+      (?<branch>(?:(?&text)|[(\[{](?&inside)[)\]}]|\?\.|\?\?|\?(?&branch):|[^;?:()\[\]{}])*+)
+    )/gsx;
   $at{line_of($-[1])} = 1 while /new\s+\w+Refused\(\s*(\x27network\x27)\s*,?\s*\)/g;
   while (/!\(\s*\w+\s+instanceof\s+HttpErrorResponse\s*\)([^;{]*(?:(\{(?:[^{}]|(?2))*\})|;))/g) {
     my ($from, $statement) = ($-[1], $1);

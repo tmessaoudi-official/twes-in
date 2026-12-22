@@ -60,6 +60,21 @@ out=$(run "$d"); check "a fallback wrapped over lines, as prettier lays a long o
 d=$(tree); printf "const state = (error) =>\n  error instanceof OtherRefused\n    ? unreadPart('places', error.code)\n    : error instanceof ThingsRefused\n      ? error.code\n      : // network-kept: the phone keeps its send.\n        'network';\n" > "$d/web/src/app/things/other-facade.ts"
 out=$(run "$d"); check "a wrapped fallback that says why on the line above passes" $? 0 "$out" "none saying a fault as the network"
 
+# Whatever stands in the branch of the refusal, the branch after it is what says the network.
+saying() { # what, the expression, its line
+  local d out; d=$(tree); printf '%b\n' "$2" > "$d/web/src/app/things/things-facade.ts"
+  out=$(run "$d"); check "$1" $? 1 "$out" "web/src/app/things/things-facade.ts:$3"
+}
+saying "a fallback after a code with a default is refused" "const c = error instanceof ThingsRefused ? (error.code ?? 'invalid') : 'network';" 1
+saying "  and after one that may be missing" "const c = error instanceof ThingsRefused\n  ? error.refusal?.code\n  : 'network';" 3
+saying "  and after a choice of its own" "const c = error instanceof ThingsRefused ? (error.gone ? 'gone' : 'invalid') : 'network';" 1
+saying "  in parentheses or not" "const c = error instanceof ThingsRefused\n  ? error.gone\n    ? 'gone'\n    : 'invalid'\n  : 'network';" 5
+saying "  and after an object, or a text holding a colon" "const c = error instanceof ThingsRefused ? { code: 'a?b', of: texts['x: y'] } : 'network';" 1
+saying "  and when the refusal is asked something more" "const c = error instanceof ThingsRefused && error.code !== null ? error.code : 'network';" 1
+
+d=$(tree); printf "const c = error instanceof ThingsRefused ? error.code : isUnreachable(error) ? 'network' : failureOf(error);\nconst u = error instanceof ThingsRefused ? (gone(error) ? 'gone' : 'network') : failureOf(error);\ntype T = { a?: string; b: 'network' };\nif (error instanceof ThingsRefused) {\n  said = away ? 'gone' : 'network';\n}\n" > "$d/web/src/app/things/things-facade.ts"
+out=$(run "$d"); check "the network said for an unreachable answer, or inside the refusal's own branch, passes" $? 0 "$out" "none saying a fault as the network"
+
 d=$(tree); printf "x;\nthrow refusedFor(\n  error,\n  new ThingsRefused(\n    'network',\n  ),\n);\n" > "$d/web/src/app/things/other-facade.ts"
 out=$(run "$d"); check "a refusal made of the network over several lines is refused" $? 1 "$out" "other-facade.ts:5"
 
