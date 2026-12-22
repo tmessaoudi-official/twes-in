@@ -1462,6 +1462,68 @@ describe('InvoicePage', () => {
     error.set(null);
   });
 
+  it('issues on the version a sale beyond the stock was asked about, so a save made meanwhile is not written over', async () => {
+    facade.reviseAndIssue.mockImplementationOnce(
+      (_c: string, _i: string, _input: unknown, _v: number, revised: () => void) => {
+        invoice.set({ ...draft, version: 2 });
+        revised();
+        error.set('invalid');
+        return Promise.resolve(null);
+      },
+    );
+    shortSales.confirmed.mockImplementationOnce(async () => {
+      facade.loadInvoice.mockImplementationOnce(async () => {
+        invoice.set({ ...draft, customerReference: 'BC-9', version: 3 });
+      });
+      await announceSaved('invoice', 'i1');
+      return true;
+    });
+    invoice.set(draft);
+    await open('i1');
+    q('document-action-issue')!.click();
+    await settle();
+    over('confirm-run')!.click();
+    await settle();
+
+    await vi.waitFor(() => expect(facade.reviseAndIssue).toHaveBeenCalledTimes(2));
+    expect((q('field-customerReference') as HTMLInputElement).value).toBe('BC-9');
+    expect(facade.reviseAndIssue.mock.lastCall?.[3]).toBe(2);
+    error.set(null);
+  });
+
+  it('issues on the version the money already paid was asked about, so a save made meanwhile is not written over', async () => {
+    facade.reviseAndIssue.mockImplementationOnce(
+      (_c: string, _i: string, _input: unknown, _v: number, revised: () => void) => {
+        invoice.set({ ...draft, version: 2 });
+        revised();
+        error.set('excess_to');
+        return Promise.resolve(null);
+      },
+    );
+    invoice.set(draft);
+    await open('i1');
+    q('document-action-issue')!.click();
+    await settle();
+    over('confirm-run')!.click();
+    await settle();
+    await vi.waitFor(() => expect(over('credit-excess-title')).not.toBeNull());
+    facade.loadInvoice.mockImplementationOnce(async () => {
+      invoice.set({ ...draft, customerReference: 'BC-9', version: 3 });
+    });
+    await announceSaved('invoice', 'i1');
+    await settle();
+    const refund = over('credit-excess-refund')!.querySelector('input')!;
+    refund.checked = true;
+    refund.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    over('credit-excess-issue')!.click();
+    await settle();
+
+    expect(facade.reviseAndIssue).toHaveBeenCalledTimes(2);
+    expect(facade.reviseAndIssue.mock.lastCall?.[3]).toBe(2);
+    error.set(null);
+  });
+
   it('leaves the credit note a draft when no destination is chosen', async () => {
     facade.reviseAndIssue.mockImplementationOnce(() => {
       error.set('excess_to');

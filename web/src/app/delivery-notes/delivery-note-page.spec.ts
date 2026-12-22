@@ -1066,6 +1066,36 @@ describe('DeliveryNotePage', () => {
       'delivery_notes.validated_delivered:corrigeable',
     ],
   ] as const) {
+    it(`numbers the note on the version the question was asked about (${action})`, async () => {
+      facade[call].mockImplementationOnce(
+        async (_c: string, _i: string, _input: unknown, _v: number, revised: () => void) => {
+          note.set({ ...draft, version: 2 });
+          revised();
+          error.set('invalid');
+          return null;
+        },
+      );
+      shortSales.confirmed.mockImplementationOnce(async () => {
+        facade.loadNote.mockImplementationOnce(async () => {
+          note.set({ ...draft, notesInternal: 'Quai 2', version: 3 });
+        });
+        await announceSaved('delivery_note', 'n1');
+        return true;
+      });
+      note.set(draft);
+      await open('n1');
+      q(`document-action-${action}`)!.click();
+      await settle();
+      over('confirm-run')!.click();
+      await settle();
+
+      // A save made while the question was open is refused as such, never written over with what was read before it.
+      await vi.waitFor(() => expect(facade[call]).toHaveBeenCalledTimes(2));
+      expect(note()?.version).toBe(3);
+      expect(facade[call].mock.lastCall?.[3]).toBe(2);
+      error.set(null);
+    });
+
     it(`numbers the note once a sale beyond the stock is confirmed (${action})`, async () => {
       const short: FieldRefusal = {
         field: 'lines[0].quantity',

@@ -1200,19 +1200,22 @@ export class DeliveryNotePage {
     const options = this.options();
     if (!companyId || id === null || input === null || options === null) return;
     const kind = kindAmong(this.actions(), 'validate');
-    const validate = (confirmedShort: boolean) =>
+    const validate = (version: number | null, confirmedShort: boolean) =>
       this.facade.reviseAndValidate(
         companyId,
         id,
         input,
-        this.sync.version(),
+        version,
         this.revisedHere,
         confirmedShort,
       );
-    let validated = await validate(false);
+    let validated = await validate(this.sync.version(), false);
+    // The version the question below is asked about: a save made by another person while it is open is then refused,
+    // never written over with what was collected before it.
+    const version = this.sync.version();
     // A sale beyond the stock recorded is said first, and sent again once the person confirmed it.
     if (validated === null && (await this.shortSales.confirmed(this.facade.refusals()))) {
-      validated = await validate(true);
+      validated = await validate(version, true);
     }
     if (validated === null) await this.refused();
     if (validated === null || kind === undefined) return;
@@ -1247,18 +1250,20 @@ export class DeliveryNotePage {
     const options = this.options();
     if (!companyId || id === null || input === null || options === null) return;
     const kind = kindAmong(this.actions(), 'validate-deliver');
-    const deliver = (confirmedShort: boolean) =>
+    const deliver = (version: number | null, confirmedShort: boolean) =>
       this.facade.reviseValidateAndDeliver(
         companyId,
         id,
         input,
-        this.sync.version(),
+        version,
         this.revisedHere,
         confirmedShort,
       );
-    let delivered = await deliver(false);
+    let delivered = await deliver(this.sync.version(), false);
+    // As in `validate`: the version the question is asked about.
+    const version = this.sync.version();
     if (delivered === null && (await this.shortSales.confirmed(this.facade.refusals()))) {
-      delivered = await deliver(true);
+      delivered = await deliver(version, true);
     }
     if (delivered === null) await this.refused();
     if (delivered === null || kind === undefined) return;

@@ -1297,6 +1297,9 @@ export class InvoicePage {
       this.sync.version(),
       this.revisedHere,
     );
+    // The version each question below is asked about, read before it opens: a save made by another person while it is
+    // open is then refused, never written over with what was collected before it.
+    let version = this.sync.version();
     if (issued === null && this.facade.error() === 'excess_to') {
       // The credit note gives back money already paid: say where it goes, then issue it again with that.
       this.facade.clearError();
@@ -1313,10 +1316,11 @@ export class InvoicePage {
         companyId,
         id,
         input,
-        this.sync.version(),
+        version,
         this.revisedHere,
         excessTo,
       );
+      version = this.sync.version();
     }
     // A sale beyond the stock recorded is said first, and issued again once the person confirmed it.
     if (issued === null && (await this.shortSales.confirmed(this.facade.refusals()))) {
@@ -1324,7 +1328,7 @@ export class InvoicePage {
         companyId,
         id,
         input,
-        this.sync.version(),
+        version,
         this.revisedHere,
         undefined,
         true,
