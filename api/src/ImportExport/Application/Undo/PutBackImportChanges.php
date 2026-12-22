@@ -107,7 +107,8 @@ final readonly class PutBackImportChanges
     }
 
     /**
-     * One record, in a transaction of its own inside the undo's, so a value refused leaves the others to be put back.
+     * One record, written without the values refused, one refusal after another until the rest is written: a row says
+     * the faults of its cells together, but a fault met while writing only alone.
      *
      * @param array<string, string> $now      the record's cells as it stands
      * @param list<string>          $identity
@@ -117,6 +118,54 @@ final readonly class PutBackImportChanges
      * @return list<string> the columns that did not end at the value wanted
      */
     private function write(Company $company, DeclaresImport&ReadsImportedCells $import, Uuid $id, array $now, array $identity, array $targets, array $named, ?Uuid $actorUserId): array
+    {
+        $refused = [];
+        while ([] !== $targets) {
+            try {
+                return [...$refused, ...$this->tried($company, $import, $id, $now, $identity, $targets, $named, $actorUserId)];
+            } catch (RowRejected $rejected) {
+                $atFault = self::atFault($rejected, array_keys($targets), $import->writtenBeside());
+                $refused = [...$refused, ...$atFault];
+                $targets = array_diff_key($targets, array_flip($atFault));
+            }
+        }
+
+        return $refused;
+    }
+
+    /**
+     * The values a refusal is about: the columns it names, or those written beside one it names (a pack's number of
+     * pieces beside its code); every one of them for a refusal naming none, as nothing says which to leave out.
+     *
+     * @param non-empty-list<string> $columns the columns being written
+     * @param array<string, string>  $beside  the column each is written with, by column
+     *
+     * @return non-empty-list<string>
+     */
+    private static function atFault(RowRejected $rejected, array $columns, array $beside): array
+    {
+        $named = array_map(static fn (RowRejected $fault): ?string => $fault->column, $rejected->all());
+        $atFault = array_values(array_intersect($columns, $named));
+        if ([] === $atFault) {
+            $atFault = array_values(array_filter($columns, static fn (string $column): bool => \in_array($beside[$column] ?? '', $named, true)));
+        }
+
+        return [] === $atFault ? $columns : $atFault;
+    }
+
+    /**
+     * One record, in a transaction of its own inside the undo's, so a value refused leaves the others to be put back.
+     *
+     * @param array<string, string> $now      the record's cells as it stands
+     * @param list<string>          $identity
+     * @param array<string, string> $targets  the values to write, by column
+     * @param array<string, string> $named    the cells saying which of several the values speak of, by column
+     *
+     * @return list<string> the columns that did not end at the value wanted
+     *
+     * @throws RowRejected when a value is refused, and nothing was written
+     */
+    private function tried(Company $company, DeclaresImport&ReadsImportedCells $import, Uuid $id, array $now, array $identity, array $targets, array $named, ?Uuid $actorUserId): array
     {
         $values = [];
         foreach ($identity as $column) {
@@ -134,16 +183,12 @@ final readonly class PutBackImportChanges
         $inPlaceOf = array_intersect_key($now, $targets);
         $columns = array_values(array_unique([...$identity, ...array_keys($targets), ...array_keys($values)]));
         $context = new ImportContext(Uuid::v7(), columns: $columns, puttingBack: true);
-        try {
-            $this->transactions->run(static function () use ($company, $import, $values, $inPlaceOf, $context, $actorUserId): void {
-                $done = $import->import($company, new ImportRecord(1, $values, inPlaceOf: $inPlaceOf), ImportMode::Upsert, $actorUserId, new RowNotes(), $context);
-                if (RowImported::Created === $done || [] !== $context->createdRecords() || [] !== $context->removedRecords()) {
-                    throw new \LogicException('Putting back what an import changed writes the record found again, and nothing else.');
-                }
-            });
-        } catch (RowRejected) {
-            return array_keys($targets);
-        }
+        $this->transactions->run(static function () use ($company, $import, $values, $inPlaceOf, $context, $actorUserId): void {
+            $done = $import->import($company, new ImportRecord(1, $values, inPlaceOf: $inPlaceOf), ImportMode::Upsert, $actorUserId, new RowNotes(), $context);
+            if (RowImported::Created === $done || [] !== $context->createdRecords() || [] !== $context->removedRecords()) {
+                throw new \LogicException('Putting back what an import changed writes the record found again, and nothing else.');
+            }
+        });
         $after = $import->cellsOf($company, $id, array_keys($targets), [...$named, ...array_filter($targets, static fn (string $value): bool => '' !== $value)]) ?? throw new \LogicException('A record just written back is there.');
 
         // A cell emptied may show another of several, given since: what the file had left there is gone all the same.

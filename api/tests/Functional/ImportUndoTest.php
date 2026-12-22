@@ -15,6 +15,7 @@ use App\Fiscal\Domain\Repository\TaxComponentRepository;
 use App\Fiscal\Domain\Repository\UnitRepository;
 use App\ImportExport\Application\Undo\RestoreUndoneImport;
 use App\ImportExport\Infrastructure\Scheduler\ForgetImportChangesEveryHour;
+use App\Module\Customers\Domain\Model\CustomerGroup;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Domain\ValueObject\StockLossReason;
 use App\Module\Products\Application\BarcodeInput;
@@ -693,6 +694,85 @@ final class ImportUndoTest extends ApiTestCase
         self::assertSame(['F-001'], $this->vendorsOf('P-OLD'));
     }
 
+    /** A pack holds a number of pieces under its code: the number a file changed alone goes back with the rest of the row. */
+    public function testAPacksNumberOfPiecesGoesBackWithTheNameAndThePrice(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $this->codesOf([['pack', '16191234567894', 6, null]]);
+        $run = $this->imported('products', "reference,name,unit_price_net,pack_barcode,pack_quantity\nP-OLD,Marteau XL,15,16191234567894,12\n", 'upsert');
+
+        $this->undo($run);
+
+        $this->assertImportStands();
+        self::assertSame([['P-OLD Marteau XL'], []], [$this->json()['changesPutBack'], $this->json()['changesKept']]);
+        self::assertSame([['pack', '16191234567894', 6, null]], $this->codes());
+        self::assertSame(['Marteau', '12.0000'], $this->productCells('name', 'unit_price_net'));
+    }
+
+    /**
+     * A value today's rules refuse stays as the file left it and is said, alone: a code another product was given since
+     * does not hold back the name and the price.
+     */
+    public function testAValueRefusedTodayLeavesTheRecordsOthersPutBack(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $this->codesOf([['unit', '6191234567897', 1, null]]);
+        $run = $this->imported('products', "reference,name,unit_price_net,barcode\nP-OLD,Marteau XL,15,8000000000019\n", 'upsert');
+        $this->imported('products', "reference,name,unit_code,unit_price_net,barcode\nP-NEW,Clou,H87,1,6191234567897\n");
+
+        $this->undo($run);
+
+        $this->assertImportStands();
+        self::assertSame(['P-OLD Marteau XL'], $this->json()['changesPutBack']);
+        self::assertSame([['label' => 'P-OLD Marteau XL', 'column' => 'barcode', 'reason' => 'refused']], $this->fields($this->arrayAt($this->json(), 'changesKept'), 'label', 'column', 'reason'));
+        self::assertSame(['Marteau', '12.0000'], $this->productCells('name', 'unit_price_net'));
+        self::assertSame([['unit', '8000000000019', 1, null]], $this->codes());
+    }
+
+    /**
+     * A code the product's own pack was given since is refused as a unit's, and stays the pack's; the name put back beside
+     * it is written and in the journal as any revision is.
+     */
+    public function testACodeThePackHoldsSinceLeavesTheNamePutBack(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $this->codesOf([['unit', '6191234567897', 1, null]]);
+        $run = $this->imported('products', "reference,name,barcode\nP-OLD,Marteau XL,8000000000019\n", 'upsert');
+        $this->codesOf([['unit', '8000000000019', 1, null], ['pack', '6191234567897', 6, null]]);
+
+        $this->undo($run);
+
+        $this->assertImportStands();
+        self::assertSame([['label' => 'P-OLD Marteau XL', 'column' => 'barcode', 'reason' => 'refused']], $this->fields($this->arrayAt($this->json(), 'changesKept'), 'label', 'column', 'reason'));
+        self::assertSame(['Marteau'], $this->productCells('name'));
+        self::assertSame([['unit', '8000000000019', 1, null], ['pack', '6191234567897', 6, null]], $this->codes());
+        $revised = $this->em()->getConnection()->fetchFirstColumn("SELECT changes->>'fields' FROM audit_log WHERE action = 'product.revised' AND entity_id = ?", [$this->productId]);
+        self::assertCount(2, array_filter(self::strings($revised), static fn (string $fields): bool => str_contains($fields, '"name"')), 'the name the file gave and the one put back are both in the journal');
+    }
+
+    /** A group deleted since is named by no customer again: it is said, and the name and the website go back. */
+    public function testAGroupGoneSinceLeavesTheRecordsOthersPutBack(): void
+    {
+        $this->signedIn(['customer.read', 'customer.write']);
+        $now = self::heldNow();
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        foreach (['Grossistes', 'Détaillants'] as $group) {
+            $this->em()->persist(CustomerGroup::create($company, $group, null, $now));
+        }
+        $this->em()->flush();
+        $this->imported('customers', "number,name,website,customer_group\nCLI-0001,Carthage,https://carthage.tn,Grossistes\n");
+        $run = $this->imported('customers', "number,name,website,customer_group\nCLI-0001,Carthage Conseil,https://carthage.com,Détaillants\n", 'upsert');
+        $this->em()->getConnection()->executeStatement("DELETE FROM customer_group WHERE name = 'Grossistes'");
+
+        $this->undo($run);
+
+        $this->assertImportStands();
+        self::assertSame(['CLI-0001 Carthage Conseil'], $this->json()['changesPutBack']);
+        self::assertSame([['label' => 'CLI-0001 Carthage Conseil', 'column' => 'customer_group', 'reason' => 'refused']], $this->fields($this->arrayAt($this->json(), 'changesKept'), 'label', 'column', 'reason'));
+        self::assertSame(['Carthage', 'https://carthage.tn'], $this->customerCells('CLI-0001', 'name', 'website'));
+    }
+
     /** The bin's restore of the undo writes the file's codes again, over none but those the undo put back. */
     public function testTheCodesTakenBackAreWrittenAgainWhenTheUndoIs(): void
     {
@@ -777,6 +857,15 @@ final class ImportUndoTest extends ApiTestCase
     private function customerCells(string $number, string ...$columns): array
     {
         $row = $this->em()->getConnection()->fetchAssociative('SELECT '.implode(', ', $columns).' FROM customer WHERE number = ?', [$number]);
+        self::assertIsArray($row);
+
+        return array_values($row);
+    }
+
+    /** @return list<mixed> the product's columns, in the order named */
+    private function productCells(string ...$columns): array
+    {
+        $row = $this->em()->getConnection()->fetchAssociative('SELECT '.implode(', ', $columns).' FROM product WHERE id = ?', [$this->productId]);
         self::assertIsArray($row);
 
         return array_values($row);
