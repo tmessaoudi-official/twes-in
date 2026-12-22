@@ -14,7 +14,7 @@ use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Uid\Uuid;
 
-/** Queues the mail on the Doctrine transport, which writes it in the deletion's own transaction (the outbox). */
+/** Queues the mails on the Doctrine transport, which writes them in the change's own transaction (the outbox). */
 #[AsAlias(AccountDeletionMails::class)]
 final readonly class MessengerAccountDeletionMails implements AccountDeletionMails
 {
@@ -25,5 +25,10 @@ final readonly class MessengerAccountDeletionMails implements AccountDeletionMai
     public function queue(Uuid $userId, int $days, \DateTimeImmutable $finalAt): void
     {
         $this->bus->dispatch(new AccountDeletionToMail($userId->toRfc4122(), $days, $finalAt->format(\DATE_ATOM)));
+    }
+
+    public function queueKept(Uuid $userId, array $companies): void
+    {
+        $this->bus->dispatch(new AccountDeletionKeptToMail($userId->toRfc4122(), $companies));
     }
 }

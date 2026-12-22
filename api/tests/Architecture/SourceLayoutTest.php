@@ -81,6 +81,7 @@ final class SourceLayoutTest extends TestCase
         'App\Demo\Infrastructure\Scheduler\TendDemoSandboxesEveryFiveMinutes',
         'App\Erasure\Infrastructure\Scheduler\EndErasuresEveryQuarterHour',
         'App\Files\Infrastructure\Scheduler\RemoveUnnamedBytesEveryHour',
+        'App\Identity\Infrastructure\Mail\AccountDeletionKeptToMail',
         'App\Identity\Infrastructure\Mail\AccountDeletionToMail',
         'App\Identity\Infrastructure\Mail\SecurityNoticeToMail',
         'App\Identity\Infrastructure\Password\PasswordResetAsked',

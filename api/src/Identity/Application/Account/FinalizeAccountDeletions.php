@@ -50,7 +50,7 @@ final readonly class FinalizeAccountDeletions implements DeclaresAuditActions
         private AuditTrail $audit,
         private Transactions $transactions,
         private ClockInterface $clock,
-        private AccountDeletionMailer $mailer,
+        private AccountDeletionMails $mails,
         #[AutowireIterator(KeepsAccountNames::TAG)] private iterable $names,
     ) {
     }
@@ -66,8 +66,7 @@ final readonly class FinalizeAccountDeletions implements DeclaresAuditActions
         $deleted = $kept = 0;
         foreach ($this->users->deletionsRequestedBefore($this->clock->now()->modify(\sprintf('-%d days', $days))) as $due) {
             $userId = $due->getId();
-            $told = null;
-            $done = $this->transactions->run(function () use ($userId, $withdraw, &$told): ?bool {
+            $done = $this->transactions->run(function () use ($userId, $withdraw): ?bool {
                 $user = $this->users->lockedOfId($userId);
                 // Signed in again since the list was read: taken back.
                 if (null === $user || !$user->isDeletionPending()) {
@@ -79,7 +78,9 @@ final readonly class FinalizeAccountDeletions implements DeclaresAuditActions
                         $user->cancelDeletion($this->clock->now());
                         $this->users->save($user);
                         $this->audit->record(new AuditEntry(ManageAccounts::ENTITY_TYPE, $userId, self::WITHDRAWN, null));
-                        $told = new AccountDeletionKeptMail($user->getEmail()->value, $user->getLocale(), array_map(static fn (OwnedAlone $one): string => $one->name, $alone));
+                        // Queued with the withdrawal, never sent after it: a mail server out of reach then would lose
+                        // the mail and stop the run before the accounts after this one.
+                        $this->mails->queueKept($userId, array_map(static fn (OwnedAlone $one): string => $one->name, $alone));
                     }
 
                     return false;
@@ -95,10 +96,6 @@ final readonly class FinalizeAccountDeletions implements DeclaresAuditActions
 
                 return true;
             });
-            // Told once the withdrawal is stored, never of one that rolled back.
-            if (null !== $told) {
-                $this->mailer->kept($told);
-            }
             $deleted += true === $done ? 1 : 0;
             $kept += false === $done ? 1 : 0;
         }

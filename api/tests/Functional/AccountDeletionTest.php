@@ -12,6 +12,7 @@ namespace App\Tests\Functional;
 use App\Identity\Application\Account\AccountDeletionMails;
 use App\Identity\Application\Account\FinalizeAccountDeletions;
 use App\Identity\Domain\Model\User;
+use App\Identity\Infrastructure\Scheduler\FinalizeAccountDeletionsEveryNight;
 use App\Settings\Application\ChangeSettings;
 use App\Settings\Application\SettingContext;
 use App\Settings\Domain\ValueObject\SettingLevel;
@@ -173,6 +174,11 @@ final class AccountDeletionTest extends ApiTestCase
             {
                 throw new \RuntimeException('The queue cannot be written.');
             }
+
+            public function queueKept(Uuid $userId, array $companies): void
+            {
+                throw new \LogicException('No deletion is withdrawn here.');
+            }
         });
 
         $this->sendJson('DELETE', '/api/auth/account');
@@ -325,6 +331,7 @@ final class AccountDeletionTest extends ApiTestCase
         $this->em()->clear();
         self::assertFalse($this->reload($this->leaving)->isDeletionPending());
         self::assertSame(1, $this->journalCount('account.deletion_withdrawn'));
+        $this->deliverQueued();
         $mails = array_values(array_filter(self::getMailerMessages(), static fn ($mail): bool => $mail instanceof MimeEmail));
         $message = end($mails);
         self::assertInstanceOf(MimeEmail::class, $message);
@@ -336,6 +343,37 @@ final class AccountDeletionTest extends ApiTestCase
         $this->moveClock('+9 days');
         self::assertSame(0, $this->finalize());
         self::assertSame(1, $this->journalCount('account.deletion_withdrawn'));
+    }
+
+    /**
+     * The person is told by the worker, as every mail of a change is: a mail server out of reach that night neither
+     * keeps the accounts after theirs waiting nor loses their mail, which goes once it answers.
+     */
+    public function testAMailServerOutOfReachStopsNeitherTheNightsRunNorTheirMail(): void
+    {
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext(), 'account.deletion_withdrawn_when_sole_owner', SettingLevel::Platform, true, null);
+        $after = $this->createUser('after@twes.local', self::PASSWORD);
+        $this->askToGo();
+        $this->becomeTheOnlyOwner();
+        // Asked an hour later, so the night's run comes to it after the one it withdraws.
+        $this->em()->getConnection()->executeStatement('UPDATE "user" SET deletion_requested_at = ? WHERE id = ?', [self::apiNow('+1 hour'), $after->getId()->toRfc4122()]);
+        $server = $this->mailServerDown();
+        $this->moveClock('+8 days');
+        $this->em()->clear();
+
+        static::getContainer()->get(FinalizeAccountDeletionsEveryNight::class)();
+
+        self::assertSame(0, $server->refused, 'the run sends no mail itself');
+        self::assertFalse($this->reload($this->leaving)->isDeletionPending());
+        self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT COUNT(*) FROM "user" WHERE id = ?', [$after->getId()->toRfc4122()]), 'the account after theirs is deleted the same night');
+        $server->down = false;
+        $mark = self::mailMark();
+
+        $this->deliverQueued();
+
+        $told = array_values(array_filter(self::mailsSince($mark), static fn ($mail): bool => $mail instanceof MimeEmail && self::LEAVING === $mail->getTo()[0]->getAddress()));
+        self::assertCount(1, $told, 'told once');
+        self::assertStringContainsString('Acme', (string) $told[0]->getHtmlBody());
     }
 
     private function becomeTheOnlyOwner(): void

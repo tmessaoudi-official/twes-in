@@ -15,6 +15,7 @@ use App\Demo\Infrastructure\Messenger\SandboxToBuildHandler;
 use App\Demo\Infrastructure\Scheduler\TendDemoSandboxesEveryFiveMinutes;
 use App\Erasure\Infrastructure\Scheduler\EndErasuresEveryQuarterHour;
 use App\Files\Infrastructure\Scheduler\RemoveUnnamedBytesEveryHour;
+use App\Identity\Infrastructure\Mail\AccountDeletionKeptToMailHandler;
 use App\Identity\Infrastructure\Mail\AccountDeletionToMailHandler;
 use App\Identity\Infrastructure\Mail\SecurityNoticeToMailHandler;
 use App\Identity\Infrastructure\Password\PasswordResetAskedHandler;
@@ -74,6 +75,7 @@ final class BackgroundWorkScopeTest extends TestCase
         PasswordResetAskedHandler::class => 'an address, no company: a password belongs to the account',
         PurgeFailedSignInAddressesEveryNight::class => 'every company at once, on purpose: a failed sign-in is purged by its age alone, and it names no company',
         SecurityNoticeToMailHandler::class => 'the account by its id, no company: how a person signs in belongs to the account',
+        AccountDeletionKeptToMailHandler::class => 'the account by its id, no company: an account belongs to none',
         AccountDeletionToMailHandler::class => 'the account by its id, no company: an account belongs to none',
         CompanyDecisionToMailHandler::class => 'the company the operator decided on, and its owner, both by id',
         RunListener::class => 'the domain event it runs names its company itself (companyId), which its listener reads; the outbox hands over no request\'s scope',
