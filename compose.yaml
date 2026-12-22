@@ -142,7 +142,7 @@ services:
   # which has brought the rows up to date, so it leaves those steps to it rather than run them beside the worker's.
   demo-worker:
     <<: *worker
-    command: ["php", "bin/console", "messenger:consume", "demo", "--time-limit=3600", "--memory-limit=96M"]
+    command: ["php", "bin/console", "messenger:consume", "demo", "--time-limit=3600", "--memory-limit=96M", "--keepalive=30"]
     environment:
       <<: *api-environment
       TWES_RELEASE_STEPS: "api"

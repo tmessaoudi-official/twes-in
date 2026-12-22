@@ -82,25 +82,74 @@ final class BackgroundTransportsTest extends TestCase
     }
 
     /**
+     * A message whose consumer was killed is handed out again once its transport's `redeliver_timeout` has passed with no
+     * word from that consumer: two minutes at most, or a person waits an hour, Doctrine's default, for a reset link or a
+     * demo. Every consumer therefore gives that word well before, as often as a message lasts longer, or a build still
+     * running would be handed out a second time.
+     */
+    public function testWhatAKilledConsumerHeldComesBackInMinutesAndWhatOneStillRunsNever(): void
+    {
+        $timeouts = [];
+        foreach (array_unique(self::routing()) as $transport) {
+            $options = self::messenger('transports')[$transport] ?? null;
+            $timeout = \is_array($options) && \is_array($options['options'] ?? null) ? $options['options']['redeliver_timeout'] ?? null : null;
+            self::assertIsInt($timeout, "$transport says when a killed consumer's message comes back, or it waits Doctrine's hour");
+            self::assertLessThanOrEqual(120, $timeout, $transport);
+            $timeouts[$transport] = $timeout;
+        }
+
+        foreach (['compose.yaml', 'compose.live.yaml'] as $file) {
+            $keepalives = self::keepalives($file);
+            foreach (self::consumers($file) as $service => $transports) {
+                foreach (array_intersect($transports, array_keys($timeouts)) as $transport) {
+                    $keepalive = $keepalives[$service] ?? self::fail("$file: $service tells the database it still holds its message (--keepalive)");
+                    // One call that lets no signal through, a mail server that never answers, lasts a minute at most.
+                    self::assertLessThan($timeouts[$transport], $keepalive + 60, "$file: $service says so in time for $transport");
+                }
+            }
+        }
+    }
+
+    /**
      * Each message class and the transport it is routed to.
      *
      * @return array<string, string>
      */
     private static function routing(): array
     {
-        $routing = Yaml::parseFile(self::root().'/api/config/packages/messenger.yaml');
-        foreach (['framework', 'messenger', 'routing'] as $key) {
-            $routing = \is_array($routing) ? $routing[$key] ?? null : null;
-        }
-        self::assertIsArray($routing, 'messenger.yaml routes its messages');
         $routes = [];
-        foreach ($routing as $message => $transport) {
+        foreach (self::messenger('routing') as $message => $transport) {
             self::assertIsString($transport, $message.' goes to one transport');
             $routes[(string) $message] = $transport;
         }
         self::assertGreaterThanOrEqual(5, \count($routes), 'the routes are read, so an empty set cannot pass');
 
         return $routes;
+    }
+
+    /** @return array<mixed> a section of messenger.yaml */
+    private static function messenger(string $section): array
+    {
+        $read = Yaml::parseFile(self::root().'/api/config/packages/messenger.yaml');
+        foreach (['framework', 'messenger', $section] as $key) {
+            $read = \is_array($read) ? $read[$key] ?? null : null;
+        }
+        self::assertIsArray($read, "messenger.yaml has its $section");
+
+        return $read;
+    }
+
+    /** @return array<string, int> how often, in seconds, each service of a compose file says it still holds its message */
+    private static function keepalives(string $file): array
+    {
+        $said = [];
+        foreach (self::commands($file) as $service => $line) {
+            if (1 === preg_match('/messenger:consume[^&;]*--keepalive=(\d+)/', $line, $match)) {
+                $said[$service] = (int) $match[1];
+            }
+        }
+
+        return $said;
     }
 
     /**
@@ -110,19 +159,29 @@ final class BackgroundTransportsTest extends TestCase
      */
     private static function consumers(string $file): array
     {
-        $compose = Yaml::parseFile(self::root().'/'.$file, Yaml::PARSE_CUSTOM_TAGS);
-        $services = \is_array($compose) && \is_array($compose['services'] ?? null) ? $compose['services'] : self::fail($file.' has services');
         $consumers = [];
-        foreach ($services as $service => $definition) {
-            $command = \is_array($definition) ? ($definition['command'] ?? null) : null;
-            $line = \is_array($command) ? implode(' ', array_filter($command, \is_string(...))) : (\is_string($command) ? $command : '');
+        foreach (self::commands($file) as $service => $line) {
             if (1 === preg_match('/messenger:consume((?:\s+[a-z_]+)+)/', $line, $match)) {
-                $consumers[(string) $service] = array_values(array_filter(preg_split('/\s+/', trim($match[1])) ?: []));
+                $consumers[$service] = array_values(array_filter(preg_split('/\s+/', trim($match[1])) ?: []));
             }
         }
         ksort($consumers);
 
         return $consumers;
+    }
+
+    /** @return array<string, string> each service of a compose file and the command it runs, on one line */
+    private static function commands(string $file): array
+    {
+        $compose = Yaml::parseFile(self::root().'/'.$file, Yaml::PARSE_CUSTOM_TAGS);
+        $services = \is_array($compose) && \is_array($compose['services'] ?? null) ? $compose['services'] : self::fail($file.' has services');
+        $commands = [];
+        foreach ($services as $service => $definition) {
+            $command = \is_array($definition) ? ($definition['command'] ?? null) : null;
+            $commands[(string) $service] = \is_array($command) ? implode(' ', array_filter($command, \is_string(...))) : (\is_string($command) ? $command : '');
+        }
+
+        return $commands;
     }
 
     private static function root(): string

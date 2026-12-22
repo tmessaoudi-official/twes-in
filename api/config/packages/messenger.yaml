@@ -14,25 +14,33 @@ framework:
                     - doctrine_ping_connection
 
         transports:
+            # The mails. One a killed worker held is handed out again after two minutes, not Doctrine's hour: somebody waits
+            # for a reset or a signup link. The worker says every 30 seconds that it still holds its message
+            # (compose.yaml), and the longest it can be kept from saying so is one call to a mail server that never
+            # answers, PHP's 60 seconds (default_socket_timeout): a mail still being sent is never handed out twice.
             async:
                 dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
                 options:
                     queue_name: async
                     use_notify: true
                     check_delayed_interval: 60000
+                    redeliver_timeout: 120
                 retry_strategy:
                     max_retries: 3
                     delay: 1000
                     multiplier: 4
             # A demo sandbox's build, a quarter of a minute or more: on a transport of its own, read by a container of its
             # own (compose.yaml, demo-worker), since a consumer handles one message at a time and a mail queued behind a
-            # build would wait for all of it.
+            # build would wait for all of it. Handed out again after two minutes as a mail is: a build is thousands of short
+            # statements, each letting its consumer say every 30 seconds that it still holds it, however long it lasts, and
+            # one handed out again finds its sandbox being built and writes nothing (BuildSandbox).
             demo:
                 dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
                 options:
                     queue_name: demo
                     use_notify: true
                     check_delayed_interval: 60000
+                    redeliver_timeout: 120
                 retry_strategy:
                     max_retries: 3
                     delay: 1000

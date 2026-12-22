@@ -659,12 +659,10 @@ and compile time: the first attempt spent about 2 minutes on those alone.
   classes (<https://symfony.com/doc/current/performance.html>);
 - installs no dev packages (`composer install --no-dev`) and warms the cache at build.
 
-`compose.prod.yaml` switches the api and its three workers to that target, each the same image reading its own queue, and
-a deployment runs one, and only one, of each beside the API. The `worker` reads the mails and PDFs, the changes other
-modules answer to, such as the stock a document moves, and the schedule (`messenger:consume async events
-scheduler_default`). The `demo-worker` reads the demo sandboxes' builds alone (`messenger:consume demo`), a quarter of a
-minute or more each, and the `import-worker` the files sent to be imported (`messenger:consume imports`), minutes each,
-which a mail would otherwise wait behind. Production refuses to start without secrets of
+`compose.prod.yaml` switches the api and both workers to that target; the worker is the same image reading the queue
+(`messenger:consume async events scheduler_default`: the mails, the outbox and the schedule), and a deployment runs one, and only one,
+beside the API. The `demo-worker` reads the demo sandboxes' builds alone (`messenger:consume demo`), a quarter of a
+minute or more each, which a mail would otherwise wait behind. Production refuses to start without secrets of
 its own, so give it six, and the mail catcher's address. Each reaches its container as a compose secret, a file under `/run/secrets` (docs/SPEC.md § 7,
 Docker secrets), never as its environment, where `docker inspect` would show it: the api image reads them through
 `Shared/Infrastructure/Secrets/ContainerSecrets`, loaded with Composer's autoloader, so a `docker compose exec`'d console
