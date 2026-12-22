@@ -55,6 +55,11 @@ interface MergeEffects
     public function merging(Uuid $companyId, Uuid $mergeId, Uuid $keptId, array $mergedIds, MergeActor $actor, \DateTimeImmutable $at): void;
 
     /**
+     * Before anything the merge moved or noted goes back: what was done since that would stand in its way steps aside.
+     */
+    public function beforeUnmerging(Uuid $companyId, Uuid $mergeId, Uuid $keptId): void;
+
+    /**
      * Once every link is pointed back, so the records merged away stand as themselves again.
      *
      * @param non-empty-list<Uuid> $mergedIds

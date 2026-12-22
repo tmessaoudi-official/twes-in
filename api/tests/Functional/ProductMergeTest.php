@@ -132,6 +132,43 @@ final class ProductMergeTest extends ApiTestCase
         self::assertSame($orderVersion + 2, $this->versionOf('purchase_order', $draftOrder));
     }
 
+    /** A draft deleted after the merge comes back selling the product its line named before, once the merge is undone. */
+    #[DataProvider('draftsOfAProduct')]
+    public function testADraftDeletedAfterTheMergeComesBackNamingItsOwnProductOnceTheMergeIsUndone(string $subject): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->products['VIS-6'], $this->products['VIS-6B']];
+        $id = match ($subject) {
+            'invoice' => $this->anInvoice($merged),
+            'quote' => $this->aQuote($merged),
+            'delivery_note' => $this->aDeliveryNote($merged),
+            'purchase_order' => $this->anOrder($merged),
+            default => throw new \LogicException('A document whose lines name products.'),
+        };
+        $merge = $this->stringAt($this->merged($kept, [$merged]), 'id');
+        $version = $this->versionOf($subject, $id);
+        $this->postJson($this->path('record-removals'), ['subject' => $subject, 'ids' => [$id]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+
+        foreach ([$merge, $removal] as $undone) {
+            $this->postJson($this->path("record-removals/$undone/restore"), null);
+            self::assertResponseIsSuccessful();
+        }
+
+        self::assertSame($merged, $this->productOf($subject.'_line', $subject.'_id', $id));
+        self::assertSame($version + 1, $this->versionOf($subject, $id), 'its lines changed: another version than the one a form opened before');
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function draftsOfAProduct(): iterable
+    {
+        yield 'invoice' => ['invoice'];
+        yield 'quote' => ['quote'];
+        yield 'delivery note' => ['delivery_note'];
+        yield 'purchase order' => ['purchase_order'];
+    }
+
     /** Once the product kept is on an invoice issued since, the merge is part of what happened: it is no longer undone. */
     public function testTheMergeIsNotUndoneOnceTheProductKeptWasInvoiced(): void
     {

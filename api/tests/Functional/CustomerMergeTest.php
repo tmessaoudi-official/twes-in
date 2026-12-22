@@ -817,6 +817,131 @@ final class CustomerMergeTest extends ApiTestCase
     }
 
     /**
+     * What a merge moved and was deleted before the merge was undone is, in the bin, the merged customer's again: put
+     * back, it comes back under the customer it was taken from, never under the one the merge had kept.
+     */
+    #[DataProvider('movedAndDeletable')]
+    public function testWhatAMergeMovedAndWasDeletedComesBackUnderItsOwnCustomerOnceTheMergeIsUndone(string $subject): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->customerId('C-001'), $this->customerId('C-002')];
+        $id = match ($subject) {
+            'contact' => $this->aContact($merged, 'Karim', primary: false),
+            'invoice' => $this->anInvoice($merged),
+            'quote' => $this->aQuote($merged),
+            'delivery_note' => $this->aDeliveryNote($merged),
+            default => throw new \LogicException('A subject a customer merge moves.'),
+        };
+        $merge = $this->stringAt($this->merged($kept, [$merged]), 'id');
+        $version = $this->storedVersion($subject, $id);
+        $removal = $this->deleted($subject, $id);
+
+        $this->restored($merge);
+        $this->restored($removal);
+
+        self::assertSame($merged, $this->customerOf($subject, $id));
+        self::assertSame($version + 1, $this->storedVersion($subject, $id), 'another version than the one a form opened while it was the customer kept\'s');
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function movedAndDeletable(): iterable
+    {
+        yield 'a contact' => ['contact'];
+        yield 'a draft invoice' => ['invoice'];
+        yield 'a draft quote' => ['quote'];
+        yield 'a draft delivery note' => ['delivery_note'];
+    }
+
+    /** The main contact a merge made step down, deleted meanwhile, is its own customer's main one again. */
+    public function testAMainContactDeletedAfterTheMergeComesBackAsItsCustomersMainOneOnceTheMergeIsUndone(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->customerId('C-001'), $this->customerId('C-002')];
+        $this->aContact($kept, 'Amel', primary: true);
+        $karim = $this->aContact($merged, 'Karim', primary: true);
+        $merge = $this->stringAt($this->merged($kept, [$merged]), 'id');
+        $removal = $this->deleted('contact', $karim);
+
+        $this->restored($merge);
+        $this->restored($removal);
+
+        self::assertSame([$merged, ['Karim']], [$this->customerOf('contact', $karim), $this->mainContactsOf($merged)]);
+        self::assertSame(['Amel'], $this->mainContactsOf($kept));
+    }
+
+    /** Another made the main one since the merge was undone keeps the role: the one put back joins it, and nothing is refused. */
+    public function testAMainContactPutBackAfterTheMergeIsUndoneLeavesTheOneChosenSince(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->customerId('C-001'), $this->customerId('C-002')];
+        $this->aContact($kept, 'Amel', primary: true);
+        $karim = $this->aContact($merged, 'Karim', primary: true);
+        $merge = $this->stringAt($this->merged($kept, [$merged]), 'id');
+        $removal = $this->deleted('contact', $karim);
+        $this->restored($merge);
+        $this->aContact($merged, 'Nour', primary: true);
+
+        $this->restored($removal);
+
+        self::assertSame([$merged, ['Nour']], [$this->customerOf('contact', $karim), $this->mainContactsOf($merged)]);
+    }
+
+    /**
+     * A contact the merge moved and that became the kept customer's main one since goes back beside the one that was its
+     * customer's main one before the merge, which is so again: the merge is undone, never refused over it.
+     */
+    #[DataProvider('waysToTakeTheRole')]
+    public function testAContactMadeTheMainOneSinceTheMergeStepsDownWhenItIsUndone(bool $byHand): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->customerId('C-001'), $this->customerId('C-002')];
+        $xavier = $this->aContact($merged, 'Xavier', primary: false);
+        $this->aContact($merged, 'Yasmine', primary: true);
+        $leila = $this->aContact($kept, 'Leila', primary: true);
+        $merge = $this->stringAt($this->merged($kept, [$merged]), 'id');
+        if ($byHand) {
+            $this->sendJson('PUT', $this->path("customers/$kept/contacts/$xavier"), ['lastName' => 'Xavier', 'isPrimary' => true, 'version' => $this->storedVersion('contact', $xavier)]);
+            self::assertResponseIsSuccessful();
+        } else {
+            $this->deleted('contact', $leila);
+        }
+        self::assertSame(['Xavier'], $this->mainContactsOf($kept));
+
+        $this->restored($merge);
+
+        self::assertSame(['Yasmine'], $this->mainContactsOf($merged));
+        self::assertSame($merged, $this->customerOf('contact', $xavier));
+        self::assertSame([], $this->mainContactsOf($kept));
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function waysToTakeTheRole(): iterable
+    {
+        yield 'the main one deleted' => [false];
+        yield 'chosen by hand' => [true];
+    }
+
+    /** @return list<mixed> the last names of the customer's main contacts */
+    private function mainContactsOf(string $customer): array
+    {
+        return $this->em()->getConnection()->fetchFirstColumn('SELECT last_name FROM contact WHERE customer_id = ? AND is_primary', [$customer]);
+    }
+
+    private function deleted(string $subject, string $id): string
+    {
+        $this->postJson($this->path('record-removals'), ['subject' => $subject, 'ids' => [$id]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+
+        return $this->stringAt($this->json(), 'id');
+    }
+
+    private function restored(string $removal): void
+    {
+        $this->postJson($this->path("record-removals/$removal/restore"), null);
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+    }
+
+    /**
      * @param list<string> $merged
      *
      * @return array<string, mixed>

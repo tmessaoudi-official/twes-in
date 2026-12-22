@@ -119,7 +119,7 @@ the end of § Lessons here; one about writing a test goes to
   requires of its table), a removed one goes as a delete does; a subject that says nothing is not merged; a subject may be only some of its table's rows (`whereColumn`: a document's drafts, an issued one answering
   404) and named through another table (`labelTable`: a draft by its customer); `PreviewMerge`
   says what moves and what stays, and what a module's `MergeEffects` carries beyond the rows (`previewing`: a product's
-  stock, its places and, to a cost reader, its worth, or the refusal known whichever is kept, `MergedStockHeld`; a customer's `main_contacts`), and `refusing` says a module's refusal before the proof is asked, read only, `merging` deciding again under the merge's locks; the undo is the removal's restore; what no row carries a module does through
+  stock, its places and, to a cost reader, its worth, or the refusal known whichever is kept, `MergedStockHeld`; a customer's `main_contacts`), and `refusing` says a module's refusal before the proof is asked, read only, `merging` deciding again under the merge's locks; the undo is the removal's restore, a row the merge moved and that was deleted since taken back in its copy (`takeCopiesBack`), so it comes back where it came from; what no row carries a module does through
   `MergeEffects`, asking `MergeActor` for a right the merge needs, such as the stock a product held, which
   `Inventory/Application/Merge/CarryMergedStock` carries to the product kept as `merge` movements and back on an undo,
   after which the stock store refuses any movement of the product merged away; a screen naming a vendor merged away

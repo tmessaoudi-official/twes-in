@@ -105,6 +105,54 @@ final class CategoryMergeTest extends ApiTestCase
         self::assertSame([$elsewhere, $screws], [$this->categoryOf($moved), $this->categoryOf($stayed)]);
     }
 
+    /**
+     * The category kept deleted since took what the merge had given it, the settings with it and the subcategories'
+     * links emptied: undoing the merge gives them back to the category they came from, and the one kept, put back
+     * after, takes none of them again.
+     */
+    public function testUndoingTheMergeTakesBackWhatWentWithTheCategoryKept(): void
+    {
+        $this->signedIn();
+        $this->em()->getConnection()->insert('setting', ['id' => Uuid::v7()->toRfc4122(), 'company_id' => $this->companyId(), 'level' => 'company', 'level_id' => $this->companyId(), 'key' => 'records.configuration_links', 'value' => '"clear"', 'updated_at' => '2026-10-20 08:00:00']);
+        $kept = $this->aCategory('Visserie');
+        $screws = $this->aCategory('Vis');
+        $sub = $this->aCategory('Vis à bois', $screws);
+        $this->aSetting($kept, 'article.sales_unit', '"C62"');
+        $this->aSetting($screws, 'article.stock_tracking', 'false');
+        $merge = $this->stringAt($this->merged($kept, [$screws]), 'id');
+        $this->postJson($this->path('record-removals'), ['subject' => 'product_category', 'ids' => [$kept]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+        $removal = $this->stringAt($this->json(), 'id');
+        self::assertNull($this->parentOf($sub));
+
+        $this->postJson($this->path("record-removals/$merge/restore"), null);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([$screws, ['article.stock_tracking' => 'false']], [$this->parentOf($sub), $this->settingsOf($screws)]);
+        $this->postJson($this->path("record-removals/$removal/restore"), null);
+        self::assertResponseIsSuccessful();
+        self::assertSame([$screws, ['article.stock_tracking' => 'false'], ['article.sales_unit' => '"C62"']], [$this->parentOf($sub), $this->settingsOf($screws), $this->settingsOf($kept)]);
+    }
+
+    /** A subcategory deleted on its own since the merge comes back under the category it was in before. */
+    public function testASubcategoryDeletedAfterTheMergeComesBackUnderItsOwnCategoryOnceTheMergeIsUndone(): void
+    {
+        $this->signedIn();
+        $kept = $this->aCategory('Visserie');
+        $screws = $this->aCategory('Vis');
+        $sub = $this->aCategory('Vis à bois', $screws);
+        $merge = $this->stringAt($this->merged($kept, [$screws]), 'id');
+        $this->postJson($this->path('record-removals'), ['subject' => 'product_category', 'ids' => [$sub]]);
+        $removal = $this->stringAt($this->json(), 'id');
+
+        foreach ([$merge, $removal] as $undone) {
+            $this->postJson($this->path("record-removals/$undone/restore"), null);
+            self::assertResponseIsSuccessful();
+        }
+
+        self::assertSame($screws, $this->parentOf($sub));
+    }
+
     /** Past its day a merge is final: what it kept for the undo goes, and the rows it moved stay with the record kept. */
     public function testAMergePastItsDayIsFinalAndLetsGoWhatItKept(): void
     {

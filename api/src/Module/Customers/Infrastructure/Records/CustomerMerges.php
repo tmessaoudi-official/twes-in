@@ -80,6 +80,24 @@ final readonly class CustomerMerges implements MergeEffects
         $this->changes->set($companyId, $mergeId, 'contact', 'is_primary', $demoted, 'false');
     }
 
+    /**
+     * A contact that takes back the role the merge took from it finds nobody holding it at its customer: one that came
+     * from the same customer and was made the kept one's main contact since steps down first, or the unique index would
+     * refuse the whole undo.
+     */
+    public function beforeUnmerging(Uuid $companyId, Uuid $mergeId, Uuid $keptId): void
+    {
+        $homes = array_map(static fn (array $change): ?string => $change['from'], $this->changes->noted($companyId, $mergeId, 'contact', 'customer_id'));
+        foreach (array_keys($this->changes->noted($companyId, $mergeId, 'contact', 'is_primary')) as $main) {
+            $beside = array_keys(array_filter($homes, static fn (?string $home, string $contact): bool => $contact !== $main && $home === ($homes[$main] ?? null), \ARRAY_FILTER_USE_BOTH));
+            // Only where the main one is still there to take the role back, not deleted nor made the main one again since.
+            $this->connection->executeStatement(
+                'UPDATE contact c SET is_primary = false, version = c.version + 1 WHERE c.company_id = :company AND c.customer_id = :kept AND c.id = ANY(CAST(:beside AS uuid[])) AND c.is_primary AND EXISTS (SELECT 1 FROM contact m WHERE m.id = CAST(:main AS uuid) AND m.company_id = c.company_id AND m.customer_id = c.customer_id AND NOT m.is_primary)',
+                ['company' => $companyId->toRfc4122(), 'kept' => $keptId->toRfc4122(), 'beside' => '{'.implode(',', $beside).'}', 'main' => $main],
+            );
+        }
+    }
+
     public function unmerging(Uuid $companyId, Uuid $mergeId, Uuid $keptId, array $mergedIds, ?Uuid $actorUserId, \DateTimeImmutable $at): void
     {
         // Undoing the merge puts each contact back, main or not, with every link it noted.

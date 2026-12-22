@@ -24,6 +24,7 @@ use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Infrastructure\ApiPlatform\Output\RecordChangedProblem;
 use App\Tenancy\Domain\Model\Company;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -255,6 +256,33 @@ final class VendorMergeTest extends ApiTestCase
         $connection = $this->em()->getConnection();
         self::assertSame(['draft', null, $merged], [$connection->fetchOne('SELECT status FROM purchase_order WHERE id = ?', [$drafts['purchase_order']]), $connection->fetchOne('SELECT number FROM purchase_order WHERE id = ?', [$drafts['purchase_order']]), $this->vendorOf('purchase_order', $drafts['purchase_order'])]);
         self::assertSame(['draft', $merged], [$connection->fetchOne('SELECT status FROM expense WHERE id = ?', [$drafts['expense']]), $this->vendorOf('expense', $drafts['expense'])]);
+    }
+
+    /** What a merge moved and was deleted before the merge was undone comes back under the vendor it was taken from. */
+    #[DataProvider('movedAndDeletable')]
+    public function testADraftDeletedAfterTheMergeComesBackUnderItsOwnVendorOnceTheMergeIsUndone(string $subject): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->vendorId('F-001'), $this->vendorId('F-002')];
+        $id = 'expense' === $subject ? $this->anExpense($merged) : $this->anOrder($merged);
+        $merge = $this->stringAt($this->merged($kept, [$merged]), 'id');
+        $this->postJson($this->path('record-removals'), ['subject' => $subject, 'ids' => [$id]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+
+        foreach ([$merge, $removal] as $undone) {
+            $this->postJson($this->path("record-removals/$undone/restore"), null);
+            self::assertResponseIsSuccessful();
+        }
+
+        self::assertSame($merged, $this->vendorOf($subject, $id));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function movedAndDeletable(): iterable
+    {
+        yield 'a draft purchase order' => ['purchase_order'];
+        yield 'a draft expense' => ['expense'];
     }
 
     /**

@@ -57,6 +57,11 @@ final readonly class ProductMerges implements MergeEffects
         }
     }
 
+    public function beforeUnmerging(Uuid $companyId, Uuid $mergeId, Uuid $keptId): void
+    {
+        // The stock comes back by movements of its own, once the products stand again: nothing is in its way.
+    }
+
     public function unmerging(Uuid $companyId, Uuid $mergeId, Uuid $keptId, array $mergedIds, ?Uuid $actorUserId, \DateTimeImmutable $at): void
     {
         $this->stock->carryBack($companyId, $mergeId, $keptId, $mergedIds, $actorUserId);

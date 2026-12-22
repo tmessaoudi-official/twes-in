@@ -93,6 +93,16 @@ final readonly class RestoreRecords implements DeclaresAuditActions
             $naming = $this->catalogue->naming($removal->getSubject());
             $kept = $removal->kept();
             $this->refuse($company, $removal, $actorUserId);
+            if ($merge && null !== $kept) {
+                // What the merge moved and was deleted since is the merged record's again, in the bin or, when it went
+                // with the record kept, among what is put back here.
+                $this->store->takeCopiesBack($company->getId(), $removal->getId(), $removal->getSubject(), Uuid::fromString($kept['id']), $naming);
+                foreach ($this->effects as $effects) {
+                    if ($effects->subject() === $removal->getSubject()) {
+                        $effects->beforeUnmerging($company->getId(), $removal->getId(), Uuid::fromString($kept['id']));
+                    }
+                }
+            }
             // The rows first: a refused restore leaves the removal as it was, in memory too. What a merge moved goes back
             // once the records it names stand again.
             $left = $this->store->restore($company->getId(), $removal->getId());

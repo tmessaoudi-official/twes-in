@@ -86,6 +86,17 @@ interface RecordStore
     public function moveTo(Uuid $companyId, Uuid $mergeId, Uuid $keptId, Uuid $mergedId, array $moving): void;
 
     /**
+     * Makes the copies in the bin of the rows the merge moved what the rows themselves become when it is undone, before
+     * any is put back: each names the record merged away again, so its own restore brings it back there. What went with
+     * the record kept, a row of its own or a link its delete emptied, was the merged record's: it joins the merge's own
+     * copies, which its undo puts back. What the merge changed of a copied row beyond its links is noted under the
+     * delete that took it instead, for that delete's restore to read back (`MergeChanges::noted`).
+     *
+     * @param list<RecordReference> $naming what names the subject
+     */
+    public function takeCopiesBack(Uuid $companyId, Uuid $mergeId, string $subject, Uuid $keptId, array $naming): void;
+
+    /**
      * Points back at the record merged away every row the merge moved that still names the record kept; one changed
      * since stays as it was set.
      *
