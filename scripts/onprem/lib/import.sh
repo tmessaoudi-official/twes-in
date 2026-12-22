@@ -97,7 +97,9 @@ import_installation() { # archive
     rm -f "$root/.git/index.lock"
   fi
   git -C "$root" checkout --quiet --detach "$commit"
-  echo "$(lan_address)" > "$state/lan-host"
+  # The phones knew the other computer's address, which its state brought: its start tells them this one's.
+  keep_address_told
+  put lan-host "$(lan_address)" || import_cut "$state/lan-host could not be written"
   # Taken again after a cut inside its start, the stack is up (or back at boot): every container stopped first, as
   # docs/RUNBOOK.md « Restore a shop » does, never restored under a running database. Nothing to stop the first time.
   compose stop < /dev/null || import_cut "the containers could not be stopped for the restore"

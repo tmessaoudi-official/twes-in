@@ -325,6 +325,18 @@ check "  and mailed for what it is, not as a drive unplugged" 0 0 "$(subject)" "
 out=$(VALUES_FULL=1 twes "$d" policy notify); check "  a policy that could not be written is not said to be" $? 1 "$out" "UPDATE_POLICY could not be written"
 rm -rf "$TMPDIR/second-disk"
 
+# The address the phones were told is told again whoever sees it change: the boot's start takes the new one before any
+# tick could, and a start before the network is up runs on this computer alone, which moved nobody's address.
+d=$(installed)
+out=$(ADDRESS=192.168.1.42 twes "$d" start); check "an address changed while the computer was off: told by the start that finds it" $? 0 "$(told)" "installation.address_moved from=192.168.1.20 to=192.168.1.42"
+out=$(ADDRESS=192.168.1.42 twes "$d" tick); [[ "$(told)" != *address_moved* ]]; check "  once" $? 0 "$(told)" ""
+d=$(installed)
+out=$(NO_ROUTE=1 twes "$d" start); out=$(AT=$((NOON + 900)) twes "$d" tick)
+check "a start before the network is up: run at the address the next tick finds" 0 0 "$(deployed)" "LAN_HOST=192.168.1.20 --again"
+[[ "$(told)" != *address_moved* ]]; check "  the same as before: nobody told it moved" $? 0 "$(told)" ""
+out=$(AT=$((NOON + 1800)) NO_ROUTE=1 twes "$d" tick); out=$(AT=$((NOON + 2700)) ADDRESS=192.168.1.42 twes "$d" tick)
+check "  moved across an outage: told from the address the phones had" 0 0 "$(told)" "installation.address_moved from=192.168.1.20 to=192.168.1.42"
+
 # A hold taken while a start waits for another is told nothing will start: the start asks again once its turn comes.
 d=$(installed)
 ( exec 9> "$d/etc/state/start.lock"; flock 9; sleep 3 ) & sleeper=$!
@@ -1402,6 +1414,10 @@ out=$(printf '%s\n' "$PASS" | AGAIN_EXIT=1 importing "$n" import "$a" 2>&1); che
 out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "  the same import again: done" $? 0 "$out" "imported: $OLD"
 order=$(grep -oE -- '--compose (stop|run --rm --no-deps restore gosu postgres pgbackrest)' "$TMPDIR/deploy.calls" | sed 's/--compose //; s/run.*/restore/' | uniq | tr '\n' ' ')
 check "  every container stopped before the database restored" 0 0 "[$order]" "[stop restore ]"
+# A new computer whose address is another than the one the shop's phones saved tells them.
+a=$(archive_in "$o")
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
+out=$(printf '%s\n' "$PASS" | ADDRESS=192.168.1.77 importing "$n" import "$a"); check "import at another address: the phones' new one told" $? 0 "$(told)" "installation.address_moved from=192.168.1.20 to=192.168.1.77"
 # A step after the first write failing on its own (a file where the releases' folder goes) says how to go on too.
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d); mkdir -p "$n/etc"; touch "$n/etc/releases"
 out=$(printf '%s\n' "$PASS" | importing "$n" import "$a" 2>&1); check "  any step failing once it writes: held, said how to go on" $? 1 "$out" "half set up; twes import $a again takes it from the start"
