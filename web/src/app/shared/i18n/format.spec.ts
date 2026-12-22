@@ -2,6 +2,7 @@
 
 import {
   atScale,
+  DATE_FORMATS,
   dayKey,
   decimalShown,
   decimalTyped,
@@ -17,6 +18,7 @@ import {
   parseDay,
   todayIn,
 } from './format';
+import { INTERFACE_LANGUAGES } from './languages';
 
 /** ICU groups French thousands with a narrow no-break space; the assertions read it as a space. */
 const spaced = (text: string): string => text.replace(/\s/g, ' ');
@@ -200,6 +202,22 @@ describe('parseDay', () => {
       expect(parseDay(formatDay('2026-03-04', 'en', style), 'en', style)).toBe('2026-03-04');
     }
   });
+
+  // Arabic writes a right-to-left mark after the day and after the month, which a person correcting one digit leaves in.
+  it('takes back the day it wrote itself in every language of the interface, whatever the company’s country', () => {
+    expect(parseDay('05\u200f/09\u200f/2027', 'ar-TN')).toBe('2027-09-05');
+    for (const language of INTERFACE_LANGUAGES) {
+      for (const country of ['TN', 'FR', 'EG', null]) {
+        const locale = formatLocale(language, country);
+        for (const style of DATE_FORMATS) {
+          expect(
+            parseDay(formatDay('2026-09-05', locale, style), locale, style),
+            `${locale} ${style}`,
+          ).toBe('2026-09-05');
+        }
+      }
+    }
+  });
 });
 
 describe('formatTime', () => {
@@ -272,11 +290,30 @@ describe('todayIn', () => {
 
 describe('formatLocale', () => {
   it('pairs the interface language with the company’s country, or keeps the language alone', () => {
-    expect(formatLocale('fr', 'TN')).toBe('fr-TN');
-    expect(formatLocale('en', 'tn')).toBe('en-TN');
-    expect(formatLocale('fr', null)).toBe('fr');
-    expect(formatLocale('fr', '')).toBe('fr');
-    expect(formatLocale('fr', 'not a country')).toBe('fr');
+    expect(formatLocale('fr', 'TN')).toBe('fr-TN-u-nu-latn');
+    expect(formatLocale('en', 'tn')).toBe('en-TN-u-nu-latn');
+    expect(formatLocale('fr', null)).toBe('fr-u-nu-latn');
+    expect(formatLocale('fr', '')).toBe('fr-u-nu-latn');
+    expect(formatLocale('fr', 'not a country')).toBe('fr-u-nu-latn');
+  });
+
+  // docs/i18n/ar-glossary.md: digits are the Latin ones. A country, or an older browser's data, may default to others.
+  it('always asks for Latin digits, whatever digits the country or the browser defaults to', () => {
+    for (const country of ['TN', 'FR', 'EG', null]) {
+      const locale = formatLocale('ar', country);
+      expect(locale).toMatch(/-u-nu-latn$/);
+      const written = [
+        formatAmount('2975.5', 2, locale),
+        formatSigned('6.2', 1, locale),
+        decimalShown('890.5', locale),
+        formatDay('2026-09-05', locale),
+        formatLongDay('2026-09-05', locale),
+        formatMoment('2026-09-05T10:20:00+00:00', locale, 'UTC'),
+        formatTime('2026-09-05T10:20:00+00:00', locale, 'UTC'),
+      ];
+      for (const text of written) expect(text, locale).not.toMatch(/[^\P{Nd}0-9]/u);
+      expect(decimalTyped(decimalShown('890.5', locale))).toBe('890.5');
+    }
   });
 });
 

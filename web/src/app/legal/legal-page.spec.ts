@@ -14,6 +14,8 @@ import { of } from 'rxjs';
 import en from '../../../public/i18n/en.json';
 import fr from '../../../public/i18n/fr.json';
 import { Brand } from '../shared/brand/brand';
+import { formatDay } from '../shared/i18n/format';
+import { FormatFacade } from '../shared/i18n/format-facade';
 import { LanguageFacade } from '../shared/i18n/language-facade';
 import { provideQuietFeedback } from '../shared/testing/feedback';
 import { ThemeFacade } from '../shared/theme/theme-facade';
@@ -62,6 +64,7 @@ describe('LegalPage', () => {
             setTextSize: vi.fn(),
           },
         },
+        { provide: FormatFacade, useValue: { day: (value: string) => formatDay(value, 'fr-TN') } },
         { provide: LanguageFacade, useValue: { current: signal('fr'), use: vi.fn() } },
         { provide: LegalApi, useValue: { read: () => of(draft) } },
       ],
@@ -155,6 +158,10 @@ describe('LegalPage', () => {
               textSize: signal('100'),
               setTextSize: vi.fn(),
             },
+          },
+          {
+            provide: FormatFacade,
+            useValue: { day: (value: string) => formatDay(value, 'fr-TN') },
           },
           { provide: LanguageFacade, useValue: { current: signal('fr'), use: vi.fn() } },
         ],

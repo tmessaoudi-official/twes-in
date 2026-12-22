@@ -5,7 +5,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Select } from '../form/select';
-import { formatDay } from '../i18n/format';
+import { DayPipe } from '../i18n/format-pipes';
 import { LanguageFacade } from '../i18n/language-facade';
 import { languageChoices } from '../i18n/language-options';
 import { LEGAL_LANGUAGE_NAMES, LEGAL_LANGUAGES, LegalApi, type LegalLanguage } from './legal-api';
@@ -21,7 +21,7 @@ import { ReadFailed } from '../feedback/read-failed';
  */
 @Component({
   selector: 'app-legal-text',
-  imports: [ReadFailed, FormsModule, LegalMarkdown, Select, TranslatePipe],
+  imports: [DayPipe, ReadFailed, FormsModule, LegalMarkdown, Select, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col gap-4">
@@ -49,8 +49,9 @@ import { ReadFailed } from '../feedback/read-failed';
           <p data-testid="legal-drafting">{{ 'legal.drafting' | translate }}</p>
         } @else {
           <p class="flex flex-wrap items-center gap-2">
+            <!-- In the interface's language, like the sentence around it, whatever language the text is in. -->
             <span data-testid="legal-version">{{
-              'legal.version' | translate: { date: day(shown.publishedOn) }
+              'legal.version' | translate: { date: (shown.publishedOn | day) }
             }}</span>
             @if (!shown.validated) {
               <span class="twes-soon" data-testid="legal-draft">{{
@@ -125,9 +126,4 @@ export class LegalText {
     params: () => ({ page: this.slug(), language: this.language() }),
     stream: ({ params }) => this.api.read(params.page, params.language),
   });
-
-  /** In the interface's language, like the sentence around it, whatever language the text is in. */
-  protected day(value: string): string {
-    return formatDay(value, this.interface.current());
-  }
 }

@@ -8,6 +8,8 @@ import {
   TranslateLoader,
 } from '@ngx-translate/core';
 import { of, throwError, type Observable } from 'rxjs';
+import { formatDay } from '../i18n/format';
+import { FormatFacade } from '../i18n/format-facade';
 import { LanguageFacade } from '../i18n/language-facade';
 import { LegalApi, type LegalDocument, type LegalLanguage } from './legal-api';
 import { LegalText } from './legal-text';
@@ -45,6 +47,8 @@ const doc = (overrides: Partial<LegalDocument> = {}): LegalDocument => ({
 // docs/SPEC.md § 8 row 148: each legal page shows its latest version from the API, in Markdown, per language.
 describe('LegalText', () => {
   let fixture: ComponentFixture<LegalText>;
+  /** The day as the reader has days written, which the version's date follows. */
+  let day: (value: string) => string;
   let read: ReturnType<
     typeof vi.fn<(page: string, language: LegalLanguage) => Observable<LegalDocument | null>>
   >;
@@ -60,6 +64,7 @@ describe('LegalText', () => {
         provideTranslateService({ lang: 'fr', fallbackLang: 'fr' }),
         provideTranslateLoader(StaticLoader),
         { provide: LanguageFacade, useValue: { current: signal('fr') } },
+        { provide: FormatFacade, useValue: { day: (value: string) => day(value) } },
         { provide: LegalApi, useValue: { read } },
       ],
     }).compileComponents();
@@ -87,6 +92,10 @@ describe('LegalText', () => {
     await settle();
   }
 
+  beforeEach(() => {
+    day = (value) => formatDay(value, 'fr-TN');
+  });
+
   afterEach(() => {
     document.querySelectorAll('.cdk-overlay-container').forEach((overlay) => overlay.remove());
   });
@@ -98,6 +107,12 @@ describe('LegalText', () => {
     expect(q('legal-body')?.querySelector('p')?.textContent).toBe('Aucun script tiers.');
     expect(q('legal-version')?.textContent).toContain('20/09/2026');
     expect(q('legal-draft')?.textContent?.trim()).toBe('Brouillon — à faire valider');
+  });
+
+  it('writes the version’s day in the format the reader chose', async () => {
+    day = (value) => formatDay(value, 'fr-TN', 'dmy-dots');
+    await show('mentions', () => of(doc()));
+    expect(q('legal-version')?.textContent?.trim()).toBe('Version du 20.09.2026');
   });
 
   it('shows no draft mark on a validated version', async () => {

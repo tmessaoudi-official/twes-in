@@ -19,6 +19,7 @@ class Host {
 
 describe('DayInput', () => {
   const style = signal<DateFormat>('auto');
+  const locale = signal('fr-TN');
   let fixture: ComponentFixture<Host>;
   let input: HTMLInputElement;
 
@@ -32,14 +33,15 @@ describe('DayInput', () => {
 
   beforeEach(async () => {
     style.set('auto');
+    locale.set('fr-TN');
     TestBed.configureTestingModule({
       providers: [
         {
           provide: FormatFacade,
           useValue: {
-            locale: () => 'fr-TN',
+            locale: () => locale(),
             dateFormat: () => style(),
-            day: (value: string) => formatDay(value, 'fr-TN', style()),
+            day: (value: string) => formatDay(value, locale(), style()),
           },
         },
       ],
@@ -81,6 +83,19 @@ describe('DayInput', () => {
     fixture.componentInstance.control.setValue('2026-09-05');
     await fixture.whenStable();
     expect(input.value).toBe('2026-09-05');
+  });
+
+  // Arabic writes its direction marks inside the day, and a person correcting a digit leaves them there.
+  it('takes one digit corrected in the very day it shows, on an Arabic screen', async () => {
+    locale.set('ar-TN');
+    fixture.componentInstance.control.setValue('2026-09-05');
+    await fixture.whenStable();
+    expect(input.value).toContain('\u200f');
+
+    type(input.value.replace('2026', '2027'));
+
+    expect(fixture.componentInstance.control.value).toBe('2027-09-05');
+    expect(fixture.componentInstance.control.errors).toBeNull();
   });
 
   it('can be disabled with its control', () => {

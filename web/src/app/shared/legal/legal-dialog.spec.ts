@@ -10,6 +10,8 @@ import {
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { signal } from '@angular/core';
+import { formatDay } from '../i18n/format';
+import { FormatFacade } from '../i18n/format-facade';
 import { LanguageFacade } from '../i18n/language-facade';
 import { LegalApi } from './legal-api';
 import { LegalDialog } from './legal-dialog';
@@ -55,6 +57,7 @@ describe('LegalDialog', () => {
         provideTranslateLoader(StaticLoader),
         { provide: MAT_DIALOG_DATA, useValue: { slug } },
         { provide: MatDialogRef, useValue: { close } },
+        { provide: FormatFacade, useValue: { day: (value: string) => formatDay(value, 'fr-TN') } },
         { provide: LanguageFacade, useValue: { current: signal('fr') } },
         { provide: LegalApi, useValue: { read: () => of(draft) } },
       ],

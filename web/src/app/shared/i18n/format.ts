@@ -258,10 +258,11 @@ function dayOrder(locale: string, style: DateFormat): DayOrder {
  * A day a person typed, as the API writes it ("2026-09-05"), or null where it is not one. The order is the chosen
  * format's (the locale's for « auto »); any separator is taken, a day or month may lack its zero, the year has four
  * digits, and a day that starts with a four-digit year is read as year-first whatever the style, so a pasted ISO day
- * is never taken for another. An impossible date is refused, never rolled over into the next month.
+ * is never taken for another. An impossible date is refused, never rolled over into the next month. The invisible marks
+ * a language read right to left writes inside a day go first, so the field takes back what it showed.
  */
 export function parseDay(text: string, locale: string, style: DateFormat = 'auto'): string | null {
-  const parts = typedText(text).split(/[\s/.-]+/);
+  const parts = typedText(text.replace(/\p{Cf}/gu, '')).split(/[\s/.-]+/);
   if (parts.length !== 3 || parts.some((part) => !/^\d{1,4}$/.test(part))) return null;
   const order = parts[0]!.length === 4 ? 'ymd' : dayOrder(locale, style);
   const byLetter: Record<string, string> = {};
@@ -396,13 +397,20 @@ export function todayIn(timeZone: string | null | undefined): string {
   }
 }
 
-/** The locale figures are written in: the interface language for the company's country ("fr-TN"), else the language. */
+/** Asks for the digits 0 to 9 whatever a country, or an older browser's data, defaults to (`ar-EG` writes others). */
+const LATIN_DIGITS = '-u-nu-latn';
+
+/**
+ * The locale figures are written in: the interface language for the company's country ("fr-TN"), else the language,
+ * always with the Latin digits every document prints and every field takes (docs/i18n/ar-glossary.md).
+ */
 export function formatLocale(language: string, country: string | null | undefined): string {
-  if (!country) return language;
+  const alone = `${language}${LATIN_DIGITS}`;
+  if (!country) return alone;
   try {
-    return Intl.getCanonicalLocales(`${language}-${country}`)[0] ?? language;
+    return Intl.getCanonicalLocales(`${language}-${country}${LATIN_DIGITS}`)[0] ?? alone;
   } catch {
     // getCanonicalLocales throws a RangeError for a tag that is no locale at all ("fr-not a country").
-    return language;
+    return alone;
   }
 }

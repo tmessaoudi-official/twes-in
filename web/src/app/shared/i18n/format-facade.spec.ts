@@ -29,11 +29,11 @@ describe('FormatFacade', () => {
 
   it('formats in the interface language for the working company’s country', () => {
     const format = TestBed.inject(FormatFacade);
-    expect(format.locale()).toBe('fr');
+    expect(format.locale()).toBe('fr-u-nu-latn');
 
     me.set({ user: { id: 'u1' }, company: { countryCode: 'TN' } });
 
-    expect(format.locale()).toBe('fr-TN');
+    expect(format.locale()).toBe('fr-TN-u-nu-latn');
     expect(format.amount('2975', 3).replace(/\s/g, ' ')).toBe('2 975,000');
     expect(format.day('2026-09-05')).toBe('05/09/2026');
     expect(format.moment('2026-09-13T10:00:00+00:00', 'UTC')).toBe('13/09/2026 10:00');
@@ -45,7 +45,7 @@ describe('FormatFacade', () => {
 
     await TestBed.inject(LanguageFacade).use('en');
 
-    expect(format.locale()).toBe('en-TN');
+    expect(format.locale()).toBe('en-TN-u-nu-latn');
     expect(format.amount('2975', 3)).toBe('2,975.000');
     expect(format.day('2026-09-05')).toBe('09/05/2026');
   });
