@@ -29,7 +29,7 @@ use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
             uriTemplate: '/companies/{companyId}/invoice-summary',
             provider: InvoiceSummaryProvider::class,
             security: 'is_granted("ROLE_USER")',
-            normalizationContext: ['groups' => [self::READ], AbstractObjectNormalizer::SKIP_NULL_VALUES => false],
+            normalizationContext: ['groups' => [self::READ], AbstractObjectNormalizer::SKIP_NULL_VALUES => false, AbstractObjectNormalizer::PRESERVE_EMPTY_OBJECTS => true],
         ),
     ],
 )]
@@ -73,7 +73,7 @@ final class InvoiceSummaryResource
      * `late_1` to `late_3`, one fewer for each two equal bounds, each with the days `from` and `to` it holds, and
      * `late_last`, past the days `after`.
      *
-     * @var list<array{bucket: string, params: array<string, int>, amount: string, count: int}>
+     * @var list<array{bucket: string, params: \ArrayObject<string, int>, amount: string, count: int}>
      */
     #[ApiProperty(schema: [
         'type' => 'array',
@@ -195,7 +195,7 @@ final class InvoiceSummaryResource
         $resource->overdue = $summary->overdue;
         $resource->overdueCount = $summary->overdueCount;
         $resource->oldestOverdueDays = $summary->oldestOverdueDays;
-        $resource->aging = $summary->aging;
+        $resource->aging = array_map(static fn (array $bucket): array => ['params' => new \ArrayObject($bucket['params'])] + $bucket, $summary->aging);
         $resource->toChase = $summary->toChase;
         $resource->toChaseCount = $summary->toChaseCount;
         $resource->toChaseAmount = $summary->toChaseAmount;

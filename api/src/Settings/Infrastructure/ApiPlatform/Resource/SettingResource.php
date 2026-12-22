@@ -29,6 +29,8 @@ use App\Settings\Infrastructure\ApiPlatform\State\Provider\SettingCollectionProv
 use App\Shared\Infrastructure\ApiPlatform\Payload\DeleteVersion;
 use App\Shared\Infrastructure\Intl\GroupedPhones;
 use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
+use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -43,7 +45,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             uriTemplate: '/companies/{companyId}/settings',
             provider: SettingCollectionProvider::class,
             security: 'is_granted("ROLE_USER")',
-            normalizationContext: ['groups' => [self::READ]],
+            normalizationContext: self::NORMALIZATION,
             openapi: new OpenApiOperation(parameters: [
                 new Parameter('chain', 'query', 'One chain; every chain when absent', false, schema: ['type' => 'string', 'enum' => self::CHAINS]),
                 new Parameter('customerId', 'query', 'Read the chain as this customer sees it, its group included', false, schema: ['type' => 'string', 'format' => 'uuid']),
@@ -60,7 +62,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             processor: ChangeSettingProcessor::class,
             security: 'is_granted("ROLE_USER")',
             read: false,
-            normalizationContext: ['groups' => [self::READ]],
+            normalizationContext: self::NORMALIZATION,
             denormalizationContext: ['groups' => [self::WRITE]],
             validationContext: ['groups' => [self::WRITE]],
         ),
@@ -86,7 +88,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             name: 'platform_settings',
             provider: PlatformSettingCollectionProvider::class,
             security: 'is_granted("platform.settings")',
-            normalizationContext: ['groups' => [self::READ]],
+            normalizationContext: self::NORMALIZATION,
         ),
         new Put(
             uriTemplate: '/platform/settings/{key}',
@@ -95,7 +97,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             processor: ChangePlatformSettingProcessor::class,
             security: 'is_granted("platform.settings")',
             read: false,
-            normalizationContext: ['groups' => [self::READ]],
+            normalizationContext: self::NORMALIZATION,
             denormalizationContext: ['groups' => [self::WRITE]],
             validationContext: ['groups' => [self::PLATFORM_WRITE]],
         ),
@@ -118,8 +120,11 @@ final class SettingResource
     public const string WRITE = 'setting:write';
     /** A platform value names no level: the platform is the only one there is. */
     public const string PLATFORM_WRITE = 'setting:platform_write';
-    /** `SettingChain::ofCompanies()`, spelled out: an attribute calls no method, and `OpenApiTest` holds the two equal. */
-    public const array CHAINS = [SettingChain::Parties->value, SettingChain::Articles->value, SettingChain::Presentation->value, SettingChain::Venue->value];
+    private const array NORMALIZATION = [
+        'groups' => [self::READ],
+        AbstractObjectNormalizer::PRESERVE_EMPTY_OBJECTS => true,
+        AbstractNormalizer::CALLBACKS => ['versions' => [self::class, 'asObject']],
+    ];
     public const string KEY = '[a-z][a-z0-9_.-]*';
     /** A setting's value is any JSON value its type allows; the contract says so rather than "string". */
     public const array ANY_VALUE = ['anyOf' => [['type' => 'string'], ['type' => 'number'], ['type' => 'boolean'], ['type' => 'array'], ['type' => 'object', 'additionalProperties' => true], ['type' => 'null']]];
@@ -256,5 +261,17 @@ final class SettingResource
         $resource->patternReason = $definition->patternReason;
 
         return $resource;
+    }
+
+    /**
+     * An object even when empty, never a JSON list (`preserve_empty_objects`).
+     *
+     * @param array<string, int> $values
+     *
+     * @return \ArrayObject<string, int>
+     */
+    public static function asObject(array $values): \ArrayObject
+    {
+        return new \ArrayObject($values);
     }
 }

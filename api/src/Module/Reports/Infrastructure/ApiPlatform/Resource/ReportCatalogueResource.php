@@ -31,7 +31,7 @@ use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
             uriTemplate: '/companies/{companyId}/reports',
             provider: ReportCatalogueProvider::class,
             security: 'is_granted("ROLE_USER")',
-            normalizationContext: ['groups' => [self::READ], AbstractObjectNormalizer::SKIP_NULL_VALUES => false],
+            normalizationContext: ['groups' => [self::READ], AbstractObjectNormalizer::SKIP_NULL_VALUES => false, AbstractObjectNormalizer::PRESERVE_EMPTY_OBJECTS => true],
         ),
     ],
 )]
@@ -52,7 +52,7 @@ final class ReportCatalogueResource
         ],
     ];
 
-    /** @var list<array{key: string, byEstablishment: bool, periodic: bool, columns: list<array{key: string, kind: string, params: object}>, options: list<array{name: string, choices: list<string>}>}> */
+    /** @var list<array{key: string, byEstablishment: bool, periodic: bool, columns: list<array{key: string, kind: string, params: \ArrayObject<string, int>}>, options: list<array{name: string, choices: list<string>}>}> */
     #[ApiProperty(identifier: false, schema: [
         'type' => 'array',
         'items' => [

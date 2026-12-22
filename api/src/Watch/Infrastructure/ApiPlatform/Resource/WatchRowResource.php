@@ -31,7 +31,7 @@ use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
             outputFormats: ['jsonld' => ['application/ld+json']],
             provider: WatchRowProvider::class,
             security: 'is_granted("ROLE_USER")',
-            normalizationContext: ['groups' => [self::READ], AbstractObjectNormalizer::SKIP_NULL_VALUES => false],
+            normalizationContext: ['groups' => [self::READ], AbstractObjectNormalizer::SKIP_NULL_VALUES => false, AbstractObjectNormalizer::PRESERVE_EMPTY_OBJECTS => true],
         ),
     ],
 )]
@@ -53,17 +53,17 @@ final class WatchRowResource
     #[Groups([self::READ])]
     public ?string $subjectId = null;
 
-    /** @var array<string, string|int> */
+    /** @var \ArrayObject<string, string|int> an object even when empty, never a JSON list */
     #[ApiProperty(required: true, schema: ['type' => 'object', 'additionalProperties' => ['type' => ['string', 'integer']]])]
     #[Groups([self::READ])]
-    public array $params = [];
+    public \ArrayObject $params;
 
     public static function of(WatchItem $item): self
     {
         $resource = new self();
         $resource->kind = $item->kind;
         $resource->subjectId = $item->subjectId;
-        $resource->params = $item->params;
+        $resource->params = new \ArrayObject($item->params);
 
         return $resource;
     }

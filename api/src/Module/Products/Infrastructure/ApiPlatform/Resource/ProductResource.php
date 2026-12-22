@@ -38,6 +38,7 @@ use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
 use App\Shared\Infrastructure\Validation\Identifier;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -109,7 +110,12 @@ final class ProductResource
     public const string READ = 'product:read';
     public const string WRITE = 'product:write';
     /** Nulls are answered: an absent description and a product without a category read alike. */
-    private const array NORMALIZATION = ['groups' => [self::READ], AbstractObjectNormalizer::SKIP_NULL_VALUES => false];
+    public const array NORMALIZATION = [
+        'groups' => [self::READ],
+        AbstractObjectNormalizer::SKIP_NULL_VALUES => false,
+        AbstractObjectNormalizer::PRESERVE_EMPTY_OBJECTS => true,
+        AbstractNormalizer::CALLBACKS => ['customFields' => [self::class, 'asObject']],
+    ];
     private const string PRICE_SCHEMA_PATTERN = '^(0|[1-9][0-9]{0,9})(\.[0-9]{1,4})?$';
 
     #[ApiProperty(identifier: false, writable: false)]
@@ -370,5 +376,17 @@ final class ProductResource
             vendorIds: null === $this->vendorIds ? null : array_map(static fn (string $id): Uuid => Uuid::fromString($id), $this->vendorIds),
             unitNamed: true,
         );
+    }
+
+    /**
+     * An object even when empty, never a JSON list (`preserve_empty_objects`).
+     *
+     * @param array<string, mixed> $values
+     *
+     * @return \ArrayObject<string, mixed>
+     */
+    public static function asObject(array $values): \ArrayObject
+    {
+        return new \ArrayObject($values);
     }
 }

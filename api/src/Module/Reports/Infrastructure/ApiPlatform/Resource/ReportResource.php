@@ -33,7 +33,7 @@ use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
             requirements: ['key' => '[a-z][a-z-]{1,39}'],
             provider: ReportProvider::class,
             security: 'is_granted("ROLE_USER")',
-            normalizationContext: ['groups' => [self::READ], AbstractObjectNormalizer::SKIP_NULL_VALUES => false],
+            normalizationContext: ['groups' => [self::READ], AbstractObjectNormalizer::SKIP_NULL_VALUES => false, AbstractObjectNormalizer::PRESERVE_EMPTY_OBJECTS => true],
             parameters: [
                 'from' => new QueryParameter(schema: ['type' => 'string', 'format' => 'date'], description: 'The first day read, in the company\'s own calendar: required by a report of a period, refused by a report of today (the catalogue\'s `periodic`).'),
                 'to' => new QueryParameter(schema: ['type' => 'string', 'format' => 'date'], description: 'The last day read, included; the period spans at most the operator\'s days (app.reports.longest_days, both ends included), refused beyond as `period_longest` with that number. Required and refused as `from` is.'),
@@ -69,7 +69,7 @@ final class ReportResource
     #[Groups([self::READ])]
     public ?string $comparisonTo = null;
 
-    /** @var list<array{key: string, kind: string, params: object}> */
+    /** @var list<array{key: string, kind: string, params: \ArrayObject<string, int>}> */
     #[ApiProperty(required: true, schema: ReportCatalogueResource::COLUMNS)]
     #[Groups([self::READ])]
     public array $columns = [];
@@ -79,7 +79,7 @@ final class ReportResource
      * period had no such row), and where its figures lead: a list and its filters, or the report's own documents (a null
      * list), or nowhere (null); `compared` on a row only the period compared had, whose documents are read over that one.
      *
-     * @var list<array{key: string, cells: array<string, string|int|null>, previous: ?array<string, string|int|null>, drill: ?array{list: ?string, filters: array<string, string|list<string>>, compared: bool}}>
+     * @var list<array{key: string, cells: \ArrayObject<string, string|int|null>, previous: ?\ArrayObject<string, string|int|null>, drill: ?array{list: ?string, filters: \ArrayObject<string, string|list<string>>, compared: bool}}>
      */
     #[ApiProperty(required: true, schema: [
         'type' => 'array',
@@ -105,15 +105,15 @@ final class ReportResource
     #[Groups([self::READ])]
     public array $rows = [];
 
-    /** @var array<string, string|int> */
+    /** @var \ArrayObject<string, string|int> */
     #[ApiProperty(required: true, schema: ['type' => 'object', 'additionalProperties' => ['type' => ['string', 'integer']]])]
     #[Groups([self::READ])]
-    public array $totals = [];
+    public \ArrayObject $totals;
 
-    /** @var ?array<string, string|int> */
+    /** @var ?\ArrayObject<string, string|int> */
     #[ApiProperty(required: true, schema: ['anyOf' => [['type' => 'object', 'additionalProperties' => ['type' => ['string', 'integer']]], ['type' => 'null']]])]
     #[Groups([self::READ])]
-    public ?array $previousTotals = null;
+    public ?\ArrayObject $previousTotals = null;
 
     public static function of(ReportResult $result): self
     {
@@ -126,12 +126,12 @@ final class ReportResource
         $resource->columns = self::columnsOf($result->columns);
         $resource->rows = array_map(static fn (array $line): array => [
             'key' => $line['row']->key,
-            'cells' => $line['row']->cells,
-            'previous' => $line['previous'],
+            'cells' => new \ArrayObject($line['row']->cells),
+            'previous' => null === $line['previous'] ? null : new \ArrayObject($line['previous']),
             'drill' => self::drillOf($line['row']->drill),
         ], $result->rows);
-        $resource->totals = $result->totals;
-        $resource->previousTotals = $result->previousTotals;
+        $resource->totals = new \ArrayObject($result->totals);
+        $resource->previousTotals = null === $result->previousTotals ? null : new \ArrayObject($result->previousTotals);
 
         return $resource;
     }
@@ -139,16 +139,16 @@ final class ReportResource
     /**
      * @param list<ReportColumn> $columns
      *
-     * @return list<array{key: string, kind: string, params: object}>
+     * @return list<array{key: string, kind: string, params: \ArrayObject<string, int>}>
      */
     public static function columnsOf(array $columns): array
     {
-        return array_map(static fn (ReportColumn $column): array => ['key' => $column->key, 'kind' => $column->kind->value, 'params' => (object) $column->params], $columns);
+        return array_map(static fn (ReportColumn $column): array => ['key' => $column->key, 'kind' => $column->kind->value, 'params' => new \ArrayObject($column->params)], $columns);
     }
 
-    /** @return ?array{list: ?string, filters: array<string, string|list<string>>, compared: bool} */
+    /** @return ?array{list: ?string, filters: \ArrayObject<string, string|list<string>>, compared: bool} */
     private static function drillOf(?ReportDrill $drill): ?array
     {
-        return null === $drill ? null : ['list' => $drill->list, 'filters' => $drill->filters, 'compared' => $drill->compared];
+        return null === $drill ? null : ['list' => $drill->list, 'filters' => new \ArrayObject($drill->filters), 'compared' => $drill->compared];
     }
 }

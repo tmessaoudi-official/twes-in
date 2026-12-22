@@ -15,7 +15,6 @@ use ApiPlatform\Metadata\Post;
 use App\Module\Products\Infrastructure\ApiPlatform\State\Processor\SettlePriceReviewProcessor;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
 use Symfony\Component\Serializer\Attribute\Groups;
-use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -35,7 +34,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             security: 'is_granted("ROLE_USER")',
             read: false,
             output: ProductResource::class,
-            normalizationContext: ['groups' => [ProductResource::READ], AbstractObjectNormalizer::SKIP_NULL_VALUES => false],
+            normalizationContext: ProductResource::NORMALIZATION,
             denormalizationContext: ['groups' => [self::WRITE, RecordVersion::REVISE]],
             validationContext: ['groups' => [self::WRITE, RecordVersion::REVISE]],
         ),
