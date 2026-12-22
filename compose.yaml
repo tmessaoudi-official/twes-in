@@ -164,7 +164,7 @@ services:
   centrifugo:
     logging: *logging
     restart: unless-stopped
-    image: centrifugo/centrifugo:v6.10.5@sha256:686da307a34345209a751c78824ac0c1efe61024161f356677e6387398be1d5e
+    image: centrifugo/centrifugo:v6.10.6@sha256:dd6be8f36884d40c4e71196881b53afd0c10022133facb0d81acff585c4bc0fc
     environment:
       CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY: "${REALTIME_TOKEN_KEY:-twes-in-development-realtime-token-key-0001}"
       CENTRIFUGO_HTTP_API_KEY: "${REALTIME_API_KEY:-twes-in-development-realtime-api-key}"
@@ -231,7 +231,7 @@ services:
   gotenberg:
     logging: *logging
     restart: unless-stopped
-    image: gotenberg/gotenberg:9.11.1@sha256:a27a92b9413b850e9facffb9f3b919dde1a5ca58ee595a0986055b2c8fb80867
+    image: gotenberg/gotenberg:9.16.0@sha256:bb1516dc41ef6cfdea4a38101db56613d21238c6e7bd4cc0066c054a83634c1d
     # Its Chromium renders HTML written from what people typed, so one escaping mistake would hand it markup: shut in,
     # that markup can do nothing. No JavaScript; no URL but its own working files (the logo is a data URI, which is no
     # request); no download or webhook of its own; LibreOffice, which nothing here uses, closed; the conversion route
@@ -262,7 +262,7 @@ services:
   mailpit:
     logging: *logging
     restart: unless-stopped
-    image: axllent/mailpit:v1.34.1
+    image: axllent/mailpit:v1.35.1
     ports:
       - "127.0.0.1:${MAILPIT_UI_PORT:-8092}:8025"
       - "127.0.0.1:${MAILPIT_SMTP_PORT:-8093}:1025"

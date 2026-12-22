@@ -6,282 +6,225 @@
 # an id ignored for one image is ignored for all; the comment names each image it was triaged for.
 # A REACHABLE entry is here only because no fixed release of that image exists yet: take the release when it does.
 
-CVE-2026-78669 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-78669 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-111943 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-111943 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-78667 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-78667 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-97031 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-97031 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2025-68121 exp:2026-12-16
-#   CRITICAL database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2025-68121 exp:2027-01-22
+#   CRITICAL database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2025-61726 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2025-61726 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2025-61729 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2025-61729 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-25679 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-25679 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-27145 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-27145 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-32280 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-32280 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-32281 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-32281 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-32283 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-32283 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-33811 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-33811 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-33814 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-33814 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-33818 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-33818 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-39820 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-39820 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-39821 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-39821 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-39822 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-39822 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-39836 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-39836 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-42499 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-42499 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-42504 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-42504 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-56853 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-56853 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-56858 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-56858 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-56859 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-56859 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-56860 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-56860 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-56862 exp:2026-12-16
-#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-11-16: postgres:18.6-trixie still carries gosu built on Go 1.24.6)
+CVE-2026-56862 exp:2027-01-22
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection; fixed when the official postgres image is rebuilt on gosu 1.20 (re-read 2026-12-22: postgres:18.7-trixie still carries gosu built on Go 1.24.6)
 
-CVE-2026-78661 exp:2026-12-16
-#   HIGH caddy: golang.org/x/net/html v0.60.0 — NOT REACHABLE: a denial of service in the HTML parser; Caddy parses HTML only in its templates module, and no Caddyfile (infra/edge, infra/lan, infra/onprem, infra/monitor, the api's log-filter.caddy) uses templates; no Caddy release carries x/net 0.62.0 yet (2.11.9-alpine rebuilt 2026-11-13, read 2026-11-16)
+CVE-2026-78661 exp:2027-01-22
+#   HIGH caddy: golang.org/x/net/html v0.60.0 — NOT REACHABLE: a denial of service in the HTML parser; Caddy parses HTML only in its templates module, and no Caddyfile (infra/edge, infra/lan, infra/onprem, infra/monitor, the api's log-filter.caddy) uses templates; no Caddy release carries x/net 0.62.0 yet (2.11.9-alpine, re-read 2026-12-22)
+#   HIGH gatus (the monitor): golang.org/x/net/html v0.58.0 — NOT REACHABLE: Gatus parses no HTML but with a [BODY] pat condition, which reads text
 
-CVE-2026-97054 exp:2026-12-16
-#   HIGH caddy, centrifugo, gotenberg, database (gosu): Go net/http (GO-2026-6859, fixed in Go 1.27.4 and 1.26.11) — NOT REACHABLE: the race needs a handler that wraps the request body in MaxBytesReader or MaxBytesHandler and reads it while writing the response header. Caddy: no Caddyfile sets request_body (infra/edge, infra/lan, infra/onprem, infra/monitor). Centrifugo: only `= /connection/websocket` is passed on (infra/web/nginx.conf), an upgrade with no body; its HTTP API is internal and key-held. Gotenberg publishes no port and hears only the api. gosu opens no server. The api's FrankenPHP 1.13.6 is built on go1.27.4, so it no longer carries it. No fixed release of caddy:2.11.9-alpine (digest unchanged 2026-11-20) or centrifugo (v6.10.3, 2026-11-08) exists yet; gotenberg 9.9.0 (2026-11-19) is a five-minor update with its own row (S5.67). Re-read 2026-11-20.
-
-# The monitor machine (infra/monitor/compose.yaml), scanned since 2026-11-20: Gatus v5.38.0 and GlitchTip 7.0.0, neither with a
-# newer release that day. Each verdict was read in the image itself (who imports the package, what serves HTTP, which
+# The monitor machine (infra/monitor/compose.yaml), scanned since 2026-11-20: Gatus v5.38.0 and GlitchTip 7.0.2, neither with a
+# newer release on 2026-12-22. Each verdict was read in the image itself (who imports the package, what serves HTTP, which
 # binaries call the flawed path) against the monitor's configuration.
 
-CVE-2026-116587 exp:2026-12-16
+CVE-2026-116587 exp:2027-01-22
 #   HIGH gatus (the monitor): go-jose v4.1.4 — NOT REACHABLE: a crafted RSA JWK; Gatus parses JWKs only for its OIDC sign-in, which infra/monitor/gatus.yaml does not configure (no security: block)
 
-CVE-2026-63209 exp:2026-12-16
+CVE-2026-63209 exp:2027-01-22
 #   HIGH gatus (the monitor): klauspost/compress v1.18.6 — NOT REACHABLE: the overflow is in s2.NewDict on a dictionary the caller supplies; Gatus builds no s2 dictionary from anything it reads
 
-CVE-2026-46603 exp:2026-12-16
+CVE-2026-46603 exp:2027-01-22
 #   HIGH gatus (the monitor): golang.org/x/image v0.40.0 — NOT REACHABLE: a crafted WebP (VP8L) image; Gatus decodes no image it is sent, its badges are written SVG
 
-CVE-2026-116304 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116306 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116307 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116309 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116314 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116315 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116316 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116317 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116319 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116320 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116323 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116325 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116326 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116328 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116330 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116331 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116332 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116335 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-116336 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-120139 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-120141 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-120142 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-120143 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-120145 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-120147 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-120148 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-120149 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-120150 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-120151 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-120153 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-14661 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-18447 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-6460 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-6467 exp:2026-12-16
-#   HIGH glitchtip (the monitor): libpq5 17.11 — NOT REACHABLE: PostgreSQL's 2026-11-12 fixes are in the server, its PL languages and the client tools (pg_dump, pg_restore, reindexdb), none of which libpq5 holds; its one libpq item (sslkeylogfile) needs the connection string, which the compose file fixes. The monitor's own glitchtip-db server takes 18.7 with the postgres bump (audit 2026-11-19 row 35)
-
-CVE-2026-85091 exp:2026-12-16
-#   HIGH glitchtip (the monitor): zlib1g — NOT REACHABLE: the overflow is in gzwrite's path; only apt and dpkg call it in this image (every ELF file searched for gzwrite, gzputs, gzprintf, gzclose_w), and neither runs
-
-CVE-2026-111064 exp:2026-12-16
-#   HIGH glitchtip (the monitor): aiohttp 3.14.3 — NOT REACHABLE: every fix is in aiohttp's server (Host masks, forms, multipart, WebSocket, upgrades), and GlitchTip serves HTTP through granian (bin/run-granian.sh); aiohttp is only its client, for uptime checks (GLITCHTIP_ENABLE_UPTIME false), Stripe (not configured) and an import from a server the operator names
-
-CVE-2026-111066 exp:2026-12-16
-#   HIGH glitchtip (the monitor): aiohttp 3.14.3 — NOT REACHABLE: every fix is in aiohttp's server (Host masks, forms, multipart, WebSocket, upgrades), and GlitchTip serves HTTP through granian (bin/run-granian.sh); aiohttp is only its client, for uptime checks (GLITCHTIP_ENABLE_UPTIME false), Stripe (not configured) and an import from a server the operator names
-
-CVE-2026-123817 exp:2026-12-16
-#   HIGH glitchtip (the monitor): aiohttp 3.14.3 — NOT REACHABLE: every fix is in aiohttp's server (Host masks, forms, multipart, WebSocket, upgrades), and GlitchTip serves HTTP through granian (bin/run-granian.sh); aiohttp is only its client, for uptime checks (GLITCHTIP_ENABLE_UPTIME false), Stripe (not configured) and an import from a server the operator names
-
-CVE-2026-128124 exp:2026-12-16
-#   HIGH glitchtip (the monitor): aiohttp 3.14.3 — NOT REACHABLE: every fix is in aiohttp's server (Host masks, forms, multipart, WebSocket, upgrades), and GlitchTip serves HTTP through granian (bin/run-granian.sh); aiohttp is only its client, for uptime checks (GLITCHTIP_ENABLE_UPTIME false), Stripe (not configured) and an import from a server the operator names
-
-CVE-2026-128126 exp:2026-12-16
-#   HIGH glitchtip (the monitor): aiohttp 3.14.3 — NOT REACHABLE: every fix is in aiohttp's server (Host masks, forms, multipart, WebSocket, upgrades), and GlitchTip serves HTTP through granian (bin/run-granian.sh); aiohttp is only its client, for uptime checks (GLITCHTIP_ENABLE_UPTIME false), Stripe (not configured) and an import from a server the operator names
-
-CVE-2026-128127 exp:2026-12-16
-#   HIGH glitchtip (the monitor): aiohttp 3.14.3 — NOT REACHABLE: every fix is in aiohttp's server (Host masks, forms, multipart, WebSocket, upgrades), and GlitchTip serves HTTP through granian (bin/run-granian.sh); aiohttp is only its client, for uptime checks (GLITCHTIP_ENABLE_UPTIME false), Stripe (not configured) and an import from a server the operator names
-
-CVE-2026-128128 exp:2026-12-16
-#   HIGH glitchtip (the monitor): aiohttp 3.14.3 — NOT REACHABLE: every fix is in aiohttp's server (Host masks, forms, multipart, WebSocket, upgrades), and GlitchTip serves HTTP through granian (bin/run-granian.sh); aiohttp is only its client, for uptime checks (GLITCHTIP_ENABLE_UPTIME false), Stripe (not configured) and an import from a server the operator names
-
-CVE-2026-128129 exp:2026-12-16
-#   HIGH glitchtip (the monitor): aiohttp 3.14.3 — NOT REACHABLE: every fix is in aiohttp's server (Host masks, forms, multipart, WebSocket, upgrades), and GlitchTip serves HTTP through granian (bin/run-granian.sh); aiohttp is only its client, for uptime checks (GLITCHTIP_ENABLE_UPTIME false), Stripe (not configured) and an import from a server the operator names
-
-CVE-2026-128130 exp:2026-12-16
-#   HIGH glitchtip (the monitor): aiohttp 3.14.3 — NOT REACHABLE: every fix is in aiohttp's server (Host masks, forms, multipart, WebSocket, upgrades), and GlitchTip serves HTTP through granian (bin/run-granian.sh); aiohttp is only its client, for uptime checks (GLITCHTIP_ENABLE_UPTIME false), Stripe (not configured) and an import from a server the operator names
-
-CVE-2026-128131 exp:2026-12-16
-#   HIGH glitchtip (the monitor): aiohttp 3.14.3 — NOT REACHABLE: every fix is in aiohttp's server (Host masks, forms, multipart, WebSocket, upgrades), and GlitchTip serves HTTP through granian (bin/run-granian.sh); aiohttp is only its client, for uptime checks (GLITCHTIP_ENABLE_UPTIME false), Stripe (not configured) and an import from a server the operator names
-
-CVE-2026-128132 exp:2026-12-16
-#   HIGH glitchtip (the monitor): aiohttp 3.14.3 — NOT REACHABLE: every fix is in aiohttp's server (Host masks, forms, multipart, WebSocket, upgrades), and GlitchTip serves HTTP through granian (bin/run-granian.sh); aiohttp is only its client, for uptime checks (GLITCHTIP_ENABLE_UPTIME false), Stripe (not configured) and an import from a server the operator names
-
-GHSA-6q48-6c7w-9gw2 exp:2026-12-16
+CVE-2026-144304 exp:2027-01-22
 #   CRITICAL glitchtip (the monitor): certifi 2026.7.22 — NOT REACHABLE in this configuration: the emSign roots are trusted only by requests and sentry-sdk, which make no outbound connection here (see urllib3); mail's STARTTLS reads the system store through Django's SMTP backend
 
-CVE-2026-144304 exp:2026-12-16
-#   CRITICAL glitchtip (the monitor): certifi 2026.7.22 — GHSA-6q48-6c7w-9gw2 above, which Trivy now names by this CVE (the scan of 2026-12-07 failed on it): its verdict, unchanged
-
-CVE-2026-114605 exp:2026-12-16
+CVE-2026-114605 exp:2027-01-22
 #   HIGH glitchtip (the monitor): dnspython 2.8.0 — NOT REACHABLE: email-validator's deliverability check asks the monitor's own resolver, sign-up is off and only the operator types an address; zone files are never parsed
 
-CVE-2026-128089 exp:2026-12-16
+CVE-2026-128089 exp:2027-01-22
 #   HIGH glitchtip (the monitor): dnspython 2.8.0 — NOT REACHABLE: email-validator's deliverability check asks the monitor's own resolver, sign-up is off and only the operator types an address; zone files are never parsed
 
-CVE-2026-114613 exp:2026-12-16
-#   HIGH glitchtip (the monitor): msgpack 1.1.2 — NOT REACHABLE: imported only by pip's vendored cachecontrol, and pip never runs in the container
-
-GHSA-6v7p-g79w-8964 exp:2026-12-16
-#   HIGH glitchtip (the monitor): msgpack 1.1.2 — NOT REACHABLE: imported only by pip's vendored cachecontrol, and pip never runs in the container
-
-CVE-2026-118669 exp:2026-12-16
-#   HIGH glitchtip (the monitor): oauthlib 3.3.1 — NOT REACHABLE: used by django-allauth's OIDC identity provider and OAuth1 sign-in providers, none configured (registration off, no social provider)
-
-CVE-2026-49272 exp:2026-12-16
-#   HIGH glitchtip (the monitor): oauthlib 3.3.1 — NOT REACHABLE: used by django-allauth's OIDC identity provider and OAuth1 sign-in providers, none configured (registration off, no social provider)
-
-CVE-2026-119194 exp:2026-12-16
+CVE-2026-119194 exp:2027-01-22
 #   HIGH glitchtip (the monitor): pyasn1 0.6.4 — NOT REACHABLE: imported only by google-auth's pure-Python RSA signer, for Google storage or sign-in, neither configured
 
-CVE-2026-119195 exp:2026-12-16
+CVE-2026-119195 exp:2027-01-22
 #   HIGH glitchtip (the monitor): pyasn1 0.6.4 — NOT REACHABLE: imported only by google-auth's pure-Python RSA signer, for Google storage or sign-in, neither configured
 
-CVE-2026-119196 exp:2026-12-16
+CVE-2026-119196 exp:2027-01-22
 #   HIGH glitchtip (the monitor): pyasn1 0.6.4 — NOT REACHABLE: imported only by google-auth's pure-Python RSA signer, for Google storage or sign-in, neither configured
 
-CVE-2026-119197 exp:2026-12-16
+CVE-2026-119197 exp:2027-01-22
 #   HIGH glitchtip (the monitor): pyasn1 0.6.4 — NOT REACHABLE: imported only by google-auth's pure-Python RSA signer, for Google storage or sign-in, neither configured
 
-CVE-2025-47273 exp:2026-12-16
+CVE-2025-47273 exp:2027-01-22
 #   HIGH glitchtip (the monitor): setuptools 70.3.0 — NOT REACHABLE: PackageIndex serves easy_install alone, never run in the container
 
-CVE-2026-97687 exp:2026-12-16
-#   HIGH glitchtip (the monitor): urllib3 2.7.0 — NOT REACHABLE: no HTTPS proxy is set, and its callers (requests, botocore, anymail, sentry-sdk) reach no server here: mail goes through Django's SMTP backend, files stay on the volume, GlitchTip reports to no Sentry
+CVE-2026-124747 exp:2027-01-22
+#   HIGH caddy, centrifugo, web: BusyBox 1.37.0 of the Alpine base — NOT REACHABLE: an FTP server resuming a download of wget's; wget is run by the health checks alone, over HTTP on 127.0.0.1
 
-CVE-2026-97689 exp:2026-12-16
-#   HIGH glitchtip (the monitor): urllib3 2.7.0 — NOT REACHABLE: no HTTPS proxy is set, and its callers (requests, botocore, anymail, sentry-sdk) reach no server here: mail goes through Django's SMTP backend, files stay on the volume, GlitchTip reports to no Sentry
+CVE-2026-38754 exp:2027-01-22
+#   HIGH caddy, centrifugo, web: BusyBox 1.37.0 of the Alpine base — NOT REACHABLE: a crafted script or variable split by ash; the only shell lines run are the image's own entry point and health check, which take nothing a request carries
+
+CVE-2026-140044 exp:2027-01-22
+#   HIGH caddy, web: BusyBox 1.37.0 of the Alpine base — NOT AFFECTED: the OpenRC service of busybox-extras, which neither image installs, and no OpenRC runs in a container
+
+CVE-2026-107494 exp:2027-01-22
+#   HIGH caddy: libssl3 3.5.9 of the Alpine base — NOT REACHABLE: OpenSSL's own QUIC stack; Caddy is a Go binary whose TLS and HTTP/3 are Go's, and links no OpenSSL
+
+CVE-2026-124709 exp:2027-01-22
+#   HIGH caddy: libssl3 3.5.9 of the Alpine base — NOT REACHABLE: OpenSSL's own QUIC stack; Caddy is a Go binary whose TLS and HTTP/3 are Go's, and links no OpenSSL
+
+CVE-2026-116591 exp:2027-01-22
+#   HIGH caddy: klauspost/compress v1.20.1 — NOT REACHABLE: decoding a crafted zstd stream; no Caddyfile of ours decodes a body, a request's goes on to nginx as it came
+#   HIGH gatus (the monitor): klauspost/compress v1.18.6 — NOT REACHABLE: the same decoding; its probes read our own endpoints, which answer no zstd
+
+CVE-2026-97044 exp:2027-01-22
+#   HIGH caddy: golang.org/x/net v0.60.0 and Go 1.27.3 — NOT REACHABLE: a very long Unicode host name turned to ASCII; the edges pass on only requests for the hosts their Caddyfile names, any other being answered before a proxy, and those names are the installation's own
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection
+#   HIGH gatus (the monitor): golang.org/x/net v0.58.0 and Go 1.27.3 — NOT REACHABLE: it converts only the hosts infra/monitor/gatus.yaml names
+#   HIGH gotenberg: golang.org/x/net v0.63.0 — NOT REACHABLE: it calls no address, downloads and webhooks being off
+
+CVE-2026-97048 exp:2027-01-22
+#   HIGH caddy: Go 1.27.3 — NOT REACHABLE: a crafted Content-Type or Content-Disposition; no Caddyfile of ours reads a form, its proxy is not net/http/httputil's and reads the media type of our own nginx's answers alone
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection
+#   HIGH gatus (the monitor): Go 1.27.3 — NOT REACHABLE: it takes no form
+
+CVE-2026-97049 exp:2027-01-22
+#   HIGH caddy: Go 1.27.3 — NOT REACHABLE: a multipart body's Content-Disposition; no Caddyfile of ours reads a form, the body goes on as it came
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection
+#   HIGH gatus (the monitor): Go 1.27.3 — NOT REACHABLE: it takes no form
+
+CVE-2026-97053 exp:2027-01-22
+#   HIGH caddy: Go 1.27.3 — NOT REACHABLE: a client behind an https:// proxy; no proxy is set, the edge calls nginx on the compose network
+#   HIGH database, postgres: gosu's Go stdlib — NOT REACHABLE: gosu runs once at start, as root, to exec postgres, and opens no TLS, HTTP or network connection
+#   HIGH gatus (the monitor): Go 1.27.3 — NOT REACHABLE: no proxy is set
+
+CVE-2026-97050 exp:2027-01-22
+#   HIGH caddy: Go 1.27.3 — NOT REACHABLE: a crafted JSON decoded; the admin API, the only JSON Caddy reads from outside, is off
+#   HIGH gatus (the monitor): Go 1.27.3 — NOT REACHABLE: the only JSON it decodes is its probes' answers, our own endpoints'
+
+CVE-2026-150246 exp:2027-01-22
+#   HIGH gotenberg: shadow 4.17.4 — NOT REACHABLE: a local account editing accounts through useradd or usermod; the container runs one process as its own account and creates none
+
+CVE-2026-121035 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-121052 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-121083 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-121118 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-121185 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-130982 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-147884 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-147895 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-148009 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-148081 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-153128 exp:2027-01-22
+#   CRITICAL gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-155242 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-155244 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-155247 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-155248 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-155250 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-155251 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-155252 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
+
+CVE-2026-155255 exp:2027-01-22
+#   HIGH gotenberg: Chromium 156.0.8078.149 — NOT REACHABLE: a crafted page; the one page it opens is our own template, where every typed value is escaped, with JavaScript off, no address allowed but its working files, and on a network of the api and the workers alone; fixed in 156.0.8078.159 (Debian), which no release of Gotenberg carries on 2026-12-22 (9.16.0, the newest, ships .149)
