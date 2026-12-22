@@ -49,17 +49,26 @@ const UNITS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [
   ['minute', 60],
 ];
 
+/** How many of a time zone's days separate two moments, whatever the hours between them. */
+function daysApart(from: string, now: Date, timeZone: string): number {
+  const start = Date.parse(dayKey(from, timeZone));
+  const end = Date.parse(dayKey(now.toISOString(), timeZone));
+  return Math.round((end - start) / 86_400_000);
+}
+
 /**
- * How long ago a moment was, in its largest whole unit and the locale's words: "il y a 5 minutes", "hier". Under a
- * minute, or a moment slightly ahead of this clock, reads "maintenant"; what is not a moment comes back as it came.
+ * How long ago a moment was, in its largest whole unit and the locale's words: "il y a 5 minutes", "hier". Days are
+ * those of the time zone given, the company's, as the panel's headings count them, so "hier" is never said of the day
+ * before. Under a minute, or a moment slightly ahead of this clock, reads "maintenant"; what is not a moment comes back
+ * as it came.
  */
-export function relativeTime(moment: string, now: Date, locale: string): string {
+export function relativeTime(moment: string, now: Date, locale: string, timeZone: string): string {
   const time = new Date(moment).getTime();
   if (Number.isNaN(time)) return moment;
   const seconds = Math.max(0, Math.floor((now.getTime() - time) / 1000));
   for (const [unit, size] of UNITS) {
     if (seconds >= size) {
-      const count = Math.floor(seconds / size);
+      const count = unit === 'day' ? daysApart(moment, now, timeZone) : Math.floor(seconds / size);
       // "hier" reads better than "il y a 1 jour"; "la semaine dernière" would wrongly suggest a calendar week.
       const numeric = unit === 'day' && count === 1 ? 'auto' : 'always';
       return new Intl.RelativeTimeFormat(locale, { numeric }).format(-count, unit);

@@ -89,7 +89,7 @@ export class NotificationPanel {
           textKey: sentenceKey(entry, record),
           params: this.params(entry, record),
           route: allowed ? record.route : null,
-          ago: relativeTime(entry.createdAt, now, locale),
+          ago: relativeTime(entry.createdAt, now, locale, timeZone),
           at: this.format.moment(entry.createdAt, timeZone),
         };
       }),
