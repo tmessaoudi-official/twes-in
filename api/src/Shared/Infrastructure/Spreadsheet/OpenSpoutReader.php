@@ -176,8 +176,8 @@ final class OpenSpoutReader implements SpreadsheetReader
     }
 
     /**
-     * No workbook a spreadsheet application writes declares a document type, and libxml2, which openspout and
-     * `XlsxPercentCells` parse with, has had its flaws in handling one (CVE-2026-6653, unfixed in the image's Debian): a
+     * No workbook a spreadsheet application writes declares a document type, and libxml2, which openspout,
+     * `XlsxSheetBounds` and `XlsxPercentCells` parse with, has had its flaws in handling one (CVE-2026-6653, unfixed in the image's Debian): a
      * workbook any of whose parts declares one is refused before anything parses it. Every part is read, whatever its
      * name, since a relationship may name a sheet anything. Read a piece at a time, the end of each piece carried into
      * the next, with NUL bytes dropped so that a part in UTF-16 or UTF-32 reads as ASCII would; EBCDIC, which libxml2
