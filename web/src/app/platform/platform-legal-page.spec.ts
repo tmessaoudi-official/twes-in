@@ -795,9 +795,32 @@ describe('PlatformLegalPage', () => {
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain('Livrée avec la plateforme');
     expect(rows[1].textContent).toContain('validée par op@twes.local');
+    facade.bodyRefusal.set({ field: 'body', reason: 'value_required', params: {} });
     (rows[1].querySelector('[data-testid="legal-reuse"]') as HTMLElement).click();
     await settle();
     expect(body().value).toBe('first');
+    // What was refused was the text it replaces.
+    expect(facade.bodyRefusal()).toBeNull();
+  });
+
+  it('leaves the text open since as it is when the one published before it answers', async () => {
+    histories['privacy.fr'] = [version({ id: 'v9', body: 'données' })];
+    let published: (done: boolean) => void = () => undefined;
+    facade.write = vi.fn(() => new Promise<boolean>((resolve) => (published = resolve)));
+    await render();
+    q('legal-cell-mentions-fr')!.click();
+    await settle();
+    await type('## Éditeur');
+    q('legal-publish')!.click();
+    await settle();
+    q('legal-cell-privacy-fr')!.click();
+    await settle();
+    await type('données retouchées');
+
+    published(true);
+    await settle();
+
+    expect(body().value).toBe('données retouchées');
   });
 
   const typeName = async (name: string) => {

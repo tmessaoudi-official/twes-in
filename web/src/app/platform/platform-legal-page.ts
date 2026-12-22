@@ -413,32 +413,6 @@ export class PlatformLegalPage implements OnInit {
     this.show({ text: body, from: latest });
     this.previewing.set(false);
     this.facade.forgetBodyRefusal();
-    if (typed === null || opened === null || typed.text === body) return;
-    this.feedback.success(
-      'platform.legal.replaced',
-      {},
-      {
-        key: 'platform.legal.put_back',
-        run: () => {
-          if (this.isOpen(opened.page, opened.language)) this.show(typed);
-          else
-            this.drafts.update((drafts) => kept(drafts, key(opened.page, opened.language), typed));
-        },
-      },
-    );
-  }
-
-  private draft(): Draft {
-    return { text: this.text(), from: this.from() };
-  }
-
-  private show(draft: Draft): void {
-    this.text.set(draft.text);
-    this.from.set(draft.from);
-  }
-
-  private startFrom(version: LegalVersionRow | null): void {
-    this.show({ text: version?.body ?? '', from: version });
   }
 
   /**
@@ -454,17 +428,10 @@ export class PlatformLegalPage implements OnInit {
 
   protected async publish(): Promise<void> {
     const opened = this.opened();
-    const sent = this.text();
-    if (opened === null || !(await this.facade.write(sent))) return;
-    const page = key(opened.page, opened.language);
+    if (opened === null || !(await this.facade.write(this.text()))) return;
+    this.drafts.update((drafts) => kept(drafts, key(opened.page, opened.language), null));
     if (this.isOpen(opened.page, opened.language)) {
-      this.drafts.update((drafts) => kept(drafts, page, null));
-      const latest = this.latest();
-      if (this.text() === sent) this.show({ text: latest?.body ?? sent, from: latest });
-      // Written on while it was being published: that text now starts from the version just published.
-      else this.from.set(latest);
-    } else if (this.drafts().get(page)?.text === sent) {
-      this.drafts.update((drafts) => kept(drafts, page, null));
+      this.text.set(this.latest()?.body ?? this.text());
     }
     this.feedback.success('platform.legal.published');
   }

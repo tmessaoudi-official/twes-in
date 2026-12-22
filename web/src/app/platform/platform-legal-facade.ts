@@ -2,7 +2,8 @@
 
 import { computed, inject, Injectable } from '@angular/core';
 import { Feedback } from '../shared/feedback/feedback';
-import { requestState } from '../shared/feedback/request-state';
+import { LatestRequest, requestState } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import { saidAlready, sessionLeft } from '../shared/errors/said-already';
 import { refusalKey } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
@@ -36,6 +37,14 @@ export class PlatformLegalFacade {
   private readonly bodyRefusalSignal = sessionSignal<FieldRefusal | null>(null);
   private readonly countrySignal = sessionSignal<string | null>(null);
   private opened: { page: LegalPage; language: LegalLanguage } | null = null;
+  private readonly overviews = new LatestRequest();
+  private readonly identities = new LatestRequest();
+  private readonly countries = new LatestRequest();
+  /** The text whose versions are held: another one's, or what the API refused of it, says nothing of this one. */
+  private readonly text = new OpenSubject(() => {
+    this.versionsSignal.set([]);
+    this.forgetBodyRefusal();
+  });
   /** The version of each placeholder's row when read, which a save sends back. */
   private identityVersions: Readonly<Record<string, number>> = {};
 
@@ -62,10 +71,15 @@ export class PlatformLegalFacade {
   readonly bodyRefusal = this.bodyRefusalSignal.asReadonly();
 
   async load(): Promise<void> {
-    await this.state.read(async () => {
-      const [overview, identity] = await Promise.all([this.api.overview(), this.api.identity()]);
-      this.overviewSignal.set(overview);
-      this.holdIdentity(identity);
+    await this.state.read(() => {
+      const latest = this.identities.next();
+      return this.overviews.take(
+        () => Promise.all([this.api.overview(), this.api.identity()]),
+        ([overview, identity]) => {
+          this.overviewSignal.set(overview);
+          if (latest()) this.holdIdentity(identity);
+        },
+      );
     });
   }
 
@@ -74,7 +88,12 @@ export class PlatformLegalFacade {
    * was read at stay as they are, so a save still finds out what another operator saved since.
    */
   async rereadCountry(): Promise<void> {
-    await this.state.read(async () => this.countrySignal.set((await this.api.identity()).country));
+    await this.state.read(() =>
+      this.countries.take(
+        () => this.api.identity(),
+        (identity) => this.countrySignal.set(identity.country),
+      ),
+    );
   }
 
   /**
@@ -84,7 +103,7 @@ export class PlatformLegalFacade {
   async rereadTexts(): Promise<void> {
     const opened = this.opened;
     await this.state.read(async () => {
-      if (opened === null) this.overviewSignal.set(await this.api.overview());
+      if (opened === null) await this.rereadOverview();
       else await this.refresh(opened.page, opened.language);
     });
   }
@@ -108,8 +127,15 @@ export class PlatformLegalFacade {
     const answer = await this.state.writeOrRefuse(
       save,
       (error) => (error instanceof LegalIdentityRefused ? error.refusals : []),
-      { reread: async () => this.holdIdentity(await this.api.identity()) },
+      {
+        reread: () =>
+          this.identities.take(
+            () => this.api.identity(),
+            (identity) => this.holdIdentity(identity),
+          ),
+      },
     );
+    // answer-order: one form saves the identity, held while it does, so no later save is on its way.
     this.identityRefusalsSignal.set(answer !== null && 'refused' in answer ? answer.refused : []);
     if (answer === null) return 'failed';
     return 'refused' in answer ? 'refused' : answer.kept;
@@ -117,9 +143,12 @@ export class PlatformLegalFacade {
 
   async open(page: LegalPage, language: LegalLanguage): Promise<void> {
     this.opened = { page, language };
-    this.versionsSignal.set([]);
-    await this.state.read(async () =>
-      this.versionsSignal.set(await this.api.versions(page, language)),
+    await this.state.read(() =>
+      this.text.open(
+        textKey(page, language),
+        () => this.api.versions(page, language),
+        (versions) => this.versionsSignal.set(versions),
+      ),
     );
   }
 
@@ -131,10 +160,12 @@ export class PlatformLegalFacade {
     return this.change(
       opened,
       () => this.api.write(opened.page, opened.language, body),
-      (error) =>
+      (error) => {
+        if (!this.text.isOpen(textKey(opened.page, opened.language))) return;
         this.bodyRefusalSignal.set(
           error instanceof LegalTextRefused ? (error.refusals[0] ?? null) : null,
-        ),
+        );
+      },
     );
   }
 
@@ -161,9 +192,14 @@ export class PlatformLegalFacade {
     }
   }
 
-  /** The text was typed again: what the API said of the last one no longer says what it holds. */
+  /**
+   * The text was typed again, or another one opened: what the API said of the last one no longer says what it holds.
+   * The write's error goes with it, or it would be said again as a save not confirmed.
+   */
   forgetBodyRefusal(): void {
+    if (this.bodyRefusalSignal() === null) return;
     this.bodyRefusalSignal.set(null);
+    this.state.clearError();
   }
 
   /**
@@ -187,12 +223,21 @@ export class PlatformLegalFacade {
   }
 
   private async refresh(page: LegalPage, language: LegalLanguage): Promise<void> {
-    const [overview, versions] = await Promise.all([
-      this.api.overview(),
-      this.api.versions(page, language),
+    await Promise.all([
+      this.rereadOverview(),
+      this.text.again(
+        textKey(page, language),
+        () => this.api.versions(page, language),
+        (versions) => this.versionsSignal.set(versions),
+      ),
     ]);
-    this.overviewSignal.set(overview);
-    this.versionsSignal.set(versions);
+  }
+
+  private rereadOverview(): Promise<boolean> {
+    return this.overviews.take(
+      () => this.api.overview(),
+      (overview) => this.overviewSignal.set(overview),
+    );
   }
 
   private holdIdentity(identity: LegalIdentity): void {
@@ -212,4 +257,9 @@ export class PlatformLegalFacade {
       reread: () => this.refresh(opened.page, opened.language),
     });
   }
+}
+
+/** One page in one language: what a text's versions, and what was refused of it, belong to. */
+function textKey(page: LegalPage, language: LegalLanguage): string {
+  return `${page} ${language}`;
 }

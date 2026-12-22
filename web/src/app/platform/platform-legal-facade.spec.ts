@@ -174,6 +174,22 @@ describe('PlatformLegalFacade', () => {
     expect(facade.bodyRefusal()).toBeNull();
   });
 
+  it('says nothing of the text left once another one is open, nor when an older one is taken back', async () => {
+    const empty = { field: 'body', reason: 'value_required', params: {} };
+    await facade.open('mentions', 'fr');
+    api.write.mockRejectedValue(new LegalTextRefused([empty]));
+
+    await facade.write('  ');
+    await facade.open('privacy', 'fr');
+    expect(facade.bodyRefusal()).toBeNull();
+    expect(facade.saveFailed()).toBe(false);
+
+    await facade.write('  ');
+    facade.forgetBodyRefusal();
+    expect(facade.bodyRefusal()).toBeNull();
+    expect(facade.saveFailed()).toBe(false);
+  });
+
   it('saves the facts changed with the versions read, and after one saved since shows what is saved', async () => {
     await facade.load();
     api.saveIdentity.mockResolvedValueOnce('saved_since');
