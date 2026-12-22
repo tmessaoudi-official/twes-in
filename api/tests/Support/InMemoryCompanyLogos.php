@@ -13,12 +13,13 @@ use App\Files\Application\Attachments;
 use App\Files\Application\Files;
 use App\Files\Infrastructure\Gd\GdPictures;
 use App\Tenancy\Application\Company\CompanyLogo;
+use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\Clock\MockClock;
 
-/** The company logos of a unit test: stored in memory, none set until the test sets one. */
+/** The company logos of a unit test: stored in memory, none set until the test sets one, on a company it names. */
 final class InMemoryCompanyLogos
 {
-    public static function make(): CompanyLogo
+    public static function make(Company ...$companies): CompanyLogo
     {
         $clock = new MockClock();
         $files = new Files(new InMemoryFileStorage(), new InMemoryStoredFiles(), $clock);
@@ -29,6 +30,7 @@ final class InMemoryCompanyLogos
             new FakeTransactions(),
             $files,
             new GdPictures(82),
+            InMemoryCompanies::holding(...$companies),
         );
     }
 }

@@ -153,6 +153,17 @@ final readonly class ManageExpenses implements DeclaresAuditActions
         return $this->expenses->ofIdInCompany($id, $company->getId()) ?? throw new ExpenseNotFound();
     }
 
+    /**
+     * The expense as every change of it and of its files reads it, held until the change is done: its files have rows of
+     * their own, so nothing else would stop one from coming off an expense entered in the books meanwhile.
+     *
+     * @throws ExpenseNotFound
+     */
+    private function held(Company $company, Uuid $id): Expense
+    {
+        return $this->expenses->lockedOfIdInCompany($id, $company->getId()) ?? throw new ExpenseNotFound();
+    }
+
     /** @throws InvalidExpense */
     public function create(Company $company, ExpenseInput $input, ?Uuid $actorUserId): Expense
     {
@@ -208,7 +219,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
     public function revise(Company $company, Uuid $id, ExpenseInput $input, ?Uuid $actorUserId, ?int $version = null): Expense
     {
         return $this->transactions->run(function () use ($company, $id, $input, $actorUserId, $version): Expense {
-            $expense = $this->get($company, $id);
+            $expense = $this->held($company, $id);
             // A document past its draft says so before any version: a resend of what the screen held is told the state it stands in, never a save since.
             $expense->assertDraft('revised');
             if (null !== $version) {
@@ -232,7 +243,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
     public function recordInBooks(Company $company, Uuid $id, ?Uuid $actorUserId): Expense
     {
         return $this->transactions->run(function () use ($company, $id, $actorUserId): Expense {
-            $expense = $this->get($company, $id);
+            $expense = $this->held($company, $id);
             // Entering it in the books dates it there: a closed period takes no vendor invoice.
             $this->books->admit($company, $expense->getDate());
             // A draft put back from the bin after a merge still names the vendor merged away, which the merge never moved:
@@ -262,7 +273,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
     public function pay(Company $company, Uuid $id, PaymentMethod $method, \DateTimeImmutable $paidOn, ?Uuid $actorUserId, ?string $withholdingRate = null, ?TejOperationCode $operationCode = null): Expense
     {
         return $this->transactions->run(function () use ($company, $id, $method, $paidOn, $actorUserId, $withholdingRate, $operationCode): Expense {
-            $expense = $this->get($company, $id);
+            $expense = $this->held($company, $id);
             $this->books->admit($company, $paidOn);
             $now = $this->clock->now();
             $rate = $withholdingRate ?? $this->suggestedWithholdingRate($company, $expense);
@@ -291,7 +302,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
     public function classifyWithholding(Company $company, Uuid $id, ?TejOperationCode $operationCode, ?Uuid $actorUserId): Expense
     {
         return $this->transactions->run(function () use ($company, $id, $operationCode, $actorUserId): Expense {
-            $expense = $this->get($company, $id);
+            $expense = $this->held($company, $id);
             if ($expense->classifyWithholding($operationCode, $this->clock->now())) {
                 $this->expenses->save($expense);
                 $this->record($company, $expense->getId(), self::WITHHOLDING_CLASSIFIED, ['fields' => ['withholdingOperationCode']], $actorUserId);
@@ -362,7 +373,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
     public function attach(Company $company, Uuid $id, string $name, string $contents, ?Uuid $actorUserId): Attachment
     {
         return $this->transactions->run(function () use ($company, $id, $name, $contents, $actorUserId): Attachment {
-            $expense = $this->get($company, $id);
+            $expense = $this->held($company, $id);
             $attachment = $this->attachments->attach($company, self::ENTITY_TYPE, $expense->getId(), $name, $contents, $actorUserId);
             $this->record($company, $expense->getId(), self::ATTACHMENT_ADDED, ['attachmentId' => $attachment->getId()->toRfc4122()], $actorUserId);
 
@@ -393,8 +404,9 @@ final readonly class ManageExpenses implements DeclaresAuditActions
     public function detach(Company $company, Uuid $id, Uuid $attachmentId, ?Uuid $actorUserId): void
     {
         $this->transactions->run(function () use ($company, $id, $attachmentId, $actorUserId): void {
+            $expense = $this->held($company, $id);
             $attachment = $this->attachment($company, $id, $attachmentId);
-            $this->get($company, $id)->assertDraft('stripped of a file');
+            $expense->assertDraft('stripped of a file');
             $this->attachments->detach($attachment);
             $this->record($company, $id, self::ATTACHMENT_REMOVED, ['attachmentId' => $attachmentId->toRfc4122()], $actorUserId);
         });
@@ -412,7 +424,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
     public function restore(Company $company, Uuid $id, Uuid $attachmentId, ?Uuid $actorUserId): void
     {
         $this->transactions->run(function () use ($company, $id, $attachmentId, $actorUserId): void {
-            $expense = $this->get($company, $id);
+            $expense = $this->held($company, $id);
             $expense->assertDraft('given a file back');
             $this->attachments->restore($company, self::ENTITY_TYPE, $expense->getId(), $attachmentId) ?? throw new AttachmentNotFound();
             $this->record($company, $id, self::ATTACHMENT_RESTORED, ['attachmentId' => $attachmentId->toRfc4122()], $actorUserId);

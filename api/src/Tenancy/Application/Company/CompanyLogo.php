@@ -25,6 +25,7 @@ use App\Files\Domain\Model\StoredFile;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\ValueObject\DocumentDesign;
 use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Repository\CompanyRepository;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -54,16 +55,21 @@ final readonly class CompanyLogo implements DeclaresAuditActions
         private Transactions $transactions,
         private Files $files,
         private Pictures $pictures,
+        private CompanyRepository $companies,
     ) {
     }
 
-    /** @throws AttachmentRefused */
+    /**
+     * @throws AttachmentRefused
+     * @throws CompanyNotFound
+     */
     public function set(Company $company, string $originalName, string $contents, ?Uuid $actorUserId): Attachment
     {
         self::check($contents);
         $contents = $this->pictures->withoutMetadata($contents) ?? throw self::noPicture('cut short or damaged');
 
         return $this->transactions->run(function () use ($company, $originalName, $contents, $actorUserId): Attachment {
+            $this->hold($company);
             $this->takeOff($company);
             $attachment = $this->attachments->attach($company, self::SUBJECT, $company->getId(), $originalName, $contents, $actorUserId);
             $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::CHANGED, $actorUserId, [], $company->getId()));
@@ -145,10 +151,15 @@ final readonly class CompanyLogo implements DeclaresAuditActions
         return \sprintf('data:%s;base64,%s', $mime, base64_encode($this->pictures->withoutMetadata($contents) ?? $contents));
     }
 
-    /** The logo taken off, which waits to be put back; null when the company had none. */
+    /**
+     * The logo taken off, which waits to be put back; null when the company had none.
+     *
+     * @throws CompanyNotFound
+     */
     public function remove(Company $company, ?Uuid $actorUserId): ?Attachment
     {
         return $this->transactions->run(function () use ($company, $actorUserId): ?Attachment {
+            $this->hold($company);
             $removed = $this->takeOff($company);
             if (null !== $removed) {
                 $this->audit->record(new AuditEntry(CreateCompany::ENTITY_TYPE, $company->getId(), self::REMOVED, $actorUserId, [], $company->getId()));
@@ -163,10 +174,12 @@ final readonly class CompanyLogo implements DeclaresAuditActions
      * Null when the company never had that logo.
      *
      * @throws AttachmentRefused
+     * @throws CompanyNotFound
      */
     public function restore(Company $company, Uuid $id, ?Uuid $actorUserId): ?Attachment
     {
         return $this->transactions->run(function () use ($company, $id, $actorUserId): ?Attachment {
+            $this->hold($company);
             $current = $this->current($company);
             if (null !== $current && $current->getId()->equals($id)) {
                 return $current;
@@ -184,6 +197,17 @@ final readonly class CompanyLogo implements DeclaresAuditActions
 
             return $restored;
         });
+    }
+
+    /**
+     * One change of the logo at a time: nothing but the reading of what is in place makes it one, so two changes that read
+     * it at once would each leave their own picture and the documents would go on printing the older.
+     *
+     * @throws CompanyNotFound
+     */
+    private function hold(Company $company): void
+    {
+        $this->companies->lockedOfId($company->getId()) ?? throw new CompanyNotFound('No such company.');
     }
 
     /** Takes the logo in place off, kept so that it can be put back; null when there was none. */

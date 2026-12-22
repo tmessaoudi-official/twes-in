@@ -49,5 +49,11 @@ interface ExpenseRepository
     /** Null for an expense that does not exist or belongs to another company. */
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?Expense;
 
+    /**
+     * The same expense read again and held until the current transaction ends, so what is decided on its status, its files
+     * included, still holds once written. Outside a transaction it refuses.
+     */
+    public function lockedOfIdInCompany(Uuid $id, Uuid $companyId): ?Expense;
+
     public function save(Expense $expense): void;
 }

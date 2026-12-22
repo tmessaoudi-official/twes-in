@@ -277,6 +277,11 @@ final class DeclareTejWithholdingsTest extends TestCase
                 return null;
             }
 
+            public function lockedOfIdInCompany(Uuid $id, Uuid $companyId): ?Expense
+            {
+                return null;
+            }
+
             public function save(Expense $expense): void
             {
             }

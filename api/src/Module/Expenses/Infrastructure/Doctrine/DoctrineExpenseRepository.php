@@ -21,8 +21,10 @@ use App\Shared\Infrastructure\Doctrine\Intervals;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
 use App\Shared\Infrastructure\Doctrine\SearchText;
 use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\LockMode;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Symfony\Component\Uid\Uuid;
@@ -195,6 +197,22 @@ final readonly class DoctrineExpenseRepository implements ExpenseRepository
         $expense = $this->entityManager->find(Expense::class, $id);
 
         return null !== $expense && $expense->getCompany()->getId()->equals($companyId) ? $expense : null;
+    }
+
+    public function lockedOfIdInCompany(Uuid $id, Uuid $companyId): ?Expense
+    {
+        $expense = $this->entityManager->createQueryBuilder()
+            ->select('e')->from(Expense::class, 'e')
+            ->where('e.id = :id')->setParameter('id', $id, 'uuid')
+            ->andWhere('e.company = :company')->setParameter('company', $companyId, 'uuid')
+            ->getQuery()
+            // SELECT … FOR UPDATE, which Doctrine refuses outside a transaction; the refresh hint replaces whatever an
+            // earlier read of the row in this request left in memory with what the lock just read.
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->setHint(Query::HINT_REFRESH, true)
+            ->getOneOrNullResult();
+
+        return $expense instanceof Expense ? $expense : null;
     }
 
     public function save(Expense $expense): void

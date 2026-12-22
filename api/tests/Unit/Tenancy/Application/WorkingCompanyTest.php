@@ -73,7 +73,7 @@ final class WorkingCompanyTest extends TestCase
         $this->memberships->save(new Membership($this->user, $company, new Role(Role::ADMIN, ['invoice.read', 'invoice.write'], null, new \DateTimeImmutable()), new \DateTimeImmutable()));
         $this->current->set($company->getId());
 
-        $logos = $this->logos();
+        $logos = InMemoryCompanyLogos::make($company);
         $context = (new DescribeWorkingContext($this->memberships, $this->current, $logos, SupportDoubles::access($this->memberships), SupportDoubles::permissions(), self::closingTerms()))->for($this->user->getId());
 
         self::assertNotNull($context);
