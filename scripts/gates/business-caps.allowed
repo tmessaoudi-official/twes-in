@@ -2,20 +2,16 @@
 # Every `const int` of api/src that business-caps.sh reads, one a line: <Class::NAME> kept|moving <why, or where it goes>.
 # `kept`: no business wants it otherwise: a standard or a format fixes it, a technical chunk or protocol step, a typo
 # guard far above any deliberate value, a setting's own range or default (the value is the setting), the demo's data.
-# `moving`: a business could want it otherwise; it becomes a parameter or a setting with docs/plans/stable-release.plan.md
-# row S6.7 and leaves this list when it does, the ceiling in business-caps.sh coming down with it. A new cap is a
-# parameter from the start, never a new `moving` line.
+# `moving`: a business could want it otherwise; it becomes a parameter or a setting with its family's row of
+# docs/plans/stable-release.plan.md, named on the family's heading, and leaves this list when it does, the ceiling in
+# business-caps.sh coming down with it. A new cap is a parameter from the start, never a new `moving` line.
 
-# Moving: one list page, the selection a bulk act takes (API Platform's page maximum)
-
-# Moving: lists a request hands in (app.list_limits)
-
-# Moving: what a screen shows at once
+# Moving, row S6.7c: what a screen shows at once
 SummarizeInvoices::CHASE_SHOWN moving a parameter or a setting, the home's invoices to chase
 SummarizeInvoices::CHASE_AHEAD_DAYS moving a setting, how far ahead the home chases an invoice
 SummarizeInvoices::MONTHS moving a parameter or a setting, the home's months of sales
 
-# Moving: payment terms
+# Moving, row S6.7b: payment terms
 InvoiceHeader::TERMS_MAX moving a parameter, the longest payment terms an invoice takes
 VendorProfile::PAYMENT_TERMS_MAX moving a parameter, the longest payment terms a vendor takes
 
@@ -55,14 +51,17 @@ BarcodeLine::QUANTITY_MAX kept a typo guard on a quantity typed beside a scan
 BillingPeriod::MAX_COUNT kept a typo guard: a hundred years of months
 DrawStockMap::REPEAT_LIMIT kept a typo guard: fifty racks in one gesture, never a rule about warehouses
 PaymentDeclarationResource::MAX_PERIODS kept a typo guard: a decision is not a decade of free service
+SettingChangesResource::MAX kept a typo guard: one save names each setting once at most, and a release declares fewer
 Schedule::MOST_APART kept a schedule's interval as typed: a longer span takes the larger unit
 VenueArea::LEVEL_MIN kept a building's levels as typed
 VenueArea::LEVEL_MAX kept a building's levels as typed
 
 # Kept: a standard, a format or a protocol
+Barcode::MAX kept a code's length, its column's
 CentrifugoPublisher::SESSION_ENDED kept the realtime connection's close code the web reads
 CompanyLogo::MAX_SIDE kept a picture's decoding bound: what a logo's pixels may cost in memory
 GotenbergPdfRenderer::DOTS kept CSS pixels per inch
+LotCode::MAX kept a lot or serial number's length, its column's
 MailStopKeysBounds::SHORTEST_WRITTEN kept a signing key's shortest length
 NumberFormat::MAX_PADDING kept a number's digits as a format writes them
 OtphpTotpCodes::LEEWAY_STEPS kept the authenticator codes' clock leeway, RFC 6238

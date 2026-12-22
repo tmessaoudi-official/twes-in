@@ -45,6 +45,12 @@ out=$(gate "$d"); check "more caps moving than the ceiling is a cap moved back" 
 d=$(tree "$(printf '%s\n' 'public const int NAME_MAX = 120;' 'public const int PRICE_DECIMALS = 4;' 'private const int AMOUNT_SCALE = 3;' 'public const int MAX_LENGTH = 64;' 'private const int RAW_BYTES = 32;' 'public const int VERSION = 1;' 'public const int SHOWN = 20;')" 'PickShops::SHOWN moving a parameter')
 out=$(gate "$d"); check "a text's length, a scale, bytes and a version are the column's or the format's" $? 0 "$out" "1 constants"
 
+d=$(tree 'private const int MAX = 25;' '')
+out=$(FLOOR=0 gate "$d"); check "a bare MAX says nothing of what it bounds, so it is read" $? 1 "$out" "PickShops::MAX is classified nowhere"
+
+d=$(tree "$(printf '%s\n' 'private const int OWNER_RANK = 3;' 'public const int SHOWN = 20;')" 'PickShops::SHOWN moving a parameter')
+out=$(gate "$d"); check "a rank only orders" $? 0 "$out" "1 constants"
+
 d=$(tree 'public const string SHOWN = "x";' '')
 out=$(FLOOR=0 gate "$d"); check "a constant that is not an int is not read" $? 0 "$out" "0 constants"
 

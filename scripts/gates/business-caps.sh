@@ -4,14 +4,15 @@
 # parametrized). Every `const int` in api/src is named in business-caps.allowed with its class: `kept <why>` (a standard,
 # a format, a technical chunk, a typo guard, a setting's own range, the demo's data) or `moving <where it goes>`, a cap
 # on its way to a parameter, under a ceiling that only comes down. A constant named as a text's length or a decimal
-# scale (`NAME_MAX`, `*_LENGTH`, `*_DECIMALS`, `*SCALE`, `*_BYTES`, a version) is the column's or the format's and is not
-# read. A new constant reds until it is classified; an entry naming no constant reds; a floor reds when api/src is no
-# longer read.
+# scale (`NAME_MAX`, `*_LENGTH`, `*_DECIMALS`, `*SCALE`, `*_BYTES`, a version) is the column's or the format's, one named
+# `*_RANK` only orders, and neither is read; a bare `MAX` says nothing of what it bounds and is. A new constant reds until
+# it is classified; an entry naming no constant reds; a floor reds when api/src is no longer read. A number written in
+# place is not a constant: a list's own maximum is list-limits.sh's to hold.
 # Usage: business-caps.sh [--root DIR]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
-FLOOR=${BUSINESS_CAPS_FLOOR:-93}
+FLOOR=${BUSINESS_CAPS_FLOOR:-96}
 CEILING=${BUSINESS_CAPS_CEILING:-5}
 
 cd "$root" && FLOOR=$FLOOR CEILING=$CEILING python3 -I - <<'PY'
@@ -19,7 +20,7 @@ import glob, os, re, sys
 
 floor, ceiling = int(os.environ['FLOOR']), int(os.environ['CEILING'])
 listed = 'scripts/gates/business-caps.allowed'
-lengths = re.compile(r'(_DECIMALS|SCALE|_BYTES|LENGTH|_RANK|^VERSION|_VERSION|^MAX'
+lengths = re.compile(r'(_DECIMALS|SCALE|_BYTES|LENGTH|_RANK|^VERSION|_VERSION'
                      r'|(NAME|TEXT|LABEL|DESCRIPTION|NOTES?|REASON|REFERENCE|CODE|MENTION|ACCOUNT|PAYEE|BANK|NUMBER'
                      r'|SECTION|GROUP|LINE|CITY|EMAIL|WEBSITE|TAB|FIELD|PARAMS|DETAILS)_MAX)$')
 declared = re.compile(r'^\s*(?:(?:public|protected|private|final)\s+)*const\s+int\s+([A-Z][A-Z0-9_]*)\s*=')
