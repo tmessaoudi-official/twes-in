@@ -73,24 +73,39 @@ final readonly class InvoiceRecurringModels implements RecurringModels
         }
         $connection = $this->entityManager->getConnection();
         $found = $connection->fetchFirstColumn(
-            'SELECT i.id FROM invoice i WHERE i.company_id = :company AND i.id = ANY(CAST(:ids AS uuid[])) AND '.TaxUseSql::holds($uses, InvoiceTaxUses::carries('i')).' ORDER BY i.id',
-            ['company' => $company->getId()->toRfc4122(), 'ids' => '{'.implode(',', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $invoiceIds)).'}', ...TaxUseSql::parameters($uses)],
+            'SELECT i.id FROM invoice i WHERE i.company_id = :company AND i.status <> :cancelled AND i.id = ANY(CAST(:ids AS uuid[])) AND '.TaxUseSql::holds($uses, InvoiceTaxUses::carries('i')).' ORDER BY i.id',
+            ['company' => $company->getId()->toRfc4122(), 'ids' => '{'.implode(',', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $invoiceIds)).'}', 'cancelled' => InvoiceStatus::Cancelled->value, ...TaxUseSql::parameters($uses)],
         );
         $ids = array_map(static fn (mixed $id): string => Rows::text($id), $found);
         if (null === $uses->customerId || [] === $ids) {
             return $ids;
         }
-        // A copy is drafted for the customer the model's stands for now, so a customer's change reaches the models of
-        // the customers merged into it.
-        $for = $uses->customerId->toRfc4122();
-        $reached = [];
-        foreach ($this->entityManager->getRepository(Invoice::class)->findBy(['id' => $ids]) as $invoice) {
-            if ($invoice->getCustomer()->standingFor()->getId()->toRfc4122() === $for) {
-                $reached[] = $invoice->getId()->toRfc4122();
-            }
-        }
-        sort($reached);
 
-        return $reached;
+        return $this->draftedFor($uses->customerId, $ids);
+    }
+
+    /**
+     * The models among these whose copies are drafted for this customer: a copy goes to the customer the model's stands
+     * for now, so a customer's change reaches the models of the customers merged into it. Read as ids, never as
+     * invoices: a customers' import asks this on each row and lets that row's customer go once written, and an invoice
+     * left managed would then name a customer the next row's flush no longer knows.
+     *
+     * @param list<string> $ids
+     *
+     * @return list<string>
+     */
+    private function draftedFor(Uuid $customerId, array $ids): array
+    {
+        $found = $this->entityManager->createQueryBuilder()
+            ->select('i.id')->from(Invoice::class, 'i')
+            ->join('i.customer', 'c')
+            ->where('i.id IN (:ids)')
+            ->andWhere('c.mergedInto = :customer OR (c.id = :customer AND c.mergedInto IS NULL)')
+            ->setParameter('ids', $ids)
+            ->setParameter('customer', $customerId, 'uuid')
+            ->orderBy('i.id')
+            ->getQuery()->getSingleColumnResult();
+
+        return array_values(array_map(static fn (mixed $id): string => $id instanceof Uuid ? $id->toRfc4122() : Rows::text($id), $found));
     }
 }

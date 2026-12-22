@@ -31,7 +31,7 @@ interface RecurringModels
     /**
      * The ids among these whose invoice carries a tax the change reaches, on a line or on the document (for families a
      * regime allows, `TaxUses::$lacking`, carries none of them), and, when the change names a customer, whose copies are
-     * drafted for that customer.
+     * drafted for that customer. A cancelled invoice is left out: it is never copied again.
      *
      * @param list<Uuid> $invoiceIds
      *

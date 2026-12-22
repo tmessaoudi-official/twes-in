@@ -378,6 +378,31 @@ final class CustomerImportTest extends ApiTestCase
     }
 
     /**
+     * A customer whose invoice is copied on a schedule changes regime in a file like any other: counting the copies its
+     * change reaches must leave nothing behind for the rows after it, which are written and let go one by one.
+     */
+    public function testAFileChangingTheRegimeOfACustomerInvoicedOnAScheduleStands(): void
+    {
+        $this->signedIn(['customer.read', 'customer.write', 'invoice.read', 'invoice.write']);
+        $this->import("number,name,tax_regime_code\nCLI-0060,Atelier Abonné,standard\nCLI-0061,Atelier Voisin,standard\n");
+        $this->assertImportStands();
+        $model = $this->draftInvoice('CLI-0060', ['TVA19']);
+        $this->postJson($this->companyPath().'/recurring-invoices', ['modelInvoiceId' => $model, 'unit' => 'week', 'every' => 1, 'startsOn' => self::dayOf($this->company), 'endsOn' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $this->import("number,name,tax_regime_code\nCLI-0060,Atelier Abonné,exempt\nCLI-0061,Atelier Voisin,exempt\n", mode: 'upsert');
+        $this->assertImportStands();
+
+        self::assertSame([2, 3], $this->arrayAt($this->json(), 'updated'));
+        self::assertSame(
+            [['line' => 2, 'column' => 'tax_regime_code', 'code' => 'regime_refuses_drafts', 'params' => ['regime' => 'exempt', 'count' => 2]]],
+            $this->json()['notes'],
+            'the draft and the copies made of it',
+        );
+        self::assertSame(['exempt', 'exempt'], [$this->customer('CLI-0060')->getTaxRegime()->getCode(), $this->customer('CLI-0061')->getTaxRegime()->getCode()]);
+    }
+
+    /**
      * Where the preset answers « mark » for a matricule's letter part (docs/SPEC.md § 7, 2026-11-18 11:25, B75), a file's
      * number with a letter outside the part's set is kept as the form keeps it, the customer marked « À vérifier » with
      * the part named, and the report says so on its cell; the same number sent again is not said again. Under the shipped
@@ -995,7 +1020,7 @@ final class CustomerImportTest extends ApiTestCase
     }
 
     /** @param list<string> $taxCodes the one line's taxes */
-    private function draftInvoice(string $customerNumber, array $taxCodes): void
+    private function draftInvoice(string $customerNumber, array $taxCodes): string
     {
         $unit = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany('C62', $this->company->getId());
         self::assertNotNull($unit);
@@ -1012,6 +1037,8 @@ final class CustomerImportTest extends ApiTestCase
             'lines' => [['description' => 'Pose', 'quantity' => '1', 'unitId' => $unit->getId()->toRfc4122(), 'unitPriceNet' => '100', 'taxComponentIds' => array_map(fn (string $code): string => $this->taxId($code), $taxCodes)]],
         ]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        return $this->stringAt($this->json(), 'id');
     }
 
     private function taxId(string $code): string

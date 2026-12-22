@@ -106,6 +106,21 @@ final class TaxUsesTest extends ApiTestCase
         self::assertSame([], $this->uses($this->taxId('FODEC')));
     }
 
+    /** A model cancelled after its recurring invoice was made is never copied again, so a change to its tax reaches nothing. */
+    public function testARecurringInvoiceWhoseModelWasCancelledIsNotReached(): void
+    {
+        $this->signedIn([...self::FISCAL, 'invoice.read', 'invoice.write', 'invoice.issue']);
+        $model = $this->document('invoices', [['TVA19']], []);
+        $this->postJson($this->companyPath().'/recurring-invoices', ['modelInvoiceId' => $model, 'unit' => 'week', 'every' => 1, 'startsOn' => self::dayOf($this->company), 'endsOn' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertContains(['kind' => 'recurring_invoice.model', 'count' => 1], $this->uses($this->taxId('TVA19')), 'counted while it can be copied');
+
+        $this->postJson($this->companyPath().'/invoices/'.$model.'/cancel', null);
+        self::assertResponseIsSuccessful();
+
+        self::assertSame([], $this->uses($this->taxId('TVA19')), 'a cancelled model drafts nothing more');
+    }
+
     /** A recurring expense drafts its copies at the rates of their day; a draft expense keeps the rates it was saved with. */
     public function testARecurringExpenseIsReachedThroughItsModel(): void
     {
