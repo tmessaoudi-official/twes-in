@@ -40,6 +40,6 @@ final class WatchResourceTest extends TestCase
     {
         $row = WatchRowResource::of(new WatchItem('stock.lot_expired', 'product-1', ['lot' => 'L-1', 'days' => -3]));
 
-        self::assertSame(['stock.lot_expired', 'product-1', ['lot' => 'L-1', 'days' => -3]], [$row->kind, $row->subjectId, $row->params]);
+        self::assertSame(['stock.lot_expired', 'product-1', ['lot' => 'L-1', 'days' => -3]], [$row->kind, $row->subjectId, $row->params->getArrayCopy()]);
     }
 }

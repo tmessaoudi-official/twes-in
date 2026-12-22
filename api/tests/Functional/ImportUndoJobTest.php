@@ -236,14 +236,14 @@ final class ImportUndoJobTest extends ApiTestCase
         self::assertSame(0, $this->deliverQueued());
     }
 
-    /** A cost a file moves on a product moves its margin, said by the job as the import's own answer once said it. */
+    /** A cost a file moves on a product whose price it does not name moves its margin, said by the job as the import's own answer once said it. */
     public function testWhatAnImportSaysBeyondItsRowsIsKeptOnItsJob(): void
     {
         $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
         $this->send('products', "reference,name,unit_code,unit_price_net,cost_price\nP-1,Vis 6x40,H87,1.000,0.400\n", 'create');
         $this->deliverQueued();
 
-        $job = $this->send('products', "reference,name,unit_code,unit_price_net,cost_price\nP-1,Vis 6x40,H87,1.000,0.500\n", 'upsert');
+        $job = $this->send('products', "reference,name,unit_code,cost_price\nP-1,Vis 6x40,H87,0.500\n", 'upsert');
         $this->deliverQueued();
 
         $ended = $this->job($job);
