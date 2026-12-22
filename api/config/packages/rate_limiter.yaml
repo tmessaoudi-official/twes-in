@@ -92,8 +92,9 @@ framework:
             policy: 'fixed_window'
             limit: '%app.rate_limit.notification_mail_stop.limit%'
             interval: '%app.rate_limit.notification_mail_stop.interval%'
-        # A browser's error reports, posted by anyone, signed in or not. The page itself sends at most five per load, so
-        # this only keeps a client from flooding the error tracker through the API.
+        # A browser's error reports, posted by anyone, signed in or not. The page itself sends `app.client_errors.per_page`
+        # per load at most, so this only keeps a client from flooding the error tracker through the API: keep the limit
+        # above that number, or one page load spends the whole budget and the next page's error is never told.
         client_errors:
             policy: 'fixed_window'
             limit: '%app.rate_limit.client_errors.limit%'

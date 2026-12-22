@@ -82,7 +82,6 @@ parameters:
     app.invitation.accept_url: '%env(DEFAULT_URI)%/invitations/{token}'
     app.signup.link_url: '%env(DEFAULT_URI)%/signup/{token}'
     app.signup.login_url: '%env(DEFAULT_URI)%/login'
-    app.platform_url: '%env(DEFAULT_URI)%/platform'
     # How long a signup link works, said in whole hours in its mail, checked when the container is built (SignupBounds):
     # PT1H to P7D.
     app.signup.valid_for: 'PT24H'
