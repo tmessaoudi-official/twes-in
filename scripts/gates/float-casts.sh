@@ -10,6 +10,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 problems=()
 
 if [[ ! -d "$root/api/src" ]]; then problems+=("found no api/src")
+elif [[ -z "$(find "$root/api/src" -name '*.php' -type f -print -quit)" ]]; then problems+=("read no PHP file under api/src")
 else
   while IFS=: read -r file n line; do
     code=${line#"${line%%[![:space:]]*}"}

@@ -20,4 +20,8 @@ if ((${#missing[@]})); then
   printf '  %s\n' "${missing[@]}"
   exit 1
 fi
+if ((checked == 0)); then
+  printf 'spdx-headers: FAIL — read no source file under %s: git lists none there\n' "$root"
+  exit 1
+fi
 printf 'spdx-headers: OK — %d files carry the identifier\n' "$checked"

@@ -12,5 +12,6 @@ d=$(repo); printf '#!/usr/bin/env bash\necho hi\n' > "$d/run.sh"; chmod +x "$d/r
 git -C "$d" update-index --chmod=+x run.sh; out=$(bash "$GATE" --root "$d" 2>&1); check "the prescribed fix makes it pass" $? 0 "$out" "OK — 1 shebang"
 d=$(repo); printf 'plain text\n' > "$d/notes.txt"; printf '\x00\x00\x01\x00' > "$d/icon.ico"; git -C "$d" add -A; out=$(bash "$GATE" --root "$d" 2>&1); check "files without a shebang, including a binary starting with null bytes, are ignored" $? 0 "$out" "OK — 0 shebang"
 d=$(repo); printf '#!/usr/bin/env php\n<?php\n' > "$d/tool.php"; git -C "$d" add -A; out=$(bash "$GATE" --root "$d" 2>&1); check "the extension does not matter, the shebang does" $? 1 "$out" "tool.php"
-d=$(repo); printf '#!/bin/sh\n' > "$d/untracked.sh"; out=$(bash "$GATE" --root "$d" 2>&1); check "an untracked file is not in the index and so not checked" $? 0 "$out" "OK — 0 shebang"
+d=$(repo); printf 'x\n' > "$d/kept.txt"; git -C "$d" add -A; printf '#!/bin/sh\n' > "$d/untracked.sh"; out=$(bash "$GATE" --root "$d" 2>&1); check "an untracked file is not in the index and so not checked" $? 0 "$out" "OK — 0 shebang"
+d=$(repo); out=$(bash "$GATE" --root "$d" 2>&1); check "an index holding no file is refused, not read as a pass over nothing" $? 1 "$out" "git lists no file"
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

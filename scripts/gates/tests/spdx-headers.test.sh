@@ -13,4 +13,6 @@ d=$(repo); printf '#!/usr/bin/env bash\necho hi\n' > "$d/x.sh"; git -C "$d" add 
 d=$(repo); printf '1\n2\n3\n4\n5\n6\n// SPDX-License-Identifier: AGPL-3.0-or-later\n' > "$d/src/late.ts"; out=$(bash "$GATE" --root "$d" 2>&1); check "an identifier after line six does not count" $? 1 "$out" "src/late.ts"
 d=$(repo); printf 'export default {};\n' > "$d/vitest.config.mts"; out=$(bash "$GATE" --root "$d" 2>&1); check "a TypeScript module (.mts) without the identifier is caught" $? 1 "$out" "vitest.config.mts"
 d=$(repo); printf 'x\n' > "$d/notes.md"; out=$(bash "$GATE" --root "$d" 2>&1); check "other file types are not checked" $? 0 "$out" "OK"
+d=$(mktemp -d); git -C "$d" init -q; out=$(bash "$GATE" --root "$d" 2>&1); check "a tree with no source file is refused, not read as a pass over nothing" $? 1 "$out" "read no source file"
+d=$(repo); out=$(bash "$GATE" --root "$d/src/Ok.php" 2>&1); check "a root git cannot list is refused" $? 1 "$out" "read no source file"
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

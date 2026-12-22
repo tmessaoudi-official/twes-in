@@ -7,8 +7,9 @@
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
-wrong=(); checked=0
+wrong=(); checked=0; listed=0
 while read -r mode _ _ path; do
+  listed=$((listed+1))
   head -c 2 "$root/$path" 2>/dev/null | LC_ALL=C grep -q '^#!' || continue
   checked=$((checked+1))
   [[ "$mode" == 100755 ]] || wrong+=("$mode $path")
@@ -16,6 +17,10 @@ done < <(git -C "$root" ls-files --stage)
 if ((${#wrong[@]})); then
   printf 'executable-bits: FAIL — %d shebang file(s) not committed as 100755 (fix: git update-index --chmod=+x <path>):\n' "${#wrong[@]}"
   printf '  %s\n' "${wrong[@]}"
+  exit 1
+fi
+if ((listed == 0)); then
+  printf 'executable-bits: FAIL — git lists no file under %s, so nothing was checked\n' "$root"
   exit 1
 fi
 printf 'executable-bits: OK — %d shebang files are 100755\n' "$checked"

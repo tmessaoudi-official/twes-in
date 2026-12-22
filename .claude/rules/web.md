@@ -39,7 +39,7 @@ the end of § Lessons here.
 
 ## Gates (`scripts/gates/`)
 
-  - `icon-buttons-named.sh` (every Material icon button named through `appLabel`)
+  - `icon-buttons-named.sh` (every Material icon button named through `appLabel`; a floor of 51)
   - `password-eyes.sh` (every password field has its eye, `shared/form/PasswordToggle` as the field's `matSuffix`, at least nine found)
   - `pastes-kept-whole.sh` (no `maxlength` on an input, which cuts a paste at its limit unsaid: the value is kept whole and `shared/form/length-said.ts` says the limit and the count under the field, the save waiting until it fits; a fixed format keeps it where its line, or a comment just before its element, says `paste-cut: <why>`)
   - `lengths-said.sh` (every `matInput` typed by hand outside the descriptor form, inline templates included, says its limit and the count once a value passes it, `lengthSaid` or `lengthSaidOf` in its field or the lines after it, or in a member of the component the field calls; a number, a day, a password, a telephone, a search, a numeric or decimal keyboard or a read-only field is not read; one with no limit to say has `<!-- length-said: <why> -->` just before its `mat-form-field` (a code compared, a scan looked up, a search); a web limit is held to the API's by `WebLengthsTest` or `PlatformFormRulesTest`; a floor of 38 fields)

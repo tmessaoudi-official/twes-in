@@ -37,6 +37,9 @@ out=$(run "$d"); check "a reason left empty is no reason" $? 1 "$out" "Cell.php:
 d=$(tree); printf '<?php\n/** Amounts never go through a (float) cast. */\n' > "$d/api/src/Money/Doc.php"
 out=$(run "$d"); check "a cast named in a comment is not a cast" $? 0 "$out" "OK"
 
+d=$(tree); rm -r "$d/api/src/Money"
+out=$(run "$d"); check "an api/src holding no PHP file is refused, not read as a pass over nothing" $? 1 "$out" "read no PHP file"
+
 d=$(tree); rm -r "$d/api/src"
 out=$(run "$d"); check "a missing api/src is refused, not skipped" $? 1 "$out" "found no"
 
