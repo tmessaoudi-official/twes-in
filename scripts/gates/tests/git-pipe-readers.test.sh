@@ -44,6 +44,11 @@ d=$(tree); printf '#!/usr/bin/env bash\nset -o pipefail\ngit tag | head -1\n' > 
 out=$(run "$d"); check "a script with no .sh, known by its first line, is read" $? 1 "$out" "infra/api/tags:3"
 sed -i '1s/bash/sh/' "$d/infra/api/tags"; out=$(run "$d"); check "  whichever shell env starts" $? 1 "$out" "infra/api/tags:3"
 
+d=$(tree); printf 'set -o pipefail\nprintf "%%%%s\\n" "${failed[@]}" | grep -q scan || echo none\n' > "$d/scripts/array.sh"
+out=$(run "$d"); check "a whole array written line by line into an early reader is refused" $? 1 "$out" "scripts/array.sh:2"
+printf 'set -o pipefail\nprintf "%%%%s\\n" "$one" | grep -q scan || echo none\n' > "$d/scripts/array.sh"
+out=$(run "$d"); check "  one value, written at once, passes" $? 0 "$out" "OK"
+
 d=$(tree); printf 'set -eu\ngit tag | head -n 1\n' > "$d/scripts/plain.sh"
 out=$(run "$d"); check "a script without pipefail is not read: the cut costs it nothing" $? 0 "$out" "OK"
 

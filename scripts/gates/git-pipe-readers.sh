@@ -3,8 +3,9 @@
 # A git listing is read whole under pipefail (docs/plans/stable-release.plan.md S1.13c): `head`, `grep -q`, `grep -m` or
 # `grep -l`, wherever among its options, leave at their first line and close the pipe while git may still be writing, once its output passes one
 # write (about 4 KB, 300 release tags), and pipefail turns git's SIGPIPE into the pipeline's failure: under set -e a
-# shop's update stopped (measured: 4 runs in 50 at 300 tags, all at 3,000). In a shell script setting pipefail, a git
-# command piped into one of them is refused; read the list whole (`sed -n 1p`, `grep -c`, a comparison of its text), or
+# shop's update stopped (measured: 4 runs in 50 at 300 tags, all at 3,000). A printf of a whole array is cut the same
+# way, bash writing it one line at a time: a failed image scan at times left out how to settle it. In a shell script setting
+# pipefail, either one piped into one of them is refused; read the list whole (`sed -n 1p`, `grep -c`, a comparison of its text), or
 # say why on the line or the one above with `# pipe-read: <why>`.
 # Usage: git-pipe-readers.sh [--root DIR]
 set -uo pipefail
@@ -14,7 +15,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 FLOOR=${GIT_PIPE_READERS_FLOOR:-277}
 problems=() scripts_read=0
 # git, then a pipe into head or into a grep carrying -q, -m or -l (or a long form) among its options, before its command ends.
-cut_short='(^|[^[:alnum:]_./-])git[[:space:]][^|#]*\|[[:space:]]*(head|grep([[:space:]]+[^[:space:]|;&)]+)*[[:space:]]+(-[A-Za-z]*[qml][A-Za-z0-9]*|--(quiet|silent|max-count|files-with-matches)[=[:alnum:]]*))([[:space:]]|$)'
+cut_short='(^|[^[:alnum:]_./-])(git[[:space:]][^|#]*|printf[[:space:]][^|#]*\[@\][^|#]*)\|[[:space:]]*(head|grep([[:space:]]+[^[:space:]|;&)]+)*[[:space:]]+(-[A-Za-z]*[qml][A-Za-z0-9]*|--(quiet|silent|max-count|files-with-matches)[=[:alnum:]]*))([[:space:]]|$)'
 
 for dir in scripts infra; do
   [[ -d "$root/$dir" ]] || { problems+=("found no $dir/"); continue; }

@@ -257,7 +257,7 @@ carried() { # the installer's label: every value it lacks that no default fills 
   for name in $(sort -u <<<"$needed"); do
     [[ "$name" == LAN_HOST ]] && continue
     grep -qxF -e "$name" <<<"$written" && continue
-    printf '%s\n' "${defaulted[@]}" | grep -qxF -e "$name" && continue
+    grep -qxF -e "$name" < <(printf '%s\n' "${defaulted[@]}") && continue
     problem "$name is required, but $1 never wrote it and infra/onprem/values.defaults does not fill it: a shop updating would stop on it (add NAME=value or NAME=generate:<length> there)"
   done
 }

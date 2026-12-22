@@ -45,7 +45,7 @@ extra_ca=()
 [[ -n "${CCS_EXTRA_CA_FILE:-}" && -f "$CCS_EXTRA_CA_FILE" ]] \
   && extra_ca=(-v "$CCS_EXTRA_CA_FILE:/etc/ccs-ca.crt:ro" -e SSL_CERT_FILE=/etc/ccs-ca.crt)
 
-failed=() found=no
+failed=() found=no unread=no
 for image in "${images[@]}"; do
   echo "::group::$image"
   # Exit 3 says what was found, so a scan that could not run (exit 1: a registry or the database unreachable) is told apart.
@@ -57,7 +57,7 @@ for image in "${images[@]}"; do
   case $status in
     0) echo "image-scan: $image — nothing fixable at HIGH or CRITICAL outside .trivyignore" ;;
     3) failed+=("$image: a fixable CRITICAL or HIGH (the table above)"); found=yes ;;
-    *) failed+=("$image: Trivy could not scan it (exit $status)") ;;
+    *) failed+=("$image: Trivy could not scan it (exit $status)"); unread=yes ;;
   esac
 done
 
@@ -65,8 +65,7 @@ if ((${#failed[@]})); then
   printf 'image-scan: FAIL — %d of %d image(s):\n' "${#failed[@]}" "${#images[@]}"
   printf '  %s\n' "${failed[@]}"
   [[ "$found" == no ]] || echo "Move the image to a fixed release (docs/UPDATE.md), or triage the finding into .trivyignore with its verdict and exp:."
-  ! printf '%s\n' "${failed[@]}" | grep -q 'could not scan' \
-    || echo "A scan that could not run says nothing of its image: settle its error above, then run it again."
+  [[ "$unread" == no ]] || echo "A scan that could not run says nothing of its image: settle its error above, then run it again."
   exit 1
 fi
 printf 'image-scan: OK — %d images, nothing fixable at HIGH or CRITICAL outside .trivyignore\n' "${#images[@]}"
