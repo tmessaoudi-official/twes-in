@@ -15,7 +15,8 @@ namespace App\Fiscal\Application\Preset;
  * pay VAT on the débits, whose presence is also what offers a company that option. A preset that declares neither
  * leaves both out, so issuing there stores and prints neither. Which invoices print the mention is the preset's too:
  * every invoice of a company that opted, or only those whose operations include services. So is the mention of a stamp
- * paid on declaration, with and without the company's authorization, whose presence offers that choice the same way.
+ * paid on declaration, with and without the company's authorization, whose presence offers that choice the same way, and
+ * whether an invoice states the provision exempting a sale, which a company writes on its VAT at 0 %.
  */
 final readonly class PresetInvoiceFields
 {
@@ -30,6 +31,7 @@ final readonly class PresetInvoiceFields
         public string $vatOnDebitsMentionScope = self::EVERY_INVOICE,
         public ?string $stampOnDeclarationMentionKey = null,
         public ?string $stampOnDeclarationAuthorizedMentionKey = null,
+        public bool $exemptionMentions = false,
     ) {
     }
 

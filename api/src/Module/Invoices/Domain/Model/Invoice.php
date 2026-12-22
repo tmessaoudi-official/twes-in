@@ -14,6 +14,7 @@ use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\Model\TaxComponent;
 use App\Fiscal\Domain\ValueObject\PrintedNames;
+use App\Fiscal\Domain\ValueObject\TaxFamily;
 use App\Fiscal\Domain\ValueObject\TaxKind;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\CustomerSnapshot;
@@ -806,7 +807,7 @@ class Invoice implements CompanyOwned
         $this->paymentTermsDays = $issue->paymentTermsDays;
         $this->dueDate = $this->issueDate->modify(\sprintf('+%d days', $issue->paymentTermsDays));
         $this->language = $issue->language;
-        $this->mentions = ['keys' => $issue->mentionKeys, 'latePenaltyText' => $issue->latePenaltyText, 'parameters' => $issue->mentionParameters];
+        $this->mentions = ['keys' => $issue->mentionKeys, 'latePenaltyText' => $issue->latePenaltyText, 'parameters' => $issue->mentionParameters, 'exemptions' => $issue->exemptionMentions ? $this->exemptionsOfItsTaxes() : []];
         $this->operationCategory = $issue->operationCategory;
         $this->vatOnDebits = $issue->vatOnDebits;
         $this->footer = $issue->footer;
@@ -1281,6 +1282,35 @@ class Invoice implements CompanyOwned
         }
 
         return $parameters;
+    }
+
+    /**
+     * The provisions exempting what this document charges no VAT on, as the company words them on its taxes today: each
+     * once, in the order of the lines.
+     *
+     * @return list<string>
+     */
+    public function exemptionsOfItsTaxes(): array
+    {
+        $said = [];
+        foreach ($this->getLines() as $line) {
+            foreach ($line->getTaxes() as $tax) {
+                $mention = $tax->getTaxComponent()->getExemptionMention();
+                if (null !== $mention && TaxFamily::Vat === $tax->getTaxComponent()->getFamily() && 0 === Decimal::of($tax->getRate())->compare(0)) {
+                    $said[] = $mention;
+                }
+            }
+        }
+
+        return array_values(array_unique($said));
+    }
+
+    /** @return list<string> the exemptions it states, as they read at issue; none on a document issued before they were printed */
+    public function getExemptionMentions(): array
+    {
+        $kept = $this->mentions['exemptions'] ?? [];
+
+        return \is_array($kept) ? array_values(array_filter($kept, is_string(...))) : [];
     }
 
     /** The company's late penalty text as it read at issue; null when it had none or on a draft. */

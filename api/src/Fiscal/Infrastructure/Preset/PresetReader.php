@@ -493,7 +493,7 @@ final readonly class PresetReader
             $this->translationKey($stamp, 'authorized_mention_key', 'invoice_fields.stamp_on_declaration.authorized_mention_key'),
         ];
 
-        return new PresetInvoiceFields(true === ($fields['operation_category'] ?? false), $mentionKey, $scope, $stampKey, $authorizedKey);
+        return new PresetInvoiceFields(true === ($fields['operation_category'] ?? false), $mentionKey, $scope, $stampKey, $authorizedKey, true === ($fields['exemption_mentions'] ?? false));
     }
 
     /**

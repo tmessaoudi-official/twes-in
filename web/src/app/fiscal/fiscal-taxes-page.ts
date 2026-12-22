@@ -29,8 +29,8 @@ import { DataList, DataListCell } from '../shared/list/data-list';
 import { FiscalFacade } from './fiscal-facade';
 import {
   REGIME_LIST,
-  TAX_CREATE_FORM,
   TAX_LIST,
+  taxCreateForm,
   taxFormValues,
   taxInput,
   taxChangeReaching,
@@ -134,7 +134,9 @@ export class FiscalTaxesPage implements OnInit {
   protected readonly descriptor = computed(() => {
     const editing = this.editing();
     if (editing === null) return null;
-    return editing === 'new' ? TAX_CREATE_FORM : taxReviseForm(editing.family);
+    return editing === 'new'
+      ? taxCreateForm(this.taxes().some((tax) => tax.exemptionMentionPrinted))
+      : taxReviseForm(editing);
   });
   protected readonly form = keptForm({
     id: () => editedId(this.editing()),

@@ -914,6 +914,7 @@
       "is_active": "نشط",
       "is_active_hint": "يبقى الأداء غير النشط على الوثائق التي تحمله.",
       "exemption_mention": "عبارة الإعفاء",
+      "exemption_mention_hint": "تُطبع أسفل الفواتير والفواتير التعديلية التي تحمل هذا الأداء بنسبة 0 %.",
       "sort_order": "الترتيب",
       "section_accounts": "الحسابات",
       "sales_account": "حساب البيع",

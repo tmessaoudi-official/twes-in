@@ -199,6 +199,7 @@ function toTax(row: TaxComponentTaxComponentRead): TaxComponentRow {
     isDefault: row.isDefault ?? false,
     isActive: row.isActive ?? true,
     exemptionMention: row.exemptionMention ?? null,
+    exemptionMentionPrinted: row.exemptionMentionPrinted ?? false,
     sortOrder: row.sortOrder ?? 0,
     names: row.names ?? {},
     salesAccount: row.salesAccount ?? null,

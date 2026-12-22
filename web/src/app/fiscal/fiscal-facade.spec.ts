@@ -24,6 +24,7 @@ const vat: TaxComponentRow = {
   isDefault: true,
   isActive: true,
   exemptionMention: null,
+  exemptionMentionPrinted: false,
   sortOrder: 10,
   names: {},
   salesAccount: null,

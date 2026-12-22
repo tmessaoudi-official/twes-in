@@ -914,6 +914,7 @@
       "is_active": "Active",
       "is_active_hint": "An inactive tax stays on the documents that carry it.",
       "exemption_mention": "Exemption mention",
+      "exemption_mention_hint": "Printed at the foot of the invoices and credit notes carrying this tax at 0 %.",
       "sort_order": "Order",
       "section_accounts": "Accounts",
       "sales_account": "Sales account",

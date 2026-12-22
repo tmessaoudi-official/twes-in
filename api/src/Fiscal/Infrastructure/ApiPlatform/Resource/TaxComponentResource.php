@@ -14,6 +14,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\Put;
+use App\Fiscal\Application\Preset\PresetInvoiceFields;
 use App\Fiscal\Domain\Model\TaxComponent;
 use App\Fiscal\Domain\ValueObject\TaxFamily;
 use App\Fiscal\Domain\ValueObject\TaxKind;
@@ -133,9 +134,14 @@ final class TaxComponentResource
     #[Groups([self::READ, self::REVISE])]
     public bool $isActive = true;
 
+    /** The provision exempting a sale, as the company words it; printed only where `exemptionMentionPrinted` says so. */
     #[Assert\Length(max: 500, groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $exemptionMention = null;
+
+    /** Whether an invoice carrying this tax at 0 % prints its exemption mention: on a VAT, where the country's law asks for it. */
+    #[Groups([self::READ])]
+    public bool $exemptionMentionPrinted = false;
 
     #[Assert\PositiveOrZero(groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
@@ -163,7 +169,7 @@ final class TaxComponentResource
     #[Groups([self::READ, RecordVersion::REVISE])]
     public ?int $version = null;
 
-    public static function of(TaxComponent $component): self
+    public static function of(TaxComponent $component, PresetInvoiceFields $printed): self
     {
         $resource = new self();
         $resource->id = $component->getId()->toRfc4122();
@@ -180,6 +186,7 @@ final class TaxComponentResource
         $resource->isDefault = $component->isDefault();
         $resource->isActive = $component->isActive();
         $resource->exemptionMention = $component->getExemptionMention();
+        $resource->exemptionMentionPrinted = $printed->exemptionMentions && TaxFamily::Vat === $component->getFamily();
         $resource->sortOrder = $component->getSortOrder();
         $resource->salesAccount = $component->getSalesAccount();
         $resource->purchasesAccount = $component->getPurchasesAccount();

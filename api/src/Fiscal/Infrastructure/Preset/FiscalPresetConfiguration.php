@@ -151,6 +151,9 @@ final class FiscalPresetConfiguration implements ConfigurationInterface
                             ->enumNode('mention_scope')->values([PresetInvoiceFields::EVERY_INVOICE, PresetInvoiceFields::SERVICES_ONLY])->defaultValue(PresetInvoiceFields::EVERY_INVOICE)->end()
                         ->end()
                     ->end()
+                    // Whether an invoice carrying a VAT at 0 % prints the exemption mention its company wrote on that tax
+                    // (docs/fiscal/FR.md § 4), which is what offers the company to write one.
+                    ->booleanNode('exemption_mentions')->defaultFalse()->end()
                     // The stamp paid on declaration (docs/fiscal/TN.md § 4): the mention every invoice of a company paying
                     // it so prints, and its wording naming the authorization, for a company holding one.
                     ->arrayNode('stamp_on_declaration')

@@ -74,8 +74,15 @@ describe('FiscalApi', () => {
       purchasesAccount: '4366.2',
       version: 3,
     });
-    request.flush({ ...stamp, id: 's1', kind: 'fixed_document', version: 4 });
+    request.flush({
+      ...stamp,
+      id: 's1',
+      kind: 'fixed_document',
+      exemptionMentionPrinted: true,
+      version: 4,
+    });
     await expect(revised).resolves.toMatchObject({
+      exemptionMentionPrinted: true,
       id: 's1',
       code: 'TIMBRE',
       family: 'stamp',

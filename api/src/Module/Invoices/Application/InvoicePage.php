@@ -81,6 +81,8 @@ final readonly class InvoicePage
         public PrintedNames $names = new PrintedNames([], []),
         /** Who received its goods: as issued on its original and its duplicate, as put right since on its up-to-date copy, as named now on a draft. */
         public ?string $receiverName = null,
+        /** @var list<string> the provisions exempting what it charges no VAT on, as the company words them; none where its country's law asks for none */
+        public array $exemptions = [],
     ) {
     }
 

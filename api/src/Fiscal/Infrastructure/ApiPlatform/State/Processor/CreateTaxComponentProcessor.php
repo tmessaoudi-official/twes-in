@@ -11,6 +11,7 @@ namespace App\Fiscal\Infrastructure\ApiPlatform\State\Processor;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use App\Fiscal\Application\Preset\FiscalPresets;
 use App\Fiscal\Application\TaxComponent\ManageTaxComponents;
 use App\Fiscal\Application\TaxComponent\TaxComponentCodeTaken;
 use App\Fiscal\Application\TaxComponent\TaxComponentDraft;
@@ -24,7 +25,7 @@ use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 /** @implements ProcessorInterface<TaxComponentResource, TaxComponentResource> */
 final readonly class CreateTaxComponentProcessor implements ProcessorInterface
 {
-    public function __construct(private ManageTaxComponents $manage, private CompanyGuard $guard)
+    public function __construct(private ManageTaxComponents $manage, private CompanyGuard $guard, private FiscalPresets $presets)
     {
     }
 
@@ -44,6 +45,6 @@ final readonly class CreateTaxComponentProcessor implements ProcessorInterface
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? 'invalid_value', $refused->params, $refused);
         }
 
-        return TaxComponentResource::of($component);
+        return TaxComponentResource::of($component, $this->presets->get($company->getFiscalPreset())->invoiceFields);
     }
 }

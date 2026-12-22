@@ -201,10 +201,13 @@ final readonly class PrintInvoice
         if (null === $issuedLanguage) {
             $language = $this->settings->text($context, 'document.language');
             $profile = $company->getProfile();
-            $operations = $this->presets->get($company->getFiscalPreset())->invoiceFields->operationCategory ? $invoice->operations() : null;
+            $fields = $this->presets->get($company->getFiscalPreset())->invoiceFields;
+            $operations = $fields->operationCategory ? $invoice->operations() : null;
+            $exemptions = $fields->exemptionMentions ? $invoice->exemptionsOfItsTaxes() : [];
             [$mentions, $latePenaltyText, $footer] = [$this->mentions->asTheyStand($company, $customer, $invoice->getType(), $language, $operations), $profile->latePenaltyText, $profile->invoiceFooterText];
         } else {
             [$language, $mentions, $latePenaltyText, $footer] = [$issuedLanguage, new PrintedMentions($invoice->getMentionKeys(), $invoice->getMentionParameters()), $invoice->getLatePenaltyText(), $invoice->getFooter()];
+            $exemptions = $invoice->getExemptionMentions();
         }
 
         $figures = $this->totals->figures($invoice);
@@ -241,6 +244,7 @@ final readonly class PrintInvoice
             // copy and a draft say who is named now. Read from the number, not the watermark: an original rendered on
             // its first download, when storing it at issue failed, still prints what was issued.
             InvoiceCopy::UpToDate !== $copy && null !== $invoice->getNumber() ? $invoice->getPrintedReceiverName() : $invoice->getHeader()->receivedBy?->name,
+            $exemptions,
         ));
     }
 

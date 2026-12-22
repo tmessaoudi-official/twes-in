@@ -110,7 +110,9 @@ final class YamlFiscalPresetsTest extends TestCase
         self::assertSame('fiscal.mention.fr.vat_on_debits', $fr->invoiceFields->vatOnDebitsMentionKey);
         self::assertSame('every_invoice', $fr->invoiceFields->vatOnDebitsMentionScope, 'the mention follows the option, every invoice (SPEC § 7, 2026-11-18 11:25)');
         self::assertTrue($fr->invoiceFields->offersVatOnDebits());
+        self::assertTrue($fr->invoiceFields->exemptionMentions, 'the reference of the provision exempting a sale (CGI ann. II art. 242 nonies A, I 12°)');
         self::assertFalse($tn->invoiceFields->operationCategory);
+        self::assertFalse($tn->invoiceFields->exemptionMentions, 'no Tunisian text asks a mention for an exempt sale (docs/fiscal/TN.md § 7)');
         self::assertNull($tn->invoiceFields->vatOnDebitsMentionKey);
         self::assertFalse($tn->invoiceFields->offersVatOnDebits());
         // Paying the stamp on declaration prints CDET art. 127's mention, with the authorization when the company holds

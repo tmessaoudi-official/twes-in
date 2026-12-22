@@ -221,7 +221,8 @@ attestation's number and date (the preset's `purchase_attestation`, plan row S0.
 until the accountant confirms. The texts' wording is a preset change for the export mention
 and needs the attestation's number and date on the invoice for the suspension one, with the suspended amount above:
 ruled 2026-11-18 11:25 to be built at today's defaults and switched once the accountant confirms (plan rows
-S0.10x-c107e and S0.10x-c107p). No text prescribes a mention for an exempt sale.
+S0.10x-c107e and S0.10x-c107p). No text prescribes a mention for an exempt sale, so a tax's
+« Mention d'exonération » is neither offered nor printed here (it is where a preset sets `invoice_fields.exemption_mentions`).
 
 The total written out in words beneath the figures (« Arrêtée la présente facture à la somme de … ») is a custom of
 Tunisian invoices, not a requirement found in art. 18-II: the preset turns `document.amount_in_words` on by default

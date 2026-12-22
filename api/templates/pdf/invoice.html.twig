@@ -183,6 +183,9 @@
       <p class="mention">{{ mention }}</p>
     {%- endif %}
   {%- endfor %}
+  {%- for exemption in page.exemptions %}
+    <p class="mention" dir="auto">{{ exemption|nl2br }}</p>
+  {%- endfor %}
   {%- if page.latePenaltyText %}
     <p class="mention" dir="auto">{{ page.latePenaltyText|nl2br }}</p>
   {%- endif %}

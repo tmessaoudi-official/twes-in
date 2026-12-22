@@ -149,6 +149,9 @@ mentions:
 # to pay VAT on the débits prints.
 invoice_fields:
     operation_category: true
+    # The reference of the provision exempting a sale (CGI ann. II art. 242 nonies A, I 12°, docs/fiscal/FR.md § 4), as the
+    # company wrote it on its VAT at 0 %.
+    exemption_mentions: true
     vat_on_debits:
         mention_key: fiscal.mention.fr.vat_on_debits
         # « Lorsque le prestataire a opté » is unconditional: every invoice of a company that opted (services_only is

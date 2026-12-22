@@ -78,6 +78,7 @@ const vat: TaxComponentRow = {
   isDefault: true,
   isActive: true,
   exemptionMention: null,
+  exemptionMentionPrinted: false,
   sortOrder: 10,
   names: {},
   salesAccount: null,
@@ -508,6 +509,19 @@ describe('FiscalTaxesPage', () => {
 
     expect(q('taxes-error')?.textContent).toContain('Attendu : fr, en, ar.');
     expect(q('taxes-error')?.textContent).not.toContain('Les valeurs ont été refusées.');
+  });
+
+  it('asks a new tax for its exemption mention where the taxes of the company print one', async () => {
+    q('tax-add')!.click();
+    await settle();
+    expect(q('field-exemptionMention')).toBeNull();
+    q('tax-cancel')!.click();
+    await settle();
+
+    taxes.set([{ ...vat, exemptionMentionPrinted: true }, stamp]);
+    q('tax-add')!.click();
+    await settle();
+    expect(q('field-exemptionMention')).not.toBeNull();
   });
 
   it('hides adding and editing from someone who may only read', async () => {

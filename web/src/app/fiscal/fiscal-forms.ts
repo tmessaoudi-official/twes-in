@@ -114,7 +114,20 @@ function valueFields(
   ];
 }
 
-const commonFields: FormField[] = [
+/**
+ * The provision exempting a sale, which the foot of an invoice carrying the tax at 0 % states. It is asked only where it
+ * is printed, so no one fills in a text no document shows.
+ */
+const exemptionMention: FormField = {
+  id: 'exemptionMention',
+  label: 'fiscal.taxes.exemption_mention',
+  kind: 'textarea',
+  maxLength: 500,
+  hint: 'fiscal.taxes.exemption_mention_hint',
+  span: 2,
+};
+
+const commonFields = (exemption: readonly FormField[]): FormField[] => [
   { id: 'name', label: 'fiscal.taxes.name', kind: 'text', required: true, maxLength: TAX_NAME_MAX },
   {
     id: 'sortOrder',
@@ -124,13 +137,7 @@ const commonFields: FormField[] = [
     min: 0,
     defaultValue: 0,
   },
-  {
-    id: 'exemptionMention',
-    label: 'fiscal.taxes.exemption_mention',
-    kind: 'textarea',
-    maxLength: 500,
-    span: 2,
-  },
+  ...exemption,
   { id: 'isDefault', label: 'fiscal.taxes.is_default', kind: 'checkbox' },
 ];
 
@@ -155,51 +162,60 @@ const accountsSection: FormSection = {
   ],
 };
 
-/** Adding a tax: the family is chosen, and the value fields follow it. */
-export const TAX_CREATE_FORM: FormDescriptor = {
-  id: 'tax-component-create',
-  sections: [
-    {
-      id: 'identity',
-      title: 'fiscal.taxes.section_identity',
-      fields: [
-        {
-          id: 'code',
-          label: 'fiscal.taxes.code',
-          kind: 'text',
-          required: true,
-          pattern: '[A-Z][A-Z0-9_]{0,31}',
-          hint: 'fiscal.taxes.code_hint',
-        },
-        {
-          id: 'family',
-          label: 'fiscal.taxes.family',
-          kind: 'select',
-          required: true,
-          defaultValue: 'vat',
-          options: TAX_FAMILIES.map((family) => ({
-            value: family,
-            label: `fiscal.families.${family}`,
-          })),
-        },
-        ...commonFields,
-      ],
-    },
-    namesSection(TAX_NAME_MAX),
-    {
-      id: 'value',
-      title: 'fiscal.taxes.section_value',
-      fields: valueFields((field, families) => ({
-        ...field,
-        visibleWhen: { field: 'family', oneOf: [...families] },
-      })),
-    },
-    accountsSection,
-  ],
-};
+/** Adding a tax: the family is chosen, and the value fields follow it, the exemption mention among them where one is printed. */
+export function taxCreateForm(exemptionMentionPrinted: boolean): FormDescriptor {
+  return {
+    id: 'tax-component-create',
+    sections: [
+      {
+        id: 'identity',
+        title: 'fiscal.taxes.section_identity',
+        fields: [
+          {
+            id: 'code',
+            label: 'fiscal.taxes.code',
+            kind: 'text',
+            required: true,
+            pattern: '[A-Z][A-Z0-9_]{0,31}',
+            hint: 'fiscal.taxes.code_hint',
+          },
+          {
+            id: 'family',
+            label: 'fiscal.taxes.family',
+            kind: 'select',
+            required: true,
+            defaultValue: 'vat',
+            options: TAX_FAMILIES.map((family) => ({
+              value: family,
+              label: `fiscal.families.${family}`,
+            })),
+          },
+          ...commonFields(
+            exemptionMentionPrinted
+              ? [{ ...exemptionMention, visibleWhen: { field: 'family', oneOf: ['vat'] } }]
+              : [],
+          ),
+        ],
+      },
+      namesSection(TAX_NAME_MAX),
+      {
+        id: 'value',
+        title: 'fiscal.taxes.section_value',
+        fields: valueFields((field, families) => ({
+          ...field,
+          visibleWhen: { field: 'family', oneOf: [...families] },
+        })),
+      },
+      accountsSection,
+    ],
+  };
+}
 
 /** Revising a tax: its code and family are fixed, so only the value fields of that family are offered. */
-export function taxReviseForm(family: TaxFamily): FormDescriptor {
+export function taxReviseForm({
+  family,
+  exemptionMentionPrinted,
+}: Pick<TaxComponentRow, 'family' | 'exemptionMentionPrinted'>): FormDescriptor {
   return {
     id: 'tax-component-revise',
     sections: [
@@ -207,7 +223,7 @@ export function taxReviseForm(family: TaxFamily): FormDescriptor {
         id: 'identity',
         title: 'fiscal.taxes.section_identity',
         fields: [
-          ...commonFields,
+          ...commonFields(exemptionMentionPrinted ? [exemptionMention] : []),
           {
             id: 'isActive',
             label: 'fiscal.taxes.is_active',
@@ -283,10 +299,13 @@ export function taxChangeReaching(
   return taxValuesChanged(row, input) ? 'tax' : null;
 }
 
-/** What the API receives: a field that does not apply to the family is sent as null. */
+/**
+ * What the API receives: a field that does not apply to the family is sent as null, and an exemption mention the form did
+ * not ask is sent as the tax holds it.
+ */
 export function taxInput(
   values: FormValues,
-  fixed?: Pick<TaxComponentRow, 'code' | 'family'>,
+  fixed?: Pick<TaxComponentRow, 'code' | 'family' | 'exemptionMention'>,
 ): TaxComponentInput {
   return {
     code: fixed?.code ?? String(values['code'] ?? ''),
@@ -298,7 +317,10 @@ export function taxInput(
     entersVatBase: values['entersVatBase'] === true,
     isDefault: values['isDefault'] === true,
     isActive: values['isActive'] !== false,
-    exemptionMention: text(values['exemptionMention']),
+    exemptionMention:
+      'exemptionMention' in values
+        ? text(values['exemptionMention'])
+        : (fixed?.exemptionMention ?? null),
     sortOrder: Number(values['sortOrder'] ?? 0),
     names: namesInput(values),
     salesAccount: text(values['salesAccount']) ?? '',

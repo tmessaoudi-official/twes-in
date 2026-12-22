@@ -914,6 +914,7 @@
       "is_active": "Active",
       "is_active_hint": "Une taxe inactive reste sur les documents qui la portent.",
       "exemption_mention": "Mention d’exonération",
+      "exemption_mention_hint": "Imprimée au bas des factures et des avoirs qui portent cette taxe à 0 %.",
       "sort_order": "Ordre",
       "section_accounts": "Comptes",
       "sales_account": "Compte de vente",

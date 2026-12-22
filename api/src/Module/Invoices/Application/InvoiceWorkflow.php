@@ -200,6 +200,7 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
                     $vatOnDebits,
                     $this->totals->pointOf($invoice),
                     null === $corrected ? CreditNoteCost::AtIssue : CreditNoteCost::from($this->settings->text(new SettingContext($company), CreditNoteSettings::COST)),
+                    $fields->exemptionMentions,
                 ),
                 fn (Invoice $issuing): InvoiceFigures => null === $corrected ? $this->totals->issued($issuing) : $corrected->fitsCredit($this->totals->issued($issuing)),
                 $now = $this->clock->now(),

@@ -376,6 +376,7 @@ describe('withTaxChoice', () => {
     isDefault: false,
     isActive,
     exemptionMention: null,
+    exemptionMentionPrinted: false,
     sortOrder: 0,
     names: {},
     salesAccount: null,

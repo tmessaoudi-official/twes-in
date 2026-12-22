@@ -25,6 +25,8 @@ export interface TaxComponentRow {
   readonly isDefault: boolean;
   readonly isActive: boolean;
   readonly exemptionMention: string | null;
+  /** Whether an invoice carrying this tax at 0 % prints that mention: a VAT, where the country's law asks for it. */
+  readonly exemptionMentionPrinted: boolean;
   readonly sortOrder: number;
   readonly names: LanguageNames;
   /** The accounts the accountant posts this tax to on a sale and on a purchase, as the company's chart writes them. */

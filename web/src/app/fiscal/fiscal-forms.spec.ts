@@ -5,8 +5,8 @@ import { applicableValues, applyVisibility } from '../shared/form/form-visibilit
 import type { FormDescriptor } from '../shared/form/form-types';
 import { applyFilters } from '../shared/list/list-view';
 import {
-  TAX_CREATE_FORM,
   TAX_LIST,
+  taxCreateForm,
   taxFormValues,
   taxInput,
   taxReviseForm,
@@ -35,6 +35,7 @@ const stamp: TaxComponentRow = {
   isDefault: true,
   isActive: true,
   exemptionMention: null,
+  exemptionMentionPrinted: false,
   sortOrder: 50,
   names: { ar: 'معلوم الطابع الجبائي' },
   salesAccount: null,
@@ -44,15 +45,15 @@ const stamp: TaxComponentRow = {
 
 describe('fiscal forms', () => {
   it('builds every form it declares', () => {
-    for (const descriptor of [TAX_CREATE_FORM, UNIT_CREATE_FORM, UNIT_REVISE_FORM]) {
+    for (const descriptor of [taxCreateForm(false), UNIT_CREATE_FORM, UNIT_REVISE_FORM]) {
       expect(() => buildFormGroup(descriptor)).not.toThrow();
     }
   });
 
   // docs/SPEC.md § 7, 2026-09-19 21:55: a rate, a fixed amount and a threshold show and take the locale's decimal separator.
   it('asks every value of a tax as a decimal', () => {
-    const decimals = TAX_CREATE_FORM.sections
-      .flatMap((section) => section.fields)
+    const decimals = taxCreateForm(false)
+      .sections.flatMap((section) => section.fields)
       .filter((field) => field.kind === 'decimal')
       .map((field) => field.id);
     expect(decimals).toEqual(['rate', 'amount', 'threshold']);
@@ -64,10 +65,11 @@ describe('fiscal forms', () => {
     ['stamp', ['amount']],
     ['withholding', ['rate', 'threshold']],
   ])('offers a %s tax only its own value fields when adding one', (family, expected) => {
-    const form = buildFormGroup(TAX_CREATE_FORM, { family });
-    applyVisibility(TAX_CREATE_FORM, form);
+    const descriptor = taxCreateForm(true);
+    const form = buildFormGroup(descriptor, { family });
+    applyVisibility(descriptor, form);
 
-    const applicable = Object.keys(applicableValues(TAX_CREATE_FORM, form));
+    const applicable = Object.keys(applicableValues(descriptor, form));
     const valueFields = ['rate', 'amount', 'threshold', 'entersVatBase'];
     expect(applicable.filter((id) => valueFields.includes(id))).toEqual(expected);
   });
@@ -80,7 +82,7 @@ describe('fiscal forms', () => {
   ])(
     'offers a %s tax only its own value fields when revising one, and never its code or family',
     (family, expected) => {
-      const ids = fieldIds(taxReviseForm(family));
+      const ids = fieldIds(taxReviseForm({ family, exemptionMentionPrinted: false }));
 
       expect(
         ids.filter((id) => ['rate', 'amount', 'threshold', 'entersVatBase'].includes(id)),
@@ -90,6 +92,31 @@ describe('fiscal forms', () => {
       expect(ids).toContain('isActive');
     },
   );
+
+  it('asks the exemption mention of a VAT alone, and only where an invoice prints it', () => {
+    const asked = (descriptor: FormDescriptor, family: TaxFamily): boolean => {
+      const form = buildFormGroup(descriptor, { family });
+      applyVisibility(descriptor, form);
+      return 'exemptionMention' in applicableValues(descriptor, form);
+    };
+
+    expect(asked(taxCreateForm(true), 'vat')).toBe(true);
+    expect(asked(taxCreateForm(true), 'levy')).toBe(false);
+    expect(asked(taxCreateForm(false), 'vat')).toBe(false);
+    expect(fieldIds(taxReviseForm({ family: 'vat', exemptionMentionPrinted: true }))).toContain(
+      'exemptionMention',
+    );
+    expect(
+      fieldIds(taxReviseForm({ family: 'vat', exemptionMentionPrinted: false })),
+    ).not.toContain('exemptionMention');
+  });
+
+  it('keeps the mention a tax holds where the form does not ask it', () => {
+    const held = { ...stamp, exemptionMention: 'Article 261' };
+
+    expect(taxInput({ name: 'Timbre' }, held).exemptionMention).toBe('Article 261');
+    expect(taxInput({ name: 'Timbre', exemptionMention: '' }, held).exemptionMention).toBeNull();
+  });
 
   it('sends a blank or absent value as null, and keeps the decimals as strings', () => {
     expect(
@@ -152,8 +179,8 @@ describe('fiscal forms', () => {
 
   it('asks a name in each language documents print in, labelled in that language, a blank one left out', () => {
     for (const descriptor of [
-      TAX_CREATE_FORM,
-      taxReviseForm('stamp'),
+      taxCreateForm(false),
+      taxReviseForm(stamp),
       UNIT_CREATE_FORM,
       UNIT_REVISE_FORM,
     ]) {
