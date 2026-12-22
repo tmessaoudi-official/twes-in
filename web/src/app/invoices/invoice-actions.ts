@@ -550,7 +550,12 @@ export class InvoiceActions {
     // The schedule's words, read in the dialog wherever the invoice is shown.
     await this.texts.open(SCHEDULE_TEXTS);
     const descriptor = makeRecurringForm(this.format.locale(), this.today());
-    const data: MakeRecurringData = { descriptor, group: buildFormGroup(descriptor, {}) };
+    const data: MakeRecurringData = {
+      descriptor,
+      group: buildFormGroup(descriptor, {}),
+      title: 'recurring.make.action',
+      confirm: 'recurring.make.confirm',
+    };
     const values = await firstValueFrom(
       this.dialog
         .open<MakeRecurringDialog, MakeRecurringData>(MakeRecurringDialog, {

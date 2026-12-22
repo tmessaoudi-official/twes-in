@@ -75,5 +75,13 @@
       "expense_recurring_stopped_tax": "Dépense récurrente « {{description}} » mise en pause : une taxe de la dépense qu’elle copie n’est plus active.",
       "expense_recurring_stopped_refused": "Dépense récurrente « {{description}} » mise en pause : la dépense qu’elle copie ne peut plus être copiée telle quelle."
     }
+  },
+  "recurring": {
+    "revise": {
+      "action": "Modifier celle de {{customer}}",
+      "title": "Modifier la facture récurrente",
+      "confirm": "Enregistrer"
+    },
+    "revised": "Facture récurrente de {{customer}} modifiée."
   }
 }

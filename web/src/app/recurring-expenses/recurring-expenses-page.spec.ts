@@ -282,9 +282,30 @@ describe('RecurringExpensesPage', () => {
     });
     await vi.waitFor(() => expect(successToasts()).toEqual(['expenses.recurring.paused']));
     expect(q('recurring-expense-r1')?.textContent).toContain('En pause');
-    // One that is over has nothing left to pause, nor to revise.
+    // One that is over has nothing left to pause.
     expect(q('row-action-pause-r2')).toBeNull();
-    expect(q('row-action-revise-r2')).toBeNull();
+  });
+
+  it('revises one that is over too, which a later last day takes up again', async () => {
+    api.list.mockResolvedValue([{ ...power, endsOn: '2026-11-15' }]);
+    await open();
+
+    await rowAction('revise', 'r2');
+    const endsOn = anywhere('field-endsOn') as HTMLInputElement;
+    endsOn.value = '';
+    endsOn.dispatchEvent(new Event('input'));
+    anywhere('recurring-expense-dialog-confirm')!.click();
+    await settle();
+
+    await vi.waitFor(() =>
+      expect(api.revise).toHaveBeenCalledWith('c1', 'r2', {
+        schedule: power.schedule,
+        endsOn: null,
+        variableAmount: true,
+        paused: false,
+        version: 3,
+      }),
+    );
   });
 
   it('revises one through the dialog, its pause kept as it is', async () => {

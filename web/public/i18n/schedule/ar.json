@@ -75,5 +75,13 @@
       "expense_recurring_stopped_tax": "أُوقف مؤقتًا المصروف الدوري « {{description}} »: لم يعد أحد أداءات المصروف الذي ينسخه نشطًا.",
       "expense_recurring_stopped_refused": "أُوقف مؤقتًا المصروف الدوري « {{description}} »: لم يعد بالإمكان نسخ المصروف الذي ينسخه كما هو."
     }
+  },
+  "recurring": {
+    "revise": {
+      "action": "تعديل فاتورة {{customer}}",
+      "title": "تعديل الفاتورة الدورية",
+      "confirm": "حفظ"
+    },
+    "revised": "عُدّلت الفاتورة الدورية لـ{{customer}}."
   }
 }

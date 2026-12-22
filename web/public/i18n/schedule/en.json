@@ -75,5 +75,13 @@
       "expense_recurring_stopped_tax": "Recurring expense “{{description}}” paused: a tax of the expense it copies is no longer active.",
       "expense_recurring_stopped_refused": "Recurring expense “{{description}}” paused: the expense it copies can no longer be copied as it is."
     }
+  },
+  "recurring": {
+    "revise": {
+      "action": "Edit the one for {{customer}}",
+      "title": "Edit the recurring invoice",
+      "confirm": "Save"
+    },
+    "revised": "Recurring invoice for {{customer}} edited."
   }
 }

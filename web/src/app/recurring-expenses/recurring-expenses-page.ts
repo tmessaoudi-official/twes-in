@@ -231,7 +231,8 @@ export class RecurringExpensesPage implements OnInit {
         icon: 'edit',
         run: (row) => void this.revise(row),
         disabled: () => this.busy(),
-        shown: (row) => this.mayWrite() && recurringExpenseState(row) !== 'ended',
+        // One that is over too: a later last day, or a new schedule, takes it up again.
+        shown: () => this.mayWrite(),
       },
       {
         id: 'pause',

@@ -9,9 +9,15 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { firstValueFrom } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import { Feedback } from '../shared/feedback/feedback';
+import { buildFormGroup } from '../shared/form/form-builder';
+import { mergeSavedVersion, partKeptAs, type FieldConflict } from '../shared/form/form-merge';
+import type { FormValues } from '../shared/form/form-types';
+import { todayIn } from '../shared/i18n/format';
 import { DayPipe } from '../shared/i18n/format-pipes';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { DataList, DataListCell } from '../shared/list/data-list';
@@ -22,9 +28,22 @@ import { SCHEDULE_UNITS, scheduleSentence } from '../shared/schedule/schedule';
 import type { StatusTone } from '../shared/theme/accent-theme';
 import { PageTabs } from '../shared/ui/page-tabs';
 import { StatusBadge } from '../shared/ui/status-badge';
+import {
+  MakeRecurringDialog,
+  type MakeRecurringData,
+  makeRecurringForm,
+  recurringFailure,
+  recurringRevision,
+  recurringValues,
+} from './make-recurring';
 import { RecurringApi, RecurringRefused } from './recurring-api';
 import { RECURRING_TABS } from './recurring-nav';
-import { recurringState, type RecurringError, type RecurringInvoiceRow } from './recurring-types';
+import {
+  recurringState,
+  type RecurringError,
+  type RecurringInvoiceRevision,
+  type RecurringInvoiceRow,
+} from './recurring-types';
 import { requestState } from '../shared/feedback/request-state';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
@@ -38,8 +57,8 @@ const STATE_TONES: Record<ReturnType<typeof recurringState>, StatusTone> = {
 
 /**
  * « Récurrentes », a tab of Factures: each recurring invoice, the invoice it copies, how often and when the next draft
- * is made, paused or taken up again, and deleted, which keeps the drafts it made. One is made from an invoice, with
- * « Rendre récurrente ».
+ * is made, revised, paused or taken up again, and deleted, which keeps the drafts it made. One is made from an invoice,
+ * with « Rendre récurrente ».
  */
 @Component({
   selector: 'app-recurring-page',
@@ -54,6 +73,7 @@ export class RecurringPage implements OnInit {
   private readonly live = inject(LiveChanges);
   private readonly deletes = inject(RecordDeletes);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dialog = inject(MatDialog);
   private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatFacade);
 
@@ -182,6 +202,16 @@ export class RecurringPage implements OnInit {
         shown: (row) => row.lastInvoiceId !== null,
       },
       {
+        id: 'revise',
+        label: 'recurring.revise.action',
+        labelParams: (row) => ({ customer: row.customerName }),
+        icon: 'edit',
+        run: (row) => void this.revise(row),
+        disabled: () => this.busy(),
+        // One that is over too: a later last day, or a new schedule, takes it up again.
+        shown: () => this.mayWrite(),
+      },
+      {
         id: 'pause',
         label: 'recurring.pause',
         labelParams: (row) => ({ customer: row.customerName }),
@@ -236,19 +266,82 @@ export class RecurringPage implements OnInit {
     this.loading.set(false);
   }
 
+  private replace(saved: RecurringInvoiceRow): void {
+    this.rows.update((rows) => rows.map((one) => (one.id === saved.id ? saved : one)));
+  }
+
+  /**
+   * Asks the schedule again, its first day kept, and saves what is answered on the version the row was read at. Saved
+   * since, it is asked again over the version saved: what was typed is kept, what they changed and was not typed here
+   * is taken, and a field both changed is offered both ways.
+   */
+  private async revise(
+    row: RecurringInvoiceRow,
+    again: { values: FormValues; conflicts: readonly FieldConflict[] } | null = null,
+  ): Promise<void> {
+    const company = this.company();
+    if (!company || this.busy()) return;
+    const descriptor = makeRecurringForm(this.format.locale(), todayIn(company.timezone), row);
+    const data: MakeRecurringData = {
+      descriptor,
+      group: buildFormGroup(descriptor, again?.values ?? recurringValues(row)),
+      title: 'recurring.revise.title',
+      confirm: 'recurring.revise.confirm',
+      conflicts: again?.conflicts ?? [],
+    };
+    const values = await firstValueFrom(
+      this.dialog
+        .open<MakeRecurringDialog, MakeRecurringData>(MakeRecurringDialog, {
+          data,
+          autoFocus: 'first-tabbable',
+        })
+        .afterClosed(),
+    );
+    if (!values) return;
+    this.busy.set(true);
+    let saved: RecurringInvoiceRow | null | undefined;
+    try {
+      this.replace(await this.api.revise(company.id, row.id, recurringRevision(row, values)));
+      this.feedback.success('recurring.revised', { customer: row.customerName });
+    } catch (error) {
+      if (error instanceof RecurringRefused && error.code === 'record_changed') {
+        await this.refresh(company.id);
+        saved = this.rows().find((one) => one.id === row.id) ?? null;
+      } else {
+        const said = recurringFailure(error);
+        this.feedback.failure(said.key, said.params);
+      }
+    } finally {
+      this.busy.set(false);
+    }
+    if (saved === undefined) return;
+    // Sent again after its answer was lost, the revision met the version its own first send moved on: the row holding
+    // every value sent, it is this revision, said as made.
+    if (saved !== null && heldAsSent(recurringRevision(row, values), saved)) {
+      this.feedback.success('recurring.revised', { customer: row.customerName });
+      return;
+    }
+    this.feedback.failure('live.saved_since');
+    if (saved === null) return;
+    const typed = buildFormGroup(descriptor, values);
+    const { conflicts } = mergeSavedVersion(typed, recurringValues(row), recurringValues(saved));
+    await this.revise(saved, { values: typed.getRawValue() as FormValues, conflicts });
+  }
+
   private async setPaused(row: RecurringInvoiceRow, paused: boolean): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId || this.busy()) return;
     this.busy.set(true);
     this.requests.clearError();
     try {
-      const saved = await this.api.revise(companyId, row.id, {
-        schedule: row.schedule,
-        endsOn: row.endsOn,
-        paused,
-        version: row.version,
-      });
-      this.rows.update((rows) => rows.map((one) => (one.id === saved.id ? saved : one)));
+      this.replace(
+        await this.api.revise(companyId, row.id, {
+          schedule: row.schedule,
+          endsOn: row.endsOn,
+          paused,
+          version: row.version,
+        }),
+      );
       this.feedback.success(paused ? 'recurring.paused' : 'recurring.resumed', {
         customer: row.customerName,
       });
@@ -289,4 +382,13 @@ export class RecurringPage implements OnInit {
       this.busy.set(false);
     }
   }
+}
+
+/** Whether the row holds what a revision sent, each value as the API keeps it, its version and pause aside. */
+function heldAsSent(sent: RecurringInvoiceRevision, held: RecurringInvoiceRow): boolean {
+  const kept = recurringRevision(held, recurringValues(held));
+  return partKeptAs(
+    JSON.stringify({ ...sent, paused: null, version: null }),
+    JSON.stringify({ ...kept, paused: null, version: null }),
+  );
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { wcagViolations } from './axe';
+import { runRowAction } from './rows';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
 import { runDigits } from './run';
@@ -73,17 +74,6 @@ async function select(page: Page, testId: string, name: RegExp | string): Promis
   await expect(page.getByRole('listbox')).toHaveCount(0);
 }
 
-/** A row's action: a button when the list shows it as one, else from the row's « ⋮ ». */
-async function rowAction(page: Page, row: Locator, id: string): Promise<void> {
-  const button = row.getByTestId(new RegExp(`^row-action-${id}-`));
-  if ((await button.count()) > 0) {
-    await button.click();
-    return;
-  }
-  await row.getByTestId(/^row-more-/).click();
-  await page.getByTestId(new RegExp(`^row-menu-${id}-`)).click();
-}
-
 test('an expense made recurring is listed under « Récurrentes » in words, revised, paused and deleted', async ({
   page,
 }) => {
@@ -126,7 +116,7 @@ test('an expense made recurring is listed under « Récurrentes » in words, rev
     await expect(row.locator('[data-column="state"]')).toContainText('Active');
     expect(await wcagViolations(page)).toEqual([]);
 
-    await rowAction(page, row, 'revise');
+    await runRowAction(page, row, 'revise');
     await expect(page.getByTestId('recurring-expense-dialog-title')).toBeVisible();
     await expect(page.locator('mat-dialog-container :focus')).toHaveCount(1);
     await page.getByTestId('field-every').fill('2');
@@ -135,11 +125,11 @@ test('an expense made recurring is listed under « Récurrentes » in words, rev
       'Tous les 2 mois, le dernier vendredi',
     );
 
-    await rowAction(page, row, 'pause');
+    await runRowAction(page, row, 'pause');
     await expect(row.locator('[data-column="state"]')).toContainText('En pause');
 
     // Deleted asking nothing: the toast takes it back, « Récemment supprimés » for a day.
-    await rowAction(page, row, 'delete');
+    await runRowAction(page, row, 'delete');
     await expect(page.getByTestId('confirm-run')).toHaveCount(0);
     await expect(toast(page)).toContainText('est supprimé');
     await expect(row).toHaveCount(0);

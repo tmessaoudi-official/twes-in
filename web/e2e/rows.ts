@@ -20,3 +20,14 @@ export function rowMore(page: Page, row: string): Locator {
 export function rowMenuItem(page: Page, action: string): Locator {
   return page.locator(`[data-testid^="row-menu-${action}-"]`);
 }
+
+/** Runs a row's action, a button when the list shows it as one, else from the row's « ⋮ »: which it is depends on room. */
+export async function runRowAction(page: Page, row: Locator, action: string): Promise<void> {
+  const button = row.locator(`[data-testid^="row-action-${action}-"]`);
+  if ((await button.count()) > 0) {
+    await button.click();
+    return;
+  }
+  await row.locator('[data-testid^="row-more-"]').click();
+  await page.locator(`[data-testid^="row-menu-${action}-"]`).click();
+}

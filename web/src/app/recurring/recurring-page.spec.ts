@@ -90,7 +90,10 @@ describe('RecurringPage', () => {
   const deletes = { remove: vi.fn() };
   const live = { reloadOn: vi.fn(), onReconnected: vi.fn() };
   const auth = {
-    me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }),
+    me: () => ({
+      user: { id: 'u1' },
+      company: { id: 'c1', name: 'Acme', timezone: 'Africa/Tunis' },
+    }),
     hasPermission: vi.fn(),
     hasModule: () => true,
   };
@@ -114,6 +117,31 @@ describe('RecurringPage', () => {
     await settle();
     await Promise.resolve();
     await settle();
+  }
+
+  /** A row's action, a button when it shows as one, else from its « ⋮ ». */
+  async function rowAction(id: string, rowId: string): Promise<void> {
+    const button = q(`row-action-${id}-${rowId}`);
+    if (button !== null) {
+      button.click();
+    } else {
+      q(`row-more-${rowId}`)!.click();
+      await settle();
+      inMenu(`row-menu-${id}-${rowId}`)!.click();
+    }
+    await settle();
+  }
+
+  /** What a row offers, as buttons and in its « ⋮ ». */
+  async function offered(rowId: string): Promise<string[]> {
+    q(`row-more-${rowId}`)?.click();
+    await settle();
+    const shown = document.body.querySelectorAll<HTMLElement>(
+      `[data-testid^="row-action-"][data-testid$="-${rowId}"], [data-testid^="row-menu-"][data-testid$="-${rowId}"]`,
+    );
+    return [...shown]
+      .map((one) => one.dataset['testid'] ?? '')
+      .map((id) => id.split('-').slice(2, -1).join('-'));
   }
 
   beforeEach(() => {
@@ -205,8 +233,7 @@ describe('RecurringPage', () => {
   it('pauses one, keeping its schedule and last day, and says so', async () => {
     await open();
 
-    q('row-action-pause-r1')!.click();
-    await settle();
+    await rowAction('pause', 'r1');
 
     expect(api.revise).toHaveBeenCalledWith('c1', 'r1', {
       schedule: rent.schedule,
@@ -217,7 +244,132 @@ describe('RecurringPage', () => {
     await vi.waitFor(() => expect(successToasts()).toEqual(['recurring.paused']));
     expect(q('recurring-r1')?.textContent).toContain('En pause');
     // One that is over has nothing left to pause.
-    expect(q('row-action-pause-r2')).toBeNull();
+    expect(await offered('r2')).not.toContain('pause');
+  });
+
+  describe('revised through the dialog', () => {
+    const changed = new RecurringRefused('record_changed');
+
+    function type(testId: string, value: string): void {
+      const input = document.body.querySelector<HTMLInputElement>(`[data-testid="${testId}"]`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+    async function confirm(): Promise<void> {
+      inMenu('make-recurring-confirm')!.click();
+      await settle();
+    }
+
+    it('takes a new interval on the version the row was read at, its last day and pause kept', async () => {
+      const until: RecurringInvoiceRow = { ...rent, endsOn: '2027-06-30' };
+      api.list.mockResolvedValue([until, over]);
+      api.revise.mockResolvedValue({
+        ...until,
+        schedule: { ...rent.schedule, every: 3 },
+        version: 4,
+      });
+      await open();
+
+      await rowAction('revise', 'r1');
+      // Its first day has passed or is kept: the revision does not ask it.
+      expect(inMenu('field-startsOn')).toBeNull();
+      type('field-every', '3');
+      await confirm();
+
+      await vi.waitFor(() =>
+        expect(api.revise).toHaveBeenCalledWith('c1', 'r1', {
+          schedule: { ...rent.schedule, every: 3 },
+          endsOn: '2027-06-30',
+          paused: false,
+          version: 3,
+        }),
+      );
+      await vi.waitFor(() => expect(successToasts()).toEqual(['recurring.revised']));
+      await settle();
+      expect(q('recurring-r1')?.textContent).toContain('Tous les 3 mois');
+    });
+
+    it('is offered on one that is over too, which a later last day takes up again', async () => {
+      const ended: RecurringInvoiceRow = { ...rent, endsOn: '2026-11-15', nextOn: null };
+      api.list.mockResolvedValue([ended]);
+      api.revise.mockResolvedValue({ ...rent, version: 4 });
+      await open();
+
+      await rowAction('revise', 'r1');
+      type('field-endsOn', '');
+      await confirm();
+
+      await vi.waitFor(() =>
+        expect(api.revise).toHaveBeenCalledWith('c1', 'r1', {
+          schedule: rent.schedule,
+          endsOn: null,
+          paused: false,
+          version: 3,
+        }),
+      );
+    });
+
+    it('says a revision sent again after its answer was lost as made, the row holding what was sent', async () => {
+      api.revise.mockRejectedValueOnce(changed);
+      await open();
+      api.list.mockResolvedValue([
+        { ...rent, version: 4, schedule: { ...rent.schedule, every: 3 } },
+        over,
+      ]);
+
+      await rowAction('revise', 'r1');
+      type('field-every', '3');
+      await confirm();
+
+      await vi.waitFor(() => expect(successToasts()).toEqual(['recurring.revised']));
+      expect(failureToasts()).toEqual([]);
+      expect(api.revise).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks again over the version saved since, keeping what was typed and offering theirs where both changed it', async () => {
+      api.revise.mockRejectedValueOnce(changed);
+      await open();
+      api.list.mockResolvedValue([
+        {
+          ...rent,
+          version: 4,
+          endsOn: '2027-06-30',
+          paused: true,
+          schedule: { ...rent.schedule, every: 4 },
+        },
+        over,
+      ]);
+
+      await rowAction('revise', 'r1');
+      type('field-every', '3');
+      await confirm();
+
+      await vi.waitFor(() => expect(failureToasts()).toEqual(['live.saved_since']));
+      await vi.waitFor(() => expect(inMenu('field-conflict-every')).not.toBeNull());
+      inMenu('field-take-theirs-every')!.click();
+      await settle();
+      await confirm();
+
+      await vi.waitFor(() =>
+        expect(api.revise).toHaveBeenLastCalledWith('c1', 'r1', {
+          schedule: { ...rent.schedule, every: 4 },
+          endsOn: '2027-06-30',
+          paused: true,
+          version: 4,
+        }),
+      );
+    });
+
+    it('says in its own words what the API refused', async () => {
+      api.revise.mockRejectedValue(new RecurringRefused('invalid', 'endsOn'));
+      await open();
+
+      await rowAction('revise', 'r1');
+      await confirm();
+
+      await vi.waitFor(() => expect(failureToasts()).toEqual(['recurring.errors.endsOn']));
+      expect(q('recurring-r1')?.textContent).toContain('Tous les 2 mois');
+    });
   });
 
   it('deletes one asking nothing, named by its customer, as a record the toast takes back', async () => {
@@ -253,8 +405,7 @@ describe('RecurringPage', () => {
     api.revise.mockRejectedValue(new RecurringRefused('not_found'));
     await open();
 
-    q('row-action-pause-r1')!.click();
-    await settle();
+    await rowAction('pause', 'r1');
 
     await vi.waitFor(() => expect(q('recurring-error')?.textContent).toContain('n’existe plus'));
   });
@@ -265,8 +416,7 @@ describe('RecurringPage', () => {
     await open();
     api.list.mockClear().mockResolvedValue([{ ...rent, version: 4, drafted: 2 }, over]);
 
-    q('row-action-pause-r1')!.click();
-    await settle();
+    await rowAction('pause', 'r1');
 
     await vi.waitFor(() => expect(failureToasts()).toEqual(['live.saved_since']));
     expect(api.list).toHaveBeenCalledWith('c1');
@@ -279,8 +429,7 @@ describe('RecurringPage', () => {
     await open();
     api.list.mockClear().mockResolvedValue([{ ...rent, version: 4, paused: true }, over]);
 
-    q('row-action-pause-r1')!.click();
-    await settle();
+    await rowAction('pause', 'r1');
 
     await vi.waitFor(() => expect(successToasts()).toEqual(['recurring.paused']));
     expect(failureToasts()).toEqual([]);
@@ -291,14 +440,13 @@ describe('RecurringPage', () => {
     await open();
 
     expect(q('recurring-r1')).not.toBeNull();
-    expect(q('row-more-r1')).toBeNull();
+    expect(await offered('r1')).toEqual(['last-draft']);
   });
 
   it('offers a reader no change', async () => {
     auth.hasPermission.mockReturnValue(false);
     await open();
 
-    expect(q('row-action-pause-r1')).toBeNull();
-    expect(q('row-more-r1')).toBeNull();
+    expect(await offered('r1')).toEqual(['last-draft']);
   });
 });

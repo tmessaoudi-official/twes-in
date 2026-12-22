@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page, test } from '@playwright/test';
 import { wcagViolations } from './axe';
+import { runRowAction } from './rows';
 import { inACompany, signIn } from './session';
 import { toast } from './toast';
 
 // Row 86 through the real stack: an invoice is made recurring from its « ⋮ », the toast leads to « Récurrentes », a tab
-// of Factures, which lists it; it is paused there and deleted. The database is shared by the whole suite: the draft and
+// of Factures, which lists it; it is revised, paused there and deleted. The database is shared by the whole suite: the draft and
 // customer made for the run are cancelled and retired, and the recurring invoice is deleted by the scenario itself.
 const CSRF = '0123456789abcdef0123456789abcdef';
 
@@ -122,7 +123,7 @@ async function tidy(page: Page, made: { customer: string; invoice: string }): Pr
   expect(statuses).toEqual([200, 200]);
 }
 
-test('an invoice made recurring is listed under « Récurrentes », paused there and deleted', async ({
+test('an invoice made recurring is listed under « Récurrentes », revised, paused there and deleted', async ({
   page,
 }) => {
   // On a laptop the state gives way to the schedule and the next date, which matter more: a wide window shows it.
@@ -152,12 +153,17 @@ test('an invoice made recurring is listed under « Récurrentes », paused there
     await expect(row.locator('[data-column="state"]')).toContainText('Active');
     expect(await wcagViolations(page)).toEqual([]);
 
-    await row.getByTestId(/^row-action-pause-/).click();
+    await runRowAction(page, row, 'revise');
+    await page.getByTestId('field-every').fill('3');
+    expect(await wcagViolations(page)).toEqual([]);
+    await page.getByTestId('make-recurring-confirm').click();
+    await expect(row.locator('[data-column="schedule"]')).toContainText('Tous les 3 mois');
+
+    await runRowAction(page, row, 'pause');
     await expect(row.locator('[data-column="state"]')).toContainText('En pause');
 
-    await row.getByTestId(/^row-more-/).click();
     // Deleted asking nothing: the toast takes it back, « Récemment supprimés » for a day.
-    await page.getByTestId(/^row-menu-delete-/).click();
+    await runRowAction(page, row, 'delete');
     await expect(page.getByTestId('confirm-run')).toHaveCount(0);
     await expect(toast(page)).toContainText('est supprimé');
     await expect(row).toHaveCount(0);
