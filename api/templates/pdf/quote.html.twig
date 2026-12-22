@@ -15,7 +15,8 @@
 {% include 'pdf/_document.css.twig' with {design: page.design} only %}
     .totals { width: 55%; }
     .validity { margin: 12px 0 0; }
-    .agreement { margin-top: 24px; break-inside: avoid; }
+    {#- A pixel in from the sheet's right side: a line drawn on it is cut off by the page. #}
+    .agreement { margin-top: 24px; break-inside: avoid; margin-right: 1px; }
     .agreement h2 { font-size: 9pt; margin: 0 0 4px; }
     .agreement table { margin: 0; }
     .agreement td { width: 33.33%; height: 30mm; vertical-align: top; border: 1px solid #afb8c1; padding: 6px; font-size: 8pt; color: #57606a; }

@@ -138,7 +138,7 @@ final class TwigInvoiceTemplateTest extends KernelTestCase
                             self::assertStringContainsString(".watermark { inset-inline: auto; left: 50%; white-space: nowrap; transform: translateX(-50%) rotate(-{$turn}deg); }", $html, $label);
                             continue;
                         }
-                        self::assertStringNotContainsString('white-space: nowrap; transform: translateX(-50%)', $html, "$label: several copies keep the page's width");
+                        self::assertStringNotContainsString('white-space: nowrap; transform: translateX(-50%)', $html, "$label: that rule is one copy's");
                         self::assertStringContainsString('<div class="watermark watermark-many watermark-'.$spread->value.'" style="font-size: '.$look->wordSizePtFor('BROUILLON').'pt">'.str_repeat('<span>BROUILLON</span>', $copies).'</div>', $html, $label);
                         self::assertStringContainsString('.watermark-many { font-size: '.$look->wordSizePt().'pt; }', $html, $label);
                         [$columns, $rows] = $look->grid();
@@ -147,7 +147,7 @@ final class TwigInvoiceTemplateTest extends KernelTestCase
                             self::assertStringContainsString(".watermark-spread span { display: flex; align-items: center; justify-content: center; transform: rotate(-{$turn}deg); }", $html, $label);
                             self::assertStringNotContainsString('.watermark-grouped', $html, $label);
                         } else {
-                            self::assertStringContainsString(".watermark-grouped { top: 50%; line-height: 1.4; transform: translateY(-50%) rotate(-{$turn}deg); }", $html, $label);
+                            self::assertStringContainsString(".watermark-grouped { inset-inline: auto; left: 50%; top: 50%; line-height: 1.4; transform: translate(-50%, -50%) rotate(-{$turn}deg); }", $html, $label);
                             self::assertStringNotContainsString('.watermark-spread', $html, $label);
                         }
                     }

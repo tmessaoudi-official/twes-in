@@ -12,7 +12,8 @@
     @page { size: A4; }
 {% include 'pdf/_document.css.twig' with {design: page.design} only %}
     .totals { width: 50%; }
-    .reception { margin-top: 24px; break-inside: avoid; }
+    {#- A pixel in from the sheet's right side: a line drawn on it is cut off by the page. #}
+    .reception { margin-top: 24px; margin-right: 1px; break-inside: avoid; }
     .reception h2 { font-size: 9pt; margin: 0 0 4px; }
     .reception table { margin: 0; }
     .reception td { width: 33.33%; height: 30mm; vertical-align: top; border: 1px solid #afb8c1; padding: 6px; font-size: 8pt; color: #57606a; }

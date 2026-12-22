@@ -46,4 +46,22 @@ final class PdfTemplateMarginsTest extends TestCase
             self::assertSame([], array_filter($rules[1], static fn (string $rule): bool => str_contains($rule, 'margin')), basename($partial).' leaves the page margins to the renderer');
         }
     }
+
+    /**
+     * A box as wide as the sheet has its right line on the page's own edge, which the renderer cuts off: a delivery
+     * note's « Réception » printed with no right side. A template that rules its cells stands them a pixel in.
+     */
+    public function testARuledBoxKeepsItsRightLineOnThePage(): void
+    {
+        $boxes = [];
+        foreach (glob(\dirname(__DIR__, 4).'/templates/pdf/*.html.twig') ?: [] as $template) {
+            $source = (string) file_get_contents($template);
+            preg_match_all('/^\s*\.([\w-]+) td \{[^}]*border: [^}]*solid/m', $source, $ruled);
+            foreach ($ruled[1] as $box) {
+                $boxes[] = basename($template).' .'.$box;
+                self::assertMatchesRegularExpression('/^\s*\.'.$box.' \{[^}]*margin-right: 1px;/m', $source, basename($template)." stands .$box a pixel in");
+            }
+        }
+        self::assertSame(['delivery_note.html.twig .reception', 'quote.html.twig .agreement'], $boxes);
+    }
 }
