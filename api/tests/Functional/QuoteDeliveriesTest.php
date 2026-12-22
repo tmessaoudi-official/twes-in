@@ -274,6 +274,21 @@ final class QuoteDeliveriesTest extends ApiTestCase
         $this->postJson($this->deliver($invoiced), ['quantities' => null]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'a quote invoiced whole draws no note');
         self::assertSame(['quote_invoiced_whole', ['reference']], $this->refusedWholeAs());
+
+        // Once issued, that invoice is no draft to cancel: the refusals name it, and the way out it still has.
+        $issuedId = $this->em()->getConnection()->fetchOne('SELECT invoice_id FROM quote WHERE id = ?', [$invoiced]);
+        self::assertIsString($issuedId);
+        $this->postJson($this->path('invoices', $issuedId).'/issue', []);
+        self::assertResponseIsSuccessful();
+        $number = $this->stringAt($this->json(), 'number');
+        $named = ['reference' => $this->quoteNumber($invoiced), 'invoice' => $number];
+        $this->postJson($this->deliver($invoiced), ['quantities' => null]);
+        self::assertSame(['quote_invoiced_whole_issued', $named], $this->refusalOf(''));
+        foreach (['/invoice', '/invoices/'.$draftId] as $way) {
+            $this->postJson($this->path('quotes', $invoiced).$way, null);
+            self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, $way);
+            self::assertSame(['quote_on_issued_invoice', $named], $this->refusalOf(''), $way);
+        }
     }
 
     /**

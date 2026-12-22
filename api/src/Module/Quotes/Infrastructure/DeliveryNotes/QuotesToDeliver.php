@@ -16,6 +16,7 @@ use App\Module\DeliveryNotes\Application\Quotes\QuoteLineToDeliver;
 use App\Module\DeliveryNotes\Application\Quotes\QuoteToDeliver;
 use App\Module\Quotes\Application\QuoteDeposit;
 use App\Module\Quotes\Application\QuoteInvoices;
+use App\Module\Quotes\Application\StandingInvoice;
 use App\Module\Quotes\Domain\Model\Quote;
 use App\Module\Quotes\Domain\Model\QuoteLine;
 use App\Module\Quotes\Domain\Model\QuoteLineTax;
@@ -66,12 +67,13 @@ final readonly class QuotesToDeliver implements DeliverableQuotes
     }
 
     /**
-     * @param list<QuoteDeposit>  $deposits
-     * @param array<string, true> $standing the invoices that stand, by id
+     * @param list<QuoteDeposit>             $deposits
+     * @param array<string, StandingInvoice> $standing the invoices that stand, by id
      */
     private static function told(Quote $quote, array $deposits, array $standing): QuoteToDeliver
     {
         $invoiceId = $quote->getInvoiceId();
+        $invoice = null === $invoiceId ? null : ($standing[$invoiceId->toRfc4122()] ?? null);
         $discount = $quote->getHeader()->discountAmount;
 
         return new QuoteToDeliver(
@@ -81,7 +83,8 @@ final readonly class QuotesToDeliver implements DeliverableQuotes
             $quote->getCustomer(),
             $quote->getEstablishment(),
             $quote->getHeader()->customerReference,
-            null !== $invoiceId && isset($standing[$invoiceId->toRfc4122()]),
+            null !== $invoice,
+            $invoice?->number,
             null !== $discount && 0 !== Decimal::of($discount)->compare(0),
             [] !== array_filter($deposits, static fn (QuoteDeposit $deposit): bool => $deposit->stands),
             array_map(static fn (QuoteLine $line): QuoteLineToDeliver => new QuoteLineToDeliver(

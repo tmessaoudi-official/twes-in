@@ -56,7 +56,7 @@ final readonly class QuoteNetForDeposits implements DepositQuotes
         }
         $number = $quote->getNumber() ?? $quoteId->toRfc4122();
         $invoiceId = $quote->getInvoiceId();
-        if (null !== $invoiceId && $this->invoices->stands($company, $invoiceId)) {
+        if (null !== $invoiceId && null !== $this->invoices->standingOf($company, $invoiceId)) {
             return [\sprintf('The quote %s is already on an invoice drafted from it as a whole: its deposits come before it.', $number), 'quote_invoiced_first', ['number' => $number]];
         }
         $key = $quoteId->toRfc4122();

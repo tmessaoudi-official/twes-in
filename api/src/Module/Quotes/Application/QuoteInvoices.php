@@ -62,15 +62,15 @@ interface QuoteInvoices
      */
     public function depositsOf(Company $company, array $quoteIds): array;
 
-    /** Whether the invoice still stands: neither cancelled nor credited whole, and still the company's. */
-    public function stands(Company $company, Uuid $invoiceId): bool;
+    /** The invoice while it stands; null once it is cancelled, credited whole or no longer the company's. */
+    public function standingOf(Company $company, Uuid $invoiceId): ?StandingInvoice;
 
     /**
      * Which of these invoices of one company still stand, read at once for a page of quotes.
      *
      * @param list<Uuid> $invoiceIds
      *
-     * @return array<string, true> by invoice id; one cancelled, credited whole or gone is absent
+     * @return array<string, StandingInvoice> by invoice id; one cancelled, credited whole or gone is absent
      */
     public function standing(Company $company, array $invoiceIds): array;
 }

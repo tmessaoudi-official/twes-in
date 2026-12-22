@@ -34,6 +34,7 @@ use App\Module\Quotes\Application\QuoteInvoices;
 use App\Module\Quotes\Application\QuoteInvoicingRefused;
 use App\Module\Quotes\Application\QuoteTargetInvoiceNotDraft;
 use App\Module\Quotes\Application\QuoteTargetInvoiceNotFound;
+use App\Module\Quotes\Application\StandingInvoice;
 use App\Module\Quotes\Domain\Model\Quote;
 use App\Module\Quotes\Domain\Model\QuoteLine;
 use App\Module\Quotes\Domain\Model\QuoteLineTax;
@@ -195,11 +196,11 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
         return $deposits;
     }
 
-    public function stands(Company $company, Uuid $invoiceId): bool
+    public function standingOf(Company $company, Uuid $invoiceId): ?StandingInvoice
     {
         $invoice = $this->invoices->ofIdInCompany($invoiceId, $company->getId());
 
-        return null !== $invoice && self::isStanding($invoice);
+        return null !== $invoice && self::isStanding($invoice) ? new StandingInvoice($invoice->getNumber()) : null;
     }
 
     public function standing(Company $company, array $invoiceIds): array
@@ -207,7 +208,7 @@ final readonly class ManagedQuoteInvoices implements QuoteInvoices
         $standing = [];
         foreach ([] === $invoiceIds ? [] : $this->invoices->withCorrectionsOfIdsInCompany($invoiceIds, $company->getId()) as $invoice) {
             if (self::isStanding($invoice)) {
-                $standing[$invoice->getId()->toRfc4122()] = true;
+                $standing[$invoice->getId()->toRfc4122()] = new StandingInvoice($invoice->getNumber());
             }
         }
 

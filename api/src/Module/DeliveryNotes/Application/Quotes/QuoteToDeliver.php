@@ -18,6 +18,7 @@ final readonly class QuoteToDeliver
 {
     /**
      * @param bool                     $invoiced         whether it is on an invoice that is not cancelled, drafted from it as a whole
+     * @param string|null              $invoiceNumber    that invoice's number, null while it is a draft
      * @param bool                     $documentDiscount whether it carries a discount on the whole, which an invoice of some of its
      *                                                   lines cannot share out exactly
      * @param bool                     $deposits         whether a deposit invoice drawn from it is not cancelled, which only the
@@ -32,6 +33,7 @@ final readonly class QuoteToDeliver
         public Establishment $establishment,
         public ?string $customerReference,
         public bool $invoiced,
+        public ?string $invoiceNumber,
         public bool $documentDiscount,
         public bool $deposits,
         public array $lines,

@@ -33,7 +33,8 @@ final class QuoteDelivery
         return match (true) {
             !$quote->accepted && null === $quote->number => [true, 'quoteId', \sprintf('The quote %s is a draft: only an accepted quote is delivered.', $reference), 'quote_draft_not_accepted', []],
             !$quote->accepted => [true, 'quoteId', \sprintf('The quote %s is not accepted: only an accepted quote is delivered.', $reference), 'quote_not_accepted', ['reference' => $reference]],
-            $quote->invoiced => [true, 'quoteId', \sprintf('The quote %s is on an invoice drafted from it as a whole: deliver its goods from that invoice, or cancel that draft first.', $reference), 'quote_invoiced_whole', ['reference' => $reference]],
+            $quote->invoiced && null !== $quote->invoiceNumber => [true, 'quoteId', \sprintf('The quote %s is on the invoice %s, drafted from it as a whole: deliver its goods from that invoice.', $reference, $quote->invoiceNumber), 'quote_invoiced_whole_issued', ['reference' => $reference, 'invoice' => $quote->invoiceNumber]],
+            $quote->invoiced => [true, 'quoteId', \sprintf('The quote %s is on a draft invoice of the whole: issue it and deliver its goods from it, or cancel that draft first.', $reference), 'quote_invoiced_whole', ['reference' => $reference]],
             $quote->documentDiscount => [false, 'discountAmount', \sprintf('The quote %s has a discount on the whole, which an invoice of some of its deliveries cannot share out exactly: invoice the quote as a whole, then deliver from that invoice.', $reference), 'quote_document_discount', ['reference' => $reference]],
             $quote->deposits => [false, 'deposits', \sprintf('The quote %s has a deposit invoice, which only the invoice of the whole quote gives back: invoice the quote as a whole, then deliver from that invoice.', $reference), 'quote_has_deposit', ['reference' => $reference]],
             default => null,

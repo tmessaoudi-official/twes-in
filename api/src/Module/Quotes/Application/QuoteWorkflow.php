@@ -214,10 +214,7 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
     {
         return $this->transactions->run(function () use ($company, $id, $actorUserId): Quote {
             $quote = $this->locked($company, $id);
-            $earlier = $quote->getInvoiceId();
-            if (null !== $earlier && $this->invoices->stands($company, $earlier)) {
-                throw new QuoteTransitionRefused(\sprintf('The quote %s is already on an invoice: cancel that draft first to invoice it again.', $quote->getNumber() ?? $quote->getId()->toRfc4122()), 'quote_on_invoice', ['reference' => $quote->getNumber() ?? $quote->getId()->toRfc4122()]);
-            }
+            $this->assertNotInvoiced($company, $quote);
             // Checked before the draft is made, so a quote that is not accepted makes no invoice.
             $quote->assertInvoiceable();
             $this->assertNotDelivered($company, $quote, deposit: false);
@@ -244,10 +241,7 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
     {
         return $this->transactions->run(function () use ($company, $id, $invoiceId, $actorUserId): Quote {
             $quote = $this->locked($company, $id);
-            $earlier = $quote->getInvoiceId();
-            if (null !== $earlier && $this->invoices->stands($company, $earlier)) {
-                throw new QuoteTransitionRefused(\sprintf('The quote %s is already on an invoice: cancel that draft first to invoice it again.', $quote->getNumber() ?? $quote->getId()->toRfc4122()), 'quote_on_invoice', ['reference' => $quote->getNumber() ?? $quote->getId()->toRfc4122()]);
-            }
+            $this->assertNotInvoiced($company, $quote);
             $quote->assertInvoiceable();
             $this->assertNotDelivered($company, $quote, deposit: false);
             $this->invoices->addTo($quote, $invoiceId, $actorUserId);
@@ -283,7 +277,7 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
         return $this->transactions->run(function () use ($company, $id, $percentage, $amount, $actorUserId): Quote {
             $quote = $this->locked($company, $id);
             $earlier = $quote->getInvoiceId();
-            if (null !== $earlier && $this->invoices->stands($company, $earlier)) {
+            if (null !== $earlier && null !== $this->invoices->standingOf($company, $earlier)) {
                 throw new QuoteTransitionRefused(\sprintf('The quote %s is already on an invoice: a deposit comes before it.', $quote->getNumber() ?? $quote->getId()->toRfc4122()), 'quote_on_invoice_deposit', ['reference' => $quote->getNumber() ?? $quote->getId()->toRfc4122()]);
             }
             $quote->assertInvoiceable();
@@ -293,6 +287,23 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
 
             return $quote;
         });
+    }
+
+    /**
+     * A quote is on one invoice at a time. The refusal says what frees it: a draft is cancelled, an issued invoice, named
+     * by its number, is only credited whole.
+     *
+     * @throws QuoteTransitionRefused
+     */
+    private function assertNotInvoiced(Company $company, Quote $quote): void
+    {
+        $earlier = $quote->getInvoiceId();
+        $invoice = null === $earlier ? null : $this->invoices->standingOf($company, $earlier);
+        if (null === $invoice) {
+            return;
+        }
+        $reference = $quote->getNumber() ?? $quote->getId()->toRfc4122();
+        throw null === $invoice->number ? new QuoteTransitionRefused(\sprintf('The quote %s is already on a draft invoice: cancel that draft first to invoice it again.', $reference), 'quote_on_invoice', ['reference' => $reference]) : new QuoteTransitionRefused(\sprintf('The quote %s is already on the invoice %s: credit it whole first to invoice the quote again.', $reference, $invoice->number), 'quote_on_issued_invoice', ['reference' => $reference, 'invoice' => $invoice->number]);
     }
 
     /**

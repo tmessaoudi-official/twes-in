@@ -22,6 +22,7 @@ use App\Module\Quotes\Application\QuoteNotFound;
 use App\Module\Quotes\Application\QuoteSettings;
 use App\Module\Quotes\Application\QuoteTotals;
 use App\Module\Quotes\Application\QuoteWorkflow;
+use App\Module\Quotes\Application\StandingInvoice;
 use App\Module\Quotes\Domain\Exception\InvalidQuote;
 use App\Module\Quotes\Domain\Exception\QuoteTransitionRefused;
 use App\Module\Quotes\Domain\Model\Quote;
@@ -243,7 +244,7 @@ final class QuoteWorkflowTest extends TestCase
                 throw new \LogicException('not on the receiver\'s path');
             }
 
-            public function stands(Company $company, Uuid $invoiceId): bool
+            public function standingOf(Company $company, Uuid $invoiceId): ?StandingInvoice
             {
                 throw new \LogicException('not on the receiver\'s path');
             }
