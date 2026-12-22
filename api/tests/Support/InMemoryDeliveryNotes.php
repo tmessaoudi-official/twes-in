@@ -179,7 +179,7 @@ final class InMemoryDeliveryNotes implements DeliveryNoteRepository
             foreach ($note->getLines() as $line) {
                 $source = $line->getSourceQuoteLineId()?->toRfc4122();
                 if (null !== $source && \in_array($source, $wanted, true)) {
-                    $lines[$source][] = ['id' => $line->getId(), 'noteId' => $note->getId(), 'quantity' => $line->getQuantity()];
+                    $lines[$source][] = ['id' => $line->getId(), 'noteId' => $note->getId(), 'quantity' => $line->getQuantity(), 'unitPriceNet' => $line->getUnitPriceNet(), 'discountAmount' => $line->getDiscountAmount()];
                 }
             }
         }

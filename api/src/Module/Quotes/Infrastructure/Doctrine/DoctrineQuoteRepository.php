@@ -170,8 +170,10 @@ final readonly class DoctrineQuoteRepository implements QuoteRepository
         if ($locked) {
             $query->setLockMode(LockMode::PESSIMISTIC_WRITE)->setHint(Query::HINT_REFRESH, true);
         }
+        $quotes = Rows::entities($query->getResult(), Quote::class);
+        $this->loadWhatARowShows($quotes);
 
-        return Rows::entities($query->getResult(), Quote::class);
+        return $quotes;
     }
 
     public function save(Quote $quote): void

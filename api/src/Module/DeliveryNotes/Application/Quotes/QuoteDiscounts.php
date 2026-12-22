@@ -22,7 +22,8 @@ use Symfony\Component\Uid\Uuid;
  * price and a discount, and is billed at both however many deliveries it takes. A rate is the quote's rate. An amount is
  * shared by quantity: once a part of the line is invoiced, the invoices of it give the amount in proportion to what they
  * bill, rounded to the currency, and the part that bills the last of the line gives what is left of it, so the parts
- * sum to the whole. Runs inside the caller's transaction, which holds the quotes' rows meanwhile.
+ * sum to the whole. A note whose quote was erased since bills the discount its line kept, shared over its own parts the
+ * same way. Runs inside the caller's transaction, which holds the quotes' rows meanwhile.
  */
 final readonly class QuoteDiscounts
 {
@@ -50,8 +51,10 @@ final readonly class QuoteDiscounts
                 $sources[$source->toRfc4122()] = $source;
             }
         }
+        $scale = $this->scales->of($company->getCurrency());
+        $discounts = $this->ofErasedQuotes($company, $parts, $scale);
         if ([] === $sources) {
-            return [];
+            return $discounts;
         }
         $quoteLines = [];
         foreach ($this->quotes->ofLines($company, array_values($sources), true) as $quote) {
@@ -69,9 +72,7 @@ final readonly class QuoteDiscounts
             $billed[$quoteLineId] = Decimal::sum(array_map(static fn (Uuid $id): \BcMath\Number => Decimal::of($taken[$id->toRfc4122()] ?? '0'), $noteLines));
             $shared[$quoteLineId] = Decimal::sum(array_map(static fn (Uuid $id): \BcMath\Number => Decimal::of($given[$id->toRfc4122()] ?? '0'), $noteLines));
         }
-        $scale = $this->scales->of($company->getCurrency());
 
-        $discounts = [];
         foreach ($parts as [$line, $quantity]) {
             $key = $line->getSourceQuoteLineId()?->toRfc4122();
             $quoteLine = null === $key ? null : ($quoteLines[$key] ?? null);
@@ -87,13 +88,37 @@ final readonly class QuoteDiscounts
             }
             $whole = Decimal::of($quoteLine->discountAmount);
             $ordered = Decimal::of($quoteLine->quantity);
-            $billed[$key] = ($billed[$key] ?? Decimal::zero())->add(Decimal::of($quantity));
-            $due = $billed[$key]->compare($ordered) >= 0 ? $whole : Decimal::round($whole->mul($billed[$key])->div($ordered, 12), $scale);
             // A draft whose discount was raised by hand may already give more than is due so far: this part then gives none.
-            $share = $due->sub($shared[$key] ?? Decimal::zero());
-            $share = $share->compare(0) > 0 ? $share : Decimal::zero();
+            $share = DiscountShare::of($whole, $ordered, $billed[$key] ?? Decimal::zero(), $shared[$key] ?? Decimal::zero(), $quantity, $line->getUnitPriceNet(), $scale);
+            $billed[$key] = ($billed[$key] ?? Decimal::zero())->add(Decimal::of($quantity));
             $shared[$key] = ($shared[$key] ?? Decimal::zero())->add($share);
             $discounts[$line->getId()->toRfc4122()] = [null, Decimal::format($share, 3)];
+        }
+
+        return $discounts;
+    }
+
+    /**
+     * @param list<array{DeliveryNoteLine, string}> $parts
+     *
+     * @return array<string, array{?string, ?string}>
+     */
+    private function ofErasedQuotes(Company $company, array $parts, int $scale): array
+    {
+        $kept = array_filter($parts, static fn (array $part): bool => null === $part[0]->getSourceQuoteLineId() && $part[0]->keepsDiscount());
+        if ([] === $kept) {
+            return [];
+        }
+        $lineIds = array_values(array_map(static fn (array $part): Uuid => $part[0]->getId(), $kept));
+        $taken = $this->invoiced->taken($company->getId(), $lineIds);
+        $given = $this->invoiced->discounts($company->getId(), $lineIds);
+        $discounts = [];
+        foreach ($kept as [$line, $quantity]) {
+            $id = $line->getId()->toRfc4122();
+            $amount = $line->getDiscountAmount();
+            $discounts[$id] = null === $amount
+                ? [$line->getDiscountRate(), null]
+                : [null, Decimal::format(DiscountShare::of(Decimal::of($amount), Decimal::of($line->getQuantity()), Decimal::of($taken[$id] ?? '0'), Decimal::of($given[$id] ?? '0'), $quantity, $line->getUnitPriceNet(), $scale), 3)];
         }
 
         return $discounts;

@@ -324,6 +324,25 @@ final class InvoiceDeliveriesTest extends ApiTestCase
         }
     }
 
+    /** Each note of the page hands over an invoice of its own: read invoice by invoice, six rows would cost more than one. */
+    public function testAPageOfNotesDeliveringInvoicesCostsTheSameForOneRowOrSix(): void
+    {
+        $this->signedIn(self::SELLER);
+        foreach (range(1, 6) as $n) {
+            $invoiceId = $this->issued();
+            if ($n > 3) {
+                $this->credited($invoiceId, '1');
+            }
+            $this->postJson($this->deliver($invoiceId), ['quantities' => null]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        }
+        $this->em()->clear();
+
+        $statements = [1 => $this->statementsForAPageOf($this->path('delivery-notes'), 1), 6 => $this->statementsForAPageOf($this->path('delivery-notes'), 6)];
+
+        self::assertSame($statements[1], $statements[6], 'six rows cost what one does');
+    }
+
     /** The company as the entity manager knows it now: the test client reboots the kernel between requests. */
     private function company(): Company
     {

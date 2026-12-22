@@ -316,8 +316,30 @@ final readonly class DoctrineInvoiceRepository implements InvoiceRepository
         if ($locked) {
             $query->setLockMode(LockMode::PESSIMISTIC_WRITE)->setHint(Query::HINT_REFRESH, true);
         }
+        $invoices = Rows::entities($query->getResult(), Invoice::class);
+        $this->loadWhatIsDelivered($invoices);
 
-        return Rows::entities($query->getResult(), Invoice::class);
+        return $invoices;
+    }
+
+    /**
+     * The goods notes deliver from these invoices, and what their credit notes took back: read for all of them at once,
+     * so a page of notes costs the same whatever the invoices they deliver.
+     *
+     * @param list<Invoice> $invoices
+     */
+    private function loadWhatIsDelivered(array $invoices): void
+    {
+        if ([] === $invoices) {
+            return;
+        }
+        $ids = array_map(static fn (Invoice $invoice): string => $invoice->getId()->toRfc4122(), $invoices);
+        foreach ([
+            'SELECT i, l, lt, p, u FROM '.Invoice::class.' i LEFT JOIN i.lines l LEFT JOIN l.taxes lt LEFT JOIN l.product p LEFT JOIN l.unit u WHERE i.id IN (:ids)',
+            'SELECT i, c, cl FROM '.Invoice::class.' i LEFT JOIN i.corrections c LEFT JOIN c.lines cl WHERE i.id IN (:ids)',
+        ] as $dql) {
+            $this->entityManager->createQuery($dql)->setParameter('ids', $ids, ArrayParameterType::STRING)->getResult();
+        }
     }
 
     public function givingBack(Uuid $companyId, Uuid $depositId): array

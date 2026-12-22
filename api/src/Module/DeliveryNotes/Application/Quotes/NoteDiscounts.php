@@ -15,15 +15,16 @@ use App\Module\DeliveryNotes\Domain\Model\DeliveryNote;
 use App\Module\DeliveryNotes\Domain\Repository\DeliveryNoteRepository;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteStatus;
 use App\Tenancy\Domain\Model\Company;
+use BcMath\Number;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * The discount each line of a note delivering an accepted quote carries, so the note reads what the customer accepted:
- * a rate is the quote line's rate; an amount is shared by quantity in the order the notes were made, then their lines, a line giving
- * what is due once its quantity is delivered less what the lines before it gave, rounded to the currency, the line that
- * completes the quote line giving what is left of it. A note's share never changes when it or another note is invoiced;
- * the invoices share the amount in the order they bill it (`QuoteDiscounts`), which is the same when notes are invoiced
- * in turn. Reads, never locks: two queries whatever the number of notes.
+ * The discount each line of a note delivering an accepted quote carries, so the note reads what the customer accepted. A
+ * note validated or cancelled keeps its own on its lines, and says that whatever stands beside it. A draft's is worked out
+ * as it is read: a rate is the quote line's rate; an amount is shared by quantity (`DiscountShare`) among the drafts in
+ * the order they were made, then their lines, once the notes that keep a share have theirs, the line that completes the
+ * quote line giving what is left of it. The invoices share the amount in the order they bill it (`QuoteDiscounts`), which
+ * is the same when notes are invoiced in turn. Reads, never locks: as many queries whatever the number of notes.
  */
 final readonly class NoteDiscounts
 {
@@ -44,17 +45,20 @@ final readonly class NoteDiscounts
      */
     public function of(Company $company, array $notes, ?Uuid $replacing = null): array
     {
+        $discounts = [];
         $sources = [];
         foreach ($notes as $note) {
             foreach ($note->getLines() as $line) {
                 $source = $line->getSourceQuoteLineId();
-                if (null !== $source) {
+                if ($line->keepsDiscount()) {
+                    $discounts[$line->getId()->toRfc4122()] = [$line->getDiscountRate(), $line->getDiscountAmount()];
+                } elseif (null !== $source) {
                     $sources[$source->toRfc4122()] = $source;
                 }
             }
         }
         if ([] === $sources) {
-            return [];
+            return $discounts;
         }
         $quoteLines = [];
         foreach ($this->quotes->ofLines($company, array_values($sources), false) as $quote) {
@@ -62,39 +66,22 @@ final readonly class NoteDiscounts
                 $quoteLines[$quoteLine->id->toRfc4122()] = $quoteLine;
             }
         }
-        $amounts = array_values(array_filter($sources, static function (Uuid $id) use ($quoteLines): bool {
-            $quoteLine = $quoteLines[$id->toRfc4122()] ?? null;
-
-            return null !== $quoteLine && null === $quoteLine->discountRate && null !== $quoteLine->discountAmount && 0 !== Decimal::of($quoteLine->discountAmount)->compare(0);
-        }));
-        $sequence = $this->sequence($company, $notes, $amounts, $replacing);
         $scale = $this->scales->of($company->getCurrency());
-
-        $discounts = [];
+        $shares = $this->shares($company, $notes, $quoteLines, $sources, $replacing, $scale);
         foreach ($notes as $note) {
             foreach ($note->getLines() as $line) {
-                $key = $line->getSourceQuoteLineId()?->toRfc4122();
-                $quoteLine = null === $key ? null : ($quoteLines[$key] ?? null);
-                if (null === $key || null === $quoteLine) {
+                $id = $line->getId()->toRfc4122();
+                $quoteLine = $quoteLines[$line->getSourceQuoteLineId()?->toRfc4122() ?? ''] ?? null;
+                if (isset($discounts[$id]) || null === $quoteLine) {
                     continue;
                 }
                 if (null !== $quoteLine->discountRate) {
-                    $discounts[$line->getId()->toRfc4122()] = [$quoteLine->discountRate, null];
-                    continue;
+                    $discounts[$id] = [$quoteLine->discountRate, null];
+                } elseif (null !== $quoteLine->discountAmount && 0 !== Decimal::of($quoteLine->discountAmount)->compare(0)) {
+                    // A cancelled note that kept nothing is no part of the sharing: it says what it would have given alone.
+                    $share = $shares[$id] ?? DiscountShare::of(Decimal::of($quoteLine->discountAmount), Decimal::of($quoteLine->quantity), Decimal::zero(), Decimal::zero(), $line->getQuantity(), $line->getUnitPriceNet(), $scale);
+                    $discounts[$id] = [null, Decimal::format($share, 3)];
                 }
-                if (!isset($sequence[$key])) {
-                    continue;
-                }
-                $whole = Decimal::of((string) $quoteLine->discountAmount);
-                $ordered = Decimal::of($quoteLine->quantity);
-                $place = self::place($replacing ?? $note->getId(), $line->getId());
-                $before = Decimal::sum(array_values(array_map(
-                    static fn (array $earlier): \BcMath\Number => Decimal::of($earlier[1]),
-                    array_filter($sequence[$key], static fn (array $earlier): bool => strcmp($earlier[0], $place) < 0),
-                )));
-                $due = static fn (\BcMath\Number $delivered): \BcMath\Number => $delivered->compare($ordered) >= 0 ? $whole : Decimal::round($whole->mul($delivered)->div($ordered, 12), $scale);
-                $share = $due($before->add(Decimal::of($line->getQuantity())))->sub($due($before));
-                $discounts[$line->getId()->toRfc4122()] = [null, Decimal::format($share->compare(0) > 0 ? $share : Decimal::zero(), 3)];
             }
         }
 
@@ -102,13 +89,54 @@ final readonly class NoteDiscounts
     }
 
     /**
+     * What each line not cancelled that keeps no share gives of its quote line's amount, by line id: the kept shares are
+     * given first, then the lines take theirs in their order.
+     *
+     * @param list<DeliveryNote>                $notes
+     * @param array<string, QuoteLineToDeliver> $quoteLines
+     * @param array<string, Uuid>               $sources    the quote lines to share, by id
+     *
+     * @return array<string, Number>
+     */
+    private function shares(Company $company, array $notes, array $quoteLines, array $sources, ?Uuid $replacing, int $scale): array
+    {
+        $shared = array_filter($sources, static function (string $key) use ($quoteLines): bool {
+            $quoteLine = $quoteLines[$key] ?? null;
+
+            return null !== $quoteLine && null === $quoteLine->discountRate && null !== $quoteLine->discountAmount && 0 !== Decimal::of($quoteLine->discountAmount)->compare(0);
+        }, \ARRAY_FILTER_USE_KEY);
+        $shares = [];
+        foreach ($this->sequence($company, $notes, $shared, $replacing) as $key => $lines) {
+            $quoteLine = $quoteLines[$key];
+            $before = Decimal::zero();
+            $given = Decimal::zero();
+            foreach ($lines as [, $quantity, , $kept]) {
+                if (null !== $kept) {
+                    $before = $before->add(Decimal::of($quantity));
+                    $given = $given->add(Decimal::of($kept));
+                }
+            }
+            foreach ($lines as $id => [, $quantity, $unitPrice, $kept]) {
+                if (null === $kept) {
+                    $shares[$id] = DiscountShare::of(Decimal::of((string) $quoteLine->discountAmount), Decimal::of($quoteLine->quantity), $before, $given, $quantity, $unitPrice, $scale);
+                    $before = $before->add(Decimal::of($quantity));
+                    $given = $given->add($shares[$id]);
+                }
+            }
+        }
+
+        return $shares;
+    }
+
+    /**
      * The lines not cancelled delivering each quote line, saved and these notes' own as they stand, in the order their
      * notes were made, then their lines: a revision writes a draft's lines anew, which must not move it among the notes.
      *
-     * @param list<DeliveryNote> $notes
-     * @param list<Uuid>         $quoteLineIds
+     * @param list<DeliveryNote>  $notes
+     * @param array<string, Uuid> $quoteLineIds
      *
-     * @return array<string, list<array{string, string}>> place and quantity, by quote line id
+     * @return array<string, array<string, array{string, string, string, string|null}>> place, quantity, price and share
+     *                                                                                  kept, by line id, by quote line id
      */
     private function sequence(Company $company, array $notes, array $quoteLineIds, ?Uuid $replacing): array
     {
@@ -118,15 +146,15 @@ final readonly class NoteDiscounts
         $given = [];
         foreach ($notes as $note) {
             foreach ($note->getLines() as $line) {
-                $given[$line->getId()->toRfc4122()] = $line;
+                $given[$line->getId()->toRfc4122()] = true;
             }
         }
         $sequence = [];
-        foreach ($this->notes->quantitiesDelivering($company->getId(), $quoteLineIds) as $quoteLineId => $lines) {
+        foreach ($this->notes->quantitiesDelivering($company->getId(), array_values($quoteLineIds)) as $quoteLineId => $lines) {
             foreach ($lines as $line) {
                 $id = $line['id']->toRfc4122();
                 if (!isset($given[$id]) && !(null !== $replacing && $line['noteId']->equals($replacing))) {
-                    $sequence[$quoteLineId][$id] = [self::place($line['noteId'], $line['id']), $line['quantity']];
+                    $sequence[$quoteLineId][$id] = [self::place($line['noteId'], $line['id']), $line['quantity'], $line['unitPriceNet'], $line['discountAmount']];
                 }
             }
         }
@@ -136,13 +164,17 @@ final readonly class NoteDiscounts
             }
             foreach ($note->getLines() as $line) {
                 $key = $line->getSourceQuoteLineId()?->toRfc4122();
-                if (null !== $key && \in_array($key, array_map(static fn (Uuid $id): string => $id->toRfc4122(), $quoteLineIds), true)) {
-                    $sequence[$key][$line->getId()->toRfc4122()] = [self::place($replacing ?? $note->getId(), $line->getId()), $line->getQuantity()];
+                if (null !== $key && isset($quoteLineIds[$key])) {
+                    $sequence[$key][$line->getId()->toRfc4122()] = [self::place($replacing ?? $note->getId(), $line->getId()), $line->getQuantity(), $line->getUnitPriceNet(), $line->getDiscountAmount()];
                 }
             }
         }
 
-        return array_map(static fn (array $lines): array => array_values($lines), $sequence);
+        return array_map(static function (array $lines): array {
+            uasort($lines, static fn (array $one, array $other): int => strcmp($one[0], $other[0]));
+
+            return $lines;
+        }, $sequence);
     }
 
     /** Where a line stands among those delivering its quote line: its note's, then its own, both made in time order. */

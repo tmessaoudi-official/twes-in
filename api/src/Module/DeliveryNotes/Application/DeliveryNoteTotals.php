@@ -22,6 +22,7 @@ use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\Calculation\TaxBasis;
 use App\Fiscal\Domain\Calculation\TaxInput;
 use App\Fiscal\Domain\Calculation\UnsupportedTaxCombination;
+use App\Module\DeliveryNotes\Application\Quotes\DiscountShare;
 use App\Module\DeliveryNotes\Domain\Exception\InvalidDeliveryNote;
 use App\Module\DeliveryNotes\Domain\Model\DeliveryNote;
 use App\Module\DeliveryNotes\Domain\Model\DeliveryNoteLine;
@@ -74,7 +75,7 @@ final readonly class DeliveryNoteTotals
             $left = self::left($line, $taken);
             [$rate, $amount] = $discounts[$line->getId()->toRfc4122()] ?? [null, null];
             if (null !== $amount && 0 !== Decimal::of($left)->compare(Decimal::of($line->getQuantity()))) {
-                $amount = Decimal::format(Decimal::round(Decimal::of($amount)->mul(Decimal::of($left))->div(Decimal::of($line->getQuantity()), 12), $scale), 3);
+                $amount = Decimal::format(DiscountShare::of(Decimal::of($amount), Decimal::of($line->getQuantity()), Decimal::zero(), Decimal::zero(), $left, $line->getUnitPriceNet(), $scale), 3);
             }
 
             return new LineInput(
@@ -103,13 +104,13 @@ final readonly class DeliveryNoteTotals
         return Decimal::format($left->compare(0) > 0 ? $left : Decimal::zero(), 3);
     }
 
-    /** Where the note's VAT is rounded: where it was when validated, else, for a draft, the company's choice today. */
     /** Reads once what each of a company's drafts on a page will ask, so a page costs the same whatever its rows. */
     public function prepare(Company $company): void
     {
         $this->points->ofCompany($company);
     }
 
+    /** Where the note's VAT is rounded: where it was when validated, else, for a draft, the company's choice today. */
     public function pointOf(DeliveryNote $note): RoundingPoint
     {
         return $this->points->ofDocument($note->getCompany(), $note->getVatRoundingPoint(), DeliveryNoteStatus::Draft === $note->getStatus());

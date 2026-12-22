@@ -439,6 +439,20 @@ class DeliveryNote implements CompanyOwned
         }
     }
 
+    /**
+     * Keeps what each line gives of its quote line's discount, as the note says it when it is validated or cancelled:
+     * from then on nothing beside it, another note, a draft put back or the quote erased, changes what it reads. What a
+     * line already keeps stays.
+     *
+     * @param array<string, array{?string, ?string}> $discounts the rate or the amount by line id; a line absent gives none
+     */
+    public function keepDiscounts(array $discounts): void
+    {
+        foreach ($this->getLines() as $line) {
+            $line->keepDiscount(...$discounts[$line->getId()->toRfc4122()] ?? [null, null]);
+        }
+    }
+
     /** Keeps the PDF a numbered note was issued with; a note keeps one, and never replaces it. */
     public function attachPdf(StoredFile $file): void
     {

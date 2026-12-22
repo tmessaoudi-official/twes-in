@@ -39,18 +39,39 @@ final readonly class QuotesToDeliver implements DeliverableQuotes
     {
         $quote = $locked ? $this->quotes->lockedOfIdInCompany($quoteId, $company->getId()) : $this->quotes->ofIdInCompany($quoteId, $company->getId());
 
-        return null === $quote ? null : $this->toDeliver($company, $quote);
+        return null === $quote ? null : $this->toDeliver($company, [$quote])[0];
     }
 
     public function ofLines(Company $company, array $quoteLineIds, bool $locked): array
     {
-        return array_map(fn (Quote $quote): QuoteToDeliver => $this->toDeliver($company, $quote), $this->quotes->ofLineIdsInCompany($quoteLineIds, $company->getId(), $locked));
+        return $this->toDeliver($company, $this->quotes->ofLineIdsInCompany($quoteLineIds, $company->getId(), $locked));
     }
 
-    private function toDeliver(Company $company, Quote $quote): QuoteToDeliver
+    /**
+     * What the invoices say is read once for all of them, so a page of notes costs the same whatever its quotes.
+     *
+     * @param list<Quote> $quotes
+     *
+     * @return ($quotes is non-empty-list<Quote> ? non-empty-list<QuoteToDeliver> : list<QuoteToDeliver>)
+     */
+    private function toDeliver(Company $company, array $quotes): array
+    {
+        if ([] === $quotes) {
+            return [];
+        }
+        $deposits = $this->invoices->depositsOf($company, array_map(static fn (Quote $quote): Uuid => $quote->getId(), $quotes));
+        $standing = $this->invoices->standing($company, array_values(array_filter(array_map(static fn (Quote $quote): ?Uuid => $quote->getInvoiceId(), $quotes))));
+
+        return array_map(static fn (Quote $quote): QuoteToDeliver => self::told($quote, $deposits[$quote->getId()->toRfc4122()] ?? [], $standing), $quotes);
+    }
+
+    /**
+     * @param list<QuoteDeposit>  $deposits
+     * @param array<string, true> $standing the invoices that stand, by id
+     */
+    private static function told(Quote $quote, array $deposits, array $standing): QuoteToDeliver
     {
         $invoiceId = $quote->getInvoiceId();
-        $deposits = $this->invoices->depositsOf($company, [$quote->getId()])[$quote->getId()->toRfc4122()] ?? [];
         $discount = $quote->getHeader()->discountAmount;
 
         return new QuoteToDeliver(
@@ -60,7 +81,7 @@ final readonly class QuotesToDeliver implements DeliverableQuotes
             $quote->getCustomer(),
             $quote->getEstablishment(),
             $quote->getHeader()->customerReference,
-            null !== $invoiceId && $this->invoices->stands($company, $invoiceId),
+            null !== $invoiceId && isset($standing[$invoiceId->toRfc4122()]),
             null !== $discount && 0 !== Decimal::of($discount)->compare(0),
             [] !== array_filter($deposits, static fn (QuoteDeposit $deposit): bool => 'cancelled' !== $deposit->status),
             array_map(static fn (QuoteLine $line): QuoteLineToDeliver => new QuoteLineToDeliver(

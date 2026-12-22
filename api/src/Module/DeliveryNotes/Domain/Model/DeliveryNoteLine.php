@@ -64,6 +64,17 @@ class DeliveryNoteLine implements CompanyOwned
     #[ORM\Column(type: Types::DECIMAL, precision: 14, scale: 4)]
     private string $unitPriceNet;
 
+    /**
+     * What the quote line it delivers takes off it, as the note said it when it was validated or cancelled: the rate, or
+     * this line's share of the amount. Null while a draft, whose share is worked out as it is read, and for a line whose
+     * quote line gives none.
+     */
+    #[ORM\Column(type: Types::DECIMAL, precision: 6, scale: 3, nullable: true)]
+    private ?string $discountRate = null;
+
+    #[ORM\Column(type: Types::DECIMAL, precision: 14, scale: 3, nullable: true)]
+    private ?string $discountAmount = null;
+
     /** The lot or serial handed over (docs/SPEC.md § 7, 2026-09-24 12:40 row 5); null when the line names none. */
     #[ORM\Column(length: DeliveryNoteLineDetails::LOT_CODE_MAX, nullable: true)]
     private ?string $lotCode;
@@ -120,6 +131,32 @@ class DeliveryNoteLine implements CompanyOwned
         if (\strlen(rtrim($decimals, '0')) > $this->unit->getDecimals()) {
             throw new InvalidDeliveryNote('quantity', \sprintf('Line %d delivers %s, but the unit %s now counts with %d decimals: revise the line before validating.', $this->position, $this->quantity, $this->unit->getCode(), $this->unit->getDecimals()), 'quantity_decimals', ['unit' => $this->unit->getCode(), 'decimals' => $this->unit->getDecimals()]);
         }
+    }
+
+    /** @internal a discount kept is what the note said: it is never replaced */
+    public function keepDiscount(?string $rate, ?string $amount): void
+    {
+        if (!$this->keepsDiscount()) {
+            $this->discountRate = $rate;
+            $this->discountAmount = $amount;
+        }
+    }
+
+    public function keepsDiscount(): bool
+    {
+        return null !== $this->discountRate || null !== $this->discountAmount;
+    }
+
+    /** The rate it was validated with; null when it kept an amount or nothing. */
+    public function getDiscountRate(): ?string
+    {
+        return $this->discountRate;
+    }
+
+    /** The share of the quote line's amount it was validated with; null when it kept a rate or nothing. */
+    public function getDiscountAmount(): ?string
+    {
+        return $this->discountAmount;
     }
 
     /** @internal validation takes each tax's code, rate and VAT base behaviour again, as they stand on the issue day */

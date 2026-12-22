@@ -139,6 +139,7 @@ final class DeliveryNoteWorkflowTest extends TestCase
             new AllowingSaleStock(),
             InMemoryCompanyLogos::make(),
             new InMemoryPrintedWordings(),
+            NoQuotesToDeliver::noteDiscounts($this->notes),
         );
         $now = $this->clock->now();
         $this->customer = Customer::create($this->company, 'CLI-0001', new CustomerProfile(CustomerKind::Company, 'Carthage Conseil'), null, new CustomerTaxRegime('TN', 'standard', 'fiscal.regime.standard', [], null, 0, $now), [], $now);

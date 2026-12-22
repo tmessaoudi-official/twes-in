@@ -363,7 +363,6 @@ final class DocumentCalculator
         return array_map(static fn (TaxInput $tax) => $groups[$tax->code], $taxes);
     }
 
-    /** A line's discount as an amount: said one way only, positive, money at the currency's scale, at most the line. */
     /**
      * @param list<Number> $figures what a line, or the whole document, comes to
      *
@@ -379,6 +378,7 @@ final class DocumentCalculator
         }
     }
 
+    /** A line's discount as an amount: said one way only, positive, money at the currency's scale, at most the line. */
     private function guardDiscountAmount(LineInput $line, int $i, int $scale): void
     {
         $discount = (string) $line->discountAmount;

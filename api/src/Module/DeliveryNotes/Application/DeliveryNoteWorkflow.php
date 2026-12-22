@@ -20,6 +20,7 @@ use App\Fiscal\Domain\Model\Unit;
 use App\Module\Customers\Application\PartyAtIssueSettings;
 use App\Module\DeliveryNotes\Application\Invoices\InvoiceLines;
 use App\Module\DeliveryNotes\Application\Invoicing\InvoicedLines;
+use App\Module\DeliveryNotes\Application\Quotes\NoteDiscounts;
 use App\Module\DeliveryNotes\Application\Quotes\QuoteLines;
 use App\Module\DeliveryNotes\Domain\Exception\DeliveryNoteNotDraft;
 use App\Module\DeliveryNotes\Domain\Exception\DeliveryNoteTransitionRefused;
@@ -83,6 +84,7 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
         private SaleStock $stock,
         private CompanyLogo $logos,
         private PrintedWordings $wordings,
+        private NoteDiscounts $discounts,
     ) {
     }
 
@@ -190,7 +192,10 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
                 // An issued invoice is named by its number; a draft has none yet, and is what can be cancelled first.
                 throw null === $invoice->number ? new DeliveryNoteTransitionRefused(\sprintf('The delivery note %s is on a draft invoice: cancel that draft first.', $reference), 'note_on_draft_invoice', ['reference' => $reference]) : new DeliveryNoteTransitionRefused(\sprintf('The delivery note %s is on the invoice %s, which is not cancelled.', $reference, $invoice->number), 'note_on_invoice', ['reference' => $reference, 'invoice' => $invoice->number]);
             }
+            // Read as it stands: once cancelled, a draft takes no share of its quote's discount any more.
+            $discounts = $this->discounts->of($company, [$note]);
             $note->cancel($this->clock->now(), $actorUserId);
+            $note->keepDiscounts($discounts);
             $this->notes->save($note);
             $this->record($company, $note, self::CANCELLED, [], $actorUserId);
 
@@ -227,7 +232,10 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
         $printing = DeliveryNotePrinting::today($this->settings, $note);
         $units = array_map(static fn (DeliveryNoteLine $line): Unit => $line->getUnit(), $note->getLines());
         $note->validate($allocated->number, $allocated->issueDate, $printing, $this->names->now($company, $printing->language, $units), $this->clock->now(), $receiver, DeliveryNoteSettings::receiverRule($this->settings, $note), $actorUserId, $this->totals->pointOf($note), logo: $this->logos->currentFile($company), wording: $this->wordings->inForce($company->getId(), $printing->language));
-        $this->totals->checked($note);
+        // Shared under the quote's lock, which `stillDeliverable` took: two notes validated at once share one after the other.
+        $discounts = $this->discounts->of($company, [$note]);
+        $note->keepDiscounts($discounts);
+        $this->totals->checked($note, $discounts);
         $this->notes->save($note);
         // The read above answers at once and takes no lock; what decides is read again under the stock's locks here, so
         // two notes taking the last unit at the same moment cannot both pass. A refusal rolls the number back.

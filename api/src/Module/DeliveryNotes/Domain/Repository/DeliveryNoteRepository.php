@@ -122,11 +122,12 @@ interface DeliveryNoteRepository
     public function linesDelivering(Uuid $companyId, array $quoteLineIds): array;
 
     /**
-     * The lines of the company's notes not cancelled delivering each of these quote lines, in the order they were made.
+     * The lines of the company's notes not cancelled delivering each of these quote lines, in the order they were made,
+     * each with the amount it keeps of the quote line's discount, null for one that keeps none.
      *
      * @param list<Uuid> $quoteLineIds
      *
-     * @return array<string, list<array{id: Uuid, noteId: Uuid, quantity: string}>> by quote line id; a line no note delivers is absent
+     * @return array<string, list<array{id: Uuid, noteId: Uuid, quantity: string, unitPriceNet: string, discountAmount: string|null}>> by quote line id; a line no note delivers is absent
      */
     public function quantitiesDelivering(Uuid $companyId, array $quoteLineIds): array;
 

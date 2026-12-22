@@ -19,7 +19,7 @@ final readonly class InvoiceIssued implements DomainEvent
 {
     /**
      * @param list<Uuid>             $sourceDeliveryNoteLineIds the delivery note lines its lines came from, none for a document drafted by hand
-     * @param list<InvoicedQuantity> $directLines               the product lines of an invoice that no delivery note handed over, so the goods leave with this document; always empty for a credit note
+     * @param list<InvoicedQuantity> $directLines               the product lines of an invoice that no delivery note handed over, so the goods leave with this document; always empty for a credit note or a deposit
      * @param Uuid|null              $correctsInvoiceId         the invoice a credit note corrects; none for an invoice
      * @param list<InvoicedQuantity> $returnedLines             the product lines of a credit note the person marked as returned, whose goods come back to what the corrected invoice took out; always empty for an invoice
      * @param list<Uuid>             $correctedSourceLineIds    the delivery note lines the corrected invoice's lines came from, whose goods it sold; always empty for an invoice

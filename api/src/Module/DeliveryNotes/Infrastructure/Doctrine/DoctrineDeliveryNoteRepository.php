@@ -279,7 +279,7 @@ final readonly class DoctrineDeliveryNoteRepository implements DeliveryNoteRepos
             return [];
         }
         $rows = $this->entityManager->createQueryBuilder()
-            ->select('l.id AS id', 'IDENTITY(l.deliveryNote) AS note', 'l.quantity AS quantity', 'l.sourceQuoteLineId AS line')
+            ->select('l.id AS id', 'IDENTITY(l.deliveryNote) AS note', 'l.quantity AS quantity', 'l.unitPriceNet AS price', 'l.discountAmount AS discount', 'l.sourceQuoteLineId AS line')
             ->from(DeliveryNoteLine::class, 'l')
             ->join('l.deliveryNote', 'n')
             ->where('l.company = :company')
@@ -298,7 +298,13 @@ final readonly class DoctrineDeliveryNoteRepository implements DeliveryNoteRepos
             if (!$id instanceof Uuid || !$line instanceof Uuid) {
                 throw new \UnexpectedValueException('A delivery note line the query names came back empty.');
             }
-            $lines[$line->toRfc4122()][] = ['id' => $id, 'noteId' => Uuid::fromString(Rows::text($row['note'] ?? null)), 'quantity' => Rows::text($row['quantity'] ?? null)];
+            $lines[$line->toRfc4122()][] = [
+                'id' => $id,
+                'noteId' => Uuid::fromString(Rows::text($row['note'] ?? null)),
+                'quantity' => Rows::text($row['quantity'] ?? null),
+                'unitPriceNet' => Rows::text($row['price'] ?? null),
+                'discountAmount' => isset($row['discount']) ? Rows::text($row['discount']) : null,
+            ];
         }
 
         return $lines;

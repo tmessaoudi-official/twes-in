@@ -27,6 +27,10 @@ use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\FakePdfRenderer;
+use Doctrine\DBAL\Schema\Schema;
+use Doctrine\Migrations\Query\Query;
+use DoctrineMigrations\Version20261221225500;
+use Psr\Log\NullLogger;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -479,6 +483,161 @@ final class QuoteDeliveriesTest extends ApiTestCase
         }
     }
 
+    /** A cancelled note keeps the share it had, though no other note stands for its quote line: 30 off its six lathes. */
+    public function testACancelledNoteKeepsItsShareOfTheDiscountWhateverStandsBesideIt(): void
+    {
+        $this->signedIn(self::SELLER);
+        foreach ([true, false] as $numbered) {
+            $case = $numbered ? 'cancelled once numbered' : 'cancelled as a draft';
+            $quoteId = $this->accepted(['lines' => [['productId' => $this->productId, 'quantity' => '6', 'discountAmount' => '30']]]);
+            $noteId = $this->delivered($quoteId, null, $numbered);
+            $this->postJson($this->path('delivery-notes', $noteId).'/cancel', null);
+            self::assertResponseIsSuccessful();
+            self::assertSame('7470.000', $this->stringAt($this->json(), 'subtotalNet'), $case);
+            self::assertSame('7470.000', $this->netOf($noteId), $case.', read again');
+
+            // Its goods go out on another note, which takes the whole discount: the cancelled one reads as it did.
+            $again = $this->delivered($quoteId, null, true);
+            self::assertSame(['7470.000', '7470.000'], [$this->netOf($again), $this->netOf($noteId)], $case.', delivered again');
+        }
+    }
+
+    /**
+     * 1 off three pieces at 0.3334: one piece comes to 0.333, and the share due after two would be 0.334, more than the
+     * piece. A note, the list and an invoice give no more than the line comes to.
+     */
+    public function testAShareOfTheDiscountNeverGoesBeyondItsLine(): void
+    {
+        $this->signedIn(self::SELLER);
+        $quoteId = $this->accepted(['lines' => [
+            ['description' => 'Rondelle', 'quantity' => '3', 'unitId' => $this->unitId('C62'), 'unitPriceNet' => '0.3334', 'taxComponentIds' => [$this->taxId('TVA19')], 'discountAmount' => '1'],
+        ]]);
+        [$washer] = $this->quoteLineIds($quoteId);
+        foreach (['first', 'second', 'third'] as $name) {
+            $noteId = $this->delivered($quoteId, [$washer => '1'], true);
+            self::assertSame('0.000', $this->netOf($noteId), $name);
+            $this->postJson($this->path('invoices').'/from-delivery-notes', ['deliveryNoteIds' => [$noteId]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED, $name.' invoiced');
+            self::assertSame('0.000', $this->stringAt($this->json(), 'subtotalNet'), $name.' invoiced');
+        }
+        $this->getJson($this->path('delivery-notes'));
+        self::assertResponseIsSuccessful();
+        self::assertSame(['0.000', '0.000', '0.000'], array_map(fn (array $row): string => $this->stringAt($row, 'subtotalNet'), $this->jsonList()));
+    }
+
+    /** What a numbered note says is what was validated: an older draft put back or revised beside it takes nothing from it. */
+    public function testNoDraftMovesTheFiguresOfAValidatedNote(): void
+    {
+        // « Récemment supprimés » is read in the company, as every role does.
+        $this->signedIn([...self::SELLER, 'company.read']);
+        $quoteId = $this->accepted(['lines' => [['productId' => $this->productId, 'quantity' => '6', 'discountAmount' => '30']]]);
+        $removal = $this->binned($this->delivered($quoteId, null, false));
+        $validated = $this->delivered($quoteId, null, true);
+        self::assertSame('7470.000', $this->netOf($validated));
+        $this->postJson($this->path('record-removals/'.$removal.'/restore'), null);
+        self::assertResponseIsSuccessful();
+        self::assertSame('7470.000', $this->netOf($validated), 'an older draft put back');
+
+        // 1 off three: the draft made first gives 0.333, the validated note 0.334, the draft of two what is left, 0.666.
+        $quoteId = $this->accepted(['lines' => [['productId' => $this->productId, 'quantity' => '3', 'discountAmount' => '1']]]);
+        [$lathe] = $this->quoteLineIds($quoteId);
+        $draft = $this->delivered($quoteId, [$lathe => '1'], false);
+        $validated = $this->delivered($quoteId, [$lathe => '1'], true);
+        self::assertSame(['1249.667', '1249.666'], [$this->netOf($draft), $this->netOf($validated)]);
+        $this->getJson($this->path('delivery-notes', $draft));
+        $note = $this->json();
+        $this->sendJson('PUT', $this->path('delivery-notes', $draft), [...$this->writable($note), 'lines' => [[...$this->writableLine($this->listOf($note, 'lines')[0]), 'quantity' => '2']]]);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['2499.334', '1249.666'], [$this->netOf($draft), $this->netOf($validated)], 'the older draft revised');
+        $this->postJson($this->path('delivery-notes', $draft).'/validate', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['2499.334', '1249.666'], [$this->netOf($draft), $this->netOf($validated)], 'the older draft validated last');
+    }
+
+    /** The notes validated or cancelled before their lines kept a discount are given what they read then; a draft is left alone. */
+    public function testTheNotesNumberedBeforeAreGivenTheDiscountTheyRead(): void
+    {
+        $this->signedIn(self::SELLER);
+        $quoteId = $this->accepted(['lines' => [
+            ['productId' => $this->productId, 'quantity' => '4', 'discountAmount' => '1'],
+            ['description' => 'Pose', 'quantity' => '4', 'unitId' => $this->unitId('HUR'), 'unitPriceNet' => '40', 'taxComponentIds' => [$this->taxId('TVA19')], 'discountRate' => '5'],
+        ]]);
+        [$lathe, $pose] = $this->quoteLineIds($quoteId);
+        $lone = $this->delivered($this->accepted(['lines' => [['productId' => $this->productId, 'quantity' => '6', 'discountAmount' => '30']]]), null, true);
+        $this->postJson($this->path('delivery-notes', $lone).'/cancel', null);
+        self::assertResponseIsSuccessful();
+        $notes = [$lone];
+        foreach ([true, true, false] as $validated) {
+            $notes[] = $this->delivered($quoteId, [$lathe => '1', $pose => '1'], $validated);
+        }
+        $plain = $this->delivered($this->accepted(['lines' => [['productId' => $this->productId, 'quantity' => '2']]]), null, true);
+        $kept = fn (): array => array_map(fn (string $noteId): array => $this->em()->getConnection()->fetchAllNumeric('SELECT discount_rate::text, discount_amount::text FROM delivery_note_line WHERE delivery_note_id = ? ORDER BY position', [$noteId]), [...$notes, $plain]);
+        $expected = [[[null, '30.000']], [[null, '0.250'], ['5.000', null]], [[null, '0.250'], ['5.000', null]], [[null, null], [null, null]], [[null, null]]];
+        self::assertSame($expected, $kept());
+
+        // As the release before left them: the columns there, nothing kept. Only the owner may add a column, so the
+        // migration's own two are left out and the statement filling them runs alone.
+        $connection = $this->em()->getConnection();
+        $connection->executeStatement('UPDATE delivery_note_line SET discount_rate = NULL, discount_amount = NULL');
+        // Doctrine loads migrations from their directory, not the autoloader.
+        require_once \dirname(__DIR__, 2).'/migrations/Version20261221225500.php';
+        $migration = new Version20261221225500($connection, new NullLogger());
+        $migration->up(new Schema());
+        $filling = array_values(array_filter($migration->getSql(), static fn (Query $query): bool => !str_starts_with($query->getStatement(), 'ALTER TABLE')));
+        self::assertCount(1, $filling);
+        $connection->executeStatement($filling[0]->getStatement());
+
+        self::assertSame($expected, $kept());
+    }
+
+    /** « Brouillons et devis » erases the quotes: what a validated note says, and what its invoice bills, stay as accepted. */
+    public function testANoteKeepsItsDiscountOnceItsQuoteIsErased(): void
+    {
+        $this->createUser('owner@twes.local', 'password-1234', $this->company);
+        $this->login('owner@twes.local', 'password-1234');
+        self::assertResponseIsSuccessful();
+        $quoteId = $this->accepted(['lines' => [
+            ['productId' => $this->productId, 'quantity' => '6', 'discountAmount' => '30'],
+            ['description' => 'Pose', 'quantity' => '6', 'unitId' => $this->unitId('HUR'), 'unitPriceNet' => '40', 'taxComponentIds' => [$this->taxId('TVA19')], 'discountRate' => '5'],
+        ]]);
+        [$lathe, $pose] = $this->quoteLineIds($quoteId);
+        $noteId = $this->delivered($quoteId, [$lathe => '3', $pose => '3'], true);
+        self::assertSame('3849.000', $this->netOf($noteId), '15 off three lathes, 5 % off three hours');
+        $this->stepUp('password-1234');
+        $this->postJson($this->path('data-erasures'), ['parts' => ['drafts']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        self::assertSame('3849.000', $this->netOf($noteId), 'the note');
+        $this->client->request('GET', $this->path('delivery-notes', $noteId).'/pdf');
+        self::assertResponseIsSuccessful();
+        self::assertStringNotContainsString('250,000', (string) end(static::getContainer()->get(FakePdfRenderer::class)->rendered), 'discounted, it still prints no price');
+        $noteLines = $this->em()->getConnection()->fetchFirstColumn('SELECT id FROM delivery_note_line WHERE delivery_note_id = ? ORDER BY position', [$noteId]);
+        self::assertIsString($noteLines[0]);
+        self::assertIsString($noteLines[1]);
+        $this->postJson($this->path('invoices').'/from-delivery-notes', ['deliveryNoteIds' => [$noteId], 'quantities' => [$noteLines[0] => '1', $noteLines[1] => '1']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame('1283.000', $this->stringAt($this->json(), 'subtotalNet'), 'a third of it invoiced: 5 off one lathe, 5 % off one hour');
+        $this->postJson($this->path('invoices').'/from-delivery-notes', ['deliveryNoteIds' => [$noteId]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame('2566.000', $this->stringAt($this->json(), 'subtotalNet'), 'then the rest');
+    }
+
+    /** Each note of the page delivers a quote of its own: read quote by quote, six rows would cost more than one. */
+    public function testAPageOfNotesDeliveringQuotesCostsTheSameForOneRowOrSix(): void
+    {
+        $this->signedIn(self::SELLER);
+        foreach (range(1, 6) as $n) {
+            $quoteId = $this->accepted();
+            [$lathe] = $this->quoteLineIds($quoteId);
+            $this->delivered($quoteId, [$lathe => '1'], $n % 2 > 0);
+        }
+        $this->em()->clear();
+
+        $statements = [1 => $this->statementsForAPageOf($this->path('delivery-notes'), 1), 6 => $this->statementsForAPageOf($this->path('delivery-notes'), 6)];
+
+        self::assertSame($statements[1], $statements[6], 'six rows cost what one does');
+    }
+
     /** The credit check counts what is left to invoice of a note, an amount off its line taken in proportion. */
     public function testTheCreditCheckTakesTheShareOfWhatIsLeftToInvoice(): void
     {
@@ -620,6 +779,33 @@ final class QuoteDeliveriesTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
 
         return $this->stringAt($this->json(), 'id');
+    }
+
+    /**
+     * A note delivering the quote, or these quantities of it by quote line id, validated when asked; its id.
+     *
+     * @param array<string, string>|null $quantities
+     */
+    private function delivered(string $quoteId, ?array $quantities, bool $validated): string
+    {
+        $this->postJson($this->deliver($quoteId), ['quantities' => $quantities]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $noteId = $this->stringAt($this->json(), 'id');
+        if ($validated) {
+            $this->postJson($this->path('delivery-notes', $noteId).'/validate', null);
+            self::assertResponseIsSuccessful();
+        }
+
+        return $noteId;
+    }
+
+    /** What the note comes to before tax, read on its own. */
+    private function netOf(string $noteId): string
+    {
+        $this->getJson($this->path('delivery-notes', $noteId));
+        self::assertResponseIsSuccessful();
+
+        return $this->stringAt($this->json(), 'subtotalNet');
     }
 
     private function deliver(string $quoteId): string

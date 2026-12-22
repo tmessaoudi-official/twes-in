@@ -218,6 +218,10 @@ final readonly class PrintDeliveryNote
             $invoiceLines[$line->id->toRfc4122()] = $line->discounted;
         }
         foreach ($note->getLines() as $line) {
+            // Its quote erased since, a line still says what was taken off it.
+            if (self::lowers($line->getDiscountRate()) || self::lowers($line->getDiscountAmount())) {
+                return true;
+            }
             $quoteLine = $line->getSourceQuoteLineId()?->toRfc4122();
             $invoiceLine = $line->getSourceInvoiceLineId()?->toRfc4122();
             if ((null !== $quoteLine && (true === $quote?->documentDiscount || ($quoteLines[$quoteLine] ?? false))) || (null !== $invoiceLine && ($invoiceLines[$invoiceLine] ?? false))) {
