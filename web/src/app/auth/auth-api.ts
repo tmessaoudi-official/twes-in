@@ -56,7 +56,9 @@ const STAGES: readonly CompanySubscription['stage'][] = [
  * so it is worded before it ships rather than said by its code. A type alone, it costs the first page nothing.
  */
 type NoneUnworded<Unworded extends never> = Unworded;
-export type AuthCodesWorded = NoneUnworded<Exclude<AuthError['error'], LoginError | NamedByCode>>;
+export type AuthCodesWorded = NoneUnworded<
+  Exclude<AuthError['error'], LoginError | NamedByCode | WordedByItsPage>
+>;
 
 /**
  * Codes no form of these pages words, read as an `UnknownRefusal`, whose one sentence names them: the customer screen's
