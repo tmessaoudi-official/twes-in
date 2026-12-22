@@ -20,9 +20,16 @@ if [[ ! -d "$app" ]]; then
   exit 1
 fi
 
-before="(^|[[:space:]\"'\`:])"
-after="([[:space:]\"'\`]|$)"
-suffix='-[][0-9a-zA-Z./%-]+'
+if [[ -z "$(find "$app" -path "$app/api" -prune -o -name '*.html' -type f -print -quit)" ]]; then
+  printf 'logical-direction: FAIL — read no template under web/src/app\n'
+  exit 1
+fi
+
+# A class is read however Tailwind takes it: important (`!mr-2`, `mr-2!`), behind a variant, switched on by a binding
+# (`[class.pl-4]`), and with any value, one in brackets or parentheses included.
+before="(^|[[:space:]\"'\`:]|\\[class\\.)!?"
+after="!?([[:space:]\"'\`]|\\]=|$)"
+suffix="-[^[:space:]\"'\`]+"
 sized="-?(m[lr]|p[lr]|left|right|scroll-[mp][lr]|translate-x)${suffix}"
 sided="(border-[lr]|rounded-[lr]|rounded-[tb][lr])(${suffix})?|text-(left|right)|float-(left|right)"
 class="${before}(${sized}|${sided})${after}"

@@ -20,13 +20,19 @@ echo "logical-direction gate"
 
 d=$(tree); out=$(run "$d"); check "a tree written in logical directions passes" $? 0 "$out" "OK"
 
-for class in pl-4 pr-2 ml-auto -mr-1 left-0 right-3 text-left text-right border-l border-r-2 rounded-l-lg rounded-tr-md float-left scroll-ml-4 -translate-x-1/2; do
+for class in pl-4 pr-2 ml-auto -mr-1 left-0 right-3 text-left text-right border-l border-r-2 rounded-l-lg rounded-tr-md float-left scroll-ml-4 -translate-x-1/2 \
+  '!mr-2' 'mr-2!' 'md:!pl-4' '!text-left' 'text-right!' 'pl-[calc(1rem+2px)]' 'pr-(--gutter)' 'left-[max(1rem,var(--edge))]' 'ml-[calc(2*1rem)]'; do
   d=$(tree); printf '<div class="flex %s">x</div>\n' "$class" > "$d/web/src/app/old.html"
   out=$(run "$d"); check "the physical class $class is refused" $? 1 "$out" "old.html:1"
 done
 
 d=$(tree); printf '<div class="max-lg:pr-4 lg:border-l">x</div>\n' > "$d/web/src/app/old.html"
 out=$(run "$d"); check "a physical class behind a variant is refused" $? 1 "$out" "old.html:1"
+
+for bound in pl-4 border-l; do
+  d=$(tree); printf '<div [class.%s]="on">x</div>\n' "$bound" > "$d/web/src/app/old.html"
+  out=$(run "$d"); check "the physical class $bound, switched on by a binding, is refused" $? 1 "$out" "old.html:1"
+done
 
 d=$(tree); printf "export const css = 'flex pl-2';\n" > "$d/web/src/app/classes.ts"
 out=$(run "$d"); check "a physical class in TypeScript is refused" $? 1 "$out" "classes.ts:1"
@@ -88,5 +94,8 @@ chmod 755 "$d/web/src/app/closed"
 
 d=$(tree); rm -r "$d/web/src/app"
 out=$(run "$d"); check "a missing web/src/app is refused, not skipped" $? 1 "$out" "found no web/src/app"
+
+d=$(tree); rm "$d/web/src/app/page.html" "$d/web/src/app/back.html" "$d/web/src/app/page.ts"
+out=$(run "$d"); check "a web/src/app holding no template is refused, not read as a pass over nothing" $? 1 "$out" "read no template"
 
 echo; echo "$pass passed, $fail failed$( ((skipped)) && echo ", $skipped skipped")"; [[ $fail -eq 0 ]]
