@@ -12,8 +12,11 @@ namespace App\Tests\Functional;
 use App\Inbox\Application\NotificationMailQueue;
 use App\Licensing\Application\ManagePayments;
 use App\Licensing\Domain\Exception\InvalidPayment;
+use App\Licensing\Domain\Exception\InvalidSubscription;
 use App\Licensing\Domain\Model\PaymentDeclaration;
 use App\Licensing\Domain\Model\Subscription;
+use App\Licensing\Domain\ValueObject\BillingPeriod;
+use App\Licensing\Domain\ValueObject\CoveredDay;
 use App\Licensing\Domain\ValueObject\DeclaredPayment;
 use App\Licensing\Infrastructure\ApiPlatform\Resource\PaymentDeclarationResource;
 use App\Settings\Application\ChangeSettings;
@@ -328,6 +331,24 @@ final class SubscriptionPaymentsTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame(['whole_number_between', ['min' => 1, 'max' => PaymentDeclarationResource::MAX_PERIODS]], $this->refusalOf('periods'));
+    }
+
+    /** Periods that would carry the covered time past the last day it may reach are said under their field too. */
+    public function testPeriodsPastTheLastDayCoveredAreSaidUnderTheirField(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->createUser('owner@twes.local', 'password-1234', $company);
+        $this->subscribe($company, ['paidThrough' => $this->day(-30), 'periodCount' => BillingPeriod::MAX_COUNT, 'periodUnit' => 'year']);
+        $this->login('owner@twes.local', 'password-1234');
+        $this->postJson($this->paymentsOf($company), $this->payment());
+        $declarationId = $this->stringAt($this->json(), 'id');
+        $this->signInOperator();
+
+        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/confirm', ['periods' => PaymentDeclarationResource::MAX_PERIODS]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([InvalidSubscription::COVERED_TOO_FAR, ['day' => CoveredDay::LAST]], $this->refusalOf('periods'));
+        self::assertSame('declared', $this->em()->getConnection()->fetchOne('SELECT status FROM payment_declaration WHERE id = ?', [$declarationId]), 'and nothing was decided');
     }
 
     /**

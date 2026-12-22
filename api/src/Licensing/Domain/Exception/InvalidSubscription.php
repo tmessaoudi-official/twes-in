@@ -17,6 +17,8 @@ final class InvalidSubscription extends \DomainException
 {
     /** Neither a trial's end nor a paid day: the terms cover nothing. */
     public const string TRIAL_OR_PAID = 'trial_or_paid_required';
+    /** The periods named would carry the covered time past the last day it may reach. */
+    public const string COVERED_TOO_FAR = 'subscription_covered_too_far';
 
     /** @param array<string, string|int> $params */
     public function __construct(

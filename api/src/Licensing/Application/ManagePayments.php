@@ -17,6 +17,7 @@ use App\Audit\Domain\ValueObject\Recorded;
 use App\Fiscal\Application\CurrencyScales;
 use App\Identity\Domain\Repository\UserRepository;
 use App\Licensing\Domain\Exception\InvalidPayment;
+use App\Licensing\Domain\Exception\InvalidSubscription;
 use App\Licensing\Domain\Exception\PaymentAlreadyDeclared;
 use App\Licensing\Domain\Exception\PaymentNotFound;
 use App\Licensing\Domain\Exception\SubscriptionNotManaged;
@@ -95,7 +96,8 @@ final readonly class ManagePayments implements DeclaresAuditActions
      * @param int $periods how many billing periods the payment covers; ignored when it is rejected
      *
      * @throws PaymentNotFound
-     * @throws InvalidPayment  when it was already decided
+     * @throws InvalidPayment      when it was already decided
+     * @throws InvalidSubscription when the periods would carry the covered time past the last day it may reach
      */
     public function decide(Uuid $declarationId, bool $confirmed, Uuid $operatorId, ?string $note = null, int $periods = 1): PaymentDeclaration
     {

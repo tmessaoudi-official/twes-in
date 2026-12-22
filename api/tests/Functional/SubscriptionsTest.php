@@ -14,6 +14,7 @@ use App\Licensing\Application\TellLapsingSubscriptions;
 use App\Licensing\Domain\Exception\InvalidSubscription;
 use App\Licensing\Domain\Model\Subscription;
 use App\Licensing\Domain\ValueObject\BillingPeriod;
+use App\Licensing\Domain\ValueObject\CoveredDay;
 use App\Licensing\Domain\ValueObject\PeriodUnit;
 use App\Licensing\Domain\ValueObject\SubscriptionTerms;
 use App\Tenancy\Domain\Model\Company;
@@ -257,6 +258,12 @@ final class SubscriptionsTest extends ApiTestCase
         $this->sendJson('PUT', $this->subscriptionOf($company), $this->terms([...$paid, 'unpaidMode' => 'free']));
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame(['unknown_choice', []], $this->refusalOf('unpaidMode'));
+
+        foreach (['trialEndsOn', 'paidThrough'] as $end) {
+            $this->sendJson('PUT', $this->subscriptionOf($company), $this->terms([...$paid, $end => '9999-12-31']));
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $end);
+            self::assertSame(['on_or_before', ['day' => CoveredDay::LAST]], $this->refusalOf($end));
+        }
 
         // Shaped as a code and known to nobody: every payment declared in it would fail.
         $this->sendJson('PUT', $this->subscriptionOf($company), $this->terms([...$paid, 'price' => '600.000', 'currency' => 'ZZZ']));

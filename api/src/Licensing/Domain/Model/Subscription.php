@@ -148,7 +148,12 @@ class Subscription implements CompanyOwned
         }
         $terms = $this->getTerms();
         $from = max($terms->coveredUntil(), $now);
-        $this->paidUntil = CoveredDay::endOf($this->onTheCompanysCalendar($from, $terms->period->shift($periods)), new \DateTimeZone($this->company->getTimezone()));
+        $zone = new \DateTimeZone($this->company->getTimezone());
+        $until = $this->onTheCompanysCalendar($from, $terms->period->shift($periods));
+        if (CoveredDay::isPastTheLast($until, $zone)) {
+            throw new InvalidSubscription('periods', \sprintf('A subscription covers no day after %s.', CoveredDay::LAST), InvalidSubscription::COVERED_TOO_FAR, ['day' => CoveredDay::LAST]);
+        }
+        $this->paidUntil = CoveredDay::endOf($until, $zone);
         $this->updatedAt = $now;
     }
 
@@ -201,8 +206,15 @@ class Subscription implements CompanyOwned
         return $this->updatedAt;
     }
 
+    /** @throws InvalidSubscription when a day covered is past the last one a subscription may reach */
     private function hold(SubscriptionTerms $terms): void
     {
+        $zone = new \DateTimeZone($this->company->getTimezone());
+        foreach (['trialEndsOn' => $terms->trialEndsAt, 'paidThrough' => $terms->paidUntil] as $field => $end) {
+            if (null !== $end && CoveredDay::isPastTheLast($end, $zone)) {
+                throw new InvalidSubscription($field, \sprintf('A subscription covers no day after %s.', CoveredDay::LAST), 'on_or_before', ['day' => CoveredDay::LAST]);
+            }
+        }
         $this->periodCount = $terms->period->count;
         $this->periodUnit = $terms->period->unit->value;
         $this->trialEndsAt = $terms->trialEndsAt;

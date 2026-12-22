@@ -13,6 +13,7 @@ use App\Licensing\Domain\Exception\InvalidSubscription;
 use App\Licensing\Domain\Model\Subscription;
 use App\Licensing\Domain\ValueObject\Access;
 use App\Licensing\Domain\ValueObject\BillingPeriod;
+use App\Licensing\Domain\ValueObject\CoveredDay;
 use App\Licensing\Domain\ValueObject\LicensingDefaults;
 use App\Licensing\Domain\ValueObject\PeriodUnit;
 use App\Licensing\Domain\ValueObject\Stage;
@@ -146,6 +147,20 @@ final class SubscriptionStandingTest extends TestCase
             self::fail('No period was covered.');
         } catch (InvalidSubscription $refused) {
             self::assertSame(['periods', 'invalid_value'], [$refused->field, $refused->reason]);
+        }
+    }
+
+    /** Past the year 9999 a stored moment is never read again, so time stops being covered well before it. */
+    public function testPeriodsReachingPastTheLastDayCoveredAreRefusedUnderThePeriods(): void
+    {
+        $subscription = $this->subscription(paidUntil: '2026-09-30T22:59:59+00:00');
+        $subscription->revise(new SubscriptionTerms(new BillingPeriod(BillingPeriod::MAX_COUNT, PeriodUnit::Year), null, $subscription->getTerms()->paidUntil), $this->now());
+
+        try {
+            $subscription->coverPeriods(60, $this->now());
+            self::fail('Seventy-two thousand years were covered.');
+        } catch (InvalidSubscription $refused) {
+            self::assertSame(['periods', InvalidSubscription::COVERED_TOO_FAR, ['day' => CoveredDay::LAST]], [$refused->field, $refused->reason, $refused->params]);
         }
     }
 

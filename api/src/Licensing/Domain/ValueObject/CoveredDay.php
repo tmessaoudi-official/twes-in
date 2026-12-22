@@ -15,6 +15,13 @@ namespace App\Licensing\Domain\ValueObject;
  */
 final readonly class CoveredDay
 {
+    /**
+     * The last day covered time may reach, for whoever means « without end ». The database keeps a year of five digits
+     * and Doctrine reads back four: covered to year 10000, a subscription is never read again, by the screens that would
+     * correct it either.
+     */
+    public const string LAST = '2999-12-31';
+
     private function __construct()
     {
     }
@@ -23,5 +30,12 @@ final readonly class CoveredDay
     public static function endOf(\DateTimeImmutable $moment, \DateTimeZone $zone): \DateTimeImmutable
     {
         return $moment->setTimezone($zone)->setTime(0, 0)->modify('+1 day')->modify('-1 second')->setTimezone($moment->getTimezone());
+    }
+
+    /** Whether a moment falls, in the zone, after the last day covered time may reach. */
+    public static function isPastTheLast(\DateTimeImmutable $moment, \DateTimeZone $zone): bool
+    {
+        // Compared as a number first: past the year 9999 a day written out no longer sorts as text.
+        return (int) $moment->setTimezone($zone)->format('Y') > (int) substr(self::LAST, 0, 4);
     }
 }

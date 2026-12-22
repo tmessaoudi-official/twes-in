@@ -14,6 +14,7 @@ use ApiPlatform\State\ProcessorInterface;
 use App\Identity\Infrastructure\Security\SecurityUser;
 use App\Licensing\Application\ManagePayments;
 use App\Licensing\Domain\Exception\InvalidPayment;
+use App\Licensing\Domain\Exception\InvalidSubscription;
 use App\Licensing\Domain\Exception\PaymentNotFound;
 use App\Licensing\Infrastructure\ApiPlatform\Resource\PaymentDeclarationResource;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
@@ -50,7 +51,7 @@ final readonly class DecidePaymentProcessor implements ProcessorInterface
             $declaration = $this->payments->decide(Uuid::fromString($raw), $confirmed, $account->getId(), $data->decisionNote, $data->periodsCovered());
         } catch (PaymentNotFound $notFound) {
             throw new NotFoundHttpException($notFound->getMessage(), $notFound);
-        } catch (InvalidPayment $refused) {
+        } catch (InvalidPayment|InvalidSubscription $refused) {
             throw DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason, $refused->params, $refused);
         }
 
