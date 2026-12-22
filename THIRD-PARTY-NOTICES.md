@@ -344,8 +344,8 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | @napi-rs/wasm-runtime | 1.2.2 | MIT | dev |
 | @napi-rs/wasm-runtime | 1.2.6 | MIT | dev |
 | @napi-rs/wasm-runtime | 1.2.7 | MIT | dev |
-| @ngx-translate/core | 18.1.0 | MIT | runtime |
-| @ngx-translate/http-loader | 18.1.0 | MIT | runtime |
+| @ngx-translate/core | 18.2.0 | MIT | runtime |
+| @ngx-translate/http-loader | 18.2.0 | MIT | runtime |
 | @oxc-parser/binding-android-arm-eabi | 0.158.0 | MIT | dev |
 | @oxc-parser/binding-android-arm64 | 0.158.0 | MIT | dev |
 | @oxc-parser/binding-darwin-arm64 | 0.158.0 | MIT | dev |
