@@ -73,6 +73,16 @@ final class NumberFormatTest extends TestCase
         yield 'an unclosed brace' => ['FAC-{YYYY-{SEQ}'];
         yield 'too long' => [str_repeat('A', 60).'{SEQ}'];
         yield 'blank' => ['  '];
+        yield 'a line break before a token' => ["FAC\n{SEQ}"];
+        yield 'a line break after a token' => ["{SEQ}\n-{YYYY}"];
+    }
+
+    /** A number is printed as its format is kept: what nobody sees at a format's ends would be in every number. */
+    public function testWhatSitsAtTheEndsOfAFormatIsNoPartOfIt(): void
+    {
+        foreach (["FAC-{YYYY}-{SEQ:5} ", "FAC-{YYYY}-{SEQ:5}\n", " FAC-{YYYY}-{SEQ:5}", "\u{00A0}FAC-{YYYY}-{SEQ:5}\u{200B}"] as $typed) {
+            self::assertSame('FAC-{YYYY}-{SEQ:5}', new NumberFormat($typed)->pattern);
+        }
     }
 
     #[DataProvider('refusedFormats')]

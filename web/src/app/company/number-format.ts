@@ -20,12 +20,13 @@ export function renderNumber(
   date: Date,
   establishmentCode: string,
 ): string | null {
-  if (typedText(format) === '' || format.length > NUMBER_FORMAT_MAX_LENGTH) return null;
+  const pattern = typedText(format);
+  if (pattern === '' || pattern.length > NUMBER_FORMAT_MAX_LENGTH) return null;
   if (!Number.isInteger(nextNumber) || nextNumber < 1) return null;
 
   let sequences = 0;
   let out = '';
-  for (const part of format.split(TOKEN).filter((piece) => piece !== '')) {
+  for (const part of pattern.split(TOKEN).filter((piece) => piece !== '')) {
     if (!part.startsWith('{')) {
       if (!LITERAL.test(part)) return null;
       out += part;

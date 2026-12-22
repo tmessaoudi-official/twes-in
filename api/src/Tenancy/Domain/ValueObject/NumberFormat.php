@@ -24,14 +24,15 @@ final readonly class NumberFormat
     public const int MAX_PADDING = 12;
 
     private const string TOKEN = '/(\{[^{}]*\})/';
-    private const string LITERAL = '#^[A-Za-z0-9 _./-]*$#';
+    private const string LITERAL = '#^[A-Za-z0-9 _./-]*\z#';
 
     public string $pattern;
 
     /** @throws InvalidNumbering */
     public function __construct(string $pattern)
     {
-        if ('' === TypedText::trimmed($pattern)) {
+        $pattern = TypedText::trimmed($pattern);
+        if ('' === $pattern) {
             throw new InvalidNumbering('format', 'A numbering format cannot be blank.', 'value_required');
         }
         if (\strlen($pattern) > self::MAX_LENGTH) {
@@ -50,7 +51,7 @@ final readonly class NumberFormat
             if (\in_array($token, ['YYYY', 'YY', 'MM', 'EST'], true)) {
                 continue;
             }
-            if (1 !== preg_match('/^SEQ(?::([0-9]{1,2}))?$/', $token, $match)) {
+            if (1 !== preg_match('/^SEQ(?::([0-9]{1,2}))?\z/', $token, $match)) {
                 throw new InvalidNumbering('format', \sprintf('"%s" is not a numbering token: use {YYYY}, {YY}, {MM}, {EST}, {SEQ} or {SEQ:n}.', $part), 'numbering_format', ['max' => self::MAX_PADDING]);
             }
             $padding = isset($match[1]) ? (int) $match[1] : 1;
