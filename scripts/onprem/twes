@@ -61,13 +61,15 @@ keys=$(dirname "$values")/release-keys
 zone=${TWES_ZONE:-Africa/Tunis}
 release_tags='v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].*'
 
-say() { printf '%s twes %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" | tee -a "$state/twes.log"; }
+# A log no line can be added to (a full disk) stops nothing: what was said is still on the terminal, and a start or a
+# rollback that died of its own log would leave the shop closed.
+say() { printf '%s twes %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" | tee -a "$state/twes.log" || :; }
 # Where an install or an update stands, so a download of minutes is not taken for a hang: « [2/4] what (usually how
 # long) — next: what », then « [2/4] done in 3m 12s » when it ends, on stderr and in the log. A plan of one step says
 # nothing, as there is nothing to count. Its time is the shell's own clock: TWES_NOW stands still in the tests.
 steps=() step_at=0 step_began='' then_steps=()
 plan_steps() { steps=("$@"); step_at=0; step_began=''; } # each "what|usually", usually possibly empty
-progress() { printf '%s twes %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >> "$state/twes.log"; printf '%s\n' "$*" >&2; }
+progress() { printf '%s twes %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >> "$state/twes.log" || :; printf '%s\n' "$*" >&2; }
 step() {
   local entry what usually line
   step_end
@@ -91,6 +93,20 @@ value() { awk -v k="$1" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2) }
 now() { echo "${TWES_NOW:-$(date +%s)}"; }
 # A state file's first line, or the default when it was never written.
 recall() { if [[ -f "$state/$1" ]]; then head -n 1 "$state/$1"; else echo "${2:-}"; fi; }
+# A state file read back later, written whole: beside itself, then moved over it, so a full disk or a power cut leaves the
+# one before, never an empty one (`>` empties a file before it writes). Unchanged, it is not written at all. It fails
+# when it could not be written.
+put() { # its name, its text
+  local new=$state/$1.new.$$
+  [[ ! -f "$state/$1" || "$(cat "$state/$1")" != "$2" ]] || return 0
+  if printf '%s\n' "$2" > "$new" && mv -f "$new" "$state/$1"; then return 0; fi
+  rm -f "$new"
+  return 1
+}
+# The same for one that nothing is stopped for: a start or an alert goes on over a full disk, which is said.
+note() { put "$@" || say "$state/$1 could not be written (is the disk full?): it stays as it was"; }
+# A line added to one that lists what was already met.
+append() { printf '%s\n' "$2" >> "$state/$1" || say "$state/$1 could not be written (is the disk full?): $2 is not in it"; }
 # Whether a state file lists a line, exactly.
 listed() { [[ -f "$state/$2" ]] && grep -qxF -e "$1" "$state/$2"; }
 # A moment in the shop's time, HH:MM; GNU date and BSD date (macOS) each take the epoch their own way.
@@ -191,14 +207,18 @@ mail_alert() {
   if [[ -z "$(value MAILER_DSN)" || -z "$to" || -z "$from" ]]; then say "not mailed (MAILER_DSN, MAILER_SENDER and ALERT_EMAIL are needed): $subject"; return 0; fi
   mkdir -p "$state/pending-mails"
   held=$state/pending-mails/$(now)-$$-$RANDOM
-  printf '%s\n' "$subject" > "$held.subject"
-  {
-    # A header is ASCII: the subject, accented, is written as RFC 2047 says.
-    printf 'From: twes-in <%s>\r\nTo: %s\r\nSubject: =?UTF-8?B?%s?=\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n' \
-      "$from" "$to" "$(printf '%s' "$subject" | base64 | tr -d '\n')"
-    printf '%s\n' "$body" | sed 's/$/\r/'
-  } > "$held.eml"
+  if ! { printf '%s\n' "$subject" > "$held.subject" && mail_written "$from" "$to" "$subject" "$body" > "$held.eml"; }; then
+    rm -f "$held.subject" "$held.eml"
+    say "not mailed, as the mail could not be written (is the disk full?): $subject"
+    return 0
+  fi
   send_held_mail "$held"
+}
+mail_written() { # from, to, subject, body
+  # A header is ASCII: the subject, accented, is written as RFC 2047 says.
+  printf 'From: twes-in <%s>\r\nTo: %s\r\nSubject: =?UTF-8?B?%s?=\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n' \
+    "$1" "$2" "$(printf '%s' "$3" | base64 | tr -d '\n')" \
+    && printf '%s\n' "$4" | sed 's/$/\r/'
 }
 # One kept mail sent, and forgotten once it left.
 send_held_mail() {
@@ -239,7 +259,7 @@ deliver() {
 }
 tell() {
   deliver "$@" && return 0
-  (IFS=$'\t'; echo "$*") >> "$state/pending-alerts"
+  append pending-alerts "$(IFS=$'\t'; echo "$*")"
   say "held back until the application answers: $1"
 }
 deliver_held() {
@@ -249,7 +269,7 @@ deliver_held() {
     IFS=$'\t' read -ra fields <<<"$line"
     deliver "${fields[@]}" || kept+=("$line")
   done < "$state/pending-alerts"
-  if ((${#kept[@]})); then printf '%s\n' "${kept[@]}" > "$state/pending-alerts"; else rm -f "$state/pending-alerts"; fi
+  if ((${#kept[@]})); then note pending-alerts "$(printf '%s\n' "${kept[@]}")"; else rm -f "$state/pending-alerts"; fi
 }
 
 # kind, the mail's subject, its body, then the parameters the application's notification carries.
@@ -361,7 +381,7 @@ verified() { # tag, the release running, once
   why=$(unsigned "$1")
   [[ -n "$why" ]] || return 0
   if [[ "${3:-}" == once ]] && listed "$1" refused-releases; then return 1; fi
-  listed "$1" refused-releases || echo "$1" >> "$state/refused-releases"
+  listed "$1" refused-releases || append refused-releases "$1"
   alert installation.update_refused "Mise à jour refusée : $1 n'est pas signée" \
     "La mise à jour vers $1 a été refusée : $why. Rien n'a été changé, ${2:-aucune version} tourne toujours. Une version que la clé de publication ne signe pas peut venir de quelqu'un d'autre que le développeur." \
     "version=$1"
@@ -468,7 +488,7 @@ install() {
     [[ "$first" == "$second" ]] || refuse "the two passwords differ: twes install again"
     printf '%s\n' "$first" | compose_fed exec -T api bin/console app:seed --no-interaction "--operator-email=$email" \
       --operator-password-stdin --without-company >&2 || refuse "the application did not make the operator: read its answer above, then twes install again"
-    echo "$email" > "$state/operator"
+    put operator "$email" || refuse "the operator's address could not be written down (is the disk full?): twes install again"
   fi
   # No demo on a shop's computer: a visitor would own a sandbox here. Asked at every install, as the application keeps
   # an operator's own choice; one it could not write is said, never a refusal.
@@ -670,7 +690,7 @@ update() {
   # code on its newer schema: refused, and told, as a tag that does not verify is (scripts/release/tag-release.sh refuses
   # to make one; this holds whatever made it).
   if [[ -n "$previous" ]] && ! git -C "$root" merge-base --is-ancestor "$previous" "refs/tags/$newest"; then
-    listed "$newest" refused-releases || echo "$newest" >> "$state/refused-releases"
+    listed "$newest" refused-releases || append refused-releases "$newest"
     alert installation.update_behind "Mise à jour refusée : $newest ne suit pas ${current:-la version en place}" \
       "La mise à jour vers $newest a été refusée : elle ne contient pas ${current:-la version en place}, qui tourne ici, et la prendre ramènerait ce commerce à un code plus ancien sur un schéma plus récent. Rien n'a été changé. Publiez le correctif depuis master." \
       "version=$newest" "running=${current:-${previous:0:12}}"
@@ -687,7 +707,7 @@ update() {
   plan_steps "${plan[@]}" "reading its health through the edge|under a minute, 3 min at most" ${then_steps[@]+"${then_steps[@]}"}
   address=$(recall lan-host)
   [[ -n "$address" ]] || address=$(lan_address)
-  echo "$address" > "$state/lan-host"
+  put lan-host "$address" || { say "$state could not be written (is the disk full?): nothing changed"; return 1; }
 
   if [[ -n "$previous" ]]; then
     why=$(backup_folder_ready) || refuse "$why: no update without it, as an update backs up first"
@@ -700,13 +720,14 @@ update() {
         "version=$newest" "step=before-update"
       return 1
     fi
-    printf '%s %s %s\n' "$newest" "$previous" "$label" > "$state/last-update"
+    put last-update "$newest $previous $label" || { say "$state/last-update could not be written (is the disk full?): nothing changed"; return 1; }
     say "backed up before the update: $label"
   fi
 
   # Written before the checkout moves: an update cut short (the computer switched off, a task's time limit) leaves the
   # checkout on a release nothing answered for, and the next start or tick takes the shop back from what is written here.
-  [[ -z "$previous" ]] || printf '%s %s %s\n' "$newest" "$previous" "$label" > "$state/update-in-progress"
+  [[ -z "$previous" ]] || put update-in-progress "$newest $previous $label" \
+    || { say "$state/update-in-progress could not be written (is the disk full?): nothing changed"; return 1; }
   step
   git -C "$root" checkout --quiet --detach "$newest"
   failure=''
@@ -718,15 +739,14 @@ update() {
       # A start step that failed only warns (docs/SPEC.md § 7, F13): it runs again at the next start, while a rollback
       # would cost the shop its update and a restore over the new schema. The episode is written down as tick writes
       # its own, so the next tick does not tell it again.
-      echo "$failure" > "$state/unhealthy"
+      note unhealthy "$failure"
       say "a start step failed ($failure): the update is kept, the step runs again at the next start"
       alert installation.unhealthy "Mise à jour vers $newest faite, une étape de démarrage en échec ($failure)" \
         "La mise à jour vers $newest est faite et l'application répond, mais une étape de démarrage a échoué : $failure. Elle sera reprise au prochain démarrage ; la mise à jour n'a pas été annulée." \
         "check=$failure"
     fi
-    if [[ -f "$state/failed-releases" ]]; then
-      awk -v t="$newest" '$0 != t' "$state/failed-releases" > "$state/failed-releases.new"
-      mv -f "$state/failed-releases.new" "$state/failed-releases"
+    if listed "$newest" failed-releases && kept=$(awk -v t="$newest" '$0 != t' "$state/failed-releases"); then
+      if [[ -n "$kept" ]]; then note failed-releases "$kept"; else rm -f "$state/failed-releases"; fi
     fi
     return 0
   fi
@@ -749,7 +769,7 @@ update() {
 take_back() { # newest, previous commit, label, address, what happened to the update, its word in the subject
   local current sql='' before='' after='' started=0 grants=''
   current=$(tag_of "$2")
-  listed "$1" failed-releases || echo "$1" >> "$state/failed-releases"
+  listed "$1" failed-releases || append failed-releases "$1"
   # A support grant naming one operator is read as open to every operator by a release older than the column saying so:
   # each live one is ended before that release starts again, and once more as it starts, in case one was made between.
   # The statement is read before the checkout moves back, as that release's tree does not hold it.
@@ -820,15 +840,18 @@ resume_cut_update() { # [held]
   [[ "${1:-}" == held ]] || exec 7>&-
 }
 
-set_value() { # name value: the values file rewritten beside itself, readable by its owner alone
+# The one file holding every key of the shop: rewritten beside itself, readable by its owner alone, and moved over the old
+# one only once it is known to be whole; it fails, the old one untouched, when it could not be written.
+set_value() { # name value
   # The pair reaches awk through its environment: -v would turn a backslash in the value (a folder's name) into an
   # escape, and a \n into a second line of the file.
   local tmp=$values.new.$$
-  TWES_K=$1 TWES_V=$2 awk 'BEGIN { k = ENVIRON["TWES_K"]; v = ENVIRON["TWES_V"] }
+  if TWES_K=$1 TWES_V=$2 awk 'BEGIN { k = ENVIRON["TWES_K"]; v = ENVIRON["TWES_V"] }
     index($0, k "=") == 1 { if (!done) print k "=" v; done = 1; next } { print } END { if (!done) print k "=" v }' \
-    "$values" > "$tmp"
-  chmod 600 "$tmp"
-  mv -f "$tmp" "$values"
+    "$values" > "$tmp" && chmod 600 "$tmp" && mv -f "$tmp" "$values"; then return 0; fi
+  rm -f "$tmp"
+  echo "twes: refused — $1 could not be written in $values (is the disk full?): the file stays as it was" >&2
+  return 1
 }
 
 policy() {
@@ -903,7 +926,7 @@ backup_stopped() { # why
   local day
   day=$(shop_day "$(now)")
   [[ "$(recall backup-stopped)" != "$day" ]] || return 0
-  echo "$day" > "$state/backup-stopped"
+  note backup-stopped "$day"
   alert installation.backup_stopped "Les sauvegardes ne tournent plus" "$1" "step=due"
 }
 # A step whose last success is older than its period (the backup service's late, read on its own clock) is late. The
@@ -926,11 +949,11 @@ backup_late() { # the step the schedule runs, empty when none; the seconds awake
     counted=$(recall "backup-late-$step" 0)
     [[ "$counted" =~ ^[0-9]+$ ]] || counted=0
     [[ -n "$1" && "$1" != "$step" ]] || counted=$((counted + $2))
-    echo "$counted" > "$state/backup-late-$step"
+    note "backup-late-$step" "$counted"
     ((counted > limit + 3600)) || continue
     day=$(shop_day "$(now)")
     [[ "$(recall "backup-late-$step-told")" != "$day" ]] || continue
-    echo "$day" > "$state/backup-late-$step-told"
+    note "backup-late-$step-told" "$day"
     if ((seconds > 31536000)); then since="n'a jamais abouti"; else since="est en retard depuis $((seconds / 3600)) h"; fi
     alert installation.backup_stopped "Sauvegarde en retard : $step" \
       "La sauvegarde « $step » $since, dont plus de $((counted / 3600)) h ordinateur allumé : elle est arrêtée à chaque extinction avant sa fin, ou ne démarre pas. Laisser l'ordinateur allumé jusqu'à ce qu'elle aboutisse, ou suivre docs/RUNBOOK.md « A shop's backups say they stopped »." \
@@ -954,7 +977,7 @@ backup_folder_ready() {
       found=$(cat /proc/sys/kernel/random/uuid)
       echo "$found" > "$folder/twes-in-backups.id" || { echo "the backups' folder $folder cannot be written"; return 1; }
     fi
-    set_value BACKUP_FOLDER_ID "$found"
+    set_value BACKUP_FOLDER_ID "$found" || { echo "the name of the backups' folder $folder cannot be written in $values"; return 1; }
     return 0
   fi
   [[ "$found" == "$id" ]] || { echo "the backups' folder $folder is not the backups' folder (no twes-in-backups.id naming $id)"; return 1; }
@@ -962,11 +985,15 @@ backup_folder_ready() {
 # Said at start and by tick, once a shop day: the application runs on, but nothing is backed up.
 backup_folder_missing() { # why
   local day
-  say "$1: plug its drive back in, then twes start; nothing is backed up until then"
+  if [[ "$1" == *"cannot be written"* ]]; then say "$1 (is a disk full, or read-only?): make room, then twes start"
+  else say "$1: plug its drive back in, then twes start; nothing is backed up until then"; fi
   day=$(shop_day "$(now)")
   [[ "$(recall folder-told)" != "$day" ]] || return 0
-  echo "$day" > "$state/folder-told"
-  if [[ "$1" == *"not the backups' folder"* ]]; then
+  note folder-told "$day"
+  if [[ "$1" == *"cannot be written"* ]]; then
+    mail_alert "[twes-in $(hostname)] Le dossier des sauvegardes n'a pas pu être nommé" \
+      "Le dossier $(value BACKUP_DIRECTORY) est là, mais son nom n'a pas pu être écrit : le disque de l'ordinateur ou celui des sauvegardes est sans doute plein, ou protégé en écriture. Tant qu'il n'est pas nommé, un autre disque branché à sa place ne serait pas reconnu, et aucune mise à jour ne se fait. Faites de la place (docs/RUNBOOK.md, « The disk fills »), puis lancez twes start. L'application tourne."
+  elif [[ "$1" == *"not the backups' folder"* ]]; then
     mail_alert "[twes-in $(hostname)] Le dossier des sauvegardes n'est pas là" \
       "Le dossier $(value BACKUP_DIRECTORY) n'est pas celui des sauvegardes : rien n'y est sauvegardé. Rebranchez le disque des sauvegardes (ou vérifiez sa lettre ou son point de montage), puis lancez twes start. L'application tourne ; la base garde ses changements jusqu'au retour du disque."
   else
@@ -988,7 +1015,7 @@ offsite_untold() {
   [[ "$(value BACKUP_OFFSITE)" != on ]] || return 0
   day=$(shop_day "$(now)")
   [[ "$(recall offsite-told)" != "$day" ]] || return 0
-  echo "$day" > "$state/offsite-told"
+  note offsite-told "$day"
   folder=$(value BACKUP_DIRECTORY)
   if [[ -n "$folder" ]]; then where="sur $folder"; else where="sur le disque de cet ordinateur"; fi
   mail_alert "[twes-in $(hostname)] Aucune copie des sauvegardes hors de cet ordinateur" \
@@ -1023,7 +1050,7 @@ clock_off() { # when the computer has been awake since
     say "Linux's clock is $off s off Windows' within ten minutes of a start or a waking: read again at the next tick"
     return 0
   fi
-  echo "$off" > "$state/clock-off"
+  note clock-off "$off"
   say "Linux's clock is $off s off Windows': the operators are told"
   tell installation.clock_off "seconds=$off"
 }
@@ -1037,10 +1064,10 @@ tick() {
   # a start is timed from now, as Docker, the schedule and the health are still coming back.
   last=$(recall last-tick 0)
   if [[ "$last" =~ ^[0-9]+$ ]] && ((last > 0 && $(now) - last > 1500)); then
-    now > "$state/woke-at"
+    note woke-at "$(now)"
     say "the computer slept or was off for $((($(now) - last) / 60)) min: every check waits as after a start"
   fi
-  now > "$state/last-tick"
+  note last-tick "$(now)"
   awake=$(awake_since)
   if on_hold; then say "$(held_why "nothing done until twes hold off")"; return 0; fi
   resume_cut_update held
@@ -1066,13 +1093,13 @@ tick() {
   if failing=$(deep_health 1); then
     rm -f "$state/unhealthy"
   elif [[ -f "$state/unhealthy" ]] && ! episode_widened "$failing"; then
-    ! only_start_steps "$failing" || echo "$failing" > "$state/unhealthy"
+    ! only_start_steps "$failing" || note unhealthy "$failing"
   elif (($(now) - awake < 600)); then
     say "unhealthy ($failing) within ten minutes of a start or a waking: read again at the next tick"
   else
-    echo "$failing" > "$state/unhealthy"
+    note unhealthy "$failing"
     say "unhealthy ($failing): starting the installation again"
-    now >> "$state/self-restarts"
+    append self-restarts "$(now)"
     if (start) && failing=$(deep_health 18); then
       rm -f "$state/unhealthy"
       say "healthy again once started again"
@@ -1100,7 +1127,7 @@ tick() {
         t=${t%% *}
         # Its last word dated after now was written on a clock since set back: silent from the tick that first read it so.
         if [[ "$t" =~ ^-[0-9]+$ ]]; then
-          [[ -f "$state/due-ahead" ]] || now > "$state/due-ahead"
+          [[ -f "$state/due-ahead" ]] || note due-ahead "$(now)"
           t=$(($(now) - $(recall due-ahead)))
         else
           rm -f "$state/due-ahead"
@@ -1111,7 +1138,7 @@ tick() {
       # The hourly look at the archive that could not look (its drive away) fails every hour: the folder's own mail and
       # « Sauvegarde en retard » tell it once a day. What it finds is archive-hole's.
       elif [[ "$line" == *" failed "* && "$step" != archive-check ]] && ! listed "$line" backup-alerted; then
-        echo "$line" >> "$state/backup-alerted"
+        append backup-alerted "$line"
         case "$step" in
           archive-hole) section='A hole in the archive' ;;
           verify|offsite-check) section='A read-back found damage' ;;
@@ -1144,7 +1171,7 @@ tick() {
       newest=$(git -C "$root" tag --list "$release_tags" --sort=-v:refname | sed -n 1p)
       current=$(tag_of "$(running)")
       if [[ -n "$newest" && "$newest" != "$current" ]] && verified "$newest" "$current" once && ! listed "$newest" notified; then
-        echo "$newest" >> "$state/notified"
+        append notified "$newest"
         tell installation.update_available "version=$newest" "previous=${current:--}"
         say "$newest is out; the owners are told"
         why=$(security_mark "$newest")
@@ -1234,7 +1261,7 @@ security_update() { # tag, the release running, why, when the computer has been 
   (($(now) - $4 >= 1800)) || return 0
   day=$(shop_day "$(now)")
   [[ "$(recall security-tried)" != "$1 $day" ]] || return 0
-  echo "$1 $day" > "$state/security-tried"
+  note security-tried "$1 $day"
   say "$1 mends a security defect ($3): applied now, outside the update window"
   flock -u 8
   # Failed, update has said so, taken the release back and alerted, and this script stops on its status.

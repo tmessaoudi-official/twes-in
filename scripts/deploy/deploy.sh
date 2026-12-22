@@ -138,8 +138,13 @@ if [[ "$creates" == yes && "$(value TWES_INSTALL)" == onprem && -f "$defaults" ]
     backup="$values.before-$(date +%Y%m%d%H%M%S)"
     (umask 077 && cp "$values" "$backup") || refuse "cannot copy $values aside before filling it"
     chmod 600 "$backup"
-    [[ -z "$(tail -c 1 "$values")" ]] || echo >> "$values"
-    echo "# Added by deploy.sh on $(date -u +%Y-%m-%dT%H:%MZ) from the release's infra/onprem/values.defaults." >> "$values"
+    # Filled beside the file, then moved over it: a full disk half way would leave a cut secret that every later update
+    # takes for the shop's own.
+    filled=$values.new.$$ added=()
+    trap 'rm -f "$filled"' EXIT
+    (umask 077 && cp "$values" "$filled")
+    [[ -z "$(tail -c 1 "$filled")" ]] || echo >> "$filled"
+    echo "# Added by deploy.sh on $(date -u +%Y-%m-%dT%H:%MZ) from the release's infra/onprem/values.defaults." >> "$filled"
     for pair in "${missing[@]}"; do
       name=${pair%%=*} given=${pair#*=}
       if [[ "$given" == generate:* ]]; then
@@ -147,9 +152,13 @@ if [[ "$creates" == yes && "$(value TWES_INSTALL)" == onprem && -f "$defaults" ]
         while ((${#given} < length)); do given+=$(head -c 4096 /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9'); done
         given=${given:0:length}
       fi
-      echo "$name=$given" >> "$values"
-      echo "deploy: $values gave no $name; filled from the release's defaults (the file as it was: $backup)"
+      echo "$name=$given" >> "$filled"
+      added+=("deploy: $values gave no $name; filled from the release's defaults (the file as it was: $backup)")
     done
+    chmod 600 "$filled"
+    mv -f "$filled" "$values"
+    trap - EXIT
+    printf '%s\n' "${added[@]}"
   fi
 fi
 if [[ "$creates" == yes ]]; then
@@ -222,6 +231,9 @@ else
   source_name=$release
 fi
 revision=${release_value[TWES_REVISION]:-}
+# Emptied by an earlier version, which wrote it again at every start: the tag still names what it held.
+[[ -n "$revision" || ! -f "$records/$commit.env" || "$source_name" != "$records/$commit.env" ]] \
+  || refuse "$source_name is empty (a disk once full, or a power cut): deploy the release again with --release, which writes it"
 [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || refuse "$source_name names no commit (TWES_REVISION, 40 hexadecimal digits)"
 for part in api web database; do
   name="TWES_${part^^}_IMAGE"
@@ -309,7 +321,12 @@ if ! docker compose --env-file "$values" "${files[@]}" -f compose.release.yaml "
   echo "deploy: $revision did not start; the last line of $records/history before this one names what ran" >&2
   exit 1
 fi
-printf '%s\n' "TWES_REVISION=$revision" "TWES_API_IMAGE=$TWES_API_IMAGE" "TWES_WEB_IMAGE=$TWES_WEB_IMAGE" \
-  "TWES_DATABASE_IMAGE=$TWES_DATABASE_IMAGE" > "$records/$revision.env"
+# Started again, the record is what was just read: written again at every start, a full disk or a cut would empty it one
+# morning and every later start would refuse. A new one is written whole, beside its place.
+if [[ "$mode" != --again ]]; then
+  printf '%s\n' "TWES_REVISION=$revision" "TWES_API_IMAGE=$TWES_API_IMAGE" "TWES_WEB_IMAGE=$TWES_WEB_IMAGE" \
+    "TWES_DATABASE_IMAGE=$TWES_DATABASE_IMAGE" > "$records/$revision.env.new"
+  mv -f "$records/$revision.env.new" "$records/$revision.env"
+fi
 echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $done_word $revision $way" >> "$records/history"
 echo "deploy: $revision running; written down in $records"

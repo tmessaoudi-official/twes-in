@@ -48,12 +48,19 @@ mode=$1 values=$2; shift 2
 records=$(dirname "$values")/releases; mkdir -p "$records"
 rev=$(git -C "$root" rev-parse HEAD)
 echo "LAN_HOST=${LAN_HOST:-} $mode $*" >> "$TMPDIR/deploy.calls"
+# KILL_AT: the twes that called this killed as it makes the call holding these words, as a power cut would.
+if [[ -n "${KILL_AT:-}" && "$mode $*" == *"$KILL_AT"* ]]; then kill -9 "$PPID"; exit 137; fi
 case "$mode" in
   --release)
     # RELEASE_CUT: the update killed while it deploys (before the release is written down), or once it is written
     # down and before its health is read (after), as a computer switched off or a task's time limit would.
     if [[ -n "${RELEASE_CUT:-}" ]]; then [[ "$RELEASE_CUT" != after ]] || echo "t deployed $rev release" >> "$records/history"; kill -9 "$PPID"; exit 137; fi
-    if [[ "${RELEASE_EXIT:-0}" == 0 ]]; then echo "t deployed $rev release" >> "$records/history"; else echo "t failed $rev release" >> "$records/history"; exit 1; fi ;;
+    # FETCH_CUT: an image that does not come. REFUSES: what the release was given refused. Neither touches a container;
+    # past them releases/starting is there until the containers answer, as the real one leaves it (RELEASE_EXIT).
+    [[ -z "${FETCH_CUT:-}" ]] || { echo "deploy: an image could not be fetched" >&2; exit 75; }
+    [[ -z "${REFUSES:-}" ]] || { echo "deploy: refused" >&2; exit 1; }
+    echo "$rev" > "$records/starting"
+    if [[ "${RELEASE_EXIT:-0}" == 0 ]]; then rm -f "$records/starting"; echo "t deployed $rev release" >> "$records/history"; else echo "t failed $rev release" >> "$records/history"; exit 1; fi ;;
   --again)
     grep -q " $rev " "$records/history" 2>/dev/null || { echo "never deployed here" >&2; exit 1; }
     if [[ "${AGAIN_EXIT:-0}" == 0 ]]; then echo "t started $rev again" >> "$records/history"; else echo "t failed $rev again" >> "$records/history"; exit 1; fi ;;
@@ -132,18 +139,20 @@ case "$mode" in
 esac
 EOF
 # curl: the edge's root certificate, the deep health (503 for the release named in BAD, or every release when ALL_BAD, or
-# for the first HEALTH_FAILS reads, as a container stopped and started again), and the relay, whose message and netrc it
-# keeps.
+# for the first HEALTH_FAILS reads, as a container stopped and started again; the header read on its input kept), and the
+# relay, whose message and netrc it keeps. EDGE_FAILS: the first asks for the root certificate the edge, starting, refuses.
 cat > "$TMPDIR/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >> "$TMPDIR/curl.calls"
 out='' url='' upload='' netrc=''
+[[ "$*" != *"-H @-"* ]] || cat > "$TMPDIR/curl.header"
 while (($#)); do
   case "$1" in -o) out=$2; shift ;; --url) url=$2; shift ;; --upload-file) upload=$2; shift ;; --netrc-file) netrc=$2; shift ;; http*) url=$1 ;; esac
   shift
 done
 case "$url" in
-  */root.crt) [[ -z "${EDGE_DOWN:-}" ]] || exit 7; echo cert > "$out" ;;
+  */root.crt) asked=$(($(cat "$TMPDIR/edge.asked" 2>/dev/null || echo 0) + 1)); echo "$asked" > "$TMPDIR/edge.asked"
+    ((asked > ${EDGE_FAILS:-0})) || exit 7; echo cert > "$out" ;;
   */api/health/deep)
     tag=$(git -C "$TWES_ROOT" describe --exact-match --tags HEAD 2>/dev/null)
     reads=$(($(cat "$TMPDIR/health.reads" 2>/dev/null || echo 0) + 1)); echo "$reads" > "$TMPDIR/health.reads"
@@ -184,6 +193,7 @@ cat > "$TMPDIR/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 # The images: loaded from an archive (kept), or pulled from the registry, which PULL_EXIT says does not answer.
 if [[ "$1" == load ]]; then cat > "$TMPDIR/docker.loaded"; exit 0; fi
+if [[ "$1 ${2:-}" == "image inspect" ]]; then [[ -n "${IMAGES_HERE:-}" ]]; exit; fi
 if [[ "$1" == pull ]]; then echo "${*: -1}" >> "$TMPDIR/docker.pulled"; exit "${PULL_EXIT:-0}"; fi
 if [[ "$1" == save ]]; then echo "$*" > "$TMPDIR/docker.save"; echo images > "$3"; exit "${SAVE_EXIT:-0}"; fi
 # Its volumes: each of VOLUMES there, removed one by one as asked (written down).
@@ -202,6 +212,8 @@ EOF
 # gpg: the real one, but failing to write the file SEAL_FAILS names, as a full disk would, or to open anything when
 # OPEN_FAILS is set, as an archive changed under it would.
 printf '#!/usr/bin/env bash\n[[ -z "${SEAL_FAILS:-}" || "$*" != *"$SEAL_FAILS"* ]] || exit 2\n[[ -z "${OPEN_FAILS:-}" || "$*" != *--decrypt* ]] || exit 2\nexec %q "$@"\n' "$(command -v gpg)" > "$TMPDIR/bin/gpg"
+# awk: the real one, but cut while it writes the values file again when VALUES_FULL is set, as a full disk would cut it.
+printf '#!/usr/bin/env bash\nif [[ -n "${VALUES_FULL:-}" && "$*" == *TWES_K* ]]; then %q "$@" | head -c 100; echo "awk: No space left on device" >&2; exit 2; fi\nexec %q "$@"\n' "$(command -v awk)" "$(command -v awk)" > "$TMPDIR/bin/awk"
 # sudo and systemctl: what they were asked is written down; systemctl fails when SYSTEMCTL_EXIT says so.
 printf '#!/usr/bin/env bash\necho "sudo $*" >> "$TMPDIR/systemd.calls"\nexec "$@"\n' > "$TMPDIR/bin/sudo"
 printf '#!/usr/bin/env bash\necho "systemctl $*" >> "$TMPDIR/systemd.calls"\nexit "${SYSTEMCTL_EXIT:-0}"\n' > "$TMPDIR/bin/systemctl"
@@ -242,7 +254,7 @@ shop() { # the clone, and its values beside it under its own folder
 twes() { # shop folder, then the command
   local d=$1; shift
   rm -f "$TMPDIR/grants.calls" "$TMPDIR/grants.sql" "$TMPDIR/demo-off" "$TMPDIR/deploy.calls" "$TMPDIR/curl.calls" "$TMPDIR/told" "$TMPDIR/mail.eml" "$TMPDIR/mail.netrc" "$TMPDIR/docker.tries" "$TMPDIR/seeded" \
-    "$TMPDIR/systemd.calls" "$TMPDIR/health.reads"
+    "$TMPDIR/systemd.calls" "$TMPDIR/health.reads" "$TMPDIR/edge.asked"
   mkdir -p "$d/units"
   (cd "$TMPDIR" && env PATH="$TMPDIR/bin:$PATH" TWES_VALUES="$d/etc/install.env" TWES_ROOT="$d/twes-in" TWES_PLATFORM="${PLATFORM:-linux}" TWES_SYSTEMD_DIR="$d/units" TWES_BIN_DIR="$d/bin" \
     TWES_HEALTH_PAUSE=0 TWES_DOCKER_PAUSE=0 TWES_DOCKER_TRIES=4 TWES_NOW="${AT:-$NOON}" bash "$d/twes-in/scripts/onprem/twes" "$@" 2>&1)
@@ -299,6 +311,19 @@ out=$(DOCKER_LATE=never twes "$d" start); check "Docker never answering: refused
 [[ -z "$(deployed)" ]]; check "  and nothing started" $? 0 "$(deployed)" ""
 out=$(twes "$d" start); check "Docker up already: no word about waiting" $? 0 "$out" "running:"
 [[ "$out" != *"Docker answered"* ]]; check "  (none)" $? 0 "$out" ""
+# A full disk takes no line more in the log: what is said is on the terminal, and nothing stops for it.
+d=$(installed); rm -f "$d/etc/state/twes.log"; mkdir "$d/etc/state/twes.log"
+out=$(twes "$d" start); check "a log that cannot be written: started all the same" $? 0 "$out" "running: https://localhost here"
+
+# The values file holds every key of the shop: written again on a full disk, it stays as it was.
+d=$(installed); mkdir -p "$TMPDIR/second-disk"; sed -i "s|^BACKUP_DIRECTORY=.*|BACKUP_DIRECTORY=$TMPDIR/second-disk|" "$d/etc/install.env"; cp "$d/etc/install.env" "$TMPDIR/values.before"
+out=$(VALUES_FULL=1 twes "$d" start); check "the values cannot be written again (a full disk): started all the same" $? 0 "$(deployed)" "--again"
+cmp -s "$TMPDIR/values.before" "$d/etc/install.env"; check "  the file byte for byte as it was" $? 0 "$(wc -c < "$d/etc/install.env") bytes" ""
+check "  no cut copy left beside it" 0 0 "[$(compgen -G "$d/etc/install.env.new.*")]" "[]"
+check "  said" 0 0 "$out" "BACKUP_FOLDER_ID could not be written in $d/etc/install.env"
+check "  and mailed for what it is, not as a drive unplugged" 0 0 "$(subject)" "Le dossier des sauvegardes n'a pas pu être nommé"
+out=$(VALUES_FULL=1 twes "$d" policy notify); check "  a policy that could not be written is not said to be" $? 1 "$out" "UPDATE_POLICY could not be written"
+rm -rf "$TMPDIR/second-disk"
 
 # schedule
 unit() { cat "$1/units/$2"; }
@@ -1067,13 +1092,15 @@ d=$(installed); rm "$d/etc/install.env"; out=$(twes "$d" status); check "no valu
 
 # What install.ps1 runs in Ubuntu before anything from the checkout runs, read out of install.ps1 itself and run with the
 # shop's folder as home: the tag HEAD is at, verified against the fingerprint the installer carries.
-checkout_check() { # shop folder
+installer_runs() { # the variable of install.ps1 holding the line, shop folder
   local line
-  line=$(sed -n "s/^\$verify = '\(.*\)'\$/\1/p" "$HERE/onprem/install.ps1")
-  [[ -n "$line" ]] || { echo "install.ps1 holds no \$verify line"; return 99; }
+  line=$(sed -n "s/^\$$1 = '\(.*\)'\$/\1/p" "$HERE/onprem/install.ps1")
+  [[ -n "$line" ]] || { echo "install.ps1 holds no \$$1 line"; return 99; }
   line=${line//\'\'/\'}; line=${line//RELEASE_KEY/$FPR}
-  (HOME=$1 bash -c "$line" 2>&1)
+  [[ "$line" != *'"'* ]] || { echo "a double quote, which Windows PowerShell drops"; return 98; }
+  (HOME=$2 bash -c "$line" 2>&1)
 }
+checkout_check() { installer_runs verify "$1"; } # shop folder
 d=$(installed); out=$(checkout_check "$d"); check "installer: a clean checkout at a tag the developer signed passes" $? 0 "$out" ""
 # Reading the checkout writes nothing: a refreshing git status takes git's lock, which a kill would leave behind.
 d=$(installed); git -C "$d/twes-in" ls-files -z | (cd "$d/twes-in" && xargs -0 -r touch -d @1893456000); index=$(stat -c %i "$d/twes-in/.git/index")

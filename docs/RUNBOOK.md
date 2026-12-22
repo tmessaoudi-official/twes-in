@@ -27,7 +27,8 @@ repository variable `PUBLISH_IMAGES` is `true`). Every image carries the commit 
 `org.opencontainers.image.revision` label, and `deploy.sh` refuses one that disagrees with its release. GitHub holds no
 credential of any server: staging pulls, production is deployed by hand.
 
-Every deployment by digest is written down beside its values: `releases/<commit>.env` (the three images it started) and
+Every deployment by digest is written down beside its values: `releases/<commit>.env` (the three images it started; found
+empty after a full disk, `deploy.sh --release` on that release's tag writes it again) and
 `releases/history` (one line per attempt: when, `deployed` or `failed`, the commit, `staging` or `release`).
 
 ## Setting up staging, once
@@ -512,6 +513,8 @@ with which disk. The same request goes through once room is made.
 4. Old images: `docker image prune -a` removes images no container uses; the previous release's are pulled back by a
    rollback anyway.
 5. Still full: grow the disk at the provider. Do not delete volumes.
+6. On a shop's computer, `twes start` once there is room: what it could not write while the disk was full (the backups'
+   folder's name, its own notes) stayed as it was, and is written then.
 
 ## A shop's clock ran ahead
 

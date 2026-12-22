@@ -10,8 +10,8 @@ check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo 
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 DIGEST=$(printf 'a%.0s' {1..64})
 # A checkout with the deploy script and the version script, committed and tagged as a release, and a docker that writes
-# down how compose was called and with which images, pulls whatever it is given, and says every image was built from
-# LABEL_REV.
+# down how compose was called and with which images, pulls whatever it is given (PULL_CUT: nothing comes), and says every
+# image was built from LABEL_REV. An up says whether releases/starting stood as it ran, when STARTING names it.
 repo() {
   local d; d=$(mktemp -d)
   mkdir -p "$d/scripts/deploy" "$d/api" "$d/web"
@@ -25,7 +25,8 @@ mkdir -p "$TMPDIR/bin"
 cat > "$TMPDIR/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 case "$1" in
-  pull) echo "${@: -1}" >> "$TMPDIR/docker.pulled"; [[ "$*" == *" -q"* ]] || echo "${@: -1}: Pull complete" ;;
+  pull) [[ -z "${PULL_CUT:-}" ]] || { echo "error pulling image: TLS handshake timeout" >&2; exit 18; }
+    echo "${@: -1}" >> "$TMPDIR/docker.pulled"; [[ "$*" == *" -q"* ]] || echo "${@: -1}: Pull complete" ;;
   image) [[ -z "${IMAGE_MISSING:-}" ]] || { echo "Error: No such image: ${@: -1}" >&2; exit 1; }; printf '%s\n' "${LABEL_REV:-}" ;;
   compose)
     # --reset: the counts (SUMMARY, exiting 3 when it names a fiscal record), the backup's label (BACKUP_LABEL), the
@@ -52,6 +53,7 @@ case "$1" in
     printf '%s\n' "API_BUILD_VERSION=${API_BUILD_VERSION:-}" "TWES_API_IMAGE=${TWES_API_IMAGE:-}" \
       "TWES_WEB_IMAGE=${TWES_WEB_IMAGE:-}" "TWES_DATABASE_IMAGE=${TWES_DATABASE_IMAGE:-}" \
       "TWES_SECRETS_DIGEST=${TWES_SECRETS_DIGEST:-}" "TWES_MOUNTS_DIGEST=${TWES_MOUNTS_DIGEST:-}" "$@" > "$TMPDIR/docker.args"
+    [[ "$*" != *" up "* || -z "${STARTING:-}" ]] || cat "$STARTING" > "$TMPDIR/starting.seen" 2>/dev/null || echo none > "$TMPDIR/starting.seen"
     exit "${COMPOSE_EXIT:-0}" ;;
 esac
 EOF
@@ -266,6 +268,16 @@ check "  over the installation's layers" 0 0 "$(called)" "-f compose.onprem.yaml
 [[ ! -f "$TMPDIR/docker.pulled" ]]; check "  and pulls nothing" $? 0 "" ""
 check "  and is written down" 0 0 "$(tail -1 "$(dirname "$e")/releases/history" 2>&1)" "started $head again"
 
+# The record is what a start reads: written again at each one, a full disk or a cut would empty it, and every later start
+# would refuse. One an earlier version emptied so says what writes it again.
+d=$(repo); e=$(onprem_values); head=$(git -C "$d" rev-parse HEAD); annotate "$d" "$(release_lines "$head")"; run "$d" --release "$e" >/dev/null
+k=$(dirname "$e")/releases/$head.env; touch -d @1700000000 "$k"; was=$(stat -c '%i %Y' "$k")
+run "$d" --again "$e" >/dev/null; check "a start again writes nothing in the record it read" 0 0 "[$(stat -c '%i %Y' "$k")]" "[$was]"
+run "$d" --release "$e" >/dev/null; [[ "$(stat -c %i "$k")" != "${was% *}" && ! -e "$k.new" ]]; check "  a deployment writes it whole, beside it, then moves it there" $? 0 "$(ls "$(dirname "$k")")" ""
+: > "$k"
+out=$(run "$d" --again "$e"); check "a record found empty names what writes it again" $? 1 "$out" "is empty (a disk once full, or a power cut): deploy the release again with --release"
+out=$(run "$d" --release "$e"); check "  which does" $? 0 "$(cat "$k")" "TWES_REVISION=$head"
+
 d=$(repo); e=$(onprem_values); annotate "$d" "$(release_lines "$(git -C "$d" rev-parse HEAD)")"
 out=$(run "$d" --again "$e"); check "a release never deployed here is refused" $? 1 "$out" "never deployed here"
 [[ -z "$(called)" ]]; check "  and nothing starts" $? 0 "" ""
@@ -363,6 +375,13 @@ check "  the file still its owner's alone" 0 0 "$(stat -c %a "$e")" "600"
 before=$(sha256sum < "$e")
 out=$(SECRETS=NEW_KEY run "$d" --release "$e"); check "  run again: nothing to fill" $? 0 "$out" "running"
 check "  the file unchanged, the secret not made twice" 0 0 "$(sha256sum < "$e")" "$before"
+# Stopped half way (a full disk, a default it cannot make), the one file holding every key is as it was: a secret cut
+# short in it would be taken for the shop's own by every later update.
+d=$(defaults_repo $'SHOP_GREETING=Bonjour\nNEW_KEY=generate:32'); e=$(onprem_values); before=$(sha256sum < "$e")
+printf '#!/usr/bin/env bash\necho "chmod: No space left on device" >&2\n[[ "$*" != *.new.* ]] || exit 1\nexec %q "$@"\n' "$(command -v chmod)" > "$TMPDIR/bin/chmod"; chmod +x "$TMPDIR/bin/chmod"
+out=$(SECRETS=NEW_KEY run "$d" --release "$e"); check "filling the values stopped half way: refused" $? 1 "$out" "No space left"
+rm -f "$TMPDIR/bin/chmod"
+check "  the file as it was, nothing left beside it but its copy" 0 0 "$(sha256sum < "$e")[$(compgen -G "$e.new.*")]" "$before[]"
 d=$(defaults_repo 'SHOP_GREETING=Bonjour'); e=$(onprem_values $'SHOP_GREETING=Salut\n')
 out=$(run "$d" --release "$e"); check "a value the shop set is never replaced" $? 0 "$out" "running"
 check "  it stays its own" 0 0 "$(grep -c '^SHOP_GREETING=' "$e"):$(grep '^SHOP_GREETING=' "$e")" "1:SHOP_GREETING=Salut"
