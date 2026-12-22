@@ -268,6 +268,63 @@ out=$(gate --root "$d" 2>&1)
 code=$?
 check "an interpolated label key is named, however many the others give" "$code" 1 "$out" "ShopSettings.php:7: builds a label key at run time"
 
+# The other ways PHP puts a string together: none leaves the key written out.
+built() { # what, the label as PHP writes it, the line named
+  local d out code; d=$(repo) && translations "$d"
+  LABEL="$2" python3 - "$d" <<'PY'
+import os, pathlib, sys
+p = pathlib.Path(sys.argv[1], 'api/src/Shop/Application/ShopSettings.php')
+p.write_text(p.read_text().replace("'settings.shop.colour'", os.environ['LABEL']))
+PY
+  out=$(gate --root "$d" 2>&1); code=$?
+  check "$1" "$code" 1 "$out" "$3"
+}
+built "a label key built by sprintf is named" "\\sprintf('settings.shop.%s', \$name)" "ShopSettings.php:7: builds a label key at run time"
+built "  and one joined on the next line" "'settings.shop.'
+            .\$name" "ShopSettings.php:7: builds a label key at run time"
+built "  and a whole key something is added to on the next line" "'settings.shop.hours'
+            .\$name" "ShopSettings.php:7: builds a label key at run time"
+built "  and one whose head is written apart" "implode('.', ['settings', 'shop', \$name])" "ShopSettings.php:7: gives no label key written out"
+
+# A label a comment quotes is no declaration's, and one handed to a function of the file is written out where it is handed.
+d=$(repo) && translations "$d"
+python3 - "$d" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1], 'api/src/Shop/Application/ShopSettings.php')
+p.write_text(p.read_text().replace("        yield new SettingDefinition('shop.colour', SettingType::Text, '', $c, $l, 'settings.shop.colour', 'shop');", """        // Never 'settings.shop.'.$name: this gate's keys are written out.
+        yield $this->text('shop.colour', 'settings.shop.colour');""").replace("    }\n}\n", """    }
+
+    private function text(string $key, string $labelKey): SettingDefinition
+    {
+        return new SettingDefinition(
+            $key,
+            SettingType::Text,
+            '',
+            $c,
+            $l,
+            $labelKey,
+            'shop',
+        );
+    }
+}
+"""))
+PY
+grep -q '$labelKey,' "$d/api/src/Shop/Application/ShopSettings.php" || echo "  FIXTURE the helper was not written"
+out=$(gate --root "$d" 2>&1)
+code=$?
+check "a label handed to the file's own function is read where it is written" "$code" 0 "$out" "3 settings, 1 platform numbers"
+
+# A declaration wrapped over lines is one declaration: its type and its label no longer share a line.
+d=$(repo) && translations "$d" platform
+python3 - "$d" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1], 'api/src/Shop/Application/ShopSettings.php')
+p.write_text(p.read_text().replace("SettingType::Int, 1, $c, $l, 'settings.platform.seats'", "SettingType::Int, 1, $c, $l,\n            'settings.platform.seats'"))
+PY
+out=$(SETTING_PLATFORM_FLOOR=0 SETTING_LABELS_FLOOR=2 SETTING_CHAINS_FLOOR=2 SETTING_CHOICES_FLOOR=2 bash "$GATE" --root "$d" 2>&1)
+code=$?
+check "a platform number declared over two lines is still labelled" "$code" 1 "$out" "fr: settings.platform.seats"
+
 d=$(repo) && translations "$d"
 printf "<?php\nreturn new SettingDefinition(self::KEY, SettingType::Int, 1, \$c, \$l, self::LABEL, 'shop');\n" > "$d/api/src/Shop/Application/TillSettings.php"
 git -C "$d" add -A
@@ -292,6 +349,11 @@ out=$(bash "$GATE" --root "$d" 2>&1)
 code=$?
 check "a tree with no declaration at all fails" "$code" 1 "$out" "discovery pattern is broken"
 
+
+# A reading cut short is no reading: what it had not reached was never held.
+d=$(repo) && translations "$d"; mkdir "$d/bin"; printf '#!/bin/sh\nexit 3\n' > "$d/bin/python3"; chmod +x "$d/bin/python3"
+out=$(PATH="$d/bin:$PATH" gate --root "$d" 2>&1)
+check "a reading that stopped before its end is refused by its own name" $? 1 "$out" "stopped before its end"
 
 # The languages labelled are the catalogue's, so switching one on asks for its labels.
 d=$(repo) && translations "$d" && speaks "$d" fr en ar
