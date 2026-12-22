@@ -74,8 +74,6 @@ final class CommandsAndQueriesTest extends TestCase
         Files::class => 'the bytes of a file, stored by the use case that keeps them, inside its transaction',
         ProvisionCompany::class => 'a part of creating a company and of the seed, inside their transaction',
         SyncCustomerTaxRegimes::class => 'release data converged at every start, which no person changes',
-        BeginTotpEnrolment::class => 'a pending secret that changes nothing about the account; confirming it is audited',
-        BeginTotpReplacement::class => 'a new app\'s secret waiting beside the one in force, which changes nothing about signing in; confirming it is audited',
         PasskeyAssertions::class => "a passkey's signature counter, kept by the sign-in or step-up that audits it",
         NotificationCentre::class => 'whether a person has read their own notifications',
         NotificationPreferences::class => 'how a person chooses to be told their own notifications, as reading them is',
@@ -90,6 +88,8 @@ final class CommandsAndQueriesTest extends TestCase
 
     /** Commands whose change is on record otherwise than by an audit entry of their own, and how. */
     private const array RECORDED_OTHERWISE = [
+        BeginTotpEnrolment::class => 'a pending secret that changes nothing about the account; confirming it is audited',
+        BeginTotpReplacement::class => 'a new app\'s secret waiting beside the one in force, which changes nothing about signing in; confirming it is audited',
         PasswordAttempts::class => 'a count of wrong guesses toward the lockout, not a change to the account',
         KeepAccountLanguage::class => "a copy of the person's own choice of screen language, which their settings keep unaudited as every personal preference",
         DrawStockMap::class => 'it composes the venue and the stock locations, each recording its own entry',
