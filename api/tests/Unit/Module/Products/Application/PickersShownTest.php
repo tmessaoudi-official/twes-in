@@ -17,6 +17,7 @@ use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\CustomerKind;
 use App\Module\Customers\Domain\ValueObject\CustomerProfile;
 use App\Module\Products\Application\CustomerPrice;
+use App\Module\Products\Application\CustomerScreenPrices;
 use App\Module\Products\Application\CustomerScreenProducts;
 use App\Module\Products\Application\PickProducts;
 use App\Module\Products\Domain\Model\Product;
@@ -83,7 +84,10 @@ final class PickersShownTest extends TestCase
         $photos->method('mainPhotoIdsOf')->willReturn([]);
         $prices = new CustomerPrice(new InMemoryTaxComponents(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::scales(), new ExcludedTaxFamilies(ShippedFiscalPresets::presets()));
 
-        self::assertCount($shown, new CustomerScreenProducts($products, $prices, $photos, $shown)->matching($company, 'Article'));
+        $starting = self::createStub(CustomerScreenPrices::class);
+        $starting->method('startingPrice')->willReturnCallback(static fn (Product $product): string => $product->getDetails()->unitPriceNet);
+
+        self::assertCount($shown, new CustomerScreenProducts($products, $prices, $starting, $photos, $shown)->matching($company, 'Article'));
     }
 
     /** @return iterable<string, array{int}> */

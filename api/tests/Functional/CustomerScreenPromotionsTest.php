@@ -21,7 +21,10 @@ use App\Module\Customers\Domain\ValueObject\CustomerProfile;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
+use App\Settings\Domain\Model\Setting;
+use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -97,6 +100,53 @@ final class CustomerScreenPromotionsTest extends ApiTestCase
         $this->getJson($this->path([$this->screw, $this->nut]));
 
         self::assertSame([], $this->arrayAt($this->json(), 'items'));
+    }
+
+    /**
+     * What the screen offers is what a document would charge: with several lists for everyone on one product, the one
+     * the company's rule keeps, at every quantity a row names.
+     *
+     * @param array<string, list<array{string, string}>> $lists  the rows of each list by its name, a minimum quantity and a net price
+     * @param list<array{string, string}>                $offers the prices offered, taxes included, and the quantity each starts at
+     */
+    #[DataProvider('severalLists')]
+    public function testOnlyThePriceADocumentWouldStartAtIsOffered(string $tie, array $lists, array $offers, string $shown): void
+    {
+        $this->em()->persist(new Setting(SettingAddress::company($this->company), 'price_list.same_kind_tie', $tie, self::heldNow()));
+        $this->em()->flush();
+        $this->signedIn(['product.read', 'product.write']);
+        foreach ($lists as $name => $rows) {
+            $this->aList($name, [], array_map(fn (array $row): array => [$this->screw, ...$row], $rows));
+        }
+
+        $this->getJson($this->path([$this->screw]));
+        self::assertSame($offers, array_map(static fn (mixed $row): array => \is_array($row) ? [$row['price'] ?? null, $row['minQuantity'] ?? null] : [], $this->arrayAt($this->json(), 'items')));
+
+        $this->getJson('/api/companies/'.$this->company->getId()->toRfc4122().'/customer-screen/products?q=ART-001');
+        self::assertSame([$shown], array_column($this->arrayAt($this->json(), 'items'), 'finalPrice'), 'never under what one piece is charged');
+    }
+
+    /** @return iterable<string, array{string, array<string, list<array{string, string}>>, list<array{string, string}>, string}> */
+    public static function severalLists(): iterable
+    {
+        $two = ['Soldes' => [['1', '15']], 'Saison' => [['1', '18']]];
+        yield 'the lower price kept' => ['lowest', $two, [['17.850', '1.000']], '23.800'];
+        yield 'the higher price kept' => ['highest', $two, [['21.420', '1.000']], '23.800'];
+        yield 'a list above the shelf kept' => ['highest', ['Soldes' => [['1', '15']], 'Cher' => [['1', '22']]], [], '26.180'];
+        yield 'a larger quantity that costs more elsewhere' => ['lowest', ['Soldes' => [['1', '15']], 'Lot' => [['10', '18']]], [['17.850', '1.000']], '23.800'];
+        yield 'a list of its own from ten pieces' => ['lowest', ['Soldes' => [['1', '18']], 'Lot' => [['10', '15']]], [['21.420', '1.000'], ['17.850', '10.000']], '23.800'];
+    }
+
+    public function testNothingIsOfferedWhileThePriceListsAreSwitchedOff(): void
+    {
+        $this->createUser('owner@twes.local', 'password-1234', $this->company);
+        $this->login('owner@twes.local', 'password-1234');
+        $this->aList('Soldes', [], [[$this->screw, '1', '15']]);
+        $this->sendJson('PUT', '/api/companies/'.$this->company->getId()->toRfc4122().'/modules/price_lists', ['enabled' => false]);
+        self::assertResponseIsSuccessful();
+
+        $this->getJson($this->path([$this->screw]));
+        self::assertSame([], $this->json()['items'] ?? [], 'a document starts at the shelf price then');
     }
 
     public function testOnlyTheProductsAskedForAreAnswered(): void

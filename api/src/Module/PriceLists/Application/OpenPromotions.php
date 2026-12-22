@@ -15,15 +15,16 @@ use BcMath\Number;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * What the customer screen may say of a promotion: a price list tied to no customer and no group, active and inside its
- * dates on the day asked, whose row prices a product under its shelf price. The row is the final tax-included price
- * counted as every document counts it, the minimum quantity it asks and the dates it runs between, and nothing else:
- * not the list's name, not what it is for. A list tied to a customer or a group never reaches this screen, because the
- * person looking at it is nobody in particular.
+ * What the customer screen may say of a promotion: the price a document would start at for nobody in particular
+ * (`ResolveUnitPrice`), at each quantity a row of a list for everyone names, where it is under the shelf price. Two lists
+ * for everyone never both show: the one the company's rule keeps does. The row is the final tax-included price counted as
+ * every document counts it, the quantity it starts at and the dates its list runs between, and nothing else: not the
+ * list's name, not what it is for. A list tied to a customer or a group never reaches this screen, because the person
+ * looking at it is nobody in particular.
  */
 final readonly class OpenPromotions
 {
-    public function __construct(private PriceListRepository $lists, private TaxedPrices $prices)
+    public function __construct(private PriceListRepository $lists, private ResolveUnitPrice $resolve, private TaxedPrices $prices)
     {
     }
 
@@ -34,34 +35,41 @@ final readonly class OpenPromotions
      */
     public function among(Company $company, array $productIds, \DateTimeImmutable $on): array
     {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $productIds);
-        $rows = [];
+        $wanted = array_flip(array_map(static fn (Uuid $id): string => $id->toRfc4122(), $productIds));
+        $products = $quantities = $dates = [];
         // No customer and no group asked for, so `applicable` answers exactly the lists made for everyone.
         foreach ($this->lists->applicable($company->getId(), $on, null, null) as $list) {
+            $dates[$list->getId()->toRfc4122()] = ['startsOn' => $list->getValidFrom()?->format('Y-m-d'), 'endsOn' => $list->getValidTo()?->format('Y-m-d')];
             foreach ($list->getItems() as $item) {
-                $product = $item->getProduct();
-                $shelf = $product->getDetails()->unitPriceNet;
-                if (!\in_array($product->getId()->toRfc4122(), $wanted, true) || !is_numeric($shelf) || -1 !== new Number($item->getUnitPriceNet())->compare(new Number($shelf))) {
-                    continue;
+                $id = $item->getProduct()->getId()->toRfc4122();
+                if (isset($wanted[$id])) {
+                    $products[$id] = $item->getProduct();
+                    $quantities[$id][$item->getMinQuantity()] = $item->getMinQuantity();
                 }
-                $rows[] = [
-                    'productId' => $product->getId()->toRfc4122(),
-                    'price' => $this->prices->of($product, 1, $item->getUnitPriceNet()),
-                    'minQuantity' => $item->getMinQuantity(),
-                    'startsOn' => $list->getValidFrom()?->format('Y-m-d'),
-                    'endsOn' => $list->getValidTo()?->format('Y-m-d'),
-                ];
             }
         }
-        usort($rows, static fn (array $a, array $b): int => ($a['productId'] <=> $b['productId'])
-            ?: new Number($a['minQuantity'])->compare($b['minQuantity'])
-            ?: self::decimal($a['price'])->compare(self::decimal($b['price'])));
+        ksort($products);
+        $rows = [];
+        foreach ($products as $id => $product) {
+            $shelf = self::decimal($product->getDetails()->unitPriceNet);
+            $before = $shelf;
+            usort($quantities[$id], static fn (string $a, string $b): int => self::decimal($a)->compare(self::decimal($b)));
+            foreach ($quantities[$id] as $quantity) {
+                $starts = $this->resolve->of($product, null, $quantity, $on);
+                $price = self::decimal($starts->unitPriceNet);
+                // The price a smaller quantity already has is no other offer.
+                if (null !== $starts->priceListId && -1 === $price->compare($shelf) && 0 !== $price->compare($before)) {
+                    $rows[] = ['productId' => $id, 'price' => $this->prices->of($product, 1, $starts->unitPriceNet), 'minQuantity' => $quantity, ...$dates[$starts->priceListId->toRfc4122()]];
+                }
+                $before = $price;
+            }
+        }
 
         return $rows;
     }
 
-    private static function decimal(string $price): Number
+    private static function decimal(string $value): Number
     {
-        return is_numeric($price) ? new Number($price) : throw new \LogicException(\sprintf('A price read as "%s".', $price));
+        return is_numeric($value) ? new Number($value) : throw new \LogicException(\sprintf('A decimal read as "%s".', $value));
     }
 }

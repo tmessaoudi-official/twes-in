@@ -14,6 +14,7 @@ use App\Module\Products\Domain\Repository\ProductPhotoRepository;
 use App\Module\Products\Domain\Repository\ProductRepository;
 use App\Module\Products\Domain\ValueObject\BarcodeRole;
 use App\Tenancy\Domain\Model\Company;
+use BcMath\Number;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -25,7 +26,7 @@ use Symfony\Component\Uid\Uuid;
 final readonly class CustomerScreenProducts
 {
     /** @param int $shown what the screen lists at once, a few for a customer to read, the operator's `app.customer_screen.shown` */
-    public function __construct(private ProductRepository $products, private CustomerPrice $prices, private ProductPhotoRepository $photos, private int $shown)
+    public function __construct(private ProductRepository $products, private CustomerPrice $prices, private CustomerScreenPrices $starting, private ProductPhotoRepository $photos, private int $shown)
     {
     }
 
@@ -49,9 +50,21 @@ final readonly class CustomerScreenProducts
             'name' => $product->getDetails()->name,
             'reference' => $product->getReference(),
             'barcode' => self::ownBarcode($product),
-            'finalPrice' => $this->prices->of($product, 1),
+            'finalPrice' => $this->prices->of($product, 1, $this->priceShown($product)),
             'photoId' => $photoId,
         ];
+    }
+
+    /**
+     * The shelf price, a promotion under it being offered beside it, unless a document would start one piece above it (a
+     * dearer price list for everyone): the price shown is never under the one charged.
+     */
+    private function priceShown(Product $product): string
+    {
+        $shelf = $product->getDetails()->unitPriceNet;
+        $starting = $this->starting->startingPrice($product);
+
+        return is_numeric($shelf) && is_numeric($starting) && 1 === new Number($starting)->compare(new Number($shelf)) ? $starting : $shelf;
     }
 
     /** The unit barcode, else an internal one: a supplier's code and a pack's are not what a customer reads on a shelf. */
