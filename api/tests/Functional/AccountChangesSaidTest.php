@@ -141,7 +141,7 @@ final class AccountChangesSaidTest extends ApiTestCase
         $requests = static::getContainer()->get('request_stack');
         $requests->push(Request::create('/api/auth/login', 'POST', server: ['REMOTE_ADDR' => '203.0.113.9']));
         try {
-            static::getContainer()->get(RecordFailedLogin::class)->handle(new FailedLoginAttempt($user->getId(), $user->getEmail()->value, 'invalid_credentials', true));
+            static::getContainer()->get(RecordFailedLogin::class)->handle(new FailedLoginAttempt($user->getId(), 'invalid_credentials', true));
         } finally {
             $requests->pop();
         }

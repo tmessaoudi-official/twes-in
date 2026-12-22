@@ -58,12 +58,9 @@ final readonly class SecondFactorLockout
         return null !== $user && $this->lock->holdsFor($user);
     }
 
-    /**
-     * One guess spent. The email is left out: the pending marker holds an id and nothing else, and the audit row
-     * points at the user anyway.
-     */
+    /** One guess spent. */
     public function recordWrongCode(Uuid $userId): void
     {
-        $this->recordFailedLogin->handle(new FailedLoginAttempt($userId, null, self::WRONG_CODE, wrongCredential: true));
+        $this->recordFailedLogin->handle(new FailedLoginAttempt($userId, self::WRONG_CODE, wrongCredential: true));
     }
 }

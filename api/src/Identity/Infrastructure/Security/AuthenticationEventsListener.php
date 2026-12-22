@@ -13,7 +13,6 @@ use App\Identity\Application\Login\FailedLoginAttempt;
 use App\Identity\Application\Login\RecordFailedLogin;
 use App\Identity\Application\Login\RecordLogout;
 use App\Identity\Application\Login\RecordSuccessfulLogin;
-use App\Shared\Domain\Service\TypedText;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Core\Exception\BadCredentialsException;
@@ -61,7 +60,7 @@ final readonly class AuthenticationEventsListener
         }
         $reason = $exception instanceof TooManyLoginAttemptsAuthenticationException ? 'throttled' : (new \ReflectionClass($exception))->getShortName();
 
-        $this->recordFailedLogin->handle(new FailedLoginAttempt($userId, self::attemptedEmail($event), $reason, $exception instanceof BadCredentialsException));
+        $this->recordFailedLogin->handle(new FailedLoginAttempt($userId, $reason, $exception instanceof BadCredentialsException));
     }
 
     #[AsEventListener]
@@ -72,20 +71,5 @@ final readonly class AuthenticationEventsListener
             $this->recordLogout->handle($account->getId());
         }
         $event->setResponse(new Response(null, Response::HTTP_NO_CONTENT));
-    }
-
-    private static function attemptedEmail(LoginFailureEvent $event): ?string
-    {
-        $raw = $event->getRequest()->getContent();
-        if ('' === $raw) {
-            return null;
-        }
-        try {
-            $body = json_decode($raw, true, 8, \JSON_THROW_ON_ERROR);
-        } catch (\JsonException) {
-            return null;
-        }
-
-        return \is_array($body) && \is_string($body['email'] ?? null) ? mb_substr(mb_strtolower(TypedText::trimmed($body['email'])), 0, 254) : null;
     }
 }

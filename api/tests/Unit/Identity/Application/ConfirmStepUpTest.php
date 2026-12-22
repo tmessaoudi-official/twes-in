@@ -154,7 +154,7 @@ final class ConfirmStepUpTest extends TestCase
     {
         $failures = new RecordFailedLogin($this->users, $this->addressLocks, new \App\Tests\Support\FixedCallerAddress(), new InMemoryAuditTrail(), new RecordedSecurityNotices(), new \App\Identity\Application\Account\AccountChanges(new InMemoryMemberships(), new \App\Tests\Support\RecordingLiveChanges()), new \App\Tests\Support\RecordingRealtimeCuts(), new \App\Tests\Support\FakeTransactions(), $this->clock, 5, 50, 'PT15M');
         for ($i = 0; $i < 5; ++$i) {
-            $failures->handle(new FailedLoginAttempt($this->user->getId(), 'someone@example.test', 'test', true));
+            $failures->handle(new FailedLoginAttempt($this->user->getId(), 'test', true));
         }
 
         try {

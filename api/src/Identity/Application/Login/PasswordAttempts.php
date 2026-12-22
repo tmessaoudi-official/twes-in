@@ -38,7 +38,7 @@ final readonly class PasswordAttempts
             return true;
         }
         // The count and its audit row are stored together.
-        $this->transactions->run(fn () => $this->failures->handle(new FailedLoginAttempt($user->getId(), $user->getEmail()->value, $reason, true)));
+        $this->transactions->run(fn () => $this->failures->handle(new FailedLoginAttempt($user->getId(), $reason, true)));
 
         return false;
     }

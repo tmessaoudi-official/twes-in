@@ -116,7 +116,7 @@ final class RecordFailedLoginTest extends TestCase
         for ($i = 0; $i < 4; ++$i) {
             $this->wrongPassword();
         }
-        $this->useCase->handle(new FailedLoginAttempt($this->user->getId(), null, SecondFactorLockout::WRONG_CODE, wrongCredential: true));
+        $this->useCase->handle(new FailedLoginAttempt($this->user->getId(), SecondFactorLockout::WRONG_CODE, wrongCredential: true));
 
         self::assertSame([SecurityChange::SecondFactorAddressLocked], $this->notices->told);
         self::assertEquals([$this->clock->now()->modify('+15 minutes')], $this->notices->until);
@@ -162,7 +162,7 @@ final class RecordFailedLoginTest extends TestCase
     public function testARefusalThatIsNotAWrongPasswordLeavesTheCounterAlone(): void
     {
         // Already locked, disabled, throttled: retrying must not extend the lock without end.
-        $this->useCase->handle(new FailedLoginAttempt($this->user->getId(), 'u@example.test', 'CustomUserMessageAccountStatusException', wrongCredential: false));
+        $this->useCase->handle(new FailedLoginAttempt($this->user->getId(), 'CustomUserMessageAccountStatusException', wrongCredential: false));
 
         self::assertSame(0, $this->user->getFailedLoginCount());
         self::assertSame([], $this->locks->rows);
@@ -171,7 +171,7 @@ final class RecordFailedLoginTest extends TestCase
 
     public function testAnUnknownAccountIsAuditedWithNothingToPointAt(): void
     {
-        $this->useCase->handle(new FailedLoginAttempt(null, 'nobody@example.test', 'BadCredentialsException', wrongCredential: true));
+        $this->useCase->handle(new FailedLoginAttempt(null, 'BadCredentialsException', wrongCredential: true));
 
         $entry = $this->audit->entries[0];
         self::assertNull($entry->entityId);
@@ -181,6 +181,6 @@ final class RecordFailedLoginTest extends TestCase
 
     private function wrongPassword(): void
     {
-        $this->useCase->handle(new FailedLoginAttempt($this->user->getId(), 'u@example.test', 'BadCredentialsException', wrongCredential: true));
+        $this->useCase->handle(new FailedLoginAttempt($this->user->getId(), 'BadCredentialsException', wrongCredential: true));
     }
 }
