@@ -26,7 +26,11 @@ use App\ImportExport\Domain\ValueObject\ImportJobKind;
 use App\ImportExport\Domain\ValueObject\ImportJobStatus;
 use App\ImportExport\Infrastructure\Http\ImportRequests;
 use App\ImportExport\Infrastructure\Messenger\RunImportJob;
+use App\Records\Domain\Exception\RemovalNoLongerPending;
+use App\Records\Domain\ValueObject\RemovalKind;
+use App\Records\Domain\ValueObject\RemovalState;
 use App\Shared\Application\Spreadsheet\SpreadsheetFormat;
+use App\Shared\Application\Spreadsheet\TextEncoding;
 use App\Shared\Application\Spreadsheet\UnreadableSpreadsheet;
 use App\Shared\Infrastructure\Http\ReceivedFile;
 use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
@@ -50,9 +54,11 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
         $subject = new Parameter('subject', 'path', 'What is imported, such as `customers`', true, schema: ['type' => 'string', 'pattern' => '^[a-z-]+$']);
         $json = static fn (array $schema): \ArrayObject => new \ArrayObject(['application/json' => new MediaType(new \ArrayObject($schema))]);
         $lines = ['type' => 'array', 'items' => ['type' => 'integer']];
+        $encodings = array_map(static fn (TextEncoding $encoding): string => $encoding->value, TextEncoding::cases());
+        $read = ['type' => ['string', 'null'], 'enum' => [...$encodings, null], 'description' => 'What a CSV was read as, the one chosen or the one found on it; null for a workbook, or where none fits.'];
         $report = [
             'type' => 'object',
-            'required' => ['committed', 'created', 'updated', 'unchanged', 'rejected', 'changes', 'notes', 'alreadyImportedAt', 'run'],
+            'required' => ['committed', 'created', 'updated', 'unchanged', 'rejected', 'changes', 'notes', 'alreadyImportedAt', 'encoding', 'run'],
             'properties' => [
                 'committed' => ['type' => 'boolean', 'description' => 'Whether the file was stored: never for a preview, nor while a row is rejected.'],
                 'created' => $lines + ['description' => 'The file’s own line numbers, empty lines counted.'],
@@ -90,16 +96,18 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                     ],
                 ]],
                 'alreadyImportedAt' => ['type' => ['string', 'null'], 'format' => 'date-time', 'description' => 'When this very file (the same bytes) was last imported into this subject, committed; null when it never was.'],
+                'encoding' => $read,
                 'run' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'The import kept, which `POST …/import-runs/{id}/undo-job` takes back within its day; null for a preview or a file stopped on rejected rows.'],
             ],
         ];
         $refused = [
             'type' => 'object',
-            'required' => ['error'],
+            'required' => ['error', 'columns', 'limit', 'encoding'],
             'properties' => [
-                'error' => ['type' => 'string', 'enum' => [UnreadableImport::UNREADABLE, UnreadableImport::EMPTY, UnreadableImport::UNKNOWN_COLUMNS, UnreadableImport::DUPLICATE_COLUMNS, UnreadableImport::MISSING_COLUMNS, UnreadableImport::TOO_MANY_ROWS, UnreadableImport::INVALID_PAIRING, UnreadableImport::UNREADABLE_ENCODING, UnreadableSpreadsheet::DOCUMENT_TYPE]],
+                'error' => ['type' => 'string', 'enum' => [UnreadableImport::UNREADABLE, UnreadableImport::EMPTY, UnreadableImport::UNKNOWN_COLUMNS, UnreadableImport::DUPLICATE_COLUMNS, UnreadableImport::MISSING_COLUMNS, UnreadableImport::TOO_MANY_ROWS, UnreadableImport::INVALID_PAIRING, UnreadableImport::UNREADABLE_ENCODING, UnreadableImport::ALREADY_IMPORTED, UnreadableSpreadsheet::DOCUMENT_TYPE]],
                 'columns' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The columns the reason names.'],
                 'limit' => ['type' => ['integer', 'null'], 'description' => 'The row cap, for `too_many_rows`.'],
+                'encoding' => $read,
             ],
         ];
 
@@ -139,6 +147,53 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                 ]]],
             ],
         ];
+        $label = ['type' => 'object', 'required' => ['id', 'label'], 'properties' => ['id' => ['type' => 'string', 'format' => 'uuid'], 'label' => ['type' => 'string']]];
+        $restored = [
+            'type' => 'object',
+            'required' => ['id', 'kind', 'subject', 'kept', 'items', 'removedAt', 'effectiveAt', 'state'],
+            'properties' => [
+                'id' => ['type' => 'string', 'format' => 'uuid', 'description' => 'The delete put back.'],
+                'kind' => ['type' => 'string', 'enum' => array_map(static fn (RemovalKind $kind): string => $kind->value, RemovalKind::cases())],
+                'subject' => ['type' => 'string'],
+                'kept' => ['description' => 'The record a merge kept; null for anything else.', 'oneOf' => [$label, ['type' => 'null']]],
+                'items' => ['type' => 'array', 'description' => 'The records put back.', 'items' => $label],
+                'removedAt' => ['type' => 'string', 'format' => 'date-time'],
+                'effectiveAt' => ['type' => 'string', 'format' => 'date-time', 'description' => 'When it would have been final.'],
+                'state' => ['type' => 'string', 'enum' => array_map(static fn (RemovalState $state): string => $state->value, RemovalState::cases())],
+            ],
+        ];
+        $params = ['type' => 'object', 'additionalProperties' => ['type' => ['string', 'integer']], 'description' => 'What the translation names.'];
+        $reports = [
+            $report,
+            $refused,
+            $undone,
+            ['type' => 'object', 'required' => ['stands'], 'properties' => ['stands' => ['type' => 'array', 'items' => $kept, 'description' => 'An undo refused: where stock others stand on since keeps the import whole, empty for another reason.']]],
+            $restored,
+            ['type' => 'object', 'required' => ['table'], 'properties' => ['table' => ['type' => 'string', 'description' => 'A restore refused: whose records written since are in its way.']]],
+            ['type' => 'object', 'required' => ['bytes'], 'properties' => ['bytes' => ['type' => 'integer', 'description' => 'A file written: its size, fetched at `GET …/export-jobs/{id}/file`.']]],
+            ['type' => 'object', 'required' => ['filter', 'why', 'refusal', 'params'], 'properties' => [
+                'filter' => ['type' => 'string', 'description' => 'The filter a list\'s file cannot be made under.'],
+                'why' => ['type' => 'string', 'description' => 'The reason in English.'],
+                'refusal' => ['type' => 'string', 'description' => 'A stable reason, translated by the screen.'],
+                'params' => $params,
+            ]],
+            ['type' => 'object', 'required' => ['field', 'message', 'reason', 'params', 'answer'], 'properties' => [
+                'field' => ['type' => ['string', 'null'], 'description' => 'What was asked that a module\'s file cannot be made of; null for the whole of it.'],
+                'message' => ['type' => 'string', 'description' => 'The reason in English.'],
+                'reason' => ['type' => 'string', 'description' => 'A stable reason, translated by the screen.'],
+                'params' => $params,
+                'answer' => ['type' => ['object', 'null'], 'description' => 'The refusal the module words itself, as the file\'s address answers it.'],
+            ]],
+            ['type' => 'null'],
+        ];
+        $named = static fn (string ...$codes): string => implode(', ', array_map(static fn (string $code): string => "`$code`", $codes));
+        $why = \sprintf(
+            'Why the job did not end done. Any job: %s, or the person no longer acting for the company. A file: its refusal, as the report names it. An undo: %s. A restore: %s. A file to write: %s.',
+            $named(RunImportJob::STEP_UP_REQUIRED, RunImportJob::NOT_FOUND, RunImportJob::WORKER_STOPPED, RunImportJob::FAILED),
+            $named(ImportNotUndoable::UNDONE, ImportNotUndoable::FINAL, ImportNotUndoable::STOCK_STANDS),
+            $named(RemovalNoLongerPending::FINAL, RemovalNoLongerPending::RESTORED, RemovalNoLongerPending::MERGE_UNDONE, RunImportJob::RESTORE_CONFLICT),
+            $named(RunImportJob::FILTER_REFUSED, RunImportJob::FILE_REFUSED, RunImportJob::RENDERER_UNAVAILABLE, RunImportJob::STORAGE_FULL, RunImportJob::FILE_UNPREPARED),
+        );
         $queued = $json(['type' => 'object', 'required' => ['id'], 'properties' => ['id' => ['type' => 'string', 'format' => 'uuid', 'description' => 'The job, read at `GET …/import-jobs/{id}` until it ends.']]]);
         $openApi->getPaths()->addPath('/api/companies/{companyId}/import-jobs/{subject}', new PathItem(post: new Operation(
             operationId: 'importFile',
@@ -160,8 +215,10 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                     'dryRun' => ['type' => 'boolean', 'default' => false, 'description' => 'A preview: the same run, rolled back.'],
                     'switches' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The keys of the subject’s switches ticked, as its guide lists them; any other is ignored.'],
                     'choices' => ['type' => 'object', 'additionalProperties' => ['type' => 'string'], 'description' => 'The answer of each switch that is a choice, by its key, as its guide lists them; its first answer when none is sent, 422 for an answer it does not offer.'],
+                    'encoding' => ['type' => 'string', 'enum' => $encodings, 'description' => 'How this CSV\'s text is written; found on the file when none is sent. A workbook carries its own.'],
                     'decimalMark' => ['type' => 'string', 'enum' => array_map(static fn (DecimalMark $mark): string => $mark->value, DecimalMark::cases()), 'description' => 'The mark this CSV writes decimals with; the company\'s (the guide\'s `decimalMark`) when none is sent. A workbook\'s cells keep their own.'],
                     'dayOrder' => ['type' => 'string', 'enum' => array_map(static fn (DayOrder $order): string => $order->value, DayOrder::cases()), 'description' => 'The order this CSV writes a day\'s parts in; the company\'s (the guide\'s `dayOrder`) when none is sent.'],
+                    'pairing' => ['type' => 'string', 'contentMediaType' => 'application/json', 'description' => 'A JSON object of the file\'s own headings to column keys, `\'\'` setting a heading aside; each heading names its column itself when none is sent.'],
                 ],
             ]))]), true),
         )));
@@ -175,12 +232,12 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                     'required' => ['id', 'kind', 'subject', 'fileName', 'status', 'reason', 'report', 'effects', 'createdAt', 'endedAt'],
                     'properties' => [
                         'id' => ['type' => 'string', 'format' => 'uuid'],
-                        'kind' => ['type' => 'string', 'enum' => array_map(static fn (ImportJobKind $kind): string => $kind->value, ImportJobKind::cases()), 'description' => 'A file, an import\'s undo, or the bin\'s restore of what an undo took.'],
-                        'subject' => ['type' => 'string', 'description' => 'What is imported, such as `customers`.'],
-                        'fileName' => ['type' => ['string', 'null'], 'description' => 'The file\'s name as sent; null for an undo or a restore.'],
+                        'kind' => ['type' => 'string', 'enum' => array_map(static fn (ImportJobKind $kind): string => $kind->value, ImportJobKind::cases()), 'description' => 'A file to import, an import\'s undo, the bin\'s restore of what an undo took, or a file written to be fetched at `GET …/export-jobs/{id}/file`.'],
+                        'subject' => ['type' => 'string', 'description' => 'What is imported or written, such as `customers`.'],
+                        'fileName' => ['type' => ['string', 'null'], 'description' => 'The file\'s name, as sent or as written; null for an undo or a restore.'],
                         'status' => ['type' => 'string', 'enum' => array_map(static fn (ImportJobStatus $status): string => $status->value, ImportJobStatus::cases())],
-                        'reason' => ['type' => ['string', 'null'], 'description' => \sprintf('Why the job did not end done: the file\'s refusal, `%s`, `%s`, `%s`, `%s`, an undo\'s `%s` or `%s`, a restore\'s refusal, or the person no longer acting for the company.', RunImportJob::STEP_UP_REQUIRED, RunImportJob::NOT_FOUND, RunImportJob::WORKER_STOPPED, RunImportJob::FAILED, ImportNotUndoable::UNDONE, ImportNotUndoable::FINAL)],
-                        'report' => ['description' => 'What the work did: a file\'s report or its refusal, an undo\'s answer, a restore\'s; null while it runs or where it ended with nothing to say.', 'oneOf' => [$report, $refused, $undone, ['type' => 'object'], ['type' => 'null']]],
+                        'reason' => ['type' => ['string', 'null'], 'description' => $why],
+                        'report' => ['description' => 'What the work did, or what its refusal names: a file\'s report or its refusal, an undo\'s answer or its refusal, a restore\'s, a file written, its filter refused or what it was asked of; null while it runs or where it ended with nothing to say.', 'oneOf' => $reports],
                         'effects' => ['type' => 'array', 'description' => 'What the work did beyond its subject, as `X-Effects` says it.', 'items' => ['type' => 'object']],
                         'createdAt' => ['type' => 'string', 'format' => 'date-time'],
                         'endedAt' => ['type' => ['string', 'null'], 'format' => 'date-time'],
@@ -189,7 +246,7 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                 '401' => new Response('Not signed in'),
                 '404' => new Response('No such job sent by this person, or no permission to write its subject any more'),
             ],
-            summary: 'An import, its undo or a restore, as the worker runs it',
+            summary: 'An import, its undo, a restore or a file written, as the worker runs it',
             parameters: [$company, new Parameter('id', 'path', 'The job', true, schema: ['type' => 'string', 'format' => 'uuid'])],
         )));
 
@@ -234,7 +291,7 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
             parameters: [$company],
         )));
 
-        $refusedUndo = $json(['type' => 'object', 'required' => ['error'], 'properties' => ['error' => ['type' => 'string', 'enum' => [ImportNotUndoable::UNDONE, ImportNotUndoable::FINAL]], 'stands' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'What stands on the import, where that is why.']]]);
+        $refusedUndo = $json(['type' => 'object', 'required' => ['error', 'stands'], 'properties' => ['error' => ['type' => 'string', 'enum' => [ImportNotUndoable::UNDONE, ImportNotUndoable::FINAL]], 'stands' => ['type' => 'array', 'items' => $kept, 'description' => 'Empty here: the stock others stand on is found by the job, whose report names it.']]]);
         $openApi->getPaths()->addPath('/api/companies/{companyId}/import-runs/{runId}/undo-job', new PathItem(post: new Operation(
             operationId: 'undoImport',
             tags: ['ImportGuide'],

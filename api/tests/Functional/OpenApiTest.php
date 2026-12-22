@@ -13,8 +13,20 @@ use ApiPlatform\OpenApi\Factory\OpenApiFactoryInterface;
 use ApiPlatform\OpenApi\Model\MediaType;
 use ApiPlatform\OpenApi\Model\Parameter;
 use ApiPlatform\OpenApi\Model\Response;
+use App\ImportExport\Application\Export\ExportRefused;
+use App\ImportExport\Application\ImportReport;
+use App\ImportExport\Application\Undo\ImportNotUndoable;
+use App\ImportExport\Application\UnreadableImport;
+use App\ImportExport\Domain\ValueObject\ImportJobKind;
+use App\ImportExport\Infrastructure\Http\ImportAnswers;
+use App\ImportExport\Infrastructure\Messenger\RunImportJob;
 use App\Module\Invoices\Application\FacturX\FacturXRefused;
+use App\Module\Scanning\Infrastructure\Http\PairingErrors;
+use App\Records\Domain\Exception\RemovalNoLongerPending;
 use App\Settings\Domain\ValueObject\SettingChain;
+use App\Shared\Application\Spreadsheet\TextEncoding;
+use App\Shared\Application\Spreadsheet\UnreadableSpreadsheet;
+use App\Shared\Domain\Exception\InvalidFilter;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
@@ -267,6 +279,111 @@ final class OpenApiTest extends KernelTestCase
             self::assertIsArray($code);
             self::assertSame(FacturXRefused::GAPS, $code['enum'] ?? null, $file);
         }
+    }
+
+    /** What a pairing refuses, the detail of a request it cannot read among it. */
+    public function testAPairingsRefusalSaysAllItAnswers(): void
+    {
+        self::bootKernel();
+        $schemas = static::getContainer()->get(OpenApiFactoryInterface::class)()->getComponents()->getSchemas();
+        self::assertNotNull($schemas);
+        $answered = json_decode((string) PairingErrors::invalid('why')->getContent(), true);
+        self::assertIsArray($answered);
+
+        self::assertSame(array_keys($answered), array_keys($this->arrayAt((array) $schemas['ScanPairingRefusal'], 'properties')));
+        self::assertSame(['error'], $this->required($schemas['ScanPairingRefusal']), 'another refusal says its code alone');
+    }
+
+    /**
+     * What a file sent may say, and all a job may answer: the screen picks a CSV's encoding and pairs its headings, and a
+     * reason or a shape the contract leaves out is one a client has no case for.
+     */
+    public function testAnImportJobSaysAllItReadsAndAnswers(): void
+    {
+        self::bootKernel();
+        $paths = static::getContainer()->get(OpenApiFactoryInterface::class)()->getPaths();
+        $body = $paths->getPath('/api/companies/{companyId}/import-jobs/{subject}')?->getPost()?->getRequestBody()?->getContent()['multipart/form-data'] ?? null;
+        self::assertInstanceOf(MediaType::class, $body);
+        $sent = $this->arrayAt((array) $body->getSchema(), 'properties');
+        self::assertSame(['file', 'mode', 'dryRun', 'switches', 'choices', 'encoding', 'decimalMark', 'dayOrder', 'pairing'], array_keys($sent), 'what ImportRequests reads');
+        self::assertSame(array_column(TextEncoding::cases(), 'value'), $this->arrayAt($sent, 'encoding')['enum'] ?? null);
+
+        $job = $this->answered($paths->getPath('/api/companies/{companyId}/import-jobs/{id}')?->getGet()?->getResponses()['200'] ?? null);
+        $job = $this->arrayAt($job, 'properties');
+        $kind = $this->arrayAt($job, 'kind');
+        self::assertSame(array_column(ImportJobKind::cases(), 'value'), $kind['enum'] ?? null);
+        self::assertIsString($kind['description'] ?? null);
+        self::assertStringContainsString('a file written', $kind['description']);
+        $reason = $this->arrayAt($job, 'reason')['description'] ?? null;
+        self::assertIsString($reason);
+        foreach ([RunImportJob::class => ['KIND', 'ENDED'], ImportNotUndoable::class => [], RemovalNoLongerPending::class => []] as $class => $other) {
+            foreach (array_diff_key((new \ReflectionClass($class))->getConstants(\ReflectionClassConstant::IS_PUBLIC), array_flip($other)) as $name => $code) {
+                self::assertIsString($code);
+                self::assertStringContainsString("`$code`", $reason, "$class::$name");
+            }
+        }
+
+        $reports = [];
+        foreach ($this->arrayAt($this->arrayAt($job, 'report'), 'oneOf') as $schema) {
+            self::assertIsArray($schema);
+            if ('null' !== $schema['type']) {
+                $reports[] = array_keys($this->arrayAt($schema, 'properties'));
+            }
+        }
+        $refusals = $this->refusalSchema($job);
+        self::assertSame([
+            array_keys(ImportAnswers::report(new ImportReport(true, [], [], []), null)),
+            array_keys(ImportAnswers::unreadable(new UnreadableImport(UnreadableImport::EMPTY), null)),
+            ['removal', 'removed', 'kept', 'rowsKept', 'stockTakenBack', 'stockKept', 'updated', 'changesPutBack', 'changesKept'],
+            ['stands'],
+            ['id', 'kind', 'subject', 'kept', 'items', 'removedAt', 'effectiveAt', 'state'],
+            ['table'],
+            ['bytes'],
+            array_keys(new InvalidFilter('period', 'why', 'invalid')->report()),
+            array_keys(new ExportRefused('month', 'why', 'invalid')->report()),
+        ], $reports, 'a file, its refusal, an undo and its refusal, a restore and its refusal, a file written and its two');
+        self::assertEqualsCanonicalizing(
+            array_values(array_unique([...array_values((new \ReflectionClass(UnreadableImport::class))->getConstants(\ReflectionClassConstant::IS_PUBLIC)), ...array_values((new \ReflectionClass(UnreadableSpreadsheet::class))->getConstants(\ReflectionClassConstant::IS_PUBLIC))])),
+            $this->arrayAt($refusals, 'error')['enum'] ?? null,
+        );
+    }
+
+    /**
+     * @param array<mixed> $job the job's properties
+     *
+     * @return array<mixed> the properties of a file's refusal, the report naming its `error`
+     */
+    private function refusalSchema(array $job): array
+    {
+        foreach ($this->arrayAt($this->arrayAt($job, 'report'), 'oneOf') as $schema) {
+            if (\is_array($schema) && \is_array($schema['properties'] ?? null) && isset($schema['properties']['error'])) {
+                return $schema['properties'];
+            }
+        }
+        self::fail('no report says why a file was refused');
+    }
+
+    /**
+     * @param array<mixed> $schema
+     *
+     * @return array<mixed>
+     */
+    private function arrayAt(array $schema, string $key): array
+    {
+        $value = $schema[$key] ?? null;
+        self::assertIsArray($value, "$key is an array");
+
+        return $value;
+    }
+
+    /** @return array<mixed> the schema of a JSON answer */
+    private function answered(mixed $response): array
+    {
+        self::assertInstanceOf(Response::class, $response);
+        $media = $response->getContent()['application/json'] ?? null;
+        self::assertInstanceOf(MediaType::class, $media);
+
+        return (array) $media->getSchema();
     }
 
     public function testAPreviewIsDescribedAsWhatItIsAndAnswersTheFiguresAlone(): void

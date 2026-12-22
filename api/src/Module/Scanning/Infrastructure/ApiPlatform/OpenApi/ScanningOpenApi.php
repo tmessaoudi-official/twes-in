@@ -56,7 +56,10 @@ final readonly class ScanningOpenApi implements OpenApiFactoryInterface
         $schemas['ScanPairingRefusal'] = new \ArrayObject([
             'type' => 'object',
             'required' => ['error'],
-            'properties' => ['error' => ['type' => 'string', 'enum' => ['unknown', 'claimed', 'expired', 'ended', 'invalid']]],
+            'properties' => [
+                'error' => ['type' => 'string', 'enum' => ['unknown', 'claimed', 'expired', 'ended', 'invalid']],
+                'detail' => ['type' => 'string', 'description' => 'What `invalid` could not read, in English.'],
+            ],
         ]);
         $schemas['ScanPairingEcho'] = new \ArrayObject([
             'type' => 'object',
