@@ -12,6 +12,7 @@ namespace App\Licensing\Domain\Model;
 use App\Licensing\Domain\Exception\InvalidSubscription;
 use App\Licensing\Domain\ValueObject\Access;
 use App\Licensing\Domain\ValueObject\BillingPeriod;
+use App\Licensing\Domain\ValueObject\CoveredDay;
 use App\Licensing\Domain\ValueObject\LicensingDefaults;
 use App\Licensing\Domain\ValueObject\PeriodUnit;
 use App\Licensing\Domain\ValueObject\Stage;
@@ -137,7 +138,8 @@ class Subscription implements CompanyOwned
 
     /**
      * Carries the covered time forward by whole billing periods, from where it ends or from today, whichever is later:
-     * paying now buys the time ahead, never time already spent unpaid.
+     * paying now buys the time ahead, never time already spent unpaid. The last day reached is covered whole, whatever
+     * the hour of the confirmation.
      */
     public function coverPeriods(int $periods, \DateTimeImmutable $now): void
     {
@@ -146,7 +148,7 @@ class Subscription implements CompanyOwned
         }
         $terms = $this->getTerms();
         $from = max($terms->coveredUntil(), $now);
-        $this->paidUntil = $this->onTheCompanysCalendar($from, $terms->period->shift($periods));
+        $this->paidUntil = CoveredDay::endOf($this->onTheCompanysCalendar($from, $terms->period->shift($periods)), new \DateTimeZone($this->company->getTimezone()));
         $this->updatedAt = $now;
     }
 

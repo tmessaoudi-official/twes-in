@@ -175,6 +175,29 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         self::assertSame('confirmed', $this->jsonPayments()[0]['status']);
     }
 
+    /**
+     * The last day a late payment pays for is covered whole, so it is the instant the operator's own form reads back:
+     * the same terms saved again change nothing and tell nobody.
+     */
+    public function testTheTermsAPaymentCarriedForwardAreSavedAgainUnchanged(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->createUser('owner@twes.local', 'password-1234', $company);
+        $this->subscribe($company, ['paidThrough' => $this->day(-30), 'graceDays' => 0]);
+        $this->login('owner@twes.local', 'password-1234');
+        $this->postJson($this->paymentsOf($company), $this->payment());
+        $declarationId = $this->stringAt($this->json(), 'id');
+        $this->signInOperator();
+        $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/confirm', ['periods' => 1]);
+        self::assertResponseIsSuccessful();
+        $told = $this->em()->getConnection()->fetchOne("SELECT count(*) FROM inbox_item WHERE type = 'subscription.set'");
+
+        $this->subscribe($company, ['paidThrough' => $this->inMonths(1), 'graceDays' => 0]);
+
+        self::assertSame('{"fields": []}', $this->em()->getConnection()->fetchOne("SELECT changes FROM audit_log WHERE action = 'subscription.set' ORDER BY at DESC, id DESC LIMIT 1"));
+        self::assertSame($told, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM inbox_item WHERE type = 'subscription.set'"), 'nobody is told of terms that did not change');
+    }
+
     /** The operator's confirmation covers the subscription as it is held, terms saved since it was read included. */
     public function testAConfirmationCoversTheSubscriptionAsItIsHeldNow(): void
     {

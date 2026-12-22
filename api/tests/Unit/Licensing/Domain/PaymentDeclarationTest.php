@@ -145,11 +145,12 @@ final class PaymentDeclarationTest extends TestCase
 
     public function testConfirmingAPaymentCarriesTheCoveredTimeForwardByWholePeriods(): void
     {
-        $subscription = $this->subscription(paidUntil: '2026-09-30T23:59:59+00:00');
+        // The last second of 30 September in Tunis, as an operator's terms store it.
+        $subscription = $this->subscription(paidUntil: '2026-09-30T22:59:59+00:00');
 
         $subscription->coverPeriods(2, new \DateTimeImmutable(self::NOW));
 
-        self::assertSame('2026-11-30T23:59:59+00:00', $subscription->getTerms()->paidUntil?->format(\DATE_ATOM));
+        self::assertSame('2026-11-30T22:59:59+00:00', $subscription->getTerms()->paidUntil?->format(\DATE_ATOM));
     }
 
     /**
@@ -162,7 +163,7 @@ final class PaymentDeclarationTest extends TestCase
 
         $subscription->coverPeriods(2, new \DateTimeImmutable('2026-11-30T23:28:00+00:00'));
 
-        self::assertSame('2027-02-01T00:28:00+01:00', $subscription->getTerms()->paidUntil?->setTimezone(new \DateTimeZone('Africa/Tunis'))->format(\DATE_ATOM));
+        self::assertSame('2027-02-01T23:59:59+01:00', $subscription->getTerms()->paidUntil?->setTimezone(new \DateTimeZone('Africa/Tunis'))->format(\DATE_ATOM));
     }
 
     /** A covered day's last second in Paris stays that day's last second across a change of summer time. */
@@ -183,7 +184,8 @@ final class PaymentDeclarationTest extends TestCase
 
         $subscription->coverPeriods(1, new \DateTimeImmutable(self::NOW));
 
-        self::assertSame('2026-10-17T12:00:00+00:00', $subscription->getTerms()->paidUntil?->format(\DATE_ATOM));
+        // The whole of the last day paid for, as terms typed by an operator cover theirs: 23:59:59 in Tunis.
+        self::assertSame('2026-10-17T22:59:59+00:00', $subscription->getTerms()->paidUntil?->format(\DATE_ATOM));
     }
 
     private function declaration(): PaymentDeclaration

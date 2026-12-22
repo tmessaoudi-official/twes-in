@@ -18,6 +18,7 @@ use ApiPlatform\Metadata\QueryParameter;
 use App\Licensing\Domain\Exception\InvalidSubscription;
 use App\Licensing\Domain\Model\Subscription;
 use App\Licensing\Domain\ValueObject\BillingPeriod;
+use App\Licensing\Domain\ValueObject\CoveredDay;
 use App\Licensing\Domain\ValueObject\PeriodUnit;
 use App\Licensing\Domain\ValueObject\Standing;
 use App\Licensing\Domain\ValueObject\SubscriptionTerms;
@@ -209,6 +210,6 @@ final class PlatformSubscriptionResource
             throw new InvalidSubscription($field, 'A day is written YYYY-MM-DD.', 'not_a_date');
         }
 
-        return $start->modify('+1 day')->modify('-1 second');
+        return CoveredDay::endOf($start, $zone);
     }
 }
