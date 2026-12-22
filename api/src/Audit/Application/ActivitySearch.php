@@ -31,6 +31,8 @@ final readonly class ActivitySearch
         public ?DateRange $days = null,
         public string $direction = 'desc',
         public string $timezone = 'UTC',
+        /** The language the reader reads the journal in, whose words the text is looked for in; none looks in the codes and the names alone. */
+        public ?string $language = null,
     ) {
     }
 }

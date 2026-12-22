@@ -110,7 +110,7 @@ final readonly class ExportController
             return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
         }
 
-        return $this->queued(ImportJob::export(Uuid::v7(), $company, $subject, $account->getId(), $format, $query, $fileName, true, $this->clock->now()), $company);
+        return $this->queued(ImportJob::export(Uuid::v7(), $company, $subject, $account->getId(), $format, $query, $fileName, $request->getLocale(), true, $this->clock->now()), $company);
     }
 
     private function madeFile(Request $request, string $companyId, string $subject, string $format): Response

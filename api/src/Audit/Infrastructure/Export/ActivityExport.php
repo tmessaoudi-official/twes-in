@@ -56,7 +56,7 @@ final readonly class ActivityExport implements DeclaresExport
 
     public function rows(Company $company, ExportQuery $query): iterable
     {
-        $search = ActivitySearchReader::read($query->parameters(), $query->text(), $company);
+        $search = ActivitySearchReader::read($query->parameters(), $query->text(), $company, $query->language);
         $moments = ExportMomentsSettings::of($this->settings, $company);
 
         for ($page = 1;; ++$page) {

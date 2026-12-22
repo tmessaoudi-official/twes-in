@@ -20,6 +20,7 @@ use App\Audit\Infrastructure\ApiPlatform\Security\AuditPermission;
 use App\Shared\Infrastructure\ApiPlatform\Payload\Paging;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * One page of the company's journal. A sign-in address is a person's whereabouts, so it is left out for a reader who
@@ -29,7 +30,7 @@ use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
  */
 final readonly class ActivityCollectionProvider implements ProviderInterface
 {
-    public function __construct(private ReadActivity $read, private CompanyGuard $guard, private Paging $paging)
+    public function __construct(private ReadActivity $read, private CompanyGuard $guard, private Paging $paging, private TranslatorInterface $translator)
     {
     }
 
@@ -37,7 +38,7 @@ final readonly class ActivityCollectionProvider implements ProviderInterface
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): TraversablePaginator
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), AuditPermission::READ);
-        $search = ActivitySearchReader::read(Paging::parameters($context), Paging::text($operation), $company);
+        $search = ActivitySearchReader::read(Paging::parameters($context), Paging::text($operation), $company, $this->translator->getLocale());
         $withAddress = $this->guard->may($company, AuditPermission::ADDRESS_READ);
 
         return $this->paging->paginator(

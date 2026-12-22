@@ -33,7 +33,7 @@ class ImportJob implements CompanyOwned
     /** The option marking a file a module declares, read by `isMadeFile`. */
     private const string MADE_FILE = 'made';
 
-    /** The option keeping the language a made file was asked in, read by `language`. */
+    /** The option keeping the language a file was asked in, read by `language`. */
     private const string LANGUAGE = 'language';
 
     #[ORM\Id]
@@ -148,13 +148,13 @@ class ImportJob implements CompanyOwned
 
     /**
      * A list written as a file for whoever asked: its subject's search, filters and order and the format, named when
-     * asked, on the proof judged then.
+     * asked, on the proof judged then, in the language of the screen it was asked from.
      *
      * @param array<string, mixed> $query
      */
-    public static function export(Uuid $id, Company $company, string $subject, Uuid $accountId, string $format, array $query, string $fileName, bool $stepUpProved, \DateTimeImmutable $createdAt): self
+    public static function export(Uuid $id, Company $company, string $subject, Uuid $accountId, string $format, array $query, string $fileName, string $language, bool $stepUpProved, \DateTimeImmutable $createdAt): self
     {
-        $job = new self($id, $company, $subject, $accountId, ['format' => $format, 'query' => $query], $fileName, null, $stepUpProved, $createdAt);
+        $job = new self($id, $company, $subject, $accountId, ['format' => $format, 'query' => $query, self::LANGUAGE => $language], $fileName, null, $stepUpProved, $createdAt);
         $job->kind = ImportJobKind::Export->value;
 
         return $job;
@@ -209,7 +209,7 @@ class ImportJob implements CompanyOwned
         return true === ($this->options[self::MADE_FILE] ?? null);
     }
 
-    /** The language a made file was asked in, its words written in it; null for a job that kept none. */
+    /** The language a file was asked in, whose words a made one is written in and a list's search is read in; null for a job that kept none. */
     public function language(): ?string
     {
         $language = $this->options[self::LANGUAGE] ?? null;

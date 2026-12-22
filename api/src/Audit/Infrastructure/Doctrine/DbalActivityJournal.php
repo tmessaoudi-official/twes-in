@@ -12,6 +12,7 @@ namespace App\Audit\Infrastructure\Doctrine;
 use App\Audit\Application\ActivityEntry;
 use App\Audit\Application\ActivityJournal;
 use App\Audit\Application\ActivitySearch;
+use App\Audit\Application\SaidInJournal;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
@@ -32,11 +33,11 @@ final readonly class DbalActivityJournal implements ActivityJournal
     {
     }
 
-    public function page(Uuid $companyId, ActivitySearch $search, \DateTimeImmutable $since, PageRequest $page): Page
+    public function page(Uuid $companyId, ActivitySearch $search, SaidInJournal $said, \DateTimeImmutable $since, PageRequest $page): Page
     {
-        $count = $this->narrowed($companyId, $search, $since)->select('COUNT(*)')->executeQuery()->fetchOne();
+        $count = $this->narrowed($companyId, $search, $said, $since)->select('COUNT(*)')->executeQuery()->fetchOne();
         $direction = 'asc' === $search->direction ? 'ASC' : 'DESC';
-        $rows = $this->narrowed($companyId, $search, $since)
+        $rows = $this->narrowed($companyId, $search, $said, $since)
             ->select('a.id', 'a.at', 'a.action', 'a.entity_type', 'a.entity_id', 'a.actor_user_id', 'a.changes', 'a.ip', 'u.display_name')
             ->orderBy('a.at', $direction)->addOrderBy('a.id', $direction)
             ->setFirstResult($page->offset())->setMaxResults($page->size)
@@ -45,7 +46,7 @@ final readonly class DbalActivityJournal implements ActivityJournal
         return new Page(array_map(self::entry(...), $rows), is_numeric($count) ? (int) $count : throw new \UnexpectedValueException('The journal could not count its entries.'), $page);
     }
 
-    private function narrowed(Uuid $companyId, ActivitySearch $search, \DateTimeImmutable $since): QueryBuilder
+    private function narrowed(Uuid $companyId, ActivitySearch $search, SaidInJournal $said, \DateTimeImmutable $since): QueryBuilder
     {
         $query = $this->connection->createQueryBuilder()
             ->from('audit_log', 'a')
@@ -54,8 +55,23 @@ final readonly class DbalActivityJournal implements ActivityJournal
             ->andWhere('a.at >= :since')->setParameter('since', self::utc($since));
         $words = TypedText::trimmed($search->text ?? '');
         if ('' !== $words) {
-            $query->andWhere('(a.action ILIKE :words OR a.entity_type ILIKE :words OR u.display_name ILIKE :words)')
-                ->setParameter('words', '%'.SearchText::escapeLike($words).'%');
+            $found = ['a.action ILIKE :words', 'a.entity_type ILIKE :words', 'u.display_name ILIKE :words'];
+            $query->setParameter('words', '%'.SearchText::escapeLike($words).'%');
+            if ([] !== $said->actions) {
+                $found[] = 'a.action IN (:said_actions)';
+                $query->setParameter('said_actions', $said->actions, ArrayParameterType::STRING);
+            }
+            if ([] !== $said->entityTypes) {
+                $found[] = 'a.entity_type IN (:said_types)';
+                $query->setParameter('said_types', $said->entityTypes, ArrayParameterType::STRING);
+            }
+            if ($said->nobody) {
+                $found[] = 'a.actor_user_id IS NULL';
+            }
+            if ($said->deletedAccount) {
+                $found[] = '(a.actor_user_id IS NOT NULL AND u.id IS NULL)';
+            }
+            $query->andWhere('('.implode(' OR ', $found).')');
         }
         if ([] !== $search->actorIds) {
             $query->andWhere('a.actor_user_id IN (:actors)')->setParameter('actors', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $search->actorIds), ArrayParameterType::STRING);

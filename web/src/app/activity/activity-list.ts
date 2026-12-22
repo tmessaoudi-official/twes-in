@@ -340,7 +340,8 @@ export function recordLink(row: Pick<ActivityRow, 'entityType' | 'entityId'>): u
 
 const RANGES: ListRangeFilter[] = [{ id: 'at', kind: 'day', label: 'activity.fields.at' }];
 
-// Its search box stands over the columns the API's `q` reads: who did it, the action and the kind of record.
+// Its search box stands over the columns the API's `q` reads as the page words them, in its reader's language: who did
+// it, the action and the kind of record.
 export const ACTIVITY_LIST: ListDescriptor<ActivityRow> = {
   id: 'activity',
   rowId: (row) => row.id,

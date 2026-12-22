@@ -14,6 +14,9 @@ use App\Identity\Domain\Model\User;
 use App\Tenancy\Application\Seed\SeedPlatform;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Role;
+use App\Texts\Application\OverrideText;
+use App\Texts\Domain\ValueObject\TextAddress;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -135,6 +138,60 @@ final class ActivityJournalTest extends ApiTestCase
         }
     }
 
+    /**
+     * What a person types is looked for in the words the page shows them, in their language, and in the authors' names;
+     * the page's file is asked under the same words. The codes the file writes are found too.
+     */
+    #[DataProvider('wordsOnThePage')]
+    public function testTheWordsThePageShowsFindTheirEntries(string $language, string $typed): void
+    {
+        $this->entry('customer', Uuid::v7(), 'customer.merged', $this->owner, [], '-2 hours');
+        $this->entry('vendor', Uuid::v7(), 'vendor.created', $this->owner, [], '-1 hour');
+        $this->login('clerk@twes.local', 'password-1234');
+
+        $this->client->request('GET', $this->path().'?q='.rawurlencode($typed).'&entityType[]=customer&entityType[]=vendor', server: ['HTTP_ACCEPT' => 'application/ld+json', 'HTTP_ACCEPT_LANGUAGE' => $language]);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['customer.merged'], array_column($this->jsonList(), 'action'));
+
+        $this->stepUp('password-1234');
+        $this->exportFile($this->exports().'?q='.rawurlencode($typed).'&entityType[]=customer&entityType[]=vendor', ['HTTP_ACCEPT_LANGUAGE' => $language]);
+        self::assertResponseIsSuccessful();
+        $file = (string) $this->client->getInternalResponse()->getContent();
+        self::assertStringContainsString('customer.merged', $file);
+        self::assertStringNotContainsString('vendor.created', $file);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function wordsOnThePage(): iterable
+    {
+        yield 'an action in French' => ['fr', 'fusionné'];
+        yield 'without its accent or case' => ['fr', 'FUSIONNE LE'];
+        yield 'a kind of record in French' => ['fr', 'client'];
+        yield 'an action in Arabic' => ['ar', 'دمج'];
+        yield 'an action in English' => ['en', 'merged the'];
+        yield 'the code the file writes' => ['fr', 'customer.merged'];
+    }
+
+    public function testTheWordForAnEntryNobodyMadeFindsItAndACompanysOwnWordingIsRead(): void
+    {
+        $this->entry('customer', Uuid::v7(), 'customer.merged', null, [], '-3 hours');
+        $this->entry('customer', Uuid::v7(), 'customer.revised', $this->owner, [], '-2 hours');
+        $this->login('owner@twes.local', 'password-1234');
+        $found = function (string $typed): array {
+            $this->client->request('GET', $this->path().'?q='.rawurlencode($typed).'&entityType[]=customer', server: ['HTTP_ACCEPT' => 'application/ld+json']);
+            self::assertResponseIsSuccessful();
+
+            return array_column($this->jsonList(), 'action');
+        };
+
+        self::assertSame(['customer.merged'], $found('non connecté'));
+        self::assertSame([], $found('rapproché'));
+
+        static::getContainer()->get(OverrideText::class)->override($this->em()->find(Company::class, $this->company->getId()), new TextAddress('fr', 'screen:activity', 'activity.actions.customer.merged'), 'a rapproché le client', 0, null);
+        self::assertSame(['customer.merged'], $found('rapproché'));
+        self::assertSame([], $found('fusionné'), 'the page no longer says it');
+    }
+
     public function testTheJournalKeepsTwelveMonthsUnlessTheCompanyKeepsMore(): void
     {
         $this->entry('vendor', Uuid::v7(), 'vendor.created', $this->owner, [], '-13 months');
@@ -208,6 +265,11 @@ final class ActivityJournalTest extends ApiTestCase
         foreach ([Role::MEMBER, Role::CLERK, Role::ACCOUNTANT] as $role) {
             self::assertNotContains('audit.address.read', SeedPlatform::BUILT_IN_ROLES[$role], $role);
         }
+    }
+
+    private function exports(): string
+    {
+        return '/api/companies/'.$this->company->getId()->toRfc4122().'/exports/activity.csv';
     }
 
     private function path(): string

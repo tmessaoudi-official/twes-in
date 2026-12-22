@@ -22,14 +22,16 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class ReadActivity
 {
-    public function __construct(private ActivityJournal $journal, private ReadSetting $settings, private ClockInterface $clock)
+    public function __construct(private ActivityJournal $journal, private ReadSetting $settings, private ClockInterface $clock, private JournalWords $words)
     {
     }
 
     /** @return Page<ActivityEntry> */
     public function search(Company $company, ActivitySearch $search, PageRequest $page): Page
     {
-        return $this->journal->page($company->getId(), $search, $this->keptSince($company), $page);
+        $said = null === $search->language || null === $search->text ? new SaidInJournal() : $this->words->saying($company, $search->language, $search->text);
+
+        return $this->journal->page($company->getId(), $search, $said, $this->keptSince($company), $page);
     }
 
     /** The first moment the company still keeps. */

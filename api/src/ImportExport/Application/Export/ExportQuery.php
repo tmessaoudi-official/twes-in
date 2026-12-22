@@ -17,8 +17,12 @@ use App\Shared\Domain\Service\TypedText;
  */
 final readonly class ExportQuery
 {
-    /** @param array<array-key, mixed> $parameters */
-    public function __construct(private array $parameters = [])
+    /**
+     * @param array<array-key, mixed> $parameters
+     * @param string|null             $language   the language the file was asked in, which a search over a screen's own
+     *                                            words reads; null for a file asked before it was kept
+     */
+    public function __construct(private array $parameters = [], public ?string $language = null)
     {
     }
 

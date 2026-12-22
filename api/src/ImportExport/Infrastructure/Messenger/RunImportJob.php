@@ -269,7 +269,7 @@ final readonly class RunImportJob
         $subject = $job->getSubject();
         $options = $job->getOptions();
         $format = \is_string($options['format'] ?? null) ? $options['format'] : '';
-        $query = new ExportQuery(\is_array($options['query'] ?? null) ? $options['query'] : []);
+        $query = new ExportQuery(\is_array($options['query'] ?? null) ? $options['query'] : [], $job->language());
         try {
             $permission = ($job->isMadeFile() ? $this->made->declaration($subject) : $this->exports->declaration($subject))->permission();
         } catch (UnknownExportSubject) {

@@ -20,10 +20,11 @@ final class ActivitySearchReader
 {
     /**
      * @param array<array-key, mixed> $parameters the query string
+     * @param string|null             $language   the language the reader is answered in
      *
      * @throws InvalidFilter
      */
-    public static function read(array $parameters, ?string $text, Company $company): ActivitySearch
+    public static function read(array $parameters, ?string $text, Company $company, ?string $language): ActivitySearch
     {
         $filters = new ListFilters($parameters);
         $entity = $filters->uuids('entityId');
@@ -38,6 +39,7 @@ final class ActivitySearchReader
             $filters->dateRange('at'),
             \is_array($order) && 'asc' === ($order['at'] ?? null) ? 'asc' : 'desc',
             $company->getTimezone(),
+            $language,
         );
     }
 }
