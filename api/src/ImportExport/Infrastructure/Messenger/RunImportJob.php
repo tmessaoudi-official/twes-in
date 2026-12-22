@@ -48,6 +48,7 @@ use App\Shared\Application\Storage\StorageFull;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\Exception\InvalidFilter;
 use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
+use App\Shared\Infrastructure\Doctrine\OneMoment;
 use App\Shared\Infrastructure\Effects\EffectsAnswer;
 use App\Shared\Infrastructure\Effects\StagedEffects;
 use App\Shared\Infrastructure\Storage\ScratchFiles;
@@ -126,6 +127,7 @@ final readonly class RunImportJob
         private ExportCatalogue $exports,
         private ExportFiles $files,
         private MadeFiles $made,
+        private OneMoment $moment,
         private CompanyGuard $guard,
         #[Autowire(service: 'doctrine')] private ManagerRegistry $registry,
     ) {
@@ -340,7 +342,8 @@ final readonly class RunImportJob
             }
         }
         try {
-            $this->files->write($declaration, $subject, $company, $query, $format, $path);
+            // Read a page at a time while people go on working: every page sees the list as the first one did.
+            $this->moment->read(fn () => $this->files->write($declaration, $subject, $company, $query, $format, $path));
         } catch (InvalidFilter $refused) {
             return [ImportJobStatus::Refused, self::FILTER_REFUSED, $refused->report()];
         }
