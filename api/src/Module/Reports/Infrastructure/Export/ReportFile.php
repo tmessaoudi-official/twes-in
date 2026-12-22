@@ -37,6 +37,7 @@ use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Domain\Model\Company;
 use App\Texts\Application\ScreenWords;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Validator\ConstraintViolation;
 
 /**
  * A report as a file, `…/exports/reports.{csv,xlsx}?report=<key>&…`, read under the period, comparison, establishment
@@ -138,8 +139,7 @@ final readonly class ReportFile implements DeclaresMadeFile
         } catch (InvalidReportRequest $refused) {
             throw new ExportRefused($refused->field, $refused->getMessage(), $refused->reason, $refused->params, $refused);
         } catch (ValidationException $refused) {
-            // What was read when it was asked no longer reads: an establishment closed since.
-            throw new ExportRefused(null, $refused->getMessage(), 'invalid_value', [], $refused);
+            throw self::asTheAskSaysIt($refused);
         }
 
         $this->writer->write($path, SpreadsheetFormat::from($format), self::lines($result, $this->headings($company, $language), new FileAmounts($this->scales->of($company->getCurrency()))), self::textColumns($result));
@@ -177,6 +177,29 @@ final readonly class ReportFile implements DeclaresMadeFile
 
         // The file is the report its screen shows, under the same options, refused as the screen's address would be.
         return [$asked, $asked->withOptions($report, $reading, $this->catalogue->optionNames())];
+    }
+
+    /**
+     * What the question read when it was asked and no longer does (a period past what the operator lets a report read
+     * since), on the parameter, for the reason and with the numbers the ask itself answers with.
+     */
+    private static function asTheAskSaysIt(ValidationException $refused): ExportRefused
+    {
+        $violations = $refused->getConstraintViolationList();
+        // The address is read one parameter at a time, so a refusal of it holds one violation, made by DomainRule.
+        $violation = $violations->has(0) ? $violations->get(0) : null;
+        $payload = $violation instanceof ConstraintViolation ? $violation->getConstraint()?->payload : null;
+        if (null === $violation || !\is_array($payload) || !\is_string($payload['reason'] ?? null)) {
+            throw new \LogicException('A report refuses a question with its reason.', 0, $refused);
+        }
+        $params = [];
+        foreach (\is_array($payload['params'] ?? null) ? $payload['params'] : [] as $name => $value) {
+            if (\is_string($name) && (\is_int($value) || \is_string($value))) {
+                $params[$name] = $value;
+            }
+        }
+
+        return new ExportRefused(DomainRule::WHOLE_REQUEST === $violation->getPropertyPath() ? null : $violation->getPropertyPath(), (string) $violation->getMessage(), $payload['reason'], $params, $refused);
     }
 
     private static function none(): ExportRefused

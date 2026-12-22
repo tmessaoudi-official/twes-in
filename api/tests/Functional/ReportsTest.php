@@ -137,6 +137,46 @@ final class ReportsTest extends ApiTestCase
         self::assertSame([['propertyPath' => 'to', 'reason' => 'period_longest', 'params' => ['days' => $days]]], $this->refusals());
     }
 
+    /** @return iterable<string, array{string}> what makes a report's question one the worker can no longer read, by address */
+    public static function changedSinceAsked(): iterable
+    {
+        yield 'a period longer than the operator lets a report read since' => ['from=2025-01-01&to=%s'];
+        yield 'an establishment the company has no longer' => ['from=2025-01-01&to=2025-01-31&establishment=0192c3a4-0000-7000-8000-000000000000'];
+        yield 'an option the report no longer takes' => ['from=2025-01-01&to=2025-01-31&netBeforeDiscount=shown'];
+    }
+
+    /**
+     * A report's file asked before what its question names changed meets the refusal in the worker, and its fetch says it
+     * as the ask itself does: on the same parameter, for the same reason, with its numbers, in the same words.
+     */
+    #[DataProvider('changedSinceAsked')]
+    public function testAReportFileTheWorkerRefusesIsSaidAsTheAskSaysIt(string $question): void
+    {
+        $question = \sprintf($question, (new \DateTimeImmutable('2025-01-01'))->modify(\sprintf('+%d days', self::longestDays()))->format('Y-m-d'));
+        $this->stepUp('password-1234');
+        $this->ask($this->file('expenses-by-category', $question));
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $asked = $this->arrayAt($this->json(), 'violations');
+
+        $this->ask($this->file('expenses-by-category', 'from=2025-01-01&to=2025-01-31'));
+        self::assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+        $id = $this->stringAt($this->json(), 'id');
+        $file = $this->stringAt($this->json(), 'file');
+        // As if what the question names changed once it was asked: the job's question is now one the report refuses.
+        parse_str('report=expenses-by-category&'.$question, $query);
+        $this->em()->getConnection()->executeStatement("UPDATE import_job SET options = jsonb_set(CAST(options AS jsonb), '{query}', CAST(:query AS jsonb)) WHERE id = :id", [
+            'query' => json_encode($query, \JSON_THROW_ON_ERROR),
+            'id' => $id,
+        ]);
+        // The worker reads the job afresh, as its own process does, not the one the ask left in memory.
+        $this->em()->clear();
+        $this->deliverQueued();
+        $this->client->request('GET', $file);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame($asked, $this->arrayAt($this->json(), 'violations'));
+    }
+
     #[DataProvider('proofOrNone')]
     public function testAPeriodARefusedReportCannotReadIsRefusedOnItsDayWithItsReason(bool $proved): void
     {
