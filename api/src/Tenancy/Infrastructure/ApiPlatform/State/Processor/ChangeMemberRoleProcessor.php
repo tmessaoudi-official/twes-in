@@ -42,16 +42,17 @@ final readonly class ChangeMemberRoleProcessor implements ProcessorInterface
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): MemberResource
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), MemberPermission::WRITE);
-        $userId = $uriVariables['userId'] ?? null;
-        if (!\is_string($userId) || !Uuid::isValid($userId)) {
+        $asked = $uriVariables['userId'] ?? null;
+        if (!\is_string($asked) || !Uuid::isValid($asked)) {
             throw new NotFoundHttpException('No such member.');
         }
+        $userId = Uuid::fromString($asked);
 
         try {
             // What the role refuses is said first: nobody proves who they are only to be told no (hunt N-1).
-            $this->change->assertMayChange($company->getId(), Uuid::fromString($userId), $data->role, $this->guard->account()->getId());
+            $this->change->assertMayChange($company->getId(), $userId, $data->role, $this->guard->account()->getId());
             $this->proof->demand($this->guard->account()->getId());
-            $this->change->handle($company->getId(), Uuid::fromString($userId), $data->role, $this->guard->account()->getId());
+            $this->change->handle($company->getId(), $userId, $data->role, $this->guard->account()->getId());
         } catch (NotAMember $absent) {
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         } catch (UnknownRole $unknown) {
@@ -63,7 +64,7 @@ final readonly class ChangeMemberRoleProcessor implements ProcessorInterface
         }
 
         foreach ($this->members->for($company->getId(), $this->guard->account()->getId()) as $view) {
-            if ($userId === $view->userId) {
+            if ($userId->toRfc4122() === $view->userId) {
                 return MemberResource::of($view);
             }
         }

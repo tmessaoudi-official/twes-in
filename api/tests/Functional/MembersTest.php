@@ -291,6 +291,20 @@ final class MembersTest extends ApiTestCase
         self::assertSame(1, $this->rowCount("SELECT COUNT(*) FROM inbox_item WHERE type = 'membership.role_changed'"), 'nor tells anything');
     }
 
+    /** An id is the same one however its letters are written: the change made is answered, never said not found. */
+    public function testAMemberNamedByAnIdInCapitalsIsTheSameMember(): void
+    {
+        $this->createUser('owner@twes.local', 'password-1234', $this->company);
+        $clerk = $this->createUser('clerk@twes.local', 'password-1234', $this->company, ['sale.write'], Role::CLERK);
+        $this->signInAs('owner@twes.local');
+        $id = $clerk->getId()->toRfc4122();
+
+        $this->sendJson('PUT', str_replace($id, strtoupper($id), $this->rolePath($clerk)), ['role' => Role::ADMIN]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([$id, Role::ADMIN], [$this->json()['userId'], $this->json()['role']]);
+    }
+
     public function testThePersonWhoseRoleChangedIsToldTheNewOneInTheirCompany(): void
     {
         // Their rights changed under them: a screen they used may be gone, or a new one there, and nobody said so.
