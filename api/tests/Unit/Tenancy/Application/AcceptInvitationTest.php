@@ -95,7 +95,8 @@ final class AcceptInvitationTest extends TestCase
             self::fail('an account was made with no name');
         } catch (AccountDetailsRequired) {
         }
-        self::assertNull($this->users->ofEmail(Email::fromString('stranger@twes.local')));
+        $stranger = Email::fromString('stranger@twes.local');
+        self::assertNull($this->users->ofEmail($stranger));
 
         $this->accept()->handle(new AcceptRequest($token->raw, "\u{00A0}Sonia ", self::PASSWORD));
         self::assertSame('Sonia', $this->users->ofEmail(Email::fromString('stranger@twes.local'))?->getDisplayName());
