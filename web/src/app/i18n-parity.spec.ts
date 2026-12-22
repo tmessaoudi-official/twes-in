@@ -900,3 +900,48 @@ describe('what a text says is what the application does', () => {
     }
   });
 });
+
+// « 1 factures » reads as a mistake: what is counted follows its count (`{count, plural, …}`), or the count stands after
+// a colon, where nothing agrees with it.
+describe('counted things', () => {
+  // Each has a text of its own for one, which the screen picks, or counts what is never one.
+  const NEVER_ONE = [
+    'list.new_rows',
+    'form.unsaved',
+    'import.rejections.too_many_cells',
+    'records.deleted_many',
+    'records.restored_many',
+    'records.merged_many',
+  ];
+  const FIXED =
+    /\{\{\s?(count|created|updated|expected)\s?\}\}[ \u00a0\u202f]+(?!mois)\p{L}+[sx](?!\p{L})/gu;
+
+  it('no count stands before a noun or a participle of one number only', () => {
+    for (const lang of ['fr', 'en']) {
+      const fixed = entriesOf(load(lang)).filter(
+        ([key, text]) =>
+          !NEVER_ONE.includes(key) &&
+          [...text.matchAll(FIXED)].some(([, name]) => !choicesOf(text).includes(name ?? '')),
+      );
+      expect(
+        fixed.map(([key]) => key),
+        lang,
+      ).toEqual([]);
+    }
+  });
+
+  it.each([
+    ['fr', '1 facture · ', '2 factures · '],
+    ['en', '1 invoice · ', '2 invoices · '],
+  ])('the home counts its late invoices in their form, in %s', (lang, one, two) => {
+    const texts = new Map(entriesOf(load(lang)));
+    const compiler = new PluralCompiler();
+    for (const key of ['invoices.home.overdue_detail', 'invoices.home.to_chase_detail']) {
+      const said = compiler.compile(texts.get(key) ?? '', lang);
+      const at = (count: number): string =>
+        typeof said === 'function' ? (said as (params: object) => string)({ count }) : '';
+      expect(at(1), key).toContain(one);
+      expect(at(2), key).toContain(two);
+    }
+  });
+});

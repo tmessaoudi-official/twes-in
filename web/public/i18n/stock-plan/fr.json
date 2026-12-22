@@ -102,7 +102,7 @@
       "repeat_spacing_hint": "L’espace libre entre deux rectangles. Zéro les met dos à dos.",
       "repeat_way": "Direction",
       "repeat_first_code": "Code de la première copie",
-      "repeat_will_create": "{{count}} emplacements de stock et leurs rectangles :",
+      "repeat_will_create": "{{count}} {count, plural, one {emplacement de stock et son rectangle} other {emplacements de stock et leurs rectangles}} :",
       "repeat_off_floor": "Une copie sortirait du sol. Changez la direction, l’espacement ou le nombre.",
       "repeat_incomplete": "Indiquez un nombre, un espacement et un code se terminant par un numéro.",
       "repeat_create": "Créer les {{count}}",

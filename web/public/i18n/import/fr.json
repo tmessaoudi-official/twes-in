@@ -216,10 +216,10 @@
     "preview_first": "Prévisualisez d’abord : rien ne sera enregistré.",
     "preview_title": "Ce que l’import ferait",
     "stored_title": "Ce que l’import a fait",
-    "created": "{{count}} créés",
-    "updated": "{{count}} mis à jour",
-    "rejected": "{{count}} refusés",
-    "unchanged": "{{count}} inchangés",
+    "created": "Créations : {{count}}",
+    "updated": "Mises à jour : {{count}}",
+    "rejected": "Lignes refusées : {{count}}",
+    "unchanged": "Sans changement : {{count}}",
     "changes_title": "Ce qui change",
     "changes_by_column": "{{column}} : {{count}} {count, plural, one {ligne} other {lignes}}",
     "changes_shown": "Les {{shown}} premiers changements sur {{count}}.",
@@ -232,7 +232,7 @@
       "keep": "Ne rien importer"
     },
     "nothing_stored": "Rien n’a été enregistré : corrigez les lignes ci-dessous et réimportez le fichier.",
-    "stored": "Fichier importé : {{created}} créés, {{updated}} mis à jour.",
+    "stored": "Fichier importé. Créations : {{created}}, mises à jour : {{updated}}.",
     "line": "Ligne",
     "reason": "Motif",
     "errors": {

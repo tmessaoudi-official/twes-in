@@ -123,7 +123,7 @@
       "quantity": "Quantité reçue",
       "expires": "Date de péremption",
       "serials": "Numéros de série, un par ligne",
-      "serials_hint": "{{count}} sur {{expected}} attendus",
+      "serials_hint": "Saisis : {{count}} sur {{expected}}",
       "serials_fields": "Numéros de série",
       "serial_piece": "Pièce {{piece}}",
       "the_line": "La ligne",

@@ -8,10 +8,12 @@ import { provideRouter } from '@angular/router';
 import {
   provideTranslateLoader,
   provideTranslateService,
+  TranslateCompiler,
   TranslateLoader,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
+import { PluralCompiler } from '../shared/i18n/plural-compiler';
 import { Session } from '../shared/session/session';
 import { BrowserStorageSettings } from '../shared/settings/browser-storage-settings';
 import {
@@ -40,7 +42,8 @@ class StaticLoader implements TranslateLoader {
           outstanding: 'À encaisser',
           not_yet_due: 'Pas encore dû',
           overdue: 'En retard',
-          overdue_detail: '{{count}} factures · la plus ancienne {{days}} j',
+          overdue_detail:
+            '{{count}} {count, plural, one {facture} other {factures}} · la plus ancienne {{days}} j',
           overdue_none: 'Aucune facture en retard',
           see: 'Voir',
           collected: 'Encaissé en {{month}}',
@@ -58,7 +61,8 @@ class StaticLoader implements TranslateLoader {
             same: 'Comme les mêmes jours du mois dernier',
           },
           to_chase: 'À relancer',
-          to_chase_detail: '{{count}} factures · {{amount}} {{currency}}',
+          to_chase_detail:
+            '{{count}} {count, plural, one {facture} other {factures}} · {{amount}} {{currency}}',
           to_chase_none: 'Rien à relancer',
           all_unpaid: 'Toutes les impayées',
           late: '{{days}} j de retard',
@@ -177,6 +181,7 @@ describe('InvoicesHome', () => {
           lang: 'fr',
           fallbackLang: 'fr',
           loader: provideTranslateLoader(() => new StaticLoader()),
+          compiler: { provide: TranslateCompiler, useClass: PluralCompiler },
         }),
         { provide: InvoicesFacade, useValue: facade },
         { provide: AuthFacade, useValue: auth },

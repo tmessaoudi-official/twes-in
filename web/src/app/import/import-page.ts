@@ -272,7 +272,7 @@ export class ImportPage {
     (this.report()?.changes ?? []).slice(0, CHANGES_SHOWN),
   );
   protected readonly changesShown = CHANGES_SHOWN;
-  /** The rows refused: a row says every fault it holds, and the count beside « créés » counts rows. */
+  /** The rows refused: a row says every fault it holds, and the count beside « Créations » counts rows. */
   protected readonly rejectedRows = computed(
     () => new Set(this.report()?.rejected.map((rejection) => rejection.line)).size,
   );

@@ -45,8 +45,8 @@ class StaticLoader implements TranslateLoader {
         identity: 'Une ligne est retrouvée par : {{columns}}. Au plus {{rows}} lignes par fichier.',
         preview: 'Prévisualiser',
         store: 'Importer',
-        rejected: '{{count}} refusés',
-        unchanged: '{{count}} inchangés',
+        rejected: 'Lignes refusées : {{count}}',
+        unchanged: 'Sans changement : {{count}}',
         line: 'Ligne',
         column: 'Colonne',
         changes_title: 'Ce qui change',
@@ -1037,7 +1037,7 @@ describe('ImportPage', () => {
     );
   });
 
-  /** A row says every fault it holds, so the count beside « créés » counts rows, as it does, not faults. */
+  /** A row says every fault it holds, so the count beside « Créations » counts rows, as it does, not faults. */
   it('lists each fault of a row and counts the rows refused', async () => {
     chooseFile();
     await settle();
@@ -1054,7 +1054,7 @@ describe('ImportPage', () => {
     );
     await click('import-preview');
 
-    expect(q('import-rejected-count')?.textContent?.trim()).toBe('2 refusés');
+    expect(q('import-rejected-count')?.textContent?.trim()).toBe('Lignes refusées : 2');
     expect(q('import-rejections')?.querySelectorAll('tbody tr').length).toBe(4);
   });
 
@@ -1180,7 +1180,7 @@ describe('ImportPage', () => {
   it('says what an upsert changes in each record, column by column, and counts what it leaves alone', async () => {
     await previewUpsert(CHANGED);
 
-    expect(q('import-unchanged')?.textContent).toContain('1 inchangés');
+    expect(q('import-unchanged')?.textContent).toContain('Sans changement : 1');
     // Each column with the lines it changes, in the order the changes come.
     const columns = [
       ...fixture.nativeElement.querySelectorAll('[data-testid="import-changed-columns"] > li'),

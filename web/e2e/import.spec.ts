@@ -182,7 +182,7 @@ test('an upsert says what it changes before it changes anything', async ({ page 
   await page.getByTestId('import-preview').click();
   await expect(page.getByTestId('import-store')).toBeEnabled();
   await page.getByTestId('import-store').click();
-  await expect(toast(page)).toContainText('1 créés');
+  await expect(toast(page)).toContainText('Créations : 1');
 
   try {
     await page.getByTestId('import-mode').getByText('mettre à jour').click();
@@ -219,7 +219,7 @@ test('an upsert says what it changes before it changes anything', async ({ page 
     await page.getByTestId('import-store').click();
     await page.getByTestId('confirm-run').click();
     // This import's own toast: the first import's may still be on screen, and leaving now would drop the run.
-    await expect(toast(page)).toContainText('1 mis à jour');
+    await expect(toast(page)).toContainText('mises à jour : 1');
 
     await page.goto('/customers');
     await page.getByTestId('list-filter').fill(number);
