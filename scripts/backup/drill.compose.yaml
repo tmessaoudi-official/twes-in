@@ -34,6 +34,9 @@ services:
       RESTIC_CACERT: /certs/ca.crt
     volumes:
       - ${DRILL_DIR}/certs:/certs:ro
+      # No step but the ones the drill runs (scripts/backup/drill.crontab).
+      - ./scripts/backup/drill.crontab:/etc/twes-backup/crontab:ro
+      - ./scripts/backup/drill.crontab:/etc/twes-backup/crontab.due:ro
 
   # The overlay's own restore service, the one docs/START.md § 13 runs, trusting the drill's authority.
   restore:

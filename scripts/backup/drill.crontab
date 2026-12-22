@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The drill's schedule: none. It runs each backup step itself and reads what each left, so a run of the service's own
+# schedule in the middle of it (every half hour, for a shop's) does the steps first and leaves the drill nothing to see.
+# supercronic wants a line: the 29th of February does nothing.
+0 0 29 2 * true

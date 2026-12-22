@@ -129,9 +129,14 @@ describe('textsPart', () => {
       () => 'opened',
       () => 'refused',
     );
+    // Asked twice, each as it comes: a turn of the clock may pass, on a busy machine, before the second is out.
     for (let asked = 0; asked < 2; asked++) {
-      await settled();
-      for (const request of http.match('/i18n/part/fr.json')) request.flush('down', down);
+      const [request] = await vi.waitFor(() => {
+        const asking = http.match('/i18n/part/fr.json');
+        expect(asking).toHaveLength(1);
+        return asking;
+      });
+      request!.flush('down', down);
     }
     expect(await refused).toBe('refused');
     harness.detectChanges();
