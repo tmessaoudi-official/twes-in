@@ -70,6 +70,7 @@ export class ResetPasswordPage {
     const { password, again } = this.form.getRawValue();
     this.mismatch.set(password !== again);
     if (password !== again) return;
+    // answer-order: one request at a time, the form closed while it is on its way.
     this.done.set(await this.reset.reset(this.token(), password));
   }
 }

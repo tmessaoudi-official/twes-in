@@ -137,6 +137,7 @@ export class CameraView implements OnInit {
       // failure-kept: the browser may refuse to play before a gesture; the panel says a camera that does not open on its own.
     });
     // Named only once the person has allowed a camera: asked again now that they have.
+    // answer-order: the cameras this browser has, the same for whoever asks last.
     this.devices.set(await this.camera.devices());
   }
 

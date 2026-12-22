@@ -3,6 +3,7 @@ const eslint = require('@eslint/js');
 const { defineConfig } = require('eslint/config');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
+const answersInOrder = require('./eslint-rules/answers-in-order.js');
 const failuresSaidOnce = require('./eslint-rules/failures-said-once.js');
 const writeEndsAtTheWrite = require('./eslint-rules/write-ends-at-the-write.js');
 
@@ -130,12 +131,17 @@ module.exports = defineConfig([
     plugins: {
       twes: {
         rules: {
+          'answers-in-order': answersInOrder,
           'failures-said-once': failuresSaidOnce,
           'write-ends-at-the-write': writeEndsAtTheWrite,
         },
       },
     },
-    rules: { 'twes/failures-said-once': 'error', 'twes/write-ends-at-the-write': 'error' },
+    rules: {
+      'twes/answers-in-order': 'error',
+      'twes/failures-said-once': 'error',
+      'twes/write-ends-at-the-write': 'error',
+    },
   },
   // A dialog's data is a contract: named at the open, a field added to the dialog is asked of every caller.
   // What a person typed or pasted loses its ends as the API's TypedText::trimmed takes them: String.trim() leaves the

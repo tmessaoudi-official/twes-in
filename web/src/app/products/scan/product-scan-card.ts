@@ -194,6 +194,7 @@ export class ProductScanCard implements OnInit {
     const companyId = this.auth.me()?.company?.id;
     if (companyId === undefined) return;
     try {
+      // answer-order: one code a card, looked up again only after its first answer failed.
       this.scan.set(await this.api.scan(companyId, this.code));
     } catch (error) {
       this.failed.set(error instanceof ProductsRefused ? error.code : failureOf(error));

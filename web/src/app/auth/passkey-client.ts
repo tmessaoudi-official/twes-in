@@ -37,6 +37,7 @@ export class PasskeyClient {
    * answers, the browser decides alone: a degraded API does not take a sign-in factor away.
    */
   async read(): Promise<void> {
+    // answer-order: asked once, as the app starts.
     this.place.set(await firstValueFrom(this.injector.get(HealthApi).passkeys()));
   }
 

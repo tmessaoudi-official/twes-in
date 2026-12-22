@@ -139,6 +139,7 @@ export class ReportDocumentsDialog implements OnInit {
   protected async readDocuments(): Promise<void> {
     this.failed.set(false);
     try {
+      // answer-order: one figure a dialog, read again only after its first answer failed.
       this.read.set(
         await this.facade.documents(
           this.data.companyId,
