@@ -5,6 +5,9 @@ import { typedText } from '../shared/form/typed-text';
 /** The API's limit on a numbering format. */
 export const NUMBER_FORMAT_MAX_LENGTH = 64;
 
+/** The furthest a sequence may be told to resume, as the API's NumberingSeries bounds it. */
+export const NEXT_NUMBER_MAX = 2_100_000_000;
+
 const MAX_PADDING = 12;
 const TOKEN = /(\{[^{}]*\})/;
 const LITERAL = /^[A-Za-z0-9 _./-]*$/;

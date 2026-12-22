@@ -33,6 +33,12 @@ class NumberingSeries implements CompanyOwned
 {
     public const string DOCUMENT_TYPE = '/^[a-z][a-z_]{0,31}$/D';
 
+    /**
+     * How far a sequence may be told to resume. The database counts it to 2,147,483,647: this leaves room for the numbers
+     * still to come, and takes a paper sequence written as year, month and number, 2026120057.
+     */
+    public const int NEXT_NUMBER_MAX = 2_100_000_000;
+
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
     private Uuid $id;
@@ -103,6 +109,7 @@ class NumberingSeries implements CompanyOwned
     public static function create(Company $company, Establishment $establishment, string $documentType, NumberFormat $format, ResetPeriod $resetPeriod, bool $isDefault, \DateTimeImmutable $now): self
     {
         self::assertPrintsItsPeriod($format, $resetPeriod);
+        self::assertNumbersFit($format, $establishment);
         $series = new self($company, $establishment, $documentType, $now);
         $series->format = $format->pattern;
         $series->resetPeriod = $resetPeriod;
@@ -126,12 +133,18 @@ class NumberingSeries implements CompanyOwned
             throw new InvalidNumbering('nextNumber', 'A sequence resumes at one or above.', 'sequence_from', ['next' => 1]);
         }
         self::assertPrintsItsPeriod($format, $resetPeriod);
+        // A format kept from before is judged only once it changes: its numbers may never grow that long.
+        if ($format->pattern !== $this->format) {
+            self::assertNumbersFit($format, $this->establishment);
+        }
         if ($this->isNumbered()) {
             $shown = $this->nextOn($now->setTimezone(new \DateTimeZone($this->company->getTimezone())));
             if ($nextNumber !== $shown && $nextNumber !== $this->nextNumber) {
                 throw new InvalidNumbering('nextNumber', \sprintf('Documents already carry numbers from this series: it resumes at %d, so no number is skipped or issued twice.', $shown), 'sequence_from', ['next' => $shown]);
             }
             $nextNumber = $this->nextNumber;
+        } elseif ($nextNumber > self::NEXT_NUMBER_MAX && $nextNumber !== $this->nextNumber) {
+            throw new InvalidNumbering('nextNumber', \sprintf('A sequence resumes at %d at most.', self::NEXT_NUMBER_MAX), 'at_most', ['max' => self::NEXT_NUMBER_MAX]);
         }
         if ($format->pattern === $this->format && $resetPeriod === $this->resetPeriod && $nextNumber === $this->nextNumber) {
             return false;
@@ -265,6 +278,15 @@ class NumberingSeries implements CompanyOwned
         };
         if (null !== $message) {
             throw new InvalidNumbering('format', $message, $reason);
+        }
+    }
+
+    /** @throws InvalidNumbering */
+    private static function assertNumbersFit(NumberFormat $format, Establishment $establishment): void
+    {
+        $longest = $format->longestFor($establishment->getCode());
+        if ($longest > NumberFormat::MAX_LENGTH) {
+            throw new InvalidNumbering('format', \sprintf('Numbers of this format could come to %d characters, and a document keeps %d.', $longest, NumberFormat::MAX_LENGTH), 'number_too_long', ['length' => $longest, 'max' => NumberFormat::MAX_LENGTH]);
         }
     }
 

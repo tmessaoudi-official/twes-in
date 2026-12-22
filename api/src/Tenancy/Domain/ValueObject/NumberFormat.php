@@ -23,6 +23,9 @@ final readonly class NumberFormat
     public const int MAX_LENGTH = 64;
     public const int MAX_PADDING = 12;
 
+    /** How many digits the widest sequence a series counts to has (`NumberingSeries::NEXT_NUMBER_MAX`). */
+    private const int SEQUENCE_DIGITS = 10;
+
     private const string TOKEN = '/(\{[^{}]*\})/';
     private const string LITERAL = '#^[A-Za-z0-9 _./-]*\z#';
 
@@ -94,6 +97,28 @@ final readonly class NumberFormat
         }
 
         return $out;
+    }
+
+    /**
+     * How many characters a number of this format can come to for an establishment coded `$code`, its sequence as wide as
+     * a series counts: a number is kept on its document in as many characters as a format is written in, so one that
+     * could outgrow them is refused while the format is typed, never on the day a document is issued.
+     */
+    public function longestFor(string $establishmentCode): int
+    {
+        $length = 0;
+        foreach (self::parts($this->pattern) as $part) {
+            $length += match (true) {
+                '{YYYY}' === $part => 4,
+                '{YY}' === $part, '{MM}' === $part => 2,
+                '{EST}' === $part => \strlen($establishmentCode),
+                '{SEQ}' === $part => self::SEQUENCE_DIGITS,
+                str_starts_with($part, '{SEQ:') => max((int) substr($part, 5, -1), self::SEQUENCE_DIGITS),
+                default => \strlen($part),
+            };
+        }
+
+        return $length;
     }
 
     /**

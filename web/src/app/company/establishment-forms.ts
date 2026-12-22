@@ -11,7 +11,7 @@ import {
   type NumberingChanges,
   type NumberingSeriesRow,
 } from './company-types';
-import { NUMBER_FORMAT_MAX_LENGTH } from './number-format';
+import { NEXT_NUMBER_MAX, NUMBER_FORMAT_MAX_LENGTH } from './number-format';
 import { typedText } from '../shared/form/typed-text';
 
 const FIELDS = 'company.establishments.fields';
@@ -301,6 +301,8 @@ export function seriesForm(numbered: boolean): FormDescriptor {
             kind: 'number',
             required: true,
             min: 1,
+            // A whole printed number typed here is told at once how far a sequence goes.
+            max: NEXT_NUMBER_MAX,
             hint: numbered
               ? 'company.numbering.fields.nextNumber_frozen_hint'
               : 'company.numbering.fields.nextNumber_hint',

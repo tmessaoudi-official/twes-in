@@ -65,6 +65,8 @@ GotenbergPdfRenderer::DOTS kept CSS pixels per inch
 LotCode::MAX kept a lot or serial number's length, its column's
 MailStopKeysBounds::SHORTEST_WRITTEN kept a signing key's shortest length
 NumberFormat::MAX_PADDING kept a number's digits as a format writes them
+NumberFormat::SEQUENCE_DIGITS kept the digits of the database's widest integer
+ListPosition::MAX kept a typo guard, far more rows than a company orders by hand
 OtphpTotpCodes::LEEWAY_STEPS kept the authenticator codes' clock leeway, RFC 6238
 PairingEcho::CHOICES_MAX kept the shape of the scanner's echo message
 PictureBlocks::WEBP_METADATA_FLAGS kept WebP's own header bits

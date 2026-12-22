@@ -52,6 +52,31 @@ final class NumberingSeriesTest extends TestCase
         self::series()->revise(new NumberFormat('FAC-{SEQ}'), ResetPeriod::Never, 0, new \DateTimeImmutable());
     }
 
+    /** One kept from before the bound is taken back as it is read, so the format beside it can still change. */
+    public function testASequenceKeptPastTheBoundIsNoReasonToRefuseAnotherChange(): void
+    {
+        $series = self::series();
+        new \ReflectionProperty($series, 'nextNumber')->setValue($series, NumberingSeries::NEXT_NUMBER_MAX + 5);
+
+        self::assertTrue($series->revise(new NumberFormat('F-{SEQ}'), ResetPeriod::Never, NumberingSeries::NEXT_NUMBER_MAX + 5, new \DateTimeImmutable()));
+    }
+
+    /** So is a format whose numbers could one day be too long: they are not yet, and the documents carry them. */
+    public function testAFormatKeptFromBeforeItsLengthWasReadIsNoReasonToRefuseAnotherChange(): void
+    {
+        $series = self::series();
+        $kept = str_repeat('F', 59).'{SEQ}';
+        new \ReflectionProperty($series, 'format')->setValue($series, $kept);
+
+        self::assertTrue($series->revise(new NumberFormat($kept), ResetPeriod::Never, 7, new \DateTimeImmutable()));
+        try {
+            $series->revise(new NumberFormat(str_repeat('G', 59).'{SEQ}'), ResetPeriod::Never, 7, new \DateTimeImmutable());
+            self::fail('refused');
+        } catch (InvalidNumbering $refused) {
+            self::assertSame(['format', 'number_too_long', ['length' => 69, 'max' => 64]], [$refused->field, $refused->reason, $refused->params]);
+        }
+    }
+
     public function testAnEstablishmentCodeIsShortAndPlain(): void
     {
         $company = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());

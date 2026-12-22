@@ -280,6 +280,37 @@ final class EstablishmentsTest extends ApiTestCase
         self::assertSame(['version'], array_column($this->arrayAt($this->json(), 'violations'), 'propertyPath'));
     }
 
+    /** A new site's formats are the first one's with its code before them: too long so written, they are refused before a document is. */
+    public function testASiteWhoseCopiedFormatWouldGiveNumbersTooLongIsRefusedOnItsCode(): void
+    {
+        $this->signedIn(['company.read', 'company.settings']);
+        $format = str_repeat('F', 52).'{SEQ:12}';
+        $this->keptFormat($format);
+
+        $this->postJson($this->path(), ['code' => '001', 'name' => 'Agence de Sfax']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'code', 'reason' => 'establishment_numbers_too_long', 'params' => ['format' => '{EST}-'.$format, 'max' => 64]]], $this->refusals());
+    }
+
+    /** A code kept from before its shape was checked is shorter than one typed today, and so are the numbers printing it. */
+    public function testALongerCodeThatWouldMakeNumbersTooLongIsRefused(): void
+    {
+        $this->signedIn(['company.read', 'company.settings']);
+        $this->em()->getConnection()->executeStatement('UPDATE establishment SET code = ? WHERE company_id = ?', ['0', $this->company->getId()->toRfc4122()]);
+        $format = '{EST}'.str_repeat('F', 50).'{SEQ:12}';
+        $this->keptFormat($format);
+        $asked = ['code' => '002', 'name' => 'Siège', 'isDefault' => true];
+
+        $this->revise($this->idOf('0'), $asked);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'code', 'reason' => 'establishment_numbers_too_long', 'params' => ['format' => $format, 'max' => 64]]], $this->refusals());
+
+        $this->keptFormat('{EST}'.str_repeat('F', 49).'{SEQ:12}');
+        $this->revise($this->idOf('0'), $asked);
+        self::assertResponseIsSuccessful();
+    }
+
     public function testAReaderMayNotAddAnEstablishment(): void
     {
         $this->signedIn(['company.read']);
@@ -308,6 +339,11 @@ final class EstablishmentsTest extends ApiTestCase
         $this->createUser('admin@twes.local', 'password-1234', $this->company, $permissions, 'admin');
         $this->login('admin@twes.local', 'password-1234');
         self::assertResponseIsSuccessful();
+    }
+
+    private function keptFormat(string $format): void
+    {
+        $this->em()->getConnection()->executeStatement("UPDATE numbering_series SET format = ?, reset_period = 'never' WHERE company_id = ? AND document_type = 'invoice'", [$format, $this->company->getId()->toRfc4122()]);
     }
 
     private function path(): string

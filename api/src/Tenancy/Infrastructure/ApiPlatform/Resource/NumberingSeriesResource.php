@@ -74,7 +74,8 @@ final class NumberingSeriesResource
     #[Groups([self::READ, self::WRITE])]
     public string $format = '';
 
-    /** Where the sequence stands today: at one again once a later period began, as the next document would be numbered. */
+    /** Where the sequence stands today: at one again once a later period began, as the next document would be numbered. The domain holds its maximum, once it changes. */
+    #[ApiProperty(schema: ['type' => 'integer', 'minimum' => 1, 'maximum' => NumberingSeries::NEXT_NUMBER_MAX])]
     #[Assert\Positive(groups: [self::WRITE], payload: ['reason' => 'sequence_from', 'params' => ['next' => 1]])]
     #[Groups([self::READ, self::WRITE])]
     public int $nextNumber = 1;

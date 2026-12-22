@@ -24,6 +24,7 @@ use App\CustomFields\Infrastructure\ApiPlatform\State\Processor\CreateCustomFiel
 use App\CustomFields\Infrastructure\ApiPlatform\State\Processor\ReviseCustomFieldProcessor;
 use App\CustomFields\Infrastructure\ApiPlatform\State\Provider\CustomFieldCollectionProvider;
 use App\Shared\Application\ListLimits;
+use App\Shared\Domain\Service\ListPosition;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -106,7 +107,7 @@ final class CustomFieldResource
     #[Groups([self::READ, self::WRITE])]
     public array $choices = [];
 
-    #[Assert\Range(min: 0, max: 10000, groups: [self::WRITE], payload: ['reason' => 'whole_number_between', 'params' => ['min' => 0, 'max' => 10000]])]
+    #[Assert\Range(min: 0, max: ListPosition::MAX, groups: [self::WRITE], payload: ['reason' => 'whole_number_between', 'params' => ['min' => 0, 'max' => ListPosition::MAX]])]
     #[Groups([self::READ, self::WRITE])]
     public int $sortOrder = 0;
 

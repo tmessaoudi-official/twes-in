@@ -111,7 +111,7 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
                 if ($others && !str_contains($format, '{EST}')) {
                     $format = '{EST}-'.$format;
                 }
-                $this->series->save(NumberingSeries::create($company, $establishment, $documentType, new NumberFormat($format), $reset, true, $now));
+                $this->series->save(NumberingSeries::create($company, $establishment, $documentType, self::fittingFormat($format, $code), $reset, true, $now));
             }
             $this->audit->record(new AuditEntry(self::ENTITY_TYPE, $establishment->getId(), self::CREATED, $actorUserId, ['fields' => ['code', 'name', 'isDefault']], $company->getId()));
 
@@ -140,6 +140,13 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
             if ($code !== $establishment->getCode() && $this->isCodeLocked($company, $establishment)) {
                 throw new InvalidEstablishment('code', \sprintf('Numbered documents carry the code %s: it no longer changes.', $establishment->getCode()), 'code_kept');
             }
+            if (\strlen($code) > \strlen($establishment->getCode())) {
+                foreach ($this->series->ofCompany($company->getId()) as $series) {
+                    if ($series->getEstablishment()->getId()->equals($establishment->getId())) {
+                        self::fittingFormat($series->getFormat(), $code);
+                    }
+                }
+            }
             if ($establishment->isDefault() && !$details->isDefault) {
                 throw new InvalidEstablishment('isDefault', 'A company keeps one default establishment: make another one the default instead.', 'default_kept');
             }
@@ -162,6 +169,22 @@ final readonly class ManageEstablishments implements DeclaresAuditActions
 
             return $establishment;
         });
+    }
+
+    /**
+     * The format an establishment coded `$code` numbers with, refused on the code when the site code makes it, or a
+     * number written with it, longer than a document keeps: its own page says what to shorten, and where.
+     *
+     * @throws InvalidEstablishment
+     */
+    private static function fittingFormat(string $pattern, string $code): NumberFormat
+    {
+        $format = \strlen($pattern) > NumberFormat::MAX_LENGTH ? null : new NumberFormat($pattern);
+        if (null === $format || $format->longestFor($code) > NumberFormat::MAX_LENGTH) {
+            throw new InvalidEstablishment('code', \sprintf('With this establishment\'s code the numbers of the format "%s" could be longer than the %d characters a document keeps.', $pattern, NumberFormat::MAX_LENGTH), 'establishment_numbers_too_long', ['format' => $pattern, 'max' => NumberFormat::MAX_LENGTH]);
+        }
+
+        return $format;
     }
 
     /** Whether a document carries the establishment's code: once one of its series has numbered a document. */

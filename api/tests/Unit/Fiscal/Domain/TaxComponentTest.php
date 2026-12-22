@@ -84,7 +84,8 @@ final class TaxComponentTest extends TestCase
         yield 'a blank name' => ['X1', "  \u{200B}", null, 0, 'name', 'value_required', []];
         yield 'a name past 120 characters' => ['X1', str_repeat('T', 121), null, 0, 'name', 'invalid_text', ['max' => 120]];
         yield 'a mention past 500 characters' => ['X1', 'TVA', str_repeat('m', 501), 0, 'exemptionMention', 'invalid_text', ['max' => 500]];
-        yield 'a negative sort order' => ['X1', 'TVA', null, -1, 'sortOrder', 'not_negative', []];
+        yield 'a negative sort order' => ['X1', 'TVA', null, -1, 'sortOrder', 'whole_number_between', ['min' => 0, 'max' => 10000]];
+        yield 'a sort order past the last position' => ['X1', 'TVA', null, 10001, 'sortOrder', 'whole_number_between', ['min' => 0, 'max' => 10000]];
     }
 
     /** @param array<string, int> $params */

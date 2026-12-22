@@ -22,6 +22,7 @@ use App\Fiscal\Infrastructure\ApiPlatform\State\Processor\CreateTaxComponentProc
 use App\Fiscal\Infrastructure\ApiPlatform\State\Processor\ReviseTaxComponentProcessor;
 use App\Fiscal\Infrastructure\ApiPlatform\State\Provider\TaxComponentCollectionProvider;
 use App\Shared\Application\ListLimits;
+use App\Shared\Domain\Service\ListPosition;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -143,7 +144,8 @@ final class TaxComponentResource
     #[Groups([self::READ])]
     public bool $exemptionMentionPrinted = false;
 
-    #[Assert\PositiveOrZero(groups: [self::WRITE])]
+    /** The domain holds it, once it changes, so a position kept from before the range never refuses another change. */
+    #[ApiProperty(schema: ['type' => 'integer', 'minimum' => 0, 'maximum' => ListPosition::MAX])]
     #[Groups([self::READ, self::WRITE])]
     public int $sortOrder = 0;
 

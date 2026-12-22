@@ -14,6 +14,7 @@ use App\CustomFields\Domain\ValueObject\CustomFieldEntity;
 use App\CustomFields\Domain\ValueObject\CustomFieldRule;
 use App\CustomFields\Domain\ValueObject\CustomFieldType;
 use App\Shared\Domain\Service\CompanyOwned;
+use App\Shared\Domain\Service\ListPosition;
 use App\Shared\Domain\Service\TypedText;
 use App\Tenancy\Domain\Model\Company;
 use Doctrine\DBAL\Types\Types;
@@ -191,8 +192,9 @@ class CustomFieldDefinition implements CompanyOwned
 
     private static function sortOrder(int $sortOrder): int
     {
-        if ($sortOrder < 0 || $sortOrder > 10000) {
-            throw new InvalidCustomFieldDefinition('sortOrder', 'A position from 0 to 10000.', 'whole_number_between', ['min' => 0, 'max' => 10000]);
+        $refused = ListPosition::refusal($sortOrder);
+        if (null !== $refused) {
+            throw new InvalidCustomFieldDefinition('sortOrder', $refused->message, $refused->reason, $refused->params);
         }
 
         return $sortOrder;

@@ -7,6 +7,8 @@
       "default_kept": "The company always keeps one default establishment: make another one the default instead.",
       "sequence_from": "This series resumes at {{next}} or above: no number is given twice.",
       "numbering_format": "Format refused: text (letters, digits, spaces, _ . / -) around {YYYY}, {YY}, {MM}, {EST} and one sequence only, {SEQ} or {SEQ:n} on 1 to {{max}} digits (example: FA-{YYYY}-{SEQ:5}).",
+      "number_too_long": "Numbers too long: this format can give some of {{length}} characters, {{max}} at most.",
+      "establishment_numbers_too_long": "With this establishment’s code, numbers in the format “{{format}}” would be too long: {{max}} characters at most. Shorten that format in the numbering.",
       "format_prints_year": "A series that starts again each year prints the year, {YYYY} or {YY}: otherwise the first number of a year is one already given.",
       "format_prints_month": "A series that starts again each month prints the month and the year, {MM} with {YYYY} or {YY}: otherwise the first number of a month is one already given.",
       "choices_count": "A choice field offers 1 to {{max}} choices.",

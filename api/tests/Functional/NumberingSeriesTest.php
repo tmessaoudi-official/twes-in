@@ -97,6 +97,34 @@ final class NumberingSeriesTest extends ApiTestCase
         self::assertSame([['propertyPath' => 'nextNumber', 'reason' => 'sequence_from', 'params' => ['next' => 1]]], $this->refusals());
     }
 
+    /** A whole printed number typed as the sequence, « 202612000057 », is told how far a sequence goes. */
+    public function testASequencePastWhatASeriesCountsToIsUnprocessable(): void
+    {
+        $this->signedIn(['company.read', 'company.settings']);
+
+        foreach ([202612000057, NumberingSeries::NEXT_NUMBER_MAX + 1] as $typed) {
+            $this->revise($this->idOf('invoice'), ['format' => 'FAC-{YYYY}-{SEQ}', 'nextNumber' => $typed, 'resetPeriod' => 'yearly']);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+            self::assertSame([['propertyPath' => 'nextNumber', 'reason' => 'at_most', 'params' => ['max' => NumberingSeries::NEXT_NUMBER_MAX]]], $this->refusals());
+        }
+
+        $this->revise($this->idOf('invoice'), ['format' => 'FAC-{YYYY}-{SEQ}', 'nextNumber' => NumberingSeries::NEXT_NUMBER_MAX, 'resetPeriod' => 'yearly']);
+        self::assertResponseIsSuccessful();
+    }
+
+    /** A format may fit and its numbers not: the site's code and the sequence are wider printed than as tokens. */
+    public function testAFormatWhoseNumbersWouldBeTooLongIsUnprocessable(): void
+    {
+        $this->signedIn(['company.read', 'company.settings']);
+
+        $this->revise($this->idOf('invoice'), ['format' => str_repeat('F', 52).'{SEQ:12}', 'nextNumber' => 1, 'resetPeriod' => 'never']);
+        self::assertResponseIsSuccessful();
+
+        $this->revise($this->idOf('invoice'), ['format' => str_repeat('F', 53).'{SEQ:12}', 'nextNumber' => 1, 'resetPeriod' => 'never']);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'format', 'reason' => 'number_too_long', 'params' => ['length' => 65, 'max' => 64]]], $this->refusals());
+    }
+
     public function testAResetPeriodThatDoesNotExistIsUnprocessable(): void
     {
         $this->signedIn(['company.read', 'company.settings']);

@@ -7,6 +7,8 @@
       "default_kept": "L’entreprise garde toujours un établissement par défaut : faites plutôt d’un autre le défaut.",
       "sequence_from": "Cette série reprend à {{next}} au moins : aucun numéro n’est donné deux fois.",
       "numbering_format": "Format refusé : du texte (lettres, chiffres, espaces, _ . / -) autour de {YYYY}, {YY}, {MM}, {EST} et d’une seule séquence, {SEQ} ou {SEQ:n} sur 1 à {{max}} chiffres (exemple : FA-{YYYY}-{SEQ:5}).",
+      "number_too_long": "Numéros trop longs : ce format peut en donner de {{length}} caractères, {{max}} au plus.",
+      "establishment_numbers_too_long": "Avec le code de cet établissement, les numéros au format « {{format}} » seraient trop longs : {{max}} caractères au plus. Raccourcissez ce format dans la numérotation.",
       "format_prints_year": "Une série qui repart chaque année imprime l’année, {YYYY} ou {YY} : sinon le premier numéro d’une année en redonne un déjà donné.",
       "format_prints_month": "Une série qui repart chaque mois imprime le mois et l’année, {MM} avec {YYYY} ou {YY} : sinon le premier numéro d’un mois en redonne un déjà donné.",
       "choices_count": "Un champ à choix propose de 1 à {{max}} choix.",

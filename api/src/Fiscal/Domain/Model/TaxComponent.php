@@ -14,6 +14,7 @@ use App\Fiscal\Domain\ValueObject\LanguageNames;
 use App\Fiscal\Domain\ValueObject\TaxFamily;
 use App\Fiscal\Domain\ValueObject\TaxKind;
 use App\Shared\Domain\Service\CompanyOwned;
+use App\Shared\Domain\Service\ListPosition;
 use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\Service\WrittenDecimal;
 use App\Tenancy\Domain\Model\Company;
@@ -233,8 +234,9 @@ class TaxComponent implements CompanyOwned
         if (null !== $exemptionMention && mb_strlen($exemptionMention) > self::MENTION_MAX) {
             throw new InvalidFiscalValue('exemptionMention', \sprintf('An exemption mention has at most %d characters.', self::MENTION_MAX), 'invalid_text', ['max' => self::MENTION_MAX]);
         }
-        if ($sortOrder < 0) {
-            throw new InvalidFiscalValue('sortOrder', 'A sort order is never negative.', 'not_negative');
+        $refused = ListPosition::refusal($sortOrder, $this->sortOrder);
+        if (null !== $refused) {
+            throw new InvalidFiscalValue('sortOrder', $refused->message, $refused->reason, $refused->params);
         }
         $names = null === $names ? $this->names : LanguageNames::of($names, self::NAME_MAX);
 

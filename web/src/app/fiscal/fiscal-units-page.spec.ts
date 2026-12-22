@@ -33,7 +33,9 @@ class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
       fiscal: { edit: 'Modifier', yes: 'Oui', no: 'Non', units: { title: 'Unités' } },
-      import: { rejections: { not_negative: 'Attendu : zéro ou plus.' } },
+      import: {
+        rejections: { whole_number_between: 'Attendu : un nombre entier de {{min}} à {{max}}.' },
+      },
     });
   }
 }
@@ -151,7 +153,9 @@ describe('FiscalUnitsPage', () => {
   it('says on its field what a save was refused for, in its words, and nothing above the form', async () => {
     fiscal.createUnit.mockImplementationOnce(async () => {
       error.set('invalid');
-      refusals.set([{ field: 'sortOrder', reason: 'not_negative', params: {} }]);
+      refusals.set([
+        { field: 'sortOrder', reason: 'whole_number_between', params: { min: 0, max: 10000 } },
+      ]);
       return false;
     });
     q('unit-add')!.click();
@@ -162,7 +166,7 @@ describe('FiscalUnitsPage', () => {
     q('unit-save')!.click();
     await settle();
 
-    expect(q('field-error-sortOrder')?.textContent).toContain('Attendu : zéro ou plus.');
+    expect(q('field-error-sortOrder')?.textContent).toContain('de 0 à 10000');
     expect(q('units-error')).toBeNull();
     refusals.set([]);
     error.set(null);

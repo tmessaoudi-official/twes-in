@@ -45,7 +45,8 @@ final class UnitTest extends TestCase
         yield 'a name past 60 characters' => ['KGM', str_repeat('k', 61), 3, 0, 'name', 'invalid_text', ['max' => 60]];
         yield 'four decimals' => ['KGM', 'Kilogramme', 4, 0, 'decimals', 'whole_number_between', ['min' => 0, 'max' => 3]];
         yield 'negative decimals' => ['KGM', 'Kilogramme', -1, 0, 'decimals', 'whole_number_between', ['min' => 0, 'max' => 3]];
-        yield 'a negative sort order' => ['KGM', 'Kilogramme', 3, -1, 'sortOrder', 'not_negative', []];
+        yield 'a negative sort order' => ['KGM', 'Kilogramme', 3, -1, 'sortOrder', 'whole_number_between', ['min' => 0, 'max' => 10000]];
+        yield 'a sort order past the last position' => ['KGM', 'Kilogramme', 3, 10001, 'sortOrder', 'whole_number_between', ['min' => 0, 'max' => 10000]];
     }
 
     /** @param array<string, int> $params */

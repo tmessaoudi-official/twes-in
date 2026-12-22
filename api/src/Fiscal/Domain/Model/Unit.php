@@ -12,6 +12,7 @@ namespace App\Fiscal\Domain\Model;
 use App\Fiscal\Domain\Exception\InvalidFiscalValue;
 use App\Fiscal\Domain\ValueObject\LanguageNames;
 use App\Shared\Domain\Service\CompanyOwned;
+use App\Shared\Domain\Service\ListPosition;
 use App\Shared\Domain\Service\TypedText;
 use App\Tenancy\Domain\Model\Company;
 use Doctrine\DBAL\Types\Types;
@@ -155,8 +156,9 @@ class Unit implements CompanyOwned
         if ($decimals < 0 || $decimals > self::MAX_DECIMALS) {
             throw new InvalidFiscalValue('decimals', \sprintf('A quantity carries between 0 and %d decimals.', self::MAX_DECIMALS), 'whole_number_between', ['min' => 0, 'max' => self::MAX_DECIMALS]);
         }
-        if ($sortOrder < 0) {
-            throw new InvalidFiscalValue('sortOrder', 'A sort order is never negative.', 'not_negative');
+        $refused = ListPosition::refusal($sortOrder, $this->sortOrder);
+        if (null !== $refused) {
+            throw new InvalidFiscalValue('sortOrder', $refused->message, $refused->reason, $refused->params);
         }
         $names = null === $names ? $this->names : LanguageNames::of($names, self::NAME_MAX);
         $this->name = $name;

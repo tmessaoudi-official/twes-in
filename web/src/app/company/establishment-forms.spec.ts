@@ -87,6 +87,15 @@ describe('establishment forms', () => {
     expect(fieldOf(seriesForm(false), 'nextNumber')?.readOnly).toBeFalsy();
   });
 
+  it('says at once that a whole printed number is no sequence to resume from', () => {
+    const form = buildFormGroup(seriesForm(false), { format: 'FAC-{SEQ}', resetPeriod: 'never' });
+
+    form.get('nextNumber')!.setValue('202612000057');
+    expect(form.get('nextNumber')!.valid).toBe(false);
+    form.get('nextNumber')!.setValue('2026120057');
+    expect(form.get('nextNumber')!.valid).toBe(true);
+  });
+
   it('offers the three reset periods and never sends one the API does not know', () => {
     const reset = fieldOf(seriesForm(false), 'resetPeriod');
 

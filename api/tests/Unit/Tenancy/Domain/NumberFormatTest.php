@@ -93,6 +93,21 @@ final class NumberFormatTest extends TestCase
         new NumberFormat($format);
     }
 
+    /** @return iterable<string, array{string, string, int}> */
+    public static function widths(): iterable
+    {
+        yield 'every token at its printed width' => ['F-{YYYY}{YY}{MM}-{EST}-{SEQ:12}', '000', 2 + 4 + 2 + 2 + 1 + 3 + 1 + 12];
+        yield 'a sequence wider than its padding, once it has grown' => ['F{SEQ}', '000', 1 + 10];
+        yield 'the longest code' => ['{EST}{SEQ:3}', str_repeat('A', 16), 16 + 10];
+    }
+
+    /** How long a number of the format can be, its sequence as far as a series counts. */
+    #[DataProvider('widths')]
+    public function testAFormatSaysHowLongItsNumbersCanBe(string $format, string $code, int $length): void
+    {
+        self::assertSame($length, new NumberFormat($format)->longestFor($code));
+    }
+
     public function testTheRefusalNamesTheFormat(): void
     {
         try {
