@@ -62,12 +62,19 @@ final readonly class RunRecurringExpenses implements DeclaresAuditActions
         $made = 0;
         foreach ($this->recurring->dueOn($company->getId(), $today) as $id) {
             for ($pass = 0; $pass < $this->mostPerPass; ++$pass) {
-                $outcome = $this->transactions->run(fn (): ?array => $this->draftNext($company, $id, $today));
+                // Told in the draft's own unit: an occurrence drafted and told to nobody is never told again.
+                $outcome = $this->transactions->run(function () use ($company, $id, $today): ?string {
+                    $outcome = $this->draftNext($company, $id, $today);
+                    if (null !== $outcome) {
+                        $this->tell($company, $outcome['type'], $outcome['payload']);
+                    }
+
+                    return $outcome['type'] ?? null;
+                });
                 if (null === $outcome) {
                     break;
                 }
-                $this->tell($company, $outcome['type'], $outcome['payload']);
-                if (self::STOPPED === $outcome['type']) {
+                if (self::STOPPED === $outcome) {
                     break;
                 }
                 ++$made;

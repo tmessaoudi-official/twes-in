@@ -105,6 +105,21 @@ final class RecurringExpensesTest extends ApiTestCase
         self::assertSame([], $this->jsonList());
     }
 
+    /** A draft nobody could be told of is not made: the next pass makes it, and says it. */
+    public function testAPassThatCannotTellLeavesTheOccurrenceToTheNextPass(): void
+    {
+        $recurring = $this->recurring($this->expense(), ['unit' => 'day', 'every' => 3]);
+
+        $this->failsToTell(fn () => $this->passEachDay());
+
+        self::assertSame([[], []], [$this->draftsOf($recurring), $this->told()]);
+
+        $this->passEachDay();
+
+        self::assertCount(1, $this->draftsOf($recurring));
+        self::assertSame(['expense.recurring_drafted'], $this->told());
+    }
+
     public function testOccurrencesMissedByTheWorkerAreDraftedOnTheNextPassEverySoManyDays(): void
     {
         $recurring = $this->recurring($this->expense(), ['unit' => 'day', 'every' => 3]);

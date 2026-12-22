@@ -90,6 +90,21 @@ final class RecurringInvoicesTest extends ApiTestCase
         self::assertSame(['invoice.recurring_drafted'], $this->told(), 'whoever writes invoices is told a draft waits');
     }
 
+    /** A draft nobody could be told of is not made: the next pass makes it, and says it. */
+    public function testAPassThatCannotTellLeavesTheOccurrenceToTheNextPass(): void
+    {
+        $recurring = $this->recurring($this->issued('100'), $this->monthly($this->day(0)), $this->day(0));
+
+        $this->failsToTell(fn () => $this->passEachDay());
+
+        self::assertSame([[], []], [$this->draftsOf($recurring), $this->told()]);
+
+        $this->passEachDay();
+
+        self::assertCount(1, $this->draftsOf($recurring));
+        self::assertSame(['invoice.recurring_drafted'], $this->told());
+    }
+
     public function testOccurrencesMissedByTheWorkerAreDraftedOnTheNextPass(): void
     {
         $recurring = $this->recurring($this->issued('100'), self::WEEK, $this->day(0));

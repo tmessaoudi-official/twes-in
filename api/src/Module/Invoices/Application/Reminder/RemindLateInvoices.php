@@ -33,7 +33,9 @@ use Symfony\Component\Uid\Uuid;
  * chip's rule — that reached a stage of the calendar it had not reached yet records that stage and tells the people who
  * issue invoices it is time to remind the customer. An invoice already past several stages records only the highest,
  * so switching reminders on never floods anyone. Where the company charges a late fee at the stage, its draft is
- * written once the stage is recorded and the notice says so, or what stopped it; a late fee's own lateness is reminded, never charged.
+ * written with the stage and the notice says so, or what stopped it; a late fee's own lateness is reminded, never
+ * charged. The stage, the fee and the notice are one unit for each invoice: the stage is what stops the next pass, so
+ * recorded alone it would lose the fee and the notice for good.
  * Nothing reaches the customer here: sending comes with the channels that will read these same stages.
  */
 final readonly class RemindLateInvoices
@@ -98,19 +100,6 @@ final readonly class RemindLateInvoices
                 continue;
             }
             $reminder = new InvoiceReminder($company, $row['invoiceId'], $stage, $daysLate, $today, $this->clock->now());
-            // Said as a change of its invoice, whose page lists the stages reached: nothing else records it.
-            $kept = $this->transactions->run(function () use ($reminder, $row, $company): bool {
-                if (!$this->reminders->recordOnce($reminder)) {
-                    return false;
-                }
-                $this->liveChanges->stage(new LiveChange(ManageInvoices::ENTITY_TYPE, $row['invoiceId'], self::REMINDED, null, $company->getId()));
-
-                return true;
-            });
-            if (!$kept) {
-                continue;
-            }
-            ++$recorded;
             $payload = [
                 'invoice_id' => $row['invoiceId']->toRfc4122(),
                 'number' => $row['number'],
@@ -123,21 +112,45 @@ final readonly class RemindLateInvoices
                 'scale' => $scale,
                 'company' => $company->getName(),
             ];
-            try {
-                $fee = isset($fees[$row['invoiceId']->toRfc4122()]) ? null : $this->lateFees->handle($company, $row['invoiceId'], $stage, $daysLate, $row['amountDue']);
-            } catch (LateFeeNotDrafted $missing) {
-                $this->tell($company, self::LATE_FEE_NOT_DRAFTED, [...$payload, 'late_fee' => $missing->fee, 'reason' => $missing->reason, 'code' => $missing->named]);
-                continue;
+            $charged = !isset($fees[$row['invoiceId']->toRfc4122()]);
+            if ($this->transactions->run(fn (): bool => $this->remind($company, $reminder, $charged, $row['amountDue'], $payload))) {
+                ++$recorded;
             }
-            if (null === $fee) {
-                $this->tell($company, self::REMINDER_DUE, $payload);
-                continue;
-            }
-            $this->reminders->recordLateFee($company->getId(), $row['invoiceId'], $stage, $fee['invoiceId']);
-            $this->tell($company, self::LATE_FEE_DRAFTED, [...$payload, 'late_fee' => $fee['fee'], 'late_fee_invoice_id' => $fee['invoiceId']->toRfc4122()]);
         }
 
         return $recorded;
+    }
+
+    /**
+     * Records the stage, drafts the fee it charges and tells whoever issues invoices; false where another run already did.
+     *
+     * @param bool                      $charged whether a fee may be drafted on it: never on a fee
+     * @param array<string, string|int> $payload
+     */
+    private function remind(Company $company, InvoiceReminder $reminder, bool $charged, string $amountDue, array $payload): bool
+    {
+        if (!$this->reminders->recordOnce($reminder)) {
+            return false;
+        }
+        // Said as a change of its invoice, whose page lists the stages reached: nothing else records it.
+        $this->liveChanges->stage(new LiveChange(ManageInvoices::ENTITY_TYPE, $reminder->getInvoiceId(), self::REMINDED, null, $company->getId()));
+        try {
+            $fee = $charged ? $this->lateFees->handle($company, $reminder->getInvoiceId(), $reminder->getStage(), $reminder->getDaysLate(), $amountDue) : null;
+        } catch (LateFeeNotDrafted $missing) {
+            // Refused before anything of the fee is kept: the stage stands, and what stopped the fee is told.
+            $this->tell($company, self::LATE_FEE_NOT_DRAFTED, [...$payload, 'late_fee' => $missing->fee, 'reason' => $missing->reason, 'code' => $missing->named]);
+
+            return true;
+        }
+        if (null === $fee) {
+            $this->tell($company, self::REMINDER_DUE, $payload);
+
+            return true;
+        }
+        $this->reminders->recordLateFee($company->getId(), $reminder->getInvoiceId(), $reminder->getStage(), $fee['invoiceId']);
+        $this->tell($company, self::LATE_FEE_DRAFTED, [...$payload, 'late_fee' => $fee['fee'], 'late_fee_invoice_id' => $fee['invoiceId']->toRfc4122()]);
+
+        return true;
     }
 
     /**

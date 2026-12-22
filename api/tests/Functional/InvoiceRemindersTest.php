@@ -22,6 +22,7 @@ use App\Settings\Domain\ValueObject\SettingLevel;
 use App\Shared\Application\RealtimePublisher;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\RecordingRealtimePublisher;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Response;
@@ -351,6 +352,30 @@ final class InvoiceRemindersTest extends ApiTestCase
 
         self::assertSame([], $this->drafts(), 'the fee, late itself, is reminded but draws no fee; the second stage has no tier');
         self::assertContains([$fee, 3, 40], $this->reminders(), 'the fee is still reminded');
+    }
+
+    /**
+     * A stage reached is recorded, its fee drafted and the notice told together: a pass that breaks in between leaves none
+     * of them, so the next one does all three rather than finding the stage done and the fee never charged.
+     */
+    #[TestWith([true, 'invoice.late_fee_drafted'])]
+    #[TestWith([false, 'invoice.reminder_due'])]
+    public function testAPassThatBreaksOnAnInvoiceLeavesItToTheNextPassWhole(bool $charged, string $told): void
+    {
+        $this->set('late_fees.enabled', $charged, null);
+        $this->set('late_fees.tiers', '10', null);
+        $invoice = $this->issue('100');
+        $this->dueDaysAgo($invoice, 8);
+
+        $this->failsToTell(fn () => $this->runAt('09:00'));
+
+        self::assertSame([[], [], []], [$this->reminders(), $this->drafts(), $this->toldTo($this->userId)]);
+
+        $this->runAt('10:00');
+
+        self::assertSame([[$invoice, 1, 8]], $this->reminders());
+        self::assertCount($charged ? 1 : 0, $this->drafts());
+        self::assertSame([$told], array_column($this->toldTo($this->userId), 'type'));
     }
 
     public function testAFeeThatCannotBeDraftedLeavesTheReminderStanding(): void
