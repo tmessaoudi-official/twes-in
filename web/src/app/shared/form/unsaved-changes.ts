@@ -56,10 +56,6 @@ export class UnsavedChanges {
   }
 
   /**
-   * Whether the person may leave. Nothing unsaved is not a question — asking on a page nobody changed is how a
-   * person learns to dismiss the question without reading it, and then loses the one that mattered.
-   */
-  /**
    * The page saved and is now going to the record it created. Its form still holds what was typed while what it
    * compares against is the API's answer, and that difference is not unsaved work — the record exists. The next
    * question is always the one that navigation asks, and it consumes this.
@@ -76,6 +72,10 @@ export class UnsavedChanges {
     this.ended = true;
   }
 
+  /**
+   * Whether the person may leave. Nothing unsaved is not a question — asking on a page nobody changed is how a
+   * person learns to dismiss the question without reading it, and then loses the one that mattered.
+   */
   confirmLeave(): Observable<boolean> {
     const ended = this.ended;
     this.ended = false;

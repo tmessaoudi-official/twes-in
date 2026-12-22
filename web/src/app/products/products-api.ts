@@ -133,7 +133,6 @@ export class ProductsApi {
     });
   }
 
-  /** One page of the products the search finds, as Hydra carries it: the rows and the total. */
   /**
    * How many products switched off the words find, as the list finds them: what a picker reading the active ones says
    * when it offers nothing (`UnofferedProducts`).
@@ -155,6 +154,7 @@ export class ProductsApi {
     return page.total;
   }
 
+  /** One page of the products the search finds, as Hydra carries it: the rows and the total. */
   async products(companyId: string, search: ProductSearch): Promise<ListPage<ProductRow>> {
     return this.guard(async () => {
       const page = await firstValueFrom(

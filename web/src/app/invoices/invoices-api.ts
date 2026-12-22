@@ -94,7 +94,6 @@ export class InvoicesApi {
   private readonly http = inject(HttpClient);
   private readonly injector = inject(Injector);
 
-  /** What the invoice form offers: the currency, and the establishments, customers, products, units and taxes. */
   /**
    * The number a draft would carry if it were issued now, and where the law asks, what it would state its operations
    * are, said on the question before issuing; null when it cannot be said (the document is no longer a draft, or its
@@ -114,6 +113,7 @@ export class InvoicesApi {
     }
   }
 
+  /** What the invoice form offers: the currency, and the establishments, customers, products, units and taxes. */
   async options(companyId: string): Promise<InvoiceOptions> {
     return this.guard(async () =>
       toOptions(
@@ -447,7 +447,6 @@ export class InvoicesApi {
     );
   }
 
-  /** Where a document's PDF is downloaded from, with the session the browser already has. */
   /** Where the invoices and credit notes the search finds are downloaded as a file, every page of them. */
   exportUrl(companyId: string, search: InvoiceSearch, format: ExportFormat): string {
     return exportAddress(companyId, 'invoices', toSearchParams(search), format);

@@ -18,9 +18,11 @@ import { isUnreachable, reportedFault, unknownRefusal } from '../errors/unknown-
 
 export type PairingEcho = ScanPairingEcho;
 
-/** Why the API turned a pairing request away, or `network` when it could not be asked. */
-/** `too_fast`: the API asks for fewer sends a minute, which ends nothing: what it held back is sent again. */
-/** An answer of the API's that is none of these, a server error, is named by its code (`UnknownRefusal`). */
+/**
+ * Why the API turned a pairing request away, or `network` when it could not be asked. `too_fast`: the API asks for
+ * fewer sends a minute, which ends nothing: what it held back is sent again. An answer of the API's that is none of
+ * these, a server error, is named by its code (`UnknownRefusal`).
+ */
 export type PairingRefusal = ScanPairingRefusal['error'] | 'too_fast' | 'network' | UnknownRefusal;
 
 const PAIRING_REFUSALS: readonly ScanPairingRefusal['error'][] = [

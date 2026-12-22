@@ -330,16 +330,16 @@ export class StockMovementsPage {
     };
   }
 
-  /**
-   * Where the « Filtres » panel finds a product or a location to narrow by, and names the ones an address holds. Products
-   * are searched by the API, never read whole; the locations are already here, each named by its path, since picking
-   * one lists what moved under it too.
-   */
   /** Why the product picker found nothing for words typed: what they match that it does not offer. */
   private readonly explainProducts = inject(UnofferedProducts).explainer(
     () => this.company()?.id,
     'stock-options',
   );
+  /**
+   * Where the « Filtres » panel finds a product or a location to narrow by, and names the ones an address holds. Products
+   * are searched by the API, never read whole; the locations are already here, each named by its path, since picking
+   * one lists what moved under it too.
+   */
   protected readonly pickSources: Readonly<Record<string, ListPickSource>> = {
     product: {
       search: (words) => this.pickProducts({ words }),

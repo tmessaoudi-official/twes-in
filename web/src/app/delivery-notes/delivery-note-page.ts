@@ -112,16 +112,16 @@ import { ShortSales } from '../inventory/short-sale-dialog';
 import { RecordColumns } from '../shared/ui/record-columns';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 
-/**
- * One delivery note: a new draft to fill in, a draft to revise and validate, or a numbered note to deliver, cancel
- * and print. Only a draft changes; the API refuses anything else whatever this screen shows.
- */
 /** What a delivery note will offer once its planned modules ship (docs/SPEC.md § 7, 2026-09-26 18:17, row 150), shown « Bientôt » beside what it offers today. */
 export const DELIVERY_NOTE_PLANNED: readonly PlannedAction[] = [
   { module: 'mailing', label: 'planned_actions.send_email', icon: 'forward_to_inbox' },
   { module: 'whatsapp', label: 'planned_actions.send_whatsapp', icon: 'chat' },
 ];
 
+/**
+ * One delivery note: a new draft to fill in, a draft to revise and validate, or a numbered note to deliver, cancel
+ * and print. Only a draft changes; the API refuses anything else whatever this screen shows.
+ */
 @Component({
   selector: 'app-delivery-note-page',
   imports: [
@@ -802,10 +802,6 @@ export class DeliveryNotePage {
     });
   }
 
-  /**
-   * A scan on a draft puts its product on the lines as a till does (docs/SPEC.md § 7, 2026-09-23 09:30), the same
-   * rule the invoice follows. Anywhere else the card of what it names takes the scan.
-   */
   /** The products « Ajouter à… » sent here, put on the lines as scans would be: priced and taxed as a note's line is. */
   private async takeIn(asked: readonly string[]): Promise<TakenIn | null> {
     const lines = this.lines();
@@ -828,6 +824,10 @@ export class DeliveryNotePage {
     );
   }
 
+  /**
+   * A scan on a draft puts its product on the lines as a till does, the same
+   * rule the invoice follows. Anywhere else the card of what it names takes the scan.
+   */
   private async scanned(scan: Scan): Promise<ScanOutcome> {
     const lines = this.lines();
     const options = this.options();
@@ -1035,7 +1035,6 @@ export class DeliveryNotePage {
     });
   }
 
-  /** The taxes a line offers follow the customer named in the header. */
   /** The customer the open note names, read again after a read that failed. */
   protected rereadCustomer(): void {
     const companyId = this.company()?.id;

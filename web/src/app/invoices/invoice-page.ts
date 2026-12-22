@@ -117,11 +117,6 @@ import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { typedText } from '../shared/form/typed-text';
 
 /**
- * One invoice or credit note: a new draft to fill in, a draft to revise, issue or cancel, or an issued document to
- * print, pay and correct with a credit note. Only a draft changes; the API refuses anything else whatever this
- * screen shows, and works out every figure it shows.
- */
-/**
  * What an invoice will offer once its planned modules ship (docs/SPEC.md § 7, 2026-09-26 18:17, row 150), shown
  * « Bientôt » beside what it offers today.
  */
@@ -130,6 +125,11 @@ export const INVOICE_PLANNED: readonly PlannedAction[] = [
   { module: 'whatsapp', label: 'planned_actions.send_whatsapp', icon: 'chat' },
 ];
 
+/**
+ * One invoice or credit note: a new draft to fill in, a draft to revise, issue or cancel, or an issued document to
+ * print, pay and correct with a credit note. Only a draft changes; the API refuses anything else whatever this
+ * screen shows, and works out every figure it shows.
+ */
 @Component({
   selector: 'app-invoice-page',
   imports: [
@@ -888,11 +888,6 @@ export class InvoicePage {
   /** What the document's customer has to their credit, read each time the document is; "0" until then. */
   protected readonly creditBalance = signal('0');
 
-  /**
-   * A scan on a draft puts its product on the lines as a till does (docs/SPEC.md § 7, 2026-09-23 09:30): the same
-   * product in the same unit counts one more, anything else starts a line. Anywhere else — an issued invoice, somebody
-   * who may not read the products, a code no product holds — the card of what it names takes the scan instead.
-   */
   /** The products « Ajouter à… » sent here, put on the lines as scans would be: priced and taxed by this document's rule. */
   private async takeIn(asked: readonly string[]): Promise<TakenIn | null> {
     const lines = this.lines();
@@ -915,6 +910,11 @@ export class InvoicePage {
     );
   }
 
+  /**
+   * A scan on a draft puts its product on the lines as a till does: the same
+   * product in the same unit counts one more, anything else starts a line. Anywhere else — an issued invoice, somebody
+   * who may not read the products, a code no product holds — the card of what it names takes the scan instead.
+   */
   private async scanned(scan: Scan): Promise<ScanOutcome> {
     const lines = this.lines();
     const options = this.options();

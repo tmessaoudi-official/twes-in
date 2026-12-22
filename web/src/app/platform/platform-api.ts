@@ -318,7 +318,6 @@ export class PlatformApi {
     );
   }
 
-  /** A 409 means something different on each endpoint, so each names its own. */
   /** A company's subscription, or null where licensing does not manage it: the API answers that with a 404. */
   async subscription(companyId: string): Promise<PlatformSubscriptionRow | null> {
     try {
@@ -398,6 +397,7 @@ export class PlatformApi {
     });
   }
 
+  /** A 409 means something different on each endpoint, so each names its own. */
   private async guard<T>(
     call: () => Promise<T>,
     conflict: PlatformError = 'own_account',

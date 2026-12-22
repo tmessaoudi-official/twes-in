@@ -830,7 +830,6 @@ export class QuotePage {
     });
   }
 
-  /** Naming another customer discounts the lines nobody discounted by hand as that customer's would be. */
   /** The customer the open quote names, read again after a read that failed. */
   protected rereadCustomer(): void {
     const companyId = this.company()?.id;
@@ -861,6 +860,7 @@ export class QuotePage {
     void read.then(done, done);
   }
 
+  /** Naming another customer discounts the lines nobody discounted by hand as that customer's would be. */
   protected chooseCustomer(option: PickOption | null): void {
     const customer = option === null ? null : (this.knownCustomers.get(option.id) ?? null);
     this.customer.set(customer);

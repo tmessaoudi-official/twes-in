@@ -27,7 +27,6 @@ export type PlanLabelMode = (typeof PLAN_LABEL_MODES)[number];
 /** How the stock map shows a floor: the plan, or the volume, which is for looking only. */
 export const STOCK_MAP_VIEWS = ['plan', 'volume'] as const;
 export type StockMapView = (typeof STOCK_MAP_VIEWS)[number];
-/** The rows a list shows per page, the same for every list: `auto` is each list's own first size. */
 /** What a margin in percent is a share of: the price (a margin), or the cost (a markup). */
 export const MARGIN_BASES = ['margin', 'markup'] as const;
 export type MarginBasis = (typeof MARGIN_BASES)[number];
@@ -38,6 +37,7 @@ export type ExpenseLineChange = (typeof EXPENSE_LINE_CHANGES)[number];
 export const RECEIVE_SERIALS = ['column', 'fields'] as const;
 export type ReceiveSerials = (typeof RECEIVE_SERIALS)[number];
 
+/** The rows a list shows per page, the same for every list: `auto` is each list's own first size. */
 export const PAGE_SIZE_CHOICES = ['auto', '10', '25', '50', '100', '200'] as const;
 export type PageSizeChoice = (typeof PAGE_SIZE_CHOICES)[number];
 
@@ -64,13 +64,13 @@ function parseBool(raw: unknown): boolean | undefined {
   return typeof raw === 'boolean' ? raw : undefined;
 }
 
-/** Section names, each `<menu>.<section>`; anything else in the list is dropped rather than failing the whole list. */
 /** A whole number of milliseconds within the range the API declares; anything else falls back to the default. */
 function parseWholeWithin(min: number, max: number) {
   return (raw: unknown): number | undefined =>
     typeof raw === 'number' && Number.isInteger(raw) && raw >= min && raw <= max ? raw : undefined;
 }
 
+/** Section names, each `<menu>.<section>`; anything else in the list is dropped rather than failing the whole list. */
 function parseSectionNames(raw: unknown): readonly string[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   return raw.filter(

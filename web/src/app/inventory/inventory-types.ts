@@ -225,7 +225,6 @@ export interface StockMovementSearch {
   order: { key: StockMovementSortKey; direction: 'asc' | 'desc' } | null;
 }
 
-/** What is on hand of one product at one location: the sum of its movements, which may fall below zero. */
 /** A good whose home is a place or a place under it, as the stock map reads it from the place. */
 export interface LocationHomeRow {
   productId: string;
@@ -291,6 +290,7 @@ export interface MapSearch {
   products: readonly Whereabouts[];
 }
 
+/** What is on hand of one product at one location: the sum of its movements, which may fall below zero. */
 export interface StockLevelRow {
   /** The product and the location together: a row is the pair, and neither alone names it. */
   id: string;

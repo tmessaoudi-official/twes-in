@@ -101,10 +101,6 @@ export class PlatformLegalApi {
     );
   }
 
-  /**
-   * The publisher's and host's identity the legal texts name: every `legal.*` platform setting, in the API's order, by
-   * the placeholder a text writes it with (its key without `legal.`), the empty ones included.
-   */
   /** The identity by placeholder, the empty ones included, with each one's row version, 0 where none is stored. */
   async identity(): Promise<LegalIdentity> {
     const rows = await firstValueFrom(

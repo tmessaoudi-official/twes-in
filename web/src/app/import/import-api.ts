@@ -251,7 +251,6 @@ function fileRefusalOf(answer: Record<string, unknown> | null): ImportRefusal | 
   };
 }
 
-/** A job as the API answers it: its report read as an import's, a file refused whole as an import's refusal. */
 /** A job as the import screen reads it, its report read for its kind. */
 function importJobOf(job: ImportJobState): ImportJob {
   const run = job.kind === 'run';

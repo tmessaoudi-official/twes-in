@@ -657,7 +657,6 @@ export class InvoiceActions {
     if (creditId) await this.router.navigate(['/invoices', creditId]);
   }
 
-  /** Deletes a draft, which « Annuler » or « Récemment supprimés » puts back as it was. */
   /**
    * Deletes a draft. One offering its delete alone that comes back refused was named since it was read: it is read
    * again, so its abandon is offered. Only an invoice's draft can be named so; a quote's, a note's or an order's never

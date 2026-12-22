@@ -71,11 +71,6 @@ function isRecord(candidate: unknown): candidate is Record<string, unknown> {
 }
 
 /**
- * The count as a signal, for the bar beside the title. A reactive form is not a signal, so what a person types
- * reaches nothing on its own: this follows `valueChanges` of whichever form is on screen, and re-follows the next
- * one when the page opens another record.
- */
-/**
  * The saved values of the fields the form shows: one it leaves out (a cost hidden from who may not read it, a field
  * of a module switched off) is nothing a person can have changed, and counting it would hold every way out.
  */
@@ -84,6 +79,11 @@ function shownOnly(saved: unknown, current: unknown): unknown {
   return Object.fromEntries(Object.entries(saved).filter(([field]) => field in current));
 }
 
+/**
+ * The count as a signal, for the bar beside the title. A reactive form is not a signal, so what a person types
+ * reaches nothing on its own: this follows `valueChanges` of whichever form is on screen, and re-follows the next
+ * one when the page opens another record.
+ */
 export function unsavedChanges(
   form: Signal<AbstractControl | null>,
   saved: Signal<unknown>,

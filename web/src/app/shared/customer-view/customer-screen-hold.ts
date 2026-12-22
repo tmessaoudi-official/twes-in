@@ -6,7 +6,6 @@
  * port (app.config.ts) and reads the session again after each change. A test provides its own.
  */
 export abstract class CustomerScreenHold {
-  /** Holds the sign-in on this company's customer screen; false when the API would not. */
   /** Holds the sign-in on the company's screen; false when the API would not, null when that was said already. */
   abstract hold(companyId: string): Promise<boolean | null>;
   /**

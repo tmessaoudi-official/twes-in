@@ -53,8 +53,6 @@ export const PAYMENT_METHODS: readonly PaymentMethod[] = [
 export type ExpenseSortKey =
   'date' | 'description' | 'vendor' | 'category' | 'amountGross' | 'status';
 
-/** One page of the expenses list as the API searches, narrows and sorts it (docs/SPEC.md § 7, lists at scale). */
-/** What each status chip of the list would show under the same search, as the API counted it (docs/SPEC.md § 7, 2026-09-26). */
 /** What the home shows of the expenses: recorded so far this month, taxes included, and over the same days of last month. */
 export interface ExpenseSummary {
   readonly currency: string;
@@ -65,11 +63,13 @@ export interface ExpenseSummary {
   readonly lastMonth: string;
 }
 
+/** What each status chip of the list would show under the same search, as the API counted it. */
 export interface ExpenseStatusCounts {
   all: number;
   statuses: Record<ExpenseStatus, number>;
 }
 
+/** One page of the expenses list as the API searches, narrows and sorts it (docs/SPEC.md § 7, lists at scale). */
 export interface ExpenseSearch {
   /** Numbered from 1. */
   page: number;

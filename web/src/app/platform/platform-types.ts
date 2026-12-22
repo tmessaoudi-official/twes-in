@@ -297,7 +297,6 @@ export type PlatformError =
   | 'refused'
   | 'network';
 
-/** A planned module and how many companies asked to be told when it arrives (« Me prévenir », row 150). */
 /** What the worker gave up on after its retries, which waits in the failed transport for the operator to retry it. */
 export interface FailedMessagesRead {
   readonly total: number;
@@ -305,6 +304,7 @@ export interface FailedMessagesRead {
   readonly kinds: readonly { readonly kind: string; readonly count: number }[];
 }
 
+/** A planned module and how many companies asked to be told when it arrives (« Me prévenir », row 150). */
 export interface ModuleDemandRow {
   readonly key: string;
   /** The translation key of the module's name. */

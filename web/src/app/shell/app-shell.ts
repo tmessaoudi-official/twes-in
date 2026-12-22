@@ -123,11 +123,6 @@ import { Immersive } from '../shared/ui/immersive';
 import { SETTINGS_BESIDE_WINDOW, WINDOW_CLASS } from '../shared/ui/window-class';
 import { typedText } from '../shared/form/typed-text';
 
-/**
- * The window classes of the approved design (docs/SPEC.md § 7, 2026-09-16), as Material 3 draws them: a phone gets a
- * bar of destinations at the bottom and the rest in a drawer, a medium window a rail of icons, and only from 1200 px
- * is there room for labels, which the person may still fold into the rail.
- */
 /** How many destinations the phone's bottom bar holds beside « Créer » and Plus. */
 const BOTTOM_BAR_DESTINATIONS = 3;
 
@@ -142,14 +137,14 @@ export function initialsOf(displayName: string): string {
   return (first + last).toUpperCase();
 }
 
-/**
- * Every signed-in page sits inside this: the navigation the user may see, where they work, the language and colour
- * scheme, and their account. Pages bring content only.
- */
 /** The phone's bottom bar height, which what is held at the page's foot stands on. */
 const BOTTOM_BAR_HEIGHT = '--twes-bottom-bar-height';
 const TOP_BAR_HEIGHT = '--twes-top-bar-height';
 
+/**
+ * Every signed-in page sits inside this: the navigation the user may see, where they work, the language and colour
+ * scheme, and their account. Pages bring content only.
+ */
 @Component({
   selector: 'app-shell',
   imports: [
@@ -264,6 +259,11 @@ export class AppShell {
   protected readonly schemes: readonly SchemePreference[] = ['auto', 'light', 'dark'];
   protected readonly me = this.auth.me;
   protected readonly signingOut = signal(false);
+  /**
+   * The window classes of the approved design, as Material 3 draws them: a phone gets a
+   * bar of destinations at the bottom and the rest in a drawer, a medium window a rail of icons, and only from 1200 px
+   * is there room for labels, which the person may still fold into the rail.
+   */
   protected readonly windowClass = inject(WINDOW_CLASS);
   /** A page over the whole window: the shell steps behind it and out of the keyboard's way. */
   protected readonly immersive = inject(Immersive);

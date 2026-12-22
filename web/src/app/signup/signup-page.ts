@@ -43,9 +43,9 @@ import { RefusalPipe } from '../shared/errors/refusal-pipe';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SignupPage implements OnInit {
-  /** The operator's durations this screen states, never a fixed hour. */
   /** When a spent budget may be tried again, for a refusal's `retry`. */
   protected readonly budget = inject(SpentBudget);
+  /** The operator's durations this screen states, never a fixed hour. */
   protected readonly parameters = inject(WebParameters);
   private readonly signup = inject(SignupFacade);
   private readonly language = inject(LanguageFacade);

@@ -193,7 +193,6 @@ export class StockPage implements OnInit {
   );
   private readonly editor = viewChild(DescriptorForm);
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
-  /** What the list says before it holds anything. */
   /** What the list says before it holds anything, offering the first receipt to who may record one. */
   protected readonly emptyState = computed<EmptyState>(() => ({
     icon: 'inventory_2',

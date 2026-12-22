@@ -334,12 +334,6 @@ export class ProductPage {
   });
   protected readonly changes = unsavedChanges(this.form, this.savedValues);
 
-  /**
-   * Where the product normally lives, offered once it exists and to anybody who may see the warehouse
-   * (docs/SPEC.md row 101): choosing a home means reading a list of locations, and nobody points at a shelf they
-   * are not allowed to see. Setting one is the PRODUCT's own permission, so `product.write` decides whether the
-   * tab is editable — a reader sees where the product lives and changes nothing.
-   */
   /** The saved product whose « Historique » may be read, for a reader of the activity journal. */
   protected readonly historyOf = computed(() => {
     const current = this.current();
@@ -350,7 +344,11 @@ export class ProductPage {
     const current = this.current();
     return current && this.showsCost() ? current.id : null;
   });
-  /** The saved product whose homes may be read, whose version their writes send back. */
+  /**
+   * The saved product whose homes may be read, whose version their writes send back: offered to anybody who may see
+   * the warehouse, since choosing a home means reading its locations. Setting one is the product's own permission, so
+   * somebody without `product.write` sees where it lives and changes nothing.
+   */
   protected readonly homesOf = computed(() => {
     const current = this.current();
     if (!current || !this.auth.hasModule('inventory') || !this.auth.hasPermission('stock.read')) {

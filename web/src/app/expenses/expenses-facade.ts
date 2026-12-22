@@ -93,7 +93,6 @@ export class ExpensesFacade {
     });
   }
 
-  /** The home's figure; a failed read leaves the last one, since the panel is secondary to the page it sits on. */
   /** Reads what the home shows; says whether it could, the last summary staying when it could not. */
   async loadSummary(companyId: string): Promise<boolean> {
     try {

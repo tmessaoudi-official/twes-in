@@ -220,7 +220,6 @@ export interface PaymentInput {
 /** What the API sorts invoices by. */
 export type InvoiceSortKey = 'number' | 'customer' | 'issueDate' | 'dueDate' | 'status';
 
-/** One page of the invoices list as the API searches, narrows and sorts it (docs/SPEC.md § 7, lists at scale). */
 /**
  * How many documents each status chip would list, under the list's own words, kind and customer (docs/SPEC.md § 7,
  * 2026-09-26). An overdue document is counted in its status too, as the list shows it under both.
@@ -239,6 +238,7 @@ export interface InvoiceDraftOption {
   customerReference: string | null;
 }
 
+/** One page of the invoices list as the API searches, narrows and sorts it (docs/SPEC.md § 7, lists at scale). */
 export interface InvoiceSearch {
   /** Numbered from 1. */
   page: number;
@@ -581,13 +581,13 @@ export interface VatCollected {
   readonly amount: string;
 }
 
-/** The home page's figures of the company's invoices, every one worked out by the API on the company's day. */
 /** What a sale of a product starts at: the net unit price, and the price list that set it, null for the shelf price. */
 export interface ResolvedPrice {
   unitPriceNet: string;
   priceListName: string | null;
 }
 
+/** The home page's figures of the company's invoices, every one worked out by the API on the company's day. */
 export interface InvoiceSummary {
   readonly currency: string;
   readonly currencyScale: number;

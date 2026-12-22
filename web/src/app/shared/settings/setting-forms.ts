@@ -50,7 +50,6 @@ export interface LevelForm {
 /** Form control names cannot carry the dots of a setting key. */
 export const fieldIdOf = (key: string): string => key.replaceAll('.', '__');
 
-/** A setting the level may hold and a form can show; unless read-only, one the person may set there. */
 /**
  * JSON settings a form draws, each a list of codes naming the company's own records, picked by name: the page that
  * draws it gives the choices (`withTaxChoice`), as a code typed in a box was a recorded usability defect. Every other
@@ -58,6 +57,7 @@ export const fieldIdOf = (key: string): string => key.replaceAll('.', '__');
  */
 export const CODE_LIST_SETTINGS: ReadonlySet<string> = new Set(['late_fees.line_taxes']);
 
+/** A setting the level may hold and a form can show; unless read-only, one the person may set there. */
 function shown(row: SettingRow, level: SettingLevel, readOnly: boolean): boolean {
   return (
     (row.type !== 'json' || CODE_LIST_SETTINGS.has(row.key)) &&

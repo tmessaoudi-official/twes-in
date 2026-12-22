@@ -15,6 +15,9 @@ import { ProductsFacade } from '../products-facade';
 import { appended, groupByEstablishment, moved, without } from './product-home-order';
 import type { ProductHomeRow, ProductsError } from '../products-types';
 
+/** A homes write: saved, refused with the reason kept, or refused as made over a product saved since. */
+export type HomesWrite = 'saved' | 'refused' | 'changed';
+
 /**
  * Where one product normally lives, per establishment (docs/SPEC.md row 101), with the locations it may be given.
  *
@@ -25,9 +28,6 @@ import type { ProductHomeRow, ProductsError } from '../products-types';
  * locations, not the state of the stock screens, and sharing their signals would have this tab reload whenever a
  * movement was recorded elsewhere.
  */
-/** A homes write: saved, refused with the reason kept, or refused as made over a product saved since. */
-export type HomesWrite = 'saved' | 'refused' | 'changed';
-
 @Injectable()
 export class ProductHomes {
   private readonly api = inject(ProductsApi);

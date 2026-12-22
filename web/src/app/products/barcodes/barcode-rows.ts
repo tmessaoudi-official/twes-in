@@ -73,7 +73,6 @@ export function withRole(row: ProductBarcode, role: BarcodeRole): ProductBarcode
   }
 }
 
-/** The first thing wrong with a row, in the order the API would say it, or null. */
 /** What the code field itself is wrong about, so that field is the one outlined; the rest is the row's. */
 export const CODE_PROBLEMS: readonly BarcodeProblem[] = [
   'code_required',
@@ -84,6 +83,7 @@ export const CODE_PROBLEMS: readonly BarcodeProblem[] = [
 /** What the quantity field is wrong about, so that field is the one outlined. */
 export const QUANTITY_PROBLEMS: readonly BarcodeProblem[] = ['quantity_range', 'pack_many'];
 
+/** The first thing wrong with a row, in the order the API would say it, or null. */
 export function rowProblem(row: ProductBarcode): BarcodeProblem | null {
   const code = typedText(row.code);
   if (code === '') return 'code_required';

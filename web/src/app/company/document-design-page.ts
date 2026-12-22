@@ -322,7 +322,6 @@ export class DocumentDesignPage implements OnInit {
       : Math.min(bounds.max, Math.max(bounds.min, millimetres));
   }
 
-  /** A whole number of millimetres inside what the API declares; anything while the bounds are unread waits. */
   /** What a refused size says: a size is needed, else the whole millimetres the room allows, read from the setting. */
   protected roomSaid(control: 'logoWidth' | 'logoHeight'): string {
     return this.form.controls[control].hasError('required')
@@ -330,6 +329,7 @@ export class DocumentDesignPage implements OnInit {
       : 'import.rejections.whole_number_between';
   }
 
+  /** A whole number of millimetres inside what the API declares; anything while the bounds are unread waits. */
   private within(value: unknown, side: 'width' | 'height'): ValidationErrors | null {
     const bounds = this.room()?.[side];
     if (value === null || value === '' || bounds === undefined) return null;

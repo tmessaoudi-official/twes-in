@@ -67,14 +67,16 @@ export interface VersionedSettingChange {
   version: number;
 }
 
-/** `record_changed`: a key of the save was saved, created or reset since it was read, and nothing was kept. */
 /** What a parties setting holds across a company; `parties` is null for someone who may not read customers. */
 export interface SettingValuesInUse {
   company: unknown;
   parties: readonly unknown[] | null;
 }
 
-/** Why a settings read or change failed; an answer the screen has no words for keeps the code it named. */
+/**
+ * Why a settings read or change failed; an answer the screen has no words for keeps the code it named.
+ * `record_changed`: a key of the save was saved, created or reset since it was read, and nothing was kept.
+ */
 export type SettingsError = 'not_found' | 'invalid' | 'record_changed' | 'network' | UnknownRefusal;
 
 /** Whom a parties-chain read or change is for, below the company: one customer, or one customer group. */

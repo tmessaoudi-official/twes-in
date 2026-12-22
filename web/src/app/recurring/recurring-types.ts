@@ -2,7 +2,6 @@
 
 import type { Schedule } from '../shared/schedule/schedule';
 
-/** How often a recurring invoice is drafted again, as the API names it. */
 /** A recurring invoice as the screens show it: what it copies, when, and where it stands. */
 export interface RecurringInvoiceRow {
   readonly id: string;

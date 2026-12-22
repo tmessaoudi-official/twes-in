@@ -73,15 +73,15 @@ export const REPORT_KINDS = [
   'role',
 ] as const;
 
+/** A report not yet in the catalogue offers no option to write in the address. */
+const NO_OPTIONS = { options: [] } as const;
+
 /**
  * One report: its period, the period it is compared with, the establishment it is
  * narrowed to, and its figures, each row opening the list of its documents or the documents themselves. What is asked
  * stays in the address, so a report come back to from a list reads as it was left. The figures are the API's own
  * decimal strings, shown through the pipes, never summed here.
  */
-/** A report not yet in the catalogue offers no option to write in the address. */
-const NO_OPTIONS = { options: [] } as const;
-
 @Component({
   selector: 'app-report-page',
   imports: [

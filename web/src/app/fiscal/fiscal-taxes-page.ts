@@ -126,9 +126,9 @@ export class FiscalTaxesPage implements OnInit {
   protected readonly rowTestId = (row: TaxComponentRow): string => `tax-${row.code}`;
   protected readonly regimeTestId = (row: CustomerTaxRegimeRow): string => `regime-${row.code}`;
 
-  /** The tax being revised, "new" while one is being added, null when no form is open. */
   /** Which languages the names section shows: the company's own, its customers', and those a record names. */
   protected readonly nameLanguages = new NameLanguages();
+  /** The tax being revised, "new" while one is being added, null when no form is open. */
   protected readonly editing = signal<TaxComponentRow | 'new' | null>(null);
   protected readonly descriptor = computed(() => {
     const editing = this.editing();

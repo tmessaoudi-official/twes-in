@@ -48,10 +48,6 @@ export interface MemberRow {
   readonly mailFailed: boolean;
 }
 
-/**
- * Why the API refused. "not_found" covers both a company that does not exist and one the caller has nothing
- * to do with: the API answers those identically on purpose, and the UI must not pretend to tell them apart.
- */
 /** A registration number the company's fiscal preset asks for, labelled by the API in the reader's language. */
 export interface IdentifierField {
   readonly key: string;
@@ -128,6 +124,10 @@ export const KEPT_CONTACTS: readonly KeptContact[] = [
   'identifiers',
 ];
 
+/**
+ * Why the API refused. "not_found" covers both a company that does not exist and one the caller has nothing
+ * to do with: the API answers those identically on purpose, and the UI must not pretend to tell them apart.
+ */
 export type CompanyError =
   | 'unknown_user'
   | 'already_member'

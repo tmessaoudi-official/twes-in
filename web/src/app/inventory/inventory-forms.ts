@@ -35,9 +35,9 @@ const LOCATION_FIELDS = 'inventory.locations.fields';
 const STOCK_FIELDS = 'inventory.stock.fields';
 /** The API's shape of a location code. */
 const CODE_PATTERN = '[A-Za-z0-9._\\-]{1,32}';
-/** A quantity as the decimal field hands it over: at most eleven digits, then at most three decimals. */
 /** A cost: an amount from zero with at most four decimals, as the API takes it. */
 export const COST_PATTERN = '(0|[1-9][0-9]{0,10})([.][0-9]{1,4})?';
+/** A quantity as the decimal field hands it over: at most eleven digits, then at most three decimals. */
 export const QUANTITY_PATTERN = '(0|[1-9][0-9]{0,10})([.][0-9]{1,3})?';
 
 /** Each location's path of codes from its establishment's default, then its name, ordered by that path. */

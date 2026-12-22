@@ -1030,11 +1030,6 @@ function toFloor(raw: StockFloorStockFloorRead): StockFloorRow {
   };
 }
 
-/**
- * A piece of the building, as the screen works in it. An unknown kind falls back to `wall`, the only one that is
- * always drawable: a piece the screen could not name would otherwise disappear off a plan it is really on.
- */
-/** What a floor's step answers, as the API writes it. */
 /** The entry a 422 names first, as API Platform writes its violations. */
 function refusedEntry(error: unknown): string | null {
   if (!(error instanceof HttpErrorResponse) || error.status !== 422) return null;
@@ -1045,6 +1040,10 @@ function refusedEntry(error: unknown): string | null {
   return typeof entry === 'string' && entry !== '' ? entry : null;
 }
 
+/**
+ * A piece of the building, as the screen works in it. An unknown kind falls back to `wall`, the only one that is
+ * always drawable: a piece the screen could not name would otherwise disappear off a plan it is really on.
+ */
 function toStructure(raw: StockStructureStockStructureRead): StockStructureRow {
   return {
     id: raw.id ?? '',

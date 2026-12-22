@@ -39,12 +39,6 @@ import {
 import { ReceiverField } from '../shared/receivers/receiver-field';
 import { typedText } from '../shared/form/typed-text';
 
-/**
- * When a note was delivered, asked when delivering rather than sitting as a field in the action bar. It opens on now
- * on the company's clock (its zone is the dialog's data); left as it opened, or emptied, it closes on '' and the API
- * stamps its own now, which a browser clock running ahead cannot push past. Changed, it closes on the moment written,
- * `YYYY-MM-DDTHH:MM` on the company's clock; on `null` only when nothing was asked of it.
- */
 /** The locale the field's time is written in: the API's `HH:MM`, whatever the screen's language. */
 const WALL_CLOCK = 'en-GB'; // language-literal: its 24-hour HH:MM is the API's format, not a language
 
@@ -72,6 +66,12 @@ export interface DeliverDialogData {
   deliver: (moment: string, receivedBy: ReceiverChoice | null) => Promise<FormAnswer<unknown>>;
 }
 
+/**
+ * When a note was delivered, asked when delivering rather than sitting as a field in the action bar. It opens on now
+ * on the company's clock (its zone is the dialog's data); left as it opened, or emptied, it closes on '' and the API
+ * stamps its own now, which a browser clock running ahead cannot push past. Changed, it closes on the moment written,
+ * `YYYY-MM-DDTHH:MM` on the company's clock; on `null` only when nothing was asked of it.
+ */
 @Component({
   selector: 'app-deliver-dialog',
   imports: [

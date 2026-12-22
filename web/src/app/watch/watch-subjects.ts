@@ -152,10 +152,6 @@ const OPEN_PRODUCT: RowAction<WatchRowView> = {
   shown: (view) => view.row.subjectId !== null,
 };
 
-/**
- * Count mode at the place that went below zero, with a line for the product (and its lot) waiting for what is really
- * there: recording it sets the place to what was found, and the row leaves the subject.
- */
 /** The place's count sheet on the row's product and lot, the one « Compter » the stock tab's rows open too. */
 function countAt(view: WatchRowView): ReturnType<typeof countAddress> {
   const lot = view.row.params['lot'];
@@ -166,6 +162,10 @@ function countAt(view: WatchRowView): ReturnType<typeof countAddress> {
   );
 }
 
+/**
+ * Count mode at the place that went below zero, with a line for the product (and its lot) waiting for what is really
+ * there: recording it sets the place to what was found, and the row leaves the subject.
+ */
 const COUNT_AT_PLACE: RowAction<WatchRowView> = {
   id: 'count',
   label: 'watch.actions.count',

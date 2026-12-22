@@ -347,10 +347,6 @@ export class InventoryFacade {
   }
 
   /**
-   * A movement taken back by its opposite, the movements read again so both rows say it; true once recorded. A
-   * refusal is said on the page with the reason the API gave.
-   */
-  /**
    * Takes a movement back: true when kept, else what it was refused for, for the page to announce where the person is
    * (the row may be far below the page's own line), or null when an interceptor already said it.
    */
@@ -569,7 +565,6 @@ export class InventoryFacade {
     });
   }
 
-  /** The place in hand, read again: a movement elsewhere may have filled or emptied it. */
   /**
    * Finds goods on the map, latest search only, each product asked answered in the order asked. The words of a
    * product found nowhere are asked by id beside it, a few at a time as the picker takes them, since it answers no
@@ -611,6 +606,7 @@ export class InventoryFacade {
     if (productIds.length > 0) await this.loadWhereabouts(companyId, productIds);
   }
 
+  /** The place in hand, read again: a movement elsewhere may have filled or emptied it. */
   async reloadContents(companyId: string): Promise<void> {
     const contents = this.contentsSignal();
     if (contents !== null) await this.loadContents(companyId, contents.locationId, contents.q);

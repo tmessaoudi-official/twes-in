@@ -85,7 +85,6 @@ import {
 import { subscriptionForm, subscriptionTerms, subscriptionValues } from './subscription-form';
 import { SUPPORT_CHANNELS, supportForm } from './support-form';
 
-/** What a list keeps in the address besides the tab: switching tabs must not carry one list's words into the next. */
 /** A typed whole number differing from what the platform holds, and within its bounds. */
 function numberReady(held: PlatformNumber | null | undefined, typed: number | null): boolean {
   return (
@@ -186,15 +185,15 @@ import { LiveChanges } from '../shared/realtime/live-changes';
 import { PLATFORM_KINDS } from './platform-kinds';
 import { refusalKey } from '../shared/errors/unknown-refusal';
 
+/** The fields of the new company's form and the owner's invitation, under which their refusals are said. */
+const FIELDS_SHOWN: ReadonlySet<string> = new Set(['name', 'email']);
+
 /**
  * The operators' page: whether anyone may sign up, whether a company that signs up waits for approval, the
  * companies waiting for it, every company, which an operator opens and invites owners into, and accounts, whose
  * sessions an operator ends and which they deactivate or reactivate. Reached from the home page by operators only
  * (operatorGuard).
  */
-/** The fields of the new company's form and the owner's invitation, under which their refusals are said. */
-const FIELDS_SHOWN: ReadonlySet<string> = new Set(['name', 'email']);
-
 @Component({
   selector: 'app-platform-page',
   imports: [
@@ -642,7 +641,6 @@ export class PlatformPage implements OnInit {
    */
   protected readonly companyCountry = linkedSignal(() => this.platformPhoneCountry());
   protected readonly ownerEmail = signal('');
-  /** The address the last invitation went to, once it went. */
   /** What is typed in each company's owner field, by company. */
   protected readonly ownerEmails = signal<Readonly<Record<string, string>>>({});
   protected readonly subscription = this.platform.subscription;

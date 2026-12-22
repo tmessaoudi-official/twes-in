@@ -1935,9 +1935,9 @@ describe('StockMapPage', () => {
   /**
    * A click that is swallowed because something else is in flight is the worst kind of dead control: the button is
    * there, it depresses, and nothing happens — no toast, no error, no change. `erase` and `removeFloor` both guard
-   * on `busy()` and said nothing about it, which a reload in the e2e turned into a real swallowed click.
+   * on `busy()` and said nothing about it, which a reload in the e2e turned into a real swallowed click. Erasing is a
+   * change to the plan, so a load under way never swallows it; only « Enregistrer » waits for it.
    */
-  /** Erasing is a change to the plan, so a load under way never swallows it; only « Enregistrer » waits for it. */
   it('erases into the plan while the plan is loading, and saves once it has loaded', async () => {
     q('stock-drawing-R1')?.click();
     await settle();

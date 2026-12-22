@@ -21,9 +21,6 @@ export type DeliveryNoteStatus = 'draft' | 'validated' | 'delivered' | 'cancelle
 /** The sorts the API answers; the total is worked out per row and is not a column it can order by. */
 export type DeliveryNoteSortKey = 'number' | 'customer' | 'issueDate' | 'deliveryDate' | 'status';
 
-/** One page of the delivery notes list as the API searches, narrows and sorts it (docs/SPEC.md § 7). */
-/** What each status chip of the list would show under the same search, as the API counted it. */
-/** What of a delivery note is still to invoice, line by line in the note's own order: the API's decimal strings. */
 export type { InvoiceDraftOption } from '../invoices/invoices-types';
 
 /** Why a selected note stays off the invoice, as the API says it. */
@@ -58,6 +55,7 @@ export interface InvoicingCheck {
   establishmentId: string | null;
 }
 
+/** What of a delivery note is still to invoice, line by line in the note's own order: the API's decimal strings. */
 export interface DeliveryNoteLeft {
   lines: { lineId: string; quantity: string; invoiced: string; left: string }[];
 }
@@ -73,11 +71,13 @@ export interface DeliveryNoteCredit {
   over: boolean;
 }
 
+/** What each status chip of the list would show under the same search, as the API counted it. */
 export interface DeliveryNoteStatusCounts {
   all: number;
   statuses: Record<DeliveryNoteStatus, number>;
 }
 
+/** One page of the delivery notes list as the API searches, narrows and sorts it (docs/SPEC.md § 7). */
 export interface DeliveryNoteSearch {
   /** Numbered from 1. */
   page: number;

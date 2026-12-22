@@ -45,6 +45,11 @@ export function suspendQuestion(company: PlatformCompanyRow): ActionConfirm {
   };
 }
 
+/** Opening a suspended company gives back an access it had; a refused one, never opened, is approved instead. */
+function restores(company: PlatformCompanyRow): boolean {
+  return company.status === 'suspended' && company.opened;
+}
+
 /**
  * What an operator does to a company, declared once and read by every place a company appears: its row in the list,
  * its card among those waiting, and its sheet, whose bar the keys, Ctrl K and the « ? » sheet read too. The API opens a
@@ -54,11 +59,6 @@ export function suspendQuestion(company: PlatformCompanyRow): ActionConfirm {
  * Both are corrected rather than final: the other one takes each back. Opening a company also mails its owners, which
  * its question says before it runs.
  */
-/** Opening a suspended company gives back an access it had; a refused one, never opened, is approved instead. */
-function restores(company: PlatformCompanyRow): boolean {
-  return company.status === 'suspended' && company.opened;
-}
-
 export function companyActions(runner: CompanyActionRunner): RecordAction<PlatformCompanyRow>[] {
   return [
     {

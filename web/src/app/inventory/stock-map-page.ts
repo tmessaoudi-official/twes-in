@@ -190,12 +190,12 @@ const PLAN_PADDING = 1;
  */
 const EDIT_ROOM = 4;
 
+/** How far an arrow key moves a shape in Aménager: the plan's own grid, a quarter metre. */
+const ARROW_STEP_METRES = 0.25;
 /**
  * How far a pointer travels before it is a drag and not a click, in pixels. Without it, pressing a rectangle to
  * LOOK at it would open its editor and report a change, which is the opposite of what a glance should cost.
  */
-/** How far an arrow key moves a shape in Aménager: the plan's own grid, a quarter metre. */
-const ARROW_STEP_METRES = 0.25;
 const DRAG_THRESHOLD = 4;
 
 /** A box dragged on bare floor to choose every rectangle it touches; `extend` keeps what was chosen (Shift). */
@@ -465,15 +465,6 @@ export class StockMapPage implements OnInit {
     });
   });
 
-  /**
-   * The part of the floor being shown, measured from what is SAVED and never from what is being edited — so it
-   * changes only when something is saved, and never while a rectangle is being dragged or typed.
-   *
-   * An earlier version froze it on selection and thawed it on saving. That was worse than the problem it solved: the
-   * plan changed scale between a save and the next gesture, so a pointer already resting on a rectangle found it
-   * somewhere else the moment it was pressed [measured in CI, 2026-09-21: the frame went from 13,9 m wide to 5,9 m
-   * between one step and the next]. The working margin is simply always there instead.
-   */
   /** The floor's own size in metres, when it was measured (docs/SPEC.md § 7, 2026-09-22, findings E and H). */
   protected readonly floorSize = computed<{ width: number; depth: number } | null>(() =>
     shownFloorSize(this.arranging() ? this.draft() : emptyDraft(''), this.floor()),

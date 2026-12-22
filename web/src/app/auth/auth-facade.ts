@@ -488,7 +488,6 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
     }
   }
 
-  /** The second half of a login with a passkey instead of a code. */
   /**
    * Options for the sign-in with a passkey alone, or null: the installation keeps it off, or the API is out of reach.
    * Either way the page offers no passkey and the password is there, so a refusal here has nothing to say.
@@ -525,6 +524,7 @@ export class AuthFacade implements Session, StepUpProof, CustomerScreenHold, Com
     }
   }
 
+  /** The second half of a login with a passkey instead of a code. */
   async signInWithPasskey(): Promise<LoginOutcome> {
     try {
       const options = await this.api.passkeyLoginOptions();
