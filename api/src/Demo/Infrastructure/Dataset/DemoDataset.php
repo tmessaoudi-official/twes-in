@@ -485,7 +485,7 @@ final readonly class DemoDataset
     }
 
     /**
-     * Six delivery notes, one in each state: invoiced, delivered twice, validated, cancelled and a draft. Who received the
+     * Delivery notes in every state: invoiced, delivered, validated, cancelled and a draft. Who received the
      * goods is named as a shop names them: on a draft, at « Valider et livrer », and at a delivery after validation,
      * each time the customer's own contact, typed as a clerk types a name.
      *

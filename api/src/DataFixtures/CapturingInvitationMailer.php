@@ -30,7 +30,7 @@ use Symfony\Contracts\Service\ResetInterface;
  *
  * It decorates the ADAPTER by name, not the port: a second class implementing the port removes the single
  * implementation Symfony auto-aliases the interface to, so decorating the interface leaves nothing to decorate.
- * `services.yaml` therefore aliases the port to the adapter explicitly, and that alias resolves to this.
+ * The adapter's `#[AsAlias(InvitationMailer::class)]` therefore names it for the port, and that alias resolves to this.
  *
  * The development api mails every invitation through this too, and keeps one kernel for many requests: what was mailed
  * is forgotten after each, as the fixtures read it within the one run that mailed it.
