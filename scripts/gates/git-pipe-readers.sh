@@ -22,7 +22,7 @@ done
 
 while IFS= read -r -d '' file; do
   first=$(head -c 200 "$file" | sed -n 1p)
-  [[ "$file" == *.sh || "$first" =~ ^#!.*(bash|/sh) ]] || continue
+  [[ "$file" == *.sh || "$first" =~ ^#!.*[/[:space:]](ba|da|a|k|z)?sh([[:space:]]|$) ]] || continue
   # Its own test writes the refused lines as fixtures.
   [[ "$file" == "$root/scripts/gates/tests/git-pipe-readers.test.sh" ]] && continue
   grep -q 'pipefail' "$file" || continue

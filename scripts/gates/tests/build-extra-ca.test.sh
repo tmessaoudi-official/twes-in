@@ -147,6 +147,12 @@ out=$(run "$d"); check "a download without the CA is refused with its file and l
 d=$(tree); printf 'FROM php:8\nRUN apt-get update \\\n && install-php-extensions intl\n' > "$d/infra/web/api.Dockerfile"
 out=$(run "$d"); check "a download on a continuation line is refused at its RUN" $? 1 "$out" "api.Dockerfile:2"
 
+# npm and Composer take their options before the verb too, each with or without a value.
+for written in 'npm --prefix web ci' 'npm --prefix "web dir" ci' 'npm --silent install' 'composer --working-dir=/app install' 'composer -d /app update' 'npm i'; do
+  d=$(tree); printf 'FROM node:26\nRUN %s\n' "$written" > "$d/infra/web/options.Dockerfile"
+  out=$(run "$d"); check "« $written » downloads, refused without the CA" $? 1 "$out" "options.Dockerfile:2 downloads without"
+done
+
 d=$(tree); printf 'FROM node:26\nRUN --mount=type=secret,id=extra_ca NODE_TLS_REJECT_UNAUTHORIZED=0 npm ci\n' > "$d/infra/web/bad.Dockerfile"
 out=$(run "$d"); check "switching TLS checks off is refused, even beside the CA" $? 1 "$out" "bad.Dockerfile:2 switches a TLS check off"
 
@@ -268,6 +274,7 @@ out=$(run "$d"); check "a script building through compose without the CA overlay
 
 d=$(tree); printf '#!/usr/bin/env bash\ndocker compose build api\n' > "$d/scripts/drill/twes"
 out=$(run "$d"); check "  and one with no extension is read by its first line" $? 1 "$out" "scripts/drill/twes:2 builds through compose without"
+sed -i '1s/bash/sh/' "$d/scripts/drill/twes"; out=$(run "$d"); check "  whichever shell env starts" $? 1 "$out" "scripts/drill/twes:2 builds through compose without"
 
 d=$(tree); printf '#!/usr/bin/env bash\ndocker compose -f compose.yaml \\\n  -f publish.yaml build api web\n' > "$d/scripts/drill/publish.sh"
 out=$(run "$d"); check "a build continued over lines is refused at its first line" $? 1 "$out" "scripts/drill/publish.sh:2 builds through compose without"

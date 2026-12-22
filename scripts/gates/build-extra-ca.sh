@@ -40,7 +40,10 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 found=$(python3 -I - "$root" <<'PY'
 import os, re, sys
 root = sys.argv[1]
-FETCH = re.compile(r'\bnpm\s+(ci|install)\b|\bcomposer\s+(install|update|require)\b|\binstall-php-extensions\b'
+SHELL = re.compile(r'#!.*[/ \t](?:ba|da|a|k|z)?sh(?:\s|$)')  # by its path or by env, /usr/bin/env sh as /bin/sh
+WORD = r"""(?:[^\s;&|)"']|"[^"\n]*"|'[^'\n]*')+"""  # one word of a command, whatever is quoted in it
+OPTIONS = r'(?:\s+-' + WORD + r'(?:\s+(?!-)' + WORD + r')?)*'  # what npm and Composer take before their verb, each with a value or not
+FETCH = re.compile(r'\bnpm' + OPTIONS + r'\s+(?:ci|install|i)\b|\bcomposer' + OPTIONS + r'\s+(?:install|update|require)\b|\binstall-php-extensions\b'
                    r'|\bInstall-Module\b|\bcurl\s|\bwget\s|\bpip3?\s+install\b')
 SET = r'["\']?\s*(?:=>|[=:\s])\s*["\']?'  # between a switch and its value, as a shell, YAML, JSON, PHP or an ini file writes it
 OFF, ON = SET + r'(?:false|0|off|no)\b', SET + r'(?:true|1|on|yes)\b'
@@ -329,7 +332,7 @@ for dp, dn, fn in os.walk(os.path.join(root, 'scripts')):
         path = os.path.join(dp, f)
         rel = os.path.relpath(path, root)
         # A script with no extension, the shop's own command, says what it is on its first line.
-        named = f.endswith('.sh') or ('.' not in f and os.path.exists(path) and re.match(r'#!.*(?:bash|/sh)', text_of(rel)))
+        named = f.endswith('.sh') or ('.' not in f and os.path.exists(path) and SHELL.match(text_of(rel)))
         if not named:
             continue
         lines = text_of(rel).split('\n') if os.path.exists(path) else []  # one that cannot be read is named above

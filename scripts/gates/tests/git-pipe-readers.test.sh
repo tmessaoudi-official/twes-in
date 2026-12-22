@@ -42,6 +42,7 @@ out=$(run "$d"); check "an option after the reader ended, or a reader with none 
 
 d=$(tree); printf '#!/usr/bin/env bash\nset -o pipefail\ngit tag | head -1\n' > "$d/infra/api/tags"
 out=$(run "$d"); check "a script with no .sh, known by its first line, is read" $? 1 "$out" "infra/api/tags:3"
+sed -i '1s/bash/sh/' "$d/infra/api/tags"; out=$(run "$d"); check "  whichever shell env starts" $? 1 "$out" "infra/api/tags:3"
 
 d=$(tree); printf 'set -eu\ngit tag | head -n 1\n' > "$d/scripts/plain.sh"
 out=$(run "$d"); check "a script without pipefail is not read: the cut costs it nothing" $? 0 "$out" "OK"

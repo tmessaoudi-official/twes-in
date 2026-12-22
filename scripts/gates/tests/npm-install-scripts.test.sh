@@ -53,6 +53,24 @@ d=$(tree); printf '#!/usr/bin/env bash\nnpm ci\n' > "$d/scripts/twes"; printf 'n
 out=$(run "$d"); check "a shell script with no extension is read by its first line" $? 1 "$out" "scripts/twes:2 runs npm ci"
 [[ "$out" != *NOTES* ]]; check "  and a file that is no script is left out" $? 0 "$out" ""
 
+# An install laid out over lines, or holding a quoted value, is still one install, told at the line it starts on.
+d=$(tree); printf '#!/bin/sh\nset -eu\nnpm \\\n  --prefix web \\\n  ci\n' > "$d/scripts/laid.sh"
+out=$(run "$d"); check "an install whose options and verb follow on the next lines is refused at its first" $? 1 "$out" "scripts/laid.sh:3 runs npm ci"
+d=$(tree); printf 'npm \\\n  --prefix web \\\n  ci \\\n  --strict-allow-scripts\n' > "$d/scripts/laid.sh"
+out=$(run "$d"); check "  passes with the flag on a line of its own" $? 0 "$out" "OK — 4 installs"
+d=$(tree); printf 'FROM node:26\nRUN npm ci \\\n# reviewed scripts only\n  --strict-allow-scripts\n' > "$d/infra/web/b.Dockerfile"
+out=$(run "$d"); check "  and past a comment an image's build drops" $? 0 "$out" "OK — 4 installs"
+for written in 'npm --prefix "web dir" ci' "npm --prefix='web dir' ci" '[ $# -gt 0 ] || npm ci'; do
+  d=$(tree); printf '%s\n' "$written" > "$d/scripts/quoted.sh"
+  out=$(run "$d"); check "« $written » is an install" $? 1 "$out" "scripts/quoted.sh:1 runs npm ci"
+done
+for first in '#!/usr/bin/env sh' '#!/usr/bin/env -S sh -eu' '#!/bin/dash'; do
+  d=$(tree); printf '%s\nnpm ci\n' "$first" > "$d/scripts/twes"
+  out=$(run "$d"); check "« $first » is a shell script's first line" $? 1 "$out" "scripts/twes:2 runs npm ci"
+done
+d=$(tree); printf '#!/usr/bin/env fish\nnpm ci\n' > "$d/scripts/NOTES"
+out=$(run "$d"); check "  and another program's is not" $? 0 "$out" "OK — 3 installs"
+
 # npm's own way past the policy: its refusal names --dangerously-allow-all-scripts, and with it every denied script runs.
 d=$(tree); sed -i 's/npm ci --strict-allow-scripts/npm ci --strict-allow-scripts --dangerously-allow-all-scripts/' "$d/Makefile"
 out=$(run "$d"); check "an install that bypasses the policy with --dangerously-allow-all-scripts is refused" $? 1 "$out" "Makefile:1"

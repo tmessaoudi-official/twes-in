@@ -7,8 +7,8 @@
 # every .npmrc out of the tree, since one may hold a registry token.
 # npm's bypass, --dangerously-allow-all-scripts or its npm_config_ variable, is refused wherever the gate reads.
 # Not read: a global install (--global, -g: npm's own docs give it no project policy), a comment, and the tests'
-# fixtures (scripts/tests, scripts/gates/tests). An install is read with its continuation lines and whatever options stand
-# before its verb, in every shell script, one with no extension known by its first line.
+# fixtures (scripts/tests, scripts/gates/tests). An install is read with its continuation lines, its verb on any of them,
+# and whatever options stand before that verb, quoted or not, in every shell script, one with no extension known by its first line.
 # A floor: the Makefile's, the web image's and the live container's installs, so an install moved out of sight reds.
 # Usage: npm-install-scripts.sh [--root DIR]
 set -uo pipefail
@@ -19,13 +19,15 @@ floor=3
 read_out=$(python3 -I - "$root" "$floor" <<'PY'
 import json, os, re, sys
 root, floor = sys.argv[1], int(sys.argv[2])
-INSTALL = re.compile(r'\bnpm(?P<options>(?:\s+-[^\s;&|)]+(?:[ \t]+(?!(?:ci|install|i)\b)[^\s;&|)-][^\s;&|)]*)?)*)\s+(?P<verb>ci|install|i)\b(?P<rest>[^;&|)]*)')
+WORD = r"""(?:[^\s;&|)"']|"[^"\n]*"|'[^'\n]*')+"""  # one word of a command, whatever is quoted in it
+INSTALL = re.compile(r'\bnpm(?P<options>(?:\s+-' + WORD + r'(?:\s+(?!(?:ci|install|i)\b)(?!-)' + WORD + r')?)*)\s+(?P<verb>ci|install|i)\b(?P<rest>[^;&|)]*)')
+SHELL = re.compile(r'#!.*[/\s](?:ba|da|a|k|z)?sh(?:\s|$)')  # by its path or by env, /usr/bin/env sh as /bin/sh
 
 def shell(path):
     # A script with no extension says what it is on its first line. One that cannot be read is kept, and named below.
     try:
         with open(path, encoding='utf-8', errors='replace') as source:
-            return re.match(r'#!.*(?:bash|/sh)', source.readline()) is not None
+            return SHELL.match(source.readline()) is not None
     except OSError:
         return True
 
@@ -47,35 +49,42 @@ def files():
 # npm_config_ variable is the same switch, in any case (npm reads both).
 BYPASS = re.compile(r'dangerously[-_]allow[-_]all[-_]scripts', re.I)
 
+def commands(text, rel):
+    """Each command line as its shell reads it, with the place it starts at: its comments blanked and the lines a backslash
+    continues joined, every character kept where it was so a place still says its line. An image's build drops a comment
+    line standing inside a command, a shell ends the command there."""
+    out, continued = [], False
+    for line in text.split('\n'):
+        whole = line.lstrip().startswith('#')
+        code = line if rel.endswith(('.yml', '.yaml')) and not whole else re.sub(r'(?:^|(?<=\s))#.*', lambda m: ' ' * len(m.group(0)), line)
+        if whole and continued and rel.endswith('Dockerfile'):
+            out.append(code + ' ')
+            continue
+        continued = code.endswith('\\')
+        out.append(code[:-1] + '  ' if continued else code + '\n')
+    return re.finditer(r'[^\n]+', ''.join(out))
+
 found, problems = 0, []
 for rel in files():
     try:
         with open(os.path.join(root, rel), encoding='utf-8', errors='replace') as source:
-            lines = source.read().split('\n')
+            text = source.read()
     except OSError as error:  # a problem of its own, and the files after it are still held
         problems.append('%s cannot be read (%s): what it installs is unknown' % (rel, error.strerror))
         continue
-    for n, line in enumerate(lines, 1):
-        code = line.split('#')[0] if not rel.endswith(('.yml', '.yaml')) else line
-        if line.lstrip().startswith('#'):
-            continue
+    for command in commands(text, rel):
+        code, line = command.group(0), lambda m: text.count('\n', 0, command.start() + m.start()) + 1
         # The match is printed rather than spelled out here: this file is under scripts/, which the gate reads.
-        bypass = BYPASS.search(code)
-        if bypass:
-            problems.append('%s:%d lets every install script run (%s): the policy would be skipped' % (rel, n, bypass.group(0)))
+        for bypass in BYPASS.finditer(code):
+            problems.append('%s:%d lets every install script run (%s): the policy would be skipped' % (rel, line(bypass), bypass.group(0)))
         for m in INSTALL.finditer(code):
-            # The command's own words: up to the next command, read across continuation lines.
-            rest, k = m.group('rest'), n
-            while rest.rstrip().endswith('\\') and k < len(lines):
-                rest = rest.rstrip()[:-1] + ' ' + re.split(r'[;&|)]', lines[k])[0]
-                k += 1
-            words = m.group('options').split() + rest.split()
+            words = m.group('options').split() + m.group('rest').split()
             if '--global' in words or '-g' in words:
                 continue
             found += 1
             if '--strict-allow-scripts' not in words:
                 problems.append('%s:%d runs npm %s without --strict-allow-scripts: an unreviewed install script would run'
-                                % (rel, n, m.group('verb')))
+                                % (rel, line(m), m.group('verb')))
 
 manifest = os.path.join(root, 'web', 'package.json')
 try:

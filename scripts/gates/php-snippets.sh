@@ -35,7 +35,7 @@ done < <(
     { find "$root/scripts" "$root/infra" "$root/.github" -type f \( -name '*.sh' -o -name '*.yml' -o -name '*.yaml' -o -name '*.mk' -o -name 'Makefile' -o -name '*.ps1' \) 2>/dev/null
       while IFS= read -r file; do
         first=$(head -c 200 "$file" | sed -n 1p)
-        if [[ "$first" =~ ^#!.*(bash|/sh) ]]; then printf '%s\n' "$file"; fi
+        if [[ "$first" =~ ^#!.*[/[:space:]](ba|da|a|k|z)?sh([[:space:]]|$) ]]; then printf '%s\n' "$file"; fi
       done < <(find "$root/scripts" "$root/infra" "$root/.github" -type f ! -name '*.*' ! -name Makefile 2>/dev/null)
     } | grep -v '/scripts/gates/tests/' | grep -v '/scripts/refactor/tests/'
   } | LC_ALL=C sort

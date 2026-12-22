@@ -18,7 +18,7 @@ done < <(
   git -C "$root" ls-files --cached --others --exclude-standard -- '*.php' '*.ts' '*.mts' '*.sh'
   while IFS= read -r f; do
     first=$(head -c 200 "$root/$f" 2>/dev/null | sed -n 1p | tr -d '\0')
-    if [[ "$first" =~ ^#!.*(bash|/sh) ]]; then printf '%s\n' "$f"; fi
+    if [[ "$first" =~ ^#!.*[/[:space:]](ba|da|a|k|z)?sh([[:space:]]|$) ]]; then printf '%s\n' "$f"; fi
   done < <(git -C "$root" ls-files --cached --others --exclude-standard | grep -E '(^|/)[^./]+$')
 )
 if ((${#missing[@]})); then
