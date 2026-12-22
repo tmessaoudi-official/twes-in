@@ -9,10 +9,12 @@ declare(strict_types=1);
 
 namespace App\Module\Expenses\Infrastructure\Watch;
 
+use App\Module\Expenses\Application\ManageExpenses;
 use App\Module\Expenses\Infrastructure\ApiPlatform\Security\ExpensePermission;
 use App\Module\Expenses\Infrastructure\Module\ExpensesModule;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
+use App\Shared\Infrastructure\Doctrine\KeptRecords;
 use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tenancy\Domain\Model\Company;
 use App\Watch\Application\DeclaresWatch;
@@ -22,18 +24,14 @@ use Doctrine\DBAL\Connection;
 /**
  * The drafts whose amount is to be checked against the bill (« montant à vérifier »), as a recurring expense of variable
  * amount drafts them, until each is recorded. Oldest first: the bill of the oldest has been waiting longest. Only a
- * draft is ever flagged, since recording it clears the flag.
+ * draft is ever flagged, since recording it clears the flag. A vendor merged away is named as the expense's own
+ * screens name it.
  */
 final readonly class ExpenseWatch implements DeclaresWatch
 {
     public const string AMOUNT_TO_CHECK = 'expenses.amount_to_check';
 
-    private const string ROWS = 'SELECT e.id, e.description, COALESCE(v.name, e.payee) AS payee, e.amount_gross, e.currency, e.expense_date
-          FROM expense e
-          LEFT JOIN vendor v ON v.id = e.vendor_id
-         WHERE e.company_id = :company AND e.amount_to_check';
-
-    public function __construct(private Connection $connection)
+    public function __construct(private Connection $connection, private ManageExpenses $expenses)
     {
     }
 
@@ -75,8 +73,12 @@ final readonly class ExpenseWatch implements DeclaresWatch
         if (0 === $total) {
             return new Page([], 0, $request);
         }
+        $name = $this->expenses->namesVendorAsRecorded($company) ? 'v.name' : 'vk.name';
         $rows = $this->connection->fetchAllAssociative(
-            self::ROWS.' ORDER BY e.expense_date, e.id LIMIT :limit OFFSET :offset',
+            'SELECT e.id, e.description, COALESCE('.$name.', e.payee) AS payee, e.amount_gross, e.currency, e.expense_date
+               FROM expense e '.KeptRecords::join('vendor', 'e.vendor_id', 'vk', 'v').'
+              WHERE e.company_id = :company AND e.amount_to_check
+              ORDER BY e.expense_date, e.id LIMIT :limit OFFSET :offset',
             ['company' => $company->getId()->toRfc4122(), 'limit' => $request->size, 'offset' => $request->offset()],
         );
 

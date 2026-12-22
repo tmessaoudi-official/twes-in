@@ -13,6 +13,7 @@ use App\Fiscal\Application\CurrencyScales;
 use App\Fiscal\Application\TaxUse\TaxUses;
 use App\Fiscal\Domain\Calculation\Decimal;
 use App\Fiscal\Infrastructure\TaxUse\TaxUseSql;
+use App\Module\Expenses\Application\ManageExpenses;
 use App\Module\Expenses\Domain\Model\Expense;
 use App\Module\RecurringExpenses\Application\RecurringExpenseModel;
 use App\Module\RecurringExpenses\Application\RecurringExpenseModels;
@@ -21,10 +22,13 @@ use App\Tenancy\Domain\Model\Company;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
-/** What a recurring expense shows of the expense it copies: what was bought, from whom, and what it came to. */
+/**
+ * What a recurring expense shows of the expense it copies: what was bought, from whom, and what it came to. A vendor
+ * merged away is named as the expense's own screens name it.
+ */
 final readonly class ExpenseRecurringModels implements RecurringExpenseModels
 {
-    public function __construct(private EntityManagerInterface $entityManager, private CurrencyScales $scales)
+    public function __construct(private EntityManagerInterface $entityManager, private CurrencyScales $scales, private ManageExpenses $expenses)
     {
     }
 
@@ -44,14 +48,16 @@ final readonly class ExpenseRecurringModels implements RecurringExpenseModels
             ->setParameter('company', $company->getId(), 'uuid')
             ->setParameter('ids', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $expenseIds))
             ->getQuery()->getResult();
+        $asRecorded = $this->expenses->namesVendorAsRecorded($company);
         $models = [];
         foreach (\is_array($found) ? $found : [] as $expense) {
             if (!$expense instanceof Expense) {
                 continue;
             }
+            $vendor = $asRecorded ? $expense->getVendor() : $expense->getVendor()?->standingFor();
             $models[$expense->getId()->toRfc4122()] = new RecurringExpenseModel(
                 $expense->getDescription(),
-                $expense->getVendor()?->getProfile()->name ?? $expense->getPayee(),
+                $vendor?->getProfile()->name ?? $expense->getPayee(),
                 Decimal::format(Decimal::of($expense->getAmountGross()), $this->scales->of($expense->getCurrency())),
                 $expense->getCurrency(),
             );

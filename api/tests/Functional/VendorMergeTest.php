@@ -446,6 +446,56 @@ final class VendorMergeTest extends ApiTestCase
     }
 
     /**
+     * A recurring expense names whom its model was bought from, and « À surveiller » whose bill a draft's amount is to
+     * be checked against, as the expenses' own screens do: the vendor kept, or the one recorded when the company asks.
+     */
+    public function testARecurringExpenseAndADraftToCheckNameTheVendorTheirExpenseShows(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->vendorId('F-001'), $this->vendorId('F-002')];
+        $model = $this->anExpense($merged, record: true);
+        $this->postJson($this->path('recurring-expenses'), ['modelExpenseId' => $model, 'unit' => 'week', 'every' => 1, 'anchor' => null, 'monthDay' => null, 'ordinal' => null, 'weekday' => null, 'startsOn' => self::dayOf($this->company), 'endsOn' => null, 'variableAmount' => true]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $recurring = $this->stringAt($this->json(), 'id');
+        // In the bin while the vendors are merged, so it comes back under the one merged away.
+        $draft = $this->anExpense($merged);
+        $this->em()->getConnection()->executeStatement('UPDATE expense SET amount_to_check = true WHERE id = ?', [$draft]);
+        $this->postJson($this->path('record-removals'), ['subject' => 'expense', 'ids' => [$draft]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+        $this->merged($kept, [$merged]);
+        $this->postJson($this->path("record-removals/$removal/restore"), null);
+        self::assertResponseIsSuccessful();
+        $named = function () use ($model, $draft, $recurring): array {
+            $names = [];
+            foreach (["expenses/$model", "expenses/$draft"] as $path) {
+                $this->getJson($this->path($path));
+                $names[] = $this->json()['vendorName'] ?? null;
+            }
+            foreach (['recurring-expenses', "recurring-expenses/$recurring"] as $path) {
+                $this->getJson($this->path($path));
+                self::assertResponseIsSuccessful();
+                $names[] = ('recurring-expenses' === $path ? $this->jsonList()[0] ?? [] : $this->json())['payee'] ?? null;
+            }
+            $this->getJson($this->path('watch/expenses.amount_to_check'));
+            self::assertResponseIsSuccessful();
+            foreach ($this->jsonList() as $row) {
+                $names[] = \is_array($row['params'] ?? null) ? $row['params']['payee'] ?? null : null;
+            }
+
+            return $names;
+        };
+
+        self::assertSame(array_fill(0, 5, 'Sotumag'), $named());
+
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        static::getContainer()->get(ChangeSettings::class)->change(new SettingContext($company), 'vendors.merged_names_on_screens', SettingLevel::Company, 'recorded', null);
+
+        self::assertSame(array_fill(0, 5, 'Sotumag Sfax'), $named());
+    }
+
+    /**
      * The orders list sorts by the vendor name it shows, and « À surveiller »'s late orders name it: the vendor kept for
      * one merged away, a vendor renamed by its name now, or each order's own when the company names the vendor recorded.
      */
