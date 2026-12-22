@@ -56,6 +56,11 @@ out=$(run "$d"); check "a document explaining the door, and a log git ignores, a
 
 d=$(tree); out=$(bash "$GATE" --root "$d" 2>&1); check "a tree git cannot list is refused, not read as naming it nowhere" $? 1 "$out" "git lists no file"
 
+# git answering 2 or more searched nothing: read as « found nothing », a door named in the sources would pass.
+d=$(tree); printf '<?php\n$c->executeStatement("SELECT fiscal_guard_test_release(true)");\n' > "$d/api/src/Tenancy/Remove.php"; git -C "$d" init -q
+mkdir "$TMPDIR/deaf"; printf '#!/bin/sh\ncase "$*" in *" grep "*) exit 2;; esac\nexec %s "$@"\n' "$(command -v git)" > "$TMPDIR/deaf/git"; chmod +x "$TMPDIR/deaf/git"
+out=$(PATH="$TMPDIR/deaf:$PATH" bash "$GATE" --root "$d" 2>&1); check "a search git could not run is refused, not read as naming it nowhere" $? 1 "$out" "git could not search the tree (answer 2)"
+
 d=$(tree); printf 'CREATE FUNCTION fiscal_guard_test_open() RETURNS void AS $$ $$;\n' > "$d/api/tests/Support/door.sql"
 out=$(run "$d"); check "a door made in a file that is not PHP is refused" $? 1 "$out" "made in api/tests/bootstrap.php alone"
 
