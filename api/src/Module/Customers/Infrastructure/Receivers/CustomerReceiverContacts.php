@@ -13,6 +13,7 @@ use App\Module\Customers\Application\ManageContacts;
 use App\Module\Customers\Domain\Exception\InvalidContact;
 use App\Module\Customers\Domain\Model\Contact;
 use App\Module\Customers\Domain\Repository\ContactRepository;
+use App\Module\Customers\Domain\Repository\CustomerRepository;
 use App\Module\Customers\Domain\ValueObject\ContactDetails;
 use App\Shared\Application\Receivers\ReceiverContact;
 use App\Shared\Application\Receivers\ReceiverContactRefused;
@@ -23,29 +24,28 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * The customers' answer to a document naming who received it: a contact read by its customer, and a typed name added
- * through the contacts' own use case, recorded like any contact added by hand.
+ * through the contacts' own use case, recorded like any contact added by hand. A document kept by a customer merged into
+ * another reads the contacts of the customer kept, which the merge handed them to.
  */
 final readonly class CustomerReceiverContacts implements ReceiverContacts
 {
-    public function __construct(private ContactRepository $contacts, private ManageContacts $manage)
+    public function __construct(private ContactRepository $contacts, private CustomerRepository $customers, private ManageContacts $manage)
     {
     }
 
     public function contactsOf(Company $company, Uuid $customerId): array
     {
-        $contacts = array_filter($this->contacts->ofCustomer($customerId), static fn (Contact $contact): bool => $contact->getCompany()->getId()->equals($company->getId()));
+        $holder = $this->holder($company, $customerId);
 
-        return array_values(array_map(static fn (Contact $contact): ReceiverContact => new ReceiverContact($contact->getId(), self::name($contact)), $contacts));
+        return null === $holder ? [] : array_map(static fn (Contact $contact): ReceiverContact => new ReceiverContact($contact->getId(), self::name($contact)), $this->contacts->ofCustomer($holder));
     }
 
     public function nameOf(Company $company, Uuid $customerId, Uuid $contactId): ?string
     {
-        $contact = $this->contacts->ofIdForCustomer($contactId, $customerId);
-        if (null === $contact || !$contact->getCompany()->getId()->equals($company->getId())) {
-            return null;
-        }
+        $holder = $this->holder($company, $customerId);
+        $contact = null === $holder ? null : $this->contacts->ofIdForCustomer($contactId, $holder);
 
-        return self::name($contact);
+        return null === $contact ? null : self::name($contact);
     }
 
     public function add(Company $company, Uuid $customerId, string $name, ?Uuid $actorUserId): Uuid|ReceiverContactRefused
@@ -58,6 +58,12 @@ final readonly class CustomerReceiverContacts implements ReceiverContacts
         }
 
         return $this->manage->add($company, $customerId, $details, false, $actorUserId)->getId();
+    }
+
+    /** The customer of the company holding the contacts asked for: itself, or the one it was merged into. */
+    private function holder(Company $company, Uuid $customerId): ?Uuid
+    {
+        return $this->customers->ofIdInCompany($customerId, $company->getId())?->standingFor()->getId();
     }
 
     private static function name(Contact $contact): string

@@ -777,6 +777,32 @@ final class CustomerMergeTest extends ApiTestCase
         self::assertSame('Carthage Conseil', $this->json()['customerName'] ?? null, 'a recurring invoice of its model is drafted for the customer kept');
     }
 
+    /**
+     * What was sent to the customer merged away still names it, while its contacts went to the customer kept: whoever
+     * received it is picked among those, and named by one of them.
+     */
+    public function testWhoReceivedWhatStayedWithTheCustomerMergedAwayIsPickedAmongTheContactsItHandedOver(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->customerId('C-001'), $this->customerId('C-002')];
+        $contact = $this->aContact($merged, 'Trabelsi', true);
+        $quote = $this->aQuote($merged);
+        $this->postJson($this->path("quotes/$quote/send"), null);
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        $this->merged($kept, [$merged]);
+        self::assertSame([$merged, $kept], [$this->customerOf('quote', $quote), $this->customerOf('contact', $contact)]);
+
+        foreach (['quote-options', 'delivery-note-options', 'invoice-options'] as $options) {
+            $this->getJson($this->path("$options/customers/$merged/receivers"));
+            self::assertResponseIsSuccessful($options);
+            self::assertStringContainsString($contact, (string) $this->client->getResponse()->getContent(), "$options offers the contact moved to the customer kept");
+        }
+        $this->postJson($this->path("quotes/$quote/accept"), ['receivedBy' => ['contactId' => $contact]]);
+
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        self::assertSame(['name' => 'Trabelsi', 'contactId' => $contact], $this->json()['receivedBy'] ?? null);
+    }
+
     /** @return list<array<string, mixed>> */
     private function getJsonList(string $path): array
     {
