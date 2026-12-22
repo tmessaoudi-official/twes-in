@@ -10,6 +10,8 @@ import {
   TranslateLoader,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
+import changeReachAr from '../../../public/i18n/change-reach/ar.json';
+import changeReachEn from '../../../public/i18n/change-reach/en.json';
 import changeReachFr from '../../../public/i18n/change-reach/fr.json';
 import {
   ChangeReachDialog,
@@ -17,12 +19,12 @@ import {
 } from '../shared/change-reach/change-reach-dialog';
 import { PluralCompiler } from '../shared/i18n/plural-compiler';
 
-// FC#32's dialog in the shipped French: each kind counted in its plural form, and what follows for each list. It reads a
+// The dialog in its shipped words: each kind counted in its plural form, and what follows for each list. It reads a
 // texts file, which shared/ may not, so it lives beside the taxes, the first change that opens it.
 class StaticLoader implements TranslateLoader {
-  getTranslation() {
+  getTranslation(lang: string) {
     return of({
-      ...changeReachFr,
+      ...({ fr: changeReachFr, en: changeReachEn, ar: changeReachAr }[lang] ?? {}),
       actions: { kind: { corrigeable: 'Corrigeable' } },
     });
   }
@@ -31,13 +33,13 @@ class StaticLoader implements TranslateLoader {
 describe('ChangeReachDialog', () => {
   const close = vi.fn();
 
-  function render(data: ChangeReachData): HTMLElement {
+  function render(data: ChangeReachData, lang = 'fr'): HTMLElement {
     close.mockReset();
     TestBed.configureTestingModule({
       imports: [ChangeReachDialog],
       providers: [
         provideTranslateService({
-          lang: 'fr',
+          lang,
           loader: provideTranslateLoader(() => new StaticLoader()),
           compiler: { provide: TranslateCompiler, useClass: PluralCompiler },
         }),
@@ -103,6 +105,54 @@ describe('ChangeReachDialog', () => {
     expect(host.textContent).toContain('elle sera facturée à leur émission');
     expect(text(host, 'change-reach-kind')).toContain('se réactive depuis sa fiche');
   });
+
+  // Its copies go through the checks of an expense typed anew, which refuse a tax switched off: nothing is drafted.
+  it.each([
+    ['fr', 'elle passe en pause', 'elle sera facturée'],
+    ['en', 'it is paused', 'it will be charged'],
+    ['ar', 'يُوقَف مؤقتًا', 'سيُحتسب'],
+  ])(
+    'says a recurring expense stops when its tax is switched off, and never that it is charged (%s)',
+    (lang, stops, charged) => {
+      const host = render(
+        {
+          change: 'tax_retired',
+          uses: [{ kind: 'recurring_expense.model', count: 1 }],
+          lacking: [],
+          unread: false,
+        },
+        lang,
+      );
+
+      expect(text(host, 'change-reach-own-recurring_expense.model')).toContain(stops);
+      expect(host.textContent).not.toContain(charged);
+    },
+  );
+
+  it.each([
+    ['fr', 'elle passe en pause', 'établis avec ses nouvelles valeurs'],
+    ['en', 'it is paused', 'drawn up with its new values'],
+    ['ar', 'يُوقَف مؤقتًا', 'ستُعدّ بقيمه الجديدة'],
+  ])(
+    'says apart what a new value does to drafts and to a recurring expense copying a printed amount (%s)',
+    (lang, stops, drawn) => {
+      const host = render(
+        {
+          change: 'tax',
+          uses: [
+            { kind: 'invoice.draft', count: 2 },
+            { kind: 'recurring_expense.model', count: 1 },
+          ],
+          lacking: [],
+          unread: false,
+        },
+        lang,
+      );
+
+      expect(host.textContent).toContain(drawn);
+      expect(text(host, 'change-reach-own-recurring_expense.model')).toContain(stops);
+    },
+  );
 
   it('says a reach it could not count and still lets the person save', () => {
     const host = render({ change: 'customer_regime', uses: [], lacking: [], unread: true });

@@ -22,7 +22,16 @@ export interface ChangeReachData {
 }
 
 /**
- * The consequence dialog before a change that touches what is still to be issued (FC#32): it counts the documents the
+ * The kinds a change does something of their own to, said apart from what follows for the others: a recurring expense
+ * drafts each copy through the checks of one typed anew, so a tax switched off refuses it where a draft keeps the tax.
+ */
+const OF_THEIR_OWN: Readonly<Partial<Record<ReachingChange, readonly string[]>>> = {
+  tax: ['recurring_expense.model'],
+  tax_retired: ['recurring_expense.model'],
+};
+
+/**
+ * The consequence dialog before a change that touches what is still to be issued: it counts the documents the
  * change reaches and says what follows for them, refused at issue until corrected, issued as they stand, or issued
  * with the tax's new values, and never chooses for the person. Keeping the form is the first answer, saving the second.
  * A regime change is corrected by changing it back, so the question says so, as every confirmation does.
@@ -48,7 +57,14 @@ export interface ChangeReachData {
             </li>
           }
         </ul>
-        <p class="mt-2">{{ 'change_reach.' + data.change + '.uses_then' | translate }}</p>
+        @if (own.length < data.uses.length) {
+          <p class="mt-2">{{ 'change_reach.' + data.change + '.uses_then' | translate }}</p>
+        }
+        @for (reached of own; track reached.kind) {
+          <p class="mt-2" [attr.data-testid]="'change-reach-own-' + reached.kind">
+            {{ 'change_reach.' + data.change + '.own.' + reached.kind | translate }}
+          </p>
+        }
       }
       @if (data.lacking.length > 0) {
         <p class="mt-3">{{ 'change_reach.' + data.change + '.lacking' | translate }}</p>
@@ -87,5 +103,9 @@ export interface ChangeReachData {
 export class ChangeReachDialog {
   protected readonly ref = inject<MatDialogRef<ChangeReachDialog, boolean>>(MatDialogRef);
   protected readonly data = inject<ChangeReachData>(MAT_DIALOG_DATA);
+  /** What the change reaches of the kinds it says something of their own about. */
+  protected readonly own = this.data.uses.filter((reached) =>
+    OF_THEIR_OWN[this.data.change]?.includes(reached.kind),
+  );
   protected readonly icon = ACTION_KIND_ICONS.corrigeable;
 }

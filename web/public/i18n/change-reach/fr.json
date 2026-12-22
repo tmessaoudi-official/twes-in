@@ -7,12 +7,22 @@
       "title": "Modifier une taxe encore portée",
       "uses": "Ces documents portent cette taxe :",
       "uses_then": "Ils seront établis avec ses nouvelles valeurs ; ce qui est déjà émis garde les siennes.",
+      "own": {
+        "recurring_expense": {
+          "model": "Une dépense récurrente prend la nouvelle valeur à sa prochaine échéance. Si la dépense qu’elle copie porte un montant de taxe imprimé qui ne correspond plus, rien n’est préparé et elle passe en pause."
+        }
+      },
       "corrected": "Une valeur se corrige en la modifiant de nouveau ; les documents déjà émis gardent celle qu’ils portent."
     },
     "tax_retired": {
       "title": "Désactiver une taxe encore portée",
       "uses": "Ces documents portent cette taxe :",
       "uses_then": "Ils la gardent et elle sera facturée à leur émission ; désactiver une taxe l’ôte seulement des nouveaux documents. Retirez-la de ceux qui ne doivent plus la porter.",
+      "own": {
+        "recurring_expense": {
+          "model": "Une dépense récurrente ne la garde pas : à sa prochaine échéance, rien n’est préparé et elle passe en pause, car la dépense qu’elle copie porte une taxe désactivée. Pour continuer, rendez récurrente une dépense qui ne porte pas cette taxe."
+        }
+      },
       "corrected": "Une taxe désactivée se réactive depuis sa fiche ; les documents déjà émis gardent ce qu’ils portent."
     },
     "vat_regime": {
