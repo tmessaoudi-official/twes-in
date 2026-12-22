@@ -321,7 +321,7 @@ final class InvoiceResource
     public array $deliveries = [];
 
     /** Why a credit note corrects its invoice, stated when it is drafted and printed on it; null for an invoice. */
-    #[Assert\NotBlank(normalizer: 'trim', groups: [self::CREDIT], payload: ['reason' => 'value_required'])]
+    #[Assert\NotBlank(normalizer: [TypedText::class, 'trimmed'], groups: [self::CREDIT], payload: ['reason' => 'value_required'])]
     #[Assert\Length(max: Invoice::CREDIT_NOTE_REASON_MAX, groups: [self::CREDIT], payload: ['reason' => 'invalid_text', 'params' => ['max' => Invoice::CREDIT_NOTE_REASON_MAX]])]
     #[Groups([self::READ, self::CREDIT])]
     public ?string $creditNoteReason = null;

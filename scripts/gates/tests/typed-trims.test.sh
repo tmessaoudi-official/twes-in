@@ -24,6 +24,12 @@ out=$(gate "$d"); check "a one-argument trim() is named" $? 1 "$out" "Shop.php:6
 d=$(source_of '$names = array_map(trim(...), [$name]);' 'return TypedText::trimmed($name);')
 out=$(gate "$d"); check "trim() as a callable is named" $? 1 "$out" "array_map(trim(...)"
 
+d=$(source_of "#[Assert\\NotBlank(normalizer: 'trim')]" 'return TypedText::trimmed($name);')
+out=$(gate "$d"); check "a constraint reading a value through PHP's trim is named" $? 1 "$out" "normalizer: 'trim'"
+
+d=$(source_of "#[Assert\\NotBlank(normalizer: [TypedText::class, 'trimmed'])]" 'return TypedText::trimmed($name);')
+out=$(gate "$d"); check "a constraint reading it through TypedText passes" $? 0 "$out" "OK"
+
 d=$(source_of 'return trim(str_replace(".", "", $digits), "0") . TypedText::trimmed($name);')
 out=$(gate "$d"); check "a trim() given its own characters is another operation" $? 0 "$out" "OK"
 

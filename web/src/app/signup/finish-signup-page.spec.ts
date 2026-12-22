@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { signal } from '@angular/core';
+import type { FormControl } from '@angular/forms';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import {
@@ -168,6 +169,21 @@ describe('FinishSignupPage', () => {
     expect(query('signup-completed')).not.toBeNull();
     expect(query('signup-completed-pending')?.textContent).toContain('Nouvelle Société');
     expect(query<HTMLAnchorElement>('signup-login')?.getAttribute('href')).toBe('/login');
+  });
+
+  it('takes neither a name nor a company made of spaces', async () => {
+    const { fixture, query } = await render();
+    const form = (
+      fixture.componentInstance as unknown as {
+        form: { controls: Record<'displayName' | 'companyName', FormControl<string>> };
+      }
+    ).form;
+
+    type(query<HTMLInputElement>('signup-name')!, ' ');
+    type(query<HTMLInputElement>('signup-company')!, '\u00a0');
+
+    expect(form.controls.displayName.hasError('required')).toBe(true);
+    expect(form.controls.companyName.hasError('required')).toBe(true);
   });
 
   it('says a refused finish under the field it names, which the next keystroke clears', async () => {

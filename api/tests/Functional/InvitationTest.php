@@ -142,6 +142,25 @@ final class InvitationTest extends ApiTestCase
         self::assertNull($this->em()->getRepository(User::class)->findOneBy(['email' => Email::fromString('stranger@twes.local')]));
     }
 
+    /** A name nobody can read, spaces a paste brings included, is no name; what sits at a name's ends is no part of it. */
+    public function testANameOfSpacesIsRefusedAndANameKeepsNothingAtItsEnds(): void
+    {
+        $token = $this->inviteAndReadTheToken();
+        $this->signOut();
+
+        foreach ([' ', "\u{00A0}", "\u{200B} "] as $blank) {
+            $this->postJson('/api/invitations/'.$token.'/accept', ['displayName' => $blank, 'password' => self::PASSWORD]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+            self::assertSame(['value_required', []], $this->refusalOf('displayName'));
+        }
+        self::assertNull($this->em()->getRepository(User::class)->findOneBy(['email' => Email::fromString('stranger@twes.local')]));
+
+        $this->postJson('/api/invitations/'.$token.'/accept', ['displayName' => "  Sonia\u{00A0}", 'password' => self::PASSWORD]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame('Sonia', $this->em()->getRepository(User::class)->findOneBy(['email' => Email::fromString('stranger@twes.local')])?->getDisplayName());
+    }
+
     public function testAnUnknownLinkIsNotFound(): void
     {
         $this->getJson('/api/invitations/'.str_repeat('a', 64));

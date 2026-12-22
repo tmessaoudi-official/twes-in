@@ -15,6 +15,7 @@ use App\Identity\Infrastructure\StepUp\RecentProof;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Application\Role\ManageRoles;
 use App\Tenancy\Application\Role\PermissionNotHeld;
+use App\Tenancy\Application\Role\RoleNameRequired;
 use App\Tenancy\Application\Role\RoleNameTaken;
 use App\Tenancy\Application\Role\RoleNotEditable;
 use App\Tenancy\Application\Role\RoleNotFound;
@@ -48,6 +49,8 @@ final readonly class ReviseRoleProcessor implements ProcessorInterface
             return RoleResource::of($this->roles->revise($company, $roleId, $data->name, $data->permissions, $this->guard->account()->getId(), $actorMay, $data->version));
         } catch (RoleNotFound $missing) {
             throw new NotFoundHttpException($missing->getMessage(), $missing);
+        } catch (RoleNameRequired $blank) {
+            throw DomainRule::refused('name', $blank->getMessage(), 'value_required', [], $blank);
         } catch (RoleNameTaken $taken) {
             throw DomainRule::conflict('name', $taken->getMessage(), 'name_taken', [], $taken);
         } catch (RoleNotEditable $refused) {

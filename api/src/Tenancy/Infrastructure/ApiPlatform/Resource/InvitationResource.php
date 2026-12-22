@@ -14,6 +14,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\Post;
 use App\Identity\Application\Password\NewPasswordPolicy;
+use App\Shared\Domain\Service\TypedText;
 use App\Tenancy\Application\Invitation\InvitationSummary;
 use App\Tenancy\Infrastructure\ApiPlatform\State\Processor\AcceptInvitationProcessor;
 use App\Tenancy\Infrastructure\ApiPlatform\State\Provider\InvitationProvider;
@@ -84,7 +85,7 @@ final class InvitationResource
     public ?string $companyReason = null;
 
     /** Needed only to make an account; an address that has one sends none, and one sent is ignored. */
-    #[Assert\NotBlank(allowNull: true, groups: ['accept'])]
+    #[Assert\NotBlank(allowNull: true, normalizer: [TypedText::class, 'trimmed'], groups: ['accept'], payload: ['reason' => 'value_required'])]
     #[Assert\Length(min: 1, max: 120, groups: ['accept'])]
     #[Groups([self::WRITE])]
     public ?string $displayName = null;

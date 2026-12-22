@@ -33,7 +33,7 @@ import { lengthSaidOf } from '../shared/form/length-said';
 import { Feedback } from '../shared/feedback/feedback';
 import { typedCode } from '../shared/form/typed-code';
 import { SpentBudget } from '../shared/errors/spent-budget';
-import { typedText } from '../shared/form/typed-text';
+import { onTypedText, typedText } from '../shared/form/typed-text';
 import { TypedFirst } from '../shared/a11y/typed-first';
 import { refusalKey, type UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
@@ -135,7 +135,7 @@ export class TwoFactorPage {
   protected readonly passkeyForm = new FormGroup({
     name: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(80)],
+      validators: [onTypedText(Validators.required), Validators.maxLength(80)],
     }),
   });
   /** The secret in groups of four, which is how people copy a key by hand. */

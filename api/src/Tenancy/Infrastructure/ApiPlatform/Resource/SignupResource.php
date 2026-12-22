@@ -14,6 +14,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\Post;
 use App\Identity\Application\Password\NewPasswordPolicy;
+use App\Shared\Domain\Service\TypedText;
 use App\Shared\Infrastructure\Validation\ContactRule;
 use App\Tenancy\Infrastructure\ApiPlatform\State\Processor\CompleteSignupProcessor;
 use App\Tenancy\Infrastructure\ApiPlatform\State\Processor\RequestSignupProcessor;
@@ -90,7 +91,7 @@ final class SignupResource
     #[Groups([self::REQUEST])]
     public ?string $locale = null;
 
-    #[Assert\NotBlank(normalizer: 'trim', groups: [self::COMPLETE])]
+    #[Assert\NotBlank(normalizer: [TypedText::class, 'trimmed'], groups: [self::COMPLETE], payload: ['reason' => 'value_required'])]
     #[Assert\Length(max: 120, groups: [self::COMPLETE])]
     #[Groups([self::COMPLETE])]
     public string $displayName = '';
@@ -100,7 +101,7 @@ final class SignupResource
     #[Groups([self::COMPLETE])]
     public string $password = '';
 
-    #[Assert\NotBlank(normalizer: 'trim', groups: [self::COMPLETE])]
+    #[Assert\NotBlank(normalizer: [TypedText::class, 'trimmed'], groups: [self::COMPLETE], payload: ['reason' => 'value_required'])]
     #[Assert\Length(max: 160, groups: [self::COMPLETE])]
     #[Groups([self::COMPLETE, self::COMPLETED])]
     public string $companyName = '';

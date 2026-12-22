@@ -11,6 +11,8 @@ namespace App\Tests\Functional;
 
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\ValueObject\Email;
+use App\Tenancy\Application\Role\ManageRoles;
+use App\Tenancy\Application\Role\RoleNameRequired;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Invitation;
 use App\Tenancy\Domain\Model\Membership;
@@ -373,6 +375,25 @@ final class RolesTest extends ApiTestCase
 
         $this->postJson($this->path(), ['name' => 'operator', 'permissions' => ['platform.company.create']]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'a company never grants platform scope');
+    }
+
+    public function testARoleIsNamedByMoreThanSpaces(): void
+    {
+        $this->signedInAsOwner();
+        $this->postJson($this->path(), ['name' => 'barista', 'permissions' => ['customer.read']]);
+        $barista = $this->path($this->stringAt($this->json(), 'id'));
+
+        foreach ([' ', "\u{00A0}"] as $blank) {
+            $this->postJson($this->path(), ['name' => $blank, 'permissions' => ['customer.read']]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+            self::assertSame(['value_required', []], $this->refusalOf('name'));
+            $this->sendJson('PUT', $barista, ['name' => $blank, 'permissions' => ['customer.read'], 'version' => 1]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+            self::assertSame(['value_required', []], $this->refusalOf('name'));
+        }
+
+        $this->expectException(RoleNameRequired::class);
+        static::getContainer()->get(ManageRoles::class)->assertMayCreate($this->company, ' ', [], static fn (): bool => true);
     }
 
     public function testTwoRolesOfOneCompanyCannotShareAName(): void

@@ -94,6 +94,7 @@ final readonly class ManageRoles implements DeclaresAuditActions
      * @param list<string>           $permissions
      * @param \Closure(string): bool $actorMay    whether the person editing holds a permission in this company
      *
+     * @throws RoleNameRequired
      * @throws RoleNameTaken
      * @throws UnknownPermission
      * @throws PermissionNotHeld
@@ -117,6 +118,7 @@ final readonly class ManageRoles implements DeclaresAuditActions
      *
      * @throws RoleNotFound
      * @throws RoleNotEditable
+     * @throws RoleNameRequired
      * @throws RoleNameTaken
      * @throws UnknownPermission
      * @throws PermissionNotHeld
@@ -172,6 +174,7 @@ final readonly class ManageRoles implements DeclaresAuditActions
      * @param list<string>           $permissions
      * @param \Closure(string): bool $actorMay
      *
+     * @throws RoleNameRequired
      * @throws RoleNameTaken
      * @throws UnknownPermission
      * @throws PermissionNotHeld
@@ -189,6 +192,7 @@ final readonly class ManageRoles implements DeclaresAuditActions
      *
      * @throws RoleNotFound
      * @throws RoleNotEditable
+     * @throws RoleNameRequired
      * @throws RoleNameTaken
      * @throws UnknownPermission
      * @throws PermissionNotHeld
@@ -218,6 +222,7 @@ final readonly class ManageRoles implements DeclaresAuditActions
      *
      * @return string the name as kept
      *
+     * @throws RoleNameRequired
      * @throws RoleNameTaken
      * @throws UnknownPermission
      * @throws PermissionNotHeld
@@ -239,6 +244,7 @@ final readonly class ManageRoles implements DeclaresAuditActions
      *
      * @throws RoleNotFound
      * @throws RoleNotEditable
+     * @throws RoleNameRequired
      * @throws RoleNameTaken
      * @throws UnknownPermission
      * @throws PermissionNotHeld
@@ -331,10 +337,13 @@ final readonly class ManageRoles implements DeclaresAuditActions
         return $role;
     }
 
-    /** @throws RoleNameTaken */
+    /** @throws RoleNameRequired|RoleNameTaken */
     private function cleanName(Company $company, string $name, ?Uuid $except = null): string
     {
         $name = TypedText::trimmed($name);
+        if ('' === $name) {
+            throw new RoleNameRequired('A role is named.');
+        }
         if ($this->roles->nameIsTaken($company->getId(), $name, $except)) {
             throw new RoleNameTaken(\sprintf('This company already has a role named "%s".', $name));
         }

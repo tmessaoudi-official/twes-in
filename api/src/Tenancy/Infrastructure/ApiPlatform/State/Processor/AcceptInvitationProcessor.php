@@ -13,6 +13,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Identity\Application\Password\NewPasswordPolicy;
 use App\Identity\Application\Password\NewPasswordRefused;
+use App\Shared\Domain\Service\TypedText;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Shared\Infrastructure\Http\ClientAddress;
 use App\Shared\Infrastructure\Http\SpentBudget;
@@ -58,7 +59,7 @@ final readonly class AcceptInvitationProcessor implements ProcessorInterface
             throw new NotFoundHttpException('That invitation cannot be used.', $unusable);
         } catch (AccountDetailsRequired $missing) {
             // Said on the first field left empty, as a form reads a refusal, never as a refused password.
-            throw DomainRule::refused(null === $data->displayName ? 'displayName' : 'password', $missing->getMessage(), 'value_required', [], $missing);
+            throw DomainRule::refused(null === TypedText::trimmedOrNull($data->displayName) ? 'displayName' : 'password', $missing->getMessage(), 'value_required', [], $missing);
         } catch (PasswordBreached $breached) {
             throw DomainRule::refused('password', $breached->getMessage(), 'breached', [], $breached);
         } catch (NewPasswordRefused $length) {

@@ -12,6 +12,7 @@ namespace App\Tenancy\Infrastructure\ApiPlatform\Resource;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Post;
+use App\Shared\Domain\Service\TypedText;
 use App\Shared\Infrastructure\Validation\DocumentLanguage;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\State\Processor\CreateCompanyProcessor;
@@ -44,7 +45,7 @@ final class CompanyResource
     #[Groups([self::READ])]
     public ?string $id = null;
 
-    #[Assert\NotBlank(groups: ['create'], payload: ['reason' => 'value_required'])]
+    #[Assert\NotBlank(normalizer: [TypedText::class, 'trimmed'], groups: ['create'], payload: ['reason' => 'value_required'])]
     #[Assert\Length(max: 160, groups: ['create'], payload: ['reason' => 'invalid_text', 'params' => ['max' => 160]])]
     #[Groups([self::READ, self::WRITE])]
     public string $name = '';

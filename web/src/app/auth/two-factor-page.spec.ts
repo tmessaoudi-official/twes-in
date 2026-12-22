@@ -431,6 +431,23 @@ describe('TwoFactorPage', () => {
     expect(rendered.query<HTMLInputElement>('two-factor-passkey-name')?.value).toBe('');
   });
 
+  it('asks for a name that says something before the browser is asked for a passkey', async () => {
+    const rendered = await render({
+      enrolled: true,
+      required: false,
+      totp: true,
+      passkeys: 0,
+      recoveryCodes: 10,
+      passkeySignIn: false,
+      passkeySignInAllowed: false,
+      passkeysElsewhere: 0,
+    });
+
+    await addPasskey(rendered, ' ');
+
+    expect(facade.addPasskey).not.toHaveBeenCalled();
+  });
+
   it('says a cancelled passkey was not added and keeps the name typed', async () => {
     const rendered = await render({
       enrolled: false,

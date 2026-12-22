@@ -122,6 +122,33 @@ describe('AcceptInvitationPage', () => {
     );
   });
 
+  it('takes no name made of spaces, and sends a name without what sits at its ends', async () => {
+    await render(offer);
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const type = (testId: string, value: string): void => {
+      const input = byTestId(testId) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    const submit = async (): Promise<void> => {
+      fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    type('invitation-name', ' \u00a0');
+    type('invitation-password', 'a-long-enough-password');
+    await submit();
+
+    expect(invitation.accept).not.toHaveBeenCalled();
+    expect(byTestId('invitation-name-error')).not.toBeNull();
+
+    type('invitation-name', '  Sonia\u00a0');
+    await submit();
+
+    expect(invitation.accept).toHaveBeenCalledWith('a-token', 'Sonia', 'a-long-enough-password');
+  });
+
   it('asks an address that has an account for nothing, and joins in one click', async () => {
     await render({ ...offer, hasAccount: true });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);

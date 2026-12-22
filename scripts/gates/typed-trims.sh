@@ -4,8 +4,8 @@
 # and a paste brings no-break and zero-width spaces, byte-order and direction marks, so a reference, a number or a
 # matricule so written is another one. Every one-argument `trim(` in api/src goes through
 # `App\Shared\Domain\Service\TypedText::trimmed()`, or its line says why not: `// trim: <why>`. A `trim()` given its
-# own characters (`trim($digits, '0')`) is another operation and is not read. A floor reds when the calls are no
-# longer found.
+# own characters (`trim($digits, '0')`) is another operation and is not read. A constraint's `normalizer: 'trim'` is the
+# same trim() by its name: it lets a name made of a no-break space through. A floor reds when the calls are no longer found.
 # Usage: typed-trims.sh [--root DIR]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -57,6 +57,9 @@ for path in sorted(glob.glob('api/src/**/*.php', recursive=True)):
             reasons += 1
             continue
         problems.append(f'{path}:{src.count(chr(10), 0, m.start()) + 1} {line.strip()}')
+
+    for m in re.finditer(r'''normalizer:\s*['"]\\?trim['"]''', src):
+        problems.append(f'{path}:{src.count(chr(10), 0, m.start()) + 1} {m.group(0)} (normalizer: [TypedText::class, \'trimmed\'])')
 
 if typed < floor:
     problems.append(f'found {typed} calls to TypedText, fewer than the floor of {floor}: the sources are no longer read')

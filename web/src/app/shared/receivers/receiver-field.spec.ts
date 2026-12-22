@@ -167,5 +167,8 @@ describe('ReceiverField', () => {
     await settle();
     expect(fixture.componentInstance.form().invalid).toBe(true);
     expect(q('receiver-error')?.textContent).toContain('receivers.required');
+
+    await type('  ');
+    expect(fixture.componentInstance.form().controls.name.hasError('required')).toBe(true);
   });
 });

@@ -15,6 +15,7 @@ use App\Identity\Infrastructure\StepUp\RecentProof;
 use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Application\Role\ManageRoles;
 use App\Tenancy\Application\Role\PermissionNotHeld;
+use App\Tenancy\Application\Role\RoleNameRequired;
 use App\Tenancy\Application\Role\RoleNameTaken;
 use App\Tenancy\Application\Role\UnknownPermission;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
@@ -42,6 +43,8 @@ final readonly class CreateRoleProcessor implements ProcessorInterface
             $this->proof->demand($this->guard->account()->getId());
 
             return RoleResource::of($this->roles->create($company, $data->name, $data->permissions, $this->guard->account()->getId(), $actorMay));
+        } catch (RoleNameRequired $blank) {
+            throw DomainRule::refused('name', $blank->getMessage(), 'value_required', [], $blank);
         } catch (RoleNameTaken $taken) {
             throw DomainRule::conflict('name', $taken->getMessage(), 'name_taken', [], $taken);
         } catch (PermissionNotHeld $refused) {

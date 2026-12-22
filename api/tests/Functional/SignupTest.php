@@ -250,7 +250,9 @@ final class SignupTest extends ApiTestCase
         yield 'a zone that does not exist' => [['timezone' => 'Mars/Olympus']];
         yield 'a short password' => [['password' => 'short']];
         yield 'a blank name' => [['displayName' => ' ']];
+        yield 'a name of a no-break space' => [['displayName' => "\u{00A0}"]];
         yield 'a blank company name' => [['companyName' => '']];
+        yield 'a company name of a no-break space' => [['companyName' => "\u{00A0}"]];
     }
 
     /**

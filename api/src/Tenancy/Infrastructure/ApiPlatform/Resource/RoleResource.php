@@ -17,6 +17,7 @@ use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\Put;
 use ApiPlatform\Metadata\QueryParameter;
 use App\Shared\Application\ListLimits;
+use App\Shared\Domain\Service\TypedText;
 use App\Shared\Infrastructure\ApiPlatform\Payload\DeleteVersion;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
 use App\Shared\Infrastructure\Validation\ListLimit;
@@ -94,7 +95,7 @@ final class RoleResource
     #[Groups([self::READ])]
     public ?string $id = null;
 
-    #[Assert\NotBlank(groups: [self::WRITE])]
+    #[Assert\NotBlank(normalizer: [TypedText::class, 'trimmed'], groups: [self::WRITE], payload: ['reason' => 'value_required'])]
     #[Assert\Length(max: 64, groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public string $name = '';

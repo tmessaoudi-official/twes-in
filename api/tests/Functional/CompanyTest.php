@@ -41,6 +41,24 @@ final class CompanyTest extends ApiTestCase
         self::assertIsString($body['id']);
     }
 
+    public function testACompanyIsNamedByMoreThanSpacesAndKeepsNothingAtItsNamesEnds(): void
+    {
+        $this->operatorSignedIn();
+
+        foreach ([' ', "\u{00A0}"] as $blank) {
+            $this->postJson('/api/companies', [...self::VALID, 'name' => $blank]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+            self::assertSame(['value_required', []], $this->refusalOf('name'));
+        }
+
+        $this->postJson('/api/companies', [...self::VALID, 'name' => " Acme\u{00A0}"]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame('Acme', $this->json()['name']);
+        // The same name padded otherwise is the same name.
+        $this->postJson('/api/companies', [...self::VALID, 'name' => 'Acme ']);
+        self::assertSame(['company_name_taken', []], $this->refusalOf('name'));
+    }
+
     /** The country's preset says which language a company there prints in; the operator need not repeat it. */
     public function testACompanyCreatedWithNoLanguageTakesItsPresetsFirst(): void
     {

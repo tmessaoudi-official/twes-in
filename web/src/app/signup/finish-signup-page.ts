@@ -16,7 +16,7 @@ import { SignupFacade } from './signup-facade';
 import { SignedOutLayout } from '../auth/signed-out-layout';
 import { PasswordToggle } from '../shared/form/password-toggle';
 import { heldToPasswordRule } from '../shared/password/password-rule';
-import { typedText } from '../shared/form/typed-text';
+import { onTypedText, typedText } from '../shared/form/typed-text';
 import { SpentBudget } from '../shared/errors/spent-budget';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { TypedFirst } from '../shared/a11y/typed-first';
@@ -75,7 +75,7 @@ export class FinishSignupPage implements OnInit {
   protected readonly form = new FormGroup({
     displayName: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(120)],
+      validators: [onTypedText(Validators.required), Validators.maxLength(120)],
     }),
     password: new FormControl('', {
       nonNullable: true,
@@ -83,13 +83,13 @@ export class FinishSignupPage implements OnInit {
     }),
     companyName: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(160)],
+      validators: [onTypedText(Validators.required), Validators.maxLength(160)],
     }),
     countryCode: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     // The company's zone starts as the one this browser is in, which is right for nearly everyone who signs up.
     timezone: new FormControl(Intl.DateTimeFormat().resolvedOptions().timeZone, {
       nonNullable: true,
-      validators: [Validators.required],
+      validators: [onTypedText(Validators.required)],
     }),
   });
   /** The shortest password the API takes, said in the hint and the refusal once read. */

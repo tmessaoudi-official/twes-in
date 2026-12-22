@@ -18,6 +18,7 @@ use App\Module\Inventory\Domain\Model\ProductReorderPoint;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\ClearProductReorderPointProcessor;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\SetProductReorderPointProcessor;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Provider\ProductReorderPointCollectionProvider;
+use App\Shared\Domain\Service\TypedText;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
 use App\Tenancy\Domain\Model\Establishment;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -82,7 +83,7 @@ final class ProductReorderPointResource
      * the establishment has none, and sent as null it clears the point, as the list reads one without it.
      */
     #[ApiProperty(schema: ['type' => ['string', 'null'], 'example' => '12'])]
-    #[Assert\NotBlank(allowNull: true, normalizer: 'trim', groups: [self::WRITE])]
+    #[Assert\NotBlank(allowNull: true, normalizer: [TypedText::class, 'trimmed'], groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $quantity = null;
 

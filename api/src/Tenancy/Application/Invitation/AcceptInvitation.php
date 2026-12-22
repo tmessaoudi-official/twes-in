@@ -23,6 +23,7 @@ use App\Shared\Application\Languages;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
 use App\Shared\Application\Transactions;
+use App\Shared\Domain\Service\TypedText;
 use App\Tenancy\Application\Member\UnknownRole;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Invitation;
@@ -82,11 +83,12 @@ final readonly class AcceptInvitation implements DeclaresAuditActions
             $passwordSet = null === $user;
 
             if (null === $user) {
-                if (null === $request->displayName || null === $request->plainPassword) {
+                $displayName = TypedText::trimmedOrNull($request->displayName);
+                if (null === $displayName || null === $request->plainPassword) {
                     throw new AccountDetailsRequired('A new account needs a name and a password.');
                 }
                 $this->refuseABreachedPassword($request->plainPassword, $invitation);
-                $user = new User($invitation->getEmail(), $request->displayName, $this->languages->interfaceOr($company->getLocale()), $now);
+                $user = new User($invitation->getEmail(), $displayName, $this->languages->interfaceOr($company->getLocale()), $now);
                 $user->setPasswordHash($this->hasher->hash($request->plainPassword), $now);
                 $this->users->save($user);
             }

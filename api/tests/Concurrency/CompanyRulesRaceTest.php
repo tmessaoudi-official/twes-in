@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Concurrency;
 
 use App\ModuleRegistry\Application\ManageModules;
+use App\ModuleRegistry\Application\ModuleCatalog;
 use App\ModuleRegistry\Application\ModuleStates;
 use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Tenancy\Domain\Model\Company;
@@ -104,7 +105,7 @@ final class CompanyRulesRaceTest extends ApiTestCase
     private function neededBefore(string $key): array
     {
         $found = [];
-        $catalog = static::getContainer()->get(\App\ModuleRegistry\Application\ModuleCatalog::class);
+        $catalog = static::getContainer()->get(ModuleCatalog::class);
         $enabled = static::getContainer()->get(ModuleStates::class)->enabledKeys($this->company->getId());
         $visit = static function (string $needed) use (&$visit, &$found, $catalog, $enabled): void {
             foreach ($catalog->dependentsOf($needed) as $dependent) {

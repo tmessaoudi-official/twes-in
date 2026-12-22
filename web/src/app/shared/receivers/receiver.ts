@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { FormControl, FormGroup, Validators } from '@angular/forms';
-import { typedText } from '../form/typed-text';
+import { onTypedText, typedText } from '../form/typed-text';
 
 /** Whether a customer's documents name who received them: never, when the person recording wishes, or always. */
 export type ReceiverRule = 'off' | 'optional' | 'required';
@@ -41,7 +41,7 @@ export function receiverForm(receiver: Receiver | null, required = false): Recei
       nonNullable: true,
       validators: [
         Validators.maxLength(RECEIVER_NAME_MAX),
-        ...(required ? [Validators.required] : []),
+        ...(required ? [onTypedText(Validators.required)] : []),
       ],
     }),
     contactId: new FormControl<string | null>(receiver?.contactId ?? null),
