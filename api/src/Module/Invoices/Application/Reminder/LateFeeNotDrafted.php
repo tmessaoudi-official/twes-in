@@ -10,7 +10,8 @@ declare(strict_types=1);
 namespace App\Module\Invoices\Application\Reminder;
 
 /**
- * A late fee the company charges at a stage that could not be drafted: what stopped it, and the code it names, so the
+ * A late fee the company charges at a stage that could not be drafted: what stopped it (the sentence the bell and the
+ * mail say is picked by it, `InvoiceNotificationKinds`), and the code it names, so the
  * people who issue invoices are told the fee they expect is missing and why, never left reading the stage as one that
  * charges nothing.
  */
@@ -20,7 +21,7 @@ final class LateFeeNotDrafted extends \RuntimeException
     public const string UNIT_MISSING = 'unit_missing';
     /** A tax named for the fee's line was retired since. */
     public const string TAX_RETIRED = 'tax_retired';
-    /** The draft itself was refused by an invoice's rules; the code is the refusal's. */
+    /** The draft itself was refused by an invoice's rules; the code is the refusal's, which no sentence writes: it is no word. */
     public const string REFUSED = 'refused';
 
     /**

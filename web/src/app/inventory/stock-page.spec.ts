@@ -45,7 +45,6 @@ class StaticLoader implements TranslateLoader {
       inventory: {
         stock: {
           negative: 'Négatif',
-          product_required: 'Nommez le produit concerné.',
           expired: 'Périmé',
           released_badge: 'Libéré',
           release: 'Libérer',

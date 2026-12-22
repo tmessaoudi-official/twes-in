@@ -660,7 +660,10 @@
       "stock_low": "{{product}} ({{reference}}) is down to {{on_hand}} at {{establishment}}, at or under its reorder point of {{point}}.",
       "invoice_credit_limit_passed": "{{customer}} is over their credit limit: {{owed}} {{currency}} owed against {{limit}} after invoice {{number}}.",
       "invoice_late_fee_drafted": "Reminder {{stage}} to send: invoice {{number}} of {{customer}}, {{amount_due}} {{currency}}, is {{days_late}} {days_late, plural, one {day} other {days}} late. A late fee of {{late_fee}} {{currency}} is prepared as a draft.",
-      "invoice_late_fee_not_drafted": "Reminder {{stage}} to send: invoice {{number}} of {{customer}}, {{amount_due}} {{currency}}, is {{days_late}} {days_late, plural, one {day} other {days}} late. The late fee of {{late_fee}} {{currency}} could not be drafted ({{code}}): draft it by hand, or check the late fees in the settings.",
+      "invoice_late_fee_not_drafted": "Reminder {{stage}} to send: invoice {{number}} of {{customer}}, {{amount_due}} {{currency}}, is {{days_late}} {days_late, plural, one {day} other {days}} late. The late fee of {{late_fee}} {{currency}} could not be drafted: draft it by hand, or check the late fees in the settings.",
+      "invoice_late_fee_not_drafted_unit_missing": "Reminder {{stage}} to send: invoice {{number}} of {{customer}}, {{amount_due}} {{currency}}, is {{days_late}} {days_late, plural, one {day} other {days}} late. The late fee of {{late_fee}} {{currency}} could not be drafted: the unit {{code}} is missing from your units. Draft it by hand, or check the late fees in the settings.",
+      "invoice_late_fee_not_drafted_tax_retired": "Reminder {{stage}} to send: invoice {{number}} of {{customer}}, {{amount_due}} {{currency}}, is {{days_late}} {days_late, plural, one {day} other {days}} late. The late fee of {{late_fee}} {{currency}} could not be drafted: the tax {{code}} is retired. Draft it by hand, or check the late fees in the settings.",
+      "invoice_late_fee_not_drafted_refused": "Reminder {{stage}} to send: invoice {{number}} of {{customer}}, {{amount_due}} {{currency}}, is {{days_late}} {days_late, plural, one {day} other {days}} late. The late fee of {{late_fee}} {{currency}} could not be drafted: the rules for invoices refused the draft. Draft it by hand: the screen will say what is wrong.",
       "invoice_reminder_due": "Reminder {{stage}} to send: invoice {{number}} of {{customer}}, {{amount_due}} {{currency}}, is {{days_late}} {days_late, plural, one {day} other {days}} late.",
       "invoice_recurring_drafted": "Recurring invoice for {{customer}}: a draft copied from invoice {{number}}, for the due day of {{dueOn}}, is waiting to be issued.",
       "invoice_recurring_stopped": "Recurring invoice for {{customer}} paused: invoice {{number}}, which it copies, can no longer be copied.",
@@ -773,7 +776,6 @@
     "new_rows": "{{count}} new rows",
     "more_actions": "More actions",
     "filters": "Filters",
-    "filters_open": "Show the filters",
     "filters_active": "{{count}} active",
     "filters_clear_all": "Clear all",
     "nothing_yet": "Nothing here yet.",
@@ -1033,7 +1035,6 @@
       "active_hint": "An inactive customer stays on its documents but is no longer offered for new ones.",
       "identifier_hint": "Required for a business billed in the company's country.",
       "country_hint": "Two letters, such as TN or FR. Left empty, the company's country.",
-      "shipping_hint": "Leave empty when goods go to the billing address.",
       "same_address_hint": "Delivery notes then take the billing address. Untick to type another, starting from a copy of the billing one.",
       "discount_hint": "A percentage from 0 to 100, with up to three decimals.",
       "notes_hint": "For your team; never printed on documents."
@@ -2187,8 +2188,7 @@
         "establishment": "Establishment"
       },
       "no_product_found": "No product found.",
-      "product_hint": "Type the reference or the name; only products whose stock is kept are offered.",
-      "product_required": "Name the product this is about."
+      "product_hint": "Type the reference or the name; only products whose stock is kept are offered."
     },
     "movement": {
       "receive": "Goods received",
@@ -2942,7 +2942,6 @@
     "undo": "Undo",
     "undone": "Scan {{code}} undone.",
     "failed": "The scan could not be handled. Try again.",
-    "not_editable": "This document can no longer be changed: the scan adds nothing.",
     "retired": "{{name}} is no longer sold: it is not added.",
     "serial_present": "{{name}}: this serial number is already on a line, it is not added a second time.",
     "camera": {
@@ -3788,18 +3787,6 @@
       "modelInvoiceId": "A credit note, a deposit invoice or an abandoned invoice is not made recurring.",
       "startsOn": "The first draft is made today or later, never on a day already past.",
       "endsOn": "The last day comes on the day of the first draft or after it."
-    }
-  },
-  "notification_stop": {
-    "title": "Stop receiving this e-mail",
-    "intro": "This link stops one kind of notification from being e-mailed to you, in one company only. The app’s bell still counts it.",
-    "submit": "Stop receiving this e-mail",
-    "done": "Done: this kind of notification will no longer be e-mailed to you. You can turn it back on in My account › Notifications.",
-    "account": "Open My account › Notifications",
-    "errors": {
-      "link_not_usable": "This link can no longer be used: this kind of notification is no longer told to you there. Choose your e-mails in My account › Notifications.",
-      "too_many_attempts": "Too many attempts. {{retry}}",
-      "network": "The server is not answering. Try again."
     }
   },
   "data_erasure": {

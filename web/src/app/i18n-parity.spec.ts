@@ -71,6 +71,9 @@ import frWatch from '../../public/i18n/watch/fr.json';
 import arMfaLockout from '../../public/i18n/mfa-lockout/ar.json';
 import enMfaLockout from '../../public/i18n/mfa-lockout/en.json';
 import frMfaLockout from '../../public/i18n/mfa-lockout/fr.json';
+import arNotificationStop from '../../public/i18n/notification-stop/ar.json';
+import enNotificationStop from '../../public/i18n/notification-stop/en.json';
+import frNotificationStop from '../../public/i18n/notification-stop/fr.json';
 import arPasskeysMoved from '../../public/i18n/passkeys-moved/ar.json';
 import enPasskeysMoved from '../../public/i18n/passkeys-moved/en.json';
 import frPasskeysMoved from '../../public/i18n/passkeys-moved/fr.json';
@@ -187,6 +190,11 @@ const parts: Record<string, Record<string, unknown>> = {
   reports: { fr: frReports, en: enReports, ar: arReports },
   roles: { fr: frRoles, en: enRoles, ar: arRoles },
   'mfa-lockout': { fr: frMfaLockout, en: enMfaLockout, ar: arMfaLockout },
+  'notification-stop': {
+    fr: frNotificationStop,
+    en: enNotificationStop,
+    ar: arNotificationStop,
+  },
   'passkeys-moved': { fr: frPasskeysMoved, en: enPasskeysMoved, ar: arPasskeysMoved },
   'spent-budget': { fr: frSpentBudget, en: enSpentBudget, ar: arSpentBudget },
   'session-again': { fr: frSessionAgain, en: enSessionAgain, ar: arSessionAgain },
@@ -689,6 +697,24 @@ describe('counted time', () => {
     ],
     [
       'notifications.types.invoice_late_fee_not_drafted',
+      'days_late',
+      ['a 0 jour de retard', 'a 1 jour de retard', 'a 2 jours de retard'],
+      ['is 0 days late', 'is 1 day late', 'is 2 days late'],
+    ],
+    [
+      'notifications.types.invoice_late_fee_not_drafted_unit_missing',
+      'days_late',
+      ['a 0 jour de retard', 'a 1 jour de retard', 'a 2 jours de retard'],
+      ['is 0 days late', 'is 1 day late', 'is 2 days late'],
+    ],
+    [
+      'notifications.types.invoice_late_fee_not_drafted_tax_retired',
+      'days_late',
+      ['a 0 jour de retard', 'a 1 jour de retard', 'a 2 jours de retard'],
+      ['is 0 days late', 'is 1 day late', 'is 2 days late'],
+    ],
+    [
+      'notifications.types.invoice_late_fee_not_drafted_refused',
       'days_late',
       ['a 0 jour de retard', 'a 1 jour de retard', 'a 2 jours de retard'],
       ['is 0 days late', 'is 1 day late', 'is 2 days late'],

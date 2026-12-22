@@ -232,7 +232,7 @@ const RECORDS = new Map<string, NotificationRecord>([
     },
   ],
   // A fee the stage charges that could not be drafted (its unit gone, a tax named for it retired, the draft refused):
-  // the invoices are where it is drafted by hand.
+  // the invoices are where it is drafted by hand, and the reason picks the sentence.
   [
     'invoice.late_fee_not_drafted',
     {
@@ -240,6 +240,7 @@ const RECORDS = new Map<string, NotificationRecord>([
       route: '/invoices',
       permission: 'invoice.read',
       amounts: ['amount_due', 'late_fee'],
+      variant: { field: 'reason', values: ['unit_missing', 'tax_retired', 'refused'] },
     },
   ],
   // A recurring invoice drafted its copy, which waits among the invoices to be issued; or it paused itself because

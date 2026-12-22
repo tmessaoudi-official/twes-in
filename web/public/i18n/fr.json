@@ -660,7 +660,10 @@
       "stock_low": "{{product}} ({{reference}}) est tombé à {{on_hand}} à {{establishment}}, au niveau ou sous son seuil de réapprovisionnement de {{point}}.",
       "invoice_credit_limit_passed": "{{customer}} dépasse sa limite de crédit : {{owed}} {{currency}} dus pour {{limit}} après la facture {{number}}.",
       "invoice_late_fee_drafted": "Relance {{stage}} à faire : la facture {{number}} de {{customer}}, {{amount_due}} {{currency}}, a {{days_late}} {days_late, plural, one {jour} other {jours}} de retard. Frais de retard de {{late_fee}} {{currency}} préparés en brouillon.",
-      "invoice_late_fee_not_drafted": "Relance {{stage}} à faire : la facture {{number}} de {{customer}}, {{amount_due}} {{currency}}, a {{days_late}} {days_late, plural, one {jour} other {jours}} de retard. Les frais de retard de {{late_fee}} {{currency}} n’ont pas pu être préparés ({{code}}) : préparez-les à la main, ou voyez les frais de retard dans les paramètres.",
+      "invoice_late_fee_not_drafted": "Relance {{stage}} à faire : la facture {{number}} de {{customer}}, {{amount_due}} {{currency}}, a {{days_late}} {days_late, plural, one {jour} other {jours}} de retard. Les frais de retard de {{late_fee}} {{currency}} n’ont pas pu être préparés : préparez-les à la main, ou voyez les frais de retard dans les paramètres.",
+      "invoice_late_fee_not_drafted_unit_missing": "Relance {{stage}} à faire : la facture {{number}} de {{customer}}, {{amount_due}} {{currency}}, a {{days_late}} {days_late, plural, one {jour} other {jours}} de retard. Les frais de retard de {{late_fee}} {{currency}} n’ont pas pu être préparés : l’unité {{code}} manque à vos unités. Préparez-les à la main, ou voyez les frais de retard dans les paramètres.",
+      "invoice_late_fee_not_drafted_tax_retired": "Relance {{stage}} à faire : la facture {{number}} de {{customer}}, {{amount_due}} {{currency}}, a {{days_late}} {days_late, plural, one {jour} other {jours}} de retard. Les frais de retard de {{late_fee}} {{currency}} n’ont pas pu être préparés : la taxe {{code}} est retirée. Préparez-les à la main, ou voyez les frais de retard dans les paramètres.",
+      "invoice_late_fee_not_drafted_refused": "Relance {{stage}} à faire : la facture {{number}} de {{customer}}, {{amount_due}} {{currency}}, a {{days_late}} {days_late, plural, one {jour} other {jours}} de retard. Les frais de retard de {{late_fee}} {{currency}} n’ont pas pu être préparés : les règles des factures ont refusé le brouillon. Préparez-les à la main : l’écran dira ce qui ne va pas.",
       "invoice_reminder_due": "Relance {{stage}} à faire : la facture {{number}} de {{customer}}, {{amount_due}} {{currency}}, a {{days_late}} {days_late, plural, one {jour} other {jours}} de retard.",
       "invoice_recurring_drafted": "Facture récurrente de {{customer}} : un brouillon copié de la facture {{number}}, pour l’échéance du {{dueOn}}, attend d’être émis.",
       "invoice_recurring_stopped": "Facture récurrente de {{customer}} mise en pause : la facture {{number}} qu’elle copie ne peut plus l’être.",
@@ -773,7 +776,6 @@
     "new_rows": "{{count}} nouvelles lignes",
     "more_actions": "Autres actions",
     "filters": "Filtres",
-    "filters_open": "Afficher les filtres",
     "filters_active": "{{count}} {count, plural, one {actif} other {actifs}}",
     "filters_clear_all": "Effacer tout",
     "nothing_yet": "Rien ici pour l’instant.",
@@ -1033,7 +1035,6 @@
       "active_hint": "Un client inactif reste sur ses documents mais n’est plus proposé pour les nouveaux.",
       "identifier_hint": "Obligatoire pour une entreprise facturée dans le pays de l’entreprise.",
       "country_hint": "Deux lettres, comme TN ou FR. Laissé vide, le pays de l’entreprise.",
-      "shipping_hint": "Laissez vide quand la marchandise part à l’adresse de facturation.",
       "same_address_hint": "Les bons de livraison prennent alors l’adresse de facturation. Décochez pour en saisir une autre, à partir d’une copie de celle de facturation.",
       "discount_hint": "Un pourcentage de 0 à 100, avec trois décimales au plus.",
       "notes_hint": "Pour votre équipe ; jamais imprimé sur les documents."
@@ -2187,8 +2188,7 @@
         "establishment": "Établissement"
       },
       "no_product_found": "Aucun produit trouvé.",
-      "product_hint": "Tapez la référence ou le nom ; seuls les produits dont le stock est suivi sont proposés.",
-      "product_required": "Nommez le produit concerné."
+      "product_hint": "Tapez la référence ou le nom ; seuls les produits dont le stock est suivi sont proposés."
     },
     "movement": {
       "receive": "Réception de marchandises",
@@ -2896,7 +2896,7 @@
       "invalid_withholding_rate": "Retenue refusée : un pourcentage de 0 à 100, trois décimales au plus.",
       "tej_outside_tunisia": "Code TEJ refusé : il ne vaut que pour une entreprise sous le préréglage tunisien.",
       "too_many_decimals": "Trop de décimales : {max, plural, =0 {un nombre entier} one {une décimale au plus} other {{{max}} décimales au plus}}.",
-      "number_too_long": "Trop long pour être gardé exactement comme un nombre. Un numéro de contrat ou de carte se range dans un champ personnalisé de type Texte.",
+      "number_too_long": "Trop long pour être gardé exactement comme un nombre : un numéro de contrat ou de carte se range dans un champ personnalisé de type Texte.",
       "percent_sign": "Écrivez 5 pour 5 %.",
       "decimal_mark": "Les fichiers CSV de l’entreprise écrivent les décimales avec « {{mark}} » : écrivez 12{{mark}}5, ou 12500 sans séparateur. Un autre séparateur se choisit dans les paramètres d’import.",
       "replace_needs_upsert": "Un fichier qui remplace la liste nomme les fournisseurs qu’il garde : importez-le en mode « Créer et mettre à jour ».",
@@ -2942,7 +2942,6 @@
     "undo": "Annuler",
     "undone": "Scan {{code}} annulé.",
     "failed": "Le scan n’a pas pu être traité. Réessayez.",
-    "not_editable": "Ce document n’est plus modifiable : le scan n’ajoute rien.",
     "retired": "{{name}} est retiré de la vente : il n’est pas ajouté.",
     "serial_present": "{{name}} : ce numéro de série est déjà sur une ligne, il n’est pas ajouté une seconde fois.",
     "camera": {
@@ -3788,18 +3787,6 @@
       "modelInvoiceId": "Un avoir, une facture d’acompte ou une facture abandonnée ne se rend pas récurrent.",
       "startsOn": "Le premier brouillon se fait aujourd’hui ou plus tard, jamais un jour passé.",
       "endsOn": "Le dernier jour vient le jour du premier brouillon ou après."
-    }
-  },
-  "notification_stop": {
-    "title": "Ne plus recevoir cet e-mail",
-    "intro": "Ce lien arrête l’envoi par e-mail d’un seul type de notification, dans une seule société. Il reste compté par la cloche de l’application.",
-    "submit": "Ne plus recevoir cet e-mail",
-    "done": "C’est fait : ce type de notification ne vous sera plus envoyé par e-mail. Vous pouvez le rétablir dans Mon compte › Notifications.",
-    "account": "Ouvrir Mon compte › Notifications",
-    "errors": {
-      "link_not_usable": "Ce lien ne peut plus servir : ce type de notification ne vous est plus envoyé là. Choisissez vos e-mails dans Mon compte › Notifications.",
-      "too_many_attempts": "Trop d’essais. {{retry}}",
-      "network": "Le serveur ne répond pas. Réessayez."
     }
   },
   "data_erasure": {

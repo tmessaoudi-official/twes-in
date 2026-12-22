@@ -156,6 +156,7 @@ export const routes: Routes = [
     // A notification mail's stop link, opened from a mail client with no session: outside both guards, like a reset link.
     path: 'notifications/stop/:token',
     title: 'titles.notification_stop',
+    ...textsPart('notification-stop'),
     loadComponent: () => import('./notifications/stop-mail-page').then((m) => m.StopMailPage),
   },
   {

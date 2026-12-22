@@ -56,6 +56,11 @@ class StaticLoader implements TranslateLoader {
           subscription_payment_decided: 'Votre règlement a reçu une réponse',
           subscription_payment_decided_confirmed: 'Règlement confirmé pour {{company}}',
           subscription_payment_decided_refused: 'Règlement non confirmé pour {{company}}',
+          invoice_late_fee_not_drafted: 'Frais de retard de {{number}} non préparés',
+          invoice_late_fee_not_drafted_refused:
+            'Frais de retard de {{number}} refusés par les règles des factures',
+          invoice_late_fee_not_drafted_tax_retired:
+            'Frais de retard de {{number}} non préparés, la taxe {{code}} est retirée',
         },
       },
       modules: { quotes: 'Devis et commandes' },
@@ -538,6 +543,25 @@ describe('NotificationBell', () => {
     expect(text(all('notification-item')[0])).toContain(
       '« Devis et commandes » est arrivé pour Acme',
     );
+  });
+
+  // A refusal's code is an English word of the code's own: the reason picks the sentence, and a reason this tab does not
+  // know yet keeps the plain one, without it.
+  it('says why a late fee was not drafted in words', async () => {
+    const told = { ...unreadEntry, type: 'invoice.late_fee_not_drafted' };
+    items.set([
+      { ...told, id: 'n6', payload: { number: 'F-7', reason: 'refused', code: 'line_date_order' } },
+      { ...told, id: 'n7', payload: { number: 'F-8', reason: 'tax_retired', code: 'TVA19' } },
+      { ...told, id: 'n8', payload: { number: 'F-9', reason: 'later', code: 'some_code' } },
+    ]);
+    const fixture = render();
+    await open(fixture);
+
+    expect(all('notification-text').map((item) => text(item))).toEqual([
+      'Frais de retard de F-7 refusés par les règles des factures',
+      'Frais de retard de F-8 non préparés, la taxe TVA19 est retirée',
+      'Frais de retard de F-9 non préparés',
+    ]);
   });
 
   // The API writes an amount with a point, and the limit always with three decimals: the bell writes both with the

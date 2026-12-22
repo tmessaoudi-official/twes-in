@@ -23,10 +23,16 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 final class NotificationFieldsTest extends KernelTestCase
 {
     /**
-     * What a sentence may write as it is sent: names, document numbers, a unit's or a tax's code, release tags, counts
-     * of things, the stage and days late.
+     * What a sentence may write as it is sent: names, document numbers, release tags, counts of things, the stage and
+     * days late.
      */
-    private const array PLAIN = ['code', 'product', 'reference', 'establishment', 'location', 'company', 'by', 'customer', 'number', 'description', 'display_name', 'label', 'stage', 'days_late', 'email', 'count', 'counted', 'differences', 'currency', 'version', 'previous'];
+    private const array PLAIN = ['product', 'reference', 'establishment', 'location', 'company', 'by', 'customer', 'number', 'description', 'display_name', 'label', 'stage', 'days_late', 'email', 'count', 'counted', 'differences', 'currency', 'version', 'previous'];
+
+    /**
+     * A code is no word: a sentence writes one only where it says whose it is, a unit's or a tax's the company typed.
+     * What an invoice's rules refused, « line_date_order », is said in words.
+     */
+    private const array SAYING_A_CODE = ['notification.types.invoice_late_fee_not_drafted_unit_missing', 'notification.types.invoice_late_fee_not_drafted_tax_retired'];
 
     public function testEverySentencesFigureIsDeclaredOnItsKindOrIsPlainWords(): void
     {
@@ -41,7 +47,7 @@ final class NotificationFieldsTest extends KernelTestCase
                 foreach ($kind->sentenceKeys() as $key) {
                     $sentence = $translator->getCatalogue($language)->get($key, 'emails');
                     preg_match_all('/%(\w+)%/', $sentence, $names);
-                    foreach ($names[1] as $name) {
+                    foreach (\in_array($key, self::SAYING_A_CODE, true) ? array_diff($names[1], ['code']) : $names[1] as $name) {
                         self::assertContains($name, [...$declared, ...self::PLAIN], "$key ($language) writes %$name%, neither declared on its kind nor plain words");
                         ++$checked;
                     }

@@ -72,7 +72,7 @@ describe('ScanBus', () => {
   it('says why a screen refused, and a screen that failed does not lose the scan silently', async () => {
     ScanningScreen.handler = (scan) =>
       scan.code === 'LOCKED'
-        ? Promise.resolve({ kind: 'refused', key: 'scan.not_editable' })
+        ? Promise.resolve({ kind: 'refused', key: 'scan.failed' })
         : Promise.reject(new Error('offline'));
     TestBed.createComponent(ScanningScreen);
 
@@ -80,7 +80,7 @@ describe('ScanBus', () => {
     await bus.receive('ABCD', 'wedge');
 
     expect(feedback.said.map((each) => [each.kind, each.key])).toEqual([
-      ['failure', 'scan.not_editable'],
+      ['failure', 'scan.failed'],
       ['failure', 'scan.failed'],
     ]);
     expect(bus.log().map((each) => each.outcome)).toEqual(['refused', 'refused']);

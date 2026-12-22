@@ -108,6 +108,24 @@ final class NotificationMailTest extends ApiTestCase
         self::assertStringNotContainsString('|', $bodies['lea@twes.local'].$bodies['sam@twes.local']);
     }
 
+    public function testALateFeeNotDraftedSaysWhyInWordsAndNeverARefusalsCode(): void
+    {
+        $lea = $this->member('lea@twes.local', 'fr', 'invoicer', ['invoice.issue', 'invoice.read', 'company.read']);
+        $sam = $this->member('sam@twes.local', 'en', 'invoicer', null);
+        $sami = $this->member('sami@twes.local', 'ar', 'invoicer', null);
+        $told = ['customer' => 'Atlas', 'number' => 'F-7', 'stage' => 1, 'days_late' => 12, 'amount_due' => '100', 'late_fee' => '5', 'currency' => 'TND', 'scale' => 3];
+        $this->tell($lea, 'invoice.late_fee_not_drafted', $told + ['reason' => 'refused', 'code' => 'line_date_order']);
+        $this->tell($sam, 'invoice.late_fee_not_drafted', $told + ['reason' => 'unit_missing', 'code' => 'UN']);
+        $this->tell($sami, 'invoice.late_fee_not_drafted', $told + ['reason' => 'tax_retired', 'code' => 'TVA19']);
+        self::assertSame(3, $this->deliverQueued());
+
+        $bodies = $this->bodiesTo();
+        self::assertStringNotContainsString('line_date_order', $bodies['lea@twes.local'], 'a refusal is said in words');
+        self::assertStringContainsString("n’ont pas pu être préparés\u{a0}: les règles des factures ont refusé le brouillon.", $bodies['lea@twes.local']);
+        self::assertStringContainsString('could not be drafted: the unit UN is missing from your units.', $bodies['sam@twes.local']);
+        self::assertStringContainsString('الضريبة TVA19 مسحوبة', $bodies['sami@twes.local']);
+    }
+
     public function testAnOlderNoticeWithoutItsDecimalsKeepsItsAmountsAsSent(): void
     {
         $lea = $this->member('lea@twes.local', 'fr', 'invoicer', ['invoice.issue', 'invoice.read', 'company.read']);
