@@ -99,6 +99,7 @@ import { InvoiceReminders } from './reminders/invoice-reminders';
 import { type RecordLead, RecordView } from '../shared/form/record-view';
 import { taxNames } from './tax-names';
 import {
+  type ChargeLeftOutReason,
   liveFigures,
   negated,
   savesSomething,
@@ -120,6 +121,14 @@ export const INVOICE_PLANNED: readonly PlannedAction[] = [
   { module: 'mailing', label: 'planned_actions.send_email', icon: 'forward_to_inbox' },
   { module: 'whatsapp', label: 'planned_actions.send_whatsapp', icon: 'chat' },
 ];
+
+/** The words for each reason the figures leave a chosen charge or withholding out. */
+const CHARGE_LEFT_OUT: Readonly<Record<ChargeLeftOutReason, string>> = {
+  given_back_by_completing_note: 'documents.left_out.given_back',
+  kept: 'documents.left_out.kept',
+  not_charged: 'documents.left_out.not_charged',
+  below_threshold: 'documents.left_out.below_threshold',
+};
 
 /**
  * One invoice or credit note: a new draft to fill in, a draft to revise, issue or cancel, or an issued document to
@@ -596,22 +605,35 @@ export class InvoicePage {
   });
 
   /**
-   * Whether a credit note's figures leave out the stamp chosen on it because the credit note completing its invoice
-   * gives it back, as the API says: a stamp the country keeps, or the invoice never charged, is not promised back.
+   * The charges and withholdings chosen that the figures leave out, each with why, as the API says: chosen and missing
+   * from the totals, one would otherwise read as forgotten. Only a stamp is given back by the note completing its
+   * invoice, and only a credit note gives anything back; only an invoice falls under a withholding's threshold.
    */
-  protected readonly stampHeldBack = computed(() => {
-    const totals = this.isCreditNote() && this.editable() ? this.figures() : null;
-    if (totals === null) return false;
-    const awaited = new Set(
-      totals.chargesLeftOut
-        .filter((charge) => charge.reason === 'given_back_by_completing_note')
-        .map((charge) => charge.code),
-    );
+  protected readonly chargesLeftOut = computed(() => {
+    const totals = this.editable() ? this.figures() : null;
+    const reasons = new Map(totals?.chargesLeftOut.map((charge) => [charge.code, charge.reason]));
     const chosen = this.documentTaxes();
-    return this.documentTaxChoices().some(
-      (tax) => tax.family === 'stamp' && chosen.includes(tax.id) && awaited.has(tax.code),
-    );
+    return this.documentTaxChoices().flatMap((tax) => {
+      const reason = chosen.includes(tax.id) ? reasons.get(tax.code) : undefined;
+      if (reason === undefined || (reason === 'below_threshold') === this.isCreditNote()) return [];
+      if (reason === 'given_back_by_completing_note' && tax.family !== 'stamp') return [];
+      return [
+        {
+          id: `invoice-document-taxes-left-out-${tax.code}`,
+          testId:
+            reason === 'given_back_by_completing_note'
+              ? 'document-taxes-stamp-held-back'
+              : `document-taxes-left-out-${tax.code}`,
+          tax: tax.name,
+          key: CHARGE_LEFT_OUT[reason],
+          threshold: tax.threshold ?? '0',
+        },
+      ];
+    });
   });
+  protected readonly documentTaxesDescribedBy = computed(() =>
+    ['invoice-document-taxes-hint', ...this.chargesLeftOut().map((left) => left.id)].join(' '),
+  );
 
   protected readonly documentTaxSelectOptions = computed<SelectOption[]>(() =>
     this.documentTaxChoices().map((tax) => ({

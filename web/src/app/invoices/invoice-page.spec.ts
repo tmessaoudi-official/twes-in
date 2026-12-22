@@ -3626,9 +3626,7 @@ describe('InvoicePage', () => {
       facade.preview.mockResolvedValue(unstamped);
       type('line-0-quantity', '1');
       await rested();
-      expect(text('document-taxes-stamp-held-back')).toContain(
-        'invoices.document_taxes.stamp_held_back',
-      );
+      expect(text('document-taxes-stamp-held-back')).toContain('documents.left_out.given_back');
       expect(q('document-taxes-stamp-status')).toBe(announced);
       expect(announced.contains(q('document-taxes-stamp-held-back'))).toBe(true);
       // A screen reader on the field hears both lines, the one above it and the one that just appeared.
@@ -3647,15 +3645,21 @@ describe('InvoicePage', () => {
         q('document-taxes-hint')!.id,
       );
 
-      // The API says why it is left out: kept by the country, or never charged by the invoice, nothing comes back.
-      for (const [reason, quantity] of [
-        ['kept', '3'],
-        ['not_charged', '4'],
+      // The API says why it is left out: kept by the country, or never charged by the invoice, nothing comes back, and
+      // the reason itself is said; a withholding the invoice never withheld is said the same way.
+      for (const [reason, code, quantity] of [
+        ['kept', 'TIMBRE', '3'],
+        ['not_charged', 'TIMBRE', '4'],
+        ['not_charged', 'RS1', '6'],
       ] as const) {
-        facade.preview.mockResolvedValue(leftOut(reason));
+        facade.preview.mockResolvedValue(leftOut(reason, code));
         type('line-0-quantity', quantity);
         await rested();
         expect(q('document-taxes-stamp-held-back')).toBeNull();
+        const said = q(`document-taxes-left-out-${code}`)!;
+        expect(said.textContent).toContain(`documents.left_out.${reason}`);
+        expect(announced.contains(said)).toBe(true);
+        expect(q('document-taxes')!.getAttribute('aria-describedby')).toContain(said.id);
       }
 
       // Only the stamp's own reason speaks for the stamp.
@@ -3663,6 +3667,14 @@ describe('InvoicePage', () => {
       type('line-0-quantity', '5');
       await rested();
       expect(q('document-taxes-stamp-held-back')).toBeNull();
+    });
+
+    it('says on an invoice under a chosen withholding’s threshold that it does not apply', async () => {
+      invoice.set({ ...draft, documentTaxComponentIds: ['s1', 'w1'] });
+      facade.preview.mockResolvedValue(leftOut('below_threshold', 'RS1'));
+      await open('i1');
+      await rested();
+      expect(text('document-taxes-left-out-RS1')).toContain('documents.left_out.below_threshold');
     });
 
     // The two documents the API's « given back » never speaks for, one page a case: three pages in the case above

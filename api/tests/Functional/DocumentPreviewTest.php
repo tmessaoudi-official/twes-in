@@ -160,6 +160,32 @@ final class DocumentPreviewTest extends ApiTestCase
     }
 
     /**
+     * A chosen withholding the figures leave out is named with why, as a stamp is: an invoice under the withholding's
+     * threshold withholds nothing, and its credit note has nothing withheld to give back, whatever it comes to itself.
+     */
+    public function testTheFiguresSayWhyTheyLeaveAChosenWithholdingOut(): void
+    {
+        $this->signedIn(self::WRITER);
+        $line = ['description' => 'Pose', 'quantity' => '2', 'unitId' => $this->unitId('C62'), 'unitPriceNet' => '50', 'taxComponentIds' => [$this->taxId('TVA19')]];
+        $body = fn (string $quantity): array => ['documentTaxComponentIds' => [$this->taxId('RS1')]] + $this->invoiceBody([[...$line, 'quantity' => $quantity]]);
+
+        foreach (['2' => [['code' => 'RS1', 'reason' => 'below_threshold']], '20' => []] as $quantity => $leftOut) {
+            $this->postJson($this->companyPath().'/invoices/preview', $body((string) $quantity));
+            self::assertResponseIsSuccessful();
+            self::assertSame($leftOut, $this->json()['chargesLeftOut']);
+            self::assertSame([] === $leftOut ? ['RS1'] : [], array_column($this->rows($this->json(), 'withholdings'), 'code'));
+        }
+
+        foreach (['2' => [['code' => 'RS1', 'reason' => 'not_charged']], '20' => []] as $quantity => $leftOut) {
+            $creditId = $this->creditNoteOf($body((string) $quantity));
+            $this->postJson($this->companyPath().'/invoices/'.$creditId.'/preview', $body((string) $quantity));
+            self::assertResponseIsSuccessful();
+            self::assertSame($leftOut, $this->json()['chargesLeftOut']);
+            self::assertSame([] === $leftOut ? ['RS1'] : [], array_column($this->rows($this->json(), 'withholdings'), 'code'));
+        }
+    }
+
+    /**
      * What a credit note does with its invoice's stamp is the company's choice (accountant packet Q2), starting from its
      * preset's « given back once »: a company keeping it gives it back on no credit note, and a credit note already
      * issued keeps what it did whatever is chosen afterwards.

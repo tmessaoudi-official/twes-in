@@ -1,7 +1,13 @@
 {
   "documents": {
     "customer_unread": "Le client de ce document n’a pas pu être lu. Relisez-le avant d’enregistrer.",
-    "customer_reread": "Relire le client"
+    "customer_reread": "Relire le client",
+    "left_out": {
+      "given_back": "Le droit de timbre est rendu par l’avoir qui complète la facture.",
+      "kept": "« {{tax}} » reste sur la facture : un avoir ne le rend pas.",
+      "not_charged": "« {{tax}} » n’est pas dans ces totaux : la facture n’en a rien compté, ou tout en est déjà rendu.",
+      "below_threshold": "« {{tax}} » ne s’applique pas : taxes comprises et hors timbre, la facture n’atteint pas {{threshold}}."
+    }
   },
   "deliveries": {
     "of_quote": "Livre le devis",

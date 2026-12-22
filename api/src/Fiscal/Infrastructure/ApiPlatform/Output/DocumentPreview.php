@@ -93,13 +93,13 @@ final class DocumentPreview
     public array $sections = [];
 
     /** @var list<array{code: string, reason: string}> */
-    #[ApiProperty(description: 'Each fixed charge per document chosen on the document that its figures leave out, with why: `given_back_by_completing_note` (a credit note giving back part of its invoice; the one completing it gives the charge back), `kept` (the country keeps it with the invoice) or `not_charged` (the invoice charged none, or has none left to give back). Only a credit note leaves one out.', schema: ['type' => 'array', 'items' => ['type' => 'object', 'required' => ['code', 'reason'], 'properties' => ['code' => self::AMOUNT, 'reason' => ['type' => 'string', 'enum' => ['given_back_by_completing_note', 'kept', 'not_charged']]]]])]
+    #[ApiProperty(description: 'Each fixed charge per document or withholding chosen on the document that its figures leave out, with why: `given_back_by_completing_note` (a credit note giving back part of its invoice; the one completing it gives the charge back), `kept` (the country keeps it with the invoice), `not_charged` (the invoice a credit note corrects charged or withheld none, or has none left to give back) or `below_threshold` (an invoice coming to less than the withholding\'s threshold).', schema: ['type' => 'array', 'items' => ['type' => 'object', 'required' => ['code', 'reason'], 'properties' => ['code' => self::AMOUNT, 'reason' => ['type' => 'string', 'enum' => ['given_back_by_completing_note', 'kept', 'not_charged', 'below_threshold']]]]])]
     #[Groups([self::READ])]
     public array $chargesLeftOut = [];
 
     /**
      * @param list<string|null>            $titles         the title of the section each line opens, in order; none for a document without sections
-     * @param array<string, ChargeLeftOut> $chargesLeftOut why a chosen fixed charge is left out, by its code
+     * @param array<string, ChargeLeftOut> $chargesLeftOut why a chosen fixed charge or withholding is left out, by its code
      * @param list<int|null>|null          $sentFrom       where each line was sent from, in order; each its own position for a document keeping its lines as sent
      */
     public static function of(DocumentTotals $totals, int $scale, array $titles = [], array $chargesLeftOut = [], ?array $sentFrom = null): self

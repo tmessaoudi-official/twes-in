@@ -585,7 +585,11 @@ final class InvoiceWorkflowTest extends TestCase
             new InvoiceLineDetails(null, 'Pièce', '1', $line->getUnit(), '2000', null, array_map(static fn (InvoiceLineTax $tax): TaxComponent => $tax->getTaxComponent(), $line->getTaxes())),
         ], array_map(static fn (InvoiceTax $tax): TaxComponent => $tax->getTaxComponent(), $credit->getDocumentTaxes()), $this->clock->now());
 
-        self::assertSame([], new InvoiceTotals(ShippedFiscalPresets::scales(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::stampOnCorrections())->of($credit)->withholdings);
+        $totals = new InvoiceTotals(ShippedFiscalPresets::scales(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::stampOnCorrections());
+        self::assertSame([], $totals->of($credit)->withholdings);
+        self::assertSame(['RS1' => ChargeLeftOut::NotCharged], $totals->chargesLeftOut($credit));
+        self::assertSame(['RS1' => ChargeLeftOut::BelowThreshold], $totals->chargesLeftOut($this->withholdingDraft(['100'])));
+        self::assertSame([], $totals->chargesLeftOut($this->withholdingDraft(['1000'])));
     }
 
     /**
@@ -594,7 +598,7 @@ final class InvoiceWorkflowTest extends TestCase
      */
     public function testACreditNoteSaysAStampTheCountryKeepsIsKept(): void
     {
-        $invoice = $this->workflow->issue($this->company, $this->withholdingDraft(['100'])->getId(), null);
+        $invoice = $this->workflow->issue($this->company, $this->withholdingDraft(['1000'])->getId(), null);
         $credit = Invoice::creditNoteFor($invoice, 'Retour', $this->clock->now());
         self::assertSame([], new InvoiceTotals(ShippedFiscalPresets::scales(), ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::stampOnCorrections())->chargesLeftOut($credit), 'the whole invoice gives its stamp back');
 

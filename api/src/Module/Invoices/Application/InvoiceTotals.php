@@ -30,6 +30,7 @@ use App\Module\Invoices\Domain\Exception\InvalidInvoice;
 use App\Module\Invoices\Domain\Model\Invoice;
 use App\Module\Invoices\Domain\Model\InvoiceLine;
 use App\Module\Invoices\Domain\Model\InvoiceLineTax;
+use App\Module\Invoices\Domain\Model\InvoiceTax;
 use App\Module\Invoices\Domain\ValueObject\InvoiceFigures;
 use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
@@ -380,27 +381,33 @@ final readonly class InvoiceTotals
     }
 
     /**
-     * Why a credit note's figures leave out each fixed charge per document chosen on it, by code: the screen says what
-     * holds rather than guessing it from a charge missing. None on an invoice, which charges what it is given.
+     * Why the figures leave out each fixed charge or withholding chosen on the document, by code: the screen says what
+     * holds rather than guessing it from a charge missing. An invoice charges every fixed charge it is given, and
+     * withholds from the withholding's threshold on; a credit note gives back what its invoice charged and withheld.
      *
      * @return array<string, ChargeLeftOut>
+     *
+     * @throws InvalidDocument           when the document cannot be totalled
+     * @throws UnsupportedTaxCombination when the lines combine taxes the calculator does not
      */
     public function chargesLeftOut(Invoice $invoice): array
     {
         $corrected = InvoiceType::CreditNote === $invoice->getType() ? $invoice->getCorrectedInvoice() : null;
         if (null === $corrected) {
-            return [];
+            $withheld = array_column($this->of($invoice)->withholdings, 'code');
+            $chosen = array_map(static fn (InvoiceTax $tax): string => $tax->getCode(), array_filter($invoice->getDocumentTaxes(), static fn (InvoiceTax $tax): bool => TaxKind::FixedDocument !== $tax->getKind()));
+
+            return array_fill_keys(array_diff($chosen, $withheld), ChargeLeftOut::BelowThreshold);
         }
         $siblings = self::issuedSiblings($corrected, $invoice);
+        $withheld = $this->remainingWithholdings($corrected, $invoice);
         $completes = self::completes($corrected, $siblings, $this->calculate($invoice, null)->subtotalNet);
         $kept = StampOnCorrection::Kept === $this->stampRuleOf($invoice);
         $left = self::stampsLeft($corrected, $siblings);
         $out = [];
         foreach ($invoice->getDocumentTaxes() as $tax) {
-            if (TaxKind::FixedDocument !== $tax->getKind()) {
-                continue;
-            }
             $why = match (true) {
+                TaxKind::FixedDocument !== $tax->getKind() => isset($withheld[$tax->getCode()]) ? null : ChargeLeftOut::NotCharged,
                 $kept => ChargeLeftOut::Kept,
                 !isset($left[$tax->getCode()]) => ChargeLeftOut::NotCharged,
                 !$completes => ChargeLeftOut::GivenBackByCompletingNote,

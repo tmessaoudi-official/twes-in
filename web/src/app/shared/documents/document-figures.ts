@@ -30,10 +30,12 @@ export interface RatedFigure {
 }
 
 /**
- * Why a credit note's figures leave out a fixed charge chosen on it, as the API says: the note completing its invoice
- * gives it back, the country keeps it with the invoice, or the invoice never charged it.
+ * Why a document's figures leave out a fixed charge or a withholding chosen on it, as the API says: on a credit note, the
+ * one completing its invoice gives it back, the country keeps it with the invoice, or the invoice never charged it; on an
+ * invoice, it comes to less than the withholding's threshold.
  */
-export type ChargeLeftOutReason = 'given_back_by_completing_note' | 'kept' | 'not_charged';
+export type ChargeLeftOutReason =
+  'given_back_by_completing_note' | 'kept' | 'not_charged' | 'below_threshold';
 
 export interface ChargeLeftOut {
   readonly code: string;

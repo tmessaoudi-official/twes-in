@@ -1,7 +1,13 @@
 {
   "documents": {
     "customer_unread": "This document’s customer could not be read. Read it again before saving.",
-    "customer_reread": "Read the customer again"
+    "customer_reread": "Read the customer again",
+    "left_out": {
+      "given_back": "The stamp duty is given back by the credit note completing the invoice.",
+      "kept": "“{{tax}}” stays with the invoice: a credit note does not give it back.",
+      "not_charged": "“{{tax}}” is not in these totals: the invoice counted none, or all of it is already given back.",
+      "below_threshold": "“{{tax}}” does not apply: with tax and without the stamp, the invoice comes to less than {{threshold}}."
+    }
   },
   "deliveries": {
     "of_quote": "Delivers the quote",

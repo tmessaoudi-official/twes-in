@@ -52,8 +52,9 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 # `erasure-waiting` is the same state seen from « Effacer des données », said where the next erasure would be chosen.
 # `list-selection-count` is how many rows a list holds selected, changing with every box ticked: a state of the page that
 # the next action will act on, never the outcome of one.
-# `document-taxes-stamp-status` holds what a credit note's figures as typed leave of the stamp chosen on it: that the note
-# completing the invoice gives it back, true until the lines change again, and never the outcome of a save.
+# `document-taxes-stamp-status` holds which chosen charges the figures as typed leave out and why: a stamp the credit note
+# completing the invoice gives back, a withholding under its threshold; true until the lines change again, and never the
+# outcome of a save.
 # `notifications-failed` is that the bell's list could not be read, true while it stays unread, in place of « Aucune
 # notification », which reads as nothing having happened; it is never the outcome of something the person did there.
 # `import-waiting` is a file sent to the worker, waiting its turn or being imported: what the import screen IS until

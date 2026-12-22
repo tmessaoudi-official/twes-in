@@ -468,11 +468,7 @@
                 [label]="'invoices.document_taxes.title' | translate"
                 [labelInside]="true"
                 testId="document-taxes"
-                [describedBy]="
-                  stampHeldBack()
-                    ? 'invoice-document-taxes-hint invoice-document-taxes-held-back'
-                    : 'invoice-document-taxes-hint'
-                "
+                [describedBy]="documentTaxesDescribedBy()"
               />
               @if (documentTaxesRefused(); as refused) {
                 <p
@@ -483,16 +479,20 @@
                   {{ refused.key | translate: refused.params }}
                 </p>
               }
-              <!-- On the page before its line, or a screen reader is not told when the line appears; inside the field's
+              <!-- On the page before its lines, or a screen reader is not told when one appears; inside the field's
                    block, so that empty it takes no room in the card's column. -->
               <div role="status" data-testid="document-taxes-stamp-status">
-                @if (stampHeldBack()) {
+                @for (left of chargesLeftOut(); track left.id) {
                   <p
-                    id="invoice-document-taxes-held-back"
+                    [id]="left.id"
                     class="mt-2 text-sm text-on-surface-variant"
-                    data-testid="document-taxes-stamp-held-back"
+                    [attr.data-testid]="left.testId"
                   >
-                    {{ 'invoices.document_taxes.stamp_held_back' | translate }}
+                    {{
+                      left.key
+                        | translate
+                          : { tax: left.tax, threshold: (left.threshold | amount: scale()) }
+                    }}
                   </p>
                 }
               </div>
