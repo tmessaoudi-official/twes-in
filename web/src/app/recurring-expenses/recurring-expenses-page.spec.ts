@@ -461,6 +461,16 @@ describe('RecurringExpensesPage', () => {
     });
   });
 
+  it('offers no delete to whoever may remove expenses but not change them, since only a writer takes one back', async () => {
+    auth.hasPermission.mockImplementation((permission: string) => permission !== 'expense.write');
+    await open();
+    q('row-more-r1')?.click();
+    await settle();
+
+    expect(q('row-action-delete-r1')).toBeNull();
+    expect(document.querySelector('[data-testid="row-menu-delete-r1"]')).toBeNull();
+  });
+
   it('offers a reader no change', async () => {
     auth.hasPermission.mockReturnValue(false);
     await open();

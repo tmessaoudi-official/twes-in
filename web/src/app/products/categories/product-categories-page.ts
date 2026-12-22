@@ -149,7 +149,10 @@ export class ProductCategoriesPage implements OnInit {
     },
   }));
   protected readonly mayWrite = computed(() => this.auth.hasPermission('product.write'));
-  protected readonly mayRemove = computed(() => this.auth.hasPermission('product.remove'));
+  /** Only a writer can take a delete or a merge back, so nobody else is offered one its toast could not undo. */
+  protected readonly mayRemove = computed(
+    () => this.mayWrite() && this.auth.hasPermission('product.remove'),
+  );
   protected readonly rowTestId = (row: ProductCategoryListRow): string =>
     `product-category-${row.name}`;
 

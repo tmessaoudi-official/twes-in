@@ -333,6 +333,17 @@ describe('StockLocationsPage', () => {
     expect(q('stock-locations-error')?.textContent).toContain('ne peut pas être supprimé');
   });
 
+  it('offers no delete to whoever may remove places but not change them, since only a writer takes one back', async () => {
+    auth.hasPermission.mockImplementation((permission: string) => permission !== 'stock.write');
+    fixture = TestBed.createComponent(StockLocationsPage);
+    await settle();
+    q('row-more-l2')?.click();
+    await settle();
+
+    expect(q('row-action-contents-l2')).not.toBeNull();
+    expect(inMenu('row-menu-delete-l2')).toBeNull();
+  });
+
   it('offers no change to a reader', async () => {
     auth.hasPermission.mockReturnValue(false);
     fixture = TestBed.createComponent(StockLocationsPage);

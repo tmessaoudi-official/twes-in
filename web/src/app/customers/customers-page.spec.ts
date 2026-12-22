@@ -263,6 +263,15 @@ describe('CustomersPage', () => {
     expect(q('list-select-row-k1')).toBeNull();
   });
 
+  it('offers no ticks to whoever may remove customers but not change them, since only a writer takes a merge back', async () => {
+    auth.hasPermission.mockImplementation((permission: string) => permission !== 'customer.write');
+    fixture = TestBed.createComponent(CustomersPage);
+    await settle();
+
+    expect(q('list-link-k1')).not.toBeNull();
+    expect(q('list-select-row-k1')).toBeNull();
+  });
+
   it('keeps the ticks when the person merges nothing', async () => {
     deletes.offerMergeOf.mockResolvedValue(false);
     await tick('k2');

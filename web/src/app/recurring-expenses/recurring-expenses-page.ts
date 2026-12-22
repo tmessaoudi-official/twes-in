@@ -114,7 +114,10 @@ export class RecurringExpensesPage implements OnInit {
     title: 'expenses.recurring.none',
   };
   protected readonly mayWrite = computed(() => this.auth.hasPermission('expense.write'));
-  protected readonly mayRemove = computed(() => this.auth.hasPermission('expense.remove'));
+  /** Only a writer can take a delete back, so nobody else is offered one its toast could not undo. */
+  protected readonly mayRemove = computed(
+    () => this.mayWrite() && this.auth.hasPermission('expense.remove'),
+  );
   protected readonly state = recurringExpenseState;
   protected readonly tone = (row: RecurringExpenseRow): StatusTone =>
     STATE_TONES[recurringExpenseState(row)];

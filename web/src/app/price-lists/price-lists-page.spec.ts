@@ -109,7 +109,7 @@ describe('PriceListsPage', () => {
   const refusals = signal<readonly FieldRefusal[]>([]);
   const unreadParts = signal<readonly UnreadPart[]>([]);
   const groups = signal<readonly CustomerGroupRow[]>([revendeurs]);
-  const permissions = signal(true);
+  const held = signal<(permission: string) => boolean>(() => true);
   const figures = signal<ReadonlyMap<string, ProductFigures>>(new Map());
   const facade = {
     lists: lists.asReadonly(),
@@ -145,7 +145,7 @@ describe('PriceListsPage', () => {
     unreadParts.set([]);
     groups.set([revendeurs]);
     figures.set(new Map());
-    permissions.set(true);
+    held.set(() => true);
     await TestBed.configureTestingModule({
       imports: [PriceListsPage],
       providers: [
@@ -157,7 +157,7 @@ describe('PriceListsPage', () => {
           provide: AuthFacade,
           useValue: {
             me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }),
-            hasPermission: () => permissions(),
+            hasPermission: (permission: string) => held()(permission),
           },
         },
         { provide: Session, useExisting: AuthFacade },
@@ -255,11 +255,21 @@ describe('PriceListsPage', () => {
   });
 
   it('offers no way to add a list to someone who may not write', async () => {
-    permissions.set(false);
+    held.set(() => false);
 
     const { query } = await render();
 
     expect(query('price-list-add')).toBeNull();
+  });
+
+  it('offers no delete to whoever may remove products but not change them, since only a writer takes one back', async () => {
+    held.set((permission) => permission !== 'product.write');
+
+    const { query } = await render();
+
+    expect(query('price-list-Gros')).not.toBeNull();
+    expect(query('row-more-l2')).toBeNull();
+    expect(query('row-action-delete-l2')).toBeNull();
   });
 
   it('puts the cursor in the name when « Ajouter » opened the editor, as every editor a press opens', async () => {

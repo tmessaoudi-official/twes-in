@@ -329,6 +329,18 @@ describe('ProductsPage', () => {
     expect(q('products-merge')).toBeNull();
   });
 
+  it('offers no merge to whoever may remove products but not change them, since only a writer takes one back', async () => {
+    auth.hasPermission.mockImplementation((permission: string) => permission !== 'product.write');
+    products.set([laptop, oldLaptop]);
+    fixture = TestBed.createComponent(ProductsPage);
+    await settle();
+    await tick('p1');
+    await tick('p2');
+
+    expect(q('products-bulk-labels')).not.toBeNull();
+    expect(q('products-merge')).toBeNull();
+  });
+
   it('lists the margin as the person reads it, a share of the price or of the cost, in one column', async () => {
     interface Listed {
       list: () => { columns: { id: string; label: string }[] };

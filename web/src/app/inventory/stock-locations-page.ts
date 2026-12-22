@@ -163,7 +163,10 @@ export class StockLocationsPage implements OnInit {
     },
   }));
   protected readonly mayWrite = computed(() => this.auth.hasPermission('stock.write'));
-  protected readonly mayRemove = computed(() => this.auth.hasPermission('stock.remove'));
+  /** Only a writer can take a delete back, so nobody else is offered one its toast could not undo. */
+  protected readonly mayRemove = computed(
+    () => this.mayWrite() && this.auth.hasPermission('stock.remove'),
+  );
   protected readonly rowTestId = (row: StockLocationListRow): string =>
     `stock-location-${row.code}`;
 

@@ -226,6 +226,17 @@ describe('ProductCategoriesPage', () => {
     expect(q('list-select-row-k1')).toBeNull();
   });
 
+  it('offers neither delete nor ticks to whoever may remove products but not change them, since only a writer takes either back', async () => {
+    auth.hasPermission.mockImplementation((permission: string) => permission !== 'product.write');
+    categories.update((held) => held.map((row) => ({ ...row, offersDelete: true })));
+    fixture = TestBed.createComponent(ProductCategoriesPage);
+    await settle();
+
+    expect(q('product-category-Portables')).not.toBeNull();
+    expect(q('list-select-row-k1')).toBeNull();
+    expect(q('row-more-k2')).toBeNull();
+  });
+
   it('lists the categories by their path with what each holds', () => {
     expect(facade.loadCategories).toHaveBeenCalledWith('c1');
     const row = q('product-category-Portables')?.textContent ?? '';

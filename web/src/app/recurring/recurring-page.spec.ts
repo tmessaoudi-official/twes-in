@@ -272,6 +272,14 @@ describe('RecurringPage', () => {
     expect(failureToasts()).toEqual([]);
   });
 
+  it('offers no delete to whoever may remove invoices but not change them, since only a writer takes one back', async () => {
+    auth.hasPermission.mockImplementation((permission: string) => permission !== 'invoice.write');
+    await open();
+
+    expect(q('recurring-r1')).not.toBeNull();
+    expect(q('row-more-r1')).toBeNull();
+  });
+
   it('offers a reader no change', async () => {
     auth.hasPermission.mockReturnValue(false);
     await open();

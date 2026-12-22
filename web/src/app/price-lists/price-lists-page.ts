@@ -218,7 +218,10 @@ export class PriceListsPage implements OnInit {
     },
   }));
   protected readonly mayWrite = computed(() => this.auth.hasPermission('product.write'));
-  protected readonly mayRemove = computed(() => this.auth.hasPermission('product.remove'));
+  /** Only a writer can take a delete back, so nobody else is offered one its toast could not undo. */
+  protected readonly mayRemove = computed(
+    () => this.mayWrite() && this.auth.hasPermission('product.remove'),
+  );
   protected readonly rowTestId = (row: PriceListRow): string => `price-list-${row.name}`;
   protected readonly scopeOf = scopeOf;
 

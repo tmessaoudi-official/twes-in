@@ -86,7 +86,10 @@ export class VendorsPage implements OnInit {
     },
   }));
   protected readonly mayWrite = computed(() => this.auth.hasPermission('vendor.write'));
-  protected readonly mayRemove = computed(() => this.auth.hasPermission('vendor.remove'));
+  /** Only a writer can take a merge back, so nobody else is offered one its toast could not undo. */
+  protected readonly mayRemove = computed(
+    () => this.mayWrite() && this.auth.hasPermission('vendor.remove'),
+  );
   protected readonly rowTestId = (row: VendorRow): string => `vendor-${row.number}`;
 
   /** The page the list shows last asked for; a change elsewhere reads it again. */

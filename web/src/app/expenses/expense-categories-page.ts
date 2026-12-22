@@ -143,7 +143,10 @@ export class ExpenseCategoriesPage implements OnInit {
     },
   }));
   protected readonly mayWrite = computed(() => this.auth.hasPermission('expense.write'));
-  protected readonly mayRemove = computed(() => this.auth.hasPermission('expense.remove'));
+  /** Only a writer can take a delete back, so nobody else is offered one its toast could not undo. */
+  protected readonly mayRemove = computed(
+    () => this.mayWrite() && this.auth.hasPermission('expense.remove'),
+  );
   protected readonly rowTestId = (row: ExpenseCategoryListRow): string =>
     `expense-category-${row.name}`;
 

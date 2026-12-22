@@ -259,7 +259,8 @@ export class CustomerPage {
         undoable: true,
         run: (row) => void this.removeContact(row),
         disabled: () => this.busy(),
-        shown: () => this.auth.hasPermission('customer.remove'),
+        // Only a writer can take it back, so nobody else is offered a delete its toast could not undo.
+        shown: () => this.mayWrite() && this.auth.hasPermission('customer.remove'),
       },
     ],
   }));

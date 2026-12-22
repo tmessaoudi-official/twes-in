@@ -114,7 +114,10 @@ export class CustomerGroupsPage implements OnInit {
     },
   }));
   protected readonly mayWrite = computed(() => this.auth.hasPermission('customer.write'));
-  protected readonly mayRemove = computed(() => this.auth.hasPermission('customer.remove'));
+  /** Only a writer can take a delete back, so nobody else is offered one its toast could not undo. */
+  protected readonly mayRemove = computed(
+    () => this.mayWrite() && this.auth.hasPermission('customer.remove'),
+  );
   protected readonly rowTestId = (row: CustomerGroupRow): string => `customer-group-${row.name}`;
 
   protected readonly editing = signal<CustomerGroupRow | 'new' | null>(null);

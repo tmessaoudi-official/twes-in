@@ -491,7 +491,7 @@
               class="sticky bottom-0 -mx-1 flex flex-wrap justify-end gap-2 bg-surface px-1 py-2"
             >
               @if (editingFloor(); as editing) {
-                @if (editing !== 'new' && editing.drawingCount === 0) {
+                @if (editing !== 'new' && editing.drawingCount === 0 && mayRemove()) {
                   <button
                     mat-button
                     type="button"

@@ -123,7 +123,10 @@ export class ProductsPage implements OnInit {
     },
   }));
   protected readonly mayWrite = computed(() => this.auth.hasPermission('product.write'));
-  protected readonly mayRemove = computed(() => this.auth.hasPermission('product.remove'));
+  /** Only a writer can take a merge back, so nobody else is offered one its toast could not undo. */
+  protected readonly mayRemove = computed(
+    () => this.mayWrite() && this.auth.hasPermission('product.remove'),
+  );
   /** Who a product is bought from is written with the product, while the company keeps vendors. */
   protected readonly mayImportVendors = computed(() => this.auth.hasModule('vendors'));
   /** What a product was bought for is a cost, read only by whoever may read costs, as the API offers the file. */

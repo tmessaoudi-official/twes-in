@@ -1040,6 +1040,16 @@ describe('CustomerPage', () => {
     expect(q('row-action-edit-p1')).not.toBeNull();
   });
 
+  it('offers no contact’s delete to whoever may remove customers but not change them, since only a writer takes one back', async () => {
+    auth.hasPermission.mockImplementation((permission: string) => permission !== 'customer.write');
+    customer.set(carthage);
+    await open('k1');
+    await openTab('Contacts');
+
+    expect(q('contact-leila@carthage.tn')).not.toBeNull();
+    expect(q('row-more-p1')).toBeNull();
+  });
+
   it('takes a contact refused as saved over a version that holds exactly what was typed as saved here, its answer lost: the editor closes, nothing failed', async () => {
     customer.set(carthage);
     await open('k1');

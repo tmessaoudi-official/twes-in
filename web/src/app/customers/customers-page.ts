@@ -103,7 +103,10 @@ export class CustomersPage implements OnInit {
     },
   }));
   protected readonly mayWrite = computed(() => this.auth.hasPermission('customer.write'));
-  protected readonly mayRemove = computed(() => this.auth.hasPermission('customer.remove'));
+  /** Only a writer can take a merge back, so nobody else is offered one its toast could not undo. */
+  protected readonly mayRemove = computed(
+    () => this.mayWrite() && this.auth.hasPermission('customer.remove'),
+  );
   protected readonly rowTestId = (row: CustomerListRow): string => `customer-${row.number}`;
 
   /** The page the list shows last asked for; a change elsewhere reads it again. */

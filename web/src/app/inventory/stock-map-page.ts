@@ -400,6 +400,10 @@ export class StockMapPage implements OnInit {
   private readonly structureEditor = viewChild<DescriptorForm>('structureEditor');
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
   protected readonly mayWrite = computed(() => this.auth.hasPermission('stock.write'));
+  /** Only a writer can take a delete back, so nobody else is offered one its toast could not undo. */
+  protected readonly mayRemove = computed(
+    () => this.mayWrite() && this.auth.hasPermission('stock.remove'),
+  );
 
   /** The floors of the company, ground first, as the tabs read them. */
   protected readonly floors = computed(() =>
@@ -1330,7 +1334,10 @@ export class StockMapPage implements OnInit {
     this.feedback.success(
       'inventory.plan.plan_saved',
       { count },
-      { key: 'inventory.plan.undo', run: () => void this.undoPlan(companyId, floor.id, back) },
+      // Taking back a place just made deletes it: whoever may not would be told « annulé » with the place still there.
+      back.createdPlaces.length === 0 || this.mayRemove()
+        ? { key: 'inventory.plan.undo', run: () => void this.undoPlan(companyId, floor.id, back) }
+        : undefined,
     );
   }
 

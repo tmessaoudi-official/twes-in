@@ -199,6 +199,15 @@ describe('VendorsPage', () => {
     expect(q('vendors-merge')).toBeNull();
   });
 
+  it('offers no ticks to whoever may remove vendors but not change them, since only a writer takes a merge back', async () => {
+    auth.hasPermission.mockImplementation((permission: string) => permission !== 'vendor.write');
+    fixture = TestBed.createComponent(VendorsPage);
+    await settle();
+
+    expect(q('list-link-v1')).not.toBeNull();
+    expect(q('list-select-row-v1')).toBeNull();
+  });
+
   it('lets nobody but a person who may change vendors tick them', async () => {
     auth.hasPermission.mockReturnValue(false);
     fixture = TestBed.createComponent(VendorsPage);

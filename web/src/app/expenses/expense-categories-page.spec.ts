@@ -289,6 +289,14 @@ describe('ExpenseCategoriesPage', () => {
     expect(q('expense-categories-error')).toBeNull();
   });
 
+  it('offers no delete to whoever may remove expenses but not change them, since only a writer takes one back', async () => {
+    auth.hasPermission.mockImplementation((permission: string) => permission !== 'expense.write');
+    await create();
+
+    expect(q('expense-categories-table')).not.toBeNull();
+    expect(q('row-more-k2')).toBeNull();
+  });
+
   it('offers no change to a reader', async () => {
     auth.hasPermission.mockReturnValue(false);
     await create();

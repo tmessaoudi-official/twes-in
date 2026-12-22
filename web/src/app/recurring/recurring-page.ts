@@ -77,7 +77,10 @@ export class RecurringPage implements OnInit {
   /** What the list says before it holds anything. */
   protected readonly emptyState: EmptyState = { icon: 'event_repeat', title: 'recurring.none' };
   protected readonly mayWrite = computed(() => this.auth.hasPermission('invoice.write'));
-  protected readonly mayRemove = computed(() => this.auth.hasPermission('invoice.remove'));
+  /** Only a writer can take a delete back, so nobody else is offered one its toast could not undo. */
+  protected readonly mayRemove = computed(
+    () => this.mayWrite() && this.auth.hasPermission('invoice.remove'),
+  );
   protected readonly state = recurringState;
   protected readonly tone = (row: RecurringInvoiceRow): StatusTone =>
     STATE_TONES[recurringState(row)];

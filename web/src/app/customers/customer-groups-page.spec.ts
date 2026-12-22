@@ -353,6 +353,15 @@ describe('CustomerGroupsPage', () => {
     expect(q('row-more-g1')).toBeNull();
   });
 
+  it('offers no delete to whoever may remove customers but not change them, since only a writer takes one back', async () => {
+    auth.hasPermission.mockImplementation((permission: string) => permission !== 'customer.write');
+    fixture = TestBed.createComponent(CustomerGroupsPage);
+    await settle();
+
+    expect(q('customer-groups-table')).not.toBeNull();
+    expect(q('row-more-g1')).toBeNull();
+  });
+
   it('offers no change to a reader', async () => {
     auth.hasPermission.mockReturnValue(false);
     fixture = TestBed.createComponent(CustomerGroupsPage);

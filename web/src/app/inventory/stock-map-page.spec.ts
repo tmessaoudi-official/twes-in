@@ -812,6 +812,27 @@ describe('StockMapPage', () => {
     expect(facade.deleteLocation).toHaveBeenLastCalledWith('c1', 'l9');
   });
 
+  it('offers no « Annuler » over a place just made to whoever may not remove places, since it would stay', async () => {
+    auth.hasPermission.mockImplementation((permission: string) => permission !== 'stock.remove');
+    fixture = TestBed.createComponent(StockMapPage);
+    await settle();
+    q('stock-shape-rack')!.click();
+    await settle();
+    type('field-newLocationName', 'Rayonnage 2');
+    await settle();
+    savedWith({ newPlaces: [{ drawingId: 'd9', locationId: 'l9' }] }, [
+      drawn,
+      { ...drawn, id: 'd9', locationId: 'l9', locationCode: 'R2' },
+    ]);
+    await savePlanned();
+
+    const said = (TestBed.inject(Feedback) as RecordedFeedback).said.find(
+      (one) => one.key === 'inventory.plan.plan_saved',
+    );
+    expect(said).toBeDefined();
+    expect(said!.action).toBeUndefined();
+  });
+
   it('undraws a rectangle just drawn when « Annuler » is pressed, leaving its location as it was', async () => {
     locations.set([rack, zone, bin, { ...zone, id: 'l4', code: 'Z2', name: 'Quai' }]);
     q('stock-map-trace')!.click();
@@ -925,6 +946,19 @@ describe('StockMapPage', () => {
     q('stock-floor-edit')!.click();
     await settle();
     // The ground floor carries a rectangle, so removing it is not offered at all rather than refused.
+    expect(q('stock-floor-remove')).toBeNull();
+  });
+
+  it('offers no floor’s removal to whoever may arrange the stock but not remove its places', async () => {
+    auth.hasPermission.mockImplementation((permission: string) => permission !== 'stock.remove');
+    fixture = TestBed.createComponent(StockMapPage);
+    await settle();
+    q('stock-floor-f2')!.click();
+    await settle();
+    q('stock-floor-edit')!.click();
+    await settle();
+
+    expect(q('stock-floor-cancel')).not.toBeNull();
     expect(q('stock-floor-remove')).toBeNull();
   });
 
