@@ -55,7 +55,10 @@ final readonly class PreviewMerge
         $carries = [];
         foreach ($this->effects as $effects) {
             if ($effects->subject() === $subject->table) {
-                $carries = $effects->previewing($company->getId(), $chosen, $actor);
+                // Several modules may each carry something of one subject: what one says joins what the others said.
+                foreach ($effects->previewing($company->getId(), $chosen, $actor) as $id => $said) {
+                    $carries[$id] = [...$carries[$id] ?? [], ...$said];
+                }
             }
         }
         $preview = [];

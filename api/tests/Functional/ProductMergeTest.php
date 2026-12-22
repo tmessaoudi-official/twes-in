@@ -30,6 +30,7 @@ use App\Module\Vendors\Domain\ValueObject\VendorProfile;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
+use App\Tests\Support\MakesPictures;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
@@ -41,6 +42,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class ProductMergeTest extends ApiTestCase
 {
+    use MakesPictures;
+
     private const string PASSWORD = 'password-1234';
 
     private Company $company;
@@ -167,6 +170,65 @@ final class ProductMergeTest extends ApiTestCase
         yield 'quote' => ['quote'];
         yield 'delivery note' => ['delivery_note'];
         yield 'purchase order' => ['purchase_order'];
+    }
+
+    /**
+     * Two products each holding a main photo merge into one gallery with one main photo, the kept product's, the others
+     * after it in their own order; undone, each gallery is as it was.
+     */
+    public function testGalleriesJoinUnderTheKeptProductsMainPhotoAndComeApartAgain(): void
+    {
+        $this->signedIn();
+        [$kept, $merged, $other] = [$this->products['VIS-6'], $this->products['VIS-6B'], $this->products['VIS-6C']];
+        [$k1, $k2] = [$this->aPhoto($kept), $this->aPhoto($kept)];
+        [$m1, $m2] = [$this->aPhoto($merged), $this->aPhoto($merged)];
+        $o1 = $this->aPhoto($other);
+        $this->postJson($this->photos($merged)."/$m2/main", null);
+        self::assertResponseIsSuccessful();
+
+        $merge = $this->merged($kept, [$merged, $other]);
+
+        self::assertSame([$k1 => true, $k2 => false, $m1 => false, $m2 => false, $o1 => false], $this->gallery($kept));
+
+        $this->undone($merge);
+        self::assertSame([$k1 => true, $k2 => false], $this->gallery($kept));
+        self::assertSame([$m1 => false, $m2 => true], $this->gallery($merged));
+        self::assertSame([$o1 => true], $this->gallery($other));
+    }
+
+    /** Where the product kept has no photo, the first merged away product's main one is its main one, and goes back. */
+    public function testTheFirstMergedProductsMainPhotoServesAProductKeptWithNone(): void
+    {
+        $this->signedIn();
+        [$kept, $merged, $other] = [$this->products['VIS-6'], $this->products['VIS-6B'], $this->products['VIS-6C']];
+        [$m1, $o1] = [$this->aPhoto($merged), $this->aPhoto($other)];
+
+        $merge = $this->merged($kept, [$merged, $other]);
+        self::assertSame([$m1 => true, $o1 => false], $this->gallery($kept));
+
+        // A photo taken of the product kept since stays its own, and is its main one once the others have gone back.
+        $k1 = $this->aPhoto($kept);
+        $this->undone($merge);
+        self::assertSame([$k1 => true], $this->gallery($kept));
+        self::assertSame([$m1 => true], $this->gallery($merged));
+        self::assertSame([$o1 => true], $this->gallery($other));
+    }
+
+    /** Another photo made the main one since the merge stands in no way of the undo: every gallery has one main photo. */
+    public function testAMainPhotoChosenSinceTheMergeDoesNotStopItsUndo(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->products['VIS-6'], $this->products['VIS-6B']];
+        $k1 = $this->aPhoto($kept);
+        [$m1, $m2] = [$this->aPhoto($merged), $this->aPhoto($merged)];
+        $merge = $this->merged($kept, [$merged]);
+        $this->postJson($this->photos($kept)."/$m2/main", null);
+        self::assertResponseIsSuccessful();
+
+        $this->undone($merge);
+
+        self::assertSame([$k1 => true], $this->gallery($kept));
+        self::assertSame([$m1 => true, $m2 => false], $this->gallery($merged));
     }
 
     /** Once the product kept is on an invoice issued since, the merge is part of what happened: it is no longer undone. */
@@ -1043,6 +1105,39 @@ final class ProductMergeTest extends ApiTestCase
         self::assertTrue(null === $lot['expires_on'] || \is_string($lot['expires_on']));
 
         return [$lot['held'], $lot['expires_on']];
+    }
+
+    private function aPhoto(string $product): string
+    {
+        $this->uploadFile($this->photos($product), 'photo.jpg', self::jpeg(40, 30));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        return $this->stringAt($this->json(), 'id');
+    }
+
+    /** @return array<string, bool> whether each photo of the gallery is main, in the gallery's order */
+    private function gallery(string $product): array
+    {
+        $this->getJson($this->photos($product));
+        self::assertResponseIsSuccessful();
+        $main = [];
+        foreach ($this->jsonList() as $row) {
+            $main[$this->stringAt($row, 'id')] = $this->boolAt($row, 'main');
+        }
+
+        return $main;
+    }
+
+    private function photos(string $product): string
+    {
+        return $this->path("products/$product/photos");
+    }
+
+    /** @param array<string, mixed> $merge */
+    private function undone(array $merge): void
+    {
+        $this->postJson($this->path('record-removals/'.$this->stringAt($merge, 'id').'/restore'), null);
+        self::assertResponseIsSuccessful();
     }
 
     private function aCode(string $product, string $code): void

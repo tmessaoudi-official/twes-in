@@ -499,13 +499,21 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
         $table = null;
         $this->connection->beginTransaction();
         try {
+            $links = $noted = [];
             foreach ($this->connection->fetchAllAssociative('SELECT DISTINCT table_name, column_name FROM record_merge_move WHERE removal_id = :merge AND company_id = :company ORDER BY 1, 2', $parameters) as $moved) {
                 $table = self::text($moved['table_name']);
                 $column = self::text($moved['column_name']);
-                foreach ($naming as $reference) {
-                    if ($reference->table === $table && $reference->column === $column) {
-                        $this->documentsChanged($companyId, $mergeId, $table, $column, $reference, null);
-                    }
+                $references = array_values(array_filter($naming, static fn (RecordReference $reference): bool => $reference->table === $table && $reference->column === $column));
+                if ([] === $references) {
+                    $noted[] = [$table, $column, $references];
+                } else {
+                    $links[] = [$table, $column, $references];
+                }
+            }
+            // The links first: what else the merge changed of a row, a main photo's role, holds only among the rows of its own record.
+            foreach ([...$links, ...$noted] as [$table, $column, $references]) {
+                foreach ($references as $reference) {
+                    $this->documentsChanged($companyId, $mergeId, $table, $column, $reference, null);
                 }
                 // Only a row that still names the record kept: one someone filed elsewhere since stays as they set it.
                 $this->connection->executeStatement(
