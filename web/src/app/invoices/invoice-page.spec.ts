@@ -1073,7 +1073,19 @@ describe('InvoicePage', () => {
     expect(q('line-0-stock')).toBeNull();
   });
 
-  // The other half of the case above, a page of its own: two pages in one case outran five seconds under load.
+  it('says nothing of stock on a deposit invoice, which names a product without handing it over', async () => {
+    modulesOn.add('inventory');
+    granted.add('stock.read');
+    inventory.onHand.mockResolvedValue([{ productId: 'p1', unitId: 'u1', onHand: '0.000' }]);
+    invoice.set({ ...draft, deposit: true, quoteId: 'q1' });
+    await open('i1');
+    await settle();
+
+    expect(inventory.onHand).not.toHaveBeenCalled();
+    expect(q('line-0-stock')).toBeNull();
+  });
+
+  // The other half of the cases above, a page of its own: two pages in one case outran five seconds under load.
   it('says the stock under the line of the same draft as an invoice', async () => {
     modulesOn.add('inventory');
     granted.add('stock.read');

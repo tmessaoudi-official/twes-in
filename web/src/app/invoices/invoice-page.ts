@@ -436,12 +436,13 @@ export class InvoicePage {
     const value = this.form()?.getRawValue()['establishmentId'];
     return typeof value === 'string' && value !== '' ? value : null;
   });
-  /** A credit note takes no goods out, so its lines say nothing of stock. */
+  /** Neither a credit note nor a deposit takes goods out when issued, so their lines say nothing of stock. */
   protected readonly showsStock = computed(
     () =>
       this.auth.hasModule('inventory') &&
       this.auth.hasPermission('stock.read') &&
-      !this.isCreditNote(),
+      !this.isCreditNote() &&
+      !this.current()?.deposit,
   );
   /**
    * What the figures are asked for: the document as it would be saved, with the lines that can be worked out yet (a
