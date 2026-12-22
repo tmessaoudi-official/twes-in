@@ -44,8 +44,8 @@ use Symfony\Component\Uid\Uuid;
 /**
  * A list as a file, under the search, filters and order its screen shows (docs/SPEC.md § 7, 2026-09-17 and row 60),
  * written by the import worker (docs/SPEC.md § 7, 2026-09-19 (3)): a list of any length takes longer than a request has.
- * The request checks what it can know (the subject, the permission and every one its screen also asks, the proof of who
- * is at the screen, the period a file is named after) and answers 202 with the job, where its screen waits, and the
+ * The request checks what it can know (the subject, the permission and every one its screen also asks, the period a file
+ * is named after, then the proof of who is at the screen) and answers 202 with the job, where its screen waits, and the
  * address the file is fetched from once made (`ExportFileController`).
  *
  * A file a module declares (`DeclaresMadeFile`), a selection printed as `{subject}.pdf` or `.zip`, is asked for and made
@@ -98,16 +98,16 @@ final readonly class ExportController
             // companyForActing has already refused anyone not signed in, so this is a contradiction, not a user error.
             throw new \LogicException('An export runs behind the firewall.');
         }
-        // Asked after the company and the permission, so a stranger still meets the same 404 as for any company of others.
-        if (!$this->stepUp->isRecent($account->getId())) {
-            return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
-        }
-
         $query = $request->query->all();
+        // The period the file is named after is read before the proof: nobody proves who they are only to be told no.
         try {
             $fileName = $this->files->name($declaration, $subject, new ExportQuery($query), SpreadsheetFormat::from($format));
         } catch (InvalidFilter $refused) {
             throw self::refused($refused);
+        }
+        // Asked after the company and the permission, so a stranger still meets the same 404 as for any company of others.
+        if (!$this->stepUp->isRecent($account->getId())) {
+            return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
         }
 
         return $this->queued(ImportJob::export(Uuid::v7(), $company, $subject, $account->getId(), $format, $query, $fileName, true, $this->clock->now()), $company);

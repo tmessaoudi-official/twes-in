@@ -186,6 +186,22 @@ final class AccountingExportTest extends ApiTestCase
         self::assertResponseIsSuccessful('the longest period the operator lets a file cover');
     }
 
+    /** A period no file covers is said before the proof is asked for: nobody proves who they are only to be told no. */
+    public function testAPeriodNoFileCoversIsSaidBeforeTheProofIsAsked(): void
+    {
+        $longest = static::getContainer()->getParameter('app.accounting_export.longest_days');
+        $past = (new \DateTimeImmutable('2025-01-01'))->modify(\sprintf('+%d days', $longest))->format('Y-m-d');
+        $this->withoutProof('password-1234');
+
+        $this->postJson($this->path().'/exports/sales-journal.csv?from=2025-01-01&to='.$past, null);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'to', 'reason' => 'period_longest', 'params' => ['days' => $longest]]], $this->refusals());
+
+        $this->postJson($this->path().'/exports/sales-journal.csv?from=2025-01-01&to=2025-01-31', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN, 'a period a file covers still asks the proof');
+        self::assertSame('step_up_required', $this->json()['error'] ?? null);
+    }
+
     /**
      * A file asked before the operator shortened the longest period meets that refusal in the worker, and its fetch says
      * it as the ask itself does: on the same filter, for the same reason, with its days, in the same words.
