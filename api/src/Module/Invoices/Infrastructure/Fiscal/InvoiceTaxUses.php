@@ -22,8 +22,8 @@ use Doctrine\DBAL\Connection;
 
 /**
  * A draft invoice takes its taxes anew when issued, on its lines and on the document, so a change to a tax, or to a
- * regime leaving one out, reaches every draft carrying it. A draft credit note is left out: it charges what the invoice
- * it corrects charged, whatever the tax says since.
+ * regime leaving one out, reaches every draft carrying it. A draft credit note is left out, and so is a line giving a
+ * deposit back: they give back what an issued invoice charged, whatever the tax says since.
  */
 final readonly class InvoiceTaxUses implements DeclaresTaxUses
 {
@@ -77,11 +77,11 @@ final readonly class InvoiceTaxUses implements DeclaresTaxUses
         ));
     }
 
-    /** The invoice under the alias carries a tax reached, on a line or on the document; its parameters are TaxUseSql's. */
+    /** The invoice under the alias carries a tax reached, on a line it sells or on the document; its parameters are TaxUseSql's. */
     public static function carries(string $invoice): string
     {
         return '(EXISTS (SELECT 1 FROM invoice_line l JOIN invoice_line_tax t ON t.line_id = l.id
-                          WHERE l.invoice_id = '.$invoice.'.id AND '.TaxUseSql::reaches('t.tax_component_id').')
+                          WHERE l.invoice_id = '.$invoice.'.id AND l.deducts_invoice_id IS NULL AND '.TaxUseSql::reaches('t.tax_component_id').')
                  OR EXISTS (SELECT 1 FROM invoice_tax d WHERE d.invoice_id = '.$invoice.'.id AND '.TaxUseSql::reaches('d.tax_component_id').'))';
     }
 }

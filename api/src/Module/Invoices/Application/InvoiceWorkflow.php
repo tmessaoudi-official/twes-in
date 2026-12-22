@@ -246,7 +246,8 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
     /**
      * Every tax the draft carries is still one its customer's regime and its company's charge: either may have changed
      * since the draft was saved, and the issue refuses rather than drop a tax, which would choose a fiscal answer for
-     * the person issuing. A credit note gives back what its invoice charged under the regimes it was issued in.
+     * the person issuing. A credit note, and a line giving a deposit back, give back what an invoice charged under the
+     * regimes it was issued in.
      *
      * @throws InvalidInvoice
      */
@@ -255,6 +256,9 @@ final readonly class InvoiceWorkflow implements DeclaresAuditActions
         $regime = $invoice->getCustomer()->getTaxRegime();
         $chargedBefore = $invoice->getCorrectedInvoice()?->chargedTaxIds() ?? [];
         foreach ($invoice->getLines() as $index => $line) {
+            if (null !== $line->getDeduction()) {
+                continue;
+            }
             foreach ($line->getTaxes() as $tax) {
                 if (\in_array($tax->getTaxComponent()->getId()->toRfc4122(), $chargedBefore, true)) {
                     continue;

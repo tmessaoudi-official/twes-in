@@ -45,8 +45,11 @@ final readonly class InvoiceWatch implements DeclaresWatch
     public const string INSTRUMENTS_DUE = 'invoices.instruments_due';
     public const string REGIME_REFUSES_TAX = 'invoices.regime_refuses_tax';
 
-    /** The taxes a draft invoice carries, on its lines and on itself, which its issue checks against the regimes. */
-    private const string DRAFT_TAX_IDS = 'SELECT t.tax_component_id FROM invoice_line l JOIN invoice_line_tax t ON t.line_id = l.id WHERE l.invoice_id = i.id
+    /**
+     * The taxes a draft invoice charges, on the lines it sells and on itself, which its issue checks against the regimes:
+     * a line giving a deposit back takes off what the deposit charged, whatever they now say.
+     */
+    private const string DRAFT_TAX_IDS = 'SELECT t.tax_component_id FROM invoice_line l JOIN invoice_line_tax t ON t.line_id = l.id WHERE l.invoice_id = i.id AND l.deducts_invoice_id IS NULL
                                           UNION ALL SELECT d.tax_component_id FROM invoice_tax d WHERE d.invoice_id = i.id';
 
     /** A draft invoice, never a credit note, which gives back what its invoice charged whatever the regimes now say. */

@@ -313,6 +313,57 @@ final class DepositInvoicesTest extends ApiTestCase
     }
 
     /**
+     * A deposit gives back the VAT it charged under the regime of its day: once its customer, or the company, charges
+     * none, the final invoice is issued with no VAT on what it sells and the deposit's VAT taken off as charged. What is
+     * sold is still held to today's regimes.
+     */
+    #[TestWith(['customer'])]
+    #[TestWith(['company'])]
+    public function testAFinalInvoiceGivesBackTheVatOfItsDepositUnderARegimeChargingNone(string $whose): void
+    {
+        $this->signedIn([...self::WRITER, 'company.read', 'fiscal.read', 'fiscal.write']);
+        $quoteId = $this->accepted();
+        $depositId = $this->deposit($quoteId, ['depositPercentage' => '30', 'depositAmount' => null]);
+        $this->issue($depositId);
+        $this->postJson($this->quotePath($quoteId).'/invoice', null);
+        $finalId = $this->stringAt($this->json(), 'invoiceId');
+        'customer' === $whose
+            ? $this->em()->getConnection()->executeStatement("UPDATE customer SET tax_regime_id = (SELECT id FROM customer_tax_regime WHERE fiscal_preset = 'TN' AND code = 'exempt') WHERE id = :id", ['id' => $this->customer->getId()->toRfc4122()])
+            : $this->em()->getConnection()->executeStatement("UPDATE company SET vat_regime = 'forfaitaire' WHERE id = :id", ['id' => $this->company->getId()->toRfc4122()]);
+
+        $this->postJson($this->companyPath().'/invoices/'.$finalId.'/issue', []);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['regime_excludes_tax', ['tax' => 'TVA19']], $this->refusalOf('lines[0].taxComponentIds'), 'what it sells carries VAT still');
+        self::assertSame(1, $this->refusedByRegime());
+
+        $final = $this->invoice($finalId);
+        $lines = array_map(fn (array $line): array => [
+            ...array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'deductsInvoiceId'])),
+            'taxComponentIds' => array_values(array_diff($this->arrayAt($line, 'taxComponentIds'), [$this->taxId('TVA19')])),
+        ], $this->rows($final, 'lines'));
+        $this->sendJson('PUT', $this->companyPath().'/invoices/'.$finalId, [...$this->editable($final), 'lines' => $lines]);
+        self::assertResponseIsSuccessful();
+        self::assertSame(0, $this->refusedByRegime(), 'the watch counts what issuing refuses');
+        $this->getJson($this->companyPath().'/tax-components/'.$this->taxId('TVA19').'/uses');
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->json()['uses'], 'and changing the tax would not reach what the deposit charged');
+
+        $this->issue($finalId);
+        $taxes = array_column($this->rows($this->invoice($finalId), 'taxes'), 'amount', 'code');
+        self::assertSame('-132.953', $taxes['TVA19'], 'the VAT the deposit charged, and none of its own');
+    }
+
+    /** How many drafts « À surveiller » says their regime refuses. */
+    private function refusedByRegime(): int
+    {
+        $this->getJson($this->companyPath().'/watch');
+        self::assertResponseIsSuccessful();
+        $counts = array_column($this->rows($this->json(), 'subjects'), 'count', 'kind');
+
+        return \is_int($counts['invoices.regime_refuses_tax'] ?? 0) ? $counts['invoices.regime_refuses_tax'] ?? 0 : self::fail('a count is a number');
+    }
+
+    /**
      * A deposit takes of its quote what it still charges: credited whole it takes nothing, credited in part it takes the
      * rest, both when another is drawn and when that one is issued. The quote nets 2310.000 and a 40 % deposit 924.000.
      */
