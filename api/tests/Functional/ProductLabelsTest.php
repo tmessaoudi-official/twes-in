@@ -15,6 +15,8 @@ use App\Fiscal\Domain\Repository\UnitRepository;
 use App\Module\Products\Application\CustomerPrice;
 use App\Module\Products\Application\ProductLabels;
 use App\Module\Products\Domain\Repository\ProductRepository;
+use App\Module\Vendors\Domain\Model\Vendor;
+use App\Module\Vendors\Domain\ValueObject\VendorProfile;
 use App\Shared\Application\ListLimits;
 use App\Shared\Infrastructure\Validation\ParameterListLimits;
 use App\Tenancy\Domain\Model\Company;
@@ -58,6 +60,43 @@ final class ProductLabelsTest extends ApiTestCase
         ], $this->jsonList());
     }
 
+    /** A supplier's code says who the product is bought from: only a reader of costs is given it, here as on the product. */
+    public function testASuppliersCodeIsGivenToAReaderOfCostsAlone(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $vendor = Vendor::create($this->em()->find(Company::class, $this->company->getId()) ?? $this->company, 'F-001', new VendorProfile('Sotumag'), self::heldNow());
+        $this->em()->persist($vendor);
+        $this->em()->flush();
+        $supplier = ['role' => 'supplier', 'code' => 'SOT-77', 'quantity' => 1, 'supplierId' => $vendor->getId()->toRfc4122()];
+        $coded = $this->aProductWith('ART-001', 'Portable', [['role' => 'unit', 'code' => '3017620422003', 'quantity' => 1], $supplier], '100');
+        $loose = $this->aProductWith('ART-002', 'Câble', [[...$supplier, 'code' => 'SOT-78']], '10');
+
+        $this->getJson($this->path([$coded, $loose]));
+        self::assertSame([['3017620422003', 'SOT-77'], ['SOT-78', 'ART-002']], $this->codesByProduct());
+
+        $this->createUser('counter@twes.local', 'password-1234', $this->em()->find(Company::class, $this->company->getId()) ?? $this->company, ['product.read'], 'counter');
+        $this->login('counter@twes.local', 'password-1234');
+        $this->getJson($this->path([$coded, $loose]));
+        self::assertSame([['3017620422003'], ['ART-002']], $this->codesByProduct());
+        self::assertStringNotContainsString('SOT-', (string) $this->client->getResponse()->getContent());
+    }
+
+    /** @return list<list<string>> each product's codes, in the order answered */
+    private function codesByProduct(): array
+    {
+        self::assertResponseIsSuccessful();
+
+        return array_map(function (array $row): array {
+            $codes = [];
+            foreach ($this->arrayAt($row, 'codes') as $code) {
+                self::assertIsArray($code);
+                $codes[] = \is_string($code['code'] ?? null) ? $code['code'] : self::fail('A label\'s code is text.');
+            }
+
+            return $codes;
+        }, $this->jsonList());
+    }
+
     public function testAnotherCompanysProductIsNotAnswered(): void
     {
         $this->signedIn(['product.read', 'product.write']);
@@ -95,7 +134,7 @@ final class ProductLabelsTest extends ApiTestCase
         $ids = static fn (int $count): array => array_map(static fn (): Uuid => Uuid::v7(), range(1, $count));
         foreach ([[], $ids($most + 1)] as $asked) {
             try {
-                $labels->of($this->company, $asked);
+                $labels->of($this->company, $asked, true);
                 self::fail(\sprintf('%d products were read.', \count($asked)));
             } catch (\InvalidArgumentException $refused) {
                 self::assertSame(\sprintf('A sheet of labels takes 1 to %d products.', $most), $refused->getMessage());
@@ -103,10 +142,10 @@ final class ProductLabelsTest extends ApiTestCase
         }
         // The operator's limit decides, not a list page's size.
         $wider = new ProductLabels(static::getContainer()->get(ProductRepository::class), static::getContainer()->get(CustomerPrice::class), new ParameterListLimits([ListLimits::SELECTION => 120]));
-        self::assertSame([], $wider->of($this->company, $ids(101)));
+        self::assertSame([], $wider->of($this->company, $ids(101), true));
         // An id named twice counts once.
         $twice = $ids($most);
-        self::assertSame([], $labels->of($this->company, [...$twice, $twice[0]]));
+        self::assertSame([], $labels->of($this->company, [...$twice, $twice[0]], true));
     }
 
     public function testSomebodyWhoCannotReadProductsIsAnsweredAsAStranger(): void

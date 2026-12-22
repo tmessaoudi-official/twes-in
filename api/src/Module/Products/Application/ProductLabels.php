@@ -22,7 +22,8 @@ use Symfony\Component\Uid\Uuid;
  * code it holds and what a customer pays for what that code enters, taxes included, counted as a scan of the code
  * counts it, and the reference for a product holding no code of its own to print. A product the company does not hold is
  * left out; the sheet says so. Which code a label carries is the
- * sheet's choice, as on one product's own sheet.
+ * sheet's choice, as on one product's own sheet. A supplier's code says who the product is bought from, so it is given
+ * only to a reader of costs, as the product's own screen gives it.
  */
 final readonly class ProductLabels
 {
@@ -35,12 +36,13 @@ final readonly class ProductLabels
 
     /**
      * @param list<Uuid> $productIds
+     * @param bool       $withCosts  whether the reader sees costs, and so the suppliers' codes
      *
      * @return list<array{productId: string, reference: string, name: string, codes: list<array{code: string, role: string, quantity: int, priceGross: string}>}>
      *
      * @throws \InvalidArgumentException when no product or more than a selection holds is asked for
      */
-    public function of(Company $company, array $productIds): array
+    public function of(Company $company, array $productIds, bool $withCosts): array
     {
         $unique = [];
         foreach ($productIds as $id) {
@@ -57,7 +59,7 @@ final readonly class ProductLabels
         $labels = [];
         foreach (array_keys($unique) as $id) {
             if (isset($held[$id])) {
-                $labels[] = $this->label($held[$id]);
+                $labels[] = $this->label($held[$id], $withCosts);
             }
         }
 
@@ -65,9 +67,12 @@ final readonly class ProductLabels
     }
 
     /** @return array{productId: string, reference: string, name: string, codes: list<array{code: string, role: string, quantity: int, priceGross: string}>} */
-    private function label(Product $product): array
+    private function label(Product $product, bool $withCosts): array
     {
-        $codes = array_map(ScannedCode::barcode(...), $product->getBarcodes());
+        $codes = array_values(array_filter(
+            array_map(ScannedCode::barcode(...), $product->getBarcodes()),
+            static fn (ScannedCode $code): bool => $withCosts || BarcodeRole::Supplier !== $code->role,
+        ));
         // Loose goods hold no code of their own to print (a supplier's is theirs): the label carries the reference,
         // which a scan matching no barcode finds.
         $own = array_filter($codes, static fn (ScannedCode $code): bool => \in_array($code->role, self::PRINTED, true));

@@ -31,7 +31,7 @@ final readonly class ProductLabelCollectionProvider implements ProviderInterface
     {
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), ProductPermission::READ);
         // The parameter's schema already refused no id; more than a selection holds is refused with the limit.
-        $labels = $this->labels->of($company, $this->asked->of($operation, 'productId', ListLimits::SELECTION));
+        $labels = $this->labels->of($company, $this->asked->of($operation, 'productId', ListLimits::SELECTION), $this->guard->may($company, ProductPermission::COST_READ));
 
         return array_map(static function (array $label): ProductLabelResource {
             $row = new ProductLabelResource();
