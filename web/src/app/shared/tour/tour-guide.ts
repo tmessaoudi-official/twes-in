@@ -3,8 +3,9 @@
 import { Directionality } from '@angular/cdk/bidi';
 import { Overlay, type OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
-import { DOCUMENT, inject, Injectable, Injector, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { DOCUMENT, effect, inject, Injectable, Injector, signal, untracked } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
+import { Session } from '../session/session';
 import type { Tour, TourStep } from './tour';
 import type { TourAnchor } from './tour-anchors';
 import { TourCard } from './tour-card';
@@ -16,7 +17,8 @@ const ANCHOR_POLL_MS = 50;
 /**
  * Runs a task tour: each step opens its page if it stands on another, points at its anchor and puts a card beside it,
  * over the page but never blocking it, so the person can do what the step says. The card takes the focus at every
- * step and gives it back where the tour began when it ends.
+ * step and gives it back where the tour began when it ends. A person who opens another page during a tour is told its
+ * step is not on this screen, and it points at it again once they are back; signing out ends it.
  */
 @Injectable({ providedIn: 'root' })
 export class TourGuide {
@@ -25,12 +27,15 @@ export class TourGuide {
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
   private readonly direction = inject(Directionality, { optional: true });
+  private readonly session = inject(Session);
 
   private ref: OverlayRef | null = null;
   private marked: HTMLElement | null = null;
   private returnTo: HTMLElement | null = null;
   /** Bumped by every move, so a step still waiting for its anchor never draws over a later one. */
   private move = 0;
+  /** Whether a step is on its way: the page it opens is its own doing, and it draws itself on arrival. */
+  private moving = false;
 
   readonly tour = signal<Tour | null>(null);
   readonly index = signal(0);
@@ -38,6 +43,20 @@ export class TourGuide {
   readonly missing = signal(false);
   /** Bumped when the card should take the focus: each step drawn. */
   readonly focusRequest = signal(0);
+
+  constructor() {
+    effect(() => {
+      if (this.session.me() !== null) return;
+      untracked(() => {
+        // The sign-in screen takes the focus itself: the element the tour began on belongs to who left.
+        this.returnTo = null;
+        this.end();
+      });
+    });
+    this.router.events.subscribe((event) => {
+      if (event instanceof NavigationEnd) void this.redraw();
+    });
+  }
 
   async start(tour: Tour): Promise<void> {
     if (this.tour() === null) {
@@ -65,6 +84,7 @@ export class TourGuide {
 
   end(): void {
     this.move++;
+    this.moving = false;
     this.unmark();
     this.ref?.dispose();
     this.ref = null;
@@ -81,12 +101,32 @@ export class TourGuide {
     const step = tour?.steps[index];
     if (step === undefined) return;
     const move = ++this.move;
-    // A page with unsaved changes may refuse to be left: the tour then stays where it was.
-    if (!(await this.reach(step))) return;
-    if (move !== this.move) return;
+    this.moving = true;
+    try {
+      // A page with unsaved changes may refuse to be left: the tour then stays where it was.
+      if (!(await this.reach(step))) return;
+      if (move !== this.move) return;
+      const anchor = await this.find(step.anchor);
+      if (move !== this.move) return;
+      this.index.set(index);
+      this.draw(anchor);
+      this.focusRequest.update((count) => count + 1);
+    } finally {
+      if (move === this.move) this.moving = false;
+    }
+  }
+
+  /** The step drawn again on a page the person opened themselves, whose focus is theirs. */
+  private async redraw(): Promise<void> {
+    const step = this.tour()?.steps[this.index()];
+    if (step === undefined || this.moving) return;
+    const move = ++this.move;
     const anchor = await this.find(step.anchor);
-    if (move !== this.move) return;
-    this.index.set(index);
+    if (move !== this.move || anchor === this.marked) return;
+    this.draw(anchor);
+  }
+
+  private draw(anchor: HTMLElement | null): void {
     this.missing.set(anchor === null);
     this.unmark();
     if (anchor !== null) {
@@ -96,7 +136,6 @@ export class TourGuide {
       anchor.scrollIntoView?.({ block: 'center', inline: 'nearest' });
     }
     this.attach(anchor);
-    this.focusRequest.update((count) => count + 1);
   }
 
   private async reach(step: TourStep): Promise<boolean> {

@@ -40,8 +40,9 @@ export class TextFactor {
   private readonly width = signal(this.document.defaultView?.innerWidth ?? EXPANDED_FROM);
   /**
    * The window class on effective pixels, for the root's `data-window` the stylesheet's phone rules read, on every page,
-   * a signed-out one included. Read from the window's width, not through the CDK's BreakpointObserver as WINDOW_CLASS
-   * is, so the first page, where ThemeFacade writes it, does not carry the CDK's layout module.
+   * a signed-out one included, and for the shell, which WINDOW_CLASS hands this very signal. Read from the window's
+   * width, not through the CDK's BreakpointObserver, so the first page, where ThemeFacade writes it, does not carry the
+   * CDK's layout module.
    */
   readonly windowClass = computed(() => windowClassOf(this.width(), this.factor()));
 

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { RouteFocus } from '../a11y/route-focus';
+import { Session, type SessionState } from '../session/session';
 import type { Tour } from './tour';
 import { TourGuide } from './tour-guide';
 
@@ -64,9 +65,11 @@ describe('TourGuide', () => {
           { path: 'form', component: FormPage, canDeactivate: [() => leaving] },
         ]),
         provideTranslateService({ lang: 'fr' }),
+        { provide: Session, useValue: { me } },
       ],
     });
     leaving = true;
+    me.set({ user: { id: 'u1' }, company: null });
     fixture = TestBed.createComponent(Shell);
     guide = TestBed.inject(TourGuide);
     await TestBed.inject(Router).navigateByUrl('/list');
@@ -80,6 +83,7 @@ describe('TourGuide', () => {
   });
 
   let leaving = true;
+  const me = signal<SessionState | null>(null);
 
   it('points at the anchor that is on screen, when another layout hides one of the same name', async () => {
     await guide.start(tour);
@@ -141,5 +145,33 @@ describe('TourGuide', () => {
 
     expect(guide.tour()).toBeNull();
     expect(q('tour-card')).toBeNull();
+  });
+
+  it('ends with the session, so the next person at the screen never meets its card', async () => {
+    await guide.start(tour);
+    await settle();
+    expect(q('tour-card')).not.toBeNull();
+
+    me.set(null);
+    TestBed.tick();
+    await settle();
+
+    expect(guide.tour()).toBeNull();
+    expect(q('tour-card')).toBeNull();
+    expect(document.querySelector('[data-tour-active]')).toBeNull();
+  });
+
+  it('says its step is not on this screen once the person leaves its page, and points at it again on their return', async () => {
+    await guide.start(tour);
+    await settle();
+    const elsewhere = TestBed.inject(Router);
+
+    await elsewhere.navigateByUrl('/form');
+    await vi.waitFor(() => expect(q('tour-missing')).not.toBeNull(), { timeout: 3500 });
+    expect(guide.index()).toBe(0);
+
+    await elsewhere.navigateByUrl('/list');
+    await vi.waitFor(() => expect(q('tour-missing')).toBeNull());
+    expect(q('shown-search')!.hasAttribute('data-tour-active')).toBe(true);
   });
 });

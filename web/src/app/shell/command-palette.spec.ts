@@ -9,6 +9,7 @@ import {
   TranslateLoader,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
+import { Session } from '../shared/session/session';
 import { CommandPalette } from './command-palette';
 import type { Command } from './commands';
 import type { Tour } from '../shared/tour/tour';
@@ -69,6 +70,7 @@ describe('CommandPalette', () => {
         // A fresh object per test: a case that adds commands must not leave them to the next.
         { provide: MAT_DIALOG_DATA, useFactory: () => ({ commands: COMMANDS }) },
         { provide: MatDialogRef, useValue: { close } },
+        { provide: Session, useValue: { me: () => ({ user: { id: 'u1' } }) } },
         provideTranslateService({
           lang: 'fr',
           fallbackLang: 'fr',

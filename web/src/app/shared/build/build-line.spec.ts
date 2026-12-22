@@ -12,7 +12,8 @@ import {
   type TranslateLoader,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
-import { provideQuietFeedback, successToasts } from '../testing/feedback';
+import { Feedback } from '../feedback/feedback';
+import { provideQuietFeedback, type RecordedFeedback, successToasts } from '../testing/feedback';
 import { BuildInfo } from './build-info';
 import { BuildLine } from './build-line';
 import type { ApiBuild, PartBuild } from './build-types';
@@ -174,5 +175,20 @@ describe('BuildLine', () => {
       'Web 2026.10.07.3 (aaaa1111) · API 2026.10.07.5 (bbbb2222)',
     );
     expect(successToasts()).toContain('build.copied');
+  });
+
+  it('says the browser refused the copy, with the line to copy by hand', () => {
+    clipboard.copy.mockReturnValueOnce(false);
+    open();
+
+    (q('build-line') as HTMLButtonElement).click();
+
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([
+      {
+        kind: 'failure',
+        key: 'build.not_copied',
+        params: { line: 'Web 2026.10.07.3 (aaaa1111) · API 2026.10.07.5 (bbbb2222)' },
+      },
+    ]);
   });
 });

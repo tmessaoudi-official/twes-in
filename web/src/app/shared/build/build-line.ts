@@ -63,6 +63,9 @@ export class BuildLine {
   }
 
   protected copy(): void {
-    if (this.clipboard.copy(this.info.line())) this.feedback.success('build.copied');
+    const line = this.info.line();
+    if (this.clipboard.copy(line)) this.feedback.success('build.copied');
+    // The line itself, so it can be read out or selected where the browser copies nothing.
+    else this.feedback.failure('build.not_copied', { line });
   }
 }
