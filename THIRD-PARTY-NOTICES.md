@@ -15,7 +15,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | api-platform/core | 5.1.0 | MIT | runtime |
 | async-aws/core | 1.30.0 | MIT | runtime |
 | async-aws/s3 | 3.5.0 | MIT | runtime |
-| brianium/paratest | 7.27.5 | MIT | dev |
+| brianium/paratest | 7.31.0 | MIT | dev |
 | brick/math | 1.0.0 | MIT | runtime |
 | clue/ndjson-react | 1.3.0 | MIT | dev |
 | composer/pcre | 3.4.0 | MIT | dev |
@@ -38,9 +38,9 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | doctrine/persistence | 4.2.1 | MIT | runtime |
 | doctrine/sql-formatter | 1.5.4 | MIT | runtime |
 | egulias/email-validator | 4.0.5 | MIT | runtime |
-| ergebnis/agent-detector | 2.0.0 | MIT | dev |
+| ergebnis/agent-detector | 3.0.0 | MIT | dev |
 | evenement/evenement | 3.0.2 | MIT | dev |
-| fidry/cpu-core-counter | 1.4.1 | MIT | dev |
+| fidry/cpu-core-counter | 1.5.0 | MIT | dev |
 | friendsofphp/php-cs-fixer | 3.95.33 | MIT | dev |
 | giggsey/libphonenumber-for-php-lite | 9.0.46 | Apache-2.0 | runtime |
 | guzzlehttp/psr7 | 3.7.0 | MIT | runtime |
@@ -50,8 +50,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | league/flysystem-local | 3.35.3 | MIT | runtime |
 | league/mime-type-detection | 1.17.0 | MIT | runtime |
 | monolog/monolog | 3.14.0 | MIT | runtime |
-| myclabs/deep-copy | 1.14.0 | MIT | dev |
-| nikic/php-parser | 5.9.0 | BSD-3-Clause | dev |
+| nikic/php-parser | 5.10.0 | BSD-3-Clause | dev |
 | openspout/openspout | 5.16.0 | MIT | runtime |
 | paragonie/constant_time_encoding | 3.1.5 | MIT | runtime |
 | phar-io/manifest | 2.0.4 | BSD-3-Clause | dev |
@@ -64,12 +63,12 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | phpstan/phpstan | 2.4.1 | MIT | dev |
 | phpstan/phpstan-doctrine | 2.1.10 | MIT | dev |
 | phpstan/phpstan-symfony | 2.1.3 | MIT | dev |
-| phpunit/php-code-coverage | 14.5.2 | BSD-3-Clause | dev |
+| phpunit/php-code-coverage | 14.6.4 | BSD-3-Clause | dev |
 | phpunit/php-file-iterator | 7.0.2 | BSD-3-Clause | dev |
 | phpunit/php-invoker | 7.0.0 | BSD-3-Clause | dev |
 | phpunit/php-text-template | 6.0.1 | BSD-3-Clause | dev |
 | phpunit/php-timer | 9.0.0 | BSD-3-Clause | dev |
-| phpunit/phpunit | 13.4.8 | BSD-3-Clause | dev |
+| phpunit/phpunit | 13.5.4 | BSD-3-Clause | dev |
 | psr/cache | 3.0.0 | MIT | runtime |
 | psr/clock | 1.0.0 | MIT | runtime |
 | psr/container | 2.0.2 | MIT | runtime |
@@ -87,7 +86,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | react/stream | 1.4.0 | MIT | dev |
 | sebastian/cli-parser | 5.0.1 | BSD-3-Clause | dev |
 | sebastian/comparator | 8.4.1 | BSD-3-Clause | dev |
-| sebastian/complexity | 6.0.0 | BSD-3-Clause | dev |
+| sebastian/complexity | 6.0.1 | BSD-3-Clause | dev |
 | sebastian/diff | 9.0.2 | BSD-3-Clause | dev |
 | sebastian/environment | 9.3.3 | BSD-3-Clause | dev |
 | sebastian/exporter | 8.2.1 | BSD-3-Clause | dev |
@@ -100,6 +99,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | sebastian/recursion-context | 8.0.1 | BSD-3-Clause | dev |
 | sebastian/type | 7.0.2 | BSD-3-Clause | dev |
 | sebastian/version | 7.1.0 | BSD-3-Clause | dev |
+| sebastian/version-requirement | 1.0.0 | BSD-3-Clause | dev |
 | sentry/sentry | 5.0.0 | MIT | runtime |
 | sentry/sentry-symfony | 6.0.0 | MIT | runtime |
 | spomky-labs/aes-key-wrap | 7.0.1 | MIT | runtime |
