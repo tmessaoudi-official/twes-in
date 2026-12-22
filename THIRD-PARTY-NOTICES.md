@@ -19,8 +19,8 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | brick/math | 1.0.0 | MIT | runtime |
 | clue/ndjson-react | 1.3.0 | MIT | dev |
 | composer/pcre | 3.4.0 | MIT | dev |
-| composer/semver | 3.6.0 | MIT | runtime |
-| composer/xdebug-handler | 3.0.5 | MIT | dev |
+| composer/semver | 3.6.2 | MIT | runtime |
+| composer/xdebug-handler | 3.1.1 | MIT | dev |
 | dama/doctrine-test-bundle | 8.7.1 | MIT | dev |
 | doctrine/collections | 3.1.1 | MIT | runtime |
 | doctrine/data-fixtures | 2.2.1 | MIT | dev |
@@ -41,8 +41,8 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | ergebnis/agent-detector | 2.0.0 | MIT | dev |
 | evenement/evenement | 3.0.2 | MIT | dev |
 | fidry/cpu-core-counter | 1.4.1 | MIT | dev |
-| friendsofphp/php-cs-fixer | 3.95.32 | MIT | dev |
-| giggsey/libphonenumber-for-php-lite | 9.0.43 | Apache-2.0 | runtime |
+| friendsofphp/php-cs-fixer | 3.95.33 | MIT | dev |
+| giggsey/libphonenumber-for-php-lite | 9.0.46 | Apache-2.0 | runtime |
 | guzzlehttp/psr7 | 3.2.0 | MIT | runtime |
 | jean85/pretty-package-versions | 2.1.1 | MIT | runtime |
 | league/flysystem | 3.36.0 | MIT | runtime |
@@ -52,18 +52,18 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | monolog/monolog | 3.12.1 | MIT | runtime |
 | myclabs/deep-copy | 1.14.0 | MIT | dev |
 | nikic/php-parser | 5.9.0 | BSD-3-Clause | dev |
-| openspout/openspout | 5.15.3 | MIT | runtime |
+| openspout/openspout | 5.15.5 | MIT | runtime |
 | paragonie/constant_time_encoding | 3.1.5 | MIT | runtime |
 | phar-io/manifest | 2.0.4 | BSD-3-Clause | dev |
 | phar-io/version | 3.2.1 | BSD-3-Clause | dev |
 | phpdocumentor/reflection-common | 2.2.1 | MIT | runtime |
 | phpdocumentor/reflection-docblock | 6.0.3 | MIT | runtime |
 | phpdocumentor/type-resolver | 2.1.0 | MIT | runtime |
-| phpstan/extension-installer | 1.4.3 | MIT | dev |
+| phpstan/extension-installer | 1.4.4 | MIT | dev |
 | phpstan/phpdoc-parser | 2.6.1 | MIT | runtime |
-| phpstan/phpstan | 2.3.7 | MIT | dev |
-| phpstan/phpstan-doctrine | 2.1.2 | MIT | dev |
-| phpstan/phpstan-symfony | 2.1.1 | MIT | dev |
+| phpstan/phpstan | 2.4.1 | MIT | dev |
+| phpstan/phpstan-doctrine | 2.1.10 | MIT | dev |
+| phpstan/phpstan-symfony | 2.1.3 | MIT | dev |
 | phpunit/php-code-coverage | 14.5.2 | BSD-3-Clause | dev |
 | phpunit/php-file-iterator | 7.0.2 | BSD-3-Clause | dev |
 | phpunit/php-invoker | 7.0.0 | BSD-3-Clause | dev |
@@ -86,9 +86,9 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | react/socket | 1.17.0 | MIT | dev |
 | react/stream | 1.4.0 | MIT | dev |
 | sebastian/cli-parser | 5.0.1 | BSD-3-Clause | dev |
-| sebastian/comparator | 8.4.0 | BSD-3-Clause | dev |
+| sebastian/comparator | 8.4.1 | BSD-3-Clause | dev |
 | sebastian/complexity | 6.0.0 | BSD-3-Clause | dev |
-| sebastian/diff | 9.0.1 | BSD-3-Clause | dev |
+| sebastian/diff | 9.0.2 | BSD-3-Clause | dev |
 | sebastian/environment | 9.3.3 | BSD-3-Clause | dev |
 | sebastian/exporter | 8.2.1 | BSD-3-Clause | dev |
 | sebastian/file-filter | 1.0.0 | BSD-3-Clause | dev |
@@ -106,7 +106,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | spomky-labs/cbor-php | 3.5.0 | MIT | runtime |
 | spomky-labs/otphp | 11.6.0 | MIT | runtime |
 | spomky-labs/pki-framework | 1.6.4 | MIT | runtime |
-| staabm/side-effects-detector | 1.0.5 | MIT | dev |
+| staabm/side-effects-detector | 1.0.6 | MIT | dev |
 | symfony/asset | 8.2.2 | MIT | runtime |
 | symfony/browser-kit | 8.2.2 | MIT | dev |
 | symfony/cache | 8.2.2 | MIT | runtime |
@@ -174,7 +174,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | symfony/yaml | 8.2.2 | MIT | runtime |
 | twig/twig | 3.32.1 | BSD-3-Clause | runtime |
 | web-auth/cose-lib | 4.9.0 | MIT | runtime |
-| web-auth/webauthn-lib | 5.3.18 | MIT | runtime |
+| web-auth/webauthn-lib | 5.3.19 | MIT | runtime |
 | webmozart/assert | 2.5.1 | MIT | runtime |
 | willdurand/negotiation | 3.1.0 | MIT | runtime |
 
