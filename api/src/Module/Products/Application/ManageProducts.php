@@ -274,9 +274,10 @@ final readonly class ManageProducts implements DeclaresAuditActions
             if (null !== $input->priceReached && $product->priceReached($input->priceReached, $now)) {
                 $changed[] = 'priceNotReached';
             }
-            // A cost read in from a file under a price the row leaves is a cost moving under a kept price, as a receipt's
-            // is; a price given beside it is its author's choice, and a cost typed here is seen beside its price.
-            if (CostChangeSource::Import === $costSource && \in_array('costPrice', $changed, true) && !\in_array('unitPriceNet', $changed, true)) {
+            // A cost read in from a file naming no price is a cost moving under a kept price, as a receipt's is; a price
+            // named beside it is its author's choice, the one already in force included, and a cost typed here is seen
+            // beside its price.
+            if (CostChangeSource::Import === $costSource && \in_array('costPrice', $changed, true) && null === $input->priceReached) {
                 $changed = array_values(array_unique([...$changed, ...$this->priceMove->after($company, $product, $costBefore, $now)]));
             }
             if ([] !== $changed) {

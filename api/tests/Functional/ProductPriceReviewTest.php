@@ -17,6 +17,7 @@ use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Tenancy\Domain\Model\Company;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -296,6 +297,30 @@ final class ProductPriceReviewTest extends ApiTestCase
         self::assertSame([], $this->effects());
         $this->getJson($this->path());
         self::assertSame(['1100.0000', '1400.0000', null], [$this->json()['costPrice'] ?? null, $this->json()['unitPriceNet'] ?? null, $this->review()]);
+    }
+
+    /** A file that states the price already in force has stated a price all the same: no other one is written for it. */
+    #[DataProvider('statedAsItIs')]
+    public function testAnImportedCostBesideThePriceInForceLeavesThatPrice(string $onCostChange, string $priceColumn): void
+    {
+        $this->em()->persist(new Setting(SettingAddress::company($this->company), 'article.price_on_cost_change', $onCostChange, self::heldNow()));
+        $this->em()->flush();
+        $this->signedIn(['company.read', 'product.read', 'product.write', 'product.cost.read']);
+        $this->importCosts("reference,name,cost_price\nART-001,Perceuse,1000\n");
+
+        $this->importCosts("reference,name,$priceColumn,cost_price\nART-001,Perceuse,1250,1100\n");
+
+        self::assertSame([], $this->effects());
+        $this->getJson($this->path());
+        self::assertSame(['1100.0000', '1250.0000', null], [$this->json()['costPrice'] ?? null, $this->json()['unitPriceNet'] ?? null, $this->review()]);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function statedAsItIs(): iterable
+    {
+        yield 'prices that follow their cost' => ['follow', 'unit_price_net'];
+        yield 'prices offered to review' => ['offer', 'unit_price_net'];
+        yield 'the price taxes included, no tax to add' => ['follow', 'unit_price_gross'];
     }
 
     public function testAnImportedCostMovesThePriceOfACompanyFollowingTheMargin(): void
