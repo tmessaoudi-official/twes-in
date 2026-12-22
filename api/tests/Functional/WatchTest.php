@@ -362,6 +362,23 @@ final class WatchTest extends ApiTestCase
         self::assertSame([], $this->rows('stock.running_out'), 'a loss taken back never happened');
     }
 
+    /** A cancelled delivery note put its goods back: they never left, so they hurry nobody into ordering more. */
+    public function testGoodsACancelledDeliveryNoteBroughtBackSetNoPace(): void
+    {
+        $this->signedIn(['company.read', 'product.read', 'stock.read', 'stock.write']);
+        // Twenty on hand of each and a hundred gone: 20 x 30 < 100 x 7, inside the default seven days' lead.
+        foreach (['GANT' => '120', 'VIS' => '20'] as $reference => $received) {
+            $this->receive($reference, $received);
+            $this->deliver($reference, '100');
+        }
+        $cancelled = $this->em()->getRepository(StockMovement::class)->findOneBy(['product' => $this->products['VIS'], 'sourceType' => StockMovement::SOURCE_DELIVERY_NOTE]);
+        self::assertNotNull($cancelled);
+        $this->em()->persist(StockMovement::returnOfNote([$cancelled], self::heldNow()));
+        $this->em()->flush();
+
+        self::assertSame([$this->products['GANT']], array_column($this->rows('stock.running_out'), 1), 'only the goods still gone set a pace');
+    }
+
     private function lose(string $reference, string $quantity): void
     {
         $this->postJson($this->company().'/stock-movements', ['operation' => 'loss', 'productId' => $this->products[$reference], 'locationId' => $this->location()->getId()->toRfc4122(), 'quantity' => $quantity, 'reason' => 'broken']);

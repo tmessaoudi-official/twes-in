@@ -30,6 +30,7 @@ final class AllowedJoinsTest extends KernelTestCase
         'Module/DeliveryNotes/Infrastructure/Watch/DeliveryNoteWatch.php -> customer',
         'Module/Expenses/Infrastructure/Reports/ExpensesBySupplierReport.php -> vendor',
         'Module/Expenses/Infrastructure/Watch/ExpenseWatch.php -> vendor',
+        'Module/Inventory/Infrastructure/Reports/CancelledNoteGoods.php -> product',
         'Module/Inventory/Infrastructure/Reports/DeadStockReport.php -> product',
         'Module/Inventory/Infrastructure/Reports/StockMovementsReport.php -> product',
         'Module/Inventory/Infrastructure/Watch/ReceiptCostWatch.php -> product',

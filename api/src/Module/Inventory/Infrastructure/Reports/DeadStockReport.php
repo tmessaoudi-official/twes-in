@@ -107,7 +107,6 @@ final readonly class DeadStockReport implements DeclaresReport
             'delivery' => StockMovement::SOURCE_DELIVERY_NOTE,
             'merge' => StockMovement::SOURCE_MERGE,
             'out' => StockMovementKind::Out->value,
-            'in' => StockMovementKind::In->value,
         ];
         $join = '';
         $where = 'm.company_id = :company';
@@ -118,15 +117,7 @@ final readonly class DeadStockReport implements DeclaresReport
         }
         // A moment stored in UTC, read as the company's own day.
         $day = '(m.at AT TIME ZONE \'UTC\' AT TIME ZONE :zone)::date';
-        // A delivery note cancelled put its goods back under its own source: they were never sold. Goods of a product
-        // merged away since come back to the product kept, in its lot of the same code.
-        $sold = 'm.kind = :out AND m.source_type IN (:invoice, :delivery) AND NOT EXISTS (
-                    SELECT 1 FROM stock_movement back
-                      JOIN product bp ON bp.id = back.product_id
-                      LEFT JOIN stock_lot bl ON bl.id = back.lot_id
-                     WHERE back.source_type = m.source_type AND back.source_id = m.source_id
-                       AND '.KeptRecords::id('bp').' = '.KeptRecords::id('mp').'
-                       AND back.location_id = m.location_id AND bl.code IS NOT DISTINCT FROM ml.code AND back.kind = :in)';
+        $sold = 'm.kind = :out AND m.source_type IN (:invoice, :delivery) AND NOT '.CancelledNoteGoods::broughtBack('m', 'mp', 'ml');
         $rows = $this->connection->fetchAllAssociative(
             'SELECT g.product_id, p.name, p.reference, u.code AS unit, g.on_hand, g.last_sold,
                     CAST(:today AS date) - COALESCE(g.last_sold, g.first_in) AS quiet_days

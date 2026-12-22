@@ -17,6 +17,7 @@ use App\Module\Inventory\Domain\ValueObject\StockMovementKind;
 use App\Module\Inventory\Infrastructure\ApiPlatform\Security\StockPermission;
 use App\Module\Inventory\Infrastructure\Doctrine\StockKept;
 use App\Module\Inventory\Infrastructure\Module\InventoryModule;
+use App\Module\Inventory\Infrastructure\Reports\CancelledNoteGoods;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
 use App\Shared\Domain\ValueObject\Page;
@@ -200,7 +201,7 @@ final readonly class StockWatch implements DeclaresWatch
 
     /**
      * Days left is on-hand over the average daily quantity out, a move's or a merge's half that leaves being no quantity
-     * gone; what a product merged away sold and holds is read under the product kept, as the reports read it: a
+     * gone, nor what a cancelled delivery note brought back; what a product merged away sold and holds is read under the product kept, as the reports read it: a
      * product nothing left over the company's pace days (StockWatchSettings::PACE_DAYS) is not running out, and one with
      * nothing left on hand is its reorder point's business.
      *
@@ -217,9 +218,10 @@ final readonly class StockWatch implements DeclaresWatch
                    WHERE m.company_id = :company AND (l.kind <> :quarantine OR CAST(:quarantine_counted AS boolean)) GROUP BY '.KeptRecords::id('mp').'
              ), pace AS (
                   SELECT '.KeptRecords::id('mp').' AS product_id, -SUM(m.quantity) AS gone
-                    FROM stock_movement m JOIN product mp ON mp.id = m.product_id
+                    FROM stock_movement m JOIN product mp ON mp.id = m.product_id LEFT JOIN stock_lot ml ON ml.id = m.lot_id
                    WHERE m.company_id = :company AND m.kind = :out AND m.source_type NOT IN (:move, :merge, :import_undo, :import_redo, :reversal) AND m.at >= :since
                      AND NOT EXISTS (SELECT 1 FROM stock_movement r WHERE r.reverses_movement_id = m.id)
+                     AND NOT '.CancelledNoteGoods::broughtBack('m', 'mp', 'ml').'
                    GROUP BY '.KeptRecords::id('mp').'
              )
              SELECT p.id, p.name, p.reference, h.on_hand::numeric(14, 3) AS on_hand, FLOOR(h.on_hand * :window / pace.gone)::int AS days_left, h.on_hand * :window / pace.gone AS ratio, '.self::UNIT.'
