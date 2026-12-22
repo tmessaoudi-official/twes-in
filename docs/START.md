@@ -117,7 +117,8 @@ This does three things, in order:
    (`infra/api/docker-entrypoint.sh`), it tells the companies that asked « Me prévenir » for a module this release brings
    (`app:modules:announce-arrivals`); each is told once, so a restart tells nobody again. It then chains the issued
    invoices and credit notes no hash chain holds yet, such as those issued before the chain existed, in their issue
-   order (`app:invoices:seal-chain`); a restart chains nothing twice. `make tools CMD='cd api && bin/console
+   order (`app:invoices:seal-chain`); a restart chains nothing twice. Last, it tells the companies whose support access an
+   update taken back ended (`app:support-access:tell-ended`), each once. `make tools CMD='cd api && bin/console
    app:invoices:verify-chain'` (or `--company=<id>`) walks every chain and names each place one does not hold.
    Every night at `app.data_check.at` (02:30, server time) the worker runs the data checks (`app:data:check`, below
    in § 9): the chains to their recorded ends, the issued documents' sums, numbers without gaps and rows pointing into

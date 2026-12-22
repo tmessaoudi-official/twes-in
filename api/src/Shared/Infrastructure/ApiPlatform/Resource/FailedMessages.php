@@ -19,7 +19,7 @@ use App\Shared\Infrastructure\Messenger\FailedMessageKind;
  * What the worker gave up on, after its retries, for the platform operator (docs/SPEC.md § 7, Messenger transport,
  * row 56): a signup ask or a password reset belongs to no company, so nobody else can see that it never left. The
  * messages wait in the failed transport until the operator runs `messenger:failed:retry` on the worker. An invitation
- * is also shown to its company, in « À surveiller ».
+ * is also shown to its company, in « À surveiller », and a mail to an account told to the operators, by its person's name.
  */
 #[ApiResource(
     shortName: 'FailedMessages',

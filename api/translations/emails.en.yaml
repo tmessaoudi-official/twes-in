@@ -136,6 +136,8 @@ notification:
         data_check_failed: 'The check “%label%” found something wrong in the data of %company% (problems found: %count%). The detail is in the server’s logs.'
         support_access_granted: '%by% opened %company% to the platform’s support, read-only, until %until%.'
         support_access_ended: '%by% closed the platform support’s access to %company%.'
+        support_access_ended_installation: 'The support access %operator% had to %company% until %until% was closed by the installation, which went back to an earlier version that cannot keep it to one person. You can open it again.'
+        support_access_ended_installation_unnamed: 'The support access to %company%, open until %until% to someone whose account no longer exists, was closed by the installation, which went back to an earlier version that cannot keep it to one person. You can open it again.'
         membership_role_changed: 'Your role in %company% is now “%label%”: what you may see and do there has changed.'
         membership_removed: 'You are no longer a member of %company% and can no longer reach it. To return, ask one of its owners to invite you again.'
         invitation_expired: 'The invitation sent to %email% to join %company% expired unused. You may send it again from “Members”.'

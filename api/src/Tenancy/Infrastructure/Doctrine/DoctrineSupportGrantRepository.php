@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tenancy\Infrastructure\Doctrine;
 
+use App\Tenancy\Application\Support\ManageSupportAccess;
 use App\Tenancy\Domain\Model\SupportGrant;
 use App\Tenancy\Domain\Repository\SupportGrantRepository;
 use Doctrine\DBAL\Types\Types;
@@ -45,6 +46,25 @@ final readonly class DoctrineSupportGrantRepository implements SupportGrantRepos
             ->getResult();
 
         return $live;
+    }
+
+    public function endedByTheInstallationUntold(): array
+    {
+        // A deleted account leaves its grants' ended_by_id empty too: the journal alone says the installation did it.
+        $ids = $this->entityManager->getConnection()->fetchFirstColumn(
+            <<<'SQL'
+                SELECT g.id
+                  FROM support_grant g
+                 WHERE g.ended_at IS NOT NULL AND g.end_told_at IS NULL AND g.ended_by_id IS NULL
+                   AND EXISTS (SELECT 1 FROM audit_log a
+                                WHERE a.entity_type = :type AND a.entity_id = g.id AND a.action = :ended AND a.actor_user_id IS NULL)
+                 ORDER BY g.id
+                   FOR UPDATE OF g
+                SQL,
+            ['type' => ManageSupportAccess::ENTITY_TYPE, 'ended' => ManageSupportAccess::ENDED],
+        );
+
+        return $this->entityManager->getRepository(SupportGrant::class)->findBy(['id' => $ids], ['id' => 'ASC']);
     }
 
     public function save(SupportGrant $grant): void

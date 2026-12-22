@@ -66,6 +66,7 @@ export const KNOWN_NOTIFICATION_TYPES = [
   'support_access.granted',
   'support_access.ended',
   'data.check_failed',
+  'mail.not_sent',
   'signup.awaiting_approval',
   'installation.update_available',
   'installation.rolled_back',
@@ -361,7 +362,8 @@ const RECORDS = new Map<string, NotificationRecord>([
     'module.arrived',
     { icon: 'extension', route: '/company/modules', permission: 'company.settings' },
   ],
-  // Another owner opened or closed « Accès du support »: the page where it is seen, and closed.
+  // Another owner opened or closed « Accès du support », or the installation closed it: the page where it is seen, closed,
+  // and opened again.
   [
     'support_access.granted',
     {
@@ -373,10 +375,27 @@ const RECORDS = new Map<string, NotificationRecord>([
   ],
   [
     'support_access.ended',
-    { icon: 'support_agent', route: '/company/support-access', permission: 'company.settings' },
+    {
+      icon: 'support_agent',
+      route: '/company/support-access',
+      permission: 'company.settings',
+      moments: ['until'],
+      variant: { field: 'cause', values: ['installation', 'installation_unnamed'] },
+    },
   ],
   // An operator's, about a company not theirs: the mail says it all, and there is nothing here to open.
   ['data.check_failed', { icon: 'notifications', route: null, permission: null }],
+  // An operator's: the platform's page counts the mails that never left and says how to send them again.
+  [
+    'mail.not_sent',
+    {
+      icon: 'mail',
+      route: '/platform',
+      permission: 'platform.messages.read',
+      // prettier-ignore
+      variant: { field: 'mail', values: ['account_deletion', 'account_deletion_kept', 'company_decision', 'notification', 'security_notice'] },
+    },
+  ],
   // An operator's: the company waits on the platform's page, where it is approved.
   [
     'signup.awaiting_approval',

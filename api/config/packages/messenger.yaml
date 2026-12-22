@@ -92,6 +92,7 @@ framework:
             App\Tenancy\Infrastructure\Invitation\InvitationToMail: async
             App\Tenancy\Infrastructure\Mail\CompanyDecisionToMail: async
             App\Inbox\Infrastructure\Mail\NotificationToMail: async
+            App\Inbox\Infrastructure\Mail\UnsentMail: async
             App\Demo\Infrastructure\Messenger\SandboxToBuild: demo
             App\Shared\Infrastructure\Events\ListenerToRun: events
             App\ImportExport\Infrastructure\Messenger\ImportToRun: imports

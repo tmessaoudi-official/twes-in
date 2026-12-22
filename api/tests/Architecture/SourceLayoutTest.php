@@ -92,6 +92,7 @@ final class SourceLayoutTest extends TestCase
         'App\ImportExport\Infrastructure\Scheduler\ForgetImportChangesEveryHour',
         'App\ImportExport\Infrastructure\Scheduler\ForgetImportJobsEveryHour',
         'App\Inbox\Infrastructure\Mail\NotificationToMail',
+        'App\Inbox\Infrastructure\Mail\UnsentMail',
         'App\Licensing\Infrastructure\Scheduler\TellLapsingSubscriptionsEveryHour',
         'App\Module\Customers\Infrastructure\Scheduler\MarkKeptCustomerContactsEveryNight',
         'App\Module\DeliveryNotes\Infrastructure\Scheduler\StoreMissingDeliveryNotePdfsEveryQuarterHour',

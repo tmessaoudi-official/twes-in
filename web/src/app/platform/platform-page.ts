@@ -171,8 +171,13 @@ const ACCOUNT_DONE: Readonly<Record<AccountAction, string>> = {
 
 /** The kinds of message the screens name; another is shown by its class name, as the worker's own commands show it. */
 const FAILED_KINDS: Readonly<Record<string, string>> = {
+  AccountDeletionKeptToMail: 'account_deletion_kept',
+  AccountDeletionToMail: 'account_deletion',
+  CompanyDecisionToMail: 'company_decision',
   InvitationToMail: 'invitation',
+  NotificationToMail: 'notification',
   PasswordResetAsked: 'password_reset',
+  SecurityNoticeToMail: 'security_notice',
   SignupAsked: 'signup',
 };
 import { Feedback } from '../shared/feedback/feedback';

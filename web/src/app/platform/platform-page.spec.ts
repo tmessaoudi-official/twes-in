@@ -112,7 +112,11 @@ class StaticLoader implements TranslateLoader {
           title: 'Messages non partis',
           total: 'Non partis : {{count}}',
           retry: 'Relancez-les sur le worker :',
-          kinds: { invitation: 'Invitations', password_reset: 'Mots de passe oubliés' },
+          kinds: {
+            invitation: 'Invitations',
+            password_reset: 'Mots de passe oubliés',
+            security_notice: 'Avis de sécurité',
+          },
         },
         demand: {
           title: 'Modules attendus',
@@ -2603,19 +2607,20 @@ describe('PlatformPage', () => {
     expect(query('platform-failed')).toBeNull();
 
     failed.set({
-      total: 3,
+      total: 4,
       kinds: [
         { kind: 'PasswordResetAsked', count: 2 },
+        { kind: 'SecurityNoticeToMail', count: 1 },
         { kind: 'SomethingNew', count: 1 },
       ],
     });
     fixture.detectChanges();
 
-    expect(query('platform-failed-total')?.textContent).toContain('Non partis : 3');
+    expect(query('platform-failed-total')?.textContent).toContain('Non partis : 4');
     const kinds = Array.from(
       query('platform-failed')!.querySelectorAll('[data-testid^="failed-kind-"]'),
     ).map((item) => item.textContent?.replace(/\s+/g, ' ').trim());
-    expect(kinds).toEqual(['Mots de passe oubliés 2', 'SomethingNew 1']);
+    expect(kinds).toEqual(['Mots de passe oubliés 2', 'Avis de sécurité 1', 'SomethingNew 1']);
     expect(query('platform-failed')?.textContent).toContain('messenger:failed:retry');
   });
   // docs/SPEC.md § 7, support access as a bug: an operator in no company finds here every company opened to support.

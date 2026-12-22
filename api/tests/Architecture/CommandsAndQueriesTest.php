@@ -25,6 +25,7 @@ use App\Identity\Application\Mfa\Totp\BeginTotpReplacement;
 use App\ImportExport\Application\Undo\PutBackImportChanges;
 use App\Inbox\Application\NotificationCentre;
 use App\Inbox\Application\NotificationPreferences;
+use App\Inbox\Application\Unsent\TellOperatorsOfUnsentMail;
 use App\Installation\Application\TellInstallation;
 use App\Licensing\Application\TellLapsingSubscriptions;
 use App\Module\DeliveryNotes\Application\Invoices\DeliverInvoices;
@@ -53,6 +54,7 @@ use App\Tenancy\Application\Seed\SeedPlatform;
 use App\Tenancy\Application\Session\PinCompanyAtSignIn;
 use App\Tenancy\Application\Session\SwitchWorkingCompany;
 use App\Tenancy\Application\Signup\RequestSignup;
+use App\Tenancy\Application\Support\TellGrantsEndedByTheInstallation;
 use App\Texts\Application\FollowMovedTexts;
 use PHPUnit\Framework\TestCase;
 
@@ -115,6 +117,8 @@ final class CommandsAndQueriesTest extends TestCase
         TellInstallation::class => 'a line of the shop\'s own script, with no actor: it changes nothing but the notifications it leaves, which are its record',
         TellLapsingSubscriptions::class => 'a scheduled run with no actor: it marks the end of covered time told, outside the terms and their version, and its notification is the signal',
         TellClosedCompaniesNearRemoval::class => 'a scheduled run with no actor: it marks the company told, outside its version, and its notification is the signal',
+        TellOperatorsOfUnsentMail::class => 'the worker telling of a mail it gave up on, with no actor: it changes nothing but the notifications it leaves, which are its record',
+        TellGrantsEndedByTheInstallation::class => 'a start with no actor: the end it tells of is journalled by the installation that gave it, and its notification is the signal',
         FollowMovedTexts::class => 'the start moving a wording, unchanged, to the file its text now ships in, which no person changes; the wording\'s own change stays audited by OverrideText, and the move is logged',
     ];
 

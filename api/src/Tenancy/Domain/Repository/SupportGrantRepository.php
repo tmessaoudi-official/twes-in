@@ -25,5 +25,13 @@ interface SupportGrantRepository
      */
     public function liveAt(\DateTimeImmutable $now, int $limit, Uuid $reader): array;
 
+    /**
+     * The grants the installation ended, by the journal's own word, whose company is not told yet, in the order they were
+     * made and held until the transaction ends: two containers starting together tell each once.
+     *
+     * @return list<SupportGrant>
+     */
+    public function endedByTheInstallationUntold(): array;
+
     public function save(SupportGrant $grant): void;
 }

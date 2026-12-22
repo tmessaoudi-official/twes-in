@@ -782,14 +782,14 @@ export const routes: Routes = [
           {
             path: 'fiscal/taxes',
             title: 'nav.taxes',
-            canActivate: [permissionGuard(SETTINGS_NAV, '/fiscal/taxes')],
+            ...textsPart('fiscal', permissionGuard(SETTINGS_NAV, '/fiscal/taxes')),
             loadComponent: () =>
               import('./fiscal/fiscal-taxes-page').then((m) => m.FiscalTaxesPage),
           },
           {
             path: 'fiscal/units',
             title: 'nav.units',
-            canActivate: [permissionGuard(SETTINGS_NAV, '/fiscal/units')],
+            ...textsPart('fiscal', permissionGuard(SETTINGS_NAV, '/fiscal/units')),
             loadComponent: () =>
               import('./fiscal/fiscal-units-page').then((m) => m.FiscalUnitsPage),
           },

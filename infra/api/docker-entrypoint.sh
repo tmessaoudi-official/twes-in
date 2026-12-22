@@ -62,6 +62,9 @@ if [ "$1" = 'frankenphp' ] || [ "$1" = 'php' ] || [ "$1" = 'bin/console' ]; then
 			# Issued documents no hash chain holds yet, such as those issued before the chain existed, chained in their
 			# issue order. Each series is held while it is sealed, so every start may run it, the worker's beside the API's.
 			start_step app:invoices:seal-chain php bin/console app:invoices:seal-chain --no-interaction
+			# The support access an update taken back ended (scripts/onprem/lib/end-named-grants.sql), told to its company by
+			# the first release that has the words. Each grant is told once, so every start may run it.
+			start_step app:support-access:tell-ended php bin/console app:support-access:tell-ended --no-interaction
 		fi
 	fi
 fi

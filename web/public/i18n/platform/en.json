@@ -323,8 +323,13 @@
       "total": "{{count}} {count, plural, one {message was not sent after its retries} other {messages were not sent after their retries}}.",
       "retry": "They wait on the server. Once the cause is fixed, send them again from the worker service:",
       "kinds": {
+        "account_deletion": "Account deletions",
+        "account_deletion_kept": "Accounts kept",
+        "company_decision": "Decisions on a company",
         "invitation": "Invitations",
+        "notification": "Notifications",
         "password_reset": "Forgotten passwords",
+        "security_notice": "Security notices",
         "signup": "Sign-ups"
       }
     },

@@ -25,6 +25,7 @@ use App\ImportExport\Infrastructure\Messenger\RunImportJob;
 use App\ImportExport\Infrastructure\Scheduler\ForgetImportChangesEveryHour;
 use App\ImportExport\Infrastructure\Scheduler\ForgetImportJobsEveryHour;
 use App\Inbox\Infrastructure\Mail\NotificationToMailHandler;
+use App\Inbox\Infrastructure\Mail\UnsentMailHandler;
 use App\Licensing\Infrastructure\Scheduler\TellLapsingSubscriptionsEveryHour;
 use App\Module\Customers\Infrastructure\Scheduler\MarkKeptCustomerContactsEveryNight;
 use App\Module\DeliveryNotes\Infrastructure\Scheduler\StoreMissingDeliveryNotePdfsEveryQuarterHour;
@@ -72,6 +73,7 @@ final class BackgroundWorkScopeTest extends TestCase
         RemoveExpiredSessionsEveryHour::class => 'every session at once, on purpose: a session goes by its expiry alone, and it names no company in a column',
         InvitationToMailHandler::class => 'the invitation by its id, and the company that invitation names',
         NotificationToMailHandler::class => 'the person and the company the message names, both by id',
+        UnsentMailHandler::class => 'the account by its id, no company: told to the operators, whose own notices belong to none',
         PasswordResetAskedHandler::class => 'an address, no company: a password belongs to the account',
         PurgeFailedSignInAddressesEveryNight::class => 'every company at once, on purpose: a failed sign-in is purged by its age alone, and it names no company',
         SecurityNoticeToMailHandler::class => 'the account by its id, no company: how a person signs in belongs to the account',

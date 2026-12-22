@@ -163,7 +163,9 @@ an update found unhealthy is taken back by the `twes` the update started with, t
 When the « Mise à jour … annulée » mail from such an update says nothing of « Accès du support », end them by hand. On
 the shop's computer, in the checkout, `git show <the tag taken back from>:scripts/onprem/lib/end-named-grants.sql | …
 deploy.sh --compose <values> exec -T postgres psql -U twes -d twes -v ON_ERROR_STOP=1 -qtAX` prints how many it ended,
-each journalled as « Accès du support » ended by the installation. Untried on a shop; the statement is the one
+each journalled as « Accès du support » ended by the installation. Each company's owners are told which access was closed
+and why, in the application and by mail, when a release that has the words next starts (`app:support-access:tell-ended`,
+which this release brings). Untried on a shop; the statement is the one
 `EndNamedGrantsTest` runs and `twes.test.sh` hands to the database.
 
 ## Patch a release
@@ -595,7 +597,8 @@ The deep health turns red when a message waited over 600 seconds or any message 
    never waits behind one.
 2. What waits: `docker compose … exec api bin/console messenger:stats`.
 3. What failed for good after three tries: `… exec api bin/console messenger:failed:show`. Fix the cause (the mail
-   relay, usually), then `messenger:failed:retry`.
+   relay, usually), then `messenger:failed:retry`. The operators are told by the bell whose mail never left, and
+   « Plateforme » counts them.
 4. Restart the worker: `docker compose … restart worker`. With api and worker restarted together on a live cache, start
    one after the other.
 

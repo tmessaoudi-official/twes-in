@@ -57,6 +57,10 @@ class SupportGrant
     #[ORM\JoinColumn(name: 'ended_by_id', nullable: true, onDelete: 'SET NULL')]
     private ?User $endedBy = null;
 
+    /** When the company was told the installation ended it, no owner having; null for every other grant. */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $endToldAt = null;
+
     /** The one operator the owner opened it to; null when it names no one, or once that account is deleted. */
     #[ORM\ManyToOne(targetEntity: User::class)]
     #[ORM\JoinColumn(name: 'operator_id', nullable: true, onDelete: 'SET NULL')]
@@ -168,5 +172,14 @@ class SupportGrant
         }
         $this->endedAt = $now;
         $this->endedBy = $by;
+    }
+
+    /** The company is told of the end the installation gave it: once, whatever start says it. */
+    public function endTold(\DateTimeImmutable $now): void
+    {
+        if (null === $this->endedAt || null !== $this->endToldAt) {
+            throw new \LogicException('A support grant tells its end once, after it.');
+        }
+        $this->endToldAt = $now;
     }
 }

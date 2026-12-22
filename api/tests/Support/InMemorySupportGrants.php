@@ -34,6 +34,12 @@ final class InMemorySupportGrants implements SupportGrantRepository
         return \array_slice(array_values(array_filter($this->grants, static fn (SupportGrant $grant): bool => $grant->isLiveAt($now) && $grant->opensTo($reader))), 0, $limit);
     }
 
+    public function endedByTheInstallationUntold(): array
+    {
+        // The journal says it, which this double does not hold: TellEndedSupportGrantsTest reads the real one.
+        return [];
+    }
+
     public function save(SupportGrant $grant): void
     {
         $this->grants[$grant->getId()->toRfc4122()] = $grant;

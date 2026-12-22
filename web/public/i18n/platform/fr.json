@@ -323,8 +323,13 @@
       "total": "{{count}} {count, plural, one {message n’est pas parti après ses essais} other {messages ne sont pas partis après leurs essais}}.",
       "retry": "Ils attendent sur le serveur. Une fois la cause réglée, relancez-les depuis le service worker :",
       "kinds": {
+        "account_deletion": "Suppressions de compte",
+        "account_deletion_kept": "Comptes gardés",
+        "company_decision": "Décisions sur une entreprise",
         "invitation": "Invitations",
+        "notification": "Notifications",
         "password_reset": "Mots de passe oubliés",
+        "security_notice": "Avis de sécurité",
         "signup": "Inscriptions"
       }
     },

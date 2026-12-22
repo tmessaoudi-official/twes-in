@@ -128,6 +128,9 @@ import frSettingsRefusals from '../../public/i18n/settings-refusals/fr.json';
 import arLabels from '../../public/i18n/labels/ar.json';
 import enLabels from '../../public/i18n/labels/en.json';
 import frLabels from '../../public/i18n/labels/fr.json';
+import arFiscal from '../../public/i18n/fiscal/ar.json';
+import enFiscal from '../../public/i18n/fiscal/en.json';
+import frFiscal from '../../public/i18n/fiscal/fr.json';
 import arLicensing from '../../public/i18n/licensing/ar.json';
 import enLicensing from '../../public/i18n/licensing/en.json';
 import frLicensing from '../../public/i18n/licensing/fr.json';
@@ -220,6 +223,7 @@ const parts: Record<string, Record<string, unknown>> = {
   'stock-count': { fr: frStockCount, en: enStockCount, ar: arStockCount },
   'stock-moves': { fr: frStockMoves, en: enStockMoves, ar: arStockMoves },
   'stock-plan': { fr: frStockPlan, en: enStockPlan, ar: arStockPlan },
+  fiscal: { fr: frFiscal, en: enFiscal, ar: arFiscal },
   licensing: { fr: frLicensing, en: enLicensing, ar: arLicensing },
   'price-lists': { fr: frPriceLists, en: enPriceLists, ar: arPriceLists },
   texts: { fr: frTexts, en: enTexts, ar: arTexts },
@@ -770,6 +774,7 @@ describe('counted time', () => {
 // errors and payment methods, and the shell's subscription bar (docs/SPEC.md § 7, the two parts).
 describe('the texts a page alone says', () => {
   const keptByOthers: Record<string, string[]> = {
+    fiscal: [],
     price_lists: ['fields'],
     licensing: ['errors', 'notice', 'payment', 'title'],
   };

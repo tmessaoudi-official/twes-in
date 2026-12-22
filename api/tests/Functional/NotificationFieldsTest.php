@@ -26,13 +26,7 @@ final class NotificationFieldsTest extends KernelTestCase
      * What a sentence may write as it is sent: names, document numbers, release tags, counts of things, the stage and
      * days late.
      */
-    private const array PLAIN = ['product', 'reference', 'establishment', 'location', 'company', 'by', 'customer', 'number', 'description', 'display_name', 'label', 'stage', 'days_late', 'email', 'count', 'counted', 'differences', 'currency', 'version', 'previous'];
-
-    /**
-     * A code is no word: a sentence writes one only where it says whose it is, a unit's or a tax's the company typed.
-     * What an invoice's rules refused, « line_date_order », is said in words.
-     */
-    private const array SAYING_A_CODE = ['notification.types.invoice_late_fee_not_drafted_unit_missing', 'notification.types.invoice_late_fee_not_drafted_tax_retired'];
+    private const array PLAIN = ['code', 'product', 'reference', 'establishment', 'location', 'company', 'by', 'customer', 'number', 'description', 'display_name', 'label', 'stage', 'days_late', 'email', 'count', 'counted', 'differences', 'currency', 'version', 'previous', 'operator', 'person'];
 
     public function testEverySentencesFigureIsDeclaredOnItsKindOrIsPlainWords(): void
     {

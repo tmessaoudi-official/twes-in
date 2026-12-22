@@ -137,6 +137,8 @@ notification:
         data_check_failed: 'Le contrôle « %label% » a trouvé des anomalies dans les données de %company% (nombre d’anomalies : %count%). Le détail est dans les journaux du serveur.'
         support_access_granted: '%by% a ouvert %company% au support de la plateforme, en lecture seule, jusqu’au %until%.'
         support_access_ended: '%by% a fermé l’accès du support de la plateforme à %company%.'
+        support_access_ended_installation: 'L’accès du support que %operator% avait à %company% jusqu’au %until% a été fermé par l’installation, revenue à une version antérieure qui ne sait pas le réserver à une seule personne. Vous pouvez l’ouvrir à nouveau.'
+        support_access_ended_installation_unnamed: 'L’accès du support à %company%, ouvert jusqu’au %until% à une personne dont le compte n’existe plus, a été fermé par l’installation, revenue à une version antérieure qui ne sait pas le réserver à une seule personne. Vous pouvez l’ouvrir à nouveau.'
         membership_role_changed: 'Votre rôle dans %company% est maintenant « %label% » : ce que vous pouvez y voir et y faire a changé.'
         membership_removed: 'Vous ne faites plus partie de %company% : vous n’y avez plus accès. Pour y revenir, demandez à l’un de ses propriétaires de vous inviter à nouveau.'
         invitation_expired: 'L’invitation envoyée à %email% pour rejoindre %company% a expiré sans être utilisée. Vous pouvez l’envoyer à nouveau depuis « Membres ».'
