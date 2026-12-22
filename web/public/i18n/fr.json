@@ -135,7 +135,7 @@
     "customer": {
       "read": "Voir les clients",
       "write": "Créer et modifier les clients",
-      "remove": "Supprimer et fusionner les clients"
+      "remove": "Supprimer et fusionner les clients, supprimer leurs contacts et les groupes"
     },
     "delivery_note": {
       "read": "Voir les bons de livraison",
@@ -177,7 +177,7 @@
     "stock": {
       "read": "Voir le stock",
       "write": "Enregistrer les mouvements de stock",
-      "remove": "Supprimer les emplacements de stock",
+      "remove": "Supprimer les emplacements de stock et les étages du plan",
       "sell_short": "Confirmer une vente au-delà du stock"
     },
     "user": {

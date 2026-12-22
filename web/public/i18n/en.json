@@ -135,7 +135,7 @@
     "customer": {
       "read": "See customers",
       "write": "Create and edit customers",
-      "remove": "Delete and merge customers"
+      "remove": "Delete and merge customers, delete their contacts and the groups"
     },
     "delivery_note": {
       "read": "See delivery notes",
@@ -177,7 +177,7 @@
     "stock": {
       "read": "See stock",
       "write": "Record stock movements",
-      "remove": "Delete stock locations",
+      "remove": "Delete stock locations and the plan’s floors",
       "sell_short": "Confirm a sale beyond the stock"
     },
     "user": {
