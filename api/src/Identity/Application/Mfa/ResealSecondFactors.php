@@ -34,7 +34,12 @@ final readonly class ResealSecondFactors
         return $this->transactions->run(function () use ($previous): int {
             $resealed = [];
             $unreadable = 0;
-            foreach ($this->users->withTotpSecret() as $user) {
+            foreach ($this->users->withTotpSecret() as $listed) {
+                // Read again under its row's lock: an app removed or replaced since the list was read is not written back.
+                $user = $this->users->lockedOfId($listed->getId());
+                if (null === $user) {
+                    continue;
+                }
                 // The secret in force, and a new app's waiting beside it until confirmed: both move to the new key.
                 foreach (['inForce' => $user->getTotpSecret(), 'waiting' => $user->getTotpReplacementSecret()] as $which => $sealed) {
                     if (null === $sealed || null !== self::opened($this->current, $sealed)) {

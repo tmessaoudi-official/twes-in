@@ -53,6 +53,7 @@ final readonly class ChangePassword implements DeclaresAuditActions
     public function handle(Uuid $userId, string $currentPassword, string $newPassword): void
     {
         $user = $this->users->ofId($userId);
+        $proved = $user?->getPasswordHash();
         if (null === $user || !$this->passwords->matches($user, $currentPassword, 'password_change')) {
             throw $this->refuse($userId, NewPasswordRefused::CURRENT_PASSWORD);
         }
@@ -68,7 +69,13 @@ final readonly class ChangePassword implements DeclaresAuditActions
             throw $this->refuse($userId, $refused->reason);
         }
 
-        $this->transactions->run(function () use ($user, $newPassword, $breached): void {
+        $changed = $this->transactions->run(function () use ($userId, $proved, $newPassword, $breached): bool {
+            // Read again under the row's lock: a password reset while this one was checked stands, and what was proved
+            // here is no longer the account's password.
+            $user = $this->users->lockedOfId($userId);
+            if (null === $user || $user->getPasswordHash() !== $proved) {
+                return false;
+            }
             $user->setPasswordHash($this->hasher->hash($newPassword), $this->clock->now());
             $this->users->save($user);
             // The new stamp ends every session, this one too; the devices list says so at once.
@@ -78,7 +85,12 @@ final readonly class ChangePassword implements DeclaresAuditActions
             }
             $this->audit->record(new AuditEntry('user', $user->getId(), self::CHANGED, $user->getId()));
             $this->notices->tell($user->getId(), SecurityChange::PasswordChanged);
+
+            return true;
         });
+        if (!$changed) {
+            throw $this->refuse($userId, NewPasswordRefused::CURRENT_PASSWORD);
+        }
     }
 
     private function refuse(Uuid $userId, string $reason): NewPasswordRefused

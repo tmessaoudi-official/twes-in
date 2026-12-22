@@ -14,6 +14,7 @@ use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Application\StepUp\StepUpRequired;
 use App\Identity\Application\TotpCodes;
 use App\Identity\Domain\Repository\UserRepository;
+use App\Shared\Application\Transactions;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Uid\Uuid;
@@ -35,6 +36,7 @@ final readonly class BeginTotpReplacement
         #[Autowire(param: 'app.mfa.issuer')]
         private string $issuer,
         private ClockInterface $clock,
+        private Transactions $transactions,
     ) {
     }
 
@@ -54,8 +56,15 @@ final readonly class BeginTotpReplacement
         }
 
         $secret = $this->totp->generateSecret();
-        $user->beginTotpReplacement($this->cipher->encrypt($secret), $this->clock->now());
-        $this->users->save($user);
+        $this->transactions->run(function () use ($userId, $secret): void {
+            // Again under the row's lock: the app may have been removed meanwhile, and nothing is left to replace.
+            $user = $this->users->lockedOfId($userId);
+            if (null === $user || !$user->hasTotp()) {
+                throw new AuthenticatorNotEnrolled();
+            }
+            $user->beginTotpReplacement($this->cipher->encrypt($secret), $this->clock->now());
+            $this->users->save($user);
+        });
 
         // The plaintext secret leaves here exactly once, to be shown to its owner and never stored in clear.
         return new TotpEnrolment($secret, $this->totp->provisioningUri($secret, $user->getEmail()->value, $this->issuer));

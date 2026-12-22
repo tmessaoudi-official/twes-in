@@ -49,7 +49,8 @@ final readonly class ReplaceSecondFactors implements DeclaresAuditActions
     public function handle(Email $email, bool $withPasskeys): ReplacedSecondFactors
     {
         return $this->transactions->run(function () use ($email, $withPasskeys): ReplacedSecondFactors {
-            $user = $this->users->ofEmail($email) ?? throw new NoAccountHoldsAddress();
+            $named = $this->users->ofEmail($email) ?? throw new NoAccountHoldsAddress();
+            $user = $this->users->lockedOfId($named->getId()) ?? throw new NoAccountHoldsAddress();
 
             $authenticator = $user->hasTotp() || null !== $user->getTotpSecret();
             $codes = $this->recoveryCodes->countFor($user);

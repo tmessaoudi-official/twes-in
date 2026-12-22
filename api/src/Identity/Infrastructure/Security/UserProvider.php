@@ -11,6 +11,7 @@ namespace App\Identity\Infrastructure\Security;
 
 use App\Identity\Domain\Repository\UserRepository;
 use App\Identity\Domain\ValueObject\Email;
+use App\Shared\Application\Transactions;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Security\Core\Exception\UnsupportedUserException;
 use Symfony\Component\Security\Core\Exception\UserNotFoundException;
@@ -27,7 +28,7 @@ use Symfony\Component\Security\Core\User\UserProviderInterface;
  */
 final readonly class UserProvider implements UserProviderInterface, PasswordUpgraderInterface
 {
-    public function __construct(private UserRepository $users, private ClockInterface $clock)
+    public function __construct(private UserRepository $users, private ClockInterface $clock, private Transactions $transactions)
     {
     }
 
@@ -63,12 +64,15 @@ final readonly class UserProvider implements UserProviderInterface, PasswordUpgr
         if (!$user instanceof SecurityUser) {
             return;
         }
-        $account = $this->users->ofId($user->getId());
-        if (null === $account) {
-            return;
-        }
-        $account->upgradePasswordHash($newHashedPassword, $this->clock->now());
-        $this->users->save($account);
+        $this->transactions->run(function () use ($user, $newHashedPassword): void {
+            // Under the row's lock, and only over the hash just compared: a password changed meanwhile is not put back.
+            $account = $this->users->lockedOfId($user->getId());
+            if (null === $account || $account->getPasswordHash() !== $user->getPassword()) {
+                return;
+            }
+            $account->upgradePasswordHash($newHashedPassword, $this->clock->now());
+            $this->users->save($account);
+        });
     }
 
     private function notFound(string $identifier): UserNotFoundException

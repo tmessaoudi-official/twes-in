@@ -15,6 +15,7 @@ use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Application\StepUp\StepUpRequired;
 use App\Identity\Application\TotpCodes;
 use App\Identity\Domain\Repository\UserRepository;
+use App\Shared\Application\Transactions;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Uid\Uuid;
@@ -36,6 +37,7 @@ final readonly class BeginTotpEnrolment
         #[Autowire(param: 'app.mfa.issuer')]
         private string $issuer,
         private ClockInterface $clock,
+        private Transactions $transactions,
     ) {
     }
 
@@ -58,8 +60,15 @@ final readonly class BeginTotpEnrolment
         }
 
         $secret = $this->totp->generateSecret();
-        $user->beginTotpEnrolment($this->cipher->encrypt($secret), $this->clock->now());
-        $this->users->save($user);
+        $this->transactions->run(function () use ($userId, $secret): void {
+            // Again under the row's lock: an app confirmed meanwhile, in another tab, stays the one in force.
+            $user = $this->users->lockedOfId($userId) ?? throw new \DomainException('No such user.');
+            if ($user->hasTotp()) {
+                throw new SecondFactorAlreadyEnrolled();
+            }
+            $user->beginTotpEnrolment($this->cipher->encrypt($secret), $this->clock->now());
+            $this->users->save($user);
+        });
 
         // The plaintext secret leaves here exactly once, to be shown to its owner and never stored in clear.
         return new TotpEnrolment($secret, $this->totp->provisioningUri($secret, $user->getEmail()->value, $this->issuer));

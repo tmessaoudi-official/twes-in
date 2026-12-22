@@ -54,14 +54,15 @@ final readonly class RegisterPasskey implements DeclaresAuditActions
     public function handle(Uuid $userId, string $optionsJson, string $credentialJson, string $name): RegisteredPasskey
     {
         $now = $this->clock->now();
-        $user = $this->users->ofId($userId) ?? throw new PasskeyRefused();
         $verified = $this->ceremonies->verifyRegistration($optionsJson, $credentialJson);
 
         if ($this->passkeys->existsWithCredentialId($verified->credentialId)) {
             throw new PasskeyRefused();
         }
 
-        return $this->transactions->run(function () use ($user, $verified, $name, $now): RegisteredPasskey {
+        return $this->transactions->run(function () use ($userId, $verified, $name, $now): RegisteredPasskey {
+            // Under the account's lock: of two first factors added at once, one alone issues the recovery codes.
+            $user = $this->users->lockedOfId($userId) ?? throw new PasskeyRefused();
             $first = !$this->secondFactors->has($user);
             $passkey = new Passkey($user, $verified->credentialId, $verified->record, $name, $now, $verified->discoverable, $verified->host);
             $this->passkeys->save($passkey);

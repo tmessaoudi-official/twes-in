@@ -53,13 +53,14 @@ final readonly class RemoveAuthenticator implements DeclaresAuditActions
     public function handle(Uuid $userId): void
     {
         // Refused before a proof is asked: one given for a removal that cannot happen would be asked for nothing.
-        $this->refuseWhatCannotGo($userId);
+        $this->refuseWhatCannotGo($this->users->ofId($userId));
         if (!$this->stepUp->isRecent($userId)) {
             throw new StepUpRequired();
         }
         $this->transactions->run(function () use ($userId): void {
-            // Again inside: a company may have required it while the proof was given.
-            $user = $this->refuseWhatCannotGo($userId);
+            // Again under the account's lock: a company may have required it while the proof was given, or another
+            // session have removed it.
+            $user = $this->refuseWhatCannotGo($this->users->lockedOfId($userId));
 
             $user->disableTotp($this->clock->now());
             $this->users->save($user);
@@ -68,10 +69,8 @@ final readonly class RemoveAuthenticator implements DeclaresAuditActions
         });
     }
 
-    private function refuseWhatCannotGo(Uuid $userId): User
+    private function refuseWhatCannotGo(?User $user): User
     {
-        $user = $this->users->ofId($userId);
-
         if (null === $user || !$user->hasTotp()) {
             throw new AuthenticatorNotEnrolled();
         }

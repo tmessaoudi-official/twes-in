@@ -87,7 +87,18 @@ final class ChangePasswordTest extends TestCase
         self::assertContains('auth.password_breach_check_skipped', array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
     }
 
-    private function change(?bool $breached = false): ChangePassword
+    /** Its owner reset the password while this change was being checked: what was proved here is no longer the password. */
+    public function testAPasswordResetMeanwhileStands(): void
+    {
+        $reset = fn () => $this->user->setPasswordHash('hash:chosen-by-its-owner', new \DateTimeImmutable('2026-10-02'));
+
+        $this->assertRefused(NewPasswordRefused::CURRENT_PASSWORD, fn () => $this->change(meanwhile: $reset)->handle($this->user->getId(), self::CURRENT, self::NEXT));
+
+        self::assertSame('hash:chosen-by-its-owner', $this->user->getPasswordHash());
+        self::assertSame(['auth.password_change_refused'], array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
+    }
+
+    private function change(?bool $breached = false, ?\Closure $meanwhile = null): ChangePassword
     {
         $hasher = new class implements PasswordHasher {
             public function hash(string $plainPassword): string
@@ -103,7 +114,7 @@ final class ChangePasswordTest extends TestCase
 
         $clock = new MockClock('2026-10-02 12:00:00');
 
-        return new ChangePassword($this->users, $hasher, new PasswordAttempts($hasher, new RecordFailedLogin($this->users, new \App\Tests\Support\InMemoryAddressLocks(), new \App\Tests\Support\FixedCallerAddress(), $this->audit, new RecordedSecurityNotices(), new \App\Identity\Application\Account\AccountChanges(new \App\Tests\Support\InMemoryMemberships(), new \App\Tests\Support\RecordingLiveChanges()), new \App\Tests\Support\RecordingRealtimeCuts(), $this->transactions, $clock, 5, 50, 'PT15M'), \App\Tests\Support\InMemoryAddressLocks::lockOn($clock), $this->transactions), new NewPasswordPolicy(new FakeBreachedPasswordCheck($breached)), $this->audit, $this->transactions, $clock, new InMemorySessions(), new RecordedSecurityNotices());
+        return new ChangePassword($this->users, $hasher, new PasswordAttempts($hasher, new RecordFailedLogin($this->users, new \App\Tests\Support\InMemoryAddressLocks(), new \App\Tests\Support\FixedCallerAddress(), $this->audit, new RecordedSecurityNotices(), new \App\Identity\Application\Account\AccountChanges(new \App\Tests\Support\InMemoryMemberships(), new \App\Tests\Support\RecordingLiveChanges()), new \App\Tests\Support\RecordingRealtimeCuts(), $this->transactions, $clock, 5, 50, 'PT15M'), \App\Tests\Support\InMemoryAddressLocks::lockOn($clock), $this->transactions), new NewPasswordPolicy(new FakeBreachedPasswordCheck($breached, $meanwhile)), $this->audit, $this->transactions, $clock, new InMemorySessions(), new RecordedSecurityNotices());
     }
 
     private function assertRefused(string $reason, callable $act): void

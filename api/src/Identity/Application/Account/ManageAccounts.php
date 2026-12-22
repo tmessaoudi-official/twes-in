@@ -106,7 +106,7 @@ final readonly class ManageAccounts implements DeclaresAuditActions
         $ended = 0;
         foreach ($this->users->everyId() as $userId) {
             $ended += $this->transactions->run(function () use ($userId): int {
-                $user = $this->users->ofId($userId);
+                $user = $this->users->lockedOfId($userId);
                 if (null === $user) {
                     // Deleted since the ids were read: it holds no session left to end.
                     return 0;
@@ -162,9 +162,10 @@ final readonly class ManageAccounts implements DeclaresAuditActions
         });
     }
 
+    /** Under the row's lock, so what is decided on it stands when it is written: each caller is in a transaction. */
     private function accountOf(Uuid $userId): User
     {
-        return $this->users->ofId($userId) ?? throw new AccountNotFound(\sprintf('No account %s.', $userId->toRfc4122()));
+        return $this->users->lockedOfId($userId) ?? throw new AccountNotFound(\sprintf('No account %s.', $userId->toRfc4122()));
     }
 
     /** The entry names the account by its id, never by its address: the journal records names, not values. */

@@ -74,7 +74,7 @@ final readonly class ResetPassword implements DeclaresAuditActions
             if (null === $reset || !$reset->isUsableAt($now)) {
                 throw new ResetLinkNotUsable('That link cannot be used.');
             }
-            $user = $reset->getUser();
+            $user = $this->users->lockedOfId($reset->getUser()->getId()) ?? throw new ResetLinkNotUsable('That link cannot be used.');
             $user->setPasswordHash($this->hasher->hash($newPassword), $now);
             // Whoever used the mailed link holds the mailbox, so a lock from wrong guesses ends with it.
             $wasLocked = $this->lock->anyHolds($user, $now);

@@ -54,13 +54,14 @@ final readonly class RemovePasskey implements DeclaresAuditActions
     public function handle(Uuid $userId, Uuid $passkeyId): void
     {
         // Refused before a proof is asked: one given for a removal that cannot happen would be asked for nothing.
-        $this->refuseWhatCannotGo($userId, $passkeyId);
+        $this->refuseWhatCannotGo($this->users->ofId($userId), $passkeyId);
         if (!$this->stepUp->isRecent($userId)) {
             throw new StepUpRequired();
         }
         $this->transactions->run(function () use ($userId, $passkeyId): void {
-            // Again inside: a company may have required a second factor while the proof was given.
-            [$user, $passkey] = $this->refuseWhatCannotGo($userId, $passkeyId);
+            // Again under the account's lock: a company may have required a second factor while the proof was given, or
+            // another session may be removing the only other passkey.
+            [$user, $passkey] = $this->refuseWhatCannotGo($this->users->lockedOfId($userId), $passkeyId);
 
             $this->passkeys->remove($passkey);
             $this->audit->record(new AuditEntry('user', $user->getId(), self::REMOVED, $user->getId(), ['passkey' => $passkeyId->toRfc4122()]));
@@ -69,9 +70,8 @@ final readonly class RemovePasskey implements DeclaresAuditActions
     }
 
     /** @return array{User, Passkey} */
-    private function refuseWhatCannotGo(Uuid $userId, Uuid $passkeyId): array
+    private function refuseWhatCannotGo(?User $user, Uuid $passkeyId): array
     {
-        $user = $this->users->ofId($userId);
         $passkey = null === $user ? null : $this->passkeys->ofUserAndId($user, $passkeyId);
 
         if (null === $user || null === $passkey) {

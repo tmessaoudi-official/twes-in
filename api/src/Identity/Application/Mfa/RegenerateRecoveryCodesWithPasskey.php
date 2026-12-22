@@ -49,9 +49,10 @@ final readonly class RegenerateRecoveryCodesWithPasskey implements DeclaresAudit
     public function handle(Uuid $userId, string $optionsJson, string $credentialJson): array
     {
         $now = $this->clock->now();
-        $user = $this->users->ofId($userId) ?? throw new PasskeyRefused();
 
-        return $this->transactions->run(function () use ($user, $optionsJson, $credentialJson, $now): array {
+        return $this->transactions->run(function () use ($userId, $optionsJson, $credentialJson, $now): array {
+            // Under the account's lock: of two sets asked at once, the last replaces the other whole.
+            $user = $this->users->lockedOfId($userId) ?? throw new PasskeyRefused();
             // The passkey's new signature counter is saved by the verification, so it commits with the codes it paid for.
             $this->assertions->verify($user, $optionsJson, $credentialJson, $now);
             $codes = $this->issueRecoveryCodes->handle($user, $now);

@@ -53,7 +53,7 @@ final readonly class LiftPasswordLock implements DeclaresAuditActions
     public function lift(Uuid $userId, Uuid $actorUserId, ?Uuid $companyId, SecurityChange $told): bool
     {
         return $this->transactions->run(function () use ($userId, $actorUserId, $companyId, $told): bool {
-            $user = $this->users->ofId($userId) ?? throw new AccountNotFound(\sprintf('No account %s.', $userId->toRfc4122()));
+            $user = $this->users->lockedOfId($userId) ?? throw new AccountNotFound(\sprintf('No account %s.', $userId->toRfc4122()));
             $now = $this->clock->now();
             if (!$this->lock->anyHolds($user, $now)) {
                 return false;

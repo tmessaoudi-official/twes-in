@@ -18,6 +18,7 @@ use App\Identity\Application\Account\AccountChanges;
 use App\Identity\Application\Mfa\SecondFactorLockout;
 use App\Identity\Application\Security\SecurityChange;
 use App\Identity\Application\Security\SecurityNotices;
+use App\Identity\Domain\Model\User;
 use App\Identity\Domain\Repository\AddressLockRepository;
 use App\Identity\Domain\Repository\UserRepository;
 use App\Shared\Application\RealtimeCuts;
@@ -72,7 +73,7 @@ final readonly class RecordFailedLogin implements DeclaresAuditActions
 
     private function record(FailedLoginAttempt $attempt): void
     {
-        $user = null === $attempt->userId ? null : $this->users->ofId($attempt->userId);
+        $user = $this->accountOf($attempt);
         // The account is named by its id, and an address no account holds is nobody's to keep: the journal names, never holds values.
         $changes = ['reason' => $attempt->reason];
 
@@ -95,6 +96,20 @@ final readonly class RecordFailedLogin implements DeclaresAuditActions
         }
 
         $this->audit->record(new AuditEntry(LoginAudit::ENTITY_TYPE, $user?->getId(), LoginAudit::LOGIN_FAILED, null, $changes));
+    }
+
+    /**
+     * A guess is counted on the row read again under its lock, whatever this request read before it compared the
+     * password: guesses made at once from many addresses each add one, never the same one. The lock comes before the
+     * address's row, whose link to the account would otherwise hold the account's row against it.
+     */
+    private function accountOf(FailedLoginAttempt $attempt): ?User
+    {
+        if (null === $attempt->userId) {
+            return null;
+        }
+
+        return $attempt->wrongCredential ? $this->users->lockedOfId($attempt->userId) : $this->users->ofId($attempt->userId);
     }
 
     /** Told when the password is first locked from an address, and when it is locked everywhere; not when an address locks again. */

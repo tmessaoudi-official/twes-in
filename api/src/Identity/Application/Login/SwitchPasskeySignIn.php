@@ -59,7 +59,7 @@ final readonly class SwitchPasskeySignIn implements DeclaresAuditActions
         if ($on) {
             // Read before a proof is asked: a switch already on asks for nothing, and one that cannot be switched on is
             // refused rather than proved for nothing.
-            $user = $this->signedIn($userId);
+            $user = $this->signedIn($this->users->ofId($userId));
             if ($user->signsInWithPasskey()) {
                 return;
             }
@@ -69,11 +69,12 @@ final readonly class SwitchPasskeySignIn implements DeclaresAuditActions
             }
         }
         $this->transactions->run(function () use ($userId, $on, $now): void {
-            $user = $this->signedIn($userId);
+            $user = $this->signedIn($this->users->lockedOfId($userId));
             if ($user->signsInWithPasskey() === $on) {
                 return;
             }
-            // Again inside: the installation may have stopped allowing it while the proof was given.
+            // Again under the row's lock: the installation may have stopped allowing it, or the app or the passkey it
+            // needs have gone, while the proof was given.
             if ($on) {
                 $this->mayBeSwitchedOn($user);
             }
@@ -90,9 +91,9 @@ final readonly class SwitchPasskeySignIn implements DeclaresAuditActions
         return true === $this->settings->value(new SettingContext(), PasskeySignInSettings::ALLOWED);
     }
 
-    private function signedIn(Uuid $userId): User
+    private function signedIn(?User $user): User
     {
-        return $this->users->ofId($userId) ?? throw new \LogicException('The switch is the signed-in account\'s own.');
+        return $user ?? throw new \LogicException('The switch is the signed-in account\'s own.');
     }
 
     private function mayBeSwitchedOn(User $user): void

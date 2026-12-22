@@ -18,6 +18,7 @@ use App\Identity\Application\Account\DeleteOwnAccount;
 use App\Identity\Application\Account\ManageAccounts;
 use App\Identity\Domain\Repository\UserRepository;
 use App\Shared\Application\CurrentCompany;
+use App\Shared\Application\Transactions;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -33,12 +34,19 @@ final readonly class RecordSuccessfulLogin implements DeclaresAuditActions
         private CurrentCompany $currentCompany,
         private ClockInterface $clock,
         private PasswordLock $lock,
+        private Transactions $transactions,
     ) {
     }
 
     public function handle(Uuid $userId): void
     {
-        $user = $this->users->ofId($userId) ?? throw new \DomainException('A login succeeded for a user that does not exist.');
+        $this->transactions->run(fn () => $this->record($userId));
+    }
+
+    private function record(Uuid $userId): void
+    {
+        // Under the row's lock: the guesses it forgets are those counted by now, not when this request read the account.
+        $user = $this->users->lockedOfId($userId) ?? throw new \DomainException('A login succeeded for a user that does not exist.');
         $now = $this->clock->now();
         $user->recordSuccessfulLogin($now);
         $this->lock->forgetHere($userId);

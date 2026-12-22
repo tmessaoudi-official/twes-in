@@ -78,7 +78,13 @@ final readonly class ConfirmTotpEnrolment implements DeclaresAuditActions
             throw new SecondFactorRefused();
         }
 
-        return $this->transactions->run(function () use ($user, $timestep, $now): array {
+        return $this->transactions->run(function () use ($userId, $pending, $timestep, $now): array {
+            // Read again under the row's lock: the same code sent twice finds the app already in force, and a set-up
+            // begun again waits for a code of its own.
+            $user = $this->users->lockedOfId($userId) ?? throw new SecondFactorRefused();
+            if ($user->hasTotp() || $user->getTotpSecret() !== $pending) {
+                throw new SecondFactorRefused();
+            }
             $user->confirmTotpEnrolment($timestep, $now);
             $this->users->save($user);
 
