@@ -44,7 +44,7 @@ final readonly class VatByRateReport implements DeclaresReport
             )';
 
     /** A row's key: the tax's code and its rate, as the breakdown wrote them. */
-    private const string KEY = '/^([A-Za-z0-9_.-]{1,32})@(\d{1,3}(?:\.\d{1,3})?)$/';
+    private const string KEY = '/^([A-Za-z0-9_.-]{1,32})@(\d{1,3}(?:\.\d{1,3})?)$/D';
 
     public function __construct(private Connection $connection)
     {

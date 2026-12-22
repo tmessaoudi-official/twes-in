@@ -78,7 +78,7 @@ final class PaymentDeclarationResource
     public const string REJECT = 'reject_payment';
     /** A decision covers at most this many periods at once: a typo is not a decade of free service. */
     public const int MAX_PERIODS = 60;
-    private const string DAY = '/^\d{4}-\d{2}-\d{2}$/';
+    private const string DAY = '/^\d{4}-\d{2}-\d{2}$/D';
 
     #[ApiProperty(identifier: false, writable: false)]
     #[Groups([self::READ, CompanySubscriptionResource::READ])]

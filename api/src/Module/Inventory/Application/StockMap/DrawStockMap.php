@@ -382,7 +382,7 @@ final readonly class DrawStockMap
     private function codes(Company $company, StockLocation $source, string $firstCode, int $count): array
     {
         $first = TypedText::trimmed($firstCode);
-        if (1 !== preg_match('/^(.*?)([0-9]+)$/', $first, $found)) {
+        if (1 !== preg_match('/^(.*?)([0-9]+)$/D', $first, $found)) {
             throw new InvalidStockLocation('firstCode', 'A repeat counts on from a code ending in a number, such as R2.', 'code_ends_in_number');
         }
         [, $stem, $number] = $found;

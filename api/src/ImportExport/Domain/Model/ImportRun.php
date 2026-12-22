@@ -89,7 +89,7 @@ class ImportRun implements CompanyOwned
     /** @param array<string, string> $pairing */
     public function __construct(Uuid $id, Company $company, string $subject, string $contentHash, string $mode, ?Uuid $importedBy, int $created, int $updated, \DateTimeImmutable $at, \DateInterval $undoableFor, array $pairing = [])
     {
-        if (1 !== preg_match('/^[0-9a-f]{64}$/', $contentHash)) {
+        if (1 !== preg_match('/^[0-9a-f]{64}$/D', $contentHash)) {
             throw new \InvalidArgumentException('A content hash is a SHA-256 in lowercase hexadecimal.');
         }
         $this->id = $id;

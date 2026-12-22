@@ -405,7 +405,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
 
             return RowImported::Updated;
         } catch (InvalidProduct $refused) {
-            if (1 === preg_match('/^barcodes\.(\d+)\.(\w+)$/', $refused->field, $at)) {
+            if (1 === preg_match('/^barcodes\.(\d+)\.(\w+)$/D', $refused->field, $at)) {
                 // A code's refusal is the cell it came from, the product's own codes the file did not name the unit code's.
                 [$column, $code] = 'quantity' === $at[2]
                     ? [$codes[(int) $at[1]][1]['quantity'] ?? 'barcode', 'invalid_pack_quantity']
@@ -593,7 +593,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
             return null;
         }
         $quantity = TypedText::trimmed($quantity);
-        if (1 !== preg_match('/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/', $quantity)) {
+        if (1 !== preg_match('/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/D', $quantity)) {
             throw new RowRejected('reorder_point', 'A reorder point is a quantity from 0, with at most three decimals.', 'invalid_quantity');
         }
         if (false === $homeLocationId) {
@@ -701,7 +701,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
             throw new RowRejected('unit_price_gross', 'A row gives its price without taxes or with them, not both.', 'price_net_and_gross');
         }
         $gross = (string) ImportCells::decimal($record, 'unit_price_gross', $this->scales->of($company->getCurrency()), self::roundedInto($context, $notes));
-        if (1 !== preg_match('/^(0|[1-9][0-9]{0,9})(\.[0-9]+)?$/', $gross)) {
+        if (1 !== preg_match('/^(0|[1-9][0-9]{0,9})(\.[0-9]+)?$/D', $gross)) {
             throw new RowRejected('unit_price_gross', 'A price is a number from 0.', 'invalid_price');
         }
         if (false === $taxIds) {
@@ -895,7 +895,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
             return null;
         }
         $digits = str_replace([' ', "\u{A0}", "\u{202F}"], '', $cell);
-        if (1 !== preg_match('/^\d{1,7}$/', $digits) || (int) $digits < self::PACK_BOUNDS['min'] || (int) $digits > self::PACK_BOUNDS['max']) {
+        if (1 !== preg_match('/^\d{1,7}$/D', $digits) || (int) $digits < self::PACK_BOUNDS['min'] || (int) $digits > self::PACK_BOUNDS['max']) {
             throw new RowRejected('pack_quantity', \sprintf('A pack holds %d to %d pieces.', self::PACK_BOUNDS['min'], self::PACK_BOUNDS['max']), 'invalid_pack_quantity', self::PACK_BOUNDS);
         }
 
@@ -982,7 +982,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
             throw new RowRejected('cost_price_gross', 'A row gives its cost without taxes or with them, not both.', 'cost_net_and_gross');
         }
         $gross = (string) ImportCells::decimal($record, 'cost_price_gross', 4, self::roundedInto($context, $notes));
-        if (1 !== preg_match('/^(0|[1-9][0-9]{0,9})(\.[0-9]+)?$/', $gross)) {
+        if (1 !== preg_match('/^(0|[1-9][0-9]{0,9})(\.[0-9]+)?$/D', $gross)) {
             throw new RowRejected('cost_price_gross', 'A cost is a number from 0.', 'invalid_price');
         }
         if (\in_array(TaxFamily::Vat, $this->excluded->companyRegime($company)->excludedFamilies ?? [], true)) {

@@ -30,7 +30,7 @@ final readonly class FileAmounts
         if (null === $stored || '' === $stored) {
             return '';
         }
-        if (1 !== preg_match('/^(-?)(\d+)(?:\.(\d*))?$/', $stored, $parts)) {
+        if (1 !== preg_match('/^(-?)(\d+)(?:\.(\d*))?$/D', $stored, $parts)) {
             throw new \LogicException(\sprintf('An amount is stored as a decimal string, not "%s".', $stored));
         }
         $whole = ltrim($parts[2], '0');

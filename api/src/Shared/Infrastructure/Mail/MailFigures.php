@@ -20,7 +20,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  */
 final readonly class MailFigures
 {
-    private const string DECIMAL = '/^-?\d+(\.\d+)?$/';
+    private const string DECIMAL = '/^-?\d+(\.\d+)?$/D';
 
     public function __construct(private DecimalExtension $decimals, private TranslatorInterface $translator)
     {

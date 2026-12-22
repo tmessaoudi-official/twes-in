@@ -30,8 +30,8 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\UniqueConstraint(name: 'uniq_price_list_item_break', columns: ['price_list_id', 'product_id', 'min_quantity'])]
 class PriceListItem implements CompanyOwned
 {
-    private const string PRICE = '/^(0|[1-9][0-9]{0,9})(?:\.([0-9]{1,4}))?$/';
-    private const string QUANTITY = '/^(0|[1-9][0-9]{0,10})(?:\.([0-9]{1,3}))?$/';
+    private const string PRICE = '/^(0|[1-9][0-9]{0,9})(?:\.([0-9]{1,4}))?$/D';
+    private const string QUANTITY = '/^(0|[1-9][0-9]{0,10})(?:\.([0-9]{1,3}))?$/D';
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]

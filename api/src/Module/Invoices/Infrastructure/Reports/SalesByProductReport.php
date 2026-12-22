@@ -39,7 +39,7 @@ use Symfony\Component\Uid\Uuid;
 final readonly class SalesByProductReport implements DeclaresReport
 {
     /** A row's key: the product and the unit it was sold in. */
-    private const string KEY = '/^([0-9a-f-]{36}):([0-9a-f-]{36})$/';
+    private const string KEY = '/^([0-9a-f-]{36}):([0-9a-f-]{36})$/D';
 
     public function __construct(private Connection $connection, private CurrencyScales $scales)
     {

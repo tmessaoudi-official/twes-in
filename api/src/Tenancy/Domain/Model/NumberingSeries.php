@@ -31,7 +31,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\UniqueConstraint(name: 'uniq_numbering_series_default', columns: ['establishment_id', 'document_type'], options: ['where' => 'is_default'])]
 class NumberingSeries implements CompanyOwned
 {
-    public const string DOCUMENT_TYPE = '/^[a-z][a-z_]{0,31}$/';
+    public const string DOCUMENT_TYPE = '/^[a-z][a-z_]{0,31}$/D';
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]

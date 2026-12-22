@@ -24,7 +24,7 @@ final readonly class OverrideRules
     private const string SCREEN_PARAMETER = '/{{\s?([^{}\s]*)\s?}}/';
     private const string API_PARAMETER = '/%([A-Za-z_][A-Za-z0-9_]*)%/';
     /** The forms CLDR names, and an exact count. */
-    private const string FORM = '/^(zero|one|two|few|many|other|=\d+)$/';
+    private const string FORM = '/^(zero|one|two|few|many|other|=\d+)$/D';
 
     public function __construct(private int $maxLength)
     {

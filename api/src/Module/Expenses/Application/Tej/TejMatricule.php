@@ -22,7 +22,7 @@ final readonly class TejMatricule
     /** The preset's identifier key. */
     public const string KEY = 'matricule_fiscal';
 
-    private const string SHAPE = '#^(\d{7}[A-Z])/?([A-Z])/?([A-Z])/?(\d{3})$#';
+    private const string SHAPE = '#^(\d{7}[A-Z])/?([A-Z])/?([A-Z])/?(\d{3})$#D';
 
     /**
      * The category codes whose person is known: M a legal person, P and C natural ones (C a trader). Any other code,

@@ -41,7 +41,7 @@ final class Rows
     {
         return match (true) {
             \is_int($value) => $value,
-            \is_string($value) && 1 === preg_match('/^-?\d+$/', $value) => (int) $value,
+            \is_string($value) && 1 === preg_match('/^-?\d+$/D', $value) => (int) $value,
             default => throw new \UnexpectedValueException('A count the query names did not come back as a whole number.'),
         };
     }

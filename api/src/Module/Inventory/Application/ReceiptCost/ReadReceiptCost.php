@@ -53,6 +53,6 @@ final readonly class ReadReceiptCost
      */
     private static function plain(?string $value): bool
     {
-        return null !== $value && 1 === preg_match('/^(0|[1-9][0-9]*)(\.[0-9]+)?$/', $value);
+        return null !== $value && 1 === preg_match('/^(0|[1-9][0-9]*)(\.[0-9]+)?$/D', $value);
     }
 }

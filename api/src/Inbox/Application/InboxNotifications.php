@@ -35,7 +35,7 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class InboxNotifications implements Notifications
 {
-    private const string CHANNEL = '/^(user|company):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/';
+    private const string CHANNEL = '/^(user|company):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/D';
 
     public function __construct(
         private UserRepository $users,

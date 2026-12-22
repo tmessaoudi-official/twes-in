@@ -55,7 +55,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(name: 'idx_expense_amount_to_check', columns: ['company_id', 'expense_date'], options: ['where' => 'amount_to_check'])]
 class Expense implements CompanyOwned
 {
-    private const string WITHHOLDING_RATE = '/^(0|[1-9][0-9]{0,2})(\.[0-9]{1,3})?$/';
+    private const string WITHHOLDING_RATE = '/^(0|[1-9][0-9]{0,2})(\.[0-9]{1,3})?$/D';
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
     private Uuid $id;
@@ -441,7 +441,7 @@ class Expense implements CompanyOwned
             $printed = TypedText::trimmed($amount);
             // One unit of the last decimal off per line carrying the rate, each line having rounded on its own.
             $tolerance = $unit->mul($carriers[$code] ?? 1);
-            if (null === $worked || 1 !== preg_match('/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/', $printed) || 0 !== Decimal::round(Decimal::of($printed), $currencyScale)->compare(Decimal::of($printed))
+            if (null === $worked || 1 !== preg_match('/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/D', $printed) || 0 !== Decimal::round(Decimal::of($printed), $currencyScale)->compare(Decimal::of($printed))
                 || Decimal::absolute(Decimal::of($printed)->sub(Decimal::of($worked->amount)))->compare($tolerance) > 0) {
                 throw new InvalidExpense('printedTaxes', \sprintf('A printed amount is a rate of this bill, at most %s from what it works out to.', Decimal::format($tolerance, $currencyScale)), 'printed_tax_off', ['code' => (string) $code, 'tolerance' => Decimal::format($tolerance, $currencyScale)]);
             }

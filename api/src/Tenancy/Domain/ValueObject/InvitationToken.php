@@ -30,7 +30,7 @@ final readonly class InvitationToken
     /** @throws \InvalidArgumentException when the value cannot be one this class ever generated */
     public static function fromRaw(string $raw): self
     {
-        if (1 !== preg_match('/^[0-9a-f]{'.(2 * self::RAW_BYTES).'}$/', $raw)) {
+        if (1 !== preg_match('/^[0-9a-f]{'.(2 * self::RAW_BYTES).'}$/D', $raw)) {
             throw new \InvalidArgumentException('That is not an invitation token.');
         }
 

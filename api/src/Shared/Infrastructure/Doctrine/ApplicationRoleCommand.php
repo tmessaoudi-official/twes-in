@@ -48,7 +48,7 @@ final class ApplicationRoleCommand extends Command
         $io = new SymfonyStyle($input, $output);
         // Printable ASCII only: PostgreSQL normalises a password before hashing it (SASLprep), which this verifier,
         // made here, does not; the generated passwords are letters and digits.
-        if (1 !== preg_match('/^[\x21-\x7e]{8,}$/', $this->password)) {
+        if (1 !== preg_match('/^[\x21-\x7e]{8,}$/D', $this->password)) {
             $io->error('POSTGRES_APP_PASSWORD must be at least 8 printable ASCII characters.');
 
             return Command::INVALID;

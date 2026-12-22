@@ -29,10 +29,10 @@ final readonly class QuoteLineDetails
     public const int DESCRIPTION_MAX = 5000;
     public const int QUANTITY_DECIMALS = 3;
     public const int PRICE_DECIMALS = 4;
-    private const string QUANTITY = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/';
-    private const string PRICE = '/^(0|[1-9][0-9]{0,9})(\.[0-9]{1,4})?$/';
-    private const string RATE = '/^(0|[1-9][0-9]{0,2})(\.[0-9]{1,3})?$/';
-    private const string AMOUNT = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/';
+    private const string QUANTITY = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/D';
+    private const string PRICE = '/^(0|[1-9][0-9]{0,9})(\.[0-9]{1,4})?$/D';
+    private const string RATE = '/^(0|[1-9][0-9]{0,2})(\.[0-9]{1,3})?$/D';
+    private const string AMOUNT = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/D';
 
     public string $description;
     public string $quantity;

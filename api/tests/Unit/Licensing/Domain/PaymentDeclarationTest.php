@@ -77,6 +77,8 @@ final class PaymentDeclarationTest extends TestCase
         yield 'an amount that is none' => [static fn () => new DeclaredPayment('60,5', 'TND', PaymentMethod::Cash, new \DateTimeImmutable(self::NOW), null, null)];
         yield 'nothing paid' => [static fn () => new DeclaredPayment('0', 'TND', PaymentMethod::Cash, new \DateTimeImmutable(self::NOW), null, null)];
         yield 'a currency that is no code' => [static fn () => new DeclaredPayment('600.000', 'dinar', PaymentMethod::Cash, new \DateTimeImmutable(self::NOW), null, null)];
+        yield 'an amount ending in a new line' => [static fn () => new DeclaredPayment("600.000\n", 'TND', PaymentMethod::Cash, new \DateTimeImmutable(self::NOW), null, null)];
+        yield 'a currency ending in a new line' => [static fn () => new DeclaredPayment('600.000', "TND\n", PaymentMethod::Cash, new \DateTimeImmutable(self::NOW), null, null)];
     }
 
     /** @param \Closure(): mixed $build */

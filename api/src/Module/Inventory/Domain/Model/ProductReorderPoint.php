@@ -32,7 +32,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\UniqueConstraint(name: 'uniq_product_reorder_point', columns: ['product_id', 'establishment_id'])]
 class ProductReorderPoint implements CompanyOwned
 {
-    private const string QUANTITY = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/';
+    private const string QUANTITY = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/D';
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]

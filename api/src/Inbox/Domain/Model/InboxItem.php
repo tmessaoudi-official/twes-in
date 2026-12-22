@@ -25,7 +25,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(name: 'idx_inbox_item_recipient_created', columns: ['recipient_id', 'created_at'])]
 class InboxItem
 {
-    private const string TYPE_PATTERN = '/^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/';
+    private const string TYPE_PATTERN = '/^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/D';
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]

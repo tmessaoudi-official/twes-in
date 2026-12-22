@@ -121,6 +121,8 @@ final class SubscriptionStandingTest extends TestCase
         yield 'a price without its currency' => [static fn () => new SubscriptionTerms(new BillingPeriod(1, PeriodUnit::Year), null, new \DateTimeImmutable(), '12.500'), 'currency', 'value_required', []];
         yield 'a currency without its price' => [static fn () => new SubscriptionTerms(new BillingPeriod(1, PeriodUnit::Year), null, new \DateTimeImmutable(), null, 'TND'), 'price', 'value_required', []];
         yield 'a currency that is no code' => [static fn () => new SubscriptionTerms(new BillingPeriod(1, PeriodUnit::Year), null, new \DateTimeImmutable(), '12.500', 'dinar'), 'currency', 'invalid_value', []];
+        yield 'a price ending in a new line' => [static fn () => new SubscriptionTerms(new BillingPeriod(1, PeriodUnit::Year), null, new \DateTimeImmutable(), "12.500\n", 'TND'), 'price', 'invalid_amount', ['decimals' => 3]];
+        yield 'a currency ending in a new line' => [static fn () => new SubscriptionTerms(new BillingPeriod(1, PeriodUnit::Year), null, new \DateTimeImmutable(), '12.500', "TND\n"), 'currency', 'invalid_value', []];
     }
 
     /**

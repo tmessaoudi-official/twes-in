@@ -27,7 +27,7 @@ final readonly class InvoiceHeader
     public const int REFERENCE_MAX = 64;
     public const int TEXT_MAX = 5000;
     public const int TERMS_MAX = 365;
-    private const string AMOUNT = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/';
+    private const string AMOUNT = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/D';
 
     public ?\DateTimeImmutable $supplyDate;
     public ?string $customerReference;

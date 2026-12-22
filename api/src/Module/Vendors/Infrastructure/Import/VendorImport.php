@@ -501,6 +501,6 @@ final readonly class VendorImport implements DeclaresImport, ReadsImportedCells
         }
         $cell = TypedText::trimmed($cell);
 
-        return 1 === preg_match('/^-?\d+$/', $cell) ? (int) $cell : throw new RowRejected($column, 'A whole number of days.', 'not_a_whole_number');
+        return 1 === preg_match('/^-?\d+$/D', $cell) ? (int) $cell : throw new RowRejected($column, 'A whole number of days.', 'not_a_whole_number');
     }
 }

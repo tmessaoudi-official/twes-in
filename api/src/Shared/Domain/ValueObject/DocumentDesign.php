@@ -55,7 +55,7 @@ final readonly class DocumentDesign
         public ?KeptWording $wording = null,
     ) {
         // Written into the document's stylesheet: anything but a colour is refused, never escaped.
-        if (1 !== preg_match('/^#[0-9a-fA-F]{6}$/', $accent)) {
+        if (1 !== preg_match('/^#[0-9a-fA-F]{6}$/D', $accent)) {
             throw new \InvalidArgumentException(\sprintf('A document accent is a colour written #rrggbb, not "%s".', $accent));
         }
         $this->accent = strtolower($accent);

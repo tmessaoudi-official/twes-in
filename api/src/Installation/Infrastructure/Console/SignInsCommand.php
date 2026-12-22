@@ -36,7 +36,7 @@ final class SignInsCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $since = $input->getOption('since');
-        if (!\is_string($since) || 1 !== preg_match('/^\d{1,12}$/', $since)) {
+        if (!\is_string($since) || 1 !== preg_match('/^\d{1,12}$/D', $since)) {
             $output->writeln('<error>--since is a Unix time, seconds since 1970, such as 1792585800.</error>');
 
             return Command::INVALID;

@@ -58,8 +58,8 @@ final readonly class QuoteWorkflow implements DeclaresAuditActions
     public const string INVOICED = 'quote.invoiced';
     public const string DEPOSIT_DRAFTED = 'quote.deposit_drafted';
     public const string RECEIVER_CORRECTED = 'quote.receiver_corrected';
-    private const string PERCENTAGE = '/^(0|[1-9][0-9]?)(\.[0-9]{1,3})?$/';
-    private const string AMOUNT = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/';
+    private const string PERCENTAGE = '/^(0|[1-9][0-9]?)(\.[0-9]{1,3})?$/D';
+    private const string AMOUNT = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/D';
 
     public function __construct(
         private QuoteRepository $quotes,

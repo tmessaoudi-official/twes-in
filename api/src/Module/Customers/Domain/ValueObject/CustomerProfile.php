@@ -30,7 +30,7 @@ final readonly class CustomerProfile
     public const int NOTES_MAX = 5000;
     /** An address part as the form names it after « billing » or « shipping ». */
     private const array ADDRESS_FIELDS = ['line1' => 'AddressLine1', 'line2' => 'AddressLine2', 'postalCode' => 'PostalCode', 'city' => 'City', 'countryCode' => 'CountryCode'];
-    private const string RATE = '/^(0|[1-9][0-9]{0,2})(?:\.([0-9]{1,3}))?$/';
+    private const string RATE = '/^(0|[1-9][0-9]{0,2})(?:\.([0-9]{1,3}))?$/D';
 
     public string $name;
     public ?string $legalName;

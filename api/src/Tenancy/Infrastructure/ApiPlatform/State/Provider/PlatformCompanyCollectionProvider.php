@@ -40,7 +40,7 @@ final readonly class PlatformCompanyCollectionProvider implements ProviderInterf
         $search = new CompanySearch(
             Paging::text($operation),
             $filters->choices('status', CompanySearch::STATUSES),
-            $filters->matching('countryCode', '/^[A-Z]{2}$/'),
+            $filters->matching('countryCode', '/^[A-Z]{2}$/D'),
             Paging::order($operation, CompanySearch::SORTS),
         );
         $page = $this->companies->search($search, $this->paging->request($operation, $context));

@@ -55,7 +55,7 @@ final class Submissions
         if ('' === $value) {
             return null;
         }
-        if (1 === preg_match('/^"(.*)"$/', $value, $quoted)) {
+        if (1 === preg_match('/^"(.*)"$/D', $value, $quoted)) {
             $value = $quoted[1];
         }
         if (!Uuid::isValid($value)) {

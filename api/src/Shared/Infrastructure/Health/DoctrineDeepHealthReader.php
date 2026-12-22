@@ -111,7 +111,7 @@ final readonly class DoctrineDeepHealthReader implements DeepHealthReader
         if (\is_int($value)) {
             return $value;
         }
-        if (\is_string($value) && 1 === preg_match('/^-?\d+$/', $value)) {
+        if (\is_string($value) && 1 === preg_match('/^-?\d+$/D', $value)) {
             return (int) $value;
         }
 

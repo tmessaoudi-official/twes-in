@@ -27,7 +27,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /** @implements ProviderInterface<ProductPriceResource> */
 final readonly class ProductPriceProvider implements ProviderInterface
 {
-    private const string QUANTITY = '/^[0-9]{1,11}(\\.[0-9]{1,3})?$/';
+    private const string QUANTITY = '/^[0-9]{1,11}(\\.[0-9]{1,3})?$/D';
 
     public function __construct(private ProductRepository $products, private ResolveUnitPrice $resolve, private CompanyGuard $guard, private ClockInterface $clock)
     {

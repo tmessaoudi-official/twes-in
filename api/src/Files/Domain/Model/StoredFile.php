@@ -63,7 +63,7 @@ class StoredFile implements CompanyOwned
         if ('' === $name || mb_strlen($name) > self::NAME_MAX || str_contains($name, '/')) {
             throw new \InvalidArgumentException(\sprintf('A file is named in 1 to %d characters, without a slash.', self::NAME_MAX));
         }
-        if (1 !== preg_match('#^[a-z0-9.+-]+/[a-z0-9.+-]+$#', $mime)) {
+        if (1 !== preg_match('#^[a-z0-9.+-]+/[a-z0-9.+-]+$#D', $mime)) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not a media type.', $mime));
         }
 

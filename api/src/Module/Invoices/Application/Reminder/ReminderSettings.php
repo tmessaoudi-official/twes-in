@@ -27,7 +27,7 @@ final readonly class ReminderSettings implements DeclaresSettings
     public const string STAGES = 'reminders.stages';
     public const string HOUR = 'reminders.hour';
     /** Up to five stages, each a number of days late, written « 7, 15, 30 ». */
-    public const string STAGES_PATTERN = '/^\s*\d{1,3}(\s*,\s*\d{1,3}){0,4}\s*$/';
+    public const string STAGES_PATTERN = '/^\s*\d{1,3}(\s*,\s*\d{1,3}){0,4}\s*$/D';
     /** The module's key, as InvoicesModule declares it. */
     private const string MODULE = 'invoices';
 

@@ -39,7 +39,7 @@ use Symfony\Contracts\Service\ResetInterface;
  */
 final class StagedLiveChanges implements LiveChanges, StagedUntilCommit, ResetInterface
 {
-    private const string TAB = '/^[A-Za-z0-9-]{1,64}$/';
+    private const string TAB = '/^[A-Za-z0-9-]{1,64}$/D';
 
     private const int ONE_BY_ONE = 10;
 

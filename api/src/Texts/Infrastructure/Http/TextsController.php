@@ -153,10 +153,10 @@ final readonly class TextsController
         $domain = $asked->has('domain') ? $asked->getString('domain') : null;
         $changed = $asked->getString('changed', '0');
         $forms = $asked->getString('forms', '0');
-        if (1 !== preg_match('/^[1-9][0-9]{0,5}$/', $page)) {
+        if (1 !== preg_match('/^[1-9][0-9]{0,5}$/D', $page)) {
             throw new InvalidFilter('page', 'a page is counted from 1');
         }
-        if (1 !== preg_match('/^[1-9][0-9]{0,5}$/', $perPage) || (int) $perPage > $this->pageMax) {
+        if (1 !== preg_match('/^[1-9][0-9]{0,5}$/D', $perPage) || (int) $perPage > $this->pageMax) {
             throw new InvalidFilter('itemsPerPage', \sprintf('a page holds 1 to %d texts', $this->pageMax));
         }
         foreach (['changed' => $changed, 'forms' => $forms] as $switch => $asked) {

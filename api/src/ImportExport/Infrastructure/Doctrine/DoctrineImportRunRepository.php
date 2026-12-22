@@ -148,7 +148,7 @@ final readonly class DoctrineImportRunRepository implements ImportRunRepository
     {
         $connection = $this->entityManager->getConnection();
         foreach ($created as $table => $ids) {
-            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/', $table)) {
+            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $table)) {
                 throw new \InvalidArgumentException(\sprintf('"%s" is not a table name.', $table));
             }
             // Five thousand rows at most, sent a few hundred a statement.
@@ -187,7 +187,7 @@ final readonly class DoctrineImportRunRepository implements ImportRunRepository
     {
         $connection = $this->entityManager->getConnection();
         foreach ($removed as $table => $rows) {
-            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/', $table)) {
+            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $table)) {
                 throw new \InvalidArgumentException(\sprintf('"%s" is not a table name.', $table));
             }
             foreach ($rows as $row) {
@@ -234,7 +234,7 @@ final readonly class DoctrineImportRunRepository implements ImportRunRepository
     {
         $connection = $this->entityManager->getConnection();
         foreach ($changed as $table => $rows) {
-            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/', $table)) {
+            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $table)) {
                 throw new \InvalidArgumentException(\sprintf('"%s" is not a table name.', $table));
             }
             foreach ($rows as $row) {

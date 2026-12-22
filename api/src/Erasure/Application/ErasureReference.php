@@ -29,7 +29,7 @@ final readonly class ErasureReference
     private function __construct(public string $kind, public string $table, public string $column, public ?string $target, public string $why, public ?string $live = null)
     {
         foreach ([$table, $column, $target ?? 'any'] as $name) {
-            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/', $name)) {
+            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $name)) {
                 throw new \InvalidArgumentException(\sprintf('"%s" is not a name the erasure may write into SQL.', $name));
             }
         }

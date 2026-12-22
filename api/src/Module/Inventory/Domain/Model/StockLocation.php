@@ -36,7 +36,7 @@ class StockLocation implements CompanyOwned
 {
     public const int CODE_MAX = 32;
     public const int NAME_MAX = 120;
-    private const string CODE = '/^[A-Za-z0-9._-]{1,32}$/';
+    private const string CODE = '/^[A-Za-z0-9._-]{1,32}$/D';
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]

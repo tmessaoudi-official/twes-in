@@ -37,7 +37,7 @@ final readonly class ExpenseAmountLine
         $allowed = min($currencyScale, self::STORED);
         $refused = new InvalidExpense('amountNet', \sprintf('A net amount is above 0 with at most %d decimals.', $allowed), 'invalid_amount', ['decimals' => $allowed]);
         $amount = TypedText::trimmed($amountNet);
-        if (1 !== preg_match('/^(0|[1-9][0-9]{0,10})'.(0 === $allowed ? '' : '(\.[0-9]{1,'.$allowed.'})?').'$/', $amount)) {
+        if (1 !== preg_match('/^(0|[1-9][0-9]{0,10})'.(0 === $allowed ? '' : '(\.[0-9]{1,'.$allowed.'})?').'$/D', $amount)) {
             throw $refused;
         }
         [$units, $decimals] = [...explode('.', $amount), ''];

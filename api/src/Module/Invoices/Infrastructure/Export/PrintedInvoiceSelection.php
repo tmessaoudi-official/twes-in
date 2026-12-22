@@ -146,7 +146,7 @@ final readonly class PrintedInvoiceSelection implements DeclaresMadeFile
             // Two series may share a number, as an invoice and a credit note of different establishments can.
             $name = $invoice->fileName;
             for ($copy = 2; isset($names[$name]); ++$copy) {
-                $name = preg_replace('/\.pdf$/', '', $invoice->fileName).'-'.$copy.'.pdf';
+                $name = preg_replace('/\.pdf$/D', '', $invoice->fileName).'-'.$copy.'.pdf';
             }
             $names[$name] = true;
             $zip->addFromString($name, $invoice->contents);

@@ -19,7 +19,7 @@ use App\Shared\Domain\Service\TypedText;
  */
 final class PhoneAddress
 {
-    private const string ORIGIN = '#^https?://[A-Za-z0-9.\-\[\]:]+$#';
+    private const string ORIGIN = '#^https?://[A-Za-z0-9.\-\[\]:]+$#D';
 
     public static function of(string $configured): ?string
     {

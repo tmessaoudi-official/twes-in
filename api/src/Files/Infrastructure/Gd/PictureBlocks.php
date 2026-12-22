@@ -80,7 +80,7 @@ final class PictureBlocks
         while ($at + 12 <= \strlen($bytes)) {
             $size = self::u32be($bytes, $at);
             $type = substr($bytes, $at + 4, 4);
-            if ($size > 0x7FFFFFFF || $at + 12 + $size > \strlen($bytes) || 1 !== preg_match('/^[A-Za-z]{4}$/', $type)) {
+            if ($size > 0x7FFFFFFF || $at + 12 + $size > \strlen($bytes) || 1 !== preg_match('/^[A-Za-z]{4}$/D', $type)) {
                 return null;
             }
             // A critical chunk (its first letter upper case) is what the picture is; an ancillary one only if drawn.

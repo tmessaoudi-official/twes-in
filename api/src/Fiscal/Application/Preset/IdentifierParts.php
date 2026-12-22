@@ -182,10 +182,10 @@ final readonly class IdentifierParts
     private function ruleBroken(array $values): ?IdentifierPartRule
     {
         foreach ($this->rules as $rule) {
-            if (1 === preg_match('#^(?:'.$rule->unlessPattern.')$#u', $values[$rule->unlessPart] ?? '')) {
+            if (1 === preg_match('#^(?:'.$rule->unlessPattern.')$#uD', $values[$rule->unlessPart] ?? '')) {
                 continue;
             }
-            if (1 !== preg_match('#^(?:'.$rule->pattern.')$#u', $values[$rule->part] ?? '')) {
+            if (1 !== preg_match('#^(?:'.$rule->pattern.')$#uD', $values[$rule->part] ?? '')) {
                 return $rule;
             }
         }

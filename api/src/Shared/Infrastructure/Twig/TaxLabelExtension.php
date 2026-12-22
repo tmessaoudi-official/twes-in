@@ -20,7 +20,7 @@ use Twig\TwigFunction;
  */
 final class TaxLabelExtension extends AbstractExtension
 {
-    private const string DECIMAL = '/^(\d+)(?:\.(\d+))?$/';
+    private const string DECIMAL = '/^(\d+)(?:\.(\d+))?$/D';
 
     public function __construct(private readonly DecimalExtension $decimals)
     {

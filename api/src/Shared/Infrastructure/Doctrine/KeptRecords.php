@@ -23,9 +23,9 @@ final class KeptRecords
     /** The tables whose records are merged into one kept (the alias model). */
     private const array MERGED = ['customer', 'product', 'vendor'];
 
-    private const string IDENTIFIER = '/^[a-z][a-z0-9_]*$/';
+    private const string IDENTIFIER = '/^[a-z][a-z0-9_]*$/D';
 
-    private const string COLUMN = '/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/';
+    private const string COLUMN = '/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/D';
 
     /** The id of the record kept for the row `$alias` of a merged table: the one it was merged into, or its own. */
     public static function id(string $alias): string
@@ -81,7 +81,7 @@ final class KeptRecords
 
     private static function kept(string $kept, bool $list): string
     {
-        if (1 === preg_match('/^:[a-z][a-z0-9_]*$/', $kept)) {
+        if (1 === preg_match('/^:[a-z][a-z0-9_]*$/D', $kept)) {
             return $kept;
         }
         if (!$list && 1 === preg_match(self::COLUMN, $kept)) {

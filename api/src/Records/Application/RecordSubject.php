@@ -75,7 +75,7 @@ final readonly class RecordSubject
             throw new \InvalidArgumentException(\sprintf('%s: a subject only some rows of which are records is not merged.', $table));
         }
         foreach ([$table, ...$labelColumns, ...$mustAgree, $whereColumn ?? 'none', $labelTable ?? 'none', $labelKey ?? 'none', ...$labelTableColumns, $labelNextTable ?? 'none', $labelNextKey ?? 'none', ...$labelNextColumns] as $name) {
-            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/', $name)) {
+            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $name)) {
                 throw new \InvalidArgumentException(\sprintf('"%s" is not a name the records engine may write into SQL.', $name));
             }
         }

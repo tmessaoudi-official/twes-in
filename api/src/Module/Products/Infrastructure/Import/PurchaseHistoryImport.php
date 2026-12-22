@@ -196,7 +196,7 @@ final readonly class PurchaseHistoryImport implements DeclaresImport
     {
         $cost = ImportCells::decimal($record, 'unit_cost', 4)
             ?? throw new RowRejected('unit_cost', 'Every row says what one unit cost.', 'value_required');
-        if (1 !== preg_match('/^(0|[1-9][0-9]{0,9})(\.[0-9]+)?$/', $cost) || !is_numeric($cost)) {
+        if (1 !== preg_match('/^(0|[1-9][0-9]{0,9})(\.[0-9]+)?$/D', $cost) || !is_numeric($cost)) {
             throw new RowRejected('unit_cost', 'A cost is a number from 0.', 'invalid_price');
         }
 
@@ -216,7 +216,7 @@ final readonly class PurchaseHistoryImport implements DeclaresImport
         }
         // A return is a line bought back below zero, kept as written, as a line of 0 is unless the person asks it left out:
         // history keeps what the sheet says.
-        if (1 !== preg_match('/^-?(0|[1-9][0-9]{0,10})(\.[0-9]+)?$/', $quantity) || !is_numeric($quantity)) {
+        if (1 !== preg_match('/^-?(0|[1-9][0-9]{0,10})(\.[0-9]+)?$/D', $quantity) || !is_numeric($quantity)) {
             throw new RowRejected('quantity', 'A quantity is a number of at most eleven digits; a return is below 0.', 'invalid_quantity');
         }
 

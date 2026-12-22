@@ -109,7 +109,7 @@ final readonly class HealthController
         if ($this->releaseOnly()) {
             $version = self::given($this->version);
 
-            return ['version' => null === $version ? null : preg_replace('/-dirty$/', '', $version), 'commit' => null, 'mode' => null];
+            return ['version' => null === $version ? null : preg_replace('/-dirty$/D', '', $version), 'commit' => null, 'mode' => null];
         }
 
         return ['version' => self::given($this->version), 'commit' => self::given($this->commit), 'mode' => $this->mode];

@@ -18,7 +18,7 @@ final readonly class NamedFile
     public function __construct(public string $table, public string $column)
     {
         foreach ([$table, $column] as $name) {
-            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/', $name)) {
+            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $name)) {
                 throw new \InvalidArgumentException(\sprintf('"%s" is not a name the erasure may write into SQL.', $name));
             }
         }

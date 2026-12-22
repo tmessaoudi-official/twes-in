@@ -18,8 +18,8 @@ namespace App\Module\Scanning\Application;
 final readonly class PairingEcho
 {
     private const array OUTCOMES = ['done', 'refused', 'unclaimed'];
-    private const string KEY = '/^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/';
-    private const string CHOICE = '/^[a-z][a-z_]{0,31}$/';
+    private const string KEY = '/^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/D';
+    private const string CHOICE = '/^[a-z][a-z_]{0,31}$/D';
     private const int TEXT_MAX = 200;
     private const int PARAMS_MAX = 6;
     private const int CHOICES_MAX = 8;
@@ -124,7 +124,7 @@ final readonly class PairingEcho
         }
         $checked = [];
         foreach ($params as $name => $value) {
-            if (!\is_string($name) || 1 !== preg_match('/^[a-z][a-zA-Z]{0,31}$/', $name)
+            if (!\is_string($name) || 1 !== preg_match('/^[a-z][a-zA-Z]{0,31}$/D', $name)
                 || !(\is_int($value) || \is_string($value) && self::text($value))) {
                 throw new \InvalidArgumentException('params: flat names with short text or whole numbers.');
             }
@@ -209,7 +209,7 @@ final readonly class PairingEcho
 
     private static function uuid(string $value, string $field): void
     {
-        if (1 !== preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $value)) {
+        if (1 !== preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D', $value)) {
             throw new \InvalidArgumentException("$field: a UUID.");
         }
     }

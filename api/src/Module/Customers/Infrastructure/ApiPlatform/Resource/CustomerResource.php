@@ -217,7 +217,7 @@ final class CustomerResource
     public array $defaultTaxComponentIds = [];
 
     /** A percentage from 0 to 100, as a decimal string. */
-    #[Assert\Regex(pattern: '/^[0-9]{1,3}(\.[0-9]{1,3})?$/', groups: [self::WRITE], payload: ['reason' => 'invalid_rate'])]
+    #[Assert\Regex(pattern: '/^[0-9]{1,3}(\.[0-9]{1,3})?$/D', groups: [self::WRITE], payload: ['reason' => 'invalid_rate'])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $defaultDiscountRate = null;
 

@@ -61,7 +61,7 @@ final readonly class GotenbergFacturXPdf implements FacturXPdf
         if (!str_starts_with($answer, '%PDF-')) {
             throw new PdfRenderingFailed('Gotenberg answered something other than a PDF.');
         }
-        if (null === $residual || 1 !== preg_match('/^\d+$/', $residual)) {
+        if (null === $residual || 1 !== preg_match('/^\d+$/D', $residual)) {
             throw new FacturXNotConformant(null);
         }
         if (0 !== (int) $residual) {

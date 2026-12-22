@@ -21,7 +21,7 @@ final class Decimal
     /** The precision of an exact intermediate: a 12-decimal rate times an amount, or a division, before rounding. */
     public const int WORKING_SCALE = 24;
 
-    private const string SHAPE = '/^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/';
+    private const string SHAPE = '/^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/D';
 
     public static function of(string $value): Number
     {

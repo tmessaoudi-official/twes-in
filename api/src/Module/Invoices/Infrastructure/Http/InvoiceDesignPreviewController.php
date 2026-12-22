@@ -63,7 +63,7 @@ final readonly class InvoiceDesignPreviewController
         $accent = $request->query->get('accent');
         $design = new DocumentDesign(
             null === $layout ? $saved->layout : (DocumentLayout::tryFrom($layout) ?? throw self::notOneOf('layout', array_map(static fn (DocumentLayout $each): string => $each->value, DocumentLayout::cases()))),
-            null === $accent ? $saved->accent : (1 === preg_match('/^#[0-9a-fA-F]{6}$/', $accent) ? $accent : throw DomainRule::refused('accent', 'A colour written #rrggbb.', 'invalid_value')),
+            null === $accent ? $saved->accent : (1 === preg_match('/^#[0-9a-fA-F]{6}$/D', $accent) ? $accent : throw DomainRule::refused('accent', 'A colour written #rrggbb.', 'invalid_value')),
             self::millimetres($request, 'logoWidth', $saved->logoWidthMm, DocumentDesign::LOGO_WIDTH_MM_MIN, DocumentDesign::LOGO_WIDTH_MM_MAX),
             self::millimetres($request, 'logoHeight', $saved->logoHeightMm, DocumentDesign::LOGO_HEIGHT_MM_MIN, DocumentDesign::LOGO_HEIGHT_MM_MAX),
             match ($request->query->get('logoProportions')) {
@@ -111,7 +111,7 @@ final readonly class InvoiceDesignPreviewController
         if (null === $given) {
             return $saved;
         }
-        if (1 !== preg_match('/^\d{1,3}$/', $given) || (int) $given < $min || (int) $given > $max) {
+        if (1 !== preg_match('/^\d{1,3}$/D', $given) || (int) $given < $min || (int) $given > $max) {
             throw DomainRule::refused($name, \sprintf('A whole number of millimetres from %d to %d.', $min, $max), 'whole_number_between', ['min' => $min, 'max' => $max]);
         }
 

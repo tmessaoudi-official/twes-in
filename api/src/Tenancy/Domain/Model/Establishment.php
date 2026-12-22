@@ -29,7 +29,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\UniqueConstraint(name: 'uniq_establishment_default', columns: ['company_id'], options: ['where' => 'is_default'])]
 class Establishment implements CompanyOwned
 {
-    public const string CODE = '/^[A-Za-z0-9]{1,16}$/';
+    public const string CODE = '/^[A-Za-z0-9]{1,16}$/D';
     private const int NAME_MAX = 120;
 
     #[ORM\Id]

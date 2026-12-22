@@ -31,7 +31,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\UniqueConstraint(name: 'uniq_custom_field_definition_key', columns: ['company_id', 'entity', 'field_key'])]
 class CustomFieldDefinition implements CompanyOwned
 {
-    public const string KEY = '/^[a-z][a-z0-9_]{0,39}$/';
+    public const string KEY = '/^[a-z][a-z0-9_]{0,39}$/D';
     public const int LABEL_MAX = 80;
 
     #[ORM\Id]

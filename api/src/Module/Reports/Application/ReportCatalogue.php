@@ -37,7 +37,7 @@ final readonly class ReportCatalogue
         $byKey = [];
         foreach ($declarations as $declaration) {
             $key = $declaration->key();
-            if (1 !== preg_match('/^[a-z][a-z-]{1,39}$/', $key)) {
+            if (1 !== preg_match('/^[a-z][a-z-]{1,39}$/D', $key)) {
                 throw new \LogicException(\sprintf('A report is named in lowercase words joined by dashes: %s.', $key));
             }
             if (isset($byKey[$key])) {

@@ -71,7 +71,7 @@ final class PlatformSubscriptionResource
     public const string PERMISSION = 'platform.licensing.manage';
     public const string READ = 'platform_subscription:read';
     public const string WRITE = 'platform_subscription:write';
-    private const string DAY = '/^\d{4}-\d{2}-\d{2}$/';
+    private const string DAY = '/^\d{4}-\d{2}-\d{2}$/D';
 
     #[ApiProperty(identifier: false, writable: false)]
     #[Groups([self::READ])]

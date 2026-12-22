@@ -43,7 +43,7 @@ class ImportRunRecord implements CompanyOwned
 
     public function __construct(Company $company, ImportRun $run, string $tableName, Uuid $recordId)
     {
-        if (1 !== preg_match('/^[a-z][a-z0-9_]*$/', $tableName)) {
+        if (1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $tableName)) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not a table name.', $tableName));
         }
         $this->id = Uuid::v7();

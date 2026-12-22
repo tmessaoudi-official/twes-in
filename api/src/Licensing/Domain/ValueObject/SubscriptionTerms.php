@@ -18,8 +18,8 @@ use App\Licensing\Domain\Exception\InvalidSubscription;
 final readonly class SubscriptionTerms
 {
     public const int MAX_GRACE_DAYS = 365;
-    private const string PRICE = '/^(0|[1-9]\d{0,9})(\.\d{1,3})?$/';
-    private const string CURRENCY = '/^[A-Z]{3}$/';
+    private const string PRICE = '/^(0|[1-9]\d{0,9})(\.\d{1,3})?$/D';
+    private const string CURRENCY = '/^[A-Z]{3}$/D';
 
     public function __construct(
         public BillingPeriod $period,

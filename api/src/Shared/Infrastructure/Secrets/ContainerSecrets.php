@@ -79,7 +79,7 @@ final class ContainerSecrets
                 $variable = strtoupper($placeholder[1]);
                 $value = $values[$variable] ?? throw new \RuntimeException(\sprintf('%s names the secret %s, which is not mounted: set %s in the values file.', $template, $placeholder[1], $variable));
                 // Set in the address as it is, so it must not change the address's shape.
-                if (1 !== preg_match('/^[A-Za-z0-9]+$/', $value)) {
+                if (1 !== preg_match('/^[A-Za-z0-9]+$/D', $value)) {
                     throw new \RuntimeException(\sprintf('%s holds more than letters and digits, so it cannot sit in %s as it is: make a new one with scripts/deploy/new-instance.sh.', $variable, $template));
                 }
 
@@ -102,7 +102,7 @@ final class ContainerSecrets
             if (str_starts_with($name, '.') || !is_file($path)) {
                 continue;
             }
-            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/', $name)) {
+            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $name)) {
                 throw new \RuntimeException(\sprintf('The secret %s has a name no variable can carry: lower-case letters, digits and _ only.', $name));
             }
             $files[$name] = $path;

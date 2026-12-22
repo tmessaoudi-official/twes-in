@@ -15,7 +15,7 @@ final class MergeRefused extends \RuntimeException
     /** @param array<string, string> $params */
     public function __construct(public readonly string $reason, string $message, public readonly array $params = [])
     {
-        if (1 !== preg_match('/^[a-z][a-z0-9_]*$/', $reason)) {
+        if (1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $reason)) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not a reason code.', $reason));
         }
         parent::__construct($message);

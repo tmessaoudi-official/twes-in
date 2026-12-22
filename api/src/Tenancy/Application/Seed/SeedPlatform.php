@@ -79,7 +79,7 @@ final readonly class SeedPlatform
             throw new OperatorPasswordRequired('--operator-password is required to create the operator; none is built in.');
         }
         $totpSecret = $request->operatorTotpSecret;
-        if (null !== $totpSecret && 1 !== preg_match('/^[A-Z2-7]{16,}$/', $totpSecret)) {
+        if (null !== $totpSecret && 1 !== preg_match('/^[A-Z2-7]{16,}$/D', $totpSecret)) {
             throw new InvalidOperatorTotpSecret('--operator-totp-secret must be base32 (A-Z and 2-7), at least 16 characters.');
         }
 

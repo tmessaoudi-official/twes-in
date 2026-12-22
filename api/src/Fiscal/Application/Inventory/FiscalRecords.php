@@ -17,7 +17,7 @@ namespace App\Fiscal\Application\Inventory;
  */
 final readonly class FiscalRecords
 {
-    private const string NAME = '/^[a-z][a-z0-9_]*$/';
+    private const string NAME = '/^[a-z][a-z0-9_]*$/D';
 
     /** @param list<string> $parts */
     private function __construct(
@@ -36,7 +36,7 @@ final readonly class FiscalRecords
                 throw new \InvalidArgumentException(\sprintf('"%s" is not a table or column name the inventory may write into SQL (%s).', $name, $code));
             }
         }
-        if (1 !== preg_match('/^[a-z_]+\.[a-z_]+$/', $code)) {
+        if (1 !== preg_match('/^[a-z_]+\.[a-z_]+$/D', $code)) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not a member code, <context>.<what>.', $code));
         }
     }

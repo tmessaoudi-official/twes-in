@@ -28,7 +28,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\UniqueConstraint(name: 'uniq_unit_company_code', columns: ['company_id', 'code'])]
 class Unit implements CompanyOwned
 {
-    public const string CODE = '/^[A-Z0-9]{2,3}$/';
+    public const string CODE = '/^[A-Z0-9]{2,3}$/D';
     /** A quantity is NUMERIC(14,3). */
     public const int MAX_DECIMALS = 3;
     private const int NAME_MAX = 60;

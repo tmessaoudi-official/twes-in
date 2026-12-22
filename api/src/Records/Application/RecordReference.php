@@ -62,7 +62,7 @@ final readonly class RecordReference
         public array $movesAlsoWhereValues = [],
     ) {
         foreach ([$table, $column, $subject ?? 'any', $movesWhereColumn ?? 'none', $whereColumn ?? 'none', $transactingAt ?? 'none', $parentTable ?? 'none', $parentKey ?? 'none', $notTradingColumn ?? 'none', $belowTable ?? 'none', $belowColumn ?? 'none', $importRunColumn ?? 'none', $movesAlsoWhereColumn ?? 'none', ...$twinColumns] as $name) {
-            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/', $name)) {
+            if (1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $name)) {
                 throw new \InvalidArgumentException(\sprintf('"%s" is not a name the records engine may write into SQL.', $name));
             }
         }

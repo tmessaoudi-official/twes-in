@@ -21,7 +21,7 @@ namespace App\Shared\Infrastructure\Spreadsheet;
 final class CsvFormula
 {
     private const string STARTS_A_FORMULA = '/^[=+\-@\t\r]/';
-    private const string NEGATIVE_NUMBER = '/^-\d+(\.\d+)?$/';
+    private const string NEGATIVE_NUMBER = '/^-\d+(\.\d+)?$/D';
 
     public static function defused(string $value): string
     {

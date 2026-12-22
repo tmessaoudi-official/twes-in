@@ -18,7 +18,7 @@ use App\Shared\Domain\ValueObject\Refusal;
  */
 final class WrittenDecimal
 {
-    private const string PLAIN = '/^-?[0-9]+(\.[0-9]+)?$/';
+    private const string PLAIN = '/^-?[0-9]+(\.[0-9]+)?$/D';
 
     /** @param int|numeric-string|null $max the largest value the field keeps, when it has one */
     public static function refusal(string $typed, int $decimals, string $message, int|string|null $max = null): Refusal

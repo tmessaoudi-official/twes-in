@@ -121,7 +121,7 @@ final readonly class PlanRect
     public static function distance(string $field, string $value, bool $positive): string
     {
         $typed = TypedText::trimmed($value);
-        if (1 !== preg_match('/^(0|[1-9][0-9]{0,4})(?:\.([0-9]{1,3}))?$/', $typed, $found)) {
+        if (1 !== preg_match('/^(0|[1-9][0-9]{0,4})(?:\.([0-9]{1,3}))?$/D', $typed, $found)) {
             $refused = WrittenDecimal::refusal($typed, self::SCALE, \sprintf('%s is a distance in metres, zero or more, with at most %d decimals.', $field, self::SCALE), self::LIMIT);
 
             throw new InvalidVenue($field, $refused->message, $refused->reason, $refused->params);

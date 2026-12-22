@@ -58,7 +58,7 @@ final readonly class PairedPhoneController
             throw new TooManyRequestsHttpException(SpentBudget::secondsUntil($limit), 'Too many pairing links tried from here; try again later.');
         }
         $link = PairingErrors::body($request)['link'] ?? null;
-        if (!\is_string($link) || 1 !== preg_match('/^[0-9a-f]{64}$/', $link)) {
+        if (!\is_string($link) || 1 !== preg_match('/^[0-9a-f]{64}$/D', $link)) {
             return new JsonResponse(['error' => 'unknown'], Response::HTTP_NOT_FOUND);
         }
         try {

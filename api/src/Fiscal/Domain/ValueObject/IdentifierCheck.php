@@ -54,7 +54,7 @@ enum IdentifierCheck: string
     /** A key of letters belongs to a number issued without a SIREN, which this formula does not cover: it passes. */
     private static function frenchVatKey(string $value): bool
     {
-        if (1 !== preg_match('/^FR([0-9A-Z]{2})([0-9]{9})$/', $value, $parts)) {
+        if (1 !== preg_match('/^FR([0-9A-Z]{2})([0-9]{9})$/D', $value, $parts)) {
             return false;
         }
         if (!ctype_digit($parts[1])) {

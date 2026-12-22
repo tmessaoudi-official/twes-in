@@ -29,7 +29,7 @@ use Twig\TwigFunction;
  */
 final class DecimalExtension extends AbstractExtension
 {
-    private const string DECIMAL = '/^(-?)(\d+)(?:\.(\d+))?$/';
+    private const string DECIMAL = '/^(-?)(\d+)(?:\.(\d+))?$/D';
     /**
      * A company's chosen number format (`presentation.number-format`, docs/SPEC.md § 7, 2026-09-25 12:45, row 130), which
      * wins over the language; `auto` is the language's.

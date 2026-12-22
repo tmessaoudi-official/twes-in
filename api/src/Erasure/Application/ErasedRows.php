@@ -28,7 +28,7 @@ final readonly class ErasedRows
         public ?string $counted,
         public ?string $live,
     ) {
-        if (1 !== preg_match('/^[a-z][a-z0-9_]*$/', $table) || (null !== $parentColumn && 1 !== preg_match('/^[a-z][a-z0-9_]*$/', $parentColumn))) {
+        if (1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $table) || (null !== $parentColumn && 1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $parentColumn))) {
             throw new \InvalidArgumentException(\sprintf('"%s" is not a table name and column the erasure may write into SQL.', $table));
         }
     }

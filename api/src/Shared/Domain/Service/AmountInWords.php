@@ -73,7 +73,7 @@ final class AmountInWords
         }
         $entry = self::CURRENCIES[$currency] ?? null;
         $names = null === $entry ? null : (self::FRENCH === $language ? $entry[self::FRENCH] : (self::ENGLISH === $language ? $entry[self::ENGLISH] : null));
-        if (null === $entry || null === $names || !\in_array($language, [self::FRENCH, self::ENGLISH], true) || 1 !== preg_match('/^-?(\d{1,15})(?:\.(\d*))?$/', $amount, $parts)) {
+        if (null === $entry || null === $names || !\in_array($language, [self::FRENCH, self::ENGLISH], true) || 1 !== preg_match('/^-?(\d{1,15})(?:\.(\d*))?$/D', $amount, $parts)) {
             return null;
         }
         $digits = $entry['digits'];
@@ -92,7 +92,7 @@ final class AmountInWords
     {
         $nouns = self::AR_CURRENCIES[$currency] ?? null;
         $entry = self::CURRENCIES[$currency] ?? null;
-        if (null === $nouns || null === $entry || 1 !== preg_match('/^-?(\d{1,15})(?:\.(\d*))?$/', $amount, $parts)) {
+        if (null === $nouns || null === $entry || 1 !== preg_match('/^-?(\d{1,15})(?:\.(\d*))?$/D', $amount, $parts)) {
             return null;
         }
         $whole = (int) $parts[1];

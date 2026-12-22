@@ -24,7 +24,7 @@ use App\Shared\Domain\Service\TypedText;
 final readonly class Barcode
 {
     public const int MAX = 64;
-    private const string PRINTABLE = '/^[\x21-\x7E]{1,64}$/';
+    private const string PRINTABLE = '/^[\x21-\x7E]{1,64}$/D';
     private const array GTIN_LENGTHS = [8, 12, 13, 14];
 
     public string $code;
@@ -72,7 +72,7 @@ final readonly class Barcode
      */
     private static function claimsGtin(string $code): bool
     {
-        return \in_array(\strlen($code), self::GTIN_LENGTHS, true) && 1 === preg_match('/^[0-9]+$/', $code);
+        return \in_array(\strlen($code), self::GTIN_LENGTHS, true) && 1 === preg_match('/^[0-9]+$/D', $code);
     }
 
     /**

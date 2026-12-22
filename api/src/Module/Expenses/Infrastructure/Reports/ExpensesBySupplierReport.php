@@ -39,7 +39,7 @@ final readonly class ExpensesBySupplierReport implements DeclaresReport
     /** The same name whatever its case and spaces: « Société  X » and « société x » are one payee. */
     private const string PAYEE = 'lower(regexp_replace(btrim(e.payee), \'\s+\', \' \', \'g\'))';
 
-    private const string PAYEE_KEY = '/^payee:([0-9a-f]{32})$/';
+    private const string PAYEE_KEY = '/^payee:([0-9a-f]{32})$/D';
 
     public function __construct(private Connection $connection)
     {

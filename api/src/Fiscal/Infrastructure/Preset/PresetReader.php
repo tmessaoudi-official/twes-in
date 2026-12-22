@@ -42,14 +42,14 @@ use Symfony\Component\Intl\Currencies;
 final readonly class PresetReader
 {
     /** A percentage that fits the NUMERIC(6,3) rate columns. */
-    private const string RATE = '/^(0|[1-9][0-9]{0,2})(\.[0-9]{1,3})?$/';
-    private const string AMOUNT = '/^(0|[1-9][0-9]{0,10})(?:\.([0-9]+))?$/';
-    private const string CODE = '/^[A-Z][A-Z0-9_]{0,31}$/';
-    private const string UNIT_CODE = '/^[A-Z0-9]{2,3}$/';
-    private const string REGIME_CODE = '/^[a-z][a-z0-9_]{0,23}$/';
+    private const string RATE = '/^(0|[1-9][0-9]{0,2})(\.[0-9]{1,3})?$/D';
+    private const string AMOUNT = '/^(0|[1-9][0-9]{0,10})(?:\.([0-9]+))?$/D';
+    private const string CODE = '/^[A-Z][A-Z0-9_]{0,31}$/D';
+    private const string UNIT_CODE = '/^[A-Z0-9]{2,3}$/D';
+    private const string REGIME_CODE = '/^[a-z][a-z0-9_]{0,23}$/D';
     /** The shape of a CEF VATEX code: VATEX-EU-IC, VATEX-FR-FRANCHISE, VATEX-EU-132-1A. */
-    private const string VATEX_CODE = '/^VATEX-[A-Z]{2}-[A-Z0-9]+(-[A-Z0-9]+)*$/';
-    private const string TRANSLATION_KEY = '/^fiscal(\.[a-z0-9_]+){2,}$/';
+    private const string VATEX_CODE = '/^VATEX-[A-Z]{2}-[A-Z0-9]+(-[A-Z0-9]+)*$/D';
+    private const string TRANSLATION_KEY = '/^fiscal(\.[a-z0-9_]+){2,}$/D';
 
     /** @param list<string> $languages the languages documents print in, which a preset names and gives its names in */
     public function __construct(private string $file, private string $key, private array $languages)
@@ -162,7 +162,7 @@ final readonly class PresetReader
     {
         $settings = [];
         foreach (\is_array($config['settings'] ?? null) ? $config['settings'] : [] as $key => $value) {
-            if (!\is_string($key) || 1 !== preg_match('/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_-]*)+$/', $key)) {
+            if (!\is_string($key) || 1 !== preg_match('/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_-]*)+$/D', $key)) {
                 $this->refuse('settings', \sprintf('"%s" is not a setting key', (string) $key));
             }
             $settings[$key] = $value;
@@ -192,7 +192,7 @@ final readonly class PresetReader
                 $this->refuse(null === $parts ? "$path.pattern" : "$path.parts", 'is not a valid regular expression');
             }
             $foreign = $this->foreignPatterns($node, "$path.foreign_patterns", $country);
-            if ([] !== $foreign && 1 !== preg_match('/^\^.*\$$/', $pattern)) {
+            if ([] !== $foreign && 1 !== preg_match('/^\^.*\$$/D', $pattern)) {
                 $this->refuse("$path.pattern", 'must be anchored at both ends when other states\' patterns join it');
             }
             $check = \is_string($node['check'] ?? null) ? IdentifierCheck::from($node['check']) : null;
@@ -260,7 +260,7 @@ final readonly class PresetReader
         foreach (array_values($this->node($node, 'parts', "$path.parts")) as $i => $part) {
             $part = $this->asNode($part, "$path.parts.$i");
             $name = $this->string($part, 'name', "$path.parts.$i.name");
-            if (1 !== preg_match('/^[a-z]+(?:_[a-z]+)*$/', $name) || isset($parts[$name])) {
+            if (1 !== preg_match('/^[a-z]+(?:_[a-z]+)*$/D', $name) || isset($parts[$name])) {
                 $this->refuse("$path.parts.$i.name", "\"$name\" is not a new name in snake_case");
             }
             $pattern = $this->pattern($part, 'pattern', "$path.parts.$i.pattern");
@@ -314,7 +314,7 @@ final readonly class PresetReader
     private function pattern(array $node, string $key, string $path): string
     {
         $pattern = $this->string($node, $key, $path);
-        if (false === @preg_match('#^(?:'.$pattern.')$#u', '')) {
+        if (false === @preg_match('#^(?:'.$pattern.')$#uD', '')) {
             $this->refuse($path, 'is not a valid regular expression');
         }
 
@@ -335,7 +335,7 @@ final readonly class PresetReader
         $patterns = [];
         foreach (\is_array($node['foreign_patterns'] ?? null) ? $node['foreign_patterns'] : [] as $prefix => $pattern) {
             $prefix = (string) $prefix;
-            if (1 !== preg_match('/^[A-Z]{2}$/', $prefix) || $prefix === $country) {
+            if (1 !== preg_match('/^[A-Z]{2}$/D', $prefix) || $prefix === $country) {
                 $this->refuse("$path.$prefix", "must be two capitals naming a state other than $country");
             }
             if (!\is_string($pattern) || !str_starts_with($pattern, '^'.$prefix) || !str_ends_with($pattern, '$') || false === @preg_match("\x01".$pattern."\x01u", '')) {

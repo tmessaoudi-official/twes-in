@@ -45,7 +45,7 @@ final readonly class IdentifierPart
     /** Whether what was read of the part fits its own pattern. */
     public function fits(string $value): bool
     {
-        return 1 === preg_match('#^(?:'.$this->pattern.')$#u', $value);
+        return 1 === preg_match('#^(?:'.$this->pattern.')$#uD', $value);
     }
 
     /**
@@ -54,7 +54,7 @@ final readonly class IdentifierPart
      */
     public static function isOneLetter(string $pattern): bool
     {
-        $matches = static fn (string $text): bool => 1 === preg_match('#^(?:'.$pattern.')$#u', $text);
+        $matches = static fn (string $text): bool => 1 === preg_match('#^(?:'.$pattern.')$#uD', $text);
         $letters = array_filter(range('A', 'Z'), $matches);
         foreach ([...range('0', '9'), ...range('a', 'z'), '', 'AA', 'A0', '0A', '-', '/'] as $other) {
             if ($matches((string) $other)) {

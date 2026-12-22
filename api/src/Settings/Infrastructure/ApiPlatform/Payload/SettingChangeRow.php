@@ -21,7 +21,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 final class SettingChangeRow
 {
     #[Assert\NotBlank(groups: [SettingChangesResource::WRITE])]
-    #[Assert\Regex('/^'.SettingResource::KEY.'\z/', groups: [SettingChangesResource::WRITE])]
+    #[Assert\Regex('/^'.SettingResource::KEY.'$/D', groups: [SettingChangesResource::WRITE])]
     #[Groups([SettingChangesResource::WRITE])]
     public string $key = '';
 

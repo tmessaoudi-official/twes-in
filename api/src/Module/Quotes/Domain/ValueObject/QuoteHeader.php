@@ -21,7 +21,7 @@ final readonly class QuoteHeader
 {
     public const int REFERENCE_MAX = 64;
     public const int TEXT_MAX = 5000;
-    private const string AMOUNT = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/';
+    private const string AMOUNT = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/D';
 
     public ?string $customerReference;
     public ?string $notesPrinted;

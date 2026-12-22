@@ -33,13 +33,13 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\UniqueConstraint(name: 'uniq_tax_component_company_code', columns: ['company_id', 'code'])]
 class TaxComponent implements CompanyOwned
 {
-    public const string CODE = '/^[A-Z][A-Z0-9_]{0,31}$/';
+    public const string CODE = '/^[A-Z][A-Z0-9_]{0,31}$/D';
     /** A percentage from 0 to 100 that fits NUMERIC(6,3). */
-    private const string RATE = '/^(0|[1-9][0-9]{0,2})(\.[0-9]{1,3})?$/';
+    private const string RATE = '/^(0|[1-9][0-9]{0,2})(\.[0-9]{1,3})?$/D';
     /** An amount that fits NUMERIC(14,3); the currency may allow fewer decimals. */
-    private const string AMOUNT = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/';
+    private const string AMOUNT = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/D';
     /** Digits with a point at most, as BcMath reads them: `is_numeric` also takes « 1e3 », which BcMath refuses. */
-    private const string PLAIN_DECIMAL = '/^-?[0-9]+(\.[0-9]+)?$/';
+    private const string PLAIN_DECIMAL = '/^-?[0-9]+(\.[0-9]+)?$/D';
     private const int NAME_MAX = 120;
     private const int MENTION_MAX = 500;
     private const int ACCOUNT_MAX = 20;

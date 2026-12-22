@@ -15,7 +15,7 @@ namespace App\Module\Reports\Application;
  */
 final readonly class ReportColumn
 {
-    public const string KEY = '/^[a-z][a-z0-9_]{0,39}$/';
+    public const string KEY = '/^[a-z][a-z0-9_]{0,39}$/D';
 
     /** @param array<string, int> $params */
     public function __construct(public string $key, public ReportColumnKind $kind, public array $params = [])

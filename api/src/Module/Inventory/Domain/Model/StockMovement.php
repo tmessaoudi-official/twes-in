@@ -69,7 +69,7 @@ class StockMovement implements CompanyOwned
     public const string SOURCE_REVERSAL = 'reversal';
     public const int NOTE_MAX = 500;
     public const int QUANTITY_DECIMALS = 3;
-    private const string QUANTITY = '/^(-?)(0|[1-9][0-9]{0,10})(?:\.([0-9]{1,3}))?$/';
+    private const string QUANTITY = '/^(-?)(0|[1-9][0-9]{0,10})(?:\.([0-9]{1,3}))?$/D';
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
@@ -684,7 +684,7 @@ class StockMovement implements CompanyOwned
      */
     private static function cost(string $unitCost): string
     {
-        if (1 !== preg_match('/^(0|[1-9][0-9]{0,10})(?:\.([0-9]{1,4}))?$/', TypedText::trimmed($unitCost), $match)) {
+        if (1 !== preg_match('/^(0|[1-9][0-9]{0,10})(?:\.([0-9]{1,4}))?$/D', TypedText::trimmed($unitCost), $match)) {
             throw new InvalidStockMovement('unitCost', 'A cost is an amount from zero with at most four decimals.', reason: 'invalid_price');
         }
         $normalized = $match[1].'.'.str_pad($match[2] ?? '', 4, '0');

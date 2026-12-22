@@ -33,8 +33,8 @@ final readonly class DeliveryNoteLineDetails
      * because the inventory reads a delivery note and never the other way round.
      */
     public const int LOT_CODE_MAX = LotCode::MAX;
-    private const string QUANTITY = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/';
-    private const string PRICE = '/^(0|[1-9][0-9]{0,9})(\.[0-9]{1,4})?$/';
+    private const string QUANTITY = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/D';
+    private const string PRICE = '/^(0|[1-9][0-9]{0,9})(\.[0-9]{1,4})?$/D';
 
     public string $description;
     public string $quantity;

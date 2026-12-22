@@ -18,7 +18,7 @@ namespace App\Shared\Domain\Service;
  */
 final class TypedText
 {
-    private const string ENDS = '/^[\s\x00\p{Z}\p{Cf}]+|[\s\x00\p{Z}\p{Cf}]+$/u';
+    private const string ENDS = '/^[\s\x00\p{Z}\p{Cf}]+|[\s\x00\p{Z}\p{Cf}]+$/uD';
 
     public static function trimmed(string $value): string
     {

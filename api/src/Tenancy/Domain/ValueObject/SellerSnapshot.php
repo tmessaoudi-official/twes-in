@@ -65,7 +65,7 @@ final readonly class SellerSnapshot
     public function printedName(): string
     {
         $form = TypedText::trimmed($this->legalForm ?? '');
-        if ('' === $form || 1 === preg_match('/(^|\s)'.preg_quote($form, '/').'$/iu', $this->name)) {
+        if ('' === $form || 1 === preg_match('/(^|\s)'.preg_quote($form, '/').'$/iuD', $this->name)) {
             return $this->name;
         }
 

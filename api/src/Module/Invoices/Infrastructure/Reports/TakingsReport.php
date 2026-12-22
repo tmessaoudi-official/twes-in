@@ -125,7 +125,7 @@ final readonly class TakingsReport implements DeclaresReport
     public function documents(ReportContext $context, ReportPeriod $period, string $rowKey, int $shown): array
     {
         // A day's place, as far as the period goes: how long a report reads is the operator's, so no width is assumed.
-        if (1 !== preg_match('/^d(\d+)$/', $rowKey, $place) || (int) $place[1] > $period->from->diff($period->to)->days) {
+        if (1 !== preg_match('/^d(\d+)$/D', $rowKey, $place) || (int) $place[1] > $period->from->diff($period->to)->days) {
             return [];
         }
         $day = $period->from->modify(\sprintf('+%d days', (int) $place[1]));

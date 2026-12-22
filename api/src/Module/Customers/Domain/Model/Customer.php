@@ -37,7 +37,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\UniqueConstraint(name: 'uniq_customer_company_number', columns: ['company_id', 'number'])]
 class Customer implements CompanyOwned
 {
-    public const string NUMBER = '/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,31}$/';
+    public const string NUMBER = '/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,31}$/D';
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]

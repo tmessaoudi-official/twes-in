@@ -22,6 +22,6 @@ final class ScaleDatabase
 {
     public static function is(string $name): bool
     {
-        return 1 === preg_match('/_(scale|test(\d+|(_w\d+|_nb\d+|_s\d+|_gate|_rc)(_\d+)?)?)$/', $name);
+        return 1 === preg_match('/_(scale|test(\d+|(_w\d+|_nb\d+|_s\d+|_gate|_rc)(_\d+)?)?)$/D', $name);
     }
 }

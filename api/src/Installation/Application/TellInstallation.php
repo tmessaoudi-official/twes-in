@@ -60,7 +60,7 @@ final readonly class TellInstallation
     ];
 
     /** A release tag, a backup label, a step, the names of failing checks or an HTTP code: letters, digits and a few marks. */
-    private const string VALUE = '/^[\p{L}\p{N} ._:,()+-]{1,120}$/u';
+    private const string VALUE = '/^[\p{L}\p{N} ._:,()+-]{1,120}$/uD';
 
     public function __construct(
         private UserRepository $users,

@@ -55,7 +55,7 @@ final class OtphpTotpCodes implements TotpCodes
     {
         // Refused before any arithmetic: anything that is not six digits cannot be a code, and checking the
         // shape first keeps a malformed input from reaching the library at all.
-        if (1 !== preg_match('/^\d{6}$/', $code)) {
+        if (1 !== preg_match('/^\d{6}$/D', $code)) {
             return null;
         }
 

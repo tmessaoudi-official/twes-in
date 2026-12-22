@@ -220,7 +220,7 @@ final readonly class ReportFile implements DeclaresMadeFile
         }
         $say = $this->words->of($company, $language, self::TEXTS);
         // The screen's own rule: the brackets of a series (late_1, late_2) share one word, their days telling them apart.
-        $word = static fn (ReportColumn $column): string => $say('reports.columns.'.preg_replace('/_\d+$/', '', $column->key), $column->params) ?? self::heading($column);
+        $word = static fn (ReportColumn $column): string => $say('reports.columns.'.preg_replace('/_\d+$/D', '', $column->key), $column->params) ?? self::heading($column);
         $previous = $say('reports.previous') ?? 'previous';
 
         return [$word, static fn (ReportColumn $column): string => $word($column).' ('.$previous.')', $say('reports.total') ?? 'total'];

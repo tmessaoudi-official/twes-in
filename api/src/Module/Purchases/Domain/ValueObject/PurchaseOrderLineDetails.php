@@ -26,8 +26,8 @@ final readonly class PurchaseOrderLineDetails
     public const int REFERENCE_MAX = 64;
     public const int QUANTITY_DECIMALS = 3;
     public const int PRICE_DECIMALS = 4;
-    private const string QUANTITY = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/';
-    private const string PRICE = '/^(0|[1-9][0-9]{0,9})(\.[0-9]{1,4})?$/';
+    private const string QUANTITY = '/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/D';
+    private const string PRICE = '/^(0|[1-9][0-9]{0,9})(\.[0-9]{1,4})?$/D';
 
     public string $productReference;
     public string $description;

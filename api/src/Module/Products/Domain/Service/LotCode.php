@@ -20,7 +20,7 @@ use App\Module\Products\Domain\ValueObject\ProductTracking;
 final class LotCode
 {
     public const int MAX = 40;
-    private const string PATTERN = '/^[\x21-\x7E]{1,40}$/';
+    private const string PATTERN = '/^[\x21-\x7E]{1,40}$/D';
 
     public static function isWellFormed(string $code): bool
     {

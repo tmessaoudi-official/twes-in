@@ -25,7 +25,7 @@ final readonly class ProductDetails
     public const int DESCRIPTION_MAX = 5000;
     public const int GROUP_MAX = 80;
     public const int PRICE_DECIMALS = 4;
-    private const string PRICE = '/^(0|[1-9][0-9]{0,9})(\.[0-9]{1,4})?$/';
+    private const string PRICE = '/^(0|[1-9][0-9]{0,9})(\.[0-9]{1,4})?$/D';
 
     public string $name;
     public ?string $description;

@@ -37,7 +37,7 @@ final readonly class Permission implements \Stringable
     /** Anything else ("ROLE_USER", "edit") is not a permission and is left to other voters. */
     public static function isWellFormed(string $value): bool
     {
-        return 1 === preg_match("/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/", $value);
+        return 1 === preg_match("/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/D", $value);
     }
 
     /**

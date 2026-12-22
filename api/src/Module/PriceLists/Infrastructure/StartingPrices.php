@@ -32,7 +32,7 @@ final readonly class StartingPrices
     public function of(Product $product, Uuid $customerId, string $quantity): string
     {
         $company = $product->getCompany();
-        if (!is_numeric($quantity) || 1 !== preg_match('/^\d+(\.\d+)?$/', $quantity) || 1 !== new Number($quantity)->compare(0) || !$this->modules->isEnabled($company->getId(), PriceListsModule::KEY)) {
+        if (!is_numeric($quantity) || 1 !== preg_match('/^\d+(\.\d+)?$/D', $quantity) || 1 !== new Number($quantity)->compare(0) || !$this->modules->isEnabled($company->getId(), PriceListsModule::KEY)) {
             return $product->getDetails()->unitPriceNet;
         }
         $day = new \DateTimeImmutable($this->clock->now()->setTimezone(new \DateTimeZone($company->getTimezone()))->format('Y-m-d'));

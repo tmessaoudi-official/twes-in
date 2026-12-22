@@ -22,7 +22,7 @@ use Symfony\Component\Yaml\Yaml;
 /** The presets under config/fiscal, one `<CC>.yaml` per country, each validated the first time it is read. */
 final class YamlFiscalPresets implements FiscalPresets
 {
-    private const string KEY = '/^[A-Z]{2}$/';
+    private const string KEY = '/^[A-Z]{2}$/D';
 
     /** @var array<string, FiscalPreset> */
     private array $read = [];

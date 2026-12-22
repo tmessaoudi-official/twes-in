@@ -199,6 +199,6 @@ final class XlsxPercentCells
     /** A row's number as its reference writes it; null for one no sheet has. */
     private static function lineOf(string $reference): ?int
     {
-        return 1 === preg_match('/^[1-9]\d{0,6}$/', $reference) && (int) $reference <= self::LAST_LINE ? (int) $reference : null;
+        return 1 === preg_match('/^[1-9]\d{0,6}$/D', $reference) && (int) $reference <= self::LAST_LINE ? (int) $reference : null;
     }
 }

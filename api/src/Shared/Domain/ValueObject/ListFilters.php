@@ -23,8 +23,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class ListFilters
 {
-    private const string DAY = '/^\d{4}-\d{2}-\d{2}$/';
-    private const string DECIMAL = '/^(0|[1-9]\d{0,10})(\.\d{1,4})?$/';
+    private const string DAY = '/^\d{4}-\d{2}-\d{2}$/D';
+    private const string DECIMAL = '/^(0|[1-9]\d{0,10})(\.\d{1,4})?$/D';
 
     /** @param array<array-key, mixed> $parameters the query string, as the request parsed it */
     public function __construct(private array $parameters = [])

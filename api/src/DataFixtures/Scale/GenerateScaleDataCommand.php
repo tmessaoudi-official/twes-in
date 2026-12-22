@@ -96,7 +96,7 @@ final class GenerateScaleDataCommand extends Command
     {
         $value = $input->getOption($name);
         $text = \is_int($value) ? (string) $value : $value;
-        if (!\is_string($text) || 1 !== preg_match('/^\d+$/', $text)) {
+        if (!\is_string($text) || 1 !== preg_match('/^\d+$/D', $text)) {
             throw new \InvalidArgumentException(\sprintf('--%s takes a whole number.', $name));
         }
 

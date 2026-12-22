@@ -149,7 +149,7 @@ final readonly class Gs1Scan
             return null;
         }
         $gtin = $fields['01'] ?? null;
-        if (null !== $gtin && 1 !== preg_match('/^\d{14}$/', $gtin)) {
+        if (null !== $gtin && 1 !== preg_match('/^\d{14}$/D', $gtin)) {
             return null;
         }
 
@@ -159,7 +159,7 @@ final readonly class Gs1Scan
     /** `(17)` as written when it is six digits; anything else is no date. */
     private static function useBy(?string $value): ?string
     {
-        return null !== $value && 1 === preg_match('/^\d{6}$/', $value) ? $value : null;
+        return null !== $value && 1 === preg_match('/^\d{6}$/D', $value) ? $value : null;
     }
 
     private static function text(?string $value): ?string
@@ -173,7 +173,7 @@ final readonly class Gs1Scan
      */
     public function expiry(int $thisYear): ?string
     {
-        if (null === $this->useBy || 1 !== preg_match('/^(\d{2})(\d{2})(\d{2})$/', $this->useBy, $m) || (int) $m[2] < 1 || (int) $m[2] > 12) {
+        if (null === $this->useBy || 1 !== preg_match('/^(\d{2})(\d{2})(\d{2})$/D', $this->useBy, $m) || (int) $m[2] < 1 || (int) $m[2] > 12) {
             return null;
         }
         $year = intdiv($thisYear, 100) * 100 + (int) $m[1];

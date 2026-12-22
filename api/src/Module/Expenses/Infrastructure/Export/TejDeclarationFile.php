@@ -92,7 +92,7 @@ final readonly class TejDeclarationFile implements DeclaresMadeFile, ExportForTh
     private function declaration(Company $company, ExportQuery $query): TejDeclaration
     {
         $month = $query->text('month') ?? '';
-        if (1 !== preg_match('/^(20\d{2})-(0[1-9]|1[0-2])$/', $month, $parts)) {
+        if (1 !== preg_match('/^(20\d{2})-(0[1-9]|1[0-2])$/D', $month, $parts)) {
             throw new ExportRefused('month', 'A month is written YYYY-MM.', 'invalid_value');
         }
         try {

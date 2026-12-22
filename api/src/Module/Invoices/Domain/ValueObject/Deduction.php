@@ -37,7 +37,7 @@ final readonly class Deduction
         }
         $kept = [];
         foreach ($taxes as $code => $amount) {
-            if (1 !== preg_match('/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/', $amount)) {
+            if (1 !== preg_match('/^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/D', $amount)) {
                 throw new \LogicException(\sprintf('What a deposit charged of %s is a positive amount, not "%s".', $code, $amount));
             }
             $kept[$code] = Decimal::format(Decimal::of($amount), 3);

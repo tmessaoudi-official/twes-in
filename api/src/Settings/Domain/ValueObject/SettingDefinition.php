@@ -27,10 +27,10 @@ final readonly class SettingDefinition
 
     public const int TEXT_MAX_LENGTH = 4000;
     public const int JSON_MAX_BYTES = 32768;
-    private const string KEY = '/^[a-z][a-z0-9_]*(\.[a-z0-9_<>-]+)+$/';
-    private const string DECIMAL = '/^-?\d{1,15}(\.\d{1,6})?$/';
-    private const string COLOUR = '/^#[0-9a-fA-F]{6}$/';
-    private const string REASON = '/^[a-z]+(_[a-z]+)+$/';
+    private const string KEY = '/^[a-z][a-z0-9_]*(\.[a-z0-9_<>-]+)+$/D';
+    private const string DECIMAL = '/^-?\d{1,15}(\.\d{1,6})?$/D';
+    private const string COLOUR = '/^#[0-9a-fA-F]{6}$/D';
+    private const string REASON = '/^[a-z]+(_[a-z]+)+$/D';
 
     /**
      * @param list<SettingLevel> $overridableAt the levels a value may be stored at

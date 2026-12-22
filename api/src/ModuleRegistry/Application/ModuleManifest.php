@@ -16,7 +16,7 @@ namespace App\ModuleRegistry\Application;
  */
 final readonly class ModuleManifest
 {
-    public const string KEY = '/^[a-z][a-z0-9_]{1,39}$/';
+    public const string KEY = '/^[a-z][a-z0-9_]{1,39}$/D';
     /** The versions a planned module may be expected in: the first working version, or later. */
     public const array PLANNED = ['v1', 'later'];
 

@@ -22,7 +22,7 @@ final readonly class ReferenceFormat
 {
     public const int MAX_LENGTH = 20;
     /** The whole grammar, which the settings engine also hands to the screen's field. */
-    public const string PATTERN = '/^([A-Za-z0-9][A-Za-z0-9._\/-]*)?\{SEQ(:([1-9]|1[0-2]))?\}[A-Za-z0-9._\/-]*$/';
+    public const string PATTERN = '/^([A-Za-z0-9][A-Za-z0-9._\/-]*)?\{SEQ(:([1-9]|1[0-2]))?\}[A-Za-z0-9._\/-]*$/D';
 
     public string $pattern;
 

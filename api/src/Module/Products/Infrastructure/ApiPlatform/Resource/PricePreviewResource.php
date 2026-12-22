@@ -46,7 +46,7 @@ final class PricePreviewResource
     /** Net of tax, up to four decimals. */
     #[ApiProperty(required: true, schema: ['type' => 'string', 'maxLength' => 16, 'example' => '100.5'])]
     #[Assert\NotBlank(groups: [self::WRITE])]
-    #[Assert\Regex('/^\d{1,10}(\.\d{1,4})?$/', groups: [self::WRITE], payload: ['reason' => 'invalid_price'])]
+    #[Assert\Regex('/^\d{1,10}(\.\d{1,4})?$/D', groups: [self::WRITE], payload: ['reason' => 'invalid_price'])]
     #[Groups([self::WRITE])]
     public string $unitPriceNet = '';
 
@@ -62,7 +62,7 @@ final class PricePreviewResource
     #[ApiProperty(required: true, schema: ['type' => 'array', 'items' => ['type' => 'string', 'example' => '12'], 'minItems' => 1, 'maxItems' => 20])]
     #[Assert\Type('list', groups: [self::WRITE])]
     #[Assert\Count(min: 1, max: 20, groups: [self::WRITE])]
-    #[Assert\All([new Assert\Type('string'), new Assert\Regex('/^(?!0+(\.0+)?$)\d{1,8}(\.\d{1,3})?$/')], groups: [self::WRITE])]
+    #[Assert\All([new Assert\Type('string'), new Assert\Regex('/^(?!0+(\.0+)?$)\d{1,8}(\.\d{1,3})?$/D')], groups: [self::WRITE])]
     #[Groups([self::WRITE])]
     public array $quantities = [];
 

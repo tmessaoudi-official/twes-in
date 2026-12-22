@@ -20,7 +20,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final class CatalogueLanguages implements Languages
 {
     /** A canonical tag: language in lower case, then a script in title case, then a region in capitals or digits. */
-    private const string TAG = '/^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$/';
+    private const string TAG = '/^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$/D';
     private const array PLURALS = ['zero', 'one', 'two', 'few', 'many', 'other'];
     private const array FLAGS = ['interface', 'documents', 'legal'];
 

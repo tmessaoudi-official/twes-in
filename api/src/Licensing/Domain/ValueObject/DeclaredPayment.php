@@ -17,8 +17,8 @@ final readonly class DeclaredPayment
 {
     public const int NOTE_MAX = 500;
     public const int REFERENCE_MAX = 64;
-    private const string AMOUNT = '/^(0|[1-9]\d{0,9})(\.\d{1,3})?$/';
-    private const string CURRENCY = '/^[A-Z]{3}$/';
+    private const string AMOUNT = '/^(0|[1-9]\d{0,9})(\.\d{1,3})?$/D';
+    private const string CURRENCY = '/^[A-Z]{3}$/D';
 
     public function __construct(
         /** A decimal string, as every amount in this API. */
