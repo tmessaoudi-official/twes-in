@@ -27,7 +27,7 @@ use Symfony\Component\Uid\Uuid;
  * A new set of recovery codes for someone who has used or lost theirs (ruling of 2026-09-10: shown once, regenerable).
  *
  * The proof is a current authenticator code and never a recovery code: otherwise one leaked code would be enough to
- * replace all ten, and with them the only way back into an account whose authenticator is gone. The code is spent like
+ * replace the whole set, and with them the only way back into an account whose authenticator is gone. The code is spent like
  * a login code, so it cannot be replayed for a second set inside its window. An account with a passkey can use that
  * instead (RegenerateRecoveryCodesWithPasskey).
  */

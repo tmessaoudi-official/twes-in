@@ -250,7 +250,8 @@ parameters:
     # depend on an external service (docs/SPEC.md § 7, 2026-09-09).
     app.password.breach_check_enabled: true
     # Encrypts TOTP secrets at rest (ruling of 2026-09-10). Not APP_SECRET: that one rotates for unrelated
-    # reasons, and rotating this one means every enrolled authenticator has to be enrolled again.
+    # reasons, and rotating this one leaves every authenticator refused until its secret is resealed under the new key
+    # (`app:keys:rotate-mfa`, docs/RUNBOOK.md).
     app.mfa.key: '%env(APP_MFA_KEY)%'
     # How long the half-authenticated state between password and second factor survives, and a passkey's options wait
     # for their answer. Checked when the container is built (PendingSecondFactorBounds): PT1M to PT15M.

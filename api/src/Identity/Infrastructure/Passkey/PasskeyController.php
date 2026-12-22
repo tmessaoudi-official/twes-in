@@ -249,7 +249,7 @@ final readonly class PasskeyController
         return $account->getId();
     }
 
-    /** @return array{id: string, name: string, createdAt: string, lastUsedAt: string|null, discoverable: bool|null} */
+    /** @return array{elsewhere: bool, id: string, name: string, createdAt: string, lastUsedAt: string|null, discoverable: bool|null} */
     private function describe(Passkey $passkey): array
     {
         return [

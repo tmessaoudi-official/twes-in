@@ -17,7 +17,7 @@ use Symfony\Component\Security\Http\Event\CheckPassportEvent;
 /**
  * Stops a login that has passed the password but still owes a second factor.
  *
- * Priority is below `CheckCredentialsListener` (512) and below the post-auth user checker, so this runs only
+ * Priority is below `CheckCredentialsListener` (0) and `AccountStateAfterPassword` (-50), so this runs only
  * once the password is known to be right — refusing earlier would turn the endpoint into an oracle for which
  * accounts have MFA. Throwing here means no token is ever created, which is what makes every other endpoint
  * refuse without knowing MFA exists.

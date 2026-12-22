@@ -112,8 +112,8 @@ final readonly class VerifySecondFactor implements DeclaresAuditActions
         try {
             $timestep = $this->totp->verify($this->cipher->decrypt($secret), $code, $now);
         } catch (\RuntimeException) {
-            // The stored secret cannot be read with the current key: a rotated APP_MFA_KEY, which means
-            // re-enrolment. Refusing is right; pretending the code was wrong is not, so it is audited apart.
+            // The stored secret cannot be read with the current key: APP_MFA_KEY rotated, the secrets not yet
+            // resealed (`app:keys:rotate-mfa`). Refusing is right; pretending the code was wrong is not, so it is audited apart.
             $this->audit->record(new AuditEntry('user', $user->getId(), self::FAILED, $user->getId(), ['reason' => 'unreadable_secret']));
 
             return null;

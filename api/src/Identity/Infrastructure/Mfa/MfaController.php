@@ -108,7 +108,7 @@ final readonly class MfaController
         } catch (SecondFactorUnreadable) {
             // The stored secret cannot be read with the current APP_MFA_KEY: refused, but not a guess, so it does not
             // count toward the lock. The client hears the same invalid_code, which is what it
-            // can act on (a recovery code, or re-enrolment); the audit row `unreadable_secret` tells the operator why.
+            // can act on (a recovery code); the audit row `unreadable_secret` tells the operator the secrets wait to be resealed.
             return new JsonResponse(['error' => 'invalid_code'], Response::HTTP_UNAUTHORIZED);
         }
         $attempts->reset();
@@ -193,7 +193,7 @@ final readonly class MfaController
     /**
      * Step two: a code from the new app puts it in the old one's place, with new recovery codes shown once; every other
      * session of the account ends. Budgeted as tightly as the login code, since whoever holds a session left open may
-     * post codes here and a guess that lands hands over ten recovery codes and signs the owner out everywhere, but on
+     * post codes here and a guess that lands hands over new recovery codes and signs the owner out everywhere, but on
      * the setup's own budget: a mistyped code from the new phone must not stop its owner signing in.
      */
     #[Route('/api/auth/mfa/authenticator/replacement/confirm', name: 'api_auth_mfa_authenticator_replacement_confirm', defaults: ['_api_respond' => true], methods: ['POST'])]
@@ -223,8 +223,8 @@ final readonly class MfaController
     {
         $userId = $this->currentUserId();
 
-        // The same six digits on the same budget, so the same lock: a guess that lands here hands over all ten
-        // recovery codes. A session already signed in is no exemption — the guesser may not be its owner.
+        // The same six digits on the same budget, so the same lock: a guess that lands here hands over a whole
+        // set of recovery codes. A session already signed in is no exemption — the guesser may not be its owner.
         if ($this->lockout->locked($userId)) {
             return new JsonResponse(['error' => 'account_locked'], Response::HTTP_UNAUTHORIZED);
         }

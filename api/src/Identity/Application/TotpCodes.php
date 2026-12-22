@@ -17,8 +17,9 @@ namespace App\Identity\Application;
  * the step distinguishes a second use from the first. The caller stores the step it accepted and refuses
  * anything not strictly newer.
  *
- * `codeAt()` is the inverse of `verify()` and exists so a test can produce a real code without a second
- * implementation of HMAC sitting beside the one under test. Nothing in production generates a code.
+ * `codeAt()` is the inverse of `verify()`: a test produces a real code without a second implementation of HMAC sitting
+ * beside the one under test, the seed confirms its operator's authenticator with one, and
+ * `app:mfa:code` prints one for a secret it is given. No request reaches it.
  */
 interface TotpCodes
 {
