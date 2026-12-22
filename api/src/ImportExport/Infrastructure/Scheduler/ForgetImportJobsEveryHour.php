@@ -16,8 +16,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
 /**
- * Forgets each file sent to be imported once the operator's time has passed since it was sent, ended or not: its report
- * may hold values of the file (a name refused), and a job nothing ran (its consumer down) still holds its file.
+ * Forgets each job of the import worker once the operator's time has passed since it was asked for, ended or not: its
+ * report may hold values of a file (a name refused), a file written for a person is kept on its job until then, and a
+ * job nothing ran (its consumer down) still holds the file to import.
  */
 #[AsPeriodicTask(frequency: '1 hour')]
 final readonly class ForgetImportJobsEveryHour

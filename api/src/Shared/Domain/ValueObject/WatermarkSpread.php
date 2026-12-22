@@ -12,7 +12,7 @@ namespace App\Shared\Domain\ValueObject;
 /** How the copies of a document's state sit on its page, once it prints more than one. */
 enum WatermarkSpread: string
 {
-    /** One block of lines across the middle, on the diagonal. */
+    /** One block of lines across the middle, turned together as far as the company chose. */
     case Grouped = 'grouped';
     /** One copy in each cell of a grid over the whole page. */
     case Spread = 'spread';

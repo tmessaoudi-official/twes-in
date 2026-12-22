@@ -146,7 +146,8 @@ services:
       <<: *api-environment
       TWES_RELEASE_STEPS: "api"
 
-  # Files sent to be imported (api/config/packages/messenger.yaml, `imports`): a file runs for minutes, so on a transport
+  # The files to import, the undo of an import, the restore of what one took and the files to write
+  # (api/config/packages/messenger.yaml, `imports`): one runs for minutes, so on a transport
   # of its own, read by a container of its own, as the demo builds are, and no mail or listener waits behind one. Every
   # 30 seconds it tells the database it still holds its file, so a job a killed consumer held comes back after two
   # minutes and is ended as stopped (RunImportJob). The same container as the worker otherwise.

@@ -508,8 +508,8 @@ Untried. Mails (invitations, password resets, notifications) leave through the M
 health turns red when a message waited over 600 seconds or any message failed for good.
 
 1. Is the worker running? `docker compose … ps worker` and `… logs --tail 100 worker`. The demo sandboxes' builds are
-   the `demo-worker`'s, and the files sent to be imported the `import-worker`'s, each on a queue of its own, so a mail
-   never waits behind one.
+   the `demo-worker`'s, and the files to import, an import's undo or restore and the files to write the
+   `import-worker`'s, each on a queue of its own, so a mail never waits behind one.
 2. What waits: `docker compose … exec api bin/console messenger:stats`.
 3. What failed for good after three tries: `… exec api bin/console messenger:failed:show`. Fix the cause (the mail
    relay, usually), then `messenger:failed:retry`.

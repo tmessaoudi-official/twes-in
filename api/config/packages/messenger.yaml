@@ -52,8 +52,9 @@ framework:
                     max_retries: 3
                     delay: 1000
                     multiplier: 4
-            # A file sent to be imported (ImportToRun), on a transport of its own read by a container of its own
-            # (compose.yaml, import-worker): a file runs for minutes, which a mail or an outbox listener must not wait behind.
+            # A job for the import worker (ImportToRun: a file to import, an import's undo, the restore of what one took, or
+            # a file to write), on a transport of its own read by a container of its own (compose.yaml, import-worker): one
+            # runs for minutes, which a mail or an outbox listener must not wait behind.
             # Never retried: a job ends with what came of it, failed included (RunImportJob), and its message handed out
             # again after a killed consumer finds it running and ends it as such. The consumer tells the database every 30
             # seconds that it still holds its message, while the file runs too, so one a killed consumer held comes back

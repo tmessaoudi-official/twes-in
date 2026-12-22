@@ -10,7 +10,8 @@ declare(strict_types=1);
 namespace App\Shared\Application;
 
 /**
- * Real-time delivery: what a use case tells a person or a company, said without naming the transport that carries it.
+ * What a use case tells a person, or a company's members. The Inbox context keeps it as a row of each reader's
+ * notification centre and rings their bell; a use case names neither the centre nor the wire.
  */
 interface Notifications
 {

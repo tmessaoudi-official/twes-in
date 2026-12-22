@@ -108,7 +108,7 @@ final class TwigInvoiceTemplateTest extends KernelTestCase
 
     /**
      * Every look the company may give the watermark: one copy keeps the markup documents always printed, several are
-     * one word each, grouped on the diagonal or one to a cell of a grid over the page, the word smaller as they grow,
+     * one word each, grouped in one block or one to a cell of a grid over the page, the word smaller as they grow,
      * each turned as far as the company chose and no other way.
      */
     public function testTheWatermarkPrintsInEachLookTheCompanyMayGiveIt(): void

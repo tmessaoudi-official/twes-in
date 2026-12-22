@@ -128,7 +128,7 @@ final class DocumentWatermarkTest extends TestCase
                         self::assertLessThanOrEqual(self::PAGE_WIDTH_MM / $columns, $word * $cos + $line * $sin, "$label: across");
                         self::assertLessThanOrEqual(self::PAGE_HEIGHT_MM / $rows, $word * $sin + $line * $cos, "$label: down");
 
-                        // Grouped, the copies are lines of one block turned on the diagonal: as wide as the word, as high as its
+                        // Grouped, the copies are lines of one block turned together: as wide as the word, as high as its
                         // lines, which are GROUPED_LINE_HEIGHT apart; the whole block, turned, stays across and down the page.
                         self::assertGreaterThan($line, DocumentWatermark::GROUPED_LINE_HEIGHT * $size, 'grouped lines leave room between them');
                         if (WatermarkSpread::Grouped === $spread && $copies > 1) {

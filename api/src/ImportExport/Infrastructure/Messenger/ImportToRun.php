@@ -11,7 +11,10 @@ namespace App\ImportExport\Infrastructure\Messenger;
 
 use Symfony\Component\Uid\Uuid;
 
-/** A file sent to be imported, for the worker to run: everything else it needs is on the job. */
+/**
+ * A job for the import worker to run: a file to import, an import's undo, the restore of what one took, or a file to
+ * write. Everything else it needs is on the job.
+ */
 final readonly class ImportToRun
 {
     public function __construct(public Uuid $jobId)

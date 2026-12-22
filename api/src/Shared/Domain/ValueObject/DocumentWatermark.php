@@ -75,9 +75,9 @@ final readonly class DocumentWatermark
     }
 
     /**
-     * The size `word` prints at: the count's own, or smaller, so that the word turned on the diagonal stays across its
-     * page, or its cell when spread, and down it; grouped copies are one block of lines turned together, as high as its
-     * lines. « DUPLICATA » at 96 pt ran off a page's right edge; a word a company rewords in « Textes » is measured the
+     * The size `word` prints at: the count's own, or smaller, so that the word, turned as far as the company chose, stays
+     * across its page, or its cell when spread, and down it; grouped copies are one block of lines turned together, as
+     * high as its lines. « DUPLICATA » at 96 pt ran off a page's right edge; a word a company rewords in « Textes » is measured the
      * same way, in whatever language it prints.
      */
     public function wordSizePtFor(string $word): int

@@ -1,7 +1,7 @@
 {#- A demo's document says so on every page, top and bottom, in a band of the page's margin: the renderer sends each
     `template data-pdf` as the PDF's own header or footer, which Chromium prints on every sheet beside the content, never
     over it. Its styles travel with it, since a header is a page of its own, and it keeps the sheet's own side margins
-    (PrintedPage), so it lines up with the content. The diagonal watermark keeps the document's state. `demo` is whether
+    (PrintedPage), so it lines up with the content. The watermark across the page keeps the document's state. `demo` is whether
     the company is a demo sandbox. -#}
 {%- set side = constant('App\\Shared\\Domain\\ValueObject\\PrintedPage::MARGIN_IN') -%}
 {%- set inner = 'calc(100% - ' ~ (2 * side) ~ 'in)' -%}

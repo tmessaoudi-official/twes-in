@@ -17,7 +17,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
  * Answers every save of an outdated version with one problem, whichever use case found it. It runs before Symfony
- * logs the exception (priority 0) and before API Platform renders it (-128): a conflict is a 4xx, not an error.
+ * logs the exception (priority 0) and before API Platform renders it (-96): a conflict is a 4xx, not an error.
  */
 #[AsEventListener(event: KernelEvents::EXCEPTION, priority: 16)]
 final class RecordChangedListener

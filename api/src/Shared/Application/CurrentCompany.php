@@ -12,9 +12,10 @@ namespace App\Shared\Application;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * The company the session is working in: set at login when the user has exactly one membership, changed by
- * the switcher, gone with the session. Every company-scoped use case reads it from here; the session
- * adapter lives in Shared\Infrastructure.
+ * The company the session is working in: set at login when the user has exactly one membership, changed by the
+ * switcher, gone with the session. It says which company the screens open on, what a sign-in or a sign-out is recorded
+ * under, and which company a permission asked with none named is judged in. The company a request acts for is never read
+ * from here: it is the one its path names, which `CompanyGuard::companyForActing` checks and hands to the use case.
  */
 interface CurrentCompany
 {

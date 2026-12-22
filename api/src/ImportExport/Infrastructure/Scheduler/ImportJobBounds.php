@@ -14,8 +14,8 @@ use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
- * How long a file sent to be imported is kept as a job, with what came of it, is the operator's
- * (app.imports.jobs_kept_for), within bounds checked when the container is built: under an hour a person could find
+ * How long a job of the import worker is kept, with what came of it, is the operator's (app.imports.jobs_kept_for), within
+ * bounds checked when the container is built: under an hour a person could find
  * their job gone before reading its report, and past thirty days a report's refused values, a person's name among
  * them, are kept for no one.
  */

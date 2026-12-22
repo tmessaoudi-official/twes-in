@@ -25,7 +25,7 @@ final readonly class ImportFiscalRecords implements DeclaresFiscalRecords
     public function notFiscal(): array
     {
         return [
-            'import_job' => 'a file sent to be imported, kept only while it waits and runs: what it writes is counted where it lands, under import_run',
+            'import_job' => 'what was asked of the import worker, kept a while with what came of it: what an import writes is counted where it lands, under import_run, and a file written for a person is a copy',
         ];
     }
 }
