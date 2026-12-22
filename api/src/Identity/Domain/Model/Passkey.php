@@ -15,7 +15,7 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * A passkey registered as a second factor (G1c), beside or instead of an authenticator app.
+ * A passkey registered as a second factor, beside or instead of an authenticator app.
  *
  * The WebAuthn credential record is kept whole, as the JSON the adapter produced: its public key, signature counter and
  * backup flags mean something only to the library that verifies the next assertion, so the domain stores it unread.

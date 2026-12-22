@@ -16,7 +16,7 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * A tax regime a customer may be under, as one fiscal preset defines it. Operator-owned: the seed writes it from the
- * preset file, no company edits it, and a customer will point at it (G4). A regime a preset no longer lists stays,
+ * preset file, no company edits it, and a customer points at it. A regime a preset no longer lists stays,
  * so a customer never loses the regime it was given.
  */
 #[ORM\Entity]

@@ -6,7 +6,7 @@ import { ApiStatus, HealthApi } from './health-api';
 
 export type HealthStatus = ApiStatus | 'checking';
 
-/** The G0 status line lives on: the one page an unauthenticated visitor sees says whether the API is up. */
+/** The one page an unauthenticated visitor sees says whether the API is up. */
 @Injectable({ providedIn: 'root' })
 export class HealthFacade {
   readonly status = toSignal<HealthStatus, 'checking'>(inject(HealthApi).status(), {

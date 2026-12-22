@@ -23,12 +23,12 @@ export const LOGIN_ERRORS = [
   'csrf_token_missing',
   'csrf_token_invalid',
   // The second factor's own refusals: no password step to finish, a wrong code, an account that must
-  // enrol before it may do anything, or an enrolment started over an authenticator already in force (G1c).
+  // enrol before it may do anything, or an enrolment started over an authenticator already in force.
   'mfa_not_pending',
   'invalid_code',
   'mfa_enrolment_required',
   'mfa_already_enrolled',
-  // Passkeys (G1c): one that does not verify, the last factor a company requires, and one already gone.
+  // Passkeys: one that does not verify, the last factor a company requires, and one already gone.
   'invalid_passkey',
   'mfa_last_factor',
   'passkey_not_found',

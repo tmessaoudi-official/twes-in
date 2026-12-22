@@ -11,7 +11,7 @@ namespace App\Shared\Application;
 
 /**
  * Something a person should be told about as it happens. The channel names who may see it, and is never a
- * transport detail: "user:<uuid>" and "company:<uuid>" are the two shapes G1b produces. A notification to one person
+ * transport detail: "user:<uuid>" and "company:<uuid>" are its two shapes. A notification to one person
  * about one of their companies names that company too, since each person chooses per company how a kind is told.
  * A notification to a company that tells of one member's act names that member, who is not told of what they did.
  */

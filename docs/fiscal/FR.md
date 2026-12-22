@@ -1,6 +1,6 @@
 # France (FR): fiscal rules behind the preset
 
-Research round of 2026-09-13 (G3a). **Every rule below is `unvalidated`** until a French chartered accountant
+Research round of 2026-09-13. **Every rule below is `unvalidated`** until a French chartered accountant
 (expert-comptable) confirms it; nothing here is legal advice. `api/config/fiscal/FR.yaml` is derived from this
 file: a rule changes here first, with its source, and the preset follows in the same change. Where sources
 disagree, both are cited and the preset's choice is stated.
@@ -47,7 +47,7 @@ articles that carry them. Secondary sources only. This file cites the CGI articl
 
 | Rule | What the software does | Source | Status |
 |---|---|---|---|
-| VAT on a delivery of goods is due when the power to dispose of them as owner passes (the delivery); since 1 January 2023 an advance received before it makes VAT due on the advance, when the goods are precisely identified | a delivered invoice's VAT counts in the month of its issue date; advances are not modelled | CGI art. 269-1-a and 269-2-a; BOI-TVA-BASE-20-10 § 40 and § 65 [10] | unvalidated |
+| VAT on a delivery of goods is due when the power to dispose of them as owner passes (the delivery); since 1 January 2023 an advance received before it makes VAT due on the advance, when the goods are precisely identified | a delivered invoice's VAT counts in the month of its issue date, and so does a deposit invoice's (§ 2b); an advance received before its deposit invoice is a known gap | CGI art. 269-1-a and 269-2-a; BOI-TVA-BASE-20-10 § 40 and § 65 [10] | unvalidated |
 | VAT on a service is due on receipt of the price or of advances (« encaissements »), unless the business opted to pay it on the invoices (« débits ») | the issue date, which matches only the débits option | CGI art. 269-2-c; BOI-TVA-BASE-20-20 § 30 [11] | unvalidated |
 | Régime réel normal: a monthly CA3 declaration; quarterly when the year's tax is under 4,000 € | nothing yet: no declaration is produced (row 91) | CGI art. 287-2 (in force since 1 January 2025) [12] | unvalidated |
 | The CA3 is due between the 15th and the 24th of the following month, the day set by the business's legal form, its département and its name or SIREN | not modelled | BOI-TVA-DECLA-20-20-10-10 § 200 [13] | unvalidated |
@@ -82,7 +82,7 @@ electronic invoice [18]).
 
 | Rule | Preset | Source | Status |
 |---|---|---|---|
-| A business under the thresholds charges no VAT: 85,000 € for sales of goods, 37,500 € for services (2026). The reform lowering it to 25,000 € was abandoned | company regime `franchise` excludes the `vat` family; wired to the company at G3b | secondary sources [5] | unvalidated |
+| A business under the thresholds charges no VAT: 85,000 € for sales of goods, 37,500 € for services (2026). The reform lowering it to 25,000 € was abandoned | company regime `franchise` excludes the `vat` family for the company that chooses it | secondary sources [5] | unvalidated |
 | Its invoices carry "TVA non applicable, art. 293 B du CGI" | mention `fiscal.mention.fr.franchise` | CGI art. 293 B, secondary sources [5] | unvalidated |
 
 **Source conflict on the new wording.** Under the CIBS the reference becomes art. L. 233-3 (one source writes
@@ -128,7 +128,7 @@ written into the Factur-X yet (Known gaps).
 - Code de commerce art. L441-9 [8]: the payment date, the conditions of any early-payment discount, the rate of late
   payment penalties, and the fixed recovery indemnity. Art. D441-5 [8] sets that indemnity at 40 €.
 
-The document fields are printed at G6 and G7. The preset lists the printed wordings as translation keys:
+The invoice prints these fields. The preset lists the printed wordings as translation keys:
 `fiscal.mention.fr.late_payment`, `fiscal.mention.fr.recovery_indemnity` and `fiscal.mention.fr.no_early_discount`.
 Their wording is unsourced beyond the articles named.
 

@@ -1,6 +1,6 @@
 # Tunisia (TN): fiscal rules behind the preset
 
-Research round of 2026-09-13 (G3a). **Every rule below is `unvalidated`** until a Tunisian chartered accountant
+Research round of 2026-09-13. **Every rule below is `unvalidated`** until a Tunisian chartered accountant
 (expert-comptable) confirms it; nothing here is legal advice. `api/config/fiscal/TN.yaml` is derived from this
 file: a rule changes here first, with its source, and the preset follows in the same change. Where sources
 disagree, both are cited and the preset's choice is stated.
@@ -70,7 +70,7 @@ invoice; and how FODEC (§ 3) applies to an advance on goods it covers. All thre
 
 | Rule | Preset | Source | Status |
 |---|---|---|---|
-| 1 % of the price excluding taxes, for listed industrial products, due at the production and import stages | component `FODEC`, rate 1, **not** a default: it applies to listed products only, chosen per product at G5 | décret n° 2000-634 du 13 mars 2000 (product list) [6]; Note commune n° 13 (product list) [7] | unvalidated |
+| 1 % of the price excluding taxes, for listed industrial products, due at the production and import stages | component `FODEC`, rate 1, **not** a default: it applies to listed products only, chosen per product | décret n° 2000-634 du 13 mars 2000 (product list) [6]; Note commune n° 13 (product list) [7] | unvalidated |
 | FODEC enters the VAT base | `enters_vat_base: true` | Code de la TVA art. 6-I [2] | unvalidated |
 | FODEC is rounded where VAT is rounded | follows `rounding.vat_point` | no source found; the preset's choice | unvalidated |
 | Products and services exported by a person liable to FODEC are exempt: « Sont exonérés de la taxe les produits et services exportés par les personnes soumises à cette taxe » | **not applied yet**: the customer regime `export` excludes `vat` only, so an export line keeps its FODEC; the texts' answer is `excluded_families: [vat, levy, stamp]`, a preset change alone (`ManageInvoicesTest::testAnExportRegimeExcludingTheLevyAndTheStampAsTheTextsSayIsAPresetChangeAlone`), made once the accountant confirms (ruled 2026-11-18 11:25, C107) | loi n° 99-101 du 31 décembre 1999 (LF 2000) art. 36 al. 3, as widened to services by LF 2010-58 art. 15, Recueil 2026 pp. 167-168 [31]; the 1999 wording « les produits exportés par les fabricants soumis à cette taxe », JORT n° 105 pp. 2744-2745 [32] | unvalidated |
@@ -144,7 +144,7 @@ answer for the company. It waits for the accountant (plan row S0.10x-c107n); the
 
 | Rule | Preset | Source | Status |
 |---|---|---|---|
-| 1 % of amounts of 1000 TND or more, VAT included, paid by the State, local authorities, legal persons and individuals under the real regime | component `RS1`, `withholding_total`, rate 1, threshold 1000.000, **not** a default: it depends on the customer being a withholding payer (G4, G7) | Code de l'IRPP et de l'IS art. 52-I; rate lowered from 1.5 % to 1 % by loi n° 2020-46 du 23 décembre 2020 (LF 2021) art. 14 [4] | unvalidated |
+| 1 % of amounts of 1000 TND or more, VAT included, paid by the State, local authorities, legal persons and individuals under the real regime | component `RS1`, `withholding_total`, rate 1, threshold 1000.000, **not** a default: it depends on the customer being a withholding payer, chosen on the customer | Code de l'IRPP et de l'IS art. 52-I; rate lowered from 1.5 % to 1 % by loi n° 2020-46 du 23 décembre 2020 (LF 2021) art. 14 [4] | unvalidated |
 | The threshold and the base are the amount including VAT; the stamp duty is **not** part of either | calculator rule: base = total of lines and percentage taxes, fixed charges excluded | "y compris la TVA" is in the text [11]; nothing found on the stamp, so this is the preset's choice | unvalidated |
 | A credit note of an invoice that withheld withholds at the same rate, whatever the credit note's own total, so the credit notes of an invoice add up to it exactly | calculator rule: a correction takes the withholdings its document charged, threshold aside, and the one completing the invoice's withholding base takes what is left of its amount instead of rounding a share of its own | nothing found on correcting a withheld invoice; this is the preset's choice | unvalidated |
 | Exclusions: subscriptions, insurance contracts, leasing and Islamic finance contracts, price-controlled products, purchases from farmers and fishers | not modelled (customer and product level) | art. 52-I as shown by [11] | unvalidated |
@@ -355,8 +355,7 @@ text differs.
 - The monthly declaration itself and its forms (§ 2a), not produced; the declaration of a régime forfaitaire, not researched.
 - Matricule check letter (§ 8), not verified.
 - C107's eight places where the product disagrees with the texts (§ 3, § 4, § 4a, § 5, § 7, § 9): sourced, each kept
-  at today's behaviour until the accountant confirms; the suspended VAT amount and the stamp-paid-on-declaration
-  mention not printed yet.
+  at today's behaviour until the accountant confirms; the suspended VAT amount not printed yet.
 - The forfaitaire's mention wording (§ 9a), unsourced; the stamp on a forfaitaire's invoice and the regime's thresholds (§ 9a), not read.
 - Credit notes (§ 4a): who bears a credit note's own stamp, whether a refused or fully credited invoice's stamp is ever given back (art. 118-13°, art. 74), and whether art. 6-I's « droits et taxes » takes the stamp into the VAT base (§ 4).
 - Stock written off (S6.12): Code de la TVA art. 9 § IV.1 asks the VAT deducted on goods that disappear without

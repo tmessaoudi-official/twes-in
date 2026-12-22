@@ -116,11 +116,11 @@ invoice_fields:
         mention_key: fiscal.mention.tn.stamp_on_declaration
         authorized_mention_key: fiscal.mention.tn.stamp_on_declaration_authorized
 
-# The establishment part of a registration number: the three digits closing a matricule fiscal (docs/fiscal/TN.md § 8).
 # The defaults this country gives settings where custom differs by country (docs/fiscal/TN.md § 7).
 settings:
     document.amount_in_words: true
 
+# The establishment part of a registration number: the three digits closing a matricule fiscal (docs/fiscal/TN.md § 8).
 establishment:
     default_code: '000'
     code_pattern: '^[0-9]{3}$'

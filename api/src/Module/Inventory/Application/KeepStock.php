@@ -54,10 +54,10 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * The stock a company keeps (docs/SPEC.md § 5 G10): goods whose `article.stock_tracking` resolves on for them, their
+ * The stock a company keeps: goods whose `article.stock_tracking` resolves on for them, their
  * category or the company. Stock is received and counted by a person at a location; a count records the difference from
  * the stock it found, in the transaction reading it. The movements are the record: no audit row repeats them, so each is
- * staged as a live change here instead (docs/SPEC.md § 7, 2026-09-17).
+ * staged as a live change here instead.
  */
 final readonly class KeepStock
 {

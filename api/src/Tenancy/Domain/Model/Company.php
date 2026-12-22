@@ -18,8 +18,7 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * The tenant. G1a carries the identity columns and G3a the fiscal preset; the profile (identifiers, address,
- * banking, terms) lands with the company profile as additive migrations.
+ * The tenant: who it is, its fiscal preset, its profile (identifiers, address, banking, terms) and whether it is open.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'company')]
@@ -67,9 +66,8 @@ class Company
     private string $status = self::STATUS_ACTIVE;
 
     /**
-     * Whether every member of this company must carry a second factor. A column rather than the first row of
-     * a settings table: settings are G3, where the real requirements live, and moving this one field there
-     * is a data migration (ruling of 2026-09-10).
+     * Whether every member of this company must carry a second factor. A column rather than a setting: it is older than
+     * the settings, and moving it there would be a data migration.
      */
     #[ORM\Column]
     private bool $mfaRequired = false;

@@ -17,7 +17,7 @@ use App\Fiscal\Domain\ValueObject\StampOnCorrection;
 /**
  * One country's fiscal rules as read from its validated file. A company copies the tax components and units at
  * creation and edits its copy; the regimes stay operator-owned; the rounding rules and numbering defaults reach a
- * company through the settings engine (G3b).
+ * company through its settings.
  */
 final readonly class FiscalPreset
 {

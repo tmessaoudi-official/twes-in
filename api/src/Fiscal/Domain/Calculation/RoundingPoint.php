@@ -11,7 +11,7 @@ namespace App\Fiscal\Domain\Calculation;
 
 /**
  * Where a percentage tax is rounded. Both presets choose per rate group, the order EN 16931 BR-CO-17 prescribes;
- * a company may choose per line once the settings engine carries the choice.
+ * a company may choose per line in its settings.
  */
 enum RoundingPoint: string
 {

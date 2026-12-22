@@ -42,8 +42,8 @@ export const PAGE_SIZE_CHOICES = ['auto', '10', '25', '50', '100', '200'] as con
 export type PageSizeChoice = (typeof PAGE_SIZE_CHOICES)[number];
 
 /**
- * The accent used until someone chooses one; the platform → company → role → user chain takes over at G3b
- * (docs/SPEC.md § 3 Settings). A declared default, not a hardcoded look.
+ * The accent used until someone chooses one; the platform → company → role → user chain
+ * answers before it. A declared default, not a hardcoded look.
  */
 export const DEFAULT_ACCENT = '#1f6feb';
 

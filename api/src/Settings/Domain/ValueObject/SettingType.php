@@ -11,7 +11,7 @@ namespace App\Settings\Domain\ValueObject;
 
 /**
  * What a setting's value is, which is also how the settings page renders it. Decimals and money travel as strings,
- * like every amount in the API. A file arrives with file storage at G9.
+ * like every amount in the API.
  */
 enum SettingType: string
 {

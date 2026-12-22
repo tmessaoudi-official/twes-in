@@ -20,8 +20,8 @@ export class UnregisteredSetting extends Error {
 }
 
 /**
- * The port every screen reads its presentation preferences through. The browser-storage adapter answers it
- * until G3b, when the API adapter (platform → company → role → user) replaces it without touching a caller.
+ * The port every screen reads its presentation preferences through: the application answers it from the API
+ * (platform → company → role → user), a test from the browser's storage.
  */
 export abstract class SettingsFacade {
   /** The current value for the signed-in user, following sign-in changes. Throws UnregisteredSetting. */
