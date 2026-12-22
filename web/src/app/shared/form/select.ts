@@ -22,6 +22,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Label } from '../a11y/label';
 import { languageOption } from '../i18n/language-options';
+import { wordsOf } from '../i18n/words/words';
 import type { IconName } from '../icons/icons';
 import type { StatusTone } from '../theme/accent-theme';
 import { CountBadge, type CountKind } from '../ui/count-badge';
@@ -32,6 +33,8 @@ import { typedText } from './typed-text';
 export interface SelectOption {
   value: string;
   label: string;
+  /** Under `translateLabels`, a label that is a name somebody gave, said as it is and never looked up (`Words`). */
+  ownWords?: boolean;
   /** Names the option's row for a test that must pick it. */
   testId?: string;
   /** The language an option's words are in, when it is not the screen's: a language's own name (WCAG 3.1.2). */
@@ -348,7 +351,7 @@ export class Select implements ControlValueAccessor {
   readonly inputId = input('');
   readonly testId = input('');
   readonly required = input(false);
-  /** The labels are translation keys (a company's own words pass through a key lookup unchanged). */
+  /** The labels are translation keys, but for those said to be somebody's own words (`SelectOption.ownWords`). */
   readonly translateLabels = input(false);
   /** What the field reads with nothing chosen, as a translation key: a list's filter says « Tous » there. */
   readonly emptyLabel = input('select.placeholder');
@@ -403,7 +406,7 @@ export class Select implements ControlValueAccessor {
       ? this.options().map((option) => ({
           ...option,
           label: shown(
-            this.translate.instant(option.label, option.params) as string,
+            wordsOf(this.translate, { ...option, labelParams: option.params }),
             option.capitalize,
           ),
         }))

@@ -16,8 +16,11 @@ export interface EditorAddressOptions<R extends IdentifiedRow> {
   readonly rows: () => readonly R[] | null;
   /** What the editor holds: a row, a new record, or nothing while it is closed. */
   readonly editing: () => R | 'new' | null;
-  /** Opens the editor on a row, as the row's own « Modifier » does. */
-  readonly open: (row: R) => void;
+  /**
+   * Opens the editor on a row, as the row's own « Modifier » does; false once the person chose to stay on the one being
+   * typed in.
+   */
+  readonly open: (row: R) => Promise<boolean>;
 }
 
 /**
@@ -41,6 +44,16 @@ export function editorOnAddress<R extends IdentifiedRow>(
   );
   // The name last acted on, so a list read again never opens the editor a second time, nor one the person moved off.
   let handled: string | undefined;
+  const nameInAddress = (editing: R | 'new' | null): void => {
+    const id = editing === null || editing === 'new' ? undefined : editing.id;
+    if (id === named()) return;
+    handled = id;
+    void router.navigate([], {
+      queryParams: { open: id ?? null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  };
 
   effect(() => {
     const name = named();
@@ -56,7 +69,10 @@ export function editorOnAddress<R extends IdentifiedRow>(
     handled = name;
     untracked(() => {
       const editing = options.editing();
-      if (editing === null || editing === 'new' || editing.id !== name) options.open(row);
+      if (editing !== null && editing !== 'new' && editing.id === name) return;
+      void options.open(row).then((opened) => {
+        if (!opened) nameInAddress(options.editing());
+      });
     });
   });
 
@@ -68,16 +84,7 @@ export function editorOnAddress<R extends IdentifiedRow>(
       first = false;
       return;
     }
-    const id = editing === null || editing === 'new' ? undefined : editing.id;
-    untracked(() => {
-      if (id === named()) return;
-      handled = id;
-      void router.navigate([], {
-        queryParams: { open: id ?? null },
-        queryParamsHandling: 'merge',
-        replaceUrl: true,
-      });
-    });
+    untracked(() => nameInAddress(editing));
   });
 
   return {

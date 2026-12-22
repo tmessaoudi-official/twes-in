@@ -16,8 +16,10 @@ export type CellValue = string | number | null;
  */
 export interface ListColumn<Row> {
   id: string;
-  /** A translation key for declared columns; custom columns carry their configured label. */
+  /** A translation key for declared columns; custom columns carry their configured label, as `ownWords`. */
   label: string;
+  /** The label is a name somebody gave, said as it is and never looked up (`Words`). */
+  ownWords?: boolean;
   value: (row: Row) => CellValue;
   /**
    * How the list writes a value stored for the machine, where no cell template does: a day or a moment as the reader
@@ -204,8 +206,10 @@ export interface ListPickSource {
 
 export interface ListFilterOption {
   value: string;
-  /** A translation key for declared options; custom options carry their configured label. */
+  /** A translation key for declared options; custom options carry their configured label, as `ownWords`. */
   label: string;
+  /** The label is a name somebody gave, said as it is and never looked up (`Words`). */
+  ownWords?: boolean;
   /** The status tone an option's dot is drawn in, for a filter over a lifecycle. */
   tone?: StatusTone;
   /** Raises the translated label's first letter, for a word translated lowercase to sit inside sentences. */

@@ -37,6 +37,7 @@ import type {
 } from './expenses-types';
 import type { PickAsked } from '../shared/form/pick-api';
 import { ScreenActions } from '../shared/actions/screen-actions';
+import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { Feedback } from '../shared/feedback/feedback';
 import { provideQuietFeedback, RecordedFeedback, successToasts } from '../shared/testing/feedback';
 import { announceSaved } from '../shared/testing/live';
@@ -1430,5 +1431,79 @@ describe('ExpensePage', () => {
     q('expense-retry')!.click();
 
     expect(facade.loadExpense).toHaveBeenCalledTimes(before + 1);
+  });
+
+  it('asks about what is typed before duplicating, and copies nothing for whoever stays', async () => {
+    const asked = vi
+      .spyOn(TestBed.inject(UnsavedChanges), 'confirmLeave')
+      .mockReturnValue(of(false));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    expense.set(draft);
+    await open('e1');
+    type('field-description', 'Saisi');
+    await settle();
+    const duplicate = TestBed.inject(ScreenActions)
+      .actions()
+      .find((each) => each.id === 'duplicate');
+
+    duplicate!.run!();
+    await settle();
+    expect(asked).toHaveBeenCalledOnce();
+    expect(facade.duplicateExpense).not.toHaveBeenCalled();
+    expect((q('field-description') as HTMLInputElement).value).toBe('Saisi');
+
+    asked.mockReturnValue(of(true));
+    duplicate!.run!();
+    await settle();
+    expect(facade.duplicateExpense).toHaveBeenCalledWith('c1', 'e1');
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+  });
+
+  it('names the vendor the form holds, picked and not saved yet, when the expense is read again', async () => {
+    expense.set({ ...draft, vendorId: null, vendorName: null });
+    await open('e1');
+    await pick('field-vendorId', 'FRN-1 · Sotumag');
+
+    // As attaching a receipt does: the same expense, read again.
+    expense.set({ ...draft, vendorId: null, vendorName: null, attachmentCount: 2 });
+    await settle();
+
+    expect((q('field-vendorId') as HTMLInputElement).value).toBe('FRN-1 · Sotumag');
+  });
+
+  it('puts a new expense back to what its form opened on, its bill with it', async () => {
+    await open(undefined);
+    const date = (q('field-date') as HTMLInputElement).value;
+    type('field-description', 'Café');
+    type('bill-line-0-gross', '12');
+    await settle();
+
+    q('record-revert')!.click();
+    await settle();
+
+    expect((q('field-description') as HTMLInputElement).value).toBe('');
+    expect((q('field-date') as HTMLInputElement).value).toBe(date);
+    expect((q('bill-line-0-gross') as HTMLInputElement).value).toBe('');
+    expect(q('record-changes')).toBeNull();
+  });
+
+  it('keeps what is typed, the bill included, when a category is renamed elsewhere', async () => {
+    expense.set(draft);
+    await open('e1');
+    type('field-description', 'Gasoil du camion');
+    type('bill-line-0-net', '80');
+    await settle();
+
+    optionsState.set({
+      ...options,
+      categories: [
+        { id: 'k1', name: 'Véhicules', parentId: null },
+        { id: 'k2', name: 'Essence', parentId: 'k1' },
+      ],
+    });
+    await settle();
+
+    expect((q('field-description') as HTMLInputElement).value).toBe('Gasoil du camion');
+    expect((q('bill-line-0-net') as HTMLInputElement).value).toBe('80');
   });
 });

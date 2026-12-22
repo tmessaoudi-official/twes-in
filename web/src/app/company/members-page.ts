@@ -19,6 +19,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { type Words, wordsOf } from '../shared/i18n/words/words';
 import { RoleKeyPipe } from '../shared/i18n/role-key';
 import { firstValueFrom } from 'rxjs';
 import { Select } from '../shared/form/select';
@@ -86,8 +87,8 @@ export const MEMBERS_LIST: ListDescriptor<MemberRow> = {
  * role a company made for itself carries the name that company gave it, and ngx-translate answers an unknown key
  * with the key, so the same expression renders both.
  */
-export const roleLabel = (role: RoleRow): string =>
-  role.builtIn ? `roles.${role.name}` : role.name;
+export const roleLabel = (role: RoleRow): Pick<Words, 'label' | 'ownWords'> =>
+  role.builtIn ? { label: `roles.${role.name}` } : { label: role.name, ownWords: true };
 
 /** The members list with its role filter offering exactly the roles this company has. */
 export const membersList = (roles: readonly RoleRow[]): ListDescriptor<MemberRow> => ({
@@ -97,7 +98,7 @@ export const membersList = (roles: readonly RoleRow[]): ListDescriptor<MemberRow
       ...MEMBERS_LIST.filters![0],
       options: roles.map((role) => ({
         value: role.name,
-        label: roleLabel(role),
+        ...roleLabel(role),
         capitalize: role.builtIn,
       })),
     },
@@ -149,7 +150,7 @@ export class MembersPage implements OnInit {
   protected readonly roleOptions = computed(() =>
     this.grantable().map((role) => ({
       value: role.name,
-      label: roleLabel(role),
+      ...roleLabel(role),
       capitalize: role.builtIn,
     })),
   );
@@ -448,7 +449,7 @@ export class MembersPage implements OnInit {
 
   private roleName(name: string): string {
     const role = this.roles().find((each) => each.name === name);
-    return role === undefined ? name : this.translate.instant(roleLabel(role));
+    return role === undefined ? name : wordsOf(this.translate, roleLabel(role));
   }
 
   protected async withdraw(row: MemberRow): Promise<void> {

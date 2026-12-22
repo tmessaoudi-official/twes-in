@@ -16,6 +16,12 @@ import { DescriptorForm } from './descriptor-form';
 import type { FieldConflict } from './form-merge';
 import type { FormDescriptor, FormValues } from './form-types';
 import { figuresIn } from '../testing/format';
+import {
+  customFieldInput,
+  customFieldValues,
+  customFormFields,
+} from '../custom-fields/custom-fields';
+import type { CustomFieldDefinition } from '../custom-fields/custom-fields-types';
 
 const product: FormDescriptor = {
   id: 'product',
@@ -58,6 +64,38 @@ class Host {
   readonly saved: FormValues[] = [];
 }
 
+const weight: CustomFieldDefinition = {
+  id: 'f1',
+  entity: 'product',
+  key: 'weight',
+  label: 'Poids (kg)',
+  type: 'number',
+  required: false,
+  choices: [],
+  sortOrder: 0,
+  isActive: true,
+  version: 1,
+};
+const weighed: FormDescriptor = {
+  id: 'weighed',
+  sections: [{ id: 'more', title: 'p.price', fields: customFormFields([weight]) }],
+};
+
+@Component({
+  imports: [DescriptorForm],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-descriptor-form [descriptor]="descriptor" [form]="form" (submitted)="saved.push($event)">
+      <button type="submit" data-testid="save">Save</button>
+    </app-descriptor-form>
+  `,
+})
+class CustomHost {
+  readonly descriptor = weighed;
+  readonly form = buildFormGroup(weighed, customFieldValues([weight], { weight: 12.5 }));
+  readonly saved: FormValues[] = [];
+}
+
 class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
@@ -74,10 +112,10 @@ class StaticLoader implements TranslateLoader {
 
 /** docs/SPEC.md § 7, 2026-09-19 21:55: a decimal field reads and takes the screen's separator; values stay the API's. */
 describe('DescriptorForm, a decimal field', () => {
-  let fixture: ComponentFixture<Host>;
+  let fixture: ComponentFixture<Host | CustomHost>;
 
   const q = (testId: string): HTMLElement | null =>
-    document.body.querySelector(`[data-testid="${testId}"]`) as HTMLElement | null;
+    fixture.nativeElement.querySelector(`[data-testid="${testId}"]`) as HTMLElement | null;
 
   async function settle(): Promise<void> {
     fixture.detectChanges();
@@ -126,11 +164,11 @@ describe('DescriptorForm, a decimal field', () => {
     q('save')!.click();
     await settle();
 
-    expect(fixture.componentInstance.saved).toEqual([{ unitPriceNet: '12.5' }]);
+    expect((fixture.componentInstance as Host).saved).toEqual([{ unitPriceNet: '12.5' }]);
   });
 
   it('shows another person’s saved value the locale’s way', async () => {
-    fixture.componentInstance.conflicts.set([
+    (fixture.componentInstance as Host).conflicts.set([
       { field: 'unitPriceNet', mine: '12.5', theirs: '1300.000' },
     ]);
     await settle();
@@ -138,5 +176,47 @@ describe('DescriptorForm, a decimal field', () => {
     expect(q('field-conflict-unitPriceNet')?.textContent?.replace(/\s/g, ' ')).toContain(
       'Their version: 1 300,000',
     );
+  });
+
+  // The API keeps any finite number in a company's own number field, decimals included.
+  describe('on a company’s own number field', () => {
+    let host: CustomHost;
+    const type = async (text: string): Promise<void> => {
+      const input = q('field-custom__weight') as HTMLInputElement;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event('blur'));
+      await settle();
+    };
+
+    beforeEach(async () => {
+      const custom = TestBed.createComponent(CustomHost);
+      fixture = custom;
+      host = custom.componentInstance;
+      await settle();
+    });
+
+    it('opens valid on a stored decimal, takes another one typed, and sends it as a number', async () => {
+      expect(host.form.valid).toBe(true);
+      expect((q('field-custom__weight') as HTMLInputElement).value).toBe('12,5');
+
+      await type('13,25');
+      q('save')!.click();
+      await settle();
+
+      expect(q('field-error-custom__weight')).toBeNull();
+      expect(customFieldInput([weight], host.saved[0]!)).toEqual({ weight: 13.25 });
+    });
+
+    it('refuses what is no number, under the field, rather than sending the record without it', async () => {
+      await type('douze');
+      q('save')!.click();
+      await settle();
+
+      expect(host.saved).toEqual([]);
+      expect(q('field-error-custom__weight')?.textContent).toContain(
+        'import.rejections.not_a_number',
+      );
+    });
   });
 });

@@ -23,7 +23,7 @@ import { DescriptorForm, type PickSource } from '../shared/form/descriptor-form'
 import type { PickOption } from '../shared/form/pick-field';
 import { liveRecord } from '../shared/form/live-record';
 import { RecordChanged } from '../shared/form/record-changed';
-import { buildFormGroup, formShape } from '../shared/form/form-builder';
+import { keptForm } from '../shared/form/kept/kept-form';
 import type { FormValues } from '../shared/form/form-types';
 import type { FormGroup } from '@angular/forms';
 import { AddToDocuments } from '../shared/documents/add-to-documents';
@@ -244,34 +244,26 @@ export class ProductPage {
    * data, so one form spends one number, and sent again when the category changes to write it that category's way.
    */
   private reserved: { companyId: string; number: number } | null = null;
-  /**
-   * What the form is of: the product and the fields shown. Reading the product again yields new objects with the same
-   * content, and must not rebuild the form over what is being typed; another product or other fields must.
-   */
-  private readonly formKey = computed(() => {
-    const descriptor = this.descriptor();
-    const current = this.current();
-    if (descriptor === null || current === undefined) return null;
-    return `${current?.id ?? 'new'}|${formShape(descriptor)}`;
-  });
-  protected readonly form = computed(() => {
-    if (this.formKey() === null) return null;
-    return untracked(() => {
-      const descriptor = this.descriptor();
+  /** One form per product: what it offers, and each save here or elsewhere, comes into it. */
+  protected readonly form = keptForm({
+    id: () => {
+      const current = this.current();
+      return current === undefined ? null : (current?.id ?? 'new');
+    },
+    descriptor: this.descriptor,
+    values: () => {
       const options = this.facade.options();
       const current = this.current();
-      if (descriptor === null || options === null || current === undefined) return null;
-      return buildFormGroup(
-        descriptor,
-        productValues(
-          current,
-          options,
-          this.facade.customFields(),
-          this.facade.defaultUnitCode(),
-          this.facade.defaultTracking(),
-        ),
-      );
-    });
+      return options === null || current === undefined
+        ? null
+        : productValues(
+            current,
+            options,
+            this.facade.customFields(),
+            this.facade.defaultUnitCode(),
+            this.facade.defaultTracking(),
+          );
+    },
   });
 
   /** The saved version the form stands on, and what another person's save changed in it. */
@@ -358,10 +350,13 @@ export class ProductPage {
   });
 
   /** The subject of the defaults panel: the product once it exists. */
-  protected readonly defaultsSubject = computed(() => {
-    const current = this.current();
-    return current ? { productId: current.id } : null;
-  });
+  protected readonly defaultsSubject = computed(
+    () => {
+      const current = this.current();
+      return current ? { productId: current.id } : null;
+    },
+    { equal: (a, b) => a?.productId === b?.productId },
+  );
 
   constructor() {
     // The same list the bar draws also answers the keyboard, the palette and the "?" sheet (row 45).
@@ -601,8 +596,7 @@ export class ProductPage {
 
   protected revert(): void {
     const form = this.form();
-    const saved = this.savedValues();
-    if (form !== null && saved !== null) revertToSaved(form, saved);
+    if (form !== null) revertToSaved(form, this.savedValues());
   }
 
   protected async save(values: FormValues): Promise<void> {
@@ -618,6 +612,7 @@ export class ProductPage {
       this.feedback.failure('unread.create_held_defaults');
       return;
     }
+    const sent = this.sync.sending();
     const read = productInput(values, options, this.facade.customFields(), this.current() ?? null);
     // With its fields unread the form drew none: what the product holds goes back as read, as a field left out is emptied.
     const kept = this.facade.customFieldsUnread() ? this.current()?.customFields : undefined;
@@ -659,11 +654,12 @@ export class ProductPage {
       (await this.facade.reviseProduct(companyId, id, typed, this.sync.version())) !== null
     ) {
       const form = this.form();
-      if (form !== null) this.sync.savedHere(form);
+      if (form !== null) this.sync.savedHere(form, sent);
       this.feedback.success('products.saved');
     } else if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') this.feedback.success('products.saved');
+      if ((await this.sync.savedElsewhere(sent)) === 'mine')
+        this.feedback.success('products.saved');
     } else {
       this.showRefused();
     }

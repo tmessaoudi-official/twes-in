@@ -17,6 +17,7 @@ import {
   formatPercent,
   formatSigned,
   formatTime,
+  isIsoDay,
   parseDay,
   plainDecimal,
   todayIn,
@@ -425,5 +426,19 @@ describe('formatSigned', () => {
   it('shows what is not a decimal as it came', () => {
     expect(formatSigned('abc', 1, 'fr', 'auto', 'percent')).toBe('abc');
     expect(formatSigned('', 1, 'fr', 'auto', 'percent')).toBe('');
+  });
+});
+
+describe('isIsoDay', () => {
+  it.each([
+    ['2026-02-28', true],
+    ['2028-02-29', true],
+    ['2026-02-29', false],
+    ['2026-02-31', false],
+    ['2026-13-01', false],
+    ['28/02/2026', false],
+    ['', false],
+  ])('reads « %s » as a day the calendar holds: %s', (text, held) => {
+    expect(isIsoDay(text)).toBe(held);
   });
 });

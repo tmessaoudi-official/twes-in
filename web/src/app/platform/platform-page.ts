@@ -40,9 +40,11 @@ import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import {
   buildFormGroup,
   type DescriptorFormGroup,
-  valuesAsTyped,
   type FieldError,
 } from '../shared/form/form-builder';
+import { keptForm } from '../shared/form/kept/kept-form';
+import { fromSave } from '../shared/form/kept/saved-writes';
+import { typedOver } from '../shared/form/kept/typed-over';
 import { liveRecord } from '../shared/form/live-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import type { FormDescriptor, FormValues } from '../shared/form/form-types';
@@ -68,7 +70,7 @@ import type { ActionConfirm, ActionKind } from '../shared/actions/screen-action'
 import { ScreenActions } from '../shared/actions/screen-actions';
 import { companyActions, suspendQuestion, suspendVerb } from './platform-actions';
 import type { StatusTone } from '../shared/theme/accent-theme';
-import { membershipRoleLabel } from './membership-role';
+import { RoleKeyPipe } from '../shared/i18n/role-key';
 import { PlatformFacade } from './platform-facade';
 import { ACCOUNTS_LIST, accountSearch, companiesListOf, companySearch } from './platform-forms';
 import {
@@ -209,6 +211,7 @@ const FIELDS_SHOWN: ReadonlySet<string> = new Set(['name', 'email']);
     SelectedTabInView,
     RouterLink,
     TranslatePipe,
+    RoleKeyPipe,
     AmountPipe,
     DayPipe,
     MomentPipe,
@@ -252,6 +255,7 @@ export class PlatformPage implements OnInit {
   private readonly endOtherSessions = inject(EndOtherSessions);
   private readonly texts = inject(TextsParts);
   private readonly workingCompanies = inject(CompanyFacade);
+  private readonly unsaved = inject(UnsavedChanges);
   private readonly router = inject(Router);
 
   /**
@@ -263,7 +267,6 @@ export class PlatformPage implements OnInit {
   );
 
   protected readonly tabs = PLATFORM_TABS;
-  protected readonly roleLabel = membershipRoleLabel;
   /** The tab the address names, the overview where it names none. */
   protected readonly tab = toSignal(
     this.route.queryParamMap.pipe(
@@ -443,19 +446,11 @@ export class PlatformPage implements OnInit {
     },
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
-  /** Whether the platform's channels are read, which builds the form; another operator's save is merged into it. */
-  private readonly supportHeld = computed(() => this.supportSaved() !== null);
-  /** Built once the channels are read, and again only for new rules, over what was typed. */
-  protected readonly supportGroup = linkedSignal<
-    { held: boolean; descriptor: FormDescriptor },
-    DescriptorFormGroup | null
-  >({
-    source: () => ({ held: this.supportHeld(), descriptor: this.supportDescriptor() }),
-    computation: ({ held, descriptor }, previous) => {
-      if (!held) return null;
-      const typed = previous?.value ? valuesAsTyped(previous.value) : null;
-      return untracked(() => buildFormGroup(descriptor, typed ?? this.supportSaved() ?? {}));
-    },
+  /** One form once the channels are read: new rules and another operator's save come into it. */
+  protected readonly supportGroup = keptForm({
+    id: () => (this.supportSaved() === null ? null : 'support'),
+    descriptor: this.supportDescriptor,
+    values: () => this.supportSaved(),
   });
   /**
    * Another operator's save of the channels comes into the form as it does into every editor: what nobody typed here
@@ -469,7 +464,6 @@ export class PlatformPage implements OnInit {
     form: this.supportGroup,
     reload: () => this.platform.refresh(),
     saved: () => this.supportSaved(),
-    keepsBaseOnRebuild: true,
   });
   private readonly supportForm = viewChild<DescriptorForm>('supportForm');
   private readonly subscriptionForm = viewChild<DescriptorForm>('subscriptionForm');
@@ -481,6 +475,7 @@ export class PlatformPage implements OnInit {
   /**
    * WhatsApp follows the phone while it is the same number: a phone typed anew moves it too, until a WhatsApp number of
    * its own is typed, which then stays. Read from the form, so following needs nothing stored beside the two numbers.
+   * A phone that comes with a saved version moves nothing: that version says both numbers.
    */
   private readonly whatsappFollowsPhone = effect((onCleanup) => {
     const group = this.supportGroup();
@@ -489,7 +484,7 @@ export class PlatformPage implements OnInit {
     if (phone === undefined || whatsapp === undefined) return;
     let before = typedText(String(phone.value ?? ''));
     const typing = phone.valueChanges.subscribe((value) => {
-      if (typedText(String(whatsapp.value ?? '')) === before) {
+      if (!fromSave() && typedText(String(whatsapp.value ?? '')) === before) {
         whatsapp.setValue(value);
         whatsapp.markAsDirty();
       }
@@ -518,13 +513,13 @@ export class PlatformPage implements OnInit {
   /** Every setting the operator changed, each of which « Réinitialiser » gives back to its declared default. */
   protected readonly overrides = this.platform.overrides;
   /** The delays as typed, by key, until saved; a field never typed in shows what the platform holds. */
-  protected readonly delayDraft = linkedSignal<
-    readonly PlatformNumber[] | null,
-    Record<string, number>
-  >({
-    source: () => this.platform.delays(),
-    computation: () => ({}),
-  });
+  private readonly delaysTyped = typedOver<number>(() => {
+    const delays = this.platform.delays();
+    return delays === null
+      ? null
+      : Object.fromEntries(delays.map((delay) => [delay.key, delay.value]));
+  }, 'platform.typed_replaced');
+  protected readonly delayDraft = this.delaysTyped.typed;
   /** What differs from the platform, or null while a typed value is not a whole number within its bounds. */
   private readonly delayChanges = computed<Record<string, number> | null>(() => {
     const changes: Record<string, number> = {};
@@ -665,7 +660,8 @@ export class PlatformPage implements OnInit {
   protected readonly subscriptionDescriptor = subscriptionForm();
   /** The terms in the open panel, which start from what the company holds, or a month where it holds none. */
   protected readonly subscriptionGroup = signal<DescriptorFormGroup>(
-    buildFormGroup(this.subscriptionDescriptor, subscriptionValues(null)),
+    // The panel left open by an earlier visit shows its company's terms.
+    buildFormGroup(this.subscriptionDescriptor, subscriptionValues(this.platform.subscription())),
   );
   /** The terms the company holds, against which what was typed is told apart from what was not. */
   private readonly heldTerms = computed(() => subscriptionValues(this.subscription()));
@@ -683,6 +679,11 @@ export class PlatformPage implements OnInit {
     saved: () => (this.openedSubscription() === null ? null : this.heldTerms()),
     version: () => this.subscription()?.version ?? 0,
   });
+  /** How many terms typed in the open panel are not saved, against what the panel last read. */
+  private readonly termsTyped = unsavedChanges(
+    computed(() => (this.openedSubscription() === null ? null : this.subscriptionGroup())),
+    this.heldTerms,
+  );
   /**
    * What is typed in the cards and not saved: each card saves on its own, beside its fields, but leaving the page or
    * reloading it loses all of them alike, so the page is held while any holds something.
@@ -716,7 +717,7 @@ export class PlatformPage implements OnInit {
         ]),
       inject(DestroyRef),
     );
-    inject(UnsavedChanges).declare(this.cardChanges);
+    this.unsaved.declare(this.cardChanges);
     // What the platform refused of the support channels, said under each field by the form itself.
     effect(() => {
       const held = this.platform.refused();
@@ -730,11 +731,10 @@ export class PlatformPage implements OnInit {
       if (refusals.length > 0) untracked(() => form.showRefused(refusals));
     });
     inject(ScreenActions).declare(this.sheetActions);
-    // The terms typed in the open panel and not saved, against what the panel last read; counted where it counts.
-    unsavedChanges(
-      computed(() => (this.openedSubscription() === null ? null : this.subscriptionGroup())),
-      this.heldTerms,
-    );
+    effect(() => {
+      const shown = this.openedId();
+      untracked(() => void this.leaveTerms(shown));
+    });
   }
 
   async ngOnInit(): Promise<void> {
@@ -1014,14 +1014,33 @@ export class PlatformPage implements OnInit {
     return (event.target as HTMLInputElement).value;
   }
 
+  /** Opens a company's terms or folds them, once those typed in the open panel may be lost. */
   protected async toggleSubscription(companyId: string): Promise<void> {
-    if (this.openedSubscription() === companyId) {
-      this.platform.closeSubscription();
-
-      return;
-    }
+    const folds = this.openedSubscription() === companyId;
+    const left = await this.unsaved.leaving(this.termsTyped(), () => {
+      if (folds) this.platform.closeSubscription();
+    });
+    if (!left || folds) return;
     await this.platform.openSubscription(companyId);
     this.showTerms(this.subscription());
+  }
+
+  /**
+   * The sheet left the company whose panel is open, for another company or for none: its terms would sit typed where
+   * nobody sees them, so they are asked about, and staying goes back to that sheet.
+   */
+  private async leaveTerms(shown: string | null): Promise<void> {
+    const held = this.openedSubscription();
+    if (held === null || shown === held) return;
+    const left = await this.unsaved.leaving(this.termsTyped(), () => {
+      if (this.openedSubscription() === held) this.platform.closeSubscription();
+    });
+    if (left) return;
+    await this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: 'companies', company: held },
+      queryParamsHandling: 'merge',
+    });
   }
 
   /** The panel shows the terms held, what the API kept rather than what was typed, with nothing left to settle. */
@@ -1032,7 +1051,7 @@ export class PlatformPage implements OnInit {
 
   protected typedDelay(key: string, event: Event): void {
     const count = typedCount((event.target as HTMLInputElement).value);
-    this.delayDraft.update((draft) => ({ ...draft, [key]: count }));
+    this.delaysTyped.type(key, count);
     this.platform.forgetRefusal(key);
   }
 
@@ -1119,7 +1138,7 @@ export class PlatformPage implements OnInit {
   protected async saveDelays(): Promise<void> {
     const changes = this.delayChanges();
     if (changes === null) return;
-    if (await this.platform.saveDelays(changes)) {
+    if (await this.delaysTyped.saving(changes, () => this.platform.saveDelays(changes))) {
       this.feedback.success('platform.delays.saved');
     } else {
       this.savedSince();
@@ -1136,9 +1155,10 @@ export class PlatformPage implements OnInit {
       }),
     );
     if (Object.keys(changes).length === 0) return;
+    const showed = this.supportSync.sending();
     if (await this.platform.saveSupport(changes)) {
       const group = this.supportGroup();
-      if (group !== null) this.supportSync.savedHere(group);
+      if (group !== null) this.supportSync.savedHere(group, showed);
       this.feedback.success('platform.support.saved');
     } else if (this.platform.error() === 'record_changed') {
       this.platform.clearError();

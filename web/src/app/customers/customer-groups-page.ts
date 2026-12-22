@@ -16,10 +16,10 @@ import { MatCardModule } from '@angular/material/card';
 import { TranslatePipe } from '@ngx-translate/core';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { AuthFacade } from '../auth/auth-facade';
+import { keptForm } from '../shared/form/kept/kept-form';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { editorActions } from '../shared/form/editor-actions';
 import { RecordBar } from '../shared/form/record-bar';
-import { buildFormGroup } from '../shared/form/form-builder';
 import type { FormValues } from '../shared/form/form-types';
 import type { EmptyState, ListDescriptor } from '../shared/list/list-types';
 import { DataList } from '../shared/list/data-list';
@@ -30,7 +30,7 @@ import type { CustomerGroupRow } from './customers-types';
 import { PageTabs } from '../shared/ui/page-tabs';
 import { CUSTOMERS_TABS } from './customers-nav';
 import { Feedback } from '../shared/feedback/feedback';
-import { listRecord } from '../shared/form/list-record';
+import { editedId, listRecord } from '../shared/form/list-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { editorOnAddress } from '../shared/list/editor-address';
@@ -121,11 +121,13 @@ export class CustomerGroupsPage implements OnInit {
   protected readonly rowTestId = (row: CustomerGroupRow): string => `customer-group-${row.name}`;
 
   protected readonly editing = signal<CustomerGroupRow | 'new' | null>(null);
-  protected readonly form = computed(() => {
-    const editing = this.editing();
-    return editing === null
-      ? null
-      : buildFormGroup(GROUP_FORM, groupValues(editing === 'new' ? null : editing));
+  protected readonly form = keptForm({
+    id: () => editedId(this.editing()),
+    descriptor: () => GROUP_FORM,
+    values: () => {
+      const editing = this.editing();
+      return groupValues(editing === 'new' ? null : editing);
+    },
   });
 
   /** The subject of the defaults panel: the group being edited, once it exists. */
@@ -134,11 +136,14 @@ export class CustomerGroupsPage implements OnInit {
     return editing === null || editing === 'new' ? null : { customerGroupId: editing.id };
   });
 
+  /** The row's own defaults, a form of their own in the same editor. */
+  private readonly defaults = viewChild(PartyDefaults);
   /** The saved version the open form stands on, and what another person's save changed in it. */
   protected readonly sync = listRecord({
     kind: 'customer_group',
     editing: this.editing,
     rows: this.facade.groups,
+    beside: () => this.defaults()?.changes() ?? 0,
     form: this.form,
     reload: async () => {
       const companyId = this.company()?.id;
@@ -176,32 +181,37 @@ export class CustomerGroupsPage implements OnInit {
     }
   }
 
-  protected open(target: CustomerGroupRow | 'new'): void {
-    this.facade.clearError();
-    this.editing.set(target);
+  protected open(target: CustomerGroupRow | 'new'): Promise<boolean> {
+    return this.sync.leaving(() => {
+      this.facade.clearError();
+      this.editing.set(target);
+    });
   }
 
   protected cancel(): void {
-    this.editing.set(null);
-    this.facade.clearError();
+    void this.sync.closing(() => {
+      this.editing.set(null);
+      this.facade.clearError();
+    });
   }
 
   protected async save(values: FormValues): Promise<void> {
     const companyId = this.company()?.id;
     const editing = this.editing();
     if (!companyId || editing === null || this.busy()) return;
+    const sent = this.sync.sending();
     const input = groupInput(values);
     const accepted =
       editing === 'new'
         ? await this.facade.createGroup(companyId, input)
         : await this.facade.reviseGroup(companyId, editing.id, input, this.sync.version());
     if (accepted) {
-      this.editing.set(null);
+      this.sync.closeSaved(this.form(), sent, () => this.editing.set(null));
       this.feedback.success('customers.groups.saved');
     } else if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') {
-        this.editing.set(null);
+      if ((await this.sync.savedElsewhere(sent)) === 'mine') {
+        this.sync.closeSaved(this.form(), null, () => this.editing.set(null));
         this.feedback.success('customers.groups.saved');
       }
     } else {

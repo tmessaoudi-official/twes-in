@@ -11,7 +11,7 @@
       {{ 'customers.defaults.title' | translate }}
     </h2>
     <!-- The tab's save sits beside its title, as the record's does beside the page's: the fields run below. -->
-    @if (writable() && descriptor().sections.length > 0) {
+    @if (writable() && ready() && descriptor().sections.length > 0) {
       <app-record-bar [changes]="changes()" [actions]="recordActions()" testId="party-defaults" />
     }
   </div>
@@ -33,7 +33,7 @@
     </app-read-failed>
   }
 
-  @if (descriptor().sections.length > 0) {
+  @if (ready() && descriptor().sections.length > 0) {
     @if (sync.changedBy(); as changedBy) {
       <app-record-changed
         [changedBy]="changedBy"

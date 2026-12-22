@@ -1607,7 +1607,7 @@ describe('PlatformPage', () => {
     type('platform-demo-most', '10');
     expect(unsaved.count()).toBe(3);
     support.set({ phone: '', whatsapp: '+216 20 123 456', email: '', status_url: '' });
-    delays.set([...delayRows]);
+    delays.set([delayRows[0]!, { ...delayRows[1]!, value: 0 }]);
     imports.set({ rows: { ...importsState.rows!, value: 1200 } });
     fixture.detectChanges();
     expect(unsaved.count()).toBe(0);
@@ -2685,6 +2685,94 @@ describe('PlatformPage', () => {
     expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(['demand-quotes']);
     expect(rows[0].textContent?.replace(/\s+/g, ' ')).toContain('Devis et commandes');
     expect(rows[0].textContent).toContain('Sociétés : 2');
+  });
+
+  it('keeps a delay being typed when the platform’s settings are read again, and lets it go once that delay moved', async () => {
+    const { fixture, query } = await render();
+    const deletion = () => query<HTMLInputElement>('platform-delay-account.deletion_days')!;
+    deletion().value = '14';
+    deletion().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    delays.set(delayRows.map((row) => ({ ...row })));
+    fixture.detectChanges();
+    expect(deletion().value).toBe('14');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(1);
+
+    // Another delay moved elsewhere is not this one.
+    delays.set([{ ...delayRows[0]! }, { ...delayRows[1]!, value: 9 }]);
+    fixture.detectChanges();
+    expect(deletion().value).toBe('14');
+
+    delays.set([
+      { ...delayRows[0]!, value: 30 },
+      { ...delayRows[1]!, value: 9 },
+    ]);
+    fixture.detectChanges();
+    expect(deletion().value).toBe('30');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+  });
+
+  it('leaves WhatsApp as saved when another operator’s save moves the phone alone', async () => {
+    support.set({
+      phone: '+216 71 000 000',
+      whatsapp: '+216 71 000 000',
+      email: '',
+      status_url: '',
+    });
+    const { fixture, query } = await render();
+    support.set({
+      phone: '+216 72 000 000',
+      whatsapp: '+216 71 000 000',
+      email: '',
+      status_url: '',
+    });
+    await announcePlatformSettingMoved();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const shown = (id: string) => query<HTMLInputElement>(id)!.value.replace(/\D/g, '');
+    expect(shown('field-phone')).toContain('72000000');
+    expect(shown('field-whatsapp')).toContain('71000000');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+  });
+
+  it('asks before the terms typed for a company are folded away, or another sheet hides them', async () => {
+    facade.openSubscription.mockImplementation(async (companyId: string) => {
+      openedSubscription.set(companyId);
+    });
+    facade.closeSubscription.mockClear();
+    const { fixture, query } = await render('/?tab=companies&company=c1');
+    query('subscription-Nouvelle Société')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(query('field-paidThrough')).not.toBeNull();
+    });
+    const asked = vi
+      .spyOn(TestBed.inject(UnsavedChanges), 'confirmLeave')
+      .mockReturnValue(of(false));
+    const paidThrough = query<HTMLInputElement>('field-paidThrough')!;
+    paidThrough.value = '2026-12-31';
+    paidThrough.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    query('subscription-Nouvelle Société')!.click();
+    await fixture.whenStable();
+    expect(asked).toHaveBeenCalledExactlyOnceWith(1);
+    expect(facade.closeSubscription).not.toHaveBeenCalled();
+    expect(query<HTMLInputElement>('field-paidThrough')!.value).toBe('2026-12-31');
+
+    // Another company's sheet, or none: staying goes back to the one being written.
+    query('platform-company-close')!.click();
+    await fixture.whenStable();
+    expect(asked).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('company=c1'));
+    expect(facade.closeSubscription).not.toHaveBeenCalled();
+
+    asked.mockReturnValue(of(true));
+    query('subscription-Nouvelle Société')!.click();
+    await fixture.whenStable();
+    expect(facade.closeSubscription).toHaveBeenCalled();
   });
 });
 

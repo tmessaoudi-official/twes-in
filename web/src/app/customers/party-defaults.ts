@@ -21,11 +21,12 @@ import { revertToSaved, unsavedChanges } from '../shared/form/dirty-count';
 import { RecordBar } from '../shared/form/record-bar';
 import { liveRecord } from '../shared/form/live-record';
 import { RecordChanged } from '../shared/form/record-changed';
-import { buildFormGroup } from '../shared/form/form-builder';
+import { keptForm } from '../shared/form/kept/kept-form';
 import type { FormValues } from '../shared/form/form-types';
 import {
   changedSettingsAt,
   overridesAt,
+  fieldIdOf,
   settingsForm,
   settingsValues,
   versioned,
@@ -92,18 +93,19 @@ export class PartyDefaults {
       readOnly: !this.writable(),
     }),
   );
-  /** Bumped when this tab saved or reset, so the form shows the chain as the API now holds it. */
-  private readonly revision = signal(0);
-  /**
-   * What the form is of: the fields shown. Reading the chain again yields new rows with the same content, and must
-   * not rebuild the form over what is being typed; another person's save is merged into it instead.
-   */
-  private readonly formKey = computed(
-    () => `${this.revision()}|${JSON.stringify(this.descriptor())}`,
+  /** The subject by what it names: a record read again hands over a new object naming the same one. */
+  private readonly subjectKey = computed(
+    () => `${this.companyId()}|${JSON.stringify(this.subject())}`,
   );
-  protected readonly form = computed(() => {
-    this.formKey();
-    return untracked(() => buildFormGroup(this.descriptor(), this.values()));
+  /** The subject whose chain is read. */
+  private readonly loaded = signal('');
+  /** The form waits for its subject's chain: drawn over another's, it would start anew under the person's hand. */
+  protected readonly ready = computed(() => this.loaded() === this.subjectKey());
+  /** One form per subject, from the moment its chain is read: each save here or elsewhere comes into it. */
+  protected readonly form = keptForm({
+    id: this.loaded,
+    descriptor: this.descriptor,
+    values: () => this.values(),
   });
   /** The saved chain the form stands on, and what another person's save changed in it. */
   protected readonly sync = liveRecord({
@@ -121,7 +123,7 @@ export class PartyDefaults {
   });
   private readonly savedValues = computed(() => this.values());
   /** What is typed and not saved, which the bar shows and leaving the page asks about. */
-  protected readonly changes = unsavedChanges(this.form, this.savedValues);
+  readonly changes = unsavedChanges(this.form, this.savedValues);
   private readonly shownForm = viewChild(DescriptorForm);
   /**
    * Saving and going back from the bar beside the tab's title. Handed to the bar alone, not declared to the page:
@@ -154,17 +156,19 @@ export class PartyDefaults {
 
   constructor() {
     effect(() => {
-      const companyId = this.companyId();
-      const subject = this.subject();
+      const key = this.subjectKey();
       untracked(() => {
-        if (companyId) {
-          // Another subject's rows can describe the same fields: build the form again once they are read.
-          void this.settings
-            .load(companyId, subject)
-            .then(() => this.revision.update((revision) => revision + 1));
-        }
+        // Another subject's rows can describe the same fields: its form starts once they are read.
+        void this.read().then(() => {
+          if (key === this.subjectKey()) this.loaded.set(key);
+        });
       });
     });
+  }
+
+  private async read(): Promise<void> {
+    const companyId = this.companyId();
+    if (companyId) await this.settings.load(companyId, this.subject());
   }
 
   /** The chain's values at this form's level, for the fields it shows. */
@@ -183,20 +187,19 @@ export class PartyDefaults {
   protected async save(values: FormValues): Promise<void> {
     const companyId = this.companyId();
     if (!companyId || this.busy()) return;
+    const sent = this.sync.sending();
     const changes = versioned(
       changedSettingsAt(this.settings.rows(), values, this.level()),
       this.sync.version(),
     );
     this.unplaced.set([]);
     if (changes.length === 0 || (await this.settings.save(companyId, this.subject(), changes))) {
-      this.revision.update((revision) => revision + 1);
+      this.sync.savedHere(this.form(), sent);
       this.feedback.success('customers.defaults.saved');
     } else if (this.settings.error() === 'record_changed') {
       this.settings.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') {
-        this.revision.update((revision) => revision + 1);
+      if ((await this.sync.savedElsewhere(sent)) === 'mine')
         this.feedback.success('customers.defaults.saved');
-      }
     } else {
       // Each refused setting under its own field; what no field here shows is named in the card's line.
       const refused = this.settings.refusals();
@@ -214,17 +217,12 @@ export class PartyDefaults {
       rows: () => this.settings.rows(),
       reset: () => this.settings.reset(companyId, subject, key),
       save: (changes) => this.settings.save(companyId, subject, changes),
-      written: () => this.revision.update((revision) => revision + 1),
+      written: () => this.sync.savedField(this.form(), fieldIdOf(key)),
     });
   }
 
   /** « Réessayer », offered only after a read failed: read again as on opening. */
   protected readAgain(): void {
-    const companyId = this.companyId();
-    if (companyId) {
-      void this.settings
-        .load(companyId, this.subject())
-        .then(() => this.revision.update((revision) => revision + 1));
-    }
+    void this.read().then(() => this.sync.takeOwn(this.form(), this.values()));
   }
 }

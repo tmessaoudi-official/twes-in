@@ -11,7 +11,7 @@ import {
   signal,
 } from '@angular/core';
 import type { CanDeactivateFn, Route } from '@angular/router';
-import { defer, map, type Observable, of, switchMap, tap } from 'rxjs';
+import { defer, firstValueFrom, map, type Observable, of, switchMap, tap } from 'rxjs';
 import type { ActionConfirm } from '../actions/screen-action';
 import type { ConfirmDialog } from '../ui/confirm-dialog';
 import { LazyDialog } from '../ui/lazy-dialog';
@@ -74,16 +74,17 @@ export class UnsavedChanges {
 
   /**
    * Whether the person may leave. Nothing unsaved is not a question — asking on a page nobody changed is how a
-   * person learns to dismiss the question without reading it, and then loses the one that mattered.
+   * person learns to dismiss the question without reading it, and then loses the one that mattered. `typed` is how
+   * much is unsaved in what is left: the whole page, or the one panel being folded.
    */
-  confirmLeave(): Observable<boolean> {
+  confirmLeave(typed: number = this.count()): Observable<boolean> {
     const ended = this.ended;
     this.ended = false;
     if (this.answered) {
       this.answered = false;
       return of(true);
     }
-    if (this.count() === 0) return of(true);
+    if (typed === 0) return of(true);
 
     // The guard sits on the first page through the routes; the dialog is fetched the first time it is needed.
     // Deferred: the question is asked when the navigation subscribes, never by building the answer.
@@ -106,6 +107,16 @@ export class UnsavedChanges {
       switchMap((ref) => ref.afterClosed()),
       map((answer) => answer === true),
     );
+  }
+
+  /**
+   * Runs what drops `typed` changes, such as another row opened over the editor being written in, once the person
+   * agreed to lose them; with nothing typed it runs at once. Answers whether it ran.
+   */
+  async leaving(typed: number, go: () => void): Promise<boolean> {
+    if (typed > 0 && !(await firstValueFrom(this.confirmLeave(typed)))) return false;
+    go();
+    return true;
   }
 
   /**

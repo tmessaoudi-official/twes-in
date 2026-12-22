@@ -20,6 +20,7 @@ import {
 } from '../shared/settings/settings-facade';
 import { StepUp } from '../shared/step-up/step-up';
 import { effectToasts, provideQuietFeedback, RecordedFeedback } from '../shared/testing/feedback';
+import { announceToEveryone } from '../shared/testing/live';
 import {
   SupportAccessApi,
   SupportAccessRefused,
@@ -380,5 +381,22 @@ describe('SupportAccessPage', () => {
 
     expect(q('support-access-closed')).not.toBeNull();
     expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([]);
+  });
+
+  it('keeps the operator picked when the page is read again and it is open to the same one', async () => {
+    const operators = [
+      { id: 'op-1', name: 'Sami' },
+      { id: 'op-2', name: 'Lina' },
+    ];
+    api.read.mockImplementation(async () => ({ ...CLOSED, operators }));
+    await open();
+    (q('support-access-operator-op-2')!.querySelector('input') as HTMLInputElement).click();
+    await settle();
+
+    await announceToEveryone('support_grant', 'support_grant.revoked');
+    await settle();
+
+    const named = q('support-access-operator-op-2')?.querySelector('input') as HTMLInputElement;
+    expect(named.checked).toBe(true);
   });
 });

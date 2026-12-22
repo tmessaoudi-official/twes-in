@@ -21,12 +21,11 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { DayCalendarButton } from '../shared/form/day-calendar-button';
 import { DayInput } from '../shared/form/day-input';
+import { isIsoDay } from '../shared/i18n/format';
 import { AmountPipe, DayPipe } from '../shared/i18n/format-pipes';
 import { CustomerStatementFacade } from './customer-statement-facade';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
-
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A decimal string with nothing in it: "0", "0.000", "-0.00". */
 const isZero = (amount: string): boolean => /^-?0*(\.0*)?$/.test(amount);
@@ -114,10 +113,10 @@ export class CustomerStatementView {
 
   /** A day once it is one (or nothing, to clear the limit); what is still being typed waits. */
   protected onFrom(day: string): void {
-    if (day === '' || ISO_DAY.test(day)) this.from.set(day);
+    if (day === '' || isIsoDay(day)) this.from.set(day);
   }
 
   protected onTo(day: string): void {
-    if (day === '' || ISO_DAY.test(day)) this.to.set(day);
+    if (day === '' || isIsoDay(day)) this.to.set(day);
   }
 }

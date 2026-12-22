@@ -371,7 +371,7 @@ export function productForm(
       label: `${FIELDS}.defaultTaxComponentIds`,
       kind: 'multiselect',
       span: 2,
-      options: options.taxes.map((tax) => ({ value: tax.id, label: tax.name })),
+      options: options.taxes.map((tax) => ({ value: tax.id, label: tax.name, ownWords: true })),
     },
   ];
 
@@ -424,7 +424,7 @@ export function productForm(
           kind: 'select',
           options: [
             { value: '', label: 'products.form.no_category' },
-            ...[...labels].map(([id, label]) => ({ value: id, label })),
+            ...[...labels].map(([id, label]) => ({ value: id, label, ownWords: true })),
           ],
         },
         {
@@ -443,6 +443,7 @@ export function productForm(
           options: options.units.map((unit) => ({
             value: unit.id,
             label: unit.name,
+            ownWords: true,
           })),
           ...(unreadDefaults ? { unread: unreadDefaults } : {}),
         },
@@ -706,7 +707,7 @@ export function categoryForm(
       const category = byId.get(id);
       return category !== undefined && !below(category);
     })
-    .map(([id, label]) => ({ value: id, label }));
+    .map(([id, label]) => ({ value: id, label, ownWords: true }));
 
   return {
     id: 'product-category',

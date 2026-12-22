@@ -2,7 +2,8 @@
 
 import type { FormGroup } from '@angular/forms';
 import { IDENTIFIER_FIELD_PREFIX } from '../shared/form/field-refusals';
-import { buildFormGroup } from '../shared/form/form-builder';
+import { buildFormGroup, type DescriptorFormGroup } from '../shared/form/form-builder';
+import { mergeSavedVersion } from '../shared/form/form-merge';
 import { hintExamples } from '../shared/testing/hint-examples';
 import {
   ADDRESS_PARTS,
@@ -233,7 +234,7 @@ describe('customer forms', () => {
     expect(field('identifier__matricule_fiscal')?.required).toBeFalsy();
     expect(field('customerGroupId')?.options).toEqual([
       { value: '', label: 'customers.form.no_group' },
-      { value: 'g1', label: 'Grossistes' },
+      { value: 'g1', label: 'Grossistes', ownWords: true },
     ]);
     expect(field('taxRegime')?.options?.map((option) => option.value)).toEqual([
       'standard',
@@ -480,5 +481,28 @@ describe('the delivery address beside the billing one', () => {
     form.controls[SAME_ADDRESS]!.setValue(false);
     expect(form.controls['shippingCity']!.value).toBe('Sfax');
     expect(form.controls['shippingAddressLine1']!.value).toBe('');
+  });
+
+  it('leaves both addresses to a version saved elsewhere, whose switch nobody here pressed', () => {
+    const form = formOf(null);
+    form.patchValue({
+      billingAddressLine1: '12 rue de Marseille',
+      billingAddressLine2: 'Bâtiment B',
+      billingCity: 'Tunis',
+    });
+    const saved = form.getRawValue();
+    const incoming = {
+      ...saved,
+      [SAME_ADDRESS]: false,
+      shippingAddressLine1: 'Zone portuaire',
+      shippingCity: 'Radès',
+      shippingCountryCode: 'TN',
+    };
+
+    const { conflicts } = mergeSavedVersion(form as DescriptorFormGroup, saved, incoming);
+
+    expect(conflicts).toEqual([]);
+
+    expect(shipping(form)).toEqual(['Zone portuaire', '', '', 'Radès', 'TN']);
   });
 });

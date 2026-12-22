@@ -2,6 +2,7 @@
 
 import type { ListDescriptor, ListFilterValues } from './list-types';
 import { typedText } from '../form/typed-text';
+import { isIsoDay } from '../i18n/format';
 
 /**
  * The filters of a list that combine (docs/SPEC.md § 7, 2026-10-06), as pure functions: a list query keeps one string
@@ -11,7 +12,6 @@ import { typedText } from '../form/typed-text';
  */
 
 const SEPARATOR = ',';
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const AMOUNT = /^(0|[1-9]\d{0,10})(\.\d{1,4})?$/;
 
 export type RangeKind = 'day' | 'amount';
@@ -50,9 +50,7 @@ export function apiRangeKey(key: string): string {
 /** Whether what was typed is a day that exists, or an amount without sign or exponent: what the API takes. */
 export function validRangeValue(kind: RangeKind, value: string): boolean {
   if (kind === 'amount') return AMOUNT.test(value);
-  if (!DAY.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  return isIsoDay(value);
 }
 
 /** An interval's two ends, lower first: `from` and `to` for days, `min` and `max` for amounts. */
@@ -164,7 +162,7 @@ export interface FilterChip {
   readonly labelKey: string;
   /** What a facet's option is called, a translation key. */
   readonly valueKey?: string;
-  /** What is shown as it is: a picked record's name. */
+  /** What is shown as it is: a picked record's name, or an option that is somebody's own words. */
   readonly valueText?: string;
   readonly rangeKind?: RangeKind;
   readonly from?: string;
@@ -193,7 +191,7 @@ export function activeFilterChips<Row>(
         key: `${filter.id}:${value}`,
         kind: 'facet',
         labelKey: filter.label,
-        valueKey: option.label,
+        ...(option.ownWords ? { valueText: option.label } : { valueKey: option.label }),
         remove: { [filter.id]: joinValues(held.filter((each) => each !== value)) },
       });
     }

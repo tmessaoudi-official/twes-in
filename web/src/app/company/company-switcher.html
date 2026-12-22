@@ -82,7 +82,7 @@
             <span class="twes-company-option-name">
               <bdi>{{ company.name }}</bdi>
               &ngsp;<span class="text-on-surface-variant"
-                >— {{ company.role | roleKey | translate }}</span
+                >— <bdi>{{ company.role | roleKey }}</bdi></span
               >
             </span>
             <app-count-badge
@@ -147,7 +147,9 @@
           <span class="twes-company-option">
             <span class="twes-company-option-name">
               <bdi>{{ company.name }}</bdi>
-              &ngsp;<span class="opacity-60">— {{ company.role | roleKey | translate }}</span>
+              &ngsp;<span class="opacity-60"
+                >— <bdi>{{ company.role | roleKey }}</bdi></span
+              >
             </span>
             <app-count-badge
               class="twes-company-option-count"

@@ -15,13 +15,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
+import { keptForm } from '../shared/form/kept/kept-form';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { RefusalLine } from '../shared/documents/refusal-line';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { editorActions } from '../shared/form/editor-actions';
 import { RecordBar } from '../shared/form/record-bar';
-import { buildFormGroup } from '../shared/form/form-builder';
-import { listRecord } from '../shared/form/list-record';
+import { editedId, listRecord } from '../shared/form/list-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import type { FormValues } from '../shared/form/form-types';
 import type { EmptyState, ListDescriptor } from '../shared/list/list-types';
@@ -120,11 +120,13 @@ export class FiscalUnitsPage implements OnInit {
     if (editing === null) return null;
     return editing === 'new' ? UNIT_CREATE_FORM : UNIT_REVISE_FORM;
   });
-  protected readonly form = computed(() => {
-    const descriptor = this.descriptor();
-    const editing = this.editing();
-    if (descriptor === null || editing === null) return null;
-    return buildFormGroup(descriptor, editing === 'new' ? {} : unitFormValues(editing));
+  protected readonly form = keptForm({
+    id: () => editedId(this.editing()),
+    descriptor: this.descriptor,
+    values: () => {
+      const editing = this.editing();
+      return editing === null || editing === 'new' ? {} : unitFormValues(editing);
+    },
   });
 
   /** The saved version the open form stands on, and what another person's save changed in it. */
@@ -166,11 +168,11 @@ export class FiscalUnitsPage implements OnInit {
   }
 
   protected add(): void {
-    this.open('new');
+    void this.open('new');
   }
 
-  protected edit(row: UnitRow): void {
-    this.open(row);
+  protected edit(row: UnitRow): Promise<boolean> {
+    return this.open(row);
   }
 
   protected cancel(): void {
@@ -182,6 +184,7 @@ export class FiscalUnitsPage implements OnInit {
     const companyId = this.company()?.id;
     const editing = this.editing();
     if (!companyId || editing === null || this.busy()) return;
+    const sent = this.sync.sending();
     const accepted =
       editing === 'new'
         ? await this.fiscal.createUnit(companyId, unitInput(values))
@@ -192,12 +195,12 @@ export class FiscalUnitsPage implements OnInit {
             this.sync.version(),
           );
     if (accepted) {
-      this.editing.set(null);
+      this.sync.closeSaved(this.form(), sent, () => this.editing.set(null));
       this.feedback.success('fiscal.units.saved');
     } else if (this.error() === 'record_changed') {
       this.fiscal.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') {
-        this.editing.set(null);
+      if ((await this.sync.savedElsewhere(sent)) === 'mine') {
+        this.sync.closeSaved(this.form(), null, () => this.editing.set(null));
         this.feedback.success('fiscal.units.saved');
       }
     } else {
@@ -207,9 +210,11 @@ export class FiscalUnitsPage implements OnInit {
     }
   }
 
-  private open(target: UnitRow | 'new'): void {
-    this.fiscal.clearError();
-    this.nameLanguages.open(target === 'new' ? {} : target.names);
-    this.editing.set(target);
+  private open(target: UnitRow | 'new'): Promise<boolean> {
+    return this.sync.leaving(() => {
+      this.fiscal.clearError();
+      this.nameLanguages.open(target === 'new' ? {} : target.names);
+      this.editing.set(target);
+    });
   }
 }

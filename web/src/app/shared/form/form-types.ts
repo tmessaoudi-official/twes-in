@@ -36,8 +36,10 @@ export type FieldValue = string | number | boolean | readonly string[] | null;
 
 export interface FieldOption {
   value: string;
-  /** A translation key for declared options; custom options carry their configured label. */
+  /** A translation key for declared options; custom options carry their configured label, as `ownWords`. */
   label: string;
+  /** The label is a name somebody gave, said as it is and never looked up (`Words`). */
+  ownWords?: boolean;
 }
 
 /**
@@ -57,8 +59,10 @@ export type FieldCondition = {
  */
 export interface FormField {
   id: string;
-  /** A translation key for declared fields; custom fields carry their configured label. */
+  /** A translation key for declared fields; custom fields carry their configured label, as `ownWords`. */
   label: string;
+  /** The label is a name somebody gave, said as it is and never looked up (`Words`). */
+  ownWords?: boolean;
   /** What fills the label's placeholders, such as the language a name is written in. */
   labelParams?: Record<string, string>;
   /**

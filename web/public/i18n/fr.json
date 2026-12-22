@@ -868,6 +868,8 @@
       "limits_files": "{{types}} · {{size}} et {{max}} {max, plural, one {fichier} other {fichiers}} au plus",
       "refused": "Ce type de fichier n’est pas accepté ({{types}}).",
       "too_large": "Ce fichier dépasse {{size}}.",
+      "not_kept": "Non joints : {{names}}.",
+      "one_only": "Un seul fichier à la fois ici : choisissez celui à prendre.",
       "mb": "{{count}} Mo",
       "kb": "{{count}} Ko"
     },
@@ -2746,6 +2748,7 @@
     }
   },
   "live": {
+    "another_record": "un autre enregistrement",
     "changed_by": "{{name}} a enregistré une autre version de cette fiche pendant que vous la modifiiez.",
     "changed_by_someone": "Une autre version de cette fiche a été enregistrée pendant que vous la modifiiez.",
     "conflicts": "Champs modifiés des deux côtés : {{count}}. Choisissez pour chacun, ou enregistrez pour garder votre saisie.",
@@ -2761,6 +2764,7 @@
     "saved_since": "Rien n’a été enregistré : une autre version de cette fiche l’a été entre-temps. Vérifiez-la, puis enregistrez de nouveau.",
     "undo_refused": "Rien n’a été annulé : une autre version a été enregistrée entre-temps.",
     "lines_conflict": "Les lignes ont aussi été modifiées dans la version enregistrée.",
+    "customer_conflict": "Le client a aussi été changé dans la version enregistrée.",
     "receiver_conflict": "Qui reçoit a aussi été modifié dans la version enregistrée.",
     "take_saved": "Prendre la version enregistrée",
     "keep_typed": "Garder ma saisie"

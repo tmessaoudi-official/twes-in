@@ -61,7 +61,7 @@ export function withUnitChoice(form: FormDescriptor, units: readonly UnitRow[]):
         const choice: FormField = {
           ...field,
           kind: 'select',
-          options: offered.map((unit) => ({ value: unit.code, label: unit.name })),
+          options: offered.map((unit) => ({ value: unit.code, label: unit.name, ownWords: true })),
         };
         delete choice.pattern;
         return choice;
@@ -82,7 +82,7 @@ export function withTaxChoice(
   const id = fieldIdOf('late_fees.line_taxes');
   const options = taxes
     .filter((tax) => tax.isActive && tax.kind === 'percentage_line')
-    .map((tax) => ({ value: tax.code, label: tax.name }));
+    .map((tax) => ({ value: tax.code, label: tax.name, ownWords: true }));
   return {
     ...form,
     sections: form.sections.map((section) => ({

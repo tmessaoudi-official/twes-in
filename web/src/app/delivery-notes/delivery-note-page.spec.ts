@@ -55,6 +55,7 @@ import {
 } from '../shared/testing/feedback';
 import { announceSaved } from '../shared/testing/live';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
+import { LiveChanges } from '../shared/realtime/live-changes';
 import { PREVIEW_DELAY } from '../shared/documents/document-figures';
 
 class StaticLoader implements TranslateLoader {
@@ -129,6 +130,13 @@ const customers: CustomerOption[] = [
     number: 'CLI-2',
     name: 'Export SA',
     excludedFamilies: ['vat'],
+    deliveryAddress: { line1: null, line2: null, postalCode: null, city: null, countryCode: null },
+  },
+  {
+    id: 'k3',
+    number: 'CLI-3',
+    name: 'Médina',
+    excludedFamilies: [],
     deliveryAddress: { line1: null, line2: null, postalCode: null, city: null, countryCode: null },
   },
 ];
@@ -2660,5 +2668,102 @@ describe('DeliveryNotePage', () => {
       await open('n1');
       expect(await menuEntry('cancel')).not.toBeNull();
     });
+  });
+
+  it('asks about what is typed before duplicating, and copies nothing for whoever stays', async () => {
+    const asked = vi
+      .spyOn(TestBed.inject(UnsavedChanges), 'confirmLeave')
+      .mockReturnValue(of(false));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    note.set(draft);
+    await open('n1');
+    type('field-customerReference', 'Saisi');
+    await settle();
+    const duplicate = TestBed.inject(ScreenActions)
+      .actions()
+      .find((each) => each.id === 'duplicate');
+
+    duplicate!.run!();
+    await settle();
+    expect(asked).toHaveBeenCalledOnce();
+    expect(facade.duplicate).not.toHaveBeenCalled();
+    expect((q('field-customerReference') as HTMLInputElement).value).toBe('Saisi');
+
+    asked.mockReturnValue(of(true));
+    duplicate!.run!();
+    await settle();
+    expect(facade.duplicate).toHaveBeenCalledWith('c1', 'n1');
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+  });
+
+  it('keeps what is typed, lines included, when an establishment is renamed elsewhere, its new name offered', async () => {
+    note.set(draft);
+    await open('n1');
+    type('field-customerReference', 'BC-12');
+    type('line-0-quantity', '7');
+    await settle();
+
+    shownOptions.set({
+      ...options,
+      establishments: [
+        { id: 'e1', code: 'SIEGE', name: 'Siège de Sfax', isDefault: true },
+        { id: 'e2', code: 'DEPOT', name: 'Dépôt', isDefault: false },
+      ],
+    });
+    note.set({ ...draft });
+    await settle();
+
+    expect((q('field-customerReference') as HTMLInputElement).value).toBe('BC-12');
+    expect((q('line-0-quantity') as HTMLInputElement).value).toBe('7');
+    expect(q('field-establishmentId')?.textContent).toContain('Siège de Sfax');
+  });
+
+  it('keeps the customer picked and not saved yet when the draft is read again, and saves them', async () => {
+    note.set(draft);
+    await open('n1');
+    await pick('delivery-note-customer', 'CLI-2 · Export SA');
+    facade.loadNote.mockImplementation(async () => {
+      note.set({ ...draft, version: 2, customerReference: 'BC-7' });
+    });
+
+    await announceSaved('delivery_note', 'n1');
+    await settle();
+
+    expect((q('field-customerReference') as HTMLInputElement).value).toBe('BC-7');
+    expect((q('delivery-note-customer') as HTMLInputElement).value).toBe('CLI-2 · Export SA');
+    expect(q('field-conflict-customerId')).toBeNull();
+    // A connection that came back reads the draft again too, with nobody's change to say.
+    TestBed.inject(LiveChanges).reconnected();
+    await settle();
+    expect((q('delivery-note-customer') as HTMLInputElement).value).toBe('CLI-2 · Export SA');
+
+    q('document-action-save')!.click();
+    await settle();
+    expect(facade.revise).toHaveBeenCalledWith(
+      'c1',
+      'n1',
+      expect.objectContaining({ customerId: 'k2' }),
+      2,
+    );
+  });
+
+  it('offers the customer another person saved beside the one picked here', async () => {
+    note.set(draft);
+    await open('n1');
+    await pick('delivery-note-customer', 'CLI-2 · Export SA');
+    facade.loadNote.mockImplementation(async () => {
+      note.set({ ...draft, version: 2, customerId: 'k3', customerName: 'Médina' });
+    });
+
+    await announceSaved('delivery_note', 'n1');
+    await settle();
+    expect((q('delivery-note-customer') as HTMLInputElement).value).toBe('CLI-2 · Export SA');
+    expect(q('field-conflict-customerId')?.textContent).toContain('live.customer_conflict');
+
+    q('field-take-theirs-customerId')!.click();
+    await settle();
+    await settle();
+    expect((q('delivery-note-customer') as HTMLInputElement).value).toBe('CLI-3 · Médina');
+    expect(q('field-conflict-customerId')).toBeNull();
   });
 });

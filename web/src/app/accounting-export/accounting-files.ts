@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { isIsoDay } from '../shared/i18n/format';
 import type { ExportFormat } from '../shared/list/export-address';
 
 /** The four files an accountant takes for a period, in the order the page lists them. */
@@ -37,11 +38,5 @@ export function lastMonth(today: string): { from: string; to: string } {
  * API says with its number when a longer period is asked.
  */
 export function isPeriod(from: string, to: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) {
-    return false;
-  }
-  return (
-    Number.isFinite(Date.parse(`${from}T00:00:00Z`)) &&
-    Number.isFinite(Date.parse(`${to}T00:00:00Z`))
-  );
+  return isIsoDay(from) && isIsoDay(to) && from <= to;
 }

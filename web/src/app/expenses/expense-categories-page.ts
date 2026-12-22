@@ -6,7 +6,6 @@ import {
   computed,
   DestroyRef,
   inject,
-  linkedSignal,
   OnInit,
   signal,
   viewChild,
@@ -19,12 +18,7 @@ import { AuthFacade } from '../auth/auth-facade';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { editorActions } from '../shared/form/editor-actions';
 import { RecordBar } from '../shared/form/record-bar';
-import {
-  buildFormGroup,
-  valuesAsTyped,
-  type DescriptorFormGroup,
-} from '../shared/form/form-builder';
-import type { FormDescriptor, FormValues } from '../shared/form/form-types';
+import type { FormValues } from '../shared/form/form-types';
 import type { EmptyState, ListDescriptor } from '../shared/list/list-types';
 import { DataList, DataListCell } from '../shared/list/data-list';
 import { PageTabs } from '../shared/ui/page-tabs';
@@ -41,11 +35,12 @@ import { ExpensesFacade } from './expenses-facade';
 import { expensesTabs, RECURRING_EXPENSES_MODULE } from './expenses-nav';
 import type { ExpenseCategoryRow } from './expenses-types';
 import { Feedback } from '../shared/feedback/feedback';
-import { listRecord } from '../shared/form/list-record';
+import { editedId, listRecord } from '../shared/form/list-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { RefusalLine } from '../shared/documents/refusal-line';
 import { RefusalFigures } from '../shared/form/refusal-figures';
+import { keptForm } from '../shared/form/kept/kept-form';
 import { editorOnAddress } from '../shared/list/editor-address';
 
 /**
@@ -158,22 +153,13 @@ export class ExpenseCategoriesPage implements OnInit {
       editing === null || editing === 'new' ? null : editing,
     );
   });
-  /** Keeps what was typed while the categories are read again; opening another category starts from that one. */
-  protected readonly form = linkedSignal<
-    { editing: ExpenseCategoryRow | 'new' | null; descriptor: FormDescriptor },
-    DescriptorFormGroup | null
-  >({
-    source: () => ({ editing: this.editing(), descriptor: this.descriptor() }),
-    computation: ({ editing, descriptor }, previous) => {
-      if (editing === null) return null;
-      const typed =
-        previous?.value && previous.source.editing === editing
-          ? valuesAsTyped(previous.value)
-          : null;
-      return buildFormGroup(
-        descriptor,
-        typed ?? categoryValues(editing === 'new' ? null : editing),
-      );
+  /** The form of the row being edited: what the list read again offers comes into it, over nothing typed. */
+  protected readonly form = keptForm({
+    id: () => editedId(this.editing()),
+    descriptor: this.descriptor,
+    values: () => {
+      const editing = this.editing();
+      return categoryValues(editing === 'new' ? null : editing);
     },
   });
 
@@ -219,9 +205,11 @@ export class ExpenseCategoriesPage implements OnInit {
     }
   }
 
-  protected open(target: ExpenseCategoryRow | 'new'): void {
-    this.facade.clearError();
-    this.editing.set(target);
+  protected open(target: ExpenseCategoryRow | 'new'): Promise<boolean> {
+    return this.sync.leaving(() => {
+      this.facade.clearError();
+      this.editing.set(target);
+    });
   }
 
   protected cancel(): void {
@@ -233,18 +221,19 @@ export class ExpenseCategoriesPage implements OnInit {
     const companyId = this.company()?.id;
     const editing = this.editing();
     if (!companyId || editing === null || this.busy()) return;
+    const sent = this.sync.sending();
     const input = categoryInput(values);
     const accepted =
       editing === 'new'
         ? await this.facade.createCategory(companyId, input)
         : await this.facade.reviseCategory(companyId, editing.id, input, this.sync.version());
     if (accepted) {
-      this.editing.set(null);
+      this.sync.closeSaved(this.form(), sent, () => this.editing.set(null));
       this.feedback.success('expenses.categories.saved');
     } else if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') {
-        this.editing.set(null);
+      if ((await this.sync.savedElsewhere(sent)) === 'mine') {
+        this.sync.closeSaved(this.form(), null, () => this.editing.set(null));
         this.feedback.success('expenses.categories.saved');
       }
     } else {

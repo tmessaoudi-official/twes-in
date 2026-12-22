@@ -5,10 +5,11 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
-  linkedSignal,
   type OnInit,
   signal,
+  untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -39,12 +40,19 @@ import { LEGAL_PAGES, type LegalPage } from '../shared/legal/legal-pages';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { PlatformLegalFacade } from './platform-legal-facade';
 import type { LegalStatusRow, LegalVersionRow } from './platform-legal-types';
+import { typedOver } from '../shared/form/kept/typed-over';
 import { typedText } from '../shared/form/typed-text';
 import { ReadFailed } from '../shared/feedback/read-failed';
 
 interface Opened {
   readonly page: LegalPage;
   readonly language: LegalLanguage;
+}
+
+/** A text in the editor, and the version it started from: none for a page never written. */
+interface Draft {
+  readonly text: string;
+  readonly from: { readonly id: string; readonly body: string } | null;
 }
 
 /** A piece of « English et العربية »: a language's name, in its own `lang`, or the screen's words between two. */
@@ -109,7 +117,9 @@ export class PlatformLegalPage implements OnInit {
   protected readonly loading = signal(false);
   protected readonly previewing = signal(false);
   /** The texts typed and not published, by page and language. */
-  private readonly drafts = signal<ReadonlyMap<string, string>>(new Map());
+  private readonly drafts = signal<ReadonlyMap<string, Draft>>(new Map());
+  /** The version the text in the editor started from, which tells a text left as it was from one being written. */
+  private readonly from = signal<Draft['from']>(null);
 
   protected readonly statuses = computed(
     () => new Map(this.facade.overview().map((row) => [key(row.page, row.language), row])),
@@ -174,9 +184,20 @@ export class PlatformLegalPage implements OnInit {
     () => typedText(this.text()) !== '' && this.text() !== (this.latest()?.body ?? ''),
   );
 
-  /** The identity as typed, until saved: the saved one again after every load or save. */
-  protected readonly identityDraft = linkedSignal<Readonly<Record<string, string>>>(() => ({
+  /** Whether a version came after the one the text being written started from: said beside it, never put over it. */
+  protected readonly publishedSince = computed(() => {
+    const latest = this.latest();
+    return latest !== null && !this.loading() && latest.id !== this.from()?.id && this.changed();
+  });
+
+  /** The identity as saved, and over it what is typed and not saved. */
+  private readonly identityTyped = typedOver<string>(
+    () => this.facade.identity(),
+    'platform.typed_replaced',
+  );
+  protected readonly identityDraft = computed<Readonly<Record<string, string>>>(() => ({
     ...this.facade.identity(),
+    ...this.identityTyped.typed(),
   }));
   protected readonly identityFields = computed(() => Object.keys(this.facade.identity()));
   private readonly identityChanges = computed(() => {
@@ -251,6 +272,15 @@ export class PlatformLegalPage implements OnInit {
       destroyRef,
     );
     inject(LiveChanges).reloadOn(['legal_text'], () => this.facade.rereadTexts(), destroyRef);
+    // A version read since comes into an editor nobody wrote in, one whose history had not been read among them.
+    effect(() => {
+      const latest = this.latest();
+      if (latest === null || this.loading()) return;
+      untracked(() => {
+        const text = this.text();
+        if (text === (this.from()?.body ?? '') || text === latest.body) this.startFrom(latest);
+      });
+    });
   }
 
   ngOnInit(): void {
@@ -280,16 +310,18 @@ export class PlatformLegalPage implements OnInit {
   protected async open(page: LegalPage, language: LegalLanguage): Promise<void> {
     const leaving = this.opened();
     if (leaving !== null) {
-      const leftText = this.changed() ? this.text() : null;
-      this.drafts.update((drafts) => kept(drafts, key(leaving.page, leaving.language), leftText));
+      const left = this.changed() ? this.draft() : null;
+      this.drafts.update((drafts) => kept(drafts, key(leaving.page, leaving.language), left));
     }
     this.opened.set({ page, language });
     this.previewing.set(false);
-    this.text.set('');
+    this.startFrom(null);
     this.loading.set(true);
     await this.facade.open(page, language);
     if (!this.isOpen(page, language)) return;
-    this.text.set(this.drafts().get(key(page, language)) ?? this.latest()?.body ?? '');
+    const draft = this.drafts().get(key(page, language));
+    if (draft === undefined) this.startFrom(this.latest());
+    else this.show(draft);
     this.loading.set(false);
   }
 
@@ -300,13 +332,13 @@ export class PlatformLegalPage implements OnInit {
 
   protected typedIdentity(placeholder: string, event: Event): void {
     const value = (event.target as HTMLInputElement).value;
-    this.identityDraft.update((draft) => ({ ...draft, [placeholder]: value }));
+    this.identityTyped.type(placeholder, value);
     this.retyped.update((retyped) => new Set([...retyped, placeholder]));
   }
 
   /** A phone field hands its number in international form, as it is typed or its country picked. */
   protected typedPhone(placeholder: string, value: string): void {
-    this.identityDraft.update((draft) => ({ ...draft, [placeholder]: value }));
+    this.identityTyped.type(placeholder, value);
     this.retyped.update((retyped) => new Set([...retyped, placeholder]));
   }
 
@@ -351,7 +383,10 @@ export class PlatformLegalPage implements OnInit {
       return;
     }
     this.retyped.set(new Set());
-    const outcome = await this.facade.saveIdentity(this.identityChanges());
+    const changes = this.identityChanges();
+    const outcome = await this.identityTyped.saving(changes, () =>
+      this.facade.saveIdentity(changes),
+    );
     if (outcome === 'saved') this.feedback.success('platform.legal.identity.saved');
     else if (outcome === 'saved_since') this.feedback.failure('live.saved_since');
   }
@@ -368,8 +403,49 @@ export class PlatformLegalPage implements OnInit {
   });
 
   protected reuse(version: LegalVersionRow): void {
-    this.text.set(version.body);
+    this.replaceText(version.body);
+  }
+
+  /** « Reprendre la dernière version », beside a text started from an older one. */
+  protected takeLatest(): void {
+    const latest = this.latest();
+    if (latest !== null) this.replaceText(latest.body);
+  }
+
+  /** Puts a text in place of what is typed, which the toast puts back; nothing typed is nothing to say. */
+  private replaceText(body: string): void {
+    const opened = this.opened();
+    const typed = this.changed() ? this.draft() : null;
+    const latest = this.latest();
+    this.show({ text: body, from: latest });
     this.previewing.set(false);
+    this.facade.forgetBodyRefusal();
+    if (typed === null || opened === null || typed.text === body) return;
+    this.feedback.success(
+      'platform.legal.replaced',
+      {},
+      {
+        key: 'platform.legal.put_back',
+        run: () => {
+          if (this.isOpen(opened.page, opened.language)) this.show(typed);
+          else
+            this.drafts.update((drafts) => kept(drafts, key(opened.page, opened.language), typed));
+        },
+      },
+    );
+  }
+
+  private draft(): Draft {
+    return { text: this.text(), from: this.from() };
+  }
+
+  private show(draft: Draft): void {
+    this.text.set(draft.text);
+    this.from.set(draft.from);
+  }
+
+  private startFrom(version: LegalVersionRow | null): void {
+    this.show({ text: version?.body ?? '', from: version });
   }
 
   /**
@@ -380,16 +456,23 @@ export class PlatformLegalPage implements OnInit {
     const opened = this.opened();
     const body = await this.facade.shippedDraft();
     if (body === null || opened === null || !this.isOpen(opened.page, opened.language)) return;
-    this.text.set(body);
-    this.previewing.set(false);
-    this.facade.forgetBodyRefusal();
+    this.replaceText(body);
   }
 
   protected async publish(): Promise<void> {
     const opened = this.opened();
-    if (opened === null || !(await this.facade.write(this.text()))) return;
-    this.drafts.update((drafts) => kept(drafts, key(opened.page, opened.language), null));
-    this.text.set(this.latest()?.body ?? this.text());
+    const sent = this.text();
+    if (opened === null || !(await this.facade.write(sent))) return;
+    const page = key(opened.page, opened.language);
+    if (this.isOpen(opened.page, opened.language)) {
+      this.drafts.update((drafts) => kept(drafts, page, null));
+      const latest = this.latest();
+      if (this.text() === sent) this.show({ text: latest?.body ?? sent, from: latest });
+      // Written on while it was being published: that text now starts from the version just published.
+      else this.from.set(latest);
+    } else if (this.drafts().get(page)?.text === sent) {
+      this.drafts.update((drafts) => kept(drafts, page, null));
+    }
     this.feedback.success('platform.legal.published');
   }
 
@@ -402,10 +485,10 @@ export class PlatformLegalPage implements OnInit {
 
 /** The drafts with this page's text kept, or let go when null. */
 function kept(
-  drafts: ReadonlyMap<string, string>,
+  drafts: ReadonlyMap<string, Draft>,
   page: string,
-  text: string | null,
-): ReadonlyMap<string, string> {
+  text: Draft | null,
+): ReadonlyMap<string, Draft> {
   const next = new Map(drafts);
   if (text === null) next.delete(page);
   else next.set(page, text);

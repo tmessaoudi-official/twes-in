@@ -71,6 +71,35 @@ describe('RecordSync', () => {
     expect(sync.conflicts()).toEqual([]);
   });
 
+  // The other person corrects their own save: what they put back is no longer what the conflict quotes.
+  it('lets a conflict go once the saved value is the one typed, whatever else that save changed', () => {
+    for (const also of [{}, { city: 'Sfax' }]) {
+      const form = group(saved);
+      const sync = new RecordSync();
+      sync.track(saved);
+      form.controls['phone'].setValue('0613');
+      sync.receive(form, { ...saved, phone: '0698' }, nadia);
+      expect(sync.conflicts()).toHaveLength(1);
+
+      sync.receive(form, { ...saved, phone: '0613', ...also }, nadia);
+
+      expect(sync.conflicts()).toEqual([]);
+    }
+  });
+
+  it('lets a conflict go when the person types the saved value themselves', () => {
+    const form = group(saved);
+    const sync = new RecordSync();
+    sync.track(saved);
+    form.controls['phone'].setValue('0613');
+    sync.receive(form, { ...saved, phone: '0698' }, nadia);
+
+    form.controls['phone'].setValue('0698');
+    sync.receive(form, { ...saved, phone: '0698' }, nadia);
+
+    expect(sync.conflicts()).toEqual([]);
+  });
+
   it('reloads the whole saved version on request, dropping what was typed', () => {
     const form = group(saved);
     const sync = new RecordSync();

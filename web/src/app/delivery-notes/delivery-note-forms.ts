@@ -2,7 +2,13 @@
 
 import { atScale, decimalsOf, plainDecimal } from '../shared/i18n/format';
 import { FormArray, FormControl, FormGroup, type ValidatorFn, Validators } from '@angular/forms';
-import type { FieldValue, FormDescriptor, FormField, FormValues } from '../shared/form/form-types';
+import type {
+  FieldOption,
+  FieldValue,
+  FormDescriptor,
+  FormField,
+  FormValues,
+} from '../shared/form/form-types';
 import { filterValues, idValues, rangeParams } from '../shared/list/list-filters';
 import type { ListDescriptor, ListQuery } from '../shared/list/list-types';
 import { AMOUNT_WIDTH } from '../shared/list/list-view';
@@ -196,7 +202,7 @@ export function deliveryNoteForm(
   options: DeliveryNoteOptions,
   current: DeliveryNoteRow | null = null,
 ): FormDescriptor {
-  const establishments = options.establishments.map((establishment) => ({
+  const establishments: FieldOption[] = options.establishments.map((establishment) => ({
     value: establishment.id,
     label: `${establishment.code} · ${establishment.name}`,
   }));
@@ -205,7 +211,7 @@ export function deliveryNoteForm(
     establishmentId !== null &&
     !establishments.some((option) => option.value === establishmentId)
   ) {
-    establishments.push({ value: establishmentId, label: establishmentId });
+    establishments.push({ value: establishmentId, label: establishmentId, ownWords: true });
   }
 
   return {

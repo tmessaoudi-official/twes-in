@@ -70,11 +70,13 @@ export class SupportAccessPage {
   private readonly firstWindow = computed(() => this.state()?.defaultHours ?? null);
   /** The window chosen, the first one offered until the owner picks another. */
   protected readonly hours = linkedSignal(() => this.firstWindow());
+  /** Whom it is open to now: by id, so the page read again with the same one keeps the owner's pick. */
+  private readonly openTo = computed(() => this.state()?.operator?.id ?? null);
   /**
    * Whom it opens to, by operator id, null for every operator: whom it is open to now until the owner picks another, so
    * opening it again never quietly widens it.
    */
-  protected readonly operator = linkedSignal(() => this.state()?.operator?.id ?? null);
+  protected readonly operator = linkedSignal(() => this.openTo());
   /** What is wrong, as the owner types it for support to read on opening the company. */
   protected readonly reason = signal('');
   protected readonly busy = signal(false);

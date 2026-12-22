@@ -11,6 +11,8 @@ import {
 } from '@angular/core';
 import type { AbstractControl } from '@angular/forms';
 import type { Subscription } from 'rxjs';
+import { markOpened, openedOn } from './kept/opened-on';
+import { writeSaved } from './kept/saved-writes';
 import { UnsavedChanges } from './unsaved-changes';
 
 /**
@@ -49,9 +51,12 @@ export function dirtyCount(current: unknown, saved: unknown): number {
   return same(current, saved) ? 0 : 1;
 }
 
-/** Puts every field back to what was last saved, and marks the form untouched with it. */
+/**
+ * Puts every field back to what was last saved, and marks the form untouched with it. A record nobody saved yet goes
+ * back to what its form opened on, its defaults included.
+ */
 export function revertToSaved(form: AbstractControl, saved: unknown): void {
-  form.reset(saved as never);
+  writeSaved(() => form.reset(structuredClone(saved ?? openedOn(form)) as never));
 }
 
 /** `''`, `null` and a missing key are the same answer from a form's side: the field says nothing. */
@@ -93,13 +98,9 @@ export function unsavedChanges(
   // A new record has nothing saved to compare with, so the form's own opening values are what it is measured
   // against: a blank form is not "unsaved changes", and leaving it asks nothing. Taken when the form appears,
   // before anyone has typed in it.
-  let opened: { control: AbstractControl; values: unknown } | null = null;
   effect(() => {
     const control = form();
-    opened =
-      control === null
-        ? null
-        : { control, values: untracked(() => structuredClone(control.getRawValue())) };
+    if (control !== null) untracked(() => markOpened(control));
     subscription?.unsubscribe();
     subscription =
       control?.valueChanges.subscribe(() => typed.update((count) => count + 1)) ?? null;
@@ -112,7 +113,7 @@ export function unsavedChanges(
     const control = form();
     if (control === null) return 0;
     const record = saved();
-    const baseline = record ?? (opened?.control === control ? opened.values : null);
+    const baseline = record ?? openedOn(control);
     const current: unknown = control.getRawValue();
     return dirtyCount(current, shownOnly(baseline, current));
   });

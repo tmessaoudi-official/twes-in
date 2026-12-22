@@ -1412,4 +1412,64 @@ describe('CustomerPage', () => {
 
     expect(facade.loadCustomer).toHaveBeenCalledTimes(before + 1);
   });
+
+  it('does not read the customer’s defaults again when its own record is read again, so what is typed there stays', async () => {
+    customer.set(carthage);
+    await open('k1');
+    await openTab('Valeurs par défaut');
+    partySettings.load.mockClear();
+
+    await savedElsewhere({ ...carthage, version: 2, phone: '71 000 000' });
+
+    expect(partySettings.load).not.toHaveBeenCalled();
+  });
+
+  it('puts a new customer back to what its form opened on', async () => {
+    customer.set(null);
+    await open(undefined);
+    const country = (q('field-billingCountryCode') as HTMLInputElement).value;
+    type('field-name', 'Carthage');
+    type('field-billingCountryCode', 'FR');
+    await settle();
+
+    q('record-revert')!.click();
+    await settle();
+
+    expect((q('field-name') as HTMLInputElement).value).toBe('');
+    expect((q('field-billingCountryCode') as HTMLInputElement).value).toBe(country);
+    expect(q('record-changes')).toBeNull();
+  });
+
+  it('keeps what is typed when a regime is renamed elsewhere, its new name offered', async () => {
+    customer.set(carthage);
+    await open('k1');
+    type('field-name', 'Carthage & associés');
+
+    optionsSignal.set({
+      ...options,
+      regimes: [{ code: 'standard', label: 'Régime réel', excludedFamilies: [] }],
+    });
+    await settle();
+
+    expect((q('field-name') as HTMLInputElement).value).toBe('Carthage & associés');
+    expect(q('field-taxRegime')?.textContent).toContain('Régime réel');
+  });
+
+  it('keeps what is typed while the save is on its way, unsaved over what it kept', async () => {
+    customer.set(carthage);
+    await open('k1');
+    type('field-name', 'Carthage SA');
+    await settle();
+    facade.reviseCustomer.mockImplementation(async () => {
+      type('field-email', 'compta@carthage.tn');
+      customer.set({ ...carthage, version: 2, name: 'Carthage SA' });
+      return carthage;
+    });
+
+    q('record-save')!.click();
+    await settle();
+
+    expect((q('field-email') as HTMLInputElement).value).toBe('compta@carthage.tn');
+    expect(q('record-changes')?.getAttribute('data-count')).toBe('1');
+  });
 });

@@ -112,7 +112,9 @@
               <app-descriptor-form
                 [descriptor]="descriptor"
                 [form]="form"
-                [pickers]="{ vendorId: { search: searchVendors, value: vendorShown() } }"
+                [pickers]="{
+                  vendorId: { search: searchVendors, value: vendorShown(), saved: savedVendor() },
+                }"
                 testId="purchase-order-form"
                 [readOnly]="!editable()"
                 [updated]="sync.updated()"

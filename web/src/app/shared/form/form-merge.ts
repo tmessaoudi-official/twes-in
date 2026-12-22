@@ -2,6 +2,7 @@
 
 import type { DescriptorFormGroup } from './form-builder';
 import type { FieldValue, FormValues } from './form-types';
+import { writeSaved } from './kept/saved-writes';
 import { typedText } from './typed-text';
 
 /** A field both people changed: what is typed here, and what the other person saved. */
@@ -34,20 +35,21 @@ export function mergeSavedVersion(
     if (!(field in incoming) || !(field in base)) continue;
     const theirs = incoming[field];
     const before = base[field];
-    if (same(theirs, before)) continue;
+    if (sameText(theirs, before)) continue;
     const mine = control.value;
-    if (same(mine, before)) {
-      control.setValue(theirs, { emitEvent: true });
+    if (sameText(mine, before)) {
+      writeSaved(() => control.setValue(theirs));
       updated.push(field);
-    } else if (!same(mine, theirs)) {
+    } else if (!sameText(mine, theirs)) {
       conflicts.push({ field, mine, theirs });
     }
   }
   return { updated, conflicts };
 }
 
-function same(a: FieldValue | undefined, b: FieldValue | undefined): boolean {
-  return (a ?? null) === (b ?? null) || String(a ?? '') === String(b ?? '');
+/** Whether two values read the same in a field, nothing and an empty text being one answer. */
+export function sameText(a: FieldValue | undefined, b: FieldValue | undefined): boolean {
+  return String(a ?? '') === String(b ?? '');
 }
 
 const DECIMAL = /^(-?)(\d+)(?:\.(\d+))?$/;
@@ -58,7 +60,7 @@ const DECIMAL = /^(-?)(\d+)(?:\.(\d+))?$/;
  * amount here holds more digits than a float keeps.
  */
 export function keptAs(typed: FieldValue | undefined, saved: FieldValue | undefined): boolean {
-  if (same(typed, saved)) return true;
+  if (sameText(typed, saved)) return true;
   const mine = typedText(String(typed ?? ''));
   const theirs = typedText(String(saved ?? ''));
   return mine === theirs || (decimal(mine) ?? mine) === (decimal(theirs) ?? theirs);

@@ -74,7 +74,7 @@ describe('StockHome', () => {
         { provide: Session, useExisting: AuthFacade },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
         { provide: SETTINGS_STORAGE, useValue: new PageMemoryStorage() },
-        { provide: LiveChanges, useValue: { reloadOn } },
+        { provide: LiveChanges, useValue: { reloadOn, onReconnected: vi.fn() } },
         { provide: TextsParts, useValue: { open } },
         { provide: InventoryApi, useValue: { levels, valuation } },
       ],

@@ -15,13 +15,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
+import { keptForm } from '../shared/form/kept/kept-form';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { RefusalLine } from '../shared/documents/refusal-line';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { editorActions } from '../shared/form/editor-actions';
 import { RecordBar } from '../shared/form/record-bar';
-import { buildFormGroup } from '../shared/form/form-builder';
-import { listRecord } from '../shared/form/list-record';
+import { editedId, listRecord } from '../shared/form/list-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import type { FormValues } from '../shared/form/form-types';
 import type { EmptyState, ListDescriptor } from '../shared/list/list-types';
@@ -136,11 +136,13 @@ export class FiscalTaxesPage implements OnInit {
     if (editing === null) return null;
     return editing === 'new' ? TAX_CREATE_FORM : taxReviseForm(editing.family);
   });
-  protected readonly form = computed(() => {
-    const descriptor = this.descriptor();
-    const editing = this.editing();
-    if (descriptor === null || editing === null) return null;
-    return buildFormGroup(descriptor, editing === 'new' ? {} : taxFormValues(editing));
+  protected readonly form = keptForm({
+    id: () => editedId(this.editing()),
+    descriptor: this.descriptor,
+    values: () => {
+      const editing = this.editing();
+      return editing === null || editing === 'new' ? {} : taxFormValues(editing);
+    },
   });
 
   /** The saved version the open form stands on, and what another person's save changed in it. */
@@ -186,11 +188,11 @@ export class FiscalTaxesPage implements OnInit {
   }
 
   protected add(): void {
-    this.open('new');
+    void this.open('new');
   }
 
-  protected edit(row: TaxComponentRow): void {
-    this.open(row);
+  protected edit(row: TaxComponentRow): Promise<boolean> {
+    return this.open(row);
   }
 
   protected cancel(): void {
@@ -202,6 +204,7 @@ export class FiscalTaxesPage implements OnInit {
     const companyId = this.company()?.id;
     const editing = this.editing();
     if (!companyId || editing === null || this.busy()) return;
+    const sent = this.sync.sending();
     const input = editing === 'new' ? taxInput(values) : taxInput(values, editing);
     // Read before the question: a save made by another person while it is open is refused, never written over.
     const version = this.sync.version();
@@ -227,12 +230,12 @@ export class FiscalTaxesPage implements OnInit {
         ? await this.fiscal.createTax(companyId, input)
         : await this.fiscal.reviseTax(companyId, editing.id, input, version);
     if (accepted) {
-      this.editing.set(null);
+      this.sync.closeSaved(this.form(), sent, () => this.editing.set(null));
       this.feedback.success('fiscal.taxes.saved');
     } else if (this.fiscal.error() === 'record_changed') {
       this.fiscal.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') {
-        this.editing.set(null);
+      if ((await this.sync.savedElsewhere(sent)) === 'mine') {
+        this.sync.closeSaved(this.form(), null, () => this.editing.set(null));
         this.feedback.success('fiscal.taxes.saved');
       }
     } else {
@@ -242,9 +245,11 @@ export class FiscalTaxesPage implements OnInit {
     }
   }
 
-  private open(target: TaxComponentRow | 'new'): void {
-    this.fiscal.clearError();
-    this.nameLanguages.open(target === 'new' ? {} : target.names);
-    this.editing.set(target);
+  private open(target: TaxComponentRow | 'new'): Promise<boolean> {
+    return this.sync.leaving(() => {
+      this.fiscal.clearError();
+      this.nameLanguages.open(target === 'new' ? {} : target.names);
+      this.editing.set(target);
+    });
   }
 }

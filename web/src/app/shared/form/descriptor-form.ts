@@ -43,6 +43,7 @@ import type { FieldValue, FormDescriptor, FormField, FormSection, FormValues } f
 import { applicableValues, applyVisibility, fieldApplies } from './form-visibility';
 import { RefusalFigures } from './refusal-figures';
 import { refusedError } from './refusal-words';
+import { WordsPipe, wordsOf } from '../i18n/words/words';
 import { typedText } from './typed-text';
 import { LastPress } from '../a11y/last-press';
 
@@ -63,6 +64,8 @@ export interface PickSource {
    */
   searchable?: boolean;
   value: PickOption | null;
+  /** The record the saved version names, where it can differ from the one held: a conflict shows it by its name. */
+  saved?: PickOption | null;
   /** For a `picks` field, the records it holds as the record itself names them. */
   values?: readonly PickOption[];
   /** Why the search found nothing, where the screen can tell (a product selector, `UnofferedProducts`). */
@@ -99,6 +102,7 @@ export interface PickSource {
     PickField,
     Select,
     RefusalPipe,
+    WordsPipe,
   ],
   templateUrl: './descriptor-form.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -126,19 +130,19 @@ export class DescriptorForm {
   readonly resolved = output<{ field: string; choice: 'theirs' | 'mine' }>();
   /**
    * Where a `pick` field's rows come from, per field id, and which record it holds now. It is an input rather than
-   * part of the descriptor because a descriptor is DATA — it is stringified to key the form — and a search is a
+   * part of the descriptor because a descriptor is DATA, compared and followed as such, and a search is a
    * function. The screen owns the asking; this only shows what comes back and writes the chosen id into the control.
    */
   readonly pickers = input<Record<string, PickSource>>({});
   /**
    * Values already in use that a text field offers as it is typed in, per field id; anything else may still be typed.
-   * An input, like `pickers`, and not part of the descriptor, so suggestions that arrive later never rebuild the form.
+   * An input, like `pickers`, and not part of the descriptor: what is offered is no rule the form judges by.
    */
   readonly suggestions = input<Readonly<Record<string, readonly string[]>>>({});
   /**
    * Fields the screen keeps off it for now, such as a name in a language the company does not use: they stay in the
    * form with what they hold, and one holding a value is shown whatever this says, so nothing typed or saved is ever
-   * out of sight. Inputs rather than descriptor data, like `pickers`, so choosing them never rebuilds the form.
+   * out of sight. Inputs rather than descriptor data, like `pickers`, so choosing them leaves the form's fields alone.
    */
   readonly withheld = input<ReadonlySet<string>>(new Set());
   /** Fields offering a button that empties them and tells the screen through `removed`, which then withholds them. */
@@ -338,27 +342,52 @@ export class DescriptorForm {
     return this.conflicts().find((conflict) => conflict.field === field.id) ?? null;
   }
 
-  /** A value as the field shows it: a choice by its label, a box as ticked or not, a decimal as the locale writes it. */
+  /**
+   * A value as the field shows it, ready to read: a choice by its label, a box as ticked or not, a decimal and a day as
+   * the reader writes them, a picked record by its name.
+   */
   protected shown(field: FormField, value: FieldValue): string {
     if (value === null || value === '') return '—';
+    const translate = this.injector.get(TranslateService);
     if (Array.isArray(value)) {
       if (value.length === 0) return '—';
-      // Several choices read as their labels, which are keys or a company's own words: translated here, since the
-      // template translates what it is given as one key.
-      const translate = this.injector.get(TranslateService);
-      return (
-        field.options
-          ?.filter((candidate) => value.includes(candidate.value))
-          .map((candidate) => translate.instant(candidate.label))
-          .join(', ') ?? value.join(', ')
-      );
+      return field.kind === 'picks'
+        ? value.map((id: string) => this.recordNamed(field, id)).join(', ')
+        : (field.options ?? [])
+            .filter((candidate) => value.includes(candidate.value))
+            .map((candidate) => wordsOf(translate, candidate))
+            .join(', ');
     }
-    if (field.kind === 'checkbox') return value === true ? '✓' : '✗';
-    // Asked for only here, so a form with no decimal field never needs the session behind the format.
-    if (field.kind === 'decimal')
-      return this.injector.get(FormatFacade).amount(String(value), null);
-    const option = field.options?.find((candidate) => candidate.value === value);
-    return option ? option.label : String(value);
+    // The format is asked for only where a field needs it, so a form without one never needs the session behind it.
+    switch (field.kind) {
+      case 'checkbox':
+        return value === true ? '✓' : '✗';
+      case 'decimal':
+        return this.injector.get(FormatFacade).amount(String(value), null);
+      case 'date':
+        return this.injector.get(FormatFacade).day(String(value));
+      case 'pick':
+        return this.recordNamed(field, String(value));
+      default: {
+        const option = field.options?.find((candidate) => candidate.value === value);
+        return option === undefined ? String(value) : wordsOf(translate, option);
+      }
+    }
+  }
+
+  /** A record a pick names, in the words the screen knows for it; never its identifier. */
+  private recordNamed(field: FormField, id: string): string {
+    const source = this.pickerFor(field);
+    const record = [
+      source?.saved,
+      source?.value,
+      ...(source?.values ?? []),
+      this.addedPicks()[id],
+    ].find((known) => known?.id === id);
+    if (record == null) {
+      return this.injector.get(TranslateService).instant('live.another_record') as string;
+    }
+    return record.code === '' ? record.name : `${record.code} · ${record.name}`;
   }
 
   /** Unique per form on the page, so two forms with the same field ids never share a label. */

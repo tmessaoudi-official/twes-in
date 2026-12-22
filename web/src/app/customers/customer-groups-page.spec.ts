@@ -58,6 +58,26 @@ const wholesalers: CustomerGroupRow = {
   version: 1,
 };
 
+const terms: SettingRow = {
+  key: 'document.payment_terms_days',
+  chain: 'parties',
+  type: 'int',
+  labelKey: 'settings.document.payment_terms_days',
+  module: 'core',
+  defaultValue: 30,
+  value: 45,
+  source: 'customer_group',
+  levels: [{ level: 'customer_group', value: 45 }],
+  overridableLevels: ['company', 'customer_group', 'customer', 'document'],
+  versions: { customer_group: 1 },
+  writableLevels: ['customer'],
+  choices: [],
+  min: 0,
+  max: 365,
+  maxLength: null,
+  pattern: null,
+};
+
 describe('CustomerGroupsPage', () => {
   const error = signal<CustomersError | null>(null);
   const readFailed = signal(false);
@@ -79,8 +99,9 @@ describe('CustomerGroupsPage', () => {
     me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }),
     hasPermission: vi.fn(),
   };
+  const partyRows = signal<readonly SettingRow[]>([]);
   const partySettings = {
-    rows: signal<readonly SettingRow[]>([]).asReadonly(),
+    rows: partyRows.asReadonly(),
     busy: signal(false).asReadonly(),
     error: signal(null).asReadonly(),
     readFailed: signal(false).asReadonly(),
@@ -126,6 +147,7 @@ describe('CustomerGroupsPage', () => {
     facade.reviseGroup.mockReset().mockResolvedValue(true);
     deletes.remove.mockReset().mockResolvedValue(true);
     auth.hasPermission.mockReset().mockReturnValue(true);
+    partyRows.set([]);
     partySettings.load.mockReset().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
       imports: [CustomerGroupsPage],
@@ -369,5 +391,51 @@ describe('CustomerGroupsPage', () => {
 
     expect(q('customer-group-add')).toBeNull();
     expect(q('row-more-g1')).toBeNull();
+  });
+
+  describe('the defaults typed beside the group', () => {
+    const terms10 = 'field-document__payment_terms_days';
+
+    beforeEach(async () => {
+      partyRows.set([terms]);
+      groups.set([wholesalers, { ...wholesalers, id: 'g2', name: 'Export' }]);
+      await settle();
+      q('row-action-edit-g1')!.click();
+      await settle();
+      await settle();
+      type(terms10, '10');
+      await settle();
+    });
+
+    it('keep the editor open once the group is saved', async () => {
+      type('field-name', 'Grossistes TN');
+      await settle();
+      q('customer-group-save')!.click();
+      await settle();
+
+      expect(facade.reviseGroup).toHaveBeenCalled();
+      expect((q(terms10) as HTMLInputElement).value).toBe('10');
+      expect(TestBed.inject(UnsavedChanges).count()).toBeGreaterThan(0);
+    });
+
+    it('are asked about before the editor closes or another group takes it', async () => {
+      const asked = vi
+        .spyOn(TestBed.inject(UnsavedChanges), 'confirmLeave')
+        .mockReturnValue(of(false));
+      q('customer-group-cancel')!.click();
+      await settle();
+      expect(asked).toHaveBeenLastCalledWith(1);
+      expect((q(terms10) as HTMLInputElement).value).toBe('10');
+
+      q('row-action-edit-g2')!.click();
+      await settle();
+      expect(asked).toHaveBeenCalledTimes(2);
+      expect((q('field-name') as HTMLInputElement).value).toBe('Grossistes');
+
+      asked.mockReturnValue(of(true));
+      q('row-action-edit-g2')!.click();
+      await settle();
+      expect((q('field-name') as HTMLInputElement).value).toBe('Export');
+    });
   });
 });

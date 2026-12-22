@@ -336,8 +336,8 @@ describe('withUnitChoice', () => {
     expect(field?.kind).toBe('select');
     expect(field?.pattern).toBeUndefined();
     expect(field?.options).toEqual([
-      { value: 'C62', label: 'Pièce' },
-      { value: 'KGM', label: 'Kilogramme' },
+      { value: 'C62', label: 'Pièce', ownWords: true },
+      { value: 'KGM', label: 'Kilogramme', ownWords: true },
     ]);
   });
 
@@ -396,8 +396,8 @@ describe('withTaxChoice', () => {
     expect(field?.kind).toBe('multiselect');
     expect(field?.span).toBe(2);
     expect(field?.options).toEqual([
-      { value: 'TVA19', label: 'TVA 19 %' },
-      { value: 'FODEC', label: 'FODEC 1 %' },
+      { value: 'TVA19', label: 'TVA 19 %', ownWords: true },
+      { value: 'FODEC', label: 'FODEC 1 %', ownWords: true },
     ]);
     expect(companySettingsValues([lineTaxes])).toEqual({ late_fees__line_taxes: ['TVA19'] });
   });

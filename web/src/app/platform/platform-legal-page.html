@@ -212,6 +212,23 @@
           </button>
         }
       </div>
+      @if (publishedSince()) {
+        <div
+          class="flex flex-wrap items-center gap-2"
+          role="status"
+          data-testid="legal-published-since"
+        >
+          <p class="max-w-prose text-sm">{{ 'platform.legal.published_since' | translate }}</p>
+          <button
+            mat-stroked-button
+            type="button"
+            (click)="takeLatest()"
+            data-testid="legal-take-latest"
+          >
+            {{ 'platform.legal.take_latest' | translate }}
+          </button>
+        </div>
+      }
       @if (previewing()) {
         <app-legal-markdown [body]="text()" [language]="current.language" [values]="filled()" />
       } @else {

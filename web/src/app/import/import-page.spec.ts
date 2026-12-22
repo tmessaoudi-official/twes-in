@@ -1697,4 +1697,32 @@ describe('ImportPage', () => {
       expect(q('import-waiting')).toBeNull();
     });
   });
+
+  it('leaves the switches of a file already previewed when a company default moves', async () => {
+    chooseFile('stocks.csv');
+    await settle();
+    facade.run.mockImplementation(async () => report.set(CLEAN));
+    await click('import-preview');
+    const recount = () =>
+      (q('import-switch-recount')!.querySelector('input') as HTMLInputElement).checked;
+    expect(recount()).toBe(false);
+
+    guide.set({
+      ...GUIDE,
+      switches: [
+        { ...GUIDE.switches[0], ticked: true },
+        { ...GUIDE.switches[1], answer: 'above' },
+      ],
+    } as never);
+    await settle();
+
+    expect(recount()).toBe(false);
+    expect((q('import-store') as HTMLButtonElement).disabled).toBe(false);
+
+    // Another file starts from what the company now says.
+    report.set(null);
+    chooseFile('autre.csv');
+    await settle();
+    expect(recount()).toBe(true);
+  });
 });

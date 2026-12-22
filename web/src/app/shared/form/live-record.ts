@@ -4,9 +4,10 @@ import { DestroyRef, effect, inject, untracked } from '@angular/core';
 import { Feedback } from '../feedback/feedback';
 import { RequestActivity } from '../feedback/request-activity';
 import { type LiveChange, LiveChanges } from '../realtime/live-changes';
-import type { DescriptorFormGroup, FieldError } from './form-builder';
+import { type DescriptorFormGroup, type FieldError, valuesAsTyped } from './form-builder';
 import type { FormValues } from './form-types';
-import { type FieldConflict, keptAs, partKeptAs } from './form-merge';
+import { type FieldConflict, keptAs, partKeptAs, sameText } from './form-merge';
+import { writeSaved } from './kept/saved-writes';
 import { type ChangedBy, RecordSync } from './record-sync';
 
 export interface LiveRecordOptions<V = number | null> {
@@ -35,13 +36,6 @@ export interface LiveRecordOptions<V = number | null> {
    */
   readonly version?: () => V;
   /**
-   * The page builds its form again while the record stays open (the options it offers follow a list read again), over
-   * what was typed or over the record as it was opened, never over what is saved since. Such a form keeps the base and
-   * the version the open form stood on: tracked as the saved version, what was typed would read as saved, and a save
-   * made since would be merged over it.
-   */
-  readonly keepsBaseOnRebuild?: boolean;
-  /**
    * Kinds saved apart from the record that its answer is worked out from, such as a `setting` deciding whether a
    * document asks « Reçu par »: on their change the record is read again quietly, nothing typed lost and nobody told.
    * A shared default moved (`SETTINGS_MOVED`) is heard so by every editor but one of settings, which names none here.
@@ -68,9 +62,11 @@ export interface LivePart {
   readonly take: () => void;
 }
 
-/** What an editor showed, read before its record is read again. */
+/** What an editor showed when its save left, which the answer is held against: anything typed since is not in it. */
 export interface Shown {
   readonly values: FormValues;
+  /** The same as the controls held it, before what a save takes off a text's ends. */
+  readonly asTyped: FormValues;
   readonly parts: ReadonlyMap<string, string>;
 }
 
@@ -85,8 +81,12 @@ export class LiveRecord<V = number | null> extends RecordSync {
    * needs to read and to say so. `mine` when the version saved since is exactly what this form shows, something in it
    * typed here: this tab's own save, sent again after its answer was lost; the form then stands on it, nothing is said,
    * and the page goes on as after a save, saying it. `theirs` otherwise: what changed is merged and nothing was saved.
+   * `sent` is what the refused save sent (`sending`).
    */
-  savedElsewhere: () => Promise<'mine' | 'theirs'> = async () => 'theirs';
+  savedElsewhere: (sent: Shown) => Promise<'mine' | 'theirs'> = async () => 'theirs';
+
+  /** What the open editor shows as its save leaves, for `savedHere` and `savedElsewhere` once it is answered. */
+  sending: () => Shown = () => ({ values: {}, asTyped: {}, parts: new Map() });
 
   /**
    * Reads the record again and merges it after something other than the form's save (a step, a tab beside it) was
@@ -141,6 +141,7 @@ export class LiveRecord<V = number | null> extends RecordSync {
   ): 'updated' | 'editing' | 'unchanged' {
     const updated: string[] = [];
     const conflicts: FieldConflict[] = [];
+    const settled: string[] = [];
     let typing = false;
     for (const part of this.parts) {
       const base = this.partBases.get(part.field);
@@ -148,6 +149,7 @@ export class LiveRecord<V = number | null> extends RecordSync {
       if (base === undefined || theirs === null) continue;
       const mine = part.shown();
       typing ||= mine !== base;
+      if (mine === theirs) settled.push(part.field);
       if (theirs === base) continue;
       if (mine === base) {
         part.take();
@@ -157,7 +159,12 @@ export class LiveRecord<V = number | null> extends RecordSync {
       }
       this.partBases.set(part.field, theirs);
     }
-    const outcome = this.receive(form, incoming, actor, { updated, conflicts, typing });
+    const outcome = this.receive(form, incoming, actor, {
+      updated,
+      conflicts,
+      settled,
+      typing,
+    });
     // The form now stands on what it merged, whatever it took of it.
     this.baseVersion = this.savedVersion();
     return outcome;
@@ -169,10 +176,22 @@ export class LiveRecord<V = number | null> extends RecordSync {
     this.ownChange();
   }
 
+  /**
+   * This tab saved one field apart from the form (a setting given up from the list beside it, or taken back): the form
+   * shows that field as it now is, whatever was typed in it, and everything else typed stays.
+   */
+  savedField(form: DescriptorFormGroup, field: string): void {
+    const kept = this.saved();
+    if (kept === null) return;
+    if (field in kept) writeSaved(() => form.controls[field]?.setValue(kept[field]));
+    this.takeOwn(form, kept);
+  }
+
   /** What the form and each part show, read before the record is read again. */
   shown(form: DescriptorFormGroup): Shown {
     return {
       values: form.getRawValue(),
+      asTyped: valuesAsTyped(form),
       parts: new Map(this.parts.map((part) => [part.field, part.shown()])),
     };
   }
@@ -227,29 +246,56 @@ export class LiveRecord<V = number | null> extends RecordSync {
     super.reloadSaved(form);
   }
 
+  /** Whether a field or a part no longer shows what was sent: something was typed while the save was on its way. */
+  typedSince(form: DescriptorFormGroup, sent: Shown): boolean {
+    return (
+      Object.entries(form.controls).some(
+        ([field, control]) =>
+          field in sent.asTyped && !sameText(control.value, sent.asTyped[field]),
+      ) || this.parts.some((part) => part.shown() !== sent.parts.get(part.field))
+    );
+  }
+
   /**
-   * This tab saved: the form shows what the API kept, in the shape it answered (a price at the currency's scale),
-   * so a later save elsewhere is compared with that and never mistaken for a change of what was typed here. The
-   * form keeps its controls, so nothing loses focus.
+   * This tab saved what it `sent`: the form shows what the API kept, in the shape it answered (a price at the
+   * currency's scale), so a later save elsewhere is compared with that and never mistaken for a change of what was
+   * typed here. What was typed while the save was on its way stays and counts as unsaved over the version just saved.
+   * The form keeps its controls, so nothing loses focus.
    */
-  savedHere(form: DescriptorFormGroup): void {
-    const saved = this.saved();
-    if (saved === null) {
-      this.track(form.getRawValue());
-      form.markAsPristine();
-      return;
-    }
+  savedHere(form: DescriptorFormGroup, sent: Shown): void {
+    const kept = this.saved() ?? sent.values;
+    let since = false;
     for (const [field, control] of Object.entries(form.controls)) {
-      if (field in saved && String(control.value ?? '') !== String(saved[field] ?? '')) {
-        control.setValue(saved[field], { emitEvent: false });
-      }
+      if (!(field in kept) || sameText(control.value, kept[field])) continue;
+      if (field in sent.asTyped && !sameText(control.value, sent.asTyped[field])) since = true;
+      else control.setValue(kept[field], { emitEvent: false });
     }
-    form.markAsPristine();
     for (const part of this.parts) {
+      const shown = part.shown();
       const theirs = part.saved();
-      if (theirs !== null && theirs !== part.shown()) part.take();
+      if (theirs === null || theirs === shown) continue;
+      if (shown === sent.parts.get(part.field)) part.take();
+      else since = true;
     }
-    this.track(saved);
+    this.track(kept);
+    for (const part of this.parts) {
+      const mine = sent.parts.get(part.field);
+      if (part.saved() === null && mine !== undefined) this.partBases.set(part.field, mine);
+    }
+    if (!since) form.markAsPristine();
+  }
+
+  /**
+   * Closes an editor whose record was saved from what it `sent`, unless something was typed while the save was on its
+   * way: it then stays open on the version just saved, that typing unsaved in it. A record just added closes. `sent` is
+   * null once `savedElsewhere` found the save was this tab's own, the form standing on it already.
+   */
+  closeSaved(form: DescriptorFormGroup | null, sent: Shown | null, close: () => void): void {
+    if (form !== null && this.saved() !== null) {
+      if (sent !== null) this.savedHere(form, sent);
+      if (this.typedIn(form)) return;
+    }
+    close();
   }
 
   /** The choice made on one field both sides changed: the saved value, or what is typed here. */
@@ -275,24 +321,23 @@ export function liveRecord<V = number | null>(options: LiveRecordOptions<V>): Li
 
   // The announcement of that other save never reached this tab: what it changed is merged now, as it would have been,
   // and nothing was saved here, which stays said until it is closed.
-  sync.savedElsewhere = async () => {
-    const before = options.form();
-    const shown = before === null ? null : sync.shown(before);
+  sync.savedElsewhere = async (sent) => {
     await activity.quietly(options.reload);
     const form = options.form();
     const incoming = options.saved();
-    if (
-      form !== null &&
-      incoming !== null &&
-      shown !== null &&
-      sync.holdsAsSaved(shown, incoming)
-    ) {
-      sync.savedHere(form);
+    if (form !== null && incoming !== null && sync.holdsAsSaved(sent, incoming)) {
+      sync.savedHere(form, sent);
       return 'mine';
     }
     if (form !== null && incoming !== null) sync.merge(form, incoming, null);
     feedback.failure('live.saved_since');
     return 'theirs';
+  };
+
+  const unsent = sync.sending();
+  sync.sending = () => {
+    const form = options.form();
+    return form === null ? unsent : sync.shown(form);
   };
 
   sync.changedMeanwhile = async () => {
@@ -318,20 +363,13 @@ export function liveRecord<V = number | null>(options: LiveRecordOptions<V>): Li
     if (form !== null && incoming !== null) sync.merge(form, incoming, null);
   };
 
-  // The id last tracked; undefined while no form is open.
-  let tracked: string | null | undefined;
-  effect(() => {
+  effect((onCleanup) => {
     const form = options.form();
-    if (form === null) {
-      tracked = undefined;
-      return;
-    }
-    untracked(() => {
-      const id = options.id();
-      if (options.keepsBaseOnRebuild === true && tracked !== undefined && tracked === id) return;
-      tracked = id;
-      sync.track(form.getRawValue());
-    });
+    if (form === null) return;
+    // A field typed to the saved value has nothing left to choose.
+    const typing = form.valueChanges.subscribe(() => untracked(() => sync.settle(form)));
+    onCleanup(() => typing.unsubscribe());
+    untracked(() => sync.track(form.getRawValue()));
   });
 
   const receive = async (changes: readonly LiveChange[]): Promise<void> => {

@@ -13,6 +13,8 @@ import { onTypedText, typedText } from './typed-text';
 import { emailRule } from './email-rule';
 import { lengthSaidOf } from './length-said';
 import { phoneRefusal } from './phone-numbers';
+import { sameText } from './form-merge';
+import { markOpened, openedOn } from './kept/opened-on';
 
 /**
  * A form as a pure function of its descriptor: one control per declared field with the validators the field
@@ -78,7 +80,7 @@ const typesText = (field: FormField): boolean =>
  * and hands on what was typed without its ends: every screen reads a form through `getRawValue()`, from its own submit
  * or from the bar beside its title, so this is the one place a save is given the value the API keeps.
  */
-function typedTextControl(start: FieldValue, validators: ValidatorFn[]): FormControl<FieldValue> {
+function typedTextControl(start: FieldValue, validators: ValidatorFn): FormControl<FieldValue> {
   const control = new FormControl<FieldValue>(start, { validators });
   const asTyped = control.getRawValue.bind(control);
   control.getRawValue = () => {
@@ -162,26 +164,33 @@ function emptyValue(field: FormField): FieldValue {
   return field.kind === 'checkbox' ? false : '';
 }
 
-/** Controls for every declared field, starting from `initial`, then the declared default, then empty. */
-export function buildFormGroup(
-  descriptor: FormDescriptor,
-  initial: FormValues = {},
-): DescriptorFormGroup {
-  const controls: Record<string, FormControl<FieldValue>> = {};
-  for (const section of descriptor.sections) {
-    for (const field of section.fields) {
-      assertValidField(field);
-      const start = Object.hasOwn(initial, field.id)
-        ? initial[field.id]
-        : (field.defaultValue ?? emptyValue(field));
-      controls[field.id] = typesText(field)
-        ? typedTextControl(start, validatorsFor(field, start))
-        : new FormControl<FieldValue>(start, { validators: validatorsFor(field, start) });
-    }
-  }
-  for (const field of descriptor.sections.flatMap((section) => section.fields)) {
+/**
+ * What each control is judged by, held beside it: a form being typed in takes the rules of the descriptor it now
+ * follows, and keeps those its fields added themselves (a day that is none), which replacing its validators would drop.
+ */
+const rulesOf = new WeakMap<AbstractControl, { judges: ValidatorFn[] }>();
+
+function controlFor(field: FormField, start: FieldValue): FormControl<FieldValue> {
+  const rules = { judges: validatorsFor(field, start) };
+  const judge: ValidatorFn = (control) => Validators.compose(rules.judges)?.(control) ?? null;
+  const control = typesText(field)
+    ? typedTextControl(start, judge)
+    : new FormControl<FieldValue>(start, { validators: judge });
+  rulesOf.set(control, rules);
+  return control;
+}
+
+const startOf = (field: FormField, initial: FormValues): FieldValue =>
+  Object.hasOwn(initial, field.id) ? initial[field.id] : (field.defaultValue ?? emptyValue(field));
+
+/** The descriptor's fields, each one buildable and each condition naming a field the form holds. */
+function soundFields(descriptor: FormDescriptor): readonly FormField[] {
+  const fields = descriptor.sections.flatMap((section) => section.fields);
+  const ids = new Set(fields.map((field) => field.id));
+  for (const field of fields) {
+    assertValidField(field);
     for (let condition = field.visibleWhen; condition !== undefined; condition = condition.and) {
-      if (!Object.hasOwn(controls, condition.field)) {
+      if (!ids.has(condition.field)) {
         throw new InvalidFormField(
           field.id,
           `its condition names "${condition.field}", which this form does not declare`,
@@ -189,12 +198,69 @@ export function buildFormGroup(
       }
     }
   }
-  return new FormGroup(controls);
+  return fields;
+}
+
+/** Controls for every declared field, starting from `initial`, then the declared default, then empty. */
+export function buildFormGroup(
+  descriptor: FormDescriptor,
+  initial: FormValues = {},
+): DescriptorFormGroup {
+  const form: DescriptorFormGroup = new FormGroup(
+    Object.fromEntries(
+      soundFields(descriptor).map((field) => [
+        field.id,
+        controlFor(field, startOf(field, initial)),
+      ]),
+    ),
+  );
+  markOpened(form);
+  return form;
 }
 
 /**
- * Each control's value as the person typed it, ends included: what a form rebuilt over the one being typed in starts
- * from, so a space typed before the next word survives the rebuild. A save reads `getRawValue()` instead.
+ * Brings a form someone may be typing in to what its descriptor now declares, without building it again: its fields
+ * come and go, each is judged by the rules it now has, and what is typed stays. A new record's field nobody touched
+ * takes the default it would now open on (`isNew`); a saved record's fields move by its own saves alone (`liveRecord`).
+ */
+export function followDescriptor(
+  form: DescriptorFormGroup,
+  descriptor: FormDescriptor,
+  initial: FormValues,
+  isNew: boolean,
+): void {
+  const quietly = { emitEvent: false };
+  const fields = soundFields(descriptor);
+  const declared = new Set(fields.map((field) => field.id));
+  const opened = openedOn(form) ?? {};
+  for (const id of Object.keys(form.controls)) {
+    if (!declared.has(id)) (form as FormGroup).removeControl(id, quietly);
+  }
+  for (const field of fields) {
+    const start = startOf(field, initial);
+    const control = form.controls[field.id];
+    const rules = control === undefined ? undefined : rulesOf.get(control);
+    if (control === undefined || rules === undefined) {
+      form.setControl(field.id, controlFor(field, start), quietly);
+      opened[field.id] = start;
+      continue;
+    }
+    rules.judges = validatorsFor(field, start);
+    if (isNew) {
+      const untouched = sameText(control.value, opened[field.id] as FieldValue);
+      if (untouched && !sameText(control.value, start)) control.setValue(start, quietly);
+      // What was typed is measured against the default of now too, which « Annuler » then puts back.
+      opened[field.id] = start;
+    }
+    // What the API refused stands until the person changes something, as DescriptorForm says.
+    if (!control.hasError('refused')) control.updateValueAndValidity(quietly);
+  }
+  form.updateValueAndValidity(quietly);
+}
+
+/**
+ * Each control's value as the person typed it, ends included, so a space typed before the next word is told from the
+ * same text without it. A save reads `getRawValue()` instead.
  */
 export function valuesAsTyped(form: DescriptorFormGroup): FormValues {
   return Object.fromEntries(
@@ -228,18 +294,6 @@ export function fieldError(control: AbstractControl, field: FormField): FieldErr
   if (errors['min']) return { key: 'form.errors.min', params: { min: field.min! } };
   if (errors['max']) return { key: 'form.errors.max', params: { max: field.max! } };
   return null;
-}
-
-/**
- * A form's shape, what a page keys its form on so that a change rebuilds it: what the form only says (a part another
- * feature could not read, or a section with no field, which holds no control) leaves it as it stands, with what is typed.
- */
-export function formShape(descriptor: FormDescriptor): string {
-  const holding = {
-    ...descriptor,
-    sections: descriptor.sections.filter((section) => section.fields.length > 0),
-  };
-  return JSON.stringify(holding, (key, value: unknown) => (key === 'unread' ? undefined : value));
 }
 
 /** The one place configured fields join a form's declared ones. */

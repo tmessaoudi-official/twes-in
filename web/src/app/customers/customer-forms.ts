@@ -14,6 +14,7 @@ import {
 } from '../shared/custom-fields/custom-fields';
 import type { CustomFieldDefinition } from '../shared/custom-fields/custom-fields-types';
 import { withCustomFields } from '../shared/form/form-builder';
+import { fromSave } from '../shared/form/kept/saved-writes';
 import type {
   FieldValue,
   FormDescriptor,
@@ -189,8 +190,8 @@ export function customersList(
 ): ListDescriptor<CustomerListRow> {
   const list = withCustomColumns(CUSTOMERS_LIST, customListColumns<CustomerListRow>(fields));
   const options: Readonly<Record<string, { value: string; label: string }[]>> = {
-    group: groups.map((group) => ({ value: group.id, label: group.name })),
-    regime: regimes.map((regime) => ({ value: regime.code, label: regime.label })),
+    group: groups.map((group) => ({ value: group.id, label: group.name, ownWords: true })),
+    regime: regimes.map((regime) => ({ value: regime.code, label: regime.label, ownWords: true })),
   };
   return {
     ...list,
@@ -313,12 +314,15 @@ const addressFields = (prefix: 'billing' | 'shipping'): FormField[] => {
 /**
  * Keeps the delivery address beside the billing one as the switch says: turned off, the delivery fields open on a copy
  * of the billing address, to correct the part that differs; turned on again, the copy goes, since the customer then
- * keeps no delivery address. What is already typed in the delivery fields is never written over.
+ * keeps no delivery address. What is already typed in the delivery fields is never written over, and the switch a saved
+ * version turns copies nothing.
  */
 export function linkShippingToBilling(form: FormGroup): Subscription | null {
   const same = form.controls[SAME_ADDRESS];
   if (same === undefined) return null;
   return same.valueChanges.subscribe((value) => {
+    // A saved version writes each address itself: copying the billing one over it would read as typed here.
+    if (fromSave()) return;
     const shipping = ADDRESS_PARTS.map((part) => form.controls[`shipping${part}`]);
     if (value === false) {
       if (shipping.some((control) => typedText(String(control?.value ?? '')) !== '')) return;
@@ -348,6 +352,7 @@ export function customerForm(
   const identifiers: FormField[] = options.identifiers.map((identifier) => ({
     id: IDENTIFIER_PREFIX + identifier.key,
     label: identifier.label,
+    ownWords: true,
     kind: 'text',
     maxLength: 64,
     ...(identifier.pattern ? { pattern: identifier.pattern } : {}),
@@ -398,7 +403,7 @@ export function customerForm(
           kind: 'select',
           options: [
             { value: '', label: 'customers.form.no_group' },
-            ...groups.map((group) => ({ value: group.id, label: group.name })),
+            ...groups.map((group) => ({ value: group.id, label: group.name, ownWords: true })),
           ],
           ...(unreadGroups ? { unread: unreadGroups } : {}),
         },
@@ -438,7 +443,11 @@ export function customerForm(
           label: `${FIELDS}.taxRegime`,
           kind: 'select',
           required: true,
-          options: options.regimes.map((regime) => ({ value: regime.code, label: regime.label })),
+          options: options.regimes.map((regime) => ({
+            value: regime.code,
+            label: regime.label,
+            ownWords: true,
+          })),
         },
         {
           id: 'defaultDiscountRate',
@@ -455,7 +464,11 @@ export function customerForm(
                 label: `${FIELDS}.defaultTaxComponentIds`,
                 kind: 'multiselect',
                 span: 2,
-                options: options.taxes.map((tax) => ({ value: tax.id, label: tax.name })),
+                options: options.taxes.map((tax) => ({
+                  value: tax.id,
+                  label: tax.name,
+                  ownWords: true,
+                })),
               } satisfies FormField,
             ]
           : []),

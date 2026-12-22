@@ -268,7 +268,7 @@ describe('liveRecord', () => {
       expect(page.sync.version()).toBe(2);
 
       version.set(3);
-      page.sync.savedHere(page.form() as DescriptorFormGroup);
+      page.sync.savedHere(page.form() as DescriptorFormGroup, page.sync.sending());
 
       expect(page.sync.version()).toBe(3);
     });
@@ -293,7 +293,7 @@ describe('liveRecord', () => {
       version.set(2);
       page.nowSaved({ ...saved, phone: '0698' });
 
-      expect(await page.sync.savedElsewhere()).toBe('theirs');
+      expect(await page.sync.savedElsewhere(page.sync.sending())).toBe('theirs');
 
       expect(reloads).toBe(1);
       expect(page.form()?.controls['name'].value).toBe('Durand & fils');
@@ -310,7 +310,7 @@ describe('liveRecord', () => {
       version.set(2);
       page.nowSaved({ ...saved, name: 'Durand & fils' });
 
-      expect(await page.sync.savedElsewhere()).toBe('mine');
+      expect(await page.sync.savedElsewhere(page.sync.sending())).toBe('mine');
 
       expect(reloads).toBe(1);
       expect(page.form()?.pristine).toBe(true);
@@ -325,7 +325,7 @@ describe('liveRecord', () => {
       version.set(2);
       page.nowSaved({ name: 'Durand', price: '1350.000' });
 
-      expect(await page.sync.savedElsewhere()).toBe('mine');
+      expect(await page.sync.savedElsewhere(page.sync.sending())).toBe('mine');
 
       expect(page.form()?.controls['price'].value).toBe('1350.000');
       expect(page.feedback.said).toEqual([]);
@@ -336,13 +336,13 @@ describe('liveRecord', () => {
       typed.form()?.controls['name'].setValue('Durand & fils');
       version.set(2);
       typed.nowSaved({ name: 'Durand & fils', phone: '0698' });
-      expect(await typed.sync.savedElsewhere()).toBe('theirs');
+      expect(await typed.sync.savedElsewhere(typed.sync.sending())).toBe('theirs');
 
       TestBed.resetTestingModule();
       const quiet = setUp();
       version.set(2);
       quiet.nowSaved({ ...saved });
-      expect(await quiet.sync.savedElsewhere()).toBe('theirs');
+      expect(await quiet.sync.savedElsewhere(quiet.sync.sending())).toBe('theirs');
     });
 
     it('is not this tab’s save while a part shows what is not saved', async () => {
@@ -356,7 +356,7 @@ describe('liveRecord', () => {
       version.set(2);
       page.nowSaved({ ...saved, name: 'Durand & fils' });
 
-      expect(await page.sync.savedElsewhere()).toBe('theirs');
+      expect(await page.sync.savedElsewhere(page.sync.sending())).toBe('theirs');
 
       TestBed.resetTestingModule();
       shown = 'line A';
@@ -370,7 +370,7 @@ describe('liveRecord', () => {
       version.set(2);
       both.nowSaved({ ...saved, name: 'Durand & fils' });
 
-      expect(await both.sync.savedElsewhere()).toBe('mine');
+      expect(await both.sync.savedElsewhere(both.sync.sending())).toBe('mine');
     });
 
     it('reads a part’s lines as the API keeps them: a price typed 2.50 is 2.5000 saved, a quantity 3 is 3.000', async () => {
@@ -388,7 +388,7 @@ describe('liveRecord', () => {
       version.set(2);
       page.nowSaved(saved);
 
-      expect(await page.sync.savedElsewhere()).toBe('mine');
+      expect(await page.sync.savedElsewhere(page.sync.sending())).toBe('mine');
 
       TestBed.resetTestingModule();
       shown = line('2.0000', '1.000');
@@ -401,7 +401,7 @@ describe('liveRecord', () => {
       version.set(2);
       other.nowSaved(saved);
 
-      expect(await other.sync.savedElsewhere()).toBe('theirs');
+      expect(await other.sync.savedElsewhere(other.sync.sending())).toBe('theirs');
     });
 
     it('after a step refused for the state the record has moved to, reads it again and says the refusal, never a save since', async () => {
@@ -477,7 +477,7 @@ describe('liveRecord', () => {
     form.markAsDirty();
     page.current.set({ ...saved, name: 'DURAND SARL' });
 
-    page.sync.savedHere(form);
+    page.sync.savedHere(form, page.sync.sending());
 
     expect(form.controls['name'].value).toBe('DURAND SARL');
     expect(form.dirty).toBe(false);
@@ -490,7 +490,7 @@ describe('liveRecord', () => {
     const form = page.form() as DescriptorFormGroup;
     form.controls['name'].setValue('durand sarl');
     page.current.set({ ...saved, name: 'DURAND SARL' });
-    page.sync.savedHere(form);
+    page.sync.savedHere(form, page.sync.sending());
 
     await page.savedElsewhere({ ...saved, name: 'DURAND SARL' });
 
@@ -509,12 +509,76 @@ describe('liveRecord', () => {
     form.controls['phone'].setValue('0611');
     form.markAsDirty();
     page.current.set({ name: 'Durand SARL', phone: '0611' });
-    page.sync.savedHere(form);
+    page.sync.savedHere(form, page.sync.sending());
     expect(form.dirty).toBe(false);
 
     await page.savedElsewhere({ name: 'Durand SARL', phone: '0611' });
     expect(page.sync.changedBy()).toBeNull();
     expect(page.sync.updated().size).toBe(0);
+  });
+
+  describe('while its save is on its way', () => {
+    it('keeps what is typed meanwhile, unsaved over the version saved, and takes the rest as the API kept it', () => {
+      const page = setUp({ name: 'Durand', notes: '' });
+      const form = page.form() as DescriptorFormGroup;
+      form.controls['name'].setValue('durand sarl');
+      form.markAsDirty();
+      const sent = page.sync.sending();
+      form.controls['notes'].setValue('Rappeler lundi');
+      page.current.set({ name: 'DURAND SARL', notes: '' });
+
+      page.sync.savedHere(form, sent);
+
+      expect(form.getRawValue()).toEqual({ name: 'DURAND SARL', notes: 'Rappeler lundi' });
+      expect(page.sync.typedIn(form)).toBe(true);
+      expect(form.dirty).toBe(true);
+    });
+
+    it('keeps a part changed meanwhile, and stands on the one saved', () => {
+      const state = { saved: 'A', shown: 'A', taken: 0 };
+      const page = setUp(saved, [
+        {
+          field: 'lines',
+          saved: () => state.saved,
+          shown: () => state.shown,
+          take: () => state.taken++,
+        },
+      ]);
+      state.shown = 'B';
+      const sent = page.sync.sending();
+      state.shown = 'B, C';
+      state.saved = 'B as answered';
+
+      page.sync.savedHere(page.form() as DescriptorFormGroup, sent);
+
+      expect(state.taken).toBe(0);
+      expect(page.sync.typedIn(page.form() as DescriptorFormGroup)).toBe(true);
+    });
+
+    it('takes a save of its own whose answer was lost for what it sent, whatever was typed since', async () => {
+      const page = setUp({ name: 'Durand', notes: '' });
+      const form = page.form() as DescriptorFormGroup;
+      form.controls['name'].setValue('Durand & fils');
+      const sent = page.sync.sending();
+      form.controls['notes'].setValue('Rappeler lundi');
+      page.nowSaved({ name: 'Durand & fils', notes: '' });
+
+      expect(await page.sync.savedElsewhere(sent)).toBe('mine');
+      expect(form.controls['notes'].value).toBe('Rappeler lundi');
+      expect(page.sync.conflicts()).toEqual([]);
+    });
+  });
+
+  it('lets a conflict go once the person types the saved value themselves', async () => {
+    const page = setUp();
+    const form = page.form() as DescriptorFormGroup;
+    form.controls['phone'].setValue('0613');
+    await page.savedElsewhere({ ...saved, phone: '0698' });
+    expect(page.sync.conflicts()).toHaveLength(1);
+
+    form.controls['phone'].setValue('0698');
+
+    expect(page.sync.conflicts()).toEqual([]);
   });
 
   describe('with lines, which count as one field', () => {
@@ -562,7 +626,7 @@ describe('liveRecord', () => {
       const page = setUp(saved, [part]);
       state.shown = 'B typed';
       state.saved = 'B as answered';
-      page.sync.savedHere(page.form() as DescriptorFormGroup);
+      page.sync.savedHere(page.form() as DescriptorFormGroup, page.sync.sending());
       expect(state.shown).toBe('B as answered');
 
       await page.savedElsewhere({ ...saved, phone: '0698' });
@@ -600,6 +664,20 @@ describe('liveRecord', () => {
       expect(page.sync.conflicts()).toEqual([]);
     });
 
+    it('has nothing left to choose once the lines saved later are those shown', async () => {
+      const { state, part } = lines('A');
+      const page = setUp(saved, [part]);
+      state.shown = 'mine';
+      state.saved = 'theirs';
+      await page.savedElsewhere(saved);
+      expect(page.sync.conflicts()).toHaveLength(1);
+
+      state.saved = 'mine';
+      await page.savedElsewhere(saved);
+
+      expect(page.sync.conflicts()).toEqual([]);
+    });
+
     it('counts lines being edited as typing, even when only the header was saved elsewhere', async () => {
       const { state, part } = lines('A');
       const page = setUp(saved, [part]);
@@ -624,7 +702,7 @@ describe('liveRecord', () => {
 
       state.shown = 'saved here';
       state.saved = 'saved here';
-      page.sync.savedHere(page.form() as DescriptorFormGroup);
+      page.sync.savedHere(page.form() as DescriptorFormGroup, page.sync.sending());
       await page.savedElsewhere(saved);
       expect(page.sync.changedBy()).toBeNull();
       expect(state.taken).toBe(1);

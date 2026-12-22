@@ -6,10 +6,8 @@ import {
   computed,
   DestroyRef,
   inject,
-  linkedSignal,
   OnInit,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import { LiveChanges } from '../shared/realtime/live-changes';
@@ -24,15 +22,11 @@ import { DescriptorForm } from '../shared/form/descriptor-form';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { editorActions } from '../shared/form/editor-actions';
 import { RecordBar } from '../shared/form/record-bar';
-import {
-  buildFormGroup,
-  valuesAsTyped,
-  type DescriptorFormGroup,
-} from '../shared/form/form-builder';
-import { listRecord } from '../shared/form/list-record';
+import { editedId, listRecord } from '../shared/form/list-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import { RecordDeletes } from '../shared/records/record-deletes';
-import type { FormDescriptor, FormValues } from '../shared/form/form-types';
+import type { FormValues } from '../shared/form/form-types';
+import { keptForm } from '../shared/form/kept/kept-form';
 import type { EmptyState, ListDescriptor } from '../shared/list/list-types';
 import { DataList, DataListCell } from '../shared/list/data-list';
 import { PageTabs } from '../shared/ui/page-tabs';
@@ -182,35 +176,20 @@ export class StockLocationsPage implements OnInit {
           editing === null || editing === 'new' ? null : editing,
         );
   });
-  /**
-   * The form of the location being edited. Locations or options arriving while it is open change what is offered and
-   * rebuild the form over what was typed, never over the location's own values; opening another starts from that one.
-   */
-  protected readonly form = linkedSignal<
-    { editing: StockLocationRow | 'new' | null; descriptor: FormDescriptor | null },
-    DescriptorFormGroup | null
-  >({
-    source: () => ({ editing: this.editing(), descriptor: this.descriptor() }),
-    computation: ({ editing, descriptor }, previous) => {
-      if (editing === null || descriptor === null) return null;
-      const typed =
-        previous?.value && previous.source.editing === editing
-          ? valuesAsTyped(previous.value)
-          : null;
-      return buildFormGroup(
-        descriptor,
-        typed ??
-          untracked(() =>
-            locationValues(
-              editing === 'new' ? null : editing,
-              this.facade.options() ?? {
-                establishments: [],
-                planShapes: [],
-                structureShapes: [],
-                sharedLocationCode: 'in_hand',
-              },
-            ),
-          ),
+  /** The form of the row being edited: what the list read again offers comes into it, over nothing typed. */
+  protected readonly form = keptForm({
+    id: () => editedId(this.editing()),
+    descriptor: this.descriptor,
+    values: () => {
+      const editing = this.editing();
+      return locationValues(
+        editing === 'new' ? null : editing,
+        this.facade.options() ?? {
+          establishments: [],
+          planShapes: [],
+          structureShapes: [],
+          sharedLocationCode: 'in_hand',
+        },
       );
     },
   });
@@ -278,9 +257,11 @@ export class StockLocationsPage implements OnInit {
     });
   }
 
-  protected open(target: StockLocationRow | 'new'): void {
-    this.facade.clearError();
-    this.editing.set(target);
+  protected open(target: StockLocationRow | 'new'): Promise<boolean> {
+    return this.sync.leaving(() => {
+      this.facade.clearError();
+      this.editing.set(target);
+    });
   }
 
   protected cancel(): void {
@@ -292,18 +273,19 @@ export class StockLocationsPage implements OnInit {
     const companyId = this.company()?.id;
     const editing = this.editing();
     if (!companyId || editing === null || this.busy()) return;
+    const sent = this.sync.sending();
     const input = locationInput(values);
     const accepted =
       editing === 'new'
         ? await this.facade.createLocation(companyId, input)
         : await this.facade.reviseLocation(companyId, editing.id, input, this.sync.version());
     if (accepted) {
-      this.editing.set(null);
+      this.sync.closeSaved(this.form(), sent, () => this.editing.set(null));
       this.feedback.success('inventory.locations.saved');
     } else if (this.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') {
-        this.editing.set(null);
+      if ((await this.sync.savedElsewhere(sent)) === 'mine') {
+        this.sync.closeSaved(this.form(), null, () => this.editing.set(null));
         this.feedback.success('inventory.locations.saved');
       }
     } else {

@@ -22,14 +22,10 @@ import { Feedback } from '../shared/feedback/feedback';
 import { RefusalLine } from '../shared/documents/refusal-line';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { RefusalFigures } from '../shared/form/refusal-figures';
-import {
-  buildFormGroup,
-  valuesAsTyped,
-  type DescriptorFormGroup,
-} from '../shared/form/form-builder';
 import { unsavedChanges } from '../shared/form/dirty-count';
 import type { FormValues } from '../shared/form/form-types';
 import type { PickOption } from '../shared/form/pick-field';
+import { keptForm } from '../shared/form/kept/kept-form';
 import { InventoryFacade } from './inventory-facade';
 import { locationLabels, movementForm, movementInput, movementValues } from './inventory-forms';
 import { countEffect } from './count-sheet';
@@ -135,18 +131,16 @@ export class PlaceMovement implements OnInit {
         );
   });
 
-  /** Built once per article asked; locations arriving later rebuild it over what was typed. */
-  protected readonly form = linkedSignal<
-    { asked: MovementAsked; descriptor: ReturnType<typeof movementForm> | null },
-    DescriptorFormGroup | null
-  >({
-    source: () => ({ asked: this.asked(), descriptor: this.descriptor() }),
-    computation: ({ asked, descriptor }, previous) => {
-      if (descriptor === null) return null;
-      const typed =
-        previous?.value && previous.source.asked === asked ? valuesAsTyped(previous.value) : null;
-      return buildFormGroup(descriptor, typed ?? untracked(() => this.startingValues(asked)));
-    },
+  /** Which asking this is: the same movement asked again starts anew. */
+  private readonly asking = linkedSignal<MovementAsked, number>({
+    source: () => this.asked(),
+    computation: (_, previous) => (previous?.value ?? 0) + 1,
+  });
+  /** One form per movement asked: locations read meanwhile come into it, over nothing typed. */
+  protected readonly form = keptForm({
+    id: () => String(this.asking()),
+    descriptor: this.descriptor,
+    values: () => this.startingValues(this.asked()),
   });
 
   /** Whether the movement asked has its form yet: the measure below is taken once it has, never on a rebuild. */

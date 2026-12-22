@@ -774,4 +774,137 @@ describe('PlatformLegalPage', () => {
     await settle();
     expect(body().value).toBe('first');
   });
+
+  const typeName = async (name: string) => {
+    const field = q('legal-identity-publisher.name') as HTMLInputElement;
+    field.value = name;
+    field.dispatchEvent(new Event('input'));
+    await settle();
+  };
+
+  it('keeps the identity being typed when the pages are read again, but for a field another operator moved', async () => {
+    await render();
+    await typeName('twes SARL');
+    facade.load.mockImplementation(async () =>
+      facade.identity.set({ ...facade.identity(), 'host.name': 'OVH' }),
+    );
+    facade.failed.set(true);
+    await settle();
+
+    q('legal-retry')!.click();
+    await settle();
+    expect((q('legal-identity-publisher.name') as HTMLInputElement).value).toBe('twes SARL');
+    expect((q('legal-identity-host.name') as HTMLInputElement).value).toBe('OVH');
+
+    facade.identity.set({ ...facade.identity(), 'publisher.name': 'twes SA' });
+    await settle();
+    expect((q('legal-identity-publisher.name') as HTMLInputElement).value).toBe('twes SA');
+  });
+
+  it('fills the editor of a page whose history had failed once it is read again', async () => {
+    facade.open.mockImplementation(async () => {
+      facade.versions.set([]);
+      facade.failed.set(true);
+    });
+    await render();
+    q('legal-cell-mentions-fr')!.click();
+    await settle();
+    expect(body().value).toBe('');
+
+    facade.rereadTexts.mockImplementation(async () => facade.versions.set([version()]));
+    q('legal-retry')!.click();
+    await settle();
+
+    expect(body().value).toBe('## Éditeur\n\ntwes');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+  });
+
+  it('shows the version another operator published in an editor nobody typed in, and only says so over what is typed', async () => {
+    await render();
+    q('legal-cell-mentions-fr')!.click();
+    await settle();
+    const newer = version({ id: 'v2', body: '## Éditeur\n\ntwes SARL' });
+    facade.rereadTexts.mockImplementation(async () => facade.versions.set([newer, version()]));
+    await announceToEveryone('legal_text', 'legal_text.written');
+    await settle();
+
+    expect(body().value).toBe('## Éditeur\n\ntwes SARL');
+    expect((q('legal-publish') as HTMLButtonElement).disabled).toBe(true);
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+    expect(q('legal-published-since')).toBeNull();
+
+    await type('## Éditeur\n\nnous');
+    const newest = version({ id: 'v3', body: '## Éditeur\n\nautre' });
+    facade.rereadTexts.mockImplementation(async () =>
+      facade.versions.set([newest, newer, version()]),
+    );
+    await announceToEveryone('legal_text', 'legal_text.written');
+    await settle();
+
+    expect(body().value).toBe('## Éditeur\n\nnous');
+    expect(q('legal-published-since')).not.toBeNull();
+    // The page left and opened again still says it: the text typed stands on the older version.
+    q('legal-cell-cookies-fr')!.click();
+    await settle();
+    histories['mentions.fr'] = [newest, newer, version()];
+    q('legal-cell-mentions-fr')!.click();
+    await settle();
+    expect(body().value).toBe('## Éditeur\n\nnous');
+    expect(q('legal-published-since')).not.toBeNull();
+
+    q('legal-take-latest')!.click();
+    await settle();
+    expect(body().value).toBe('## Éditeur\n\nautre');
+    expect(q('legal-published-since')).toBeNull();
+  });
+
+  it.each([
+    ['legal-reuse', '## Éditeur\n\ntwes'],
+    ['legal-take-shipped', '## Éditeur\n\nle texte livré'],
+  ])('puts back what was typed when %s replaced it', async (press, taken) => {
+    facade.overview.set(
+      overviewWith({
+        'mentions.fr': { written: true, publishedOn: '2026-09-20', draftChanged: true },
+      }),
+    );
+    await render();
+    q('legal-cell-mentions-fr')!.click();
+    await settle();
+
+    // Nothing typed: nothing is lost, so nothing is said.
+    q(press)!.click();
+    await settle();
+    expect(said()).toEqual([]);
+
+    await type('## Éditeur\n\nnous');
+    q(press)!.click();
+    await settle();
+    expect(body().value).toBe(taken);
+    expect(said().at(-1)?.action?.key).toBe('platform.legal.put_back');
+
+    said().at(-1)!.action!.run();
+    await settle();
+    expect(body().value).toBe('## Éditeur\n\nnous');
+  });
+
+  it('keeps what is typed while a text is being published, unsaved over it', async () => {
+    await render();
+    q('legal-cell-mentions-fr')!.click();
+    await settle();
+    await type('## Éditeur\n\nnous');
+    facade.write.mockImplementation(async (written: string) => {
+      await type('## Éditeur\n\nnous et eux');
+      facade.versions.set([version({ id: 'v2', body: written }), version()]);
+      return true;
+    });
+
+    q('legal-publish')!.click();
+    await vi.waitFor(() => expect(said().at(-1)?.key).toBe('platform.legal.published'));
+    await settle();
+
+    expect(facade.write).toHaveBeenCalledWith('## Éditeur\n\nnous');
+    expect(body().value).toBe('## Éditeur\n\nnous et eux');
+    expect(q('legal-published-since')).toBeNull();
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(1);
+  });
 });

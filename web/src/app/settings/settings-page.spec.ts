@@ -483,4 +483,93 @@ describe('SettingsPage', () => {
 
     expect(settings.load).toHaveBeenCalledTimes(before + 1);
   });
+
+  it('gives a key up and keeps what is typed in the others, then as it is taken back', async () => {
+    rows.set([terms, rackWidth]);
+    await open();
+    const width = () => (q('field-venue__shape__rack__width') as HTMLInputElement).value;
+    const input = q('field-venue__shape__rack__width') as HTMLInputElement;
+    input.value = '3,1';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+    settings.reset.mockImplementation(async () => {
+      rows.set([{ ...terms, value: 30, levels: [], versions: {} }, rackWidth]);
+      return true;
+    });
+
+    q('settings-reset-document.payment_terms_days')!.click();
+    await settle();
+    expect((q('field-document__payment_terms_days') as HTMLInputElement).value).toBe('30');
+    expect(width()).toBe('3,1');
+
+    settings.save.mockImplementation(async () => {
+      rows.set([{ ...terms, versions: { company: 2 } }, rackWidth]);
+      return true;
+    });
+    (TestBed.inject(Feedback) as RecordedFeedback).said[0].action!.run();
+    await settle();
+    expect((q('field-document__payment_terms_days') as HTMLInputElement).value).toBe('45');
+    expect(width()).toBe('3,1');
+  });
+
+  it('keeps what is typed before the units and the taxes arrive', async () => {
+    const unit: SettingRow = {
+      ...terms,
+      key: 'article.default_unit',
+      chain: 'articles',
+      type: 'text',
+      labelKey: 'settings.article.default_unit',
+      defaultValue: 'C62',
+      value: 'C62',
+      levels: [],
+      versions: {},
+      min: null,
+      max: null,
+    };
+    units.set([]);
+    rows.set([terms, unit]);
+    await open();
+    const input = q('field-document__payment_terms_days') as HTMLInputElement;
+    input.value = '10';
+    input.dispatchEvent(new Event('input'));
+
+    units.set([
+      { id: 'u1', code: 'C62', name: 'Unité', decimals: 0, isActive: true, version: 1 },
+    ] as unknown as readonly UnitRow[]);
+    await settle();
+
+    expect((q('field-document__payment_terms_days') as HTMLInputElement).value).toBe('10');
+    units.set([]);
+  });
+
+  it('keeps what is typed while a save is on its way, and stands on what it kept', async () => {
+    rows.set([terms, rackWidth]);
+    await open();
+    const type = (testId: string, value: string): void => {
+      const input = q(testId) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    type('field-document__payment_terms_days', '10');
+    await settle();
+    settings.save.mockImplementation(async () => {
+      type('field-venue__shape__rack__width', '3,1');
+      rows.set([
+        {
+          ...terms,
+          value: 10,
+          levels: [{ level: 'company', value: 10 }],
+          versions: { company: 2 },
+        },
+        rackWidth,
+      ]);
+      return true;
+    });
+
+    q('record-save')!.click();
+    await settle();
+
+    expect((q('field-venue__shape__rack__width') as HTMLInputElement).value).toBe('3,1');
+    expect(q('record-changes')?.getAttribute('data-count')).toBe('1');
+  });
 });

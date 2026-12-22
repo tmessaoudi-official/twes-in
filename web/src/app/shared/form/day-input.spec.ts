@@ -3,6 +3,7 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { formatDay, type DateFormat } from '../i18n/format';
 import { FormatFacade } from '../i18n/format-facade';
@@ -27,6 +28,8 @@ describe('DayInput', () => {
     input.value = text;
     input.dispatchEvent(new Event('input'));
   };
+  const day = (): DayInput =>
+    fixture.debugElement.query(By.directive(DayInput)).injector.get(DayInput);
   const leave = (): void => {
     input.dispatchEvent(new Event('blur'));
   };
@@ -72,6 +75,18 @@ describe('DayInput', () => {
     expect(input.value).toBe('31/02/2026');
   });
 
+  // Year-first is taken in every company's order, so its shape alone would pass a day no calendar holds.
+  it.each(['2026-02-31', '2026-13-01'])(
+    'flags %s, a day no calendar holds, written year first',
+    (text) => {
+      type(text);
+      leave();
+      expect(fixture.componentInstance.control.errors).toEqual({ date: true });
+      expect(input.value).toBe(text);
+      expect(day().day()).toBe('');
+    },
+  );
+
   it('is empty, and valid, when cleared', () => {
     type('');
     expect(fixture.componentInstance.control.value).toBe('');
@@ -98,8 +113,13 @@ describe('DayInput', () => {
     expect(fixture.componentInstance.control.errors).toBeNull();
   });
 
-  it('can be disabled with its control', () => {
+  it('can be disabled with its control, and then takes no day chosen beside it either', () => {
     fixture.componentInstance.control.disable();
     expect(input.disabled).toBe(true);
+
+    day().choose('2026-10-01');
+
+    expect(fixture.componentInstance.control.value).toBe('2026-09-05');
+    expect(input.value).toBe('05/09/2026');
   });
 });

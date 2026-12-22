@@ -200,6 +200,15 @@ describe('ReceiveDialog', () => {
     expect(confirm().disabled).toBe(true);
   });
 
+  it('refuses a day no calendar holds, rather than the one an engine rolls it over to', async () => {
+    await open({ issueDate: '2026-01-05' });
+    type('receive-day', '31/02/2026');
+    await settle();
+
+    expect(q('receive-day-error')).not.toBeNull();
+    expect(confirm().disabled).toBe(true);
+  });
+
   it('stays open on a refusal with no words and names the serial number on its row', async () => {
     receive.mockResolvedValue({ code: 'invalid', field: 'lines[2].lotCode', refusal: null });
     await open();

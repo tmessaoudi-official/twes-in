@@ -42,7 +42,7 @@
                 [attr.data-testid]="'field-wrapper-' + field.id"
               >
                 <mat-checkbox [formControlName]="field.id" [attr.data-testid]="'field-' + field.id">
-                  {{ field.label | translate: field.labelParams }}
+                  <bdi>{{ field | words }}</bdi>
                 </mat-checkbox>
                 @if (field.hint) {
                   <span class="px-2 text-xs text-on-surface-variant">{{
@@ -64,8 +64,7 @@
                     [attr.data-testid]="'field-conflict-' + field.id"
                   >
                     <span>{{
-                      'live.theirs'
-                        | translate: { value: (shown(field, conflict.theirs) | translate) }
+                      'live.theirs' | translate: { value: shown(field, conflict.theirs) }
                     }}</span>
                     <span class="flex flex-wrap gap-1">
                       <button
@@ -100,7 +99,7 @@
                   [id]="controlId(field) + '-label'"
                   [for]="controlId(field)"
                 >
-                  {{ field.label | translate: field.labelParams }}
+                  <bdi>{{ field | words }}</bdi>&ngsp;
                   @if (notes()[field.id]; as note) {
                     <span class="twes-field-optional" [attr.data-testid]="'field-note-' + field.id"
                       >· {{ note | translate }}</span
@@ -112,7 +111,7 @@
                 </label>
                 @if (field.kind === 'pick' && pickerFor(field); as picker) {
                   <app-pick-field
-                    [label]="field.label | translate: field.labelParams"
+                    [label]="field | words"
                     [labelInside]="false"
                     [inputId]="controlId(field)"
                     [testId]="'field-' + field.id"
@@ -178,7 +177,7 @@
                   @if (pickerFor(field); as picker) {
                     @if (!readOnly() && picker.searchable !== false) {
                       <app-pick-field
-                        [label]="field.label | translate: field.labelParams"
+                        [label]="field | words"
                         [labelInside]="false"
                         [inputId]="controlId(field)"
                         [testId]="'field-' + field.id"
@@ -401,8 +400,7 @@
                     [attr.data-testid]="'field-conflict-' + field.id"
                   >
                     <span>{{
-                      'live.theirs'
-                        | translate: { value: (shown(field, conflict.theirs) | translate) }
+                      'live.theirs' | translate: { value: shown(field, conflict.theirs) }
                     }}</span>
                     <span class="flex flex-wrap gap-1">
                       <button

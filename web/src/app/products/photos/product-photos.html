@@ -136,7 +136,7 @@
         [maxBytes]="maxBytes()"
         [disabled]="busy()"
         testId="product-photo-add"
-        (picked)="upload($event)"
+        [several]="adding()"
       />
       @if (phoneLent()) {
         <p class="m-0 text-sm" data-testid="product-photos-phone">

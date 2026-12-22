@@ -16,11 +16,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
+import { keptForm } from '../shared/form/kept/kept-form';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { editorActions } from '../shared/form/editor-actions';
 import { RecordBar } from '../shared/form/record-bar';
-import { buildFormGroup } from '../shared/form/form-builder';
-import { listRecord } from '../shared/form/list-record';
+import { editedId, listRecord } from '../shared/form/list-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import type { FormValues } from '../shared/form/form-types';
 import type { EmptyState, ListDescriptor } from '../shared/list/list-types';
@@ -94,9 +94,13 @@ export class NumberingPage implements OnInit {
   protected readonly rowTestId = (row: NumberingSeriesRow): string =>
     `series-${row.establishmentCode}-${row.documentType}`;
 
-  protected readonly form = computed(() => {
-    const editing = this.editing();
-    return editing === null ? null : buildFormGroup(this.descriptor(), seriesFormValues(editing));
+  protected readonly form = keptForm({
+    id: () => editedId(this.editing()),
+    descriptor: this.descriptor,
+    values: () => {
+      const editing = this.editing();
+      return editing === null ? {} : seriesFormValues(editing);
+    },
   });
 
   /**
@@ -175,9 +179,11 @@ export class NumberingPage implements OnInit {
     }
   }
 
-  protected edit(row: NumberingSeriesRow): void {
-    this.facade.clearError();
-    this.editing.set(row);
+  protected edit(row: NumberingSeriesRow): Promise<boolean> {
+    return this.sync.leaving(() => {
+      this.facade.clearError();
+      this.editing.set(row);
+    });
   }
 
   protected cancel(): void {
@@ -189,6 +195,7 @@ export class NumberingPage implements OnInit {
     const companyId = this.company()?.id;
     const editing = this.editing();
     if (!companyId || editing === null || this.busy()) return;
+    const sent = this.sync.sending();
     if (
       await this.facade.reviseSeries(
         companyId,
@@ -197,12 +204,12 @@ export class NumberingPage implements OnInit {
         this.sync.version(),
       )
     ) {
-      this.editing.set(null);
+      this.sync.closeSaved(this.form(), sent, () => this.editing.set(null));
       this.feedback.success('company.numbering.saved');
     } else if (this.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') {
-        this.editing.set(null);
+      if ((await this.sync.savedElsewhere(sent)) === 'mine') {
+        this.sync.closeSaved(this.form(), null, () => this.editing.set(null));
         this.feedback.success('company.numbering.saved');
       }
     } else {

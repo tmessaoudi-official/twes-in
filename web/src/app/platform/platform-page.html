@@ -967,7 +967,8 @@
               @for (membership of row.companies; track membership.id) {
                 <span class="block text-sm">
                   <bdi>{{ membership.name }}</bdi>
-                  ({{ roleLabel(membership.role) | translate }})
+                  (<bdi>{{ membership.role | roleKey }}</bdi
+                  >)
                 </span>
               }
             </ng-template>

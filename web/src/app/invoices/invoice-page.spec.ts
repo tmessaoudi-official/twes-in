@@ -60,6 +60,7 @@ import {
 } from '../shared/testing/feedback';
 import { announceSaved } from '../shared/testing/live';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
+import { LiveChanges } from '../shared/realtime/live-changes';
 import type { ReceiverContact } from '../shared/receivers/receiver';
 
 class StaticLoader implements TranslateLoader {
@@ -3744,5 +3745,103 @@ describe('InvoicePage', () => {
         expect.objectContaining({ lines: [expect.objectContaining({ quantity: '4' })] }),
       );
     });
+  });
+
+  it('asks about what is typed before duplicating, and copies nothing for whoever stays', async () => {
+    const asked = vi
+      .spyOn(TestBed.inject(UnsavedChanges), 'confirmLeave')
+      .mockReturnValue(of(false));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    invoice.set(draft);
+    await open('i1');
+    type('field-customerReference', 'Saisi');
+    await settle();
+    const duplicate = TestBed.inject(ScreenActions)
+      .actions()
+      .find((each) => each.id === 'duplicate');
+
+    duplicate!.run!();
+    await settle();
+    expect(asked).toHaveBeenCalledOnce();
+    expect(facade.duplicate).not.toHaveBeenCalled();
+    expect((q('field-customerReference') as HTMLInputElement).value).toBe('Saisi');
+
+    facade.duplicate.mockResolvedValue({ ...draft, id: 'i2' });
+    asked.mockReturnValue(of(true));
+    duplicate!.run!();
+    await settle();
+    expect(facade.duplicate).toHaveBeenCalledWith('c1', 'i1');
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+  });
+
+  it('keeps what is typed, lines included, when an establishment is renamed elsewhere, its new name offered', async () => {
+    invoice.set(draft);
+    await open('i1');
+    type('field-customerReference', 'BC-12');
+    type('line-0-quantity', '7');
+    await settle();
+
+    optionsShown.set({
+      ...options,
+      establishments: [
+        { id: 'e1', code: 'SIEGE', name: 'Siège de Sfax', isDefault: true },
+        { id: 'e2', code: 'DEPOT', name: 'Dépôt', isDefault: false },
+      ],
+    });
+    invoice.set({ ...draft });
+    await settle();
+
+    expect((q('field-customerReference') as HTMLInputElement).value).toBe('BC-12');
+    expect((q('line-0-quantity') as HTMLInputElement).value).toBe('7');
+    expect(q('field-establishmentId')?.textContent).toContain('Siège de Sfax');
+  });
+
+  it('keeps the customer picked and not saved yet when the draft is read again, and saves them', async () => {
+    invoice.set(draft);
+    await open('i1');
+    await pick('invoice-customer', 'CLI-2 · Méditerranée');
+    facade.loadInvoice.mockImplementation(async () => {
+      invoice.set({ ...draft, version: 2, customerReference: 'BC-7' });
+    });
+
+    await announceSaved('invoice', 'i1');
+    await settle();
+
+    expect((q('field-customerReference') as HTMLInputElement).value).toBe('BC-7');
+    expect((q('invoice-customer') as HTMLInputElement).value).toBe('CLI-2 · Méditerranée');
+    expect(q('field-conflict-customerId')).toBeNull();
+    // A connection that came back reads the draft again too, with nobody's change to say.
+    TestBed.inject(LiveChanges).reconnected();
+    await settle();
+    expect((q('invoice-customer') as HTMLInputElement).value).toBe('CLI-2 · Méditerranée');
+
+    q('document-action-save')!.click();
+    await settle();
+    expect(facade.revise).toHaveBeenCalledWith(
+      'c1',
+      'i1',
+      expect.objectContaining({ customerId: 'k2', documentTaxComponentIds: ['s1', 'w1'] }),
+      2,
+    );
+  });
+
+  it('offers the customer another person saved beside the one picked here', async () => {
+    invoice.set(draft);
+    await open('i1');
+    await pick('invoice-customer', 'CLI-2 · Méditerranée');
+    facade.loadInvoice.mockImplementation(async () => {
+      invoice.set({ ...draft, version: 2, customerId: 'k3', customerName: 'Ambassade' });
+    });
+
+    await announceSaved('invoice', 'i1');
+    await settle();
+    expect((q('invoice-customer') as HTMLInputElement).value).toBe('CLI-2 · Méditerranée');
+    expect(q('field-conflict-customerId')?.textContent).toContain('live.customer_conflict');
+
+    q('field-take-theirs-customerId')!.click();
+    await settle();
+    await settle();
+    expect((q('invoice-customer') as HTMLInputElement).value).toBe('CLI-3 · Ambassade');
+    expect(q('field-conflict-customerId')).toBeNull();
   });
 });

@@ -147,6 +147,9 @@ export class RolesPage implements OnInit {
   protected readonly nameTooLong = computed(() => lengthSaid(this.draftName(), ROLE_NAME_MAX));
 
   private readonly ticksSignal = signal<ReadonlySet<string>>(new Set());
+  private readonly unsaved = inject(UnsavedChanges);
+  /** The role's own defaults, a form of their own in the same editor. */
+  private readonly defaults = viewChild(ArticleDefaults);
   private readonly nameModel = viewChild('roleNameModel', { read: NgModel });
   private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('roleName');
   protected readonly ticks = this.ticksSignal.asReadonly();
@@ -233,7 +236,7 @@ export class RolesPage implements OnInit {
     conflict.field === 'permissions';
 
   constructor() {
-    inject(UnsavedChanges).declare(this.changes);
+    this.unsaved.declare(this.changes);
   }
 
   /** « Réessayer », offered only after a read failed: read again as on opening. */
@@ -255,11 +258,13 @@ export class RolesPage implements OnInit {
   }
 
   protected openRole(row: RoleRow): void {
-    this.facade.clearError();
-    this.openId.set(row.id);
-    // A shipped role is named in the screen's language; its stored name is a key nobody may change (audit V-18).
-    this.draftName.set(row.builtIn ? this.shippedName(row.name) : row.name);
-    this.ticksSignal.set(new Set(row.permissions));
+    this.replaceRole(() => {
+      this.facade.clearError();
+      this.openId.set(row.id);
+      // A shipped role is named in the screen's language; its stored name is a key nobody may change (audit V-18).
+      this.draftName.set(row.builtIn ? this.shippedName(row.name) : row.name);
+      this.ticksSignal.set(new Set(row.permissions));
+    });
   }
 
   /** The open role's saved name, as the list shows it; not what is being typed. */
@@ -275,13 +280,29 @@ export class RolesPage implements OnInit {
   }
 
   protected startNew(): void {
-    this.facade.clearError();
-    this.openId.set(RolesPage.NEW);
-    this.draftName.set('');
-    this.ticksSignal.set(new Set());
+    this.replaceRole(() => {
+      this.facade.clearError();
+      this.openId.set(RolesPage.NEW);
+      this.draftName.set('');
+      this.ticksSignal.set(new Set());
+    });
   }
 
+  /** Another role takes the editor once what is typed in this one, or in its defaults beside it, may be lost. */
+  private replaceRole(go: () => void): void {
+    void this.unsaved.leaving(this.changes() + this.besideTyped(), go);
+  }
+
+  private besideTyped(): number {
+    return this.defaults()?.changes() ?? 0;
+  }
+
+  /** « Fermer » gives up the role itself; what is typed in its defaults is asked about. */
   protected close(): void {
+    void this.unsaved.leaving(this.besideTyped(), () => this.shut());
+  }
+
+  private shut(): void {
     this.openId.set(null);
     this.facade.clearError();
   }
@@ -298,6 +319,11 @@ export class RolesPage implements OnInit {
       next.delete(permission);
     }
     this.ticksSignal.set(next);
+  }
+
+  /** Saved, the editor stays open while something is typed in the role's defaults. */
+  private closeSaved(): void {
+    if (this.besideTyped() === 0) this.shut();
   }
 
   protected async save(): Promise<void> {
@@ -317,6 +343,7 @@ export class RolesPage implements OnInit {
     if (!companyId || this.busy()) {
       return;
     }
+    const showed = this.sync.sending();
     const permissions = [...this.ticks()];
     const role = this.open();
     const saved =
@@ -325,12 +352,12 @@ export class RolesPage implements OnInit {
         : await this.facade.revise(companyId, role.id, name, permissions, this.sync.version());
     if (saved) {
       this.feedback.success('company.roles.saved');
-      this.close();
+      this.sync.closeSaved(this.form(), showed, () => this.closeSaved());
     } else if (this.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') {
+      if ((await this.sync.savedElsewhere(showed)) === 'mine') {
         this.feedback.success('company.roles.saved');
-        this.close();
+        this.sync.closeSaved(this.form(), null, () => this.closeSaved());
       }
     } else if (this.error() === 'name_taken') {
       // Said under the name, where the cursor goes; the next name typed runs the field's checks again.
@@ -373,7 +400,7 @@ export class RolesPage implements OnInit {
     if (!companyId) return;
     if (await this.facade.remove(companyId, row.id, row.version)) {
       this.feedback.effect('company.roles.deleted', {}, 'definitif');
-      this.close();
+      this.shut();
     } else if (this.error() === 'record_changed') {
       this.facade.clearError();
       await this.facade.load(companyId);

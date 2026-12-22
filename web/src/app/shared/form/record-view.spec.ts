@@ -100,10 +100,31 @@ const descriptor: FormDescriptor = {
   />`,
 })
 class Host {
-  readonly descriptor = descriptor;
+  descriptor: FormDescriptor = descriptor;
   readonly values = signal<FormValues>({});
   readonly lead = signal<RecordLead | null>(null);
 }
+
+/** A company's own fields, one of them and one of its choices named as a branch of the texts is. */
+const own: FormDescriptor = {
+  id: 'own',
+  sections: [
+    {
+      id: 'own',
+      title: 'd.parties',
+      fields: [
+        { id: 'told', label: 'd', ownWords: true, kind: 'text' },
+        {
+          id: 'chosen',
+          label: 'Rayon',
+          ownWords: true,
+          kind: 'select',
+          options: [{ value: 'form', label: 'form', ownWords: true }],
+        },
+      ],
+    },
+  ],
+};
 
 describe('RecordView', () => {
   let fixture: ComponentFixture<Host>;
@@ -137,6 +158,18 @@ describe('RecordView', () => {
     });
     fixture = TestBed.createComponent(Host);
     await show({});
+  });
+
+  it('says a company’s own field and choice as it named them, where a name is also a branch of the texts', async () => {
+    fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.descriptor = own;
+    await show({ told: 'oui', chosen: 'form' });
+
+    const said = (fixture.nativeElement as HTMLElement).textContent;
+    expect(said).not.toContain('[object');
+    expect(text('view-told')).toContain('oui');
+    expect(said).toContain('Rayon');
+    expect(text('view-chosen')).toContain('form');
   });
 
   it('shows what the document says, each value under its own label', async () => {

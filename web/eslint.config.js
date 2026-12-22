@@ -28,6 +28,34 @@ const SHARED_IMPORTS_NO_FEATURE = {
   message:
     'shared/ depends on no feature: take what it needs through a port in shared/ (see shared/session).',
 };
+/** The same for a file one folder deeper, shared/<area>/<part>/, which climbs three levels to leave shared/. */
+const SHARED_PARTS_IMPORT_NO_FEATURE = {
+  ...SHARED_IMPORTS_NO_FEATURE,
+  regex: '^\\.\\./\\.\\./\\.\\./(?!api/)',
+};
+
+/** What no code here writes, each with the helper that does it. */
+const RESTRICTED_SYNTAX = [
+  {
+    selector:
+      "CallExpression[callee.property.name='open']:not([typeArguments])[arguments.1.type='ObjectExpression']:has(Property[key.name='data'])",
+    message:
+      'A dialog opened with data names its types, open<Dialog, Data, Result>, so a field the dialog adds is asked for.',
+  },
+  {
+    selector:
+      'CallExpression[arguments.length=0][callee.property.name=/^(trim|trimStart|trimEnd|trimLeft|trimRight)$/]',
+    message:
+      'typedText() (shared/form/typed-text) takes the ends of what was typed as the API does: String.trim() keeps the zero-width and direction marks a paste brings.',
+  },
+  // Built where signals are read, a form is built again by any of them moving, over what is being typed.
+  {
+    selector:
+      "CallExpression[callee.name=/^(computed|linkedSignal|effect)$/] CallExpression[callee.name='buildFormGroup']",
+    message:
+      'keptForm() (shared/form/kept/kept-form) keeps the form being typed in while what it offers is read again; buildFormGroup() is for one opened by an act.',
+  },
+];
 
 module.exports = defineConfig([
   // Generated from the OpenAPI document by `npm run api:types`; not ours to lint.
@@ -101,19 +129,21 @@ module.exports = defineConfig([
     files: ['src/**/*.ts'],
     ignores: ['**/*.spec.ts', 'src/app/shared/form/typed-text.ts'],
     rules: {
+      'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX],
+    },
+  },
+  // A form translates the labels of its choices, and a name somebody gave may be a branch of the texts (« import »).
+  {
+    files: ['src/app/**/*-forms.ts', 'src/app/shared/custom-fields/custom-fields.ts'],
+    rules: {
       'no-restricted-syntax': [
         'error',
+        ...RESTRICTED_SYNTAX,
         {
           selector:
-            "CallExpression[callee.property.name='open']:not([typeArguments])[arguments.1.type='ObjectExpression']:has(Property[key.name='data'])",
+            "ObjectExpression:has(> Property[key.name='value'][value.type!='ArrowFunctionExpression']):not(:has(> Property[value.value=''])):has(> Property[key.name='label'][value.type=/^(Identifier|MemberExpression)$/]):not(:has(> Property[key.name='ownWords']))",
           message:
-            'A dialog opened with data names its types, open<Dialog, Data, Result>, so a field the dialog adds is asked for.',
-        },
-        {
-          selector:
-            'CallExpression[arguments.length=0][callee.property.name=/^(trim|trimStart|trimEnd|trimLeft|trimRight)$/]',
-          message:
-            'typedText() (shared/form/typed-text) takes the ends of what was typed as the API does: String.trim() keeps the zero-width and direction marks a paste brings.',
+            'A choice labelled by a name somebody gave says `ownWords: true`, or the form looks that name up in the texts (shared/i18n/words).',
         },
       ],
     },
@@ -121,6 +151,26 @@ module.exports = defineConfig([
   {
     files: ['src/app/shared/**/*-api.ts', 'src/app/shared/**/*.spec.ts'],
     rules: { 'no-restricted-imports': ['error', { patterns: [SHARED_IMPORTS_NO_FEATURE] }] },
+  },
+  {
+    files: ['src/app/shared/*/*/**/*.ts'],
+    ignores: ['src/app/shared/**/*-api.ts', 'src/app/shared/**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            HTTP_ONLY_IN_ADAPTERS,
+            GENERATED_TYPES_ONLY_IN_ADAPTERS,
+            SHARED_PARTS_IMPORT_NO_FEATURE,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/shared/*/*/**/*-api.ts', 'src/app/shared/*/*/**/*.spec.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [SHARED_PARTS_IMPORT_NO_FEATURE] }] },
   },
   {
     files: ['**/*.html'],

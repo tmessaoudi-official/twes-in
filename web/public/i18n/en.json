@@ -868,6 +868,8 @@
       "limits_files": "{{types}} · up to {{size}} and {{max}} {max, plural, one {file} other {files}}",
       "refused": "This type of file is not accepted ({{types}}).",
       "too_large": "This file is over {{size}}.",
+      "not_kept": "Not attached: {{names}}.",
+      "one_only": "One file at a time here: choose the one to take.",
       "mb": "{{count}} MB",
       "kb": "{{count}} KB"
     },
@@ -2746,6 +2748,7 @@
     }
   },
   "live": {
+    "another_record": "another record",
     "changed_by": "{{name}} saved another version of this record while you were editing it.",
     "changed_by_someone": "Another version of this record was saved while you were editing it.",
     "conflicts": "Fields changed on both sides: {{count}}. Choose for each, or save to keep what you typed.",
@@ -2761,6 +2764,7 @@
     "saved_since": "Nothing was saved: another version of this record was saved in the meantime. Check it, then save again.",
     "undo_refused": "Nothing was undone: another version was saved in the meantime.",
     "lines_conflict": "The lines were changed in the saved version too.",
+    "customer_conflict": "The customer was also changed in the saved version.",
     "receiver_conflict": "Who receives was also changed in the saved version.",
     "take_saved": "Take the saved version",
     "keep_typed": "Keep what I typed"

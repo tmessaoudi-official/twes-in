@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { FormArray, FormControl, FormGroup, type ValidatorFn, Validators } from '@angular/forms';
-import type { FieldValue, FormDescriptor, FormField, FormValues } from '../shared/form/form-types';
+import type {
+  FieldOption,
+  FieldValue,
+  FormDescriptor,
+  FormField,
+  FormValues,
+} from '../shared/form/form-types';
 import { atScale, decimalsOf, plainDecimal } from '../shared/i18n/format';
 import { filterValues, idValues, rangeParams } from '../shared/list/list-filters';
 import type { ListDescriptor, ListQuery } from '../shared/list/list-types';
@@ -297,7 +303,7 @@ export function invoiceForm(
   current: InvoiceRow | null = null,
   asksAttestation = false,
 ): FormDescriptor {
-  const establishments = options.establishments.map((establishment) => ({
+  const establishments: FieldOption[] = options.establishments.map((establishment) => ({
     value: establishment.id,
     label: `${establishment.code} · ${establishment.name}`,
   }));
@@ -306,7 +312,7 @@ export function invoiceForm(
     establishmentId !== null &&
     !establishments.some((option) => option.value === establishmentId)
   ) {
-    establishments.push({ value: establishmentId, label: establishmentId });
+    establishments.push({ value: establishmentId, label: establishmentId, ownWords: true });
   }
 
   return {

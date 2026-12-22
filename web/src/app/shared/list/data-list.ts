@@ -46,6 +46,7 @@ import { MatSortModule, type Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, type Params, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { WordsPipe } from '../i18n/words/words';
 import { FormatFacade } from '../i18n/format-facade';
 import { arrowAlongLine, scrolledFromStart, towardsEnd } from '../i18n/inline-direction';
 import { SettingsFacade } from '../settings/settings-facade';
@@ -251,6 +252,7 @@ const viewState = (query: string, filters: ListFilterValues, layout: ListPrefere
     MatMenuModule,
     RouterLink,
     TranslatePipe,
+    WordsPipe,
   ],
   templateUrl: './data-list.html',
   // What only a list draws: an empty list's circle and its icon, larger than Material's 24 px, a phone card's slots and
@@ -1433,6 +1435,7 @@ export class DataList<Row> implements OnInit {
       ...facet.options.map((entry) => ({
         value: entry.option.value,
         label: entry.option.label,
+        ownWords: entry.option.ownWords,
         tone: entry.option.tone,
         capitalize: entry.option.capitalize,
         count: entry.count,

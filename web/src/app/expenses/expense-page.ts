@@ -21,9 +21,11 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import type { PickOption } from '../shared/form/pick-field';
-import { liveRecord } from '../shared/form/live-record';
+import { liveRecord, type Shown } from '../shared/form/live-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import { buildFormGroup } from '../shared/form/form-builder';
+import { keptForm } from '../shared/form/kept/kept-form';
+import { fromSave } from '../shared/form/kept/saved-writes';
 import type { FormValues } from '../shared/form/form-types';
 import { todayIn } from '../shared/i18n/format';
 import { AmountPipe, DayPipe, MomentPipe, QuantityPipe } from '../shared/i18n/format-pipes';
@@ -176,32 +178,38 @@ export class ExpensePage {
       ? null
       : expenseForm(options, this.current() ?? null, this.auth.hasModule('vendors'));
   });
-  /** The form is rebuilt for another expense, other fields or a status change; never over what is being typed. */
-  private readonly formKey = computed(() => {
-    const descriptor = this.descriptor();
-    const current = this.current();
-    if (descriptor === null || current === undefined) return null;
-    return `${current?.id ?? 'new'}|${current?.status ?? ''}|${JSON.stringify(descriptor)}`;
-  });
-  protected readonly form = computed(() => {
-    if (this.formKey() === null) return null;
-    return untracked(() => {
-      const descriptor = this.descriptor();
+  /** The form is another one for another expense or a status change only; what it offers moves in the one being typed in. */
+  protected readonly form = keptForm({
+    id: () => {
       const current = this.current();
-      if (descriptor === null || current === undefined) return null;
+      return current === undefined ? null : (current?.id ?? 'new');
+    },
+    state: () => this.current()?.status ?? '',
+    descriptor: this.descriptor,
+    values: () => {
+      const current = this.current();
       // The company's day, not this browser's: the API takes a date up to the company's today and refuses a later
       // one, so someone whose own day has already turned would be proposed a value it answers 422 to.
-      return buildFormGroup(descriptor, expenseValues(current, todayIn(this.company()?.timezone)));
-    });
+      return current === undefined
+        ? null
+        : expenseValues(current, todayIn(this.company()?.timezone));
+    },
   });
 
   protected readonly isBillConflict = (conflict: { field: string }): boolean =>
     conflict.field === 'bill';
   /** Bumped to show the saved bill again in place of the one shown. */
   private readonly billVersion = signal(0);
-  /** The supplier's bill, edited beside the form and rebuilt with it; null until the expense has been read. */
+  /** What the bill is of: the expense and its state, whatever the lists it picks from become. */
+  private readonly billKey = computed(() => {
+    const current = this.current();
+    return this.options() === null || current === undefined
+      ? null
+      : `${current?.id ?? 'new'}|${current?.status ?? ''}`;
+  });
+  /** The supplier's bill, edited beside the form; null until the expense has been read. */
   protected readonly bill = computed(() => {
-    if (this.formKey() === null) return null;
+    if (this.billKey() === null) return null;
     this.billVersion();
     return untracked(() => {
       const options = this.options();
@@ -278,6 +286,11 @@ export class ExpensePage {
     const vendor = this.vendor();
     return vendor === null ? null : { id: vendor.id, code: vendor.number, name: vendor.name };
   });
+  /** The vendor the saved expense names, which a conflict shows by its name. */
+  protected readonly savedVendor = computed((): PickOption | null => {
+    const { vendorId, vendorName } = this.current() ?? { vendorId: null, vendorName: null };
+    return vendorId === null ? null : { id: vendorId, code: '', name: vendorName ?? '' };
+  });
   /** Every vendor the picker has answered, so what the form names can be read back from its id. */
   private readonly known = new Map<string, ExpenseVendorOption>();
   protected readonly searchVendors = async (words: string): Promise<readonly PickOption[]> => {
@@ -292,32 +305,16 @@ export class ExpensePage {
     const options = this.facade.options();
     return options === null ? null : paymentForm(options, this.format);
   });
-  /**
-   * What the payment's form is of. Reading the expense or the options again yields new objects with the same content, as
-   * recording it does, and must not rebuild the form over what is being typed; another expense, state, suggestion or
-   * set of choices must.
-   */
-  private readonly paymentKey = computed(() => {
-    const current = this.current();
-    const descriptor = this.paymentDescriptor();
-    return current == null || descriptor === null
-      ? null
-      : `${current.id}|${current.status}|${current.suggestedWithholdingRate ?? ''}|${JSON.stringify(descriptor)}`;
-  });
-  protected readonly paymentFormGroup = computed(() => {
-    if (this.paymentKey() === null) return null;
-    const descriptor = untracked(() => this.paymentDescriptor());
-    return descriptor === null
-      ? null
-      : untracked(() =>
-          buildFormGroup(
-            descriptor,
-            paymentValues(
-              todayIn(this.company()?.timezone),
-              this.current()?.suggestedWithholdingRate ?? null,
-            ),
-          ),
-        );
+  /** The payment's form, another one for another expense, state or suggested rate only. */
+  protected readonly paymentFormGroup = keptForm({
+    id: () => this.current()?.id ?? null,
+    state: () => `${this.current()?.status}|${this.current()?.suggestedWithholdingRate ?? ''}`,
+    descriptor: this.paymentDescriptor,
+    values: () =>
+      paymentValues(
+        todayIn(this.company()?.timezone),
+        this.current()?.suggestedWithholdingRate ?? null,
+      ),
   });
 
   /**
@@ -345,22 +342,12 @@ export class ExpensePage {
       ? null
       : classifyForm(options);
   });
-  /** As the payment's: equal options read again keep the operation being chosen; another code said or other choices do not. */
-  private readonly classifyKey = computed(() => {
-    const descriptor = this.classifyDescriptor();
-    return descriptor === null
-      ? null
-      : `${this.tejOperation()?.code ?? ''}|${JSON.stringify(descriptor)}`;
-  });
-  protected readonly classifyFormGroup = computed(() => {
-    if (this.classifyKey() === null) return null;
-    return untracked(() => {
-      const descriptor = this.classifyDescriptor();
-      const code = this.tejOperation()?.code ?? '';
-      return descriptor === null
-        ? null
-        : buildFormGroup(descriptor, { withholdingOperationCode: code });
-    });
+  /** As the payment's: the operation being chosen stays, unless another code was said. */
+  protected readonly classifyFormGroup = keptForm({
+    id: () => this.current()?.id ?? null,
+    state: () => this.tejOperation()?.code ?? '',
+    descriptor: this.classifyDescriptor,
+    values: () => ({ withholdingOperationCode: this.tejOperation()?.code ?? '' }),
   });
 
   constructor() {
@@ -378,40 +365,40 @@ export class ExpensePage {
     // The picker shows what the form names, and choosing a vendor fills an empty category with that vendor's usual one.
     effect((onCleanup) => {
       const form = this.form();
-      if (form === null) return;
+      const companyId = this.company()?.id;
+      if (form === null || !companyId) return;
+      const show = (vendorId: unknown): void => {
+        if (typeof vendorId !== 'string' || vendorId === '') {
+          this.vendor.set(null);
+          return;
+        }
+        if (this.vendor()?.id === vendorId) return;
+        const known = this.known.get(vendorId);
+        if (known) {
+          this.vendor.set(known);
+          return;
+        }
+        // Retired or not, a vendor is read back by id: the book is never read whole.
+        void this.facade.pickVendors(companyId, { ids: [vendorId] }).then(([found]) => {
+          if (found) this.known.set(found.id, found);
+          if (form.controls['vendorId']?.value === vendorId) this.vendor.set(found ?? null);
+        });
+      };
+      untracked(() => show(form.controls['vendorId']?.value));
       const subscription = form
         .get('vendorId')
         ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((vendorId) => {
+          show(vendorId);
+          // A category follows the vendor a person picks, never one that comes with a saved version.
+          if (fromSave()) return;
           const vendor = typeof vendorId === 'string' ? (this.known.get(vendorId) ?? null) : null;
-          this.vendor.set(vendor);
           const category = form.get('categoryId');
           if (category && !category.value && vendor?.defaultExpenseCategoryId) {
             category.setValue(vendor.defaultExpenseCategoryId);
           }
         });
       onCleanup(() => subscription?.unsubscribe());
-    });
-
-    // An expense opened on an existing vendor is read back by id, retired or not: the book is never read whole.
-    effect(() => {
-      const companyId = this.company()?.id;
-      const current = this.current();
-      if (!companyId || current === undefined || current === null) return;
-      const vendorId = current.vendorId;
-      untracked(async () => {
-        if (vendorId === null) {
-          this.vendor.set(null);
-          return;
-        }
-        if (this.vendor()?.id === vendorId) return;
-        const known = this.known.get(vendorId);
-        const [found] = known
-          ? [known]
-          : await this.facade.pickVendors(companyId, { ids: [vendorId] });
-        if (found) this.known.set(found.id, found);
-        this.vendor.set(found ?? null);
-      });
     });
   }
 
@@ -581,8 +568,7 @@ export class ExpensePage {
 
   protected revert(): void {
     const form = this.form();
-    const saved = this.savedValues();
-    if (form !== null && saved !== null) revertToSaved(form, saved);
+    if (form !== null) revertToSaved(form, this.savedValues());
     this.billVersion.update((version) => version + 1);
   }
 
@@ -605,6 +591,7 @@ export class ExpensePage {
   protected async save(values: FormValues): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId || this.busy()) return;
+    const showed = this.sync.sending();
     const input = this.inputOf(values);
     if (input === null) return;
     const id = this.id();
@@ -623,10 +610,10 @@ export class ExpensePage {
       (await this.facade.reviseExpense(companyId, id, input, this.sync.version())) !== null
     ) {
       const form = this.form();
-      if (form !== null) this.sync.savedHere(form);
+      if (form !== null) this.sync.savedHere(form, showed);
       this.feedback.success('expenses.saved');
     } else {
-      await this.refused();
+      await this.refused(showed);
     }
   }
 
@@ -634,7 +621,7 @@ export class ExpensePage {
    * A step refused for the state the document has moved to reads it again and says that refusal; a save made over a
    * version saved since is merged and said; any other refusal stays as the screen shows it.
    */
-  private async refused(): Promise<void> {
+  private async refused(showed: Shown): Promise<void> {
     const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
     if (moved !== null) {
       this.facade.clearError();
@@ -643,7 +630,8 @@ export class ExpensePage {
     }
     if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') this.feedback.success('expenses.saved');
+      if ((await this.sync.savedElsewhere(showed)) === 'mine')
+        this.feedback.success('expenses.saved');
     } else {
       this.showRefused();
     }
@@ -673,14 +661,22 @@ export class ExpensePage {
     if (!companyId || id === null || form === null || this.busy()) return;
     form.markAllAsTouched();
     if (form.invalid) return;
+    const showed = this.sync.sending();
     const input = this.inputOf(form.getRawValue());
     if (input === null) return;
     if ((await this.facade.reviseExpense(companyId, id, input, this.sync.version())) === null) {
       // Nothing is recorded over a version this form never showed.
-      await this.refused();
-    } else if ((await this.facade.recordExpense(companyId, id)) === null) {
-      this.showRefused();
+      await this.refused(showed);
+      return;
     }
+    const since = this.sync.typedSince(form, showed);
+    this.sync.savedHere(form, showed);
+    // Typed while the save was on its way: saved too, or recording would leave it behind.
+    if (since) {
+      await this.record();
+      return;
+    }
+    if ((await this.facade.recordExpense(companyId, id)) === null) this.showRefused();
   }
 
   protected async pay(values: FormValues): Promise<void> {
@@ -713,6 +709,8 @@ export class ExpensePage {
     const companyId = this.company()?.id;
     const current = this.current();
     if (!companyId || !current || this.busy()) return;
+    // The copy takes this page's place, and is made of what is saved: what is typed here is asked about first.
+    if (!(await firstValueFrom(this.unsaved.confirmLeave()))) return;
     const copy = await this.facade.duplicateExpense(companyId, current.id);
     if (copy === null) return;
     this.feedback.success('document.duplicated');
@@ -734,12 +732,14 @@ export class ExpensePage {
     await this.router.navigate(['/expenses'], { replaceUrl: true });
   }
 
-  protected async upload(file: File): Promise<void> {
+  /** Keeps a file on the expense open when the files were chosen, whatever is open once the last one is sent. */
+  protected readonly attaching = computed(() => {
     const companyId = this.company()?.id;
     const id = this.id();
-    if (!companyId || id === null) return;
-    await this.facade.attach(companyId, id, file);
-  }
+    return !companyId || id === null
+      ? null
+      : (file: File): Promise<boolean> => this.facade.attach(companyId, id, file);
+  });
 
   protected async detach(attachment: ExpenseAttachment): Promise<void> {
     const companyId = this.company()?.id;

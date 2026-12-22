@@ -249,7 +249,7 @@ export function expenseForm(
         ) {
           return field;
         }
-        return { ...field, options: [...field.options, { value, label }] };
+        return { ...field, options: [...field.options, { value, label, ownWords: true }] };
       }),
     })),
   };
@@ -323,6 +323,7 @@ function offeredExpenseForm(options: ExpenseOptions, vendors: boolean): FormDesc
               ...[...categoryLabels(options.categories)].map(([value, label]) => ({
                 value,
                 label,
+                ownWords: true,
               })),
             ],
             hint: 'expenses.form.category_hint',
@@ -524,6 +525,7 @@ export function billTaxOptions(
   const offered = options.taxes.map((tax) => ({
     value: tax.id,
     label: taxLabel(tax.name, tax.rate, percent),
+    ownWords: true,
   }));
   const known = new Set(offered.map((option) => option.value));
   const rates = new Map((row?.taxes ?? []).map((tax) => [tax.code, tax.rate]));
@@ -532,7 +534,8 @@ export function billTaxOptions(
     if (known.has(id)) continue;
     known.add(id);
     const rate = rates.get(code);
-    kept.push({ value: id, label: rate == null ? code : taxLabel(code, rate, percent) });
+    const label = rate == null ? code : taxLabel(code, rate, percent);
+    kept.push({ value: id, label, ownWords: true });
   }
   return [...offered, ...kept];
 }
@@ -692,6 +695,7 @@ export function billChargeOptions(
   const offered = options.charges.map((charge) => ({
     id: charge.id,
     label: charge.name,
+    ownWords: true,
     amount: charge.amount,
   }));
   const known = new Set(offered.map((option) => option.id));
@@ -914,7 +918,7 @@ export function categoryForm(
       const category = byId.get(id);
       return category !== undefined && !below(category);
     })
-    .map(([value, label]) => ({ value, label }));
+    .map(([value, label]) => ({ value, label, ownWords: true }));
 
   return {
     id: 'expense-category',

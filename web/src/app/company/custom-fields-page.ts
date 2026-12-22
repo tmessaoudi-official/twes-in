@@ -20,11 +20,11 @@ import {
   type CustomFieldDefinition,
   type CustomFieldEntity,
 } from '../shared/custom-fields/custom-fields-types';
+import { keptForm } from '../shared/form/kept/kept-form';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { editorActions } from '../shared/form/editor-actions';
 import { RecordBar } from '../shared/form/record-bar';
-import { buildFormGroup } from '../shared/form/form-builder';
-import { listRecord } from '../shared/form/list-record';
+import { editedId, listRecord } from '../shared/form/list-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import type { FormValues } from '../shared/form/form-types';
 import { DataList, DataListCell } from '../shared/list/data-list';
@@ -115,13 +115,13 @@ export class CustomFieldsPage implements OnInit {
     const editing = this.editing();
     return definitionForm(editing === 'new' || editing === null ? null : editing);
   });
-  protected readonly form = computed(() => {
-    const editing = this.editing();
-    if (editing === null) return null;
-    return buildFormGroup(
-      this.descriptor(),
-      definitionFormValues(editing === 'new' ? null : editing),
-    );
+  protected readonly form = keptForm({
+    id: () => editedId(this.editing()),
+    descriptor: this.descriptor,
+    values: () => {
+      const editing = this.editing();
+      return definitionFormValues(editing === 'new' ? null : editing);
+    },
   });
 
   /** The saved version the open form stands on, and what another person's save changed in it. */
@@ -168,20 +168,22 @@ export class CustomFieldsPage implements OnInit {
 
   protected async show(entity: CustomFieldEntity): Promise<void> {
     const companyId = this.company()?.id;
-    this.editing.set(null);
-    this.facade.clearError();
-    this.entity.set(entity);
-    if (companyId) {
+    const left = await this.sync.leaving(() => {
+      this.editing.set(null);
+      this.facade.clearError();
+      this.entity.set(entity);
+    });
+    if (left && companyId) {
       await this.facade.load(companyId, entity);
     }
   }
 
   protected add(): void {
-    this.open('new');
+    void this.open('new');
   }
 
-  protected edit(row: CustomFieldDefinition): void {
-    this.open(row);
+  protected edit(row: CustomFieldDefinition): Promise<boolean> {
+    return this.open(row);
   }
 
   protected cancel(): void {
@@ -193,6 +195,7 @@ export class CustomFieldsPage implements OnInit {
     const companyId = this.company()?.id;
     const editing = this.editing();
     if (!companyId || editing === null || this.busy()) return;
+    const sent = this.sync.sending();
     const declared = editing === 'new' ? null : editing;
     const input = definitionInput(values, declared, this.entity());
     const accepted =
@@ -200,12 +203,12 @@ export class CustomFieldsPage implements OnInit {
         ? await this.facade.create(companyId, input)
         : await this.facade.revise(companyId, declared.id, input, this.sync.version());
     if (accepted) {
-      this.editing.set(null);
+      this.sync.closeSaved(this.form(), sent, () => this.editing.set(null));
       this.feedback.success('company.custom_fields.saved');
     } else if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') {
-        this.editing.set(null);
+      if ((await this.sync.savedElsewhere(sent)) === 'mine') {
+        this.sync.closeSaved(this.form(), null, () => this.editing.set(null));
         this.feedback.success('company.custom_fields.saved');
       }
     } else {
@@ -215,8 +218,10 @@ export class CustomFieldsPage implements OnInit {
     }
   }
 
-  private open(target: CustomFieldDefinition | 'new'): void {
-    this.facade.clearError();
-    this.editing.set(target);
+  private open(target: CustomFieldDefinition | 'new'): Promise<boolean> {
+    return this.sync.leaving(() => {
+      this.facade.clearError();
+      this.editing.set(target);
+    });
   }
 }

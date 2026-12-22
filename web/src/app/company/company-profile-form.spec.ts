@@ -234,6 +234,7 @@ describe('profileForm', () => {
       {
         id: 'identifier__matricule_fiscal',
         label: 'Matricule fiscal',
+        ownWords: true,
         kind: 'text',
         required: true,
         maxLength: 64,
@@ -247,7 +248,9 @@ describe('profileForm', () => {
     const regime = identity?.fields.find((field) => field.id === 'vatRegime');
 
     expect(regime).toMatchObject({ kind: 'select', required: true });
-    expect(regime?.options).toEqual([{ value: 'standard', label: 'Régime normal' }]);
+    expect(regime?.options).toEqual([
+      { value: 'standard', label: 'Régime normal', ownWords: true },
+    ]);
   });
 
   it('leaves the identifiers out when the preset asks for none', () => {

@@ -1,5 +1,6 @@
 {
   "platform": {
+    "typed_replaced": "Une valeur que vous saisissiez a été enregistrée autrement entre-temps : c’est celle enregistrée qui s’affiche.",
     "signup": {
       "title": "Inscriptions",
       "enabled": "Tout le monde peut s’inscrire",
@@ -232,6 +233,10 @@
       "draft_changed": "Texte livré changé",
       "draft_changed_intro": "Le texte que la plateforme livre pour cette page a changé depuis la version publiée. Lisez-le : publier une version, la vôtre ou ce texte repris, dit qu’il a été lu.",
       "take_shipped": "Reprendre le texte livré",
+      "published_since": "Une autre version de ce texte a été publiée depuis. Votre saisie est conservée : la publier la fera passer devant.",
+      "take_latest": "Reprendre la dernière version",
+      "replaced": "Votre saisie a été remplacée dans l’éditeur.",
+      "put_back": "Remettre ma saisie",
       "shipped_failed": "Le texte livré n’a pas pu être lu. Réessayez.",
       "failed": "Les pages légales ne peuvent pas être lues pour le moment.",
       "save_failed": "L’enregistrement n’a pas pu être confirmé : vérifiez la connexion, puis relisez la page avant d’enregistrer à nouveau.",

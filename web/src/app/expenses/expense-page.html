@@ -198,7 +198,9 @@
           <app-descriptor-form
             [descriptor]="descriptor"
             [form]="form"
-            [pickers]="{ vendorId: { search: searchVendors, value: vendorShown() } }"
+            [pickers]="{
+              vendorId: { search: searchVendors, value: vendorShown(), saved: savedVendor() },
+            }"
             [updated]="sync.updated()"
             [conflicts]="sync.conflicts()"
             (resolved)="sync.resolve(form, $event)"
@@ -299,7 +301,7 @@
                 [disabled]="busy()"
                 testId="expense-attach"
                 [refused]="fileRefused()"
-                (picked)="upload($event)"
+                [several]="attaching()"
               />
             }
           </div>

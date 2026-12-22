@@ -389,9 +389,11 @@ export class ImportPage {
         this.notation.set(this.companyNotation());
       });
     });
-    // Each switch starts where the company set it, read again with the guide until the person sets one.
+    // Each switch starts where the company set it, read again with the guide until the person sets one. A
+    // preview read, or on its way, holds them: it says what they were, and « Importer » runs what it says.
     effect(() => {
       const switches = this.guide()?.switches ?? [];
+      if (this.previewed() || this.facade.busy() || this.facade.report() !== null) return;
       untracked(() => {
         if (this.switchesSet) return;
         this.ticked.set(switches.filter((choice) => choice.ticked).map((choice) => choice.key));

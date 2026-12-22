@@ -7,6 +7,7 @@ import {
   forwardRef,
   inject,
   Renderer2,
+  signal,
   untracked,
 } from '@angular/core';
 import {
@@ -17,11 +18,9 @@ import {
   type ValidationErrors,
   type Validator,
 } from '@angular/forms';
-import { parseDay } from '../i18n/format';
+import { isIsoDay, parseDay } from '../i18n/format';
 import { FormatFacade } from '../i18n/format-facade';
 import { typedText } from './typed-text';
-
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * A day as a person reads and types it: the field shows it in the company's day format ("05/09/2026") and takes it in
@@ -42,6 +41,9 @@ export class DayInput implements ControlValueAccessor, Validator {
   private readonly renderer = inject(Renderer2);
   private readonly format = inject(FormatFacade);
   private value = '';
+  private readonly disabledSignal = signal(false);
+  /** Whether the field takes nothing now, which what stands beside it (the calendar) follows. */
+  readonly disabled = this.disabledSignal.asReadonly();
   private changed: (value: string) => void = () => undefined;
   private touched: () => void = () => undefined;
 
@@ -63,22 +65,24 @@ export class DayInput implements ControlValueAccessor, Validator {
   }
 
   setDisabledState(disabled: boolean): void {
+    this.disabledSignal.set(disabled);
     this.renderer.setProperty(this.element.nativeElement, 'disabled', disabled);
   }
 
   validate(control: AbstractControl): ValidationErrors | null {
     const value: unknown = control.value;
     if (typeof value !== 'string' || value === '') return null;
-    return ISO_DAY.test(value) ? null : { date: true };
+    return isIsoDay(value) ? null : { date: true };
   }
 
   /** The ISO day the field holds, or '' when it holds nothing or text that is not a day. */
   day(): string {
-    return ISO_DAY.test(this.value) ? this.value : '';
+    return isIsoDay(this.value) ? this.value : '';
   }
 
-  /** A day chosen elsewhere (the calendar): taken as if typed, and shown in full. */
+  /** A day chosen elsewhere (the calendar): taken as if typed, and shown in full; a disabled field takes none. */
   choose(day: string): void {
+    if (this.disabled()) return;
     this.value = day;
     this.changed(day);
     this.show();
@@ -108,7 +112,7 @@ export class DayInput implements ControlValueAccessor, Validator {
 
   /** Reads the locale and the chosen format, so the effect shows the field again when either moves. */
   private show(): void {
-    const shown = ISO_DAY.test(this.value) ? this.format.day(this.value) : this.value;
+    const shown = isIsoDay(this.value) ? this.format.day(this.value) : this.value;
     this.renderer.setProperty(this.element.nativeElement, 'value', shown);
   }
 }

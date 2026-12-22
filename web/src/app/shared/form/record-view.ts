@@ -4,16 +4,19 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { TranslatePipe } from '@ngx-translate/core';
 import { AmountPipe, DayPipe } from '../i18n/format-pipes';
 import { fieldApplies } from './form-visibility';
-import type { FieldKind, FormDescriptor, FormValues } from './form-types';
+import { type Words, WordsPipe } from '../i18n/words/words';
+import type { FieldKind, FieldOption, FormDescriptor, FormValues } from './form-types';
 
 interface ShownField {
   id: string;
   label: string;
+  labelParams?: Record<string, string>;
+  ownWords?: boolean;
   /** How to read it: the kind decides, and the pipes already tested do the reading. */
   kind: FieldKind;
   value: string;
-  /** The labels of a multiselect's chosen options, one translation key each. */
-  parts: string[];
+  /** What a choice or a multiselect's choices are called. */
+  parts: readonly Words[];
   span: 1 | 2;
 }
 
@@ -42,7 +45,7 @@ interface ShownSection {
  */
 @Component({
   selector: 'app-record-view',
-  imports: [TranslatePipe, AmountPipe, DayPipe],
+  imports: [TranslatePipe, AmountPipe, DayPipe, WordsPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './record-view.scss',
   template: `
@@ -72,7 +75,7 @@ interface ShownSection {
                   class="text-sm text-on-surface-variant"
                   [attr.data-testid]="'view-label-' + field.id"
                 >
-                  {{ field.label | translate }}
+                  <bdi>{{ field | words }}</bdi>
                 </dt>
                 <dd class="whitespace-pre-line break-words" [attr.data-testid]="'view-' + field.id">
                   @switch (field.kind) {
@@ -84,11 +87,19 @@ interface ShownSection {
                     }
                     @case ('multiselect') {
                       @for (part of field.parts; track part; let last = $last) {
-                        {{ part | translate }}{{ last ? '' : ',' }}
+                        <bdi>{{ part | words }}</bdi>{{ last ? '' : ',' }}
+                      }
+                    }
+                    @case ('checkbox') {
+                      {{ field.value | translate }}
+                    }
+                    @case ('select') {
+                      @for (part of field.parts; track part) {
+                        <bdi>{{ part | words }}</bdi>
                       }
                     }
                     @default {
-                      {{ field.value | translate }}
+                      <bdi>{{ field.value }}</bdi>
                     }
                   }
                 </dd>
@@ -127,9 +138,11 @@ export class RecordView {
           .map((field) => ({
             id: field.id,
             label: field.label,
+            labelParams: field.labelParams,
+            ownWords: field.ownWords,
             kind: field.kind,
             value: this.shown(field.id, field.kind, values[field.id], field.options),
-            parts: this.chosenLabels(field.kind, values[field.id], field.options),
+            parts: this.chosen(field.kind, values[field.id], field.options),
             span: field.span ?? 1,
           }))
           .filter((field) => field.value !== ''),
@@ -137,36 +150,37 @@ export class RecordView {
       .filter((section) => section.fields.length > 0 || section.id === this.lead()?.section);
   });
 
-  /** The chosen options of a multiselect, in the order the field offers them. */
-  private chosenLabels(
+  /** The option of a choice, or those of a multiselect in the order the field offers them; none for another kind. */
+  private chosen(
     kind: FieldKind,
     value: unknown,
-    options?: readonly { value: string; label: string }[],
-  ): string[] {
+    options: readonly FieldOption[] = [],
+  ): readonly Words[] {
+    if (kind === 'select') {
+      const option = options.find((each) => each.value === String(value));
+      return option === undefined ? [{ label: String(value), ownWords: true }] : [option];
+    }
     if (kind !== 'multiselect' || !Array.isArray(value)) return [];
-    const chosen = new Set(value.map(String));
-    return (options ?? []).filter((option) => chosen.has(option.value)).map((o) => o.label);
+    const held = new Set(value.map(String));
+    return options.filter((option) => held.has(option.value));
   }
 
-  /**
-   * The text to read, or '' for what the document does not say. A translation key is returned where the value is
-   * one (a choice's label, a tick's word), because an unknown key resolves to itself — which is also how a custom
-   * field's own configured label renders.
-   */
+  /** The text to read, or '' for what the document does not say; a tick's is a translation key. */
   private shown(
     id: string,
     kind: FieldKind,
     value: unknown,
-    options?: readonly { value: string; label: string }[],
+    options?: readonly FieldOption[],
   ): string {
     // A box left unticked is an answer, not a blank — but a field this document has no value for at all is.
     if (kind === 'checkbox' && typeof value === 'boolean') return value ? 'form.yes' : 'form.no';
     if (value === null || value === undefined || value === '') return '';
-    if (kind === 'multiselect') return this.chosenLabels(kind, value, options).join(',');
-    if (kind === 'pick') return this.picked()[id] ?? String(value);
-    if (kind === 'select') {
-      return options?.find((option) => option.value === String(value))?.label ?? String(value);
+    if (kind === 'multiselect') {
+      return this.chosen(kind, value, options)
+        .map((option) => option.label)
+        .join(',');
     }
+    if (kind === 'pick') return this.picked()[id] ?? String(value);
     return String(value);
   }
 }

@@ -15,11 +15,15 @@ export const CUSTOM_TEXT_MAX = 2000;
 
 const KINDS: Record<CustomFieldType, FieldKind> = {
   text: 'text',
-  number: 'number',
+  // Any finite number, decimals included, which is what the API keeps: `number` is a whole one.
+  number: 'decimal',
   date: 'date',
   bool: 'checkbox',
   choice: 'select',
 };
+
+/** A number as JavaScript writes one, exponent included, so the value a record holds never opens as refused. */
+const NUMBER = '-?[0-9]+([.][0-9]+)?(e[+-]?[0-9]+)?';
 
 /** How a list writes what a field holds, where the stored value is not what a person reads. */
 const WRITTEN: Partial<Record<CustomFieldType, ListColumn<never>['written']>> = {
@@ -43,16 +47,25 @@ export function customFormFields(definitions: readonly CustomFieldDefinition[]):
     const field: FormField = {
       id: CUSTOM_FIELD_PREFIX + definition.key,
       label: definition.label,
+      ownWords: true,
       kind: KINDS[definition.type],
       required: definition.type !== 'bool' && definition.required,
     };
     if (definition.type === 'text') {
       field.maxLength = CUSTOM_TEXT_MAX;
     }
+    if (definition.type === 'number') {
+      field.pattern = NUMBER;
+      field.patternError = 'import.rejections.not_a_number';
+    }
     if (definition.type === 'choice') {
       field.options = [
         ...(definition.required ? [] : [{ value: '', label: 'form.no_value' }]),
-        ...definition.choices.map((choice) => ({ value: choice, label: choice })),
+        ...definition.choices.map((choice) => ({
+          value: choice,
+          label: choice,
+          ownWords: true,
+        })),
       ];
     }
     return field;
@@ -73,7 +86,7 @@ export function customFieldValues(
         values[id] = value === true;
         break;
       case 'number':
-        values[id] = typeof value === 'number' ? value : null;
+        values[id] = typeof value === 'number' ? String(value) : '';
         break;
       default:
         values[id] = typeof value === 'string' ? value : '';
@@ -120,6 +133,7 @@ export function customListColumns<Row extends { customFields: Record<string, Cus
   return active(definitions).map((definition) => ({
     id: CUSTOM_FIELD_PREFIX + definition.key,
     label: definition.label,
+    ownWords: true,
     value: (row: Row): CellValue => cell(row.customFields[definition.key]),
     ...(WRITTEN[definition.type] === undefined ? {} : { written: WRITTEN[definition.type] }),
     sortable: true,

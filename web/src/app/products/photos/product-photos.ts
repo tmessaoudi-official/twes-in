@@ -121,13 +121,17 @@ export class ProductPhotosSection implements OnInit {
       : this.gallery.url(companyId, this.productId(), photo.id, 'original');
   }
 
-  protected async upload(file: File): Promise<void> {
+  /** Adds a photo to the product open when the files were chosen, whatever is open once the last one is sent. */
+  protected readonly adding = computed(() => {
     const companyId = this.companyId();
-    if (companyId === null) return;
-    if (await this.gallery.add(companyId, this.productId(), file)) {
+    const productId = this.productId();
+    if (companyId === null) return null;
+    return async (file: File): Promise<boolean> => {
+      if (!(await this.gallery.add(companyId, productId, file))) return false;
       this.feedback.success('products.photos.added');
-    }
-  }
+      return true;
+    };
+  });
 
   /** A photo the lent phone took, added as one picked here, and what the phone is told of it. */
   private async fromPhone(photo: File): Promise<PhotoOutcome> {

@@ -168,6 +168,18 @@ describe('CustomerStatementView', () => {
     expect(load).toHaveBeenLastCalledWith('c1', 'k1', { from: '2026-02-01', to: '' });
   });
 
+  it('reads nothing for a day no calendar holds', async () => {
+    const { fixture, el } = await render();
+    load.mockClear();
+    const from = el.querySelector<HTMLInputElement>('[data-testid="statement-from"]')!;
+    from.value = '2026-02-31';
+    from.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(load).not.toHaveBeenCalledWith('c1', 'k1', { from: '2026-02-31', to: '' });
+  });
+
   it('says nothing of a limit when there is none, states it when there is one and warns when it is passed', async () => {
     const { fixture, el } = await render();
     expect(el.querySelector('[data-testid="statement-limit"]')).toBeNull();

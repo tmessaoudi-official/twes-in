@@ -2,12 +2,16 @@
 
 import { signal } from '@angular/core';
 import type { DescriptorFormGroup } from './form-builder';
-import { type FieldConflict, mergeSavedVersion } from './form-merge';
+import { type FieldConflict, mergeSavedVersion, sameText } from './form-merge';
 import type { FormValues } from './form-types';
+import { openedOn } from './kept/opened-on';
+import { writeSaved } from './kept/saved-writes';
 
 export interface PartsOutcome {
   readonly updated: readonly string[];
   readonly conflicts: readonly FieldConflict[];
+  /** The parts whose saved version is now what the page shows: nothing is left to choose there. */
+  readonly settled?: readonly string[];
   readonly typing: boolean;
 }
 
@@ -50,10 +54,13 @@ export class RecordSync {
     actor: ChangedBy | null,
     parts: PartsOutcome = { updated: [], conflicts: [], typing: false },
   ): 'updated' | 'editing' | 'unchanged' {
-    const base = this.base ?? incoming;
+    // A field the form gained while it was open stands on what it opened with, the base having been read before it.
+    const base = { ...(openedOn(form) as FormValues | null), ...(this.base ?? incoming) };
     const typing = parts.typing || typedOver(form, base);
     const outcome = mergeSavedVersion(form, base, incoming);
     this.base = incoming;
+    for (const field of parts.settled ?? []) this.forget(field);
+    this.settle(form);
     const updated = [...outcome.updated, ...parts.updated];
     const arrived = [...outcome.conflicts, ...parts.conflicts];
     if (updated.length === 0 && arrived.length === 0) return 'unchanged';
@@ -70,12 +77,26 @@ export class RecordSync {
   takeTheirs(form: DescriptorFormGroup, field: string): void {
     const conflict = this.conflictsSignal().find((candidate) => candidate.field === field);
     if (conflict === undefined) return;
-    form.controls[field]?.setValue(conflict.theirs);
+    writeSaved(() => form.controls[field]?.setValue(conflict.theirs));
     this.forget(field);
   }
 
   keepMine(field: string): void {
     this.forget(field);
+  }
+
+  /**
+   * Lets go of each conflict whose field now holds the saved value, typed here or corrected there: there is nothing left
+   * to choose, and what the conflict quotes may no longer be saved anywhere.
+   */
+  settle(form: DescriptorFormGroup): void {
+    const base = this.base;
+    if (base === null) return;
+    for (const { field } of this.conflictsSignal()) {
+      const control = form.controls[field];
+      if (control !== undefined && field in base && sameText(control.value, base[field]))
+        this.forget(field);
+    }
   }
 
   /** Whether a field holds something typed here, other than the saved version the form stands on. */
@@ -85,12 +106,15 @@ export class RecordSync {
 
   /** Drops what was typed and shows the saved version as it now stands. */
   reloadSaved(form: DescriptorFormGroup): void {
-    if (this.base === null) return;
-    for (const [field, control] of Object.entries(form.controls)) {
-      if (field in this.base) control.setValue(this.base[field]);
-    }
+    const base = this.base;
+    if (base === null) return;
+    writeSaved(() => {
+      for (const [field, control] of Object.entries(form.controls)) {
+        if (field in base) control.setValue(base[field]);
+      }
+    });
     form.markAsPristine();
-    this.track(this.base);
+    this.track(base);
   }
 
   /** What arrived was this person's own change, its answer lost: nobody else to name, no banner. */
@@ -108,7 +132,6 @@ export class RecordSync {
 
 function typedOver(form: DescriptorFormGroup, base: FormValues): boolean {
   return Object.entries(form.controls).some(
-    ([field, control]) =>
-      field in base && String(control.value ?? '') !== String(base[field] ?? ''),
+    ([field, control]) => field in base && !sameText(control.value, base[field]),
   );
 }

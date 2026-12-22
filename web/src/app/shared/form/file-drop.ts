@@ -17,11 +17,21 @@ import type { FieldError } from './form-builder';
 import { typedText } from './typed-text';
 import { FormatFacade } from '../i18n/format-facade';
 
+/** The files of a drop or of an input, whichever of the two list shapes it holds them in. */
+function filesOf(list: FileList | File[] | null | undefined): File[] {
+  return Array.from({ length: list?.length ?? 0 }, (_, at) =>
+    Array.isArray(list) ? list[at] : (list?.item(at) ?? undefined),
+  ).filter((file): file is File => file !== undefined);
+}
+
 /**
  * A file chosen by clicking or by dropping it on the zone, in place of the browser's own file button. It says what it
  * takes (the types and the size limit) before anything is chosen, and refuses a file of another type or over the limit
  * itself, so the person learns it at once rather than from the server. The real input stays in the zone, visually
  * hidden, so the keyboard and assistive technology reach it as a file button.
+ *
+ * Several files are never cut down to the first in silence: a zone given `several` hands them over one after another
+ * and names those that were not kept, and a zone for one file refuses more than one, saying so.
  */
 @Component({
   selector: 'app-file-drop',
@@ -56,7 +66,8 @@ import { FormatFacade } from '../i18n/format-facade';
         type="file"
         class="sr-only"
         [accept]="accept()"
-        [disabled]="disabled()"
+        [multiple]="several() !== null"
+        [disabled]="disabled() || sending()"
         (change)="changed($event)"
         [attr.data-testid]="testId()"
       />
@@ -68,6 +79,14 @@ import { FormatFacade } from '../i18n/format-facade';
     } @else if (refused(); as sent) {
       <span role="alert" class="px-2 text-xs text-error" data-testid="file-drop-refused"
         ><bdi>{{ sent.key | translate: sent.params }}</bdi></span
+      >
+    }
+    @if (leftOut(); as names) {
+      <span
+        role="alert"
+        class="px-2 text-xs break-words text-error"
+        data-testid="file-drop-left-out"
+        ><bdi>{{ 'form.file.not_kept' | translate: { names } }}</bdi></span
       >
     }
   `,
@@ -86,10 +105,21 @@ export class FileDrop {
    * lets it go when another file is chosen.
    */
   readonly refused = input<FieldError | null>(null);
+  /** The file chosen, in a zone for one. */
   readonly picked = output<File>();
+  /**
+   * What a zone for several files does with each, in turn, true once it is kept; `picked` then says nothing. The first
+   * one refused ends the turn, so its reason stays said under the zone. The function the zone held when the files came
+   * takes them all: it names its record itself, so a page moved on meanwhile never receives the rest.
+   */
+  readonly several = input<((file: File) => Promise<boolean>) | null>(null);
 
   protected readonly over = signal(false);
   protected readonly refusal = signal<string | null>(null);
+  /** The names of the files not kept, when several came at once. */
+  protected readonly leftOut = signal<string | null>(null);
+  /** Files are being handed over one after another. */
+  protected readonly sending = signal(false);
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(Injector);
 
@@ -124,16 +154,13 @@ export class FileDrop {
   protected dropped(event: DragEvent): void {
     event.preventDefault();
     this.over.set(false);
-    const file = event.dataTransfer?.files?.item(0);
-    if (file && !this.disabled()) this.take(file);
+    if (!this.disabled() && !this.sending()) this.take(filesOf(event.dataTransfer?.files));
   }
 
   protected changed(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const files = input.files as FileList | File[] | null;
-    const file = files ? ((files as FileList).item?.(0) ?? (files as File[])[0]) : undefined;
+    this.take(filesOf(input.files));
     // Emptied so choosing the same file again is a change again.
-    if (file) this.take(file);
     try {
       input.value = '';
     } catch {
@@ -141,18 +168,55 @@ export class FileDrop {
     }
   }
 
-  private take(file: File): void {
-    if (!this.accepts(file)) {
-      this.refusal.set(this.translate.instant('form.file.refused', { types: this.typesText() }));
+  private take(files: readonly File[]): void {
+    if (files.length === 0) return;
+    this.leftOut.set(null);
+    const keep = this.several();
+    if (keep !== null) {
+      void this.handOver(files, keep);
       return;
+    }
+    const why =
+      files.length > 1
+        ? (this.translate.instant('form.file.one_only') as string)
+        : this.whyNot(files[0]!);
+    this.refusal.set(why);
+    if (why === null) this.picked.emit(files[0]!);
+  }
+
+  private async handOver(
+    files: readonly File[],
+    keep: (file: File) => Promise<boolean>,
+  ): Promise<void> {
+    this.sending.set(true);
+    this.refusal.set(null);
+    const left = new Set<File>(files);
+    let why: string | null = null;
+    let sent = true;
+    for (const file of files) {
+      const refused = this.whyNot(file);
+      why ??= refused;
+      if (refused !== null || !sent) continue;
+      sent = await keep(file);
+      if (sent) left.delete(file);
+    }
+    // What the API refused is said by the page, in its own place, and is the reason that ended the turn.
+    if (sent) this.refusal.set(why);
+    if (files.length > 1 && left.size > 0) {
+      this.leftOut.set([...left].map((file) => `\u2068${file.name}\u2069`).join(', '));
+    }
+    this.sending.set(false);
+  }
+
+  /** Why this zone does not take a file, null when it does. */
+  private whyNot(file: File): string | null {
+    if (!this.accepts(file)) {
+      return this.translate.instant('form.file.refused', { types: this.typesText() }) as string;
     }
     const max = this.maxBytes();
-    if (max !== null && file.size > max) {
-      this.refusal.set(this.translate.instant('form.file.too_large', { size: this.sizeText(max) }));
-      return;
-    }
-    this.refusal.set(null);
-    this.picked.emit(file);
+    return max !== null && file.size > max
+      ? (this.translate.instant('form.file.too_large', { size: this.sizeText(max) }) as string)
+      : null;
   }
 
   private accepts(file: File): boolean {

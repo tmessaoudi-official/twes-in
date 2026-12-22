@@ -7,8 +7,6 @@ import {
   DestroyRef,
   inject,
   OnInit,
-  signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -20,7 +18,8 @@ import { DescriptorForm } from '../shared/form/descriptor-form';
 import { liveRecord } from '../shared/form/live-record';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { RecordChanged } from '../shared/form/record-changed';
-import { buildFormGroup, type FieldError } from '../shared/form/form-builder';
+import type { FieldError } from '../shared/form/form-builder';
+import { keptForm } from '../shared/form/kept/kept-form';
 import { FormStep } from '../shared/form/form-step';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import type { FormValues } from '../shared/form/form-types';
@@ -101,23 +100,11 @@ export class CompanyProfilePage implements OnInit {
     const profile = this.facade.profile();
     return profile ? profileForm(profile) : null;
   });
-  /** Bumped when this tab saved, so the form shows what the API kept, normalised. */
-  private readonly revision = signal(0);
-  /**
-   * What the form is of: the fields shown. Reading the profile again yields new objects with the same content, and
-   * must not rebuild the form over what is being typed; another person's save is merged into it instead.
-   */
-  private readonly formKey = computed(() => {
-    const descriptor = this.descriptor();
-    return descriptor === null ? null : `${this.revision()}|${JSON.stringify(descriptor)}`;
-  });
-  protected readonly form = computed(() => {
-    if (this.formKey() === null) return null;
-    return untracked(() => {
-      const profile = this.facade.profile();
-      const descriptor = this.descriptor();
-      return profile && descriptor ? buildFormGroup(descriptor, profileValues(profile)) : null;
-    });
+  /** One form per company: what it offers, and each save here or elsewhere, comes into it. */
+  protected readonly form = keptForm({
+    id: () => this.company()?.id ?? null,
+    descriptor: this.descriptor,
+    values: () => this.savedValues(),
   });
   /** The saved profile the form stands on, and what another person's save changed in it. */
   protected readonly sync = liveRecord({
@@ -128,10 +115,7 @@ export class CompanyProfilePage implements OnInit {
       const companyId = this.company()?.id;
       if (companyId) await this.facade.load(companyId);
     },
-    saved: () => {
-      const profile = this.facade.profile();
-      return profile ? profileValues(profile) : null;
-    },
+    saved: () => this.savedValues(),
     version: () => this.facade.profile()?.version ?? null,
   });
 
@@ -255,6 +239,7 @@ export class CompanyProfilePage implements OnInit {
     const companyId = this.company()?.id;
     const profile = this.facade.profile();
     if (!companyId || !profile || this.busy()) return;
+    const sent = this.sync.sending();
     const changes = profileChanges(profile, values);
     // Read before the question: a save made by another person while it is open is refused, never written over.
     const version = this.sync.version();
@@ -269,14 +254,13 @@ export class CompanyProfilePage implements OnInit {
     )
       return;
     if (await this.facade.save(companyId, changes, version)) {
-      this.revision.update((revision) => revision + 1);
+      const form = this.form();
+      if (form !== null) this.sync.savedHere(form, sent);
       this.feedback.success('company.profile.saved');
     } else if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') {
-        this.revision.update((revision) => revision + 1);
+      if ((await this.sync.savedElsewhere(sent)) === 'mine')
         this.feedback.success('company.profile.saved');
-      }
     } else {
       // Each field the API refused said on that field; the line above the form stays for what it says as a whole.
       const refused = this.facade.refusals();

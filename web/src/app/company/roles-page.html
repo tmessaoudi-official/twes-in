@@ -40,7 +40,7 @@
         <div class="flex min-w-0 grow flex-col">
           <span class="font-medium" [attr.data-testid]="'role-name-' + row.name">
             @if (row.builtIn) {
-              {{ row.name | roleKey | translate | capitalize }}
+              <bdi>{{ row.name | roleKey | capitalize }}</bdi>
             } @else {
               <bdi>{{ row.name }}</bdi>
             }

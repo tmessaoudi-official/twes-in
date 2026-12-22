@@ -81,6 +81,7 @@ class TranslatedDatepickerIntl extends MatDatepickerIntl {
       mat-icon-button
       type="button"
       #opener
+      [disabled]="field().disabled()"
       [appLabel]="'form.calendar.open' | translate"
       (click)="toggle()"
       data-testid="day-calendar-open"

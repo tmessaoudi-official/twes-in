@@ -45,6 +45,7 @@ export function profileForm(profile: CompanyProfile): FormDescriptor {
   const identifiers: FormField[] = profile.identifierFields.map((field) => ({
     id: IDENTIFIER_PREFIX + field.key,
     label: field.label,
+    ownWords: true,
     kind: 'text',
     required: field.required,
     maxLength: IDENTIFIER_MAX_LENGTH,
@@ -72,6 +73,7 @@ export function profileForm(profile: CompanyProfile): FormDescriptor {
           options: profile.vatRegimes.map((regime) => ({
             value: regime.code,
             label: regime.label,
+            ownWords: true,
           })),
         },
         ...(profile.offersVatOnDebits

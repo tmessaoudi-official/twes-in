@@ -155,7 +155,11 @@ export class ProductBarcodesSection implements OnInit {
     this.roles().map((role) => ({ value: role, label: `products.barcodes.roles.${role}` })),
   );
   protected readonly supplierOptions = computed(() =>
-    this.suppliers().map((supplier) => ({ value: supplier.id, label: supplier.label })),
+    this.suppliers().map((supplier) => ({
+      value: supplier.id,
+      label: supplier.label,
+      ownWords: true,
+    })),
   );
   protected readonly problems = computed(() => this.rows().map(rowProblem));
   protected readonly changed = computed(() => !sameCodes(this.rows(), this.saved()));

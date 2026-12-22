@@ -134,9 +134,9 @@ describe('the platform lists', () => {
       (each) => each.id === 'country',
     );
     expect(filter?.options).toEqual([
-      { value: 'FR', label: '\u{1F1EB}\u{1F1F7} France' },
-      { value: 'MA', label: '\u{1F1F2}\u{1F1E6} Maroc' },
-      { value: 'TN', label: '\u{1F1F9}\u{1F1F3} Tunisie' },
+      { value: 'FR', label: '\u{1F1EB}\u{1F1F7} France', ownWords: true },
+      { value: 'MA', label: '\u{1F1F2}\u{1F1E6} Maroc', ownWords: true },
+      { value: 'TN', label: '\u{1F1F9}\u{1F1F3} Tunisie', ownWords: true },
     ]);
   });
 

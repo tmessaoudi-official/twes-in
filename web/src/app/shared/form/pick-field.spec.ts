@@ -25,6 +25,7 @@ const BOLT: PickOption = { id: 'p2', code: 'BOU-001', name: 'Boulon inox' };
       [inputId]="outside() ? 'expense-form-vendorId' : ''"
       [labelInside]="!outside()"
       [readsScan]="pageReads() ? read : null"
+      [clearsAfterPick]="clears()"
       (picked)="taken.set($event)"
       (scanned)="scans.push($event)"
     />
@@ -32,6 +33,7 @@ const BOLT: PickOption = { id: 'p2', code: 'BOU-001', name: 'Boulon inox' };
 })
 class Host {
   readonly outside = signal(false);
+  readonly clears = signal(false);
   readonly chosen = signal<PickOption | null>(null);
   readonly taken = signal<PickOption | null | undefined>(undefined);
   readonly asked: string[] = [];
@@ -53,6 +55,8 @@ class Host {
   };
   /** When set, the question asked on no words waits for this before answering, as a slow API does. */
   firstAnswer: Promise<void> | null = null;
+  /** When set, a question asked on words waits for this before answering. */
+  held: Promise<void> | null = null;
 
   readonly search = async (words: string): Promise<readonly PickOption[]> => {
     this.asked.push(words);
@@ -60,8 +64,10 @@ class Host {
       await this.firstAnswer;
       return [BOLT, SCREW];
     }
+    const answer = this.answer;
+    if (words !== '') await this.held;
 
-    return this.answer;
+    return answer;
   };
 }
 
@@ -443,6 +449,76 @@ describe('PickField', () => {
     await settle();
 
     expect(host.taken()).toEqual(SCREW);
+  });
+
+  describe('a scan the API answers slowly', () => {
+    const box = (): HTMLInputElement =>
+      fixture.nativeElement.querySelector('[data-testid="pick"]') as HTMLInputElement;
+    let answers!: () => void;
+
+    beforeEach(() => {
+      host.answer = [SCREW];
+      host.held = new Promise<void>((resolve) => (answers = resolve));
+    });
+
+    async function answered(): Promise<void> {
+      answers();
+      for (let turn = 0; turn < 4; turn += 1) {
+        await Promise.resolve();
+        await settle();
+      }
+    }
+
+    it('is taken when it comes, though the pause asked the same words meanwhile', async () => {
+      scan('6191234567897');
+      await settle();
+      vi.advanceTimersByTime(400);
+      await settle();
+      expect(host.taken()).toBeUndefined();
+
+      await answered();
+
+      expect(host.taken()).toEqual(SCREW);
+      expect(host.scans).toEqual(['6191234567897']);
+    });
+
+    it('is dropped once the person has typed something else', async () => {
+      scan('6191234567897');
+      await settle();
+      // A hand, long after the scanner's last key.
+      vi.advanceTimersByTime(300);
+      box().value = 'BOU';
+      box().dispatchEvent(new Event('input'));
+      await settle();
+
+      await answered();
+
+      expect(box().value).toBe('BOU');
+      expect(host.taken()).toBeUndefined();
+      expect(host.scans).toEqual([]);
+    });
+
+    it('leaves the words read selected, so the next scan takes their place', async () => {
+      box().focus();
+      scan('6191234567897');
+      await settle();
+      expect([box().selectionStart, box().selectionEnd]).toEqual([0, 13]);
+
+      await answered();
+
+      expect(box().value).toBe('VIS-6X40 · Vis 6x40');
+      expect([box().selectionStart, box().selectionEnd]).toEqual([0, box().value.length]);
+    });
+
+    it('empties a box that gathers several records, as a row clicked does', async () => {
+      host.clears.set(true);
+      await settle();
+      scan('6191234567897');
+      await answered();
+
+      expect(host.taken()).toEqual(SCREW);
+      expect(box().value).toBe('');
+    });
   });
 
   /** Several matches is a question, not a guess: the list is offered and nothing is emitted. */

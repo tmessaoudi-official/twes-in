@@ -226,6 +226,11 @@ export class PickField {
   private lastKeyAt = Number.NEGATIVE_INFINITY;
   /** Counts the questions asked; an answer to any but the latest is dropped. */
   private asking = 0;
+  /**
+   * Counts what a person or a scanner entered: a key, a row taken. A scan's answer is dropped once it moved, however
+   * many questions the pause asked meanwhile for the very words scanned.
+   */
+  private entries = 0;
 
   private readonly words = toSignal(
     this.typed.valueChanges.pipe(
@@ -277,6 +282,7 @@ export class PickField {
    * answer comes from `resolve` below and never from a leftover.
    */
   protected clocked(event: Event): void {
+    this.entries += 1;
     // When the key was typed, not when this ran: a page busy for a moment delivers a scanner's keys late and together,
     // and reading the clock here would split one burst into two at that moment.
     const now = event.timeStamp;
@@ -296,7 +302,8 @@ export class PickField {
   /**
    * The Enter a scanner presses itself. It is held back from the form around the field — which would read it as
    * "save this document" — and answered here: one match is taken without asking, several are offered as a
-   * question, none leaves the code on screen to be dealt with.
+   * question, none leaves the code on screen to be dealt with. The words read are left selected, so the next scan
+   * takes their place instead of being written after them.
    *
    * A person's Enter is left untouched: the list has a row held ready and Material takes it, as anywhere else.
    */
@@ -315,16 +322,25 @@ export class PickField {
       reads(words);
       return;
     }
-    const turn = ++this.asking;
+    const entry = this.entries;
+    this.asking += 1;
     this.noneFound.set(null);
+    this.box().nativeElement.select();
     const found = await this.search()(words);
+    if (entry !== this.entries) return;
+    // The pause's own question for these words, still out, has nothing to add.
+    const turn = ++this.asking;
     this.offered.set(found);
     this.asked.set(true);
     void this.explain(found, words, turn);
     if (found.length === 1) {
-      this.typed.setValue(found[0], { emitEvent: false });
+      this.typed.setValue(this.clearsAfterPick() ? '' : found[0], { emitEvent: false });
       this.picked.emit(found[0]);
       this.scanned.emit(words);
+      // Material writes the row's words into the box a microtask later, which would let the selection go.
+      await Promise.resolve();
+      if (entry === this.entries && document.activeElement === this.box().nativeElement)
+        this.box().nativeElement.select();
     }
   }
 
@@ -369,6 +385,7 @@ export class PickField {
 
   protected take(event: MatAutocompleteSelectedEvent): void {
     const option = event.option.value as PickOption | null;
+    this.entries += 1;
     this.picked.emit(option);
     if (this.clearsAfterPick()) this.typed.setValue('');
   }

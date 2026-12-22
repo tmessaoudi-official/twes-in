@@ -37,8 +37,8 @@ import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
 import { refusedError } from '../shared/form/refusal-words';
 import { unsavedChanges } from '../shared/form/dirty-count';
 import { typedText } from '../shared/form/typed-text';
-import { buildFormGroup } from '../shared/form/form-builder';
-import { liveRecord } from '../shared/form/live-record';
+import { keptForm } from '../shared/form/kept/kept-form';
+import { liveRecord, type Shown } from '../shared/form/live-record';
 import { PartConflict } from '../shared/form/part-conflict';
 import type { PickOption } from '../shared/form/pick-field';
 import { RecordChanged } from '../shared/form/record-changed';
@@ -166,20 +166,19 @@ export class PurchaseOrderPage {
     return this.mayWrite() && (current === null || current?.status === 'draft');
   });
   /**
-   * What the form is of: the order and its state. Reading the order again yields new objects with the same content and
-   * must not rebuild the form over what is being typed; another order or another state must.
+   * What the form is of: the order and its state. Another order or another state opens a form of its own.
    */
   private readonly formKey = computed(() => {
     const current = this.current();
     return current === undefined ? null : `${current?.id ?? 'new'}|${current?.status ?? 'draft'}`;
   });
-  protected readonly form = computed(() => {
-    if (this.formKey() === null) return null;
-    return untracked(() => {
+  protected readonly form = keptForm({
+    id: this.formKey,
+    descriptor: () => this.descriptor,
+    values: () => {
       const current = this.current();
-      if (current === undefined) return null;
-      return buildFormGroup(this.descriptor, purchaseOrderValues(current, this.vendorId() ?? null));
-    });
+      return current === undefined ? null : purchaseOrderValues(current, this.vendorId() ?? null);
+    },
   });
   /** Bumped to show the saved lines again in place of the ones shown. */
   private readonly linesVersion = signal(0);
@@ -273,6 +272,11 @@ export class PurchaseOrderPage {
   protected readonly vendorShown = computed((): PickOption | null => {
     const vendor = this.vendor();
     return vendor === null ? null : { id: vendor.id, code: vendor.number, name: vendor.name };
+  });
+  /** The vendor the saved order names, which a conflict shows by its name. */
+  protected readonly savedVendor = computed((): PickOption | null => {
+    const current = this.current();
+    return current == null ? null : { id: current.vendorId, code: '', name: current.vendorName };
   });
   protected readonly searchVendors = async (words: string): Promise<readonly PickOption[]> => {
     const companyId = this.company()?.id;
@@ -456,6 +460,8 @@ export class PurchaseOrderPage {
     const companyId = this.company()?.id;
     const current = this.current();
     if (!companyId || !current || this.busy()) return;
+    // The copy takes this page's place, and is made of what is saved: what is typed here is asked about first.
+    if (!(await firstValueFrom(this.unsaved.confirmLeave()))) return;
     const copy = await this.facade.duplicate(companyId, current.id);
     if (copy === null) return;
     this.feedback.success('document.duplicated');
@@ -577,6 +583,7 @@ export class PurchaseOrderPage {
 
   protected async save(): Promise<void> {
     const companyId = this.company()?.id;
+    const showed = this.sync.sending();
     const input = this.collect();
     if (!companyId || input === null) return;
     const id = this.id();
@@ -588,13 +595,13 @@ export class PurchaseOrderPage {
         this.unsaved.savedAndLeaving();
         await this.router.navigate(['/purchases', created.id], { replaceUrl: true });
       } else {
-        await this.refused();
+        await this.refused(showed);
       }
     } else if ((await this.facade.revise(companyId, id, input, this.sync.version())) !== null) {
-      this.revisedHere();
+      this.revisedHere(showed);
       this.feedback.success('purchases.saved');
     } else {
-      await this.refused();
+      await this.refused(showed);
     }
   }
 
@@ -602,26 +609,25 @@ export class PurchaseOrderPage {
    * The form and the lines now stand on what this tab saved: the lines are drawn again from what the API kept, so a
    * price typed « 2,50 » and kept as 2.5 reads as saved rather than as a change.
    */
-  private readonly revisedHere = (): void => {
+  private revisedHere(showed: Shown): void {
     const form = this.form();
-    if (form !== null) this.sync.savedHere(form);
     const lines = this.lines();
     const saved = this.current()?.lines ?? null;
-    if (lines !== null && saved !== null && saved.length === lines.length) {
+    const asSent = JSON.stringify(lines?.getRawValue() ?? []) === showed.parts.get('lines');
+    if (lines !== null && saved !== null && asSent && saved.length === lines.length) {
       // Written into the lines shown rather than drawn again, so the field typed into keeps its place and its focus.
       lines.setValue(linesArray(saved).getRawValue());
       lines.markAsPristine();
       lines.markAsUntouched();
-    } else {
-      this.linesVersion.update((version) => version + 1);
     }
-  };
+    if (form !== null) this.sync.savedHere(form, showed);
+  }
 
   /**
    * A step refused for the state the document has moved to reads it again and says that refusal; a save made over a
    * version saved since is merged and said; any other refusal stays as the screen shows it.
    */
-  private async refused(): Promise<void> {
+  private async refused(showed: Shown): Promise<void> {
     const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
     if (moved !== null) {
       this.facade.clearError();
@@ -632,8 +638,7 @@ export class PurchaseOrderPage {
     }
     if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') {
-        this.revisedHere();
+      if ((await this.sync.savedElsewhere(showed)) === 'mine') {
         this.feedback.success('purchases.saved');
       }
       return;
@@ -655,17 +660,14 @@ export class PurchaseOrderPage {
   protected async send(): Promise<void> {
     const companyId = this.company()?.id;
     const id = this.id();
+    const showed = this.sync.sending();
     const input = this.collect();
     if (!companyId || id === null || input === null) return;
     const kind = kindAmong(this.actions(), 'send');
-    const sent = await this.facade.reviseAndSend(
-      companyId,
-      id,
-      input,
-      this.sync.version(),
-      this.revisedHere,
+    const sent = await this.facade.reviseAndSend(companyId, id, input, this.sync.version(), () =>
+      this.revisedHere(showed),
     );
-    if (sent === null) await this.refused();
+    if (sent === null) await this.refused(showed);
     if (sent === null || kind === undefined) return;
     const next = this.mayReceive()
       ? { key: 'purchases.suggest.receive', run: () => void this.openReceive() }

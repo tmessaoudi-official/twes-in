@@ -23,5 +23,7 @@ describe('the accountant files', () => {
     expect(isPeriod('2026-09-30', '2026-09-01')).toBe(false);
     expect(isPeriod('', '2026-09-30')).toBe(false);
     expect(isPeriod('2026-09-01', '')).toBe(false);
+    // A day no calendar holds is none, whatever its shape and whatever an engine makes of it.
+    expect(isPeriod('2026-02-01', '2026-02-31')).toBe(false);
   });
 });

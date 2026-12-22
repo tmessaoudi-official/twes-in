@@ -57,6 +57,7 @@ export class CameraView implements OnInit {
     this.devices().map((device, index) => ({
       value: device.id,
       label: device.label || 'scan.camera.unnamed',
+      ownWords: device.label !== '',
       params: { number: index + 1 },
       testId: `camera-choice-option-${device.id}`,
     })),

@@ -19,11 +19,11 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { AuthFacade } from '../auth/auth-facade';
 import { CheckPanel, type CheckItem } from '../shared/check/check-panel';
+import { keptForm } from '../shared/form/kept/kept-form';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { RecordChanged } from '../shared/form/record-changed';
 import { liveRecord } from '../shared/form/live-record';
-import { listRecord } from '../shared/form/list-record';
-import { buildFormGroup, formShape } from '../shared/form/form-builder';
+import { editedId, listRecord } from '../shared/form/list-record';
 import type { FormValues } from '../shared/form/form-types';
 import type { EmptyState, ListDescriptor } from '../shared/list/list-types';
 import { DataList, DataListCell } from '../shared/list/data-list';
@@ -180,28 +180,20 @@ export class CustomerPage {
           this.facade.unreadParts(),
         );
   });
-  /**
-   * What the form is of: the customer and the fields shown. Reading the customer again yields new objects with the
-   * same content, and must not rebuild the form over what is being typed; another customer or other fields must.
-   */
-  private readonly formKey = computed(() => {
-    const descriptor = this.descriptor();
-    const current = this.current();
-    if (descriptor === null || current === undefined) return null;
-    return `${current?.id ?? 'new'}|${formShape(descriptor)}`;
-  });
-  protected readonly form = computed(() => {
-    if (this.formKey() === null) return null;
-    return untracked(() => {
-      const descriptor = this.descriptor();
+  /** One form per customer: what it offers, and each save here or elsewhere, comes into it. */
+  protected readonly form = keptForm({
+    id: () => {
+      const current = this.current();
+      return current === undefined ? null : (current?.id ?? 'new');
+    },
+    descriptor: this.descriptor,
+    values: () => {
       const options = this.facade.options();
       const current = this.current();
-      if (descriptor === null || options === null || current === undefined) return null;
-      return buildFormGroup(
-        descriptor,
-        customerValues(current, options, this.facade.customFields()),
-      );
-    });
+      return options === null || current === undefined
+        ? null
+        : customerValues(current, options, this.facade.customFields());
+    },
   });
 
   /** The saved version the form stands on, and what another person's save changed in it. */
@@ -233,10 +225,13 @@ export class CustomerPage {
   protected readonly changes = unsavedChanges(this.form, this.savedValues);
 
   /** The subject of the defaults panel: the customer once it exists. */
-  protected readonly defaultsSubject = computed(() => {
-    const current = this.current();
-    return current && this.standing() ? { customerId: current.id } : null;
-  });
+  protected readonly defaultsSubject = computed(
+    () => {
+      const current = this.current();
+      return current && this.standing() ? { customerId: current.id } : null;
+    },
+    { equal: (a, b) => a?.customerId === b?.customerId },
+  );
 
   /** A contact's own actions: editing under the pointer, removing behind "⋮" as everything destructive is. */
   protected readonly contactList = computed<ListDescriptor<ContactRow>>(() => ({
@@ -273,11 +268,13 @@ export class CustomerPage {
   });
   protected readonly contactTestId = (row: ContactRow): string => `contact-${row.email ?? row.id}`;
   protected readonly contactEditing = signal<ContactRow | 'new' | null>(null);
-  protected readonly contactForm = computed(() => {
-    const editing = this.contactEditing();
-    return editing === null
-      ? null
-      : buildFormGroup(CONTACT_FORM, contactValues(editing === 'new' ? null : editing));
+  protected readonly contactForm = keptForm({
+    id: () => editedId(this.contactEditing()),
+    descriptor: () => CONTACT_FORM,
+    values: () => {
+      const editing = this.contactEditing();
+      return contactValues(editing === 'new' ? null : editing);
+    },
   });
 
   /** The saved version the open contact stands on, and what another person's save changed in it. */
@@ -420,8 +417,7 @@ export class CustomerPage {
 
   protected revert(): void {
     const form = this.form();
-    const saved = this.savedValues();
-    if (form !== null && saved !== null) revertToSaved(form, saved);
+    if (form !== null) revertToSaved(form, this.savedValues());
   }
 
   protected async save(values: FormValues): Promise<void> {
@@ -433,6 +429,7 @@ export class CustomerPage {
       this.feedback.failure('unread.create_held');
       return;
     }
+    const sent = this.sync.sending();
     const typed = customerInput(values, options, this.facade.customFields());
     // With its fields unread the form drew none: what the customer holds goes back as read, as a field left out is emptied.
     const kept = this.facade.customFieldsUnread()
@@ -476,11 +473,12 @@ export class CustomerPage {
       return;
     } else if ((await this.facade.reviseCustomer(companyId, id, input, version)) !== null) {
       const form = this.form();
-      if (form !== null) this.sync.savedHere(form);
+      if (form !== null) this.sync.savedHere(form, sent);
       this.feedback.success('customers.saved');
     } else if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') this.feedback.success('customers.saved');
+      if ((await this.sync.savedElsewhere(sent)) === 'mine')
+        this.feedback.success('customers.saved');
     } else {
       this.showRefused();
     }
@@ -513,6 +511,7 @@ export class CustomerPage {
     const id = this.id();
     const editing = this.contactEditing();
     if (!companyId || id === null || editing === null || this.busy()) return;
+    const sent = this.contactSync.sending();
     const input = contactInput(values);
     const accepted =
       editing === 'new'
@@ -525,10 +524,11 @@ export class CustomerPage {
             this.contactSync.version(),
           );
     if (accepted) {
-      this.contactEditing.set(null);
+      this.contactSync.closeSaved(this.contactForm(), sent, () => this.contactEditing.set(null));
     } else if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.contactSync.savedElsewhere()) === 'mine') this.contactEditing.set(null);
+      if ((await this.contactSync.savedElsewhere(sent)) === 'mine')
+        this.contactSync.closeSaved(this.contactForm(), null, () => this.contactEditing.set(null));
     } else {
       const refused = this.facade.refusals();
       if (refused.length > 0) this.contactEditor()?.showRefused(refused);

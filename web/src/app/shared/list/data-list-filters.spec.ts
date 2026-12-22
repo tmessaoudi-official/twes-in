@@ -88,7 +88,7 @@ const descriptor: ListDescriptor<Doc> = {
 })
 class PagedHost {
   readonly emptyState: EmptyState = { icon: 'description', title: 'd.none' };
-  readonly descriptor = descriptor;
+  descriptor: ListDescriptor<Doc> = descriptor;
   readonly rows = signal<Doc[]>(docs);
   readonly total = signal<number | null>(5);
   readonly queries: ListQuery[] = [];
@@ -122,6 +122,8 @@ class StaticLoader implements TranslateLoader {
         customer: 'Customer',
         none: 'None',
       },
+      // A branch of the texts, as the application's own « import » is.
+      import: { title: 'Import' },
       form: { none_found: 'None found' },
       select: {
         placeholder: 'Choose',
@@ -185,7 +187,11 @@ describe('DataList filters that combine', () => {
     fixture.detectChanges();
   }
 
-  async function mount(queryParams: Record<string, string> = {}, paged = true): Promise<void> {
+  async function mount(
+    queryParams: Record<string, string> = {},
+    paged = true,
+    listed: ListDescriptor<Doc> = descriptor,
+  ): Promise<void> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [PagedHost],
@@ -206,6 +212,7 @@ describe('DataList filters that combine', () => {
       ],
     });
     fixture = TestBed.createComponent(PagedHost);
+    fixture.componentInstance.descriptor = listed;
     if (!paged) fixture.componentInstance.total.set(null);
     await settle();
   }
@@ -249,6 +256,35 @@ describe('DataList filters that combine', () => {
     await toggle('kind', 'credit');
     expect(rowIds()).toEqual(['4', '5']);
     expect(chipKeys()).toEqual(['status:draft', 'status:overdue', 'kind:credit']);
+  });
+
+  it('says a company’s own column and choice as it named them, where a name is also a branch of the texts', async () => {
+    await mount({}, false, {
+      ...descriptor,
+      columns: [
+        ...descriptor.columns,
+        { id: 'own', label: 'import', ownWords: true, value: (row) => row.kind },
+      ],
+      filters: [
+        {
+          id: 'status',
+          label: 'd.status',
+          multiple: true,
+          value: (row) => row.status,
+          options: [{ value: 'draft', label: 'import', ownWords: true }],
+        },
+      ],
+    });
+
+    const headers = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('th'),
+      (header) => header.textContent.trim(),
+    );
+    expect(headers.filter((header) => header.startsWith('import'))).toHaveLength(1);
+    await toggle('status', 'draft');
+    expect(q('list-chip-status:draft')!.textContent).toContain('import');
+    expect(q('list-facet-status')!.textContent).toContain('import');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('[object');
   });
 
   it('takes a chip off, or every one at once', async () => {

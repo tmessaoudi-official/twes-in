@@ -62,8 +62,9 @@ import { unsavedChanges } from '../shared/form/dirty-count';
 import { typedText } from '../shared/form/typed-text';
 import { FileDrop } from '../shared/form/file-drop';
 import { WebParameters } from '../shared/build/web-parameters';
-import { buildFormGroup } from '../shared/form/form-builder';
-import { liveRecord } from '../shared/form/live-record';
+import { keptForm } from '../shared/form/kept/kept-form';
+import { DocumentCustomer } from '../shared/documents/document-customer';
+import { liveRecord, type Shown } from '../shared/form/live-record';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { PartConflict } from '../shared/form/part-conflict';
 import { PickField, type PickOption } from '../shared/form/pick-field';
@@ -255,31 +256,44 @@ export class QuotePage {
     return quoteForm(options, current);
   });
   /**
-   * What the form is of: the quote, its state and the fields shown. Reading the quote again yields new objects with
-   * the same content, and must not rebuild the form over what is being typed; another quote or state must.
+   * What the page is of: the quote and its state. Reading it again yields new objects with the same content, and what it
+   * is chosen from may move; neither starts the form, the lines or the customer anew over what is being typed.
    */
-  private readonly formKey = computed(() => {
-    const descriptor = this.descriptor();
+  private readonly documentKey = computed(() => {
     const current = this.current();
-    if (descriptor === null || current === undefined) return null;
-    return `${current?.id ?? 'new'}|${current?.status ?? 'draft'}|${JSON.stringify(descriptor)}`;
+    return this.options() === null || current === undefined
+      ? null
+      : `${current?.id ?? 'new'}|${current?.status ?? 'draft'}`;
   });
-  protected readonly form = computed(() => {
-    if (this.formKey() === null) return null;
-    return untracked(() => {
-      const descriptor = this.descriptor();
+  protected readonly form = keptForm({
+    id: () => (this.current() === null ? 'new' : this.documentKey()),
+    descriptor: this.descriptor,
+    values: () => {
       const options = this.options();
       const current = this.current();
-      if (descriptor === null || options === null || current === undefined) return null;
-      return buildFormGroup(descriptor, quoteValues(current, options));
-    });
+      return options === null || current === undefined ? null : quoteValues(current, options);
+    },
   });
+  /** Who the quote is for: the picker beside the form, its row read for the regime and the discount it brings. */
+  private readonly named = new DocumentCustomer<CustomerOption>({
+    of: this.documentKey,
+    saved: () => this.current()?.customerId ?? null,
+    read: async (ids) => {
+      const companyId = this.company()?.id;
+      return companyId ? this.facade.readCustomers(companyId, ids) : null;
+    },
+  });
+  protected readonly customer = this.named.row;
+  /** Set while the customer named could not be read: said under the picker, which offers it again. */
+  protected readonly customerUnread = this.named.unread;
+  protected readonly isCustomerConflict = (conflict: { field: string }): boolean =>
+    conflict.field === 'customerId';
   protected readonly isLinesConflict = (conflict: { field: string }): boolean =>
     conflict.field === 'lines';
   /** Bumped to show the saved lines again in place of the ones shown. */
   private readonly linesVersion = signal(0);
   protected readonly lines = computed(() => {
-    if (this.formKey() === null) return null;
+    if (this.documentKey() === null) return null;
     this.linesVersion();
     return untracked(() => {
       const options = this.options();
@@ -308,6 +322,7 @@ export class QuotePage {
     version: () => this.current()?.version ?? null,
     // The lines are one field: a line is never merged with another person's.
     parts: [
+      this.named.part,
       {
         field: 'lines',
         saved: () => {
@@ -392,13 +407,6 @@ export class QuotePage {
     return linesArray(current?.lines ?? [], options, this.customer()).getRawValue();
   });
   protected readonly lineChanges = unsavedChanges(this.lines, this.savedLines);
-  /** Picking someone else, or anyone at all on a new quote. */
-  private readonly customerChanges = computed(() => {
-    const current = this.current();
-    const picked = this.customer()?.id ?? null;
-    if (current === undefined || picked === null) return 0;
-    return picked !== (current?.customerId ?? null) ? 1 : 0;
-  });
 
   /** The number the draft would carry if sent now, said on the question before sending; null until known. */
   private readonly nextNumber = signal<string | null>(null);
@@ -412,7 +420,7 @@ export class QuotePage {
     const current = this.current();
     const number = this.nextNumber();
     const scale = this.scale();
-    const unsaved = this.headerChanges() + this.lineChanges() + this.customerChanges();
+    const unsaved = this.headerChanges() + this.lineChanges() + this.named.changes();
     if (!current || number === null || scale === null || unsaved > 0)
       return { message: 'quotes.actions.send_message' };
     return {
@@ -427,8 +435,6 @@ export class QuotePage {
     };
   }
 
-  /** Who the quote is for, as the picker answered it: the whole row, with what its regime refuses and its discount. */
-  protected readonly customer = signal<CustomerOption | null>(null);
   protected readonly customerShown = computed(() => pickedCustomer(this.customer()));
   /** The quote read rather than filled in, once it no longer changes. */
   protected readonly asView = computed(() => !this.editable() && this.current() != null);
@@ -448,17 +454,8 @@ export class QuotePage {
     if (customer !== null) picked['customerId'] = customer.name;
     return picked;
   });
-  private readonly knownCustomers = new Map<string, CustomerOption>();
-  /**
-   * The read of the customer an open quote names while it is under way, which lands after the quote: every caller
-   * of `collect()` waits for it first, or a save pressed meanwhile is refused as naming nobody and sends nothing.
-   * Null once read, so that nothing waits a turn for no reason.
-   */
-  private customerRead: Promise<void> | null = null;
   /** Set when saving was asked for with nobody named, since the customer is not a field the form can mark. */
   protected readonly customerMissing = signal(false);
-  /** Set while the customer the open quote names could not be read: said under the picker, which offers it again. */
-  protected readonly customerUnread = signal(false);
   private readonly customerReread = viewChild('customerReread', {
     read: ElementRef<HTMLButtonElement>,
   });
@@ -468,7 +465,7 @@ export class QuotePage {
     const companyId = this.company()?.id;
     if (!companyId) return [];
     const found = await this.facade.pickCustomers(companyId, { words });
-    for (const customer of found) this.knownCustomers.set(customer.id, customer);
+    this.named.know(found);
     return found.map((customer) => pickedCustomer(customer) as PickOption);
   };
 
@@ -655,6 +652,8 @@ export class QuotePage {
     const companyId = this.company()?.id;
     const current = this.current();
     if (!companyId || !current || this.busy()) return;
+    // The copy takes this page's place, and is made of what is saved: what is typed here is asked about first.
+    if (!(await firstValueFrom(this.unsaved.confirmLeave()))) return;
     const copy = await this.facade.duplicate(companyId, current.id);
     if (copy === null) return;
     this.feedback.success('document.duplicated');
@@ -694,7 +693,6 @@ export class QuotePage {
   });
 
   constructor() {
-    this.unsaved.declare(this.customerChanges);
     inject(ScreenActions).declare(this.actions);
     // A note's change is announced under the note, never under the quote it delivers, and an invoice's under the
     // invoice: a quote past its draft is read again for how far its notes deliver it and whether its invoice still
@@ -716,7 +714,7 @@ export class QuotePage {
         const current = this.current();
         if (this.lines() === null) return null;
         // An open draft's lines wait for the customer it names, whose regime says which taxes a line takes.
-        if (current && this.editable() && this.customer()?.id !== current.customerId) return null;
+        if (current && this.editable() && !this.named.ready()) return null;
         return { id: current?.id ?? null, editable: this.editable() };
       },
       take: (asked) => this.takeIn(asked),
@@ -806,13 +804,6 @@ export class QuotePage {
         });
       });
     });
-    // A saved quote names its customer by id alone; the picker is shown the row that id resolves to.
-    effect(() => {
-      const companyId = this.company()?.id;
-      const current = this.current();
-      if (!companyId || current === undefined || current === null) return;
-      untracked(() => this.readCustomerOf(companyId, current));
-    });
     // Waits for the new quote and its options only, then forgets the customer from the address.
     effect(() => {
       const customerId = this.customerId();
@@ -827,7 +818,7 @@ export class QuotePage {
         });
         const [found] = await this.facade.pickCustomers(companyId, { ids: [customerId] });
         if (found === undefined) return;
-        this.knownCustomers.set(found.id, found);
+        this.named.know([found]);
         this.chooseCustomer({ id: found.id, code: found.number, name: found.name });
       });
     });
@@ -835,41 +826,13 @@ export class QuotePage {
 
   /** The customer the open quote names, read again after a read that failed. */
   protected rereadCustomer(): void {
-    const companyId = this.company()?.id;
-    const current = this.current();
-    if (companyId && current) this.readCustomerOf(companyId, current);
-  }
-
-  /**
-   * Reads the row of the customer the quote names, kept in `customerRead` while under way. A read that fails leaves the
-   * quote naming its customer: it is said as unread, with a way to read it again, never as nobody named.
-   */
-  private readCustomerOf(companyId: string, current: QuoteRow): void {
-    const customerId = current.customerId;
-    const read = (async () => {
-      if (this.customer()?.id === customerId) return;
-      const known = this.knownCustomers.get(customerId);
-      const found = known ? [known] : await this.facade.readCustomers(companyId, [customerId]);
-      this.customerUnread.set(found === null);
-      if (found === null) return;
-      const [named] = found;
-      if (named) this.knownCustomers.set(named.id, named);
-      this.customer.set(named ?? null);
-    })();
-    this.customerRead = read;
-    const done = (): void => {
-      if (this.customerRead === read) this.customerRead = null;
-    };
-    void read.then(done, done);
+    this.named.readAgain();
   }
 
   /** Naming another customer discounts the lines nobody discounted by hand as that customer's would be. */
   protected chooseCustomer(option: PickOption | null): void {
-    const customer = option === null ? null : (this.knownCustomers.get(option.id) ?? null);
-    this.customer.set(customer);
+    const customer = this.named.choose(option?.id ?? null);
     this.customerMissing.set(customer === null);
-    // A customer picked is named by the person: the one the page could not read no longer matters.
-    if (customer !== null) this.customerUnread.set(false);
     this.customerRefused.set(null);
     if (this.error() === 'customer_unavailable') this.facade.clearError();
     const rate = customer?.defaultDiscountRate ?? '';
@@ -884,7 +847,8 @@ export class QuotePage {
 
   protected async save(): Promise<void> {
     const companyId = this.company()?.id;
-    if (this.customerRead !== null) await this.customerRead;
+    if (this.named.reading() !== null) await this.named.reading();
+    const showed = this.sync.sending();
     const input = this.collect();
     if (!companyId || input === null) return;
     const id = this.id();
@@ -897,27 +861,27 @@ export class QuotePage {
         this.handedOver = true;
         await this.router.navigate(['/quotes', created.id], { replaceUrl: true });
       } else {
-        await this.refused();
+        await this.refused(showed);
       }
     } else if ((await this.facade.revise(companyId, id, input, this.sync.version())) !== null) {
-      this.revisedHere();
+      this.revisedHere(showed);
       this.feedback.success('quotes.saved');
     } else {
-      await this.refused();
+      await this.refused(showed);
     }
   }
 
   /** The form now stands on what this tab saved, before anything else is asked of the quote. */
-  private readonly revisedHere = (): void => {
+  private revisedHere(showed: Shown): void {
     const form = this.form();
-    if (form !== null) this.sync.savedHere(form);
-  };
+    if (form !== null) this.sync.savedHere(form, showed);
+  }
 
   /**
    * A step refused for the state the document has moved to reads it again and says that refusal; a save made over a
    * version saved since is merged and said; any other refusal stays as the screen shows it.
    */
-  private async refused(): Promise<void> {
+  private async refused(showed: Shown): Promise<void> {
     const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
     if (moved !== null) {
       this.facade.clearError();
@@ -928,8 +892,7 @@ export class QuotePage {
     }
     if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') {
-        this.revisedHere();
+      if ((await this.sync.savedElsewhere(showed)) === 'mine') {
         this.feedback.success('quotes.saved');
       }
       return;
@@ -958,21 +921,18 @@ export class QuotePage {
   protected async send(): Promise<void> {
     const companyId = this.company()?.id;
     const id = this.id();
-    if (this.customerRead !== null) await this.customerRead;
+    if (this.named.reading() !== null) await this.named.reading();
+    const showed = this.sync.sending();
     const input = this.collect();
     // The form is built only once the options are read, so a collected input has them.
     const options = this.options();
     if (!companyId || id === null || input === null || options === null) return;
     // Read before sending: once sent, the screen declares what a sent quote offers.
     const kind = kindAmong(this.actions(), 'send');
-    const sent = await this.facade.reviseAndSend(
-      companyId,
-      id,
-      input,
-      this.sync.version(),
-      this.revisedHere,
+    const sent = await this.facade.reviseAndSend(companyId, id, input, this.sync.version(), () =>
+      this.revisedHere(showed),
     );
-    if (sent === null) await this.refused();
+    if (sent === null) await this.refused(showed);
     if (sent !== null && kind !== undefined) {
       const total = {
         amount: sent.total,
@@ -1224,14 +1184,17 @@ export class QuotePage {
       this.feedback.effect('quotes.cancelled', {}, kind);
   }
 
-  protected async upload(file: File): Promise<void> {
+  /** Keeps a file on the quote open when the files were chosen, whatever is open once the last one is sent. */
+  protected readonly attaching = computed(() => {
     const companyId = this.company()?.id;
     const id = this.id();
-    if (!companyId || id === null || this.busy()) return;
-    if (await this.facade.attach(companyId, id, file)) {
+    if (!companyId || id === null) return null;
+    return async (file: File): Promise<boolean> => {
+      if (!(await this.facade.attach(companyId, id, file))) return false;
       this.feedback.success('quotes.attachments.added', { name: file.name });
-    }
-  }
+      return true;
+    };
+  });
 
   protected async detach(attachment: QuoteAttachment): Promise<void> {
     const companyId = this.company()?.id;

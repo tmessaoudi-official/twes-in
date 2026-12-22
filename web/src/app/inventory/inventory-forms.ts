@@ -659,7 +659,7 @@ export function locationForm(
               (editing === null || location.establishmentId === editing.establishmentId)
             );
           })
-          .map(([id, label]) => ({ value: id, label }));
+          .map(([id, label]) => ({ value: id, label, ownWords: true }));
 
   return {
     id: 'stock-location',
@@ -795,6 +795,7 @@ export function movementForm(
                   options: [...locationLabels(locations)].map(([id, label]) => ({
                     value: id,
                     label,
+                    ownWords: true,
                   })),
                 },
               ]),
@@ -809,6 +810,7 @@ export function movementForm(
                   options: [...locationLabels(locations)].map(([id, label]) => ({
                     value: id,
                     label,
+                    ownWords: true,
                   })),
                 },
               ]

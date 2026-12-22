@@ -321,7 +321,7 @@ describe('vendor forms', () => {
     expect(categoryField(vendorForm(options))).toBeUndefined();
     expect(categoryField(vendorForm(withCategories))?.options).toEqual([
       { value: '', label: 'expenses.form.no_category' },
-      { value: 'k1', label: 'Fournitures' },
+      { value: 'k1', label: 'Fournitures', ownWords: true },
     ]);
     expect(
       categoryField(vendorForm(withCategories, 'k2'))?.options?.map((option) => option.value),

@@ -10,7 +10,6 @@ import {
   ElementRef,
   inject,
   Injector,
-  linkedSignal,
   OnInit,
   signal,
   untracked,
@@ -35,17 +34,12 @@ import type { FieldError } from '../shared/form/form-builder';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { PickField, type PickOption } from '../shared/form/pick-field';
 import { type Scan, ScanBus, type ScanOutcome } from '../shared/scan/scan-bus';
-import {
-  buildFormGroup,
-  valuesAsTyped,
-  type DescriptorFormGroup,
-} from '../shared/form/form-builder';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
-import { listRecord } from '../shared/form/list-record';
+import { editedId, listRecord } from '../shared/form/list-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import { ThemeFacade } from '../shared/theme/theme-facade';
 import { AmountPipe, MeasurePipe } from '../shared/i18n/format-pipes';
-import type { FormDescriptor, FormValues } from '../shared/form/form-types';
+import type { FormValues } from '../shared/form/form-types';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { Label } from '../shared/a11y/label';
 import { InventoryFacade } from './inventory-facade';
@@ -174,6 +168,7 @@ import {
 import { COARSE_POINTER } from '../shared/ui/pointer';
 import { WINDOW_CLASS } from '../shared/ui/window-class';
 import { typedText } from '../shared/form/typed-text';
+import { keptForm } from '../shared/form/kept/kept-form';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
 import { FormatFacade } from '../shared/i18n/format-facade';
@@ -839,19 +834,13 @@ export class StockMapPage implements OnInit {
       this.floor(),
     );
   });
-  protected readonly drawingFormGroup = linkedSignal<
-    { editing: string | null; descriptor: FormDescriptor | null },
-    DescriptorFormGroup | null
-  >({
-    source: () => ({ editing: this.editing(), descriptor: this.drawingDescriptor() }),
-    computation: ({ editing, descriptor }, previous) => {
-      if (editing === null || descriptor === null) return null;
-      const typed =
-        previous?.value && previous.source.editing === editing
-          ? valuesAsTyped(previous.value)
-          : null;
-
-      return buildFormGroup(descriptor, typed ?? untracked(() => this.drawingValuesOf(editing)));
+  /** The form of the rectangle being edited: a place added or renamed meanwhile comes into it, over nothing typed. */
+  protected readonly drawingFormGroup = keptForm({
+    id: () => this.editing(),
+    descriptor: this.drawingDescriptor,
+    values: () => {
+      const editing = this.editing();
+      return editing === null ? null : this.drawingValuesOf(editing);
     },
   });
 
@@ -875,32 +864,20 @@ export class StockMapPage implements OnInit {
 
     return floorForm(options, editing === 'new' ? null : editing);
   });
-  protected readonly floorFormGroup = linkedSignal<
-    { editing: StockFloorRow | 'new' | null; descriptor: FormDescriptor | null },
-    DescriptorFormGroup | null
-  >({
-    source: () => ({ editing: this.editingFloor(), descriptor: this.floorDescriptor() }),
-    computation: ({ editing, descriptor }, previous) => {
-      if (editing === null || descriptor === null) return null;
-      const typed =
-        previous?.value && previous.source.editing === editing
-          ? valuesAsTyped(previous.value)
-          : null;
-
-      return buildFormGroup(
-        descriptor,
-        typed ??
-          untracked(() =>
-            floorValues(
-              editing === 'new' ? null : editing,
-              this.facade.options() ?? {
-                establishments: [],
-                planShapes: [],
-                structureShapes: [],
-                sharedLocationCode: 'in_hand',
-              },
-            ),
-          ),
+  /** The form of the floor being edited: options read again come into it, over nothing typed. */
+  protected readonly floorFormGroup = keptForm({
+    id: () => editedId(this.editingFloor()),
+    descriptor: this.floorDescriptor,
+    values: () => {
+      const editing = this.editingFloor();
+      return floorValues(
+        editing === 'new' ? null : editing,
+        this.facade.options() ?? {
+          establishments: [],
+          planShapes: [],
+          structureShapes: [],
+          sharedLocationCode: 'in_hand',
+        },
       );
     },
   });
@@ -1037,12 +1014,12 @@ export class StockMapPage implements OnInit {
 
   /**
    * Consulter or Aménager. Leaving Aménager loses nothing: the draft stays, in the page and in this browser, and is
-   * on the board again on the way back, so the switch asks nothing.
+   * on the board again on the way back, so the switch asks nothing but for a floor's own form, which no draft keeps.
    */
   protected async chooseMode(mode: PlanMode): Promise<void> {
     if (mode === (this.arranging() ? 'arrange' : 'read')) return;
 
-    if (mode === 'read') this.putToolsDown();
+    if (mode === 'read' && !(await this.leavingFloor(() => this.putToolsDown()))) return;
     await this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { mode: mode === 'arrange' ? 'arrange' : null },
@@ -1668,14 +1645,16 @@ export class StockMapPage implements OnInit {
   }
 
   private openDrawing(id: string): void {
-    this.facade.clearError();
-    this.endMovement();
-    this.editingFloor.set(null);
-    this.editingStructure.set(null);
-    this.selectedStructureId.set(null);
-    this.repeating.set(false);
-    this.chooseOnly(id);
-    this.editing.set(id);
+    void this.leavingFloor(() => {
+      this.facade.clearError();
+      this.endMovement();
+      this.editingFloor.set(null);
+      this.editingStructure.set(null);
+      this.selectedStructureId.set(null);
+      this.repeating.set(false);
+      this.chooseOnly(id);
+      this.editing.set(id);
+    });
   }
 
   /** « Fermer »: the form goes, what it changed stays in the draft. */
@@ -2669,27 +2648,15 @@ export class StockMapPage implements OnInit {
     this.editingStructure() === null ? null : structureForm(),
   );
 
-  protected readonly structureFormGroup = linkedSignal<
-    { editing: string | null; descriptor: FormDescriptor | null },
-    DescriptorFormGroup | null
-  >({
-    source: () => ({ editing: this.editingStructure(), descriptor: this.structureDescriptor() }),
-    computation: ({ editing, descriptor }, previous) => {
-      if (editing === null || descriptor === null) return null;
-      const typed =
-        previous?.value && previous.source.editing === editing
-          ? valuesAsTyped(previous.value)
-          : null;
-
-      return buildFormGroup(
-        descriptor,
-        typed ??
-          untracked(() =>
-            structureValues(
-              this.builtRows().find((piece) => piece.id === editing) ?? null,
-              this.structureTools(),
-            ),
-          ),
+  /** The form of the piece of the building being edited. */
+  protected readonly structureFormGroup = keptForm({
+    id: () => this.editingStructure(),
+    descriptor: this.structureDescriptor,
+    values: () => {
+      const editing = this.editingStructure();
+      return structureValues(
+        this.builtRows().find((piece) => piece.id === editing) ?? null,
+        this.structureTools(),
       );
     },
   });
@@ -2795,13 +2762,15 @@ export class StockMapPage implements OnInit {
    */
   protected openStructure(target: StockStructureRow): void {
     if (!this.arranging()) return;
-    this.facade.clearError();
-    this.editing.set(null);
-    this.editingFloor.set(null);
-    this.repeating.set(false);
-    this.chooseOnly(null);
-    this.editingStructure.set(target.id);
-    this.selectedStructureId.set(target.id);
+    void this.leavingFloor(() => {
+      this.facade.clearError();
+      this.editing.set(null);
+      this.editingFloor.set(null);
+      this.repeating.set(false);
+      this.chooseOnly(null);
+      this.editingStructure.set(target.id);
+      this.selectedStructureId.set(target.id);
+    });
   }
 
   /** « Fermer »: the form goes, what it changed stays in the draft. */
@@ -2816,10 +2785,17 @@ export class StockMapPage implements OnInit {
   }
 
   protected openFloor(target: StockFloorRow | 'new'): void {
-    this.facade.clearError();
-    this.editing.set(null);
-    this.editingStructure.set(null);
-    this.editingFloor.set(target);
+    void this.leavingFloor(() => {
+      this.facade.clearError();
+      this.editing.set(null);
+      this.editingStructure.set(null);
+      this.editingFloor.set(target);
+    });
+  }
+
+  /** Runs what puts the floor's form away once what is typed in it may be lost; at once when none is open. */
+  private leavingFloor(go: () => void): Promise<boolean> {
+    return this.floorSync.leaving(go);
   }
 
   protected cancelFloor(): void {
@@ -2831,6 +2807,7 @@ export class StockMapPage implements OnInit {
     const companyId = this.company()?.id;
     const editing = this.editingFloor();
     if (!companyId || editing === null || this.busy()) return;
+    const sent = this.floorSync.sending();
 
     // What the form does not show, the plan image, is carried from the floor as it stands now, not as it was opened.
     const row =
@@ -2847,12 +2824,12 @@ export class StockMapPage implements OnInit {
             this.floorSync.version(),
           );
     if (accepted) {
-      this.editingFloor.set(null);
+      this.floorSync.closeSaved(this.floorFormGroup(), sent, () => this.editingFloor.set(null));
       this.feedback.success('inventory.plan.floor_saved');
     } else if (this.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.floorSync.savedElsewhere()) === 'mine') {
-        this.editingFloor.set(null);
+      if ((await this.floorSync.savedElsewhere(sent)) === 'mine') {
+        this.floorSync.closeSaved(this.floorFormGroup(), null, () => this.editingFloor.set(null));
         this.feedback.success('inventory.plan.floor_saved');
       }
     } else {

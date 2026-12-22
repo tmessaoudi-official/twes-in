@@ -106,6 +106,7 @@ export function companiesListOf(
         options: countriesNamed(countries, language).map(({ code, label }) => ({
           value: code,
           label,
+          ownWords: true,
         })),
       },
     ],

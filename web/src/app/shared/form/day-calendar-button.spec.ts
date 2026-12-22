@@ -98,4 +98,16 @@ describe('DayCalendarButton', () => {
     expect(calendar()).toBeNull();
     expect(fixture.componentInstance.control.value).toBe('2026-09-05');
   });
+
+  it('offers no calendar while the field is disabled, and offers it again once it is not', async () => {
+    const opener = (): HTMLButtonElement =>
+      fixture.nativeElement.querySelector('[data-testid="day-calendar-open"]');
+    fixture.componentInstance.control.disable();
+    await settle();
+    expect(opener().disabled).toBe(true);
+
+    fixture.componentInstance.control.enable();
+    await settle();
+    expect(opener().disabled).toBe(false);
+  });
 });

@@ -22,7 +22,7 @@ uses=0
 for file in "${files[@]}"; do
   while IFS= read -r hit; do
     [[ -z "$hit" ]] && continue
-    printf 'role-names: FAIL — %s:%s builds a roles. key by hand: a role a company named reads « roles.<name> »; write `name | roleKey | translate`\n' "$file" "$hit"
+    printf 'role-names: FAIL — %s:%s builds a roles. key by hand: a role a company named reads « roles.<name> »; write `name | roleKey`\n' "$file" "$hit"
     status=1
   done < <(grep -nE "'roles\.' *\+" "$root/$file" | cut -d: -f1)
   n=$(grep -oE '\| *roleKey\b' "$root/$file" | wc -l)

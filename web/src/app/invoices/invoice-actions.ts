@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -191,6 +192,7 @@ export class InvoiceActions {
   private readonly format = inject(FormatFacade);
   private readonly texts = inject(TextsParts);
   private readonly deletes = inject(RecordDeletes);
+  private readonly unsaved = inject(UnsavedChanges);
   private readonly translate = inject(TranslateService);
   private readonly refusalFigures = inject(RefusalFigures);
 
@@ -503,6 +505,8 @@ export class InvoiceActions {
   private async duplicate(invoice: InvoiceRow): Promise<void> {
     const companyId = this.companyId();
     if (!companyId || this.facade.busy()) return;
+    // The copy takes the document's place, and is made of what is saved: what is typed on it is asked about first.
+    if (!(await firstValueFrom(this.unsaved.confirmLeave()))) return;
     const copy = await this.facade.duplicate(companyId, invoice.id);
     if (copy !== null) {
       this.feedback.success('document.duplicated');

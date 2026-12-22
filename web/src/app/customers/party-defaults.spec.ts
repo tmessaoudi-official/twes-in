@@ -78,6 +78,12 @@ describe('PartyDefaults', () => {
     fixture = TestBed.createComponent(PartyDefaults);
     fixture.componentRef.setInput('subject', { customerId: 'k1' });
     fixture.detectChanges();
+    await settle();
+  }
+
+  /** The form comes a turn after the reading it waits for. */
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -178,8 +184,7 @@ describe('PartyDefaults', () => {
 
     fixture.componentRef.setInput('subject', { customerId: 'k2' });
     fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await settle();
 
     expect(facade.load).toHaveBeenLastCalledWith('c1', { customerId: 'k2' });
     expect((q('field-document__payment_terms_days') as HTMLInputElement).value).toBe('60');
@@ -270,5 +275,63 @@ describe('PartyDefaults', () => {
     q('party-defaults-retry')!.click();
 
     expect(facade.load).toHaveBeenCalledTimes(before + 1);
+  });
+
+  const discount: SettingRow = {
+    ...terms,
+    key: 'document.quote_validity_days',
+    labelKey: 'settings.document.quote_validity_days',
+    levels: [{ level: 'customer', value: 15 }],
+    versions: { customer: 1 },
+  };
+  function type(testId: string, value: string): void {
+    const input = q(testId) as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+
+  it('keeps what is typed when the same subject is handed over again as a new object', async () => {
+    await open();
+    type('field-document__payment_terms_days', '10');
+    facade.load.mockClear();
+
+    fixture.componentRef.setInput('subject', { customerId: 'k1' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(facade.load).not.toHaveBeenCalled();
+    expect((q('field-document__payment_terms_days') as HTMLInputElement).value).toBe('10');
+  });
+
+  it('gives a key up and keeps what is typed in the others', async () => {
+    rows.set([terms, discount]);
+    await open();
+    type('field-document__payment_terms_days', '10');
+    facade.reset.mockImplementation(async () => {
+      rows.set([terms, { ...discount, levels: [], versions: {} }]);
+      return true;
+    });
+
+    q('party-defaults-reset-document.quote_validity_days')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect((q('field-document__quote_validity_days') as HTMLInputElement).value).toBe('30');
+    expect((q('field-document__payment_terms_days') as HTMLInputElement).value).toBe('10');
+  });
+
+  it('keeps what is typed when a read that failed is asked again', async () => {
+    await open();
+    type('field-document__payment_terms_days', '10');
+    readFailed.set(true);
+    error.set('network');
+    fixture.detectChanges();
+
+    q('party-defaults-retry')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect((q('field-document__payment_terms_days') as HTMLInputElement).value).toBe('10');
   });
 });

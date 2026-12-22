@@ -2,7 +2,7 @@
 
 import type { InvoiceOptions } from '../invoices/invoices-types';
 import { lineDiscount, type LinesArray } from '../invoices/invoice-forms';
-import type { FormDescriptor, FormField, FormValues } from '../shared/form/form-types';
+import type { FieldOption, FormDescriptor, FormField, FormValues } from '../shared/form/form-types';
 import { filterValues, idValues, rangeParams } from '../shared/list/list-filters';
 import type { ListDescriptor, ListQuery } from '../shared/list/list-types';
 import { AMOUNT_WIDTH } from '../shared/list/list-view';
@@ -171,7 +171,7 @@ export function quoteForm(
   options: InvoiceOptions,
   current: QuoteRow | null = null,
 ): FormDescriptor {
-  const establishments = options.establishments.map((establishment) => ({
+  const establishments: FieldOption[] = options.establishments.map((establishment) => ({
     value: establishment.id,
     label: `${establishment.code} · ${establishment.name}`,
   }));
@@ -180,7 +180,7 @@ export function quoteForm(
     establishmentId !== null &&
     !establishments.some((option) => option.value === establishmentId)
   ) {
-    establishments.push({ value: establishmentId, label: establishmentId });
+    establishments.push({ value: establishmentId, label: establishmentId, ownWords: true });
   }
 
   return {

@@ -163,6 +163,7 @@ export function vendorForm(
   const identifiers: FormField[] = options.identifiers.map((identifier) => ({
     id: IDENTIFIER_PREFIX + identifier.key,
     label: identifier.label,
+    ownWords: true,
     kind: 'text',
     maxLength: 64,
     ...(identifier.pattern ? { pattern: identifier.pattern } : {}),
@@ -282,7 +283,11 @@ export function vendorForm(
                   { value: '', label: 'expenses.form.no_category' },
                   ...options.expenseCategories
                     .filter((category) => category.active || category.id === held)
-                    .map((category) => ({ value: category.id, label: category.name })),
+                    .map((category) => ({
+                      value: category.id,
+                      label: category.name,
+                      ownWords: true,
+                    })),
                 ],
                 hint: 'expenses.form.category_hint',
               },

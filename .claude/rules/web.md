@@ -60,7 +60,7 @@ the end of § Lessons here.
   - `new-key-told.sh` (N opens a new record on the list whose address its creation extends, `newOnThisList`: every button in a template leading to a `*-nav.ts` creation route `/x/new` names the person's key, `[attr.aria-keyshortcuts]="newKey()"` and the `keyName(newKey())` hint drawn in it, and a creation no button leads to reds; a floor of 8 routes)
   - `page-sizes.sh` (every list offers the same page sizes, `LIST_PAGE_SIZES` in `shared/list/page-sizes.ts`, the « Lignes par page » choices, through DataList's one paginator, up to what its API answers a page, a person who chose more told under the pages: `API_PAGE_MAX` equal to API Platform's `pagination_maximum_items_per_page`, the texts list's `TEXTS_PAGE_MAX` to `app.texts.catalogue_page_max`; an operation's own `paginationMaximumItemsPerPage` says `// page-max: <list>`, another paginator or sizes of its own red)
   - `editors-addressed.sh` (a list whose rows open an editor on the same page, every component calling `listRecord(`, opens it from the row's name as « Modifier » does and names the open row in the address, `?open=<id>`, through `editorOnAddress`, `shared/list/editor-address.ts`, so a copied address opens it again; or a line says `// editor-address: <why>` (a tab the address does not name, rows drawn on a plan); a floor of 11, today's count). An editor opened by a press (a button, a link, a menu's item) takes the cursor to its first field, `DescriptorForm`'s `focusOnOpen`; an editor shown by itself, or by choosing a tab (`role="tab"`, `LastPress`), leaves the cursor where it was, and so does a save (`data-saves`, which `RecordBar` and `DocumentActions` put on theirs), though a new record saved draws its form again at its own address
-  - `role-names.sh` (a role's name reaches a template through the `roleKey` pipe, `shared/i18n/role-key.ts`, never `'roles.' + name`, which reads a company's own role as « roles.<name> »; a floor of 8 uses)
+  - `role-names.sh` (a role's name reaches a template through the `roleKey` pipe, `shared/i18n/role-key.ts`, which translates the shipped ones itself, never `'roles.' + name`, which reads a company's own role as « roles.<name> »; a floor of 8 uses)
   - `interceptor-failures.sh` (an interceptor saying a refusal, which `saidAlready` then keeps the screen from saying, says it through `failure()`, kept until closed, never `notice()`; the submission interceptor is listed with its ruled reason; a floor of 5, today's count)
   - `list-retry.sh` (every `<app-data-list>` binding `[failed]` binds `(retry)` or `(queryChange)` on its tag, so DataList's « Réessayer » reads the list again: a paged list asks its page again, another hands `(retry)` to a method reading as on opening, the activity bar showing it; and takes `[failed]` from a facade's `readFailed()`, never its whole `error()`, which a refused save sets too; a floor of 31, today's count; the lists told a refused filter match `web/src/app/filters-sent-as.spec.ts`'s rows folder by folder, so a list naming its refused filter is held to what its read sends)
   - `read-retry.sh` (a page that could not read something says so through the one shared line, `<app-read-failed>`, `shared/feedback/read-failed.ts`, which binds `(retry)` on its tag to a method reading as on opening and offers « Réessayer » only after a read failed, `[retryable]="readFailed()"` where a refused save sets the same error; no page draws its own `'feedback.retry'` button but the shared line, DataList, the activity bar and a home panel (`feedback.retry_panel`); a line offering no retry says `<!-- read-retry: <why> -->`; a floor of 44, today's count)
@@ -111,10 +111,15 @@ the end of § Lessons here.
   `make web-tools CMD='npx tsc -p tsconfig.spec.json --noEmit'` type-checks them all in a minute (`TextQuery.forms`, 2026-11-05).
   Vitest strips types, so a green spec says nothing of the code it tests either: a guard typed `string` handed to `.find()`
   over `string | null` passed its spec and stopped the image build. Add `tsc -p tsconfig.app.json --noEmit` (2026-11-08).
-- A `FormGroup` built in a `computed` over facade signals is rebuilt by any reload that returns equal data as new
-  objects, discarding what was typed (2026-09-14: revising a product right after creating it saved the old price and
-  said "saved"). Key the form on the record's id and the descriptor's content, and read its inputs `untracked`. A list
-  read after the form opened does the same; a `linkedSignal` over what is edited rebuilds over the typed values.
+- A `FormGroup` built in a `computed`, a `linkedSignal` or an `effect` is built again by any reload, list or right it reads,
+  over what is being typed. A page's or an editor's form is `keptForm({ id, state?, descriptor, values })` (`shared/form/kept/`;
+  ESLint refuses `buildFormGroup` there): one form per record and state, which follows its descriptor in place. What sits beside it is held
+  the same way: a document's customer by `DocumentCustomer`, a value typed outside a form by `typedOver`, a saved value written
+  into a form by `writeSaved` (a listener that reacts to typing skips `fromSave()`). « Dupliquer » and another row opened over
+  what is typed ask first (`UnsavedChanges.leaving`, `listRecord`'s `leaving` and `beside`).
+- A name somebody gave (a custom field and its choices, a tax, a group, a vendor) never goes through the translation: « import » or
+  « documents » is a branch of the texts, and `instant` hands back the whole object. A field, a column or an option holding one
+  says `ownWords: true`, and what draws a label reads it through the `words` pipe or `wordsOf` (`shared/i18n/words/`).
 - A PUT body that echoes a read row with its `id` answers 400 ("Cannot find object to populate"). An e2e cleanup that
   never checks its `fetch` status hides that, and leaks rows into the shared database: throw on `!response.ok`.
 - Playwright's `page.request` does not send the session cookie (`Secure`, `SameSite=Strict`) to the local http stack, so
@@ -294,7 +299,7 @@ the end of § Lessons here.
   asked; `first-page-imports.sh` walks `main.ts`'s value imports and refuses the dialog packages (S5.55, 2026-11-11).
 - A part another feature answers for a record or a list (custom fields, groups, locations, a new record's defaults) is
   read through `readPart` (`shared/errors/read-part.ts`) with what the screen holds, so its refusal keeps that (empty on a
-  first read) and names the part, never the page; a page keys its form on `formShape`, so a mark never rebuilds it (S5.59).
+  first read) and names the part, never the page; `keptForm` takes a mark without a new form (S5.59).
   A form says it in place through `FormField.unread` / `FormSection.unread`, a list through `<app-unread-parts>`. A select whose
   choices are unread keeps the value it holds (the builder skips `oneOf`), and a save sends back what it could not draw,
   as a field left out is emptied by the API; a NEW record is held while a part it prefills from is unread

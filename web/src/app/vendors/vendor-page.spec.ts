@@ -645,4 +645,34 @@ describe('VendorPage', () => {
 
     expect(facade.loadVendor).toHaveBeenCalledTimes(before + 1);
   });
+
+  it('puts a new vendor back to what its form opened on', async () => {
+    await open(undefined);
+    const country = (q('field-countryCode') as HTMLInputElement).value;
+    expect(country).toBe('TN');
+    type('field-name', 'Sotumag');
+    type('field-countryCode', 'FR');
+    await settle();
+
+    q('record-revert')!.click();
+    await settle();
+
+    expect((q('field-name') as HTMLInputElement).value).toBe('');
+    expect((q('field-countryCode') as HTMLInputElement).value).toBe('TN');
+    expect(q('record-changes')).toBeNull();
+  });
+
+  it('keeps what is typed when a category is renamed elsewhere, its new name offered', async () => {
+    const categories = [{ id: 'k1', name: 'Fournitures', active: true }];
+    optionsShown.set({ ...options, expenseCategories: categories });
+    vendor.set({ ...sotumag, defaultExpenseCategoryId: 'k1' });
+    await open('v1');
+    type('field-name', 'Sotumag & fils');
+
+    optionsShown.set({ ...options, expenseCategories: [{ ...categories[0]!, name: 'Papeterie' }] });
+    await settle();
+
+    expect((q('field-name') as HTMLInputElement).value).toBe('Sotumag & fils');
+    expect(q('field-defaultExpenseCategoryId')?.textContent).toContain('Papeterie');
+  });
 });

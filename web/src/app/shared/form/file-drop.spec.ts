@@ -23,6 +23,8 @@ class StaticLoader implements TranslateLoader {
           refused: 'Not accepted: {{types}}.',
           too_large: 'Over {{size}}.',
           empty_said: 'Empty: choose another.',
+          not_kept: 'Not attached: {{names}}.',
+          one_only: 'One file at a time.',
           mb: '{{count}} MB',
           kb: '{{count}} KB',
         },
@@ -71,6 +73,29 @@ class RefusedHost {
 })
 class CountedHost {}
 
+@Component({
+  imports: [FileDrop],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<app-file-drop
+    label="Attach files"
+    accept="application/pdf"
+    testId="several"
+    [several]="keep()"
+  />`,
+})
+class SeveralHost {
+  readonly sent: string[] = [];
+  /** The names the API refuses. */
+  refuses: readonly string[] = [];
+  readonly keep = signal((file: File): Promise<boolean> => {
+    this.sent.push(file.name);
+    return Promise.resolve(!this.refuses.includes(file.name));
+  });
+}
+
+const bare = (text: string | null | undefined): string | undefined =>
+  text?.replace(/[\u2068\u2069]/g, '');
+
 describe('FileDrop', () => {
   let fixture: ComponentFixture<Host>;
   const q = (id: string): HTMLElement | null =>
@@ -87,6 +112,24 @@ describe('FileDrop', () => {
     event.dataTransfer = { files: { item: () => file, length: 1 } };
     q('file-drop-zone')!.dispatchEvent(event);
     await settle();
+  };
+
+  const dropAll = async (on: ComponentFixture<unknown>, files: File[]): Promise<void> => {
+    const event = new Event('drop', { bubbles: true, cancelable: true }) as Event & {
+      dataTransfer: unknown;
+    };
+    event.dataTransfer = {
+      files: { item: (at: number) => files[at] ?? null, length: files.length },
+    };
+    (on.nativeElement as HTMLElement)
+      .querySelector('[data-testid="file-drop-zone"]')!
+      .dispatchEvent(event);
+    for (let turn = 0; turn < files.length + 2; turn += 1) {
+      await Promise.resolve();
+      on.detectChanges();
+      await on.whenStable();
+    }
+    on.detectChanges();
   };
 
   beforeEach(async () => {
@@ -142,6 +185,72 @@ describe('FileDrop', () => {
     await drop(big);
     expect(fixture.componentInstance.got).toEqual([]);
     expect(q('file-drop-refused')!.textContent).toContain('Over 2 MB.');
+  });
+
+  it('refuses several files where one is wanted, and says so, rather than keeping the first in silence', async () => {
+    await dropAll(fixture, [
+      new File(['x'], 'a.png', { type: 'image/png' }),
+      new File(['y'], 'b.png', { type: 'image/png' }),
+    ]);
+
+    expect(fixture.componentInstance.got).toEqual([]);
+    expect(q('file-drop-refused')!.textContent).toContain('One file at a time.');
+  });
+
+  describe('for several files', () => {
+    let several: ComponentFixture<SeveralHost>;
+    const pdf = (name: string): File => new File(['x'], name, { type: 'application/pdf' });
+    const at = (id: string): HTMLElement | null =>
+      several.nativeElement.querySelector(`[data-testid="${id}"]`);
+
+    beforeEach(async () => {
+      several = TestBed.createComponent(SeveralHost);
+      several.detectChanges();
+      await several.whenStable();
+    });
+
+    it('hands each one over in turn, and lets several be chosen', async () => {
+      await dropAll(several, [pdf('a.pdf'), pdf('b.pdf'), pdf('c.pdf')]);
+
+      expect(several.componentInstance.sent).toEqual(['a.pdf', 'b.pdf', 'c.pdf']);
+      expect(at('file-drop-left-out')).toBeNull();
+      expect((at('several') as HTMLInputElement).multiple).toBe(true);
+    });
+
+    it('takes the ones it can and names the one of another type', async () => {
+      await dropAll(several, [pdf('a.pdf'), new File(['x'], 'b.exe'), pdf('c.pdf')]);
+
+      expect(several.componentInstance.sent).toEqual(['a.pdf', 'c.pdf']);
+      expect(at('file-drop-refused')!.textContent).toContain('Not accepted: PDF.');
+      expect(bare(at('file-drop-left-out')!.textContent)).toBe('Not attached: b.exe.');
+    });
+
+    it('stops at the first the API refuses, and names it and those after it', async () => {
+      several.componentInstance.refuses = ['b.pdf'];
+      await dropAll(several, [pdf('a.pdf'), pdf('b.pdf'), pdf('c.pdf')]);
+
+      expect(several.componentInstance.sent).toEqual(['a.pdf', 'b.pdf']);
+      expect(bare(at('file-drop-left-out')!.textContent)).toBe('Not attached: b.pdf, c.pdf.');
+    });
+
+    it('sends them all to the record they were chosen on, whatever the page shows since', async () => {
+      const elsewhere: string[] = [];
+      const kept: string[] = [];
+      several.componentInstance.keep.set((file) => {
+        kept.push(file.name);
+        several.componentInstance.keep.set((other) => {
+          elsewhere.push(other.name);
+          return Promise.resolve(true);
+        });
+        several.detectChanges();
+        return Promise.resolve(true);
+      });
+      several.detectChanges();
+      await dropAll(several, [pdf('a.pdf'), pdf('b.pdf')]);
+
+      expect(kept).toEqual(['a.pdf', 'b.pdf']);
+      expect(elsewhere).toEqual([]);
+    });
   });
 
   it('says where it takes a file what the API refused of the one sent, until the page lets it go', async () => {

@@ -25,12 +25,16 @@ class UnitsPage {
   readonly rows = signal<readonly Unit[] | null>(null);
   readonly editing = signal<Unit | 'new' | null>(null);
   readonly opened: string[] = [];
+  /** Whether the person chooses to stay on the row being typed in. */
+  stays = false;
   readonly address = editorOnAddress<Unit>({
     rows: this.rows,
     editing: this.editing,
-    open: (row) => {
+    open: async (row) => {
+      if (this.stays) return false;
       this.opened.push(row.id);
       this.editing.set(row);
+      return true;
     },
   });
 
@@ -100,5 +104,21 @@ describe('editorOnAddress, an editor a list opens named in its address', () => {
 
     expect(router.url).toBe(url);
     expect(page.shown()).toBe(opened === 'new' ? 'new' : opened.id);
+  });
+
+  it('names the row still open once the person stays on it, and asks again at the next press', async () => {
+    const { harness, page, router } = await at('/units?open=b');
+    page.rows.set(UNITS);
+    await harness.fixture.whenStable();
+    page.stays = true;
+    await router.navigateByUrl('/units?open=a');
+    await harness.fixture.whenStable();
+    await vi.waitFor(() => expect(router.url).toBe('/units?open=b'));
+    expect(page.shown()).toBe('b');
+
+    page.stays = false;
+    await router.navigateByUrl('/units?open=a');
+    await harness.fixture.whenStable();
+    expect(page.shown()).toBe('a');
   });
 });

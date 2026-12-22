@@ -329,6 +329,13 @@
                       [hint]="customerLock() ?? 'invoices.form.customer_hint' | translate"
                       (picked)="chooseCustomer($event)"
                     />
+                    @if (sync.conflicts().some(isCustomerConflict)) {
+                      <app-part-conflict
+                        field="customerId"
+                        message="live.customer_conflict"
+                        (resolved)="sync.resolve(form, $event)"
+                      />
+                    }
                     @if (customerMissing()) {
                       <p
                         role="alert"

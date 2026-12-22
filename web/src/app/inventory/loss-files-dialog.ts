@@ -114,7 +114,7 @@ export interface LossFilesDialogData {
             [disabled]="busy()"
             testId="loss-files-add"
             [refused]="fileRefused()"
-            (picked)="attach($event)"
+            [several]="attach"
           />
         }
       </div>
@@ -155,13 +155,13 @@ export class LossFilesDialog {
     return this.facade.lossFileUrl(this.data.companyId, this.data.movementId, file.id);
   }
 
-  protected async attach(file: File): Promise<void> {
-    if (this.busy()) return;
-    if (await this.facade.attachToLoss(this.data.companyId, this.data.movementId, file)) {
-      this.feedback.success('inventory.loss.files.attached', { name: file.name });
-      await this.read();
-    }
-  }
+  protected readonly attach = async (file: File): Promise<boolean> => {
+    if (!(await this.facade.attachToLoss(this.data.companyId, this.data.movementId, file)))
+      return false;
+    this.feedback.success('inventory.loss.files.attached', { name: file.name });
+    await this.read();
+    return true;
+  };
 
   protected async detach(file: StockLossFile): Promise<void> {
     if (this.busy()) return;

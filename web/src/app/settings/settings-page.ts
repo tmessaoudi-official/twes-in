@@ -7,7 +7,6 @@ import {
   inject,
   OnInit,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -22,7 +21,7 @@ import { ScreenActions } from '../shared/actions/screen-actions';
 import type { ScreenAction } from '../shared/actions/screen-action';
 import { liveRecord } from '../shared/form/live-record';
 import { RecordChanged } from '../shared/form/record-changed';
-import { buildFormGroup } from '../shared/form/form-builder';
+import { keptForm } from '../shared/form/kept/kept-form';
 import type { FormValues } from '../shared/form/form-types';
 import { CompanySettings } from './company-settings-facade';
 import {
@@ -34,7 +33,7 @@ import {
   withUnitChoice,
 } from './settings-forms';
 import { FiscalFacade } from '../fiscal/fiscal-facade';
-import { versioned, versionsAt } from '../shared/settings/setting-forms';
+import { fieldIdOf, versioned, versionsAt } from '../shared/settings/setting-forms';
 import { resetTakenBack } from '../shared/settings/reset-taken-back';
 import { Feedback } from '../shared/feedback/feedback';
 import { ThemeFacade } from '../shared/theme/theme-facade';
@@ -109,18 +108,11 @@ export class SettingsPage implements OnInit {
       this.fiscal.taxes(),
     ),
   );
-  /** Bumped when this tab saved or reset, so the form shows the chain as the API now holds it. */
-  private readonly revision = signal(0);
-  /**
-   * What the form is of: the fields shown. Reading the chain again yields new rows with the same content, and must
-   * not rebuild the form over what is being typed; another person's save is merged into it instead.
-   */
-  private readonly formKey = computed(
-    () => `${this.revision()}|${JSON.stringify(this.descriptor())}`,
-  );
-  protected readonly form = computed(() => {
-    this.formKey();
-    return untracked(() => buildFormGroup(this.descriptor(), this.values()));
+  /** One form from the moment the chain is read: what it offers, and each save here or elsewhere, comes into it. */
+  protected readonly form = keptForm({
+    id: () => (this.settings.rows().length === 0 ? 'unread' : 'read'),
+    descriptor: this.descriptor,
+    values: () => this.values(),
   });
   /** The saved chain the form stands on, and what another person's save changed in it. */
   protected readonly sync = liveRecord({
@@ -188,7 +180,9 @@ export class SettingsPage implements OnInit {
     const fiscal = this.auth.hasPermission('fiscal.read')
       ? Promise.all([this.fiscal.loadUnits(companyId), this.fiscal.loadTaxes(companyId)])
       : Promise.resolve();
-    void Promise.all([this.settings.load(companyId), fiscal]);
+    void Promise.all([this.settings.load(companyId), fiscal]).then(() =>
+      this.sync.takeOwn(this.form(), this.values()),
+    );
   }
 
   async ngOnInit(): Promise<void> {
@@ -216,17 +210,16 @@ export class SettingsPage implements OnInit {
   protected async save(values: FormValues): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId || this.busy()) return;
+    const sent = this.sync.sending();
     const changes = versioned(changedSettings(this.settings.rows(), values), this.sync.version());
     this.unplaced.set([]);
     if (changes.length === 0 || (await this.settings.save(companyId, changes))) {
-      this.revision.update((revision) => revision + 1);
+      this.sync.savedHere(this.form(), sent);
       this.feedback.success('settings.saved');
     } else if (this.settings.error() === 'record_changed') {
       this.settings.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') {
-        this.revision.update((revision) => revision + 1);
+      if ((await this.sync.savedElsewhere(sent)) === 'mine')
         this.feedback.success('settings.saved');
-      }
     } else {
       // Each refused setting under its own field; what no field here shows is named in the page's line.
       const refused = this.settings.refusals();
@@ -243,7 +236,7 @@ export class SettingsPage implements OnInit {
       rows: () => this.settings.rows(),
       reset: () => this.settings.reset(companyId, key),
       save: (changes) => this.settings.save(companyId, changes),
-      written: () => this.revision.update((revision) => revision + 1),
+      written: () => this.sync.savedField(this.form(), fieldIdOf(key)),
     });
   }
 }

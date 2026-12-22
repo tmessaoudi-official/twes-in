@@ -1480,4 +1480,31 @@ describe('ProductPage', () => {
 
     expect(facade.loadProduct).toHaveBeenCalledTimes(before + 1);
   });
+
+  it('keeps what is typed when a unit is renamed elsewhere, its new name offered', async () => {
+    product.set(laptop);
+    await open('p1');
+    type('field-name', 'Portable 14 pouces');
+
+    optionsSignal.set({
+      ...options,
+      units: [{ id: 'u1', code: 'C62', name: 'Pièce', decimals: 0 }],
+    });
+    await settle();
+
+    expect((q('field-name') as HTMLInputElement).value).toBe('Portable 14 pouces');
+    expect(q('field-unitId')?.textContent).toContain('Pièce');
+  });
+
+  it('does not read the product’s defaults again when its own record is read again', async () => {
+    product.set(laptop);
+    await open('p1');
+    await openTab('products.tabs.defaults');
+    articleSettings.load.mockClear();
+
+    product.set({ ...laptop, version: 2 });
+    await settle();
+
+    expect(articleSettings.load).not.toHaveBeenCalled();
+  });
 });

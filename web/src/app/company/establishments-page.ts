@@ -19,8 +19,7 @@ import { AuthFacade } from '../auth/auth-facade';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { editorActions } from '../shared/form/editor-actions';
 import { RecordBar } from '../shared/form/record-bar';
-import { buildFormGroup } from '../shared/form/form-builder';
-import { listRecord } from '../shared/form/list-record';
+import { editedId, listRecord } from '../shared/form/list-record';
 import { RecordChanged } from '../shared/form/record-changed';
 import type { FormValues } from '../shared/form/form-types';
 import type { EmptyState, ListDescriptor } from '../shared/list/list-types';
@@ -39,6 +38,7 @@ import {
 import { EstablishmentsFacade } from './establishments-facade';
 import { CompanyProfileFacade } from './company-profile-facade';
 import { fillAddress, holdsAddress } from '../shared/form/address-fill';
+import { keptForm } from '../shared/form/kept/kept-form';
 import { Feedback } from '../shared/feedback/feedback';
 import { ArticleDefaults } from '../products/articles/article-defaults';
 import type { ArticleSubject } from '../shared/settings/settings-types';
@@ -165,20 +165,24 @@ export class EstablishmentsPage implements OnInit {
   protected readonly descriptor = computed(() =>
     establishmentForm(this.codePattern(), this.codeLocked()),
   );
-  protected readonly form = computed(() => {
-    const editing = this.editing();
-    if (editing === null) return null;
-    return buildFormGroup(
-      this.descriptor(),
-      editing === 'new' ? {} : establishmentFormValues(editing),
-    );
+  /** The form of the row being edited: what the list read again offers comes into it, over nothing typed. */
+  protected readonly form = keptForm({
+    id: () => editedId(this.editing()),
+    descriptor: this.descriptor,
+    values: () => {
+      const editing = this.editing();
+      return editing === null || editing === 'new' ? {} : establishmentFormValues(editing);
+    },
   });
 
+  /** The row's own defaults, a form of their own in the same editor. */
+  private readonly defaults = viewChild(ArticleDefaults);
   /** The saved version the open form stands on, and what another person's save changed in it. */
   protected readonly sync = listRecord({
     kind: 'establishment',
     editing: this.editing,
     rows: this.establishments,
+    beside: () => this.defaults()?.changes() ?? 0,
     form: this.form,
     reload: async () => {
       const companyId = this.company()?.id;
@@ -227,34 +231,37 @@ export class EstablishmentsPage implements OnInit {
   }
 
   protected add(): void {
-    this.open('new');
+    void this.open('new');
   }
 
-  protected edit(row: EstablishmentRow): void {
-    this.open(row);
+  protected edit(row: EstablishmentRow): Promise<boolean> {
+    return this.open(row);
   }
 
   protected cancel(): void {
-    this.editing.set(null);
-    this.facade.clearError();
+    void this.sync.closing(() => {
+      this.editing.set(null);
+      this.facade.clearError();
+    });
   }
 
   protected async save(values: FormValues): Promise<void> {
     const companyId = this.company()?.id;
     const editing = this.editing();
     if (!companyId || editing === null || this.busy()) return;
+    const sent = this.sync.sending();
     const input = establishmentInput(values);
     const accepted =
       editing === 'new'
         ? await this.facade.createEstablishment(companyId, input)
         : await this.facade.reviseEstablishment(companyId, editing.id, input, this.sync.version());
     if (accepted) {
-      this.editing.set(null);
+      this.sync.closeSaved(this.form(), sent, () => this.editing.set(null));
       this.feedback.success('company.establishments.saved');
     } else if (this.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') {
-        this.editing.set(null);
+      if ((await this.sync.savedElsewhere(sent)) === 'mine') {
+        this.sync.closeSaved(this.form(), null, () => this.editing.set(null));
         this.feedback.success('company.establishments.saved');
       }
     } else {
@@ -264,8 +271,10 @@ export class EstablishmentsPage implements OnInit {
     }
   }
 
-  private open(target: EstablishmentRow | 'new'): void {
-    this.facade.clearError();
-    this.editing.set(target);
+  private open(target: EstablishmentRow | 'new'): Promise<boolean> {
+    return this.sync.leaving(() => {
+      this.facade.clearError();
+      this.editing.set(target);
+    });
   }
 }

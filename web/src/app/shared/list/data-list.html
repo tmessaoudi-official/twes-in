@@ -177,10 +177,8 @@
             {{ chip.labelKey | translate }} :
             @if (chip.kind === 'range') {
               <bdi>{{ chipRange(chip) }}</bdi>
-            } @else if (chip.valueKey) {
-              {{ chip.valueKey | translate }}
             } @else {
-              <bdi>{{ chip.valueText }}</bdi>
+              <bdi>{{ chipValue(chip) }}</bdi>
             }
           </span>
           <button
@@ -286,9 +284,7 @@
             <mat-icon
               cdkDragHandle
               class="cursor-grab text-on-surface-variant"
-              [attr.aria-label]="
-                'list.move_column' | translate: { column: (entry.column.label | translate) }
-              "
+              [attr.aria-label]="'list.move_column' | translate: { column: (entry.column | words) }"
               >drag_indicator</mat-icon
             >
             <label class="flex flex-1 items-center gap-2 py-1">
@@ -300,7 +296,7 @@
                 (change)="toggleColumn(entry.column.id)"
                 [attr.data-testid]="'list-column-toggle-' + entry.column.id"
               />
-              {{ entry.column.label | translate }}
+              <bdi>{{ entry.column | words }}</bdi>
               @if (entry.squeezed && entry.visible) {
                 <span
                   class="text-on-surface-variant text-sm"
@@ -314,9 +310,7 @@
               type="button"
               [disabled]="first"
               (click)="move(entry.column.id, -1)"
-              [appLabel]="
-                'list.move_column' | translate: { column: (entry.column.label | translate) }
-              "
+              [appLabel]="'list.move_column' | translate: { column: (entry.column | words) }"
               [attr.data-testid]="'list-column-up-' + entry.column.id"
             >
               <mat-icon aria-hidden="true">arrow_upward</mat-icon>
@@ -326,9 +320,7 @@
               type="button"
               [disabled]="last"
               (click)="move(entry.column.id, 1)"
-              [appLabel]="
-                'list.move_column' | translate: { column: (entry.column.label | translate) }
-              "
+              [appLabel]="'list.move_column' | translate: { column: (entry.column | words) }"
               [attr.data-testid]="'list-column-down-' + entry.column.id"
             >
               <mat-icon aria-hidden="true">arrow_downward</mat-icon>
@@ -453,7 +445,7 @@
                   class="text-on-surface-variant"
                   [attr.data-testid]="'list-card-label-' + column.id"
                 >
-                  {{ column.label | translate }}
+                  <bdi>{{ column | words }}</bdi>
                 </dt>
                 <dd
                   class="min-w-0 break-words"
@@ -507,7 +499,7 @@
                     class="text-on-surface-variant"
                     [attr.data-testid]="'list-card-label-' + column.id"
                   >
-                    {{ column.label | translate }}
+                    <bdi>{{ column | words }}</bdi>
                   </dt>
                   <dd
                     class="min-w-0 break-words"
@@ -597,14 +589,12 @@
               [attr.data-column]="column.id"
               [attr.data-testid]="'list-header-' + column.id"
             >
-              {{ column.label | translate }}
+              <bdi>{{ column | words }}</bdi>
               <span
                 role="separator"
                 aria-orientation="vertical"
                 tabindex="0"
-                [attr.aria-label]="
-                  'list.resize_column' | translate: { column: (column.label | translate) }
-                "
+                [attr.aria-label]="'list.resize_column' | translate: { column: (column | words) }"
                 [attr.aria-valuenow]="widthOf(column)"
                 [attr.aria-valuemin]="minWidth"
                 [attr.aria-valuemax]="maxWidth"

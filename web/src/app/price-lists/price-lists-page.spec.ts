@@ -145,6 +145,7 @@ describe('PriceListsPage', () => {
       .forEach((fn) => (fn as ReturnType<typeof vi.fn>).mockReset().mockResolvedValue(true));
     facade.revise.mockResolvedValue('saved');
     facade.pickProducts.mockResolvedValue([{ id: 'p1', code: 'REF-1', name: 'Stylo' }]);
+    facade.pickCustomers.mockResolvedValue([]);
     facade.pickCustomerIds.mockResolvedValue([]);
     lists.set([everyone, wholesale]);
     unreadParts.set([]);
@@ -187,6 +188,8 @@ describe('PriceListsPage', () => {
       el.querySelector<T>(`[data-testid="${id}"]`);
     const settle = async () => {
       fixture.detectChanges();
+      // The editor opens a turn after the press: what is typed in the one it replaces may be asked about first.
+      await new Promise((resolve) => setTimeout(resolve));
       await fixture.whenStable();
       fixture.detectChanges();
     };

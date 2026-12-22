@@ -76,6 +76,8 @@ class StaticLoader implements TranslateLoader {
         count: 'Count: {{count}}',
       },
       roles: { member: 'membre' },
+      // A branch of the texts, as the application's own « import » is.
+      import: { title: 'Import' },
       waiting: '{{count}} to validate',
     });
   }
@@ -336,6 +338,29 @@ describe('Select', () => {
     await open();
 
     expect(optionLabels()).toEqual(['+3']);
+  });
+
+  it('says a name somebody gave as it is, though it is also a branch of the texts, and is still typed and searched', async () => {
+    const host = fixture.componentInstance;
+    host.translateLabels.set(true);
+    host.options.set([
+      { value: 'own', label: 'import', ownWords: true },
+      { value: 'member', label: 'roles.member' },
+      ...many,
+    ]);
+    host.control.setValue('own');
+    await settle();
+    expect(q('sel')!.textContent).toContain('import');
+
+    press(q('sel')!, 'i');
+    await settle();
+    expect(optionLabels().slice(0, 2)).toEqual(['import', 'membre']);
+
+    const search = q('sel-search') as HTMLInputElement;
+    search.value = 'impo';
+    search.dispatchEvent(new Event('input'));
+    await settle();
+    expect(optionLabels()).toEqual(['import']);
   });
 
   it('raises the first letter of a translated label standing alone, when its option asks', async () => {

@@ -544,9 +544,9 @@ describe('the bill', () => {
 
   it('offers each rate by its name and rate, and keeps naming one a draft carries after it stops being offered', () => {
     expect(billTaxOptions(offered, null, percent)).toEqual([
-      { value: 't1', label: 'TVA (19\u00a0%)' },
-      { value: 't7', label: 'TVA (7\u00a0%)' },
-      { value: 'tf', label: 'FODEC (1\u00a0%)' },
+      { value: 't1', label: 'TVA (19\u00a0%)', ownWords: true },
+      { value: 't7', label: 'TVA (7\u00a0%)', ownWords: true },
+      { value: 'tf', label: 'FODEC (1\u00a0%)', ownWords: true },
     ]);
     expect(
       billTaxOptions({ ...offered, taxes: [{ ...vat19, rate: '5.500' }] }, null, percent).map(
@@ -556,16 +556,17 @@ describe('the bill', () => {
     // A name that already says its rate is not told it twice: « TVA 19 % (19 %) » (sweep, row 244).
     expect(
       billTaxOptions({ ...offered, taxes: [{ ...vat19, name: 'TVA 19\u00a0%' }] }, null, percent),
-    ).toEqual([{ value: 't1', label: 'TVA 19\u00a0%' }]);
+    ).toEqual([{ value: 't1', label: 'TVA 19\u00a0%', ownWords: true }]);
     expect(billTaxOptions({ ...offered, taxes: [vat19, fodec] }, printed, percent)).toContainEqual({
       value: 't7',
       label: 'TVA7 (7\u00a0%)',
+      ownWords: true,
     });
   });
 
   it('offers each fixed charge with its amount, and keeps one a draft carries after it stops being offered', () => {
     expect(billChargeOptions(offered, null)).toEqual([
-      { id: 's1', label: 'Timbre fiscal', amount: '1.000' },
+      { id: 's1', label: 'Timbre fiscal', ownWords: true, amount: '1.000' },
     ]);
     expect(billChargeOptions({ ...offered, charges: [] }, printed)).toEqual([
       { id: 's1', label: 'expenses.bill.charge_retired', amount: null },

@@ -28,12 +28,8 @@ import { unsavedChanges } from '../shared/form/dirty-count';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { typedText } from '../shared/form/typed-text';
 import type { PickOption } from '../shared/form/pick-field';
-import {
-  buildFormGroup,
-  valuesAsTyped,
-  type DescriptorFormGroup,
-} from '../shared/form/form-builder';
-import type { FormDescriptor, FormValues } from '../shared/form/form-types';
+import { type DescriptorFormGroup } from '../shared/form/form-builder';
+import type { FormValues } from '../shared/form/form-types';
 import { todayIn } from '../shared/i18n/format';
 import { AmountPipe, DayPipe } from '../shared/i18n/format-pipes';
 import { DataList, DataListCell } from '../shared/list/data-list';
@@ -43,6 +39,7 @@ import { PageTabs } from '../shared/ui/page-tabs';
 import { StatusBadge } from '../shared/ui/status-badge';
 import { InventoryFacade } from './inventory-facade';
 import type { PickAsked } from '../shared/form/pick-api';
+import { keptForm } from '../shared/form/kept/kept-form';
 import type {
   EmptyState,
   ListDescriptor,
@@ -232,7 +229,7 @@ export class StockPage implements OnInit {
   private askedOpened: string | null = null;
   /**
    * The movement form, for the product chosen: a tracked one also asks its lot (docs/SPEC.md § 7, 2026-09-23 slice 7).
-   * Choosing it rebuilds the form over what was typed, as a location arriving does.
+   * Choosing it brings those fields into the form being typed in, as a location arriving brings its choice.
    */
   protected readonly descriptor = computed(() => {
     const operation = this.operation();
@@ -351,37 +348,17 @@ export class StockPage implements OnInit {
     return found.map((vendor) => ({ id: vendor.id, code: vendor.number, name: vendor.name }));
   };
 
-  /**
-   * The form of the movement being recorded. Options or locations arriving while it is open rebuild it over what was
-   * typed; switching between a receipt and a count starts afresh.
-   */
-  protected readonly form = linkedSignal<
-    { operation: StockOperation | null; descriptor: FormDescriptor | null },
-    DescriptorFormGroup | null
-  >({
-    source: () => ({ operation: this.operation(), descriptor: this.descriptor() }),
-    computation: ({ operation, descriptor }, previous) => {
-      if (operation === null || descriptor === null) return null;
-      const typed =
-        previous?.value && previous.source.operation === operation
-          ? valuesAsTyped(previous.value)
-          : null;
-      const group = buildFormGroup(
-        descriptor,
-        typed ?? untracked(() => movementValues(this.facade.locations())),
-      );
-      // A serial number is one piece: the quantity is fixed at 1 as soon as such a product is the one named.
-      if (untracked(() => this.product()?.tracking) === 'serial') {
-        group.get('quantity')?.setValue('1');
-      }
-      return group;
-    },
+  /** The form of the movement being recorded, one per operation: options read meanwhile come into it, over nothing typed. */
+  protected readonly form = keptForm({
+    id: () => this.operation(),
+    descriptor: this.descriptor,
+    values: () => movementValues(this.facade.locations()),
   });
 
   /**
    * What the open movement held when it opened, or once the last one was recorded and the next began from the product
    * and place it kept: what was picked or typed since is unsaved. Options arriving rebuild the form over what was
-   * typed, so the measure is taken when the movement opens, never again on a rebuild.
+   * typed, so the measure is taken when the movement opens, never again after.
    */
   private readonly started = linkedSignal<StockOperation | null, FormValues | null>({
     source: this.operation,
@@ -432,10 +409,15 @@ export class StockPage implements OnInit {
       });
       onCleanup(() => subscription?.unsubscribe());
     });
-    // The vendor's box shows what the form names, as the product's does.
+    // A serial number is one piece: the quantity is fixed at 1 as soon as such a product is the one named.
+    effect(() => {
+      const form = this.form();
+      if (this.product()?.tracking === 'serial') form?.get('quantity')?.setValue('1');
+    });
+    // The vendor's box shows what the form names, as the product's does; the field comes with its module.
     effect((onCleanup) => {
       const form = this.form();
-      if (form === null) return;
+      if (form === null || this.descriptor() === null) return;
       const subscription = form.get('vendorId')?.valueChanges.subscribe((vendorId) => {
         this.vendor.set(
           typeof vendorId === 'string' ? (this.knownVendors.get(vendorId) ?? null) : null,
@@ -616,7 +598,7 @@ export class StockPage implements OnInit {
     }
     this.known.set(product.id, product);
     this.product.set(product);
-    // Read again: a tracked product's form is another form, rebuilt over what was typed.
+    // Read again: a tracked product's lot has its field once the form is.
     const filled = this.form() ?? form;
     filled.patchValue({
       productId: product.id,

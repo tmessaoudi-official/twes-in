@@ -33,7 +33,7 @@ import { PRESENTATION } from '../shared/settings/settings-registry';
 import { type ReceiverContact, receiverChoice, receiverForm } from '../shared/receivers/receiver';
 import { ReceiverField } from '../shared/receivers/receiver-field';
 import { AmountPipe, QuantityPipe } from '../shared/i18n/format-pipes';
-import { todayIn } from '../shared/i18n/format';
+import { isIsoDay, todayIn } from '../shared/i18n/format';
 import type {
   CostBasis,
   PurchaseOrderLine,
@@ -163,7 +163,7 @@ export class ReceiveDialog {
   /** Why the day cannot be the day the goods came: not a day, before the order was sent, or after today. */
   protected readonly dayProblem = computed((): 'day' | 'before' | 'after' | null => {
     const day = this.receivedOn();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return 'day';
+    if (!isIsoDay(day)) return 'day';
     if (this.data.issueDate !== null && day < this.data.issueDate) return 'before';
     return day > this.today ? 'after' : null;
   });

@@ -247,6 +247,7 @@ export class AccountPage implements OnInit {
     this.companies().map((company) => ({
       value: company.id,
       label: company.name,
+      ownWords: true,
       testId: `account-company-option-${company.id}`,
     })),
   );

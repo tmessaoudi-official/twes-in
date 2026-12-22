@@ -1,5 +1,6 @@
 {
   "platform": {
+    "typed_replaced": "A value you were typing was saved otherwise in the meantime: the saved one is shown.",
     "signup": {
       "title": "Signup",
       "enabled": "Anyone may sign up",
@@ -232,6 +233,10 @@
       "draft_changed": "Shipped text changed",
       "draft_changed_intro": "The text the platform ships for this page has changed since the published version. Read it: publishing a version, yours or this text taken over, says it was read.",
       "take_shipped": "Take the shipped text",
+      "published_since": "Another version of this text has been published since. What you typed is kept: publishing it puts it first.",
+      "take_latest": "Take the latest version",
+      "replaced": "What you typed was replaced in the editor.",
+      "put_back": "Put back what I typed",
       "shipped_failed": "The shipped text could not be read. Try again.",
       "failed": "The legal pages cannot be read right now.",
       "save_failed": "The save could not be confirmed: check the connection, then read the page over before saving again.",

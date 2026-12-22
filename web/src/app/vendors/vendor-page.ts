@@ -19,7 +19,7 @@ import { AuthFacade } from '../auth/auth-facade';
 import { DescriptorForm } from '../shared/form/descriptor-form';
 import { liveRecord } from '../shared/form/live-record';
 import { RecordChanged } from '../shared/form/record-changed';
-import { buildFormGroup } from '../shared/form/form-builder';
+import { keptForm } from '../shared/form/kept/kept-form';
 import type { FormValues } from '../shared/form/form-types';
 import { vendorForm, vendorInput, vendorValues } from './vendor-forms';
 import { VendorsFacade } from './vendors-facade';
@@ -105,28 +105,18 @@ export class VendorPage {
   protected readonly checkItems = computed<readonly CheckItem[]>(
     () => this.current()?.checkReasons.map((id) => ({ id, key: `check.reasons.${id}` })) ?? [],
   );
-  /**
-   * What the form is of: the vendor and the fields shown. Reading the vendor again yields new objects with the same
-   * content, and must not rebuild the form over what is being typed; another vendor or other fields must.
-   */
-  private readonly formKey = computed(() => {
-    const options = this.facade.options();
-    const current = this.current();
-    if (options === null || current === undefined) return null;
-    // Without the category the vendor holds: another person's save that moves it off an archived one changes the
-    // choices offered, not the fields, and is merged as a change like any other. A doubt settled elsewhere is a field
-    // fewer, so it is part of what the form is of.
-    return `${current?.id ?? 'new'}|${JSON.stringify(vendorForm(options, null, current?.nameDoubtful === true))}`;
-  });
-  protected readonly form = computed(() => {
-    if (this.formKey() === null) return null;
-    return untracked(() => {
-      const descriptor = this.descriptor();
+  /** One form per vendor: what it offers, and each save here or elsewhere, comes into it. */
+  protected readonly form = keptForm({
+    id: () => {
+      const current = this.current();
+      return current === undefined ? null : (current?.id ?? 'new');
+    },
+    descriptor: this.descriptor,
+    values: () => {
       const options = this.facade.options();
       const current = this.current();
-      if (descriptor === null || options === null || current === undefined) return null;
-      return buildFormGroup(descriptor, vendorValues(current, options));
-    });
+      return options === null || current === undefined ? null : vendorValues(current, options);
+    },
   });
 
   /** The saved version the form stands on, and what another person's save changed in it. */
@@ -259,14 +249,14 @@ export class VendorPage {
 
   protected revert(): void {
     const form = this.form();
-    const saved = this.savedValues();
-    if (form !== null && saved !== null) revertToSaved(form, saved);
+    if (form !== null) revertToSaved(form, this.savedValues());
   }
 
   protected async save(values: FormValues): Promise<void> {
     const companyId = this.company()?.id;
     const options = this.facade.options();
     if (!companyId || options === null || this.busy()) return;
+    const sent = this.sync.sending();
     const input = vendorInput(values, options, this.current()?.defaultExpenseCategoryId ?? null);
     const id = this.id();
     if (id === null) {
@@ -284,11 +274,11 @@ export class VendorPage {
       (await this.facade.reviseVendor(companyId, id, input, this.sync.version())) !== null
     ) {
       const form = this.form();
-      if (form !== null) this.sync.savedHere(form);
+      if (form !== null) this.sync.savedHere(form, sent);
       this.feedback.success('vendors.saved');
     } else if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') this.feedback.success('vendors.saved');
+      if ((await this.sync.savedElsewhere(sent)) === 'mine') this.feedback.success('vendors.saved');
     } else {
       this.showRefused();
     }

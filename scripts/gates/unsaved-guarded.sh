@@ -5,14 +5,14 @@
 # hold, and a reload loses what was typed with no word: the default values of the settings page went that way in front
 # of a shop. A site is a component of the index, specs excluded, whose class or template edits something (a form group or
 # control, a descriptor form, ngModel, an input or change handler). It counts through `unsavedChanges(`, `listRecord(` or
-# `UnsavedChanges).declare(`; a dialog (it injects `MAT_DIALOG_DATA` or `MatDialogRef`) closes with its question and
+# `UnsavedChanges).declare(`, held as `this.unsaved` or not; a dialog (it injects `MAT_DIALOG_DATA` or `MatDialogRef`) closes with its question and
 # leaves nothing on the page behind it; any other is listed below with its reason. Usage: unsaved-guarded.sh [--root DIR]
 set -uo pipefail
 export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
 # Every editing component counts today but these; the floor is what the tree holds, so losing a page's count reds.
-floor=38
+floor=39
 declare -A exempt=(
   [web/src/app/account/notification-choices.ts]="each switch is saved the moment it is turned"
   [web/src/app/accounting-export/accounting-export-page.ts]="a period chosen for a file to download, nothing saved"
@@ -60,7 +60,7 @@ declare -A exempt=(
   [web/src/app/texts/texts-page.ts]="the language the texts are listed in; a text is worded in a dialog, which closes with its question"
 )
 edits='buildFormGroup\(|new FormGroup|new FormControl|<app-descriptor-form|ngModel|\(input\)=|\(change\)=|\[formControl\]|formControlName'
-counts='unsavedChanges\(|listRecord\(|UnsavedChanges\)\.declare\('
+counts='unsavedChanges\(|listRecord\(|UnsavedChanges\)\.declare\(|this\.unsaved\.declare\('
 mapfile -t sources < <(cd "$root" && git ls-files -- 'web/src/app/*.ts' | grep -v '\.spec\.ts$')
 status=0
 counted=0

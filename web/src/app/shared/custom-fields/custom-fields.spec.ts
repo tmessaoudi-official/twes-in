@@ -45,7 +45,7 @@ describe('custom fields', () => {
 
     expect(rendered.map((each) => [each.id, each.kind, each.label])).toEqual([
       ['custom__client_since', 'date', 'Client depuis'],
-      ['custom__credit_limit', 'number', 'Plafond'],
+      ['custom__credit_limit', 'decimal', 'Plafond'],
       ['custom__manager', 'text', 'Chargé'],
       ['custom__vip', 'checkbox', 'VIP'],
       ['custom__sector', 'select', 'Secteur'],
@@ -71,12 +71,14 @@ describe('custom fields', () => {
   it('starts each field at what the record holds, empty otherwise', () => {
     expect(customFieldValues(fields, { sector: 'retail', vip: true, legacy: 'A-1' })).toEqual({
       custom__sector: 'retail',
-      custom__credit_limit: null,
+      custom__credit_limit: '',
       custom__client_since: '',
       custom__vip: true,
       custom__manager: '',
     });
     expect(customFieldValues(fields, {})['custom__vip']).toBe(false);
+    // A decimal field holds its value as text: typed again the same, it is no unsaved change.
+    expect(customFieldValues(fields, { credit_limit: 12.5 })['custom__credit_limit']).toBe('12.5');
   });
 
   it('sends what was filled in, typed, and leaves retired fields to the API', () => {

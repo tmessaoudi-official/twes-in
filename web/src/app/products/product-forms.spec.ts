@@ -276,13 +276,14 @@ describe('product forms', () => {
   });
 
   // docs/SPEC.md § 7, 2026-09-19 21:55: prices show and take the locale's decimal separator.
-  it('asks both prices as decimals', () => {
+  it('asks both prices, and a company’s own number, as decimals', () => {
     const fields = productForm(options, [laptops, hardware], [warranty]).sections.flatMap(
       (section) => section.fields,
     );
     expect(fields.filter((field) => field.kind === 'decimal').map((field) => field.id)).toEqual([
       'unitPriceNet',
       'costPrice',
+      'custom__warranty',
     ]);
   });
 
@@ -300,13 +301,13 @@ describe('product forms', () => {
     ]);
     expect(fields.find((field) => field.id === 'unitId')?.options).toEqual([
       // A shopkeeper reads « Heure », never « HUR »: the code stays in the units' own settings (audit V-10).
-      { value: 'u-hour', label: 'Heure' },
-      { value: 'u-unit', label: 'Unité' },
+      { value: 'u-hour', label: 'Heure', ownWords: true },
+      { value: 'u-unit', label: 'Unité', ownWords: true },
     ]);
     expect(fields.find((field) => field.id === 'categoryId')?.options).toEqual([
       { value: '', label: 'products.form.no_category' },
-      { value: 'k1', label: 'Matériel' },
-      { value: 'k2', label: 'Matériel › Portables' },
+      { value: 'k1', label: 'Matériel', ownWords: true },
+      { value: 'k2', label: 'Matériel › Portables', ownWords: true },
     ]);
     expect(fields.find((field) => field.id === 'defaultTaxComponentIds')).toMatchObject({
       kind: 'multiselect',
@@ -354,7 +355,7 @@ describe('product forms', () => {
         costPrice: '900.125',
         categoryId: 'k2',
         defaultTaxComponentIds: ['t-vat'],
-        custom__warranty: 24,
+        custom__warranty: '24',
       }),
     );
   });
@@ -368,6 +369,7 @@ describe('product forms', () => {
     expect(fields.map((field) => field.id)).not.toContain('costPrice');
     expect(fields.filter((field) => field.kind === 'decimal').map((field) => field.id)).toEqual([
       'unitPriceNet',
+      'custom__warranty',
     ]);
   });
 

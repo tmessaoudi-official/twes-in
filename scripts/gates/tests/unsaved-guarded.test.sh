@@ -25,6 +25,8 @@ printf '@Component({}) export class YPage { save() {} }\n' > "$d/web/src/app/x/y
 out=$(gate "$d"); check "a template that edits while its class counts nothing is named" $? 1 "$out" "x/y-page.ts edits something"
 printf '@Component({}) export class YPage { constructor() { inject(UnsavedChanges).declare(this.typed); } }\n' > "$d/web/src/app/x/y-page.ts"; git -C "$d" add -A
 out=$(gate "$d"); check "a component declaring its own count passes" $? 0 "$out" "OK — 2 "
+printf '@Component({}) export class YPage { unsaved = inject(UnsavedChanges); constructor() { this.unsaved.declare(this.typed); } }\n' > "$d/web/src/app/x/y-page.ts"; git -C "$d" add -A
+out=$(gate "$d"); check "a component declaring its count through the one it holds passes" $? 0 "$out" "OK — 2 "
 printf '@Component({}) export class ZDialog { data = inject(MAT_DIALOG_DATA); form = new FormGroup({}); }\n' > "$d/web/src/app/x/z-dialog.ts"; git -C "$d" add -A
 out=$(gate "$d"); check "a dialog is not asked" $? 0 "$out" "1 dialogs"
 printf 'export class Helper { form = new FormGroup({}); }\n' > "$d/web/src/app/x/helper.ts"; git -C "$d" add -A

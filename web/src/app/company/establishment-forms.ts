@@ -270,6 +270,7 @@ export function seriesList(
         options: distinct(rows.map((row) => row.establishmentCode)).map((code) => ({
           value: code,
           label: code,
+          ownWords: true,
         })),
       },
     ],

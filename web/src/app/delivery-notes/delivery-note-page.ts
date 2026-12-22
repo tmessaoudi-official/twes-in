@@ -29,10 +29,11 @@ import type { FieldRefusal } from '../shared/form/field-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
 import { refusedError } from '../shared/form/refusal-words';
-import { liveRecord } from '../shared/form/live-record';
+import { liveRecord, type Shown } from '../shared/form/live-record';
 import { PartConflict } from '../shared/form/part-conflict';
 import { RecordChanged } from '../shared/form/record-changed';
-import { buildFormGroup } from '../shared/form/form-builder';
+import { keptForm } from '../shared/form/kept/kept-form';
+import { DocumentCustomer } from '../shared/documents/document-customer';
 import { AmountPipe, DayPipe, MomentPipe, RatePipe } from '../shared/i18n/format-pipes';
 import { StatusBadge } from '../shared/ui/status-badge';
 import { fillAddress, holdsAddress } from '../shared/form/address-fill';
@@ -237,25 +238,40 @@ export class DeliveryNotePage {
     return deliveryNoteForm(options, current);
   });
   /**
-   * What the form is of: the note, its state and the fields shown. Reading the note again yields new objects with the
-   * same content, and must not rebuild the form over what is being typed; another note or another state must.
+   * What the page is of: the note and its state. Reading it again yields new objects with the same content, and what it
+   * is chosen from may move; neither starts the form, the lines or the customer anew over what is being typed.
    */
-  private readonly formKey = computed(() => {
-    const descriptor = this.descriptor();
+  private readonly documentKey = computed(() => {
     const current = this.current();
-    if (descriptor === null || current === undefined) return null;
-    return `${current?.id ?? 'new'}|${current?.status ?? 'draft'}|${JSON.stringify(descriptor)}`;
+    return this.options() === null || current === undefined
+      ? null
+      : `${current?.id ?? 'new'}|${current?.status ?? 'draft'}`;
   });
-  protected readonly form = computed(() => {
-    if (this.formKey() === null) return null;
-    return untracked(() => {
-      const descriptor = this.descriptor();
+  protected readonly form = keptForm({
+    id: () => (this.current() === null ? 'new' : this.documentKey()),
+    descriptor: this.descriptor,
+    values: () => {
       const options = this.options();
       const current = this.current();
-      if (descriptor === null || options === null || current === undefined) return null;
-      return buildFormGroup(descriptor, deliveryNoteValues(current, options));
-    });
+      return options === null || current === undefined
+        ? null
+        : deliveryNoteValues(current, options);
+    },
   });
+  /** Who the note is for: the picker beside the form, its row read for the regime and the discount it brings. */
+  private readonly named = new DocumentCustomer<CustomerOption>({
+    of: this.documentKey,
+    saved: () => this.current()?.customerId ?? null,
+    read: async (ids) => {
+      const companyId = this.company()?.id;
+      return companyId ? this.facade.readCustomers(companyId, ids) : null;
+    },
+  });
+  protected readonly customer = this.named.row;
+  /** Set while the customer named could not be read: said under the picker, which offers it again. */
+  protected readonly customerUnread = this.named.unread;
+  protected readonly isCustomerConflict = (conflict: { field: string }): boolean =>
+    conflict.field === 'customerId';
   protected readonly isLinesConflict = (conflict: { field: string }): boolean =>
     conflict.field === 'lines';
   protected readonly isReceiverConflict = (conflict: { field: string }): boolean =>
@@ -263,7 +279,7 @@ export class DeliveryNotePage {
   /** Bumped to show the saved lines again in place of the ones shown. */
   private readonly linesVersion = signal(0);
   protected readonly lines = computed(() => {
-    if (this.formKey() === null) return null;
+    if (this.documentKey() === null) return null;
     this.linesVersion();
     return untracked(() => {
       const options = this.options();
@@ -275,7 +291,7 @@ export class DeliveryNotePage {
 
   /** Who will receive the goods, as the draft names them; keyed like the form, so a reload does not undo typing. */
   protected readonly receiver = computed(() => {
-    if (this.formKey() === null) return null;
+    if (this.documentKey() === null) return null;
     return untracked(() => receiverForm(this.current()?.receivedBy ?? null));
   });
   /** The draft asks who will receive unless the customer's notes name nobody. */
@@ -294,6 +310,17 @@ export class DeliveryNotePage {
       addToContacts: false,
     };
   });
+  /** Who is named, saved and shown, each as the one text the live record compares. */
+  private savedReceiverText(): string | null {
+    const saved = this.savedReceiver();
+    return saved === null ? null : JSON.stringify([saved.name, saved.contactId]);
+  }
+
+  private receiverText(): string {
+    const shown = this.receiver()?.getRawValue();
+    return JSON.stringify([shown?.name ?? '', shown?.contactId ?? null]);
+  }
+
   protected readonly receiverChanges = unsavedChanges(this.receiver, this.savedReceiver);
 
   /** The saved version the note stands on, and what another person's save changed in it. */
@@ -316,16 +343,11 @@ export class DeliveryNotePage {
     version: () => this.current()?.version ?? null,
     // The lines are one field: a line is never merged with another person's; so is who receives.
     parts: [
+      this.named.part,
       {
         field: 'receivedBy',
-        saved: () => {
-          const saved = this.savedReceiver();
-          return saved === null ? null : JSON.stringify([saved.name, saved.contactId]);
-        },
-        shown: () => {
-          const shown = this.receiver()?.getRawValue();
-          return JSON.stringify([shown?.name ?? '', shown?.contactId ?? null]);
-        },
+        saved: () => this.savedReceiverText(),
+        shown: () => this.receiverText(),
         take: () => this.showSavedReceiver(),
       },
       {
@@ -342,9 +364,6 @@ export class DeliveryNotePage {
       },
     ],
   });
-
-  /** Who the note is for, as the picker answered it: the row itself, so the taxes its regime refuses are known. */
-  protected readonly customer = signal<CustomerOption | null>(null);
 
   /**
    * What is typed and not saved, counted so that leaving the page asks first (row 45, RCH-01): the header's fields,
@@ -363,12 +382,6 @@ export class DeliveryNotePage {
     return linesArray(current?.lines ?? [], options).getRawValue();
   });
   protected readonly lineChanges = unsavedChanges(this.lines, this.savedLines);
-  private readonly customerChanges = computed(() => {
-    const current = this.current();
-    const picked = this.customer()?.id ?? null;
-    if (current === undefined || picked === null) return 0;
-    return picked !== (current?.customerId ?? null) ? 1 : 0;
-  });
   protected readonly customerShown = computed(() => pickedCustomer(this.customer()));
   /** The number the draft would carry if validated now, said on the question before validating; null until known. */
   private readonly nextNumber = signal<string | null>(null);
@@ -385,7 +398,7 @@ export class DeliveryNotePage {
     const current = this.current();
     const number = this.nextNumber();
     const scale = this.scale();
-    const unsaved = this.headerChanges() + this.lineChanges() + this.customerChanges();
+    const unsaved = this.headerChanges() + this.lineChanges() + this.named.changes();
     if (!current || number === null || scale === null || unsaved > 0)
       return {
         message: delivering
@@ -502,18 +515,8 @@ export class DeliveryNotePage {
     if (customer !== null) picked['customerId'] = customer.name;
     return picked;
   });
-  /** Every customer any picker here has answered, so what is chosen can be found again from the option's id. */
-  private readonly knownCustomers = new Map<string, CustomerOption>();
-  /**
-   * The read of the customer an open note names while it is under way, which lands after the note: every caller of
-   * `collect()` waits for it first, or a save pressed meanwhile is refused as naming nobody and sends nothing. Null
-   * once read, so that nothing waits a turn for no reason.
-   */
-  private customerRead: Promise<void> | null = null;
   /** Set when saving was asked for with nobody named, since the customer is not a field the form can mark. */
   protected readonly customerMissing = signal(false);
-  /** Set while the customer the open note names could not be read: said under the picker, which offers it again. */
-  protected readonly customerUnread = signal(false);
   private readonly customerReread = viewChild('customerReread', {
     read: ElementRef<HTMLButtonElement>,
   });
@@ -523,7 +526,7 @@ export class DeliveryNotePage {
     const companyId = this.company()?.id;
     if (!companyId) return [];
     const found = await this.facade.pickCustomers(companyId, { words });
-    for (const customer of found) this.knownCustomers.set(customer.id, customer);
+    this.named.know(found);
     return found.map((customer) => pickedCustomer(customer) as PickOption);
   };
   protected readonly excludedFamilies = computed<readonly TaxFamily[]>(
@@ -759,6 +762,8 @@ export class DeliveryNotePage {
     const companyId = this.company()?.id;
     const current = this.current();
     if (!companyId || !current || this.busy()) return;
+    // The copy takes this page's place, and is made of what is saved: what is typed here is asked about first.
+    if (!(await firstValueFrom(this.unsaved.confirmLeave()))) return;
     const copy = await this.facade.duplicate(companyId, current.id);
     if (copy === null) return;
     this.feedback.success('document.duplicated');
@@ -901,7 +906,6 @@ export class DeliveryNotePage {
   }
 
   constructor() {
-    this.unsaved.declare(this.customerChanges);
     // « Reçu par » offers the contacts of the customer the draft names now.
     effect(() => {
       const companyId = this.company()?.id;
@@ -945,7 +949,7 @@ export class DeliveryNotePage {
         const current = this.current();
         if (this.lines() === null) return null;
         // An open draft's lines wait for the customer it names, whose regime says which taxes a line takes.
-        if (current && this.editable() && this.customer()?.id !== current.customerId) return null;
+        if (current && this.editable() && !this.named.ready()) return null;
         return { id: current?.id ?? null, editable: this.editable() };
       },
       take: (asked) => this.takeIn(asked),
@@ -1027,53 +1031,19 @@ export class DeliveryNotePage {
       if (lines === null) return;
       untracked(() => (editable ? lines.enable() : lines.disable()));
     });
-    // An open note names its customer by id alone; the picker is shown the row that id resolves to.
-    effect(() => {
-      const companyId = this.company()?.id;
-      const current = this.current();
-      if (!companyId || current === undefined || current === null) return;
-      untracked(() => this.readCustomerOf(companyId, current));
-    });
   }
 
   /** The customer the open note names, read again after a read that failed. */
   protected rereadCustomer(): void {
-    const companyId = this.company()?.id;
-    const current = this.current();
-    if (companyId && current) this.readCustomerOf(companyId, current);
-  }
-
-  /**
-   * Reads the row of the customer the note names, kept in `customerRead` while under way. A read that fails leaves the
-   * note naming its customer: it is said as unread, with a way to read it again, never as nobody named.
-   */
-  private readCustomerOf(companyId: string, current: DeliveryNoteRow): void {
-    const customerId = current.customerId;
-    const read = (async () => {
-      if (this.customer()?.id === customerId) return;
-      const known = this.knownCustomers.get(customerId);
-      const found = known ? [known] : await this.facade.readCustomers(companyId, [customerId]);
-      this.customerUnread.set(found === null);
-      if (found === null) return;
-      const [named] = found;
-      if (named) this.knownCustomers.set(named.id, named);
-      this.customer.set(named ?? null);
-    })();
-    this.customerRead = read;
-    const done = (): void => {
-      if (this.customerRead === read) this.customerRead = null;
-    };
-    void read.then(done, done);
+    this.named.readAgain();
   }
 
   protected chooseCustomer(option: PickOption | null): void {
-    const customer = option === null ? null : (this.knownCustomers.get(option.id) ?? null);
+    const before = this.customer()?.id;
+    const customer = this.named.choose(option?.id ?? null);
     // A contact is the customer's: named for another, it stays as a name typed.
-    if (customer?.id !== this.customer()?.id) this.receiver()?.controls.contactId.setValue(null);
-    this.customer.set(customer);
+    if (customer?.id !== before) this.receiver()?.controls.contactId.setValue(null);
     this.customerMissing.set(customer === null);
-    // A customer picked is named by the person: the one the page could not read no longer matters.
-    if (customer !== null) this.customerUnread.set(false);
     this.customerRefused.set(null);
   }
 
@@ -1085,7 +1055,8 @@ export class DeliveryNotePage {
 
   protected async save(): Promise<void> {
     const companyId = this.company()?.id;
-    if (this.customerRead !== null) await this.customerRead;
+    if (this.named.reading() !== null) await this.named.reading();
+    const showed = this.sync.sending();
     const input = this.collect();
     if (!companyId || input === null) return;
     const id = this.id();
@@ -1099,28 +1070,33 @@ export class DeliveryNotePage {
         this.handedOver = true;
         await this.router.navigate(['/delivery-notes', created.id], { replaceUrl: true });
       } else {
-        await this.refused();
+        await this.refused(showed);
       }
     } else if ((await this.facade.revise(companyId, id, input, this.sync.version())) !== null) {
-      this.revisedHere();
+      this.revisedHere(showed);
       this.feedback.success('delivery_notes.saved');
     } else {
-      await this.refused();
+      await this.refused(showed);
     }
   }
 
   /** The form now stands on what this tab saved, before anything else is asked of the note. */
-  private readonly revisedHere = (): void => {
+  private revisedHere(showed: Shown): void {
     const form = this.form();
-    if (form !== null) this.sync.savedHere(form);
-    this.showSavedReceiver();
-  };
+    if (form !== null) this.sync.savedHere(form, showed);
+    this.receiverKept();
+  }
+
+  /** Whoever was named is saved: « Ajouter aux contacts » is done, unless another name was typed meanwhile. */
+  private receiverKept(): void {
+    if (this.receiverText() === this.savedReceiverText()) this.showSavedReceiver();
+  }
 
   /**
    * A step refused for the state the document has moved to reads it again and says that refusal; a save made over a
    * version saved since is merged and said; any other refusal stays as the screen shows it.
    */
-  private async refused(): Promise<void> {
+  private async refused(showed: Shown): Promise<void> {
     const moved = movedOnRefusal(this.facade.error(), this.facade.refusals());
     if (moved !== null) {
       this.facade.clearError();
@@ -1131,8 +1107,8 @@ export class DeliveryNotePage {
     }
     if (this.facade.error() === 'record_changed') {
       this.facade.clearError();
-      if ((await this.sync.savedElsewhere()) === 'mine') {
-        this.revisedHere();
+      if ((await this.sync.savedElsewhere(showed)) === 'mine') {
+        this.receiverKept();
         this.feedback.success('delivery_notes.saved');
       }
       return;
@@ -1194,7 +1170,8 @@ export class DeliveryNotePage {
   protected async validate(): Promise<void> {
     const companyId = this.company()?.id;
     const id = this.id();
-    if (this.customerRead !== null) await this.customerRead;
+    if (this.named.reading() !== null) await this.named.reading();
+    const showed = this.sync.sending();
     const input = this.collect();
     // The form is built only once the options are read, so a collected input has them.
     const options = this.options();
@@ -1206,7 +1183,7 @@ export class DeliveryNotePage {
         id,
         input,
         version,
-        this.revisedHere,
+        () => this.revisedHere(showed),
         confirmedShort,
       );
     let validated = await validate(this.sync.version(), false);
@@ -1217,7 +1194,7 @@ export class DeliveryNotePage {
     if (validated === null && (await this.shortSales.confirmed(this.facade.refusals()))) {
       validated = await validate(version, true);
     }
-    if (validated === null) await this.refused();
+    if (validated === null) await this.refused(showed);
     if (validated === null || kind === undefined) return;
     // Its next step, to whoever may take it (docs/SPEC.md § 7, 2026-09-26, row 139).
     const next = this.invoiceable(validated)
@@ -1244,7 +1221,8 @@ export class DeliveryNotePage {
   protected async validateAndDeliver(): Promise<void> {
     const companyId = this.company()?.id;
     const id = this.id();
-    if (this.customerRead !== null) await this.customerRead;
+    if (this.named.reading() !== null) await this.named.reading();
+    const showed = this.sync.sending();
     const input = this.collect();
     // The form is built only once the options are read, so a collected input has them.
     const options = this.options();
@@ -1256,7 +1234,7 @@ export class DeliveryNotePage {
         id,
         input,
         version,
-        this.revisedHere,
+        () => this.revisedHere(showed),
         confirmedShort,
       );
     let delivered = await deliver(this.sync.version(), false);
@@ -1265,7 +1243,7 @@ export class DeliveryNotePage {
     if (delivered === null && (await this.shortSales.confirmed(this.facade.refusals()))) {
       delivered = await deliver(version, true);
     }
-    if (delivered === null) await this.refused();
+    if (delivered === null) await this.refused(showed);
     if (delivered === null || kind === undefined) return;
     const next = this.invoiceable(delivered)
       ? { key: 'delivery_notes.suggest.invoice', run: () => void this.invoice() }

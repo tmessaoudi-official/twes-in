@@ -212,7 +212,7 @@
               ('shell.user_menu' | translate) +
               ' — ' +
               me.user.displayName +
-              (me.company ? ', ' + (me.company.role | roleKey | translate) : '')
+              (me.company ? ', ' + (me.company.role | roleKey) : '')
             "
             [matTooltip]="me.user.displayName"
             matTooltipPosition="right"
@@ -231,8 +231,8 @@
                 @if (me.company; as company) {
                   <!-- A space between the two lines, which Angular would otherwise drop: without it the name and
                        role read as one word, to axe and to a screen reader alike. -->
-                  &ngsp;<span class="twes-rail-member-role truncate">{{
-                    company.role | roleKey | translate
+                  &ngsp;<span class="twes-rail-member-role twes-value" dir="auto">{{
+                    company.role | roleKey
                   }}</span>
                 }
               </span>

@@ -14,6 +14,9 @@ import {
   TranslateLoader,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
+import { ScreenActions } from '../shared/actions/screen-actions';
+import { UnsavedChanges } from '../shared/form/unsaved-changes';
+import { LiveChanges } from '../shared/realtime/live-changes';
 import { AuthFacade } from '../auth/auth-facade';
 import type { CustomerOption, InvoiceOptions, ProductOption } from '../invoices/invoices-types';
 import { ProductScans } from '../products/scan/product-scans';
@@ -191,10 +194,11 @@ describe('QuotePage', () => {
   const error = signal<QuotesError | null>(null);
   const refusals = signal<readonly FieldRefusal[]>([]);
   const quote = signal<QuoteRow | null>(null);
+  const optionsShown = signal<InvoiceOptions | null>(options);
   const attachments = signal<readonly QuoteAttachment[]>([]);
   const fileRefusal = signal<FieldRefusal | null>(null);
   const facade = {
-    options: signal<InvoiceOptions | null>(options).asReadonly(),
+    options: optionsShown.asReadonly(),
     quote: quote.asReadonly(),
     attachments: attachments.asReadonly(),
     fileRefusal: fileRefusal.asReadonly(),
@@ -316,6 +320,7 @@ describe('QuotePage', () => {
     Object.values(display).forEach((each) => each.mockReset());
     inventory.onHand.mockReset().mockResolvedValue([]);
     facade.loadQuote.mockReset().mockResolvedValue(undefined);
+    optionsShown.set(options);
     facade.create.mockReset().mockResolvedValue({ ...draft, id: 'q9' });
     facade.revise.mockReset().mockResolvedValue(draft);
     facade.preview.mockReset().mockResolvedValue(null);
@@ -1845,6 +1850,135 @@ describe('QuotePage', () => {
 
       expect(await menuEntry('delete')).not.toBeNull();
       expect(document.body.querySelector('[data-testid="document-menu-cancel"]')).toBeNull();
+    });
+  });
+
+  describe('what is typed on a draft read again', () => {
+    const type = (testId: string, value: string): void =>
+      typeIn(q(testId) as HTMLInputElement, value);
+
+    async function pick(testId: string, label: string): Promise<void> {
+      (q(testId) as HTMLInputElement).dispatchEvent(new Event('focusin'));
+      await settle();
+      const option = Array.from(document.body.querySelectorAll<HTMLElement>('mat-option')).find(
+        (each) => each.textContent?.trim() === label,
+      );
+      expect(option, label).toBeDefined();
+      option!.click();
+      await settle();
+    }
+
+    beforeEach(() => {
+      facade.pickCustomers.mockImplementation(async (_companyId: string, asked: PickAsked) => {
+        const book = [
+          ...customers,
+          { ...customers[0]!, id: 'k2', number: 'CLI-2', name: 'Export SA' },
+          { ...customers[0]!, id: 'k3', number: 'CLI-3', name: 'Médina' },
+        ];
+        return 'ids' in asked ? book.filter((each) => asked.ids.includes(each.id)) : book;
+      });
+    });
+    afterEach(() => {
+      facade.pickCustomers.mockImplementation(async (_companyId: string, asked: PickAsked) =>
+        'ids' in asked ? customers.filter((each) => asked.ids.includes(each.id)) : customers,
+      );
+    });
+
+    it('asks about what is typed before duplicating, and copies nothing for whoever stays', async () => {
+      const asked = vi
+        .spyOn(TestBed.inject(UnsavedChanges), 'confirmLeave')
+        .mockReturnValue(of(false));
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      quote.set(draft);
+      await open('q1');
+      type('field-customerReference', 'Saisi');
+      await settle();
+      const duplicate = TestBed.inject(ScreenActions)
+        .actions()
+        .find((each) => each.id === 'duplicate');
+
+      duplicate!.run!();
+      await settle();
+      expect(asked).toHaveBeenCalledOnce();
+      expect(facade.duplicate).not.toHaveBeenCalled();
+      expect((q('field-customerReference') as HTMLInputElement).value).toBe('Saisi');
+
+      asked.mockReturnValue(of(true));
+      duplicate!.run!();
+      await settle();
+      expect(facade.duplicate).toHaveBeenCalledWith('c1', 'q1');
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+    });
+
+    it('keeps what is typed, lines included, when an establishment is renamed elsewhere, its new name offered', async () => {
+      quote.set(draft);
+      await open('q1');
+      type('field-customerReference', 'BC-12');
+      type('line-0-quantity', '7');
+      await settle();
+
+      optionsShown.set({
+        ...options,
+        establishments: [
+          { id: 'e1', code: 'SIEGE', name: 'Siège de Sfax', isDefault: true },
+          { id: 'e2', code: 'DEPOT', name: 'Dépôt', isDefault: false },
+        ],
+      });
+      quote.set({ ...draft });
+      await settle();
+
+      expect((q('field-customerReference') as HTMLInputElement).value).toBe('BC-12');
+      expect((q('line-0-quantity') as HTMLInputElement).value).toBe('7');
+      expect(q('field-establishmentId')?.textContent).toContain('Siège de Sfax');
+    });
+
+    it('keeps the customer picked and not saved yet when the draft is read again, and saves them', async () => {
+      quote.set(draft);
+      await open('q1');
+      await pick('quote-customer', 'CLI-2 · Export SA');
+      facade.loadQuote.mockImplementation(async () => {
+        quote.set({ ...draft, version: 2, customerReference: 'BC-7' });
+      });
+
+      await announceSaved('quote', 'q1');
+      await settle();
+
+      expect((q('field-customerReference') as HTMLInputElement).value).toBe('BC-7');
+      expect((q('quote-customer') as HTMLInputElement).value).toBe('CLI-2 · Export SA');
+      expect(q('field-conflict-customerId')).toBeNull();
+      // A connection that came back reads the draft again too, with nobody's change to say.
+      TestBed.inject(LiveChanges).reconnected();
+      await settle();
+      expect((q('quote-customer') as HTMLInputElement).value).toBe('CLI-2 · Export SA');
+
+      q('document-action-save')!.click();
+      await settle();
+      expect(facade.revise).toHaveBeenCalledWith(
+        'c1',
+        'q1',
+        expect.objectContaining({ customerId: 'k2' }),
+        2,
+      );
+    });
+
+    it('offers the customer another person saved beside the one picked here', async () => {
+      quote.set(draft);
+      await open('q1');
+      await pick('quote-customer', 'CLI-2 · Export SA');
+      facade.loadQuote.mockImplementation(async () => {
+        quote.set({ ...draft, version: 2, customerId: 'k3', customerName: 'Médina' });
+      });
+
+      await announceSaved('quote', 'q1');
+      await settle();
+      expect((q('quote-customer') as HTMLInputElement).value).toBe('CLI-2 · Export SA');
+      expect(q('field-conflict-customerId')?.textContent).toContain('live.customer_conflict');
+
+      q('field-take-theirs-customerId')!.click();
+      await settle();
+      await settle();
+      expect((q('quote-customer') as HTMLInputElement).value).toBe('CLI-3 · Médina');
+      expect(q('field-conflict-customerId')).toBeNull();
     });
   });
 });

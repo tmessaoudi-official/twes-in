@@ -305,6 +305,14 @@ export function parseDay(text: string, locale: string, style: DateFormat = 'auto
   return `${String(year).padStart(4, '0')}-${two(month)}-${two(day)}`;
 }
 
+/**
+ * Whether a text is an ISO day the calendar holds, « 2026-02-28 » and not « 2026-02-31 »: its shape alone says nothing of
+ * the second, which a date then rolls into the next month.
+ */
+export function isIsoDay(text: string): boolean {
+  return DAY.test(text) && parseDay(text, DIGIT_PARTS) === text;
+}
+
 /** A calendar day written out in full, "mercredi 16 septembre 2026" in French; what is not a day shows as it came. */
 export function formatLongDay(value: string, locale: string): string {
   return formatDayParts(value, locale, {

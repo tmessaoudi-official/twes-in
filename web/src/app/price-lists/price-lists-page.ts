@@ -194,6 +194,7 @@ export class PriceListsPage implements OnInit {
     ...this.groups().map((group) => ({
       value: group.id,
       label: group.name,
+      ownWords: true,
       testId: `price-list-group-option-${group.id}`,
     })),
   ]);
@@ -227,13 +228,14 @@ export class PriceListsPage implements OnInit {
   protected readonly rowTestId = (row: PriceListRow): string => `price-list-${row.name}`;
   protected readonly scopeOf = scopeOf;
 
+  private readonly unsaved = inject(UnsavedChanges);
   /** The list being edited; `'new'` for one not saved yet. */
   protected readonly editing = signal<PriceListRow | 'new' | null>(null);
   /** A list's name opens its editor, as « Modifier » does, and the address names what is open. */
   private readonly address = editorOnAddress({
     rows: this.lists,
     editing: this.editing,
-    open: (row) => void this.open(row),
+    open: (row) => this.open(row),
   });
   protected readonly scope = signal<PriceListScope>('everyone');
   protected readonly customer = signal<PickOption | null>(null);
@@ -374,7 +376,7 @@ export class PriceListsPage implements OnInit {
   }));
 
   constructor() {
-    inject(UnsavedChanges).declare(this.changes);
+    this.unsaved.declare(this.changes);
     this.form.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.typed.update((count) => count + 1));
@@ -414,13 +416,15 @@ export class PriceListsPage implements OnInit {
   }
 
   /** A new list, or one opened with the prices it holds, which the collection does not carry. */
-  protected async open(target: PriceListRow | 'new'): Promise<void> {
+  protected async open(target: PriceListRow | 'new'): Promise<boolean> {
+    // The list being written gives way to the one opened: what is typed in it is asked about first.
+    if (!(await this.unsaved.leaving(this.changes(), () => undefined))) return false;
     this.facade.clearError();
     const companyId = this.company()?.id;
     let row: PriceListRow | null = null;
     if (target !== 'new') {
       row = companyId ? await this.facade.open(companyId, target.id) : null;
-      if (row === null) return;
+      if (row === null) return true;
     }
     this.form.reset({
       name: row?.name ?? '',
@@ -448,6 +452,7 @@ export class PriceListsPage implements OnInit {
       },
       { injector: this.injector },
     );
+    return true;
   }
 
   /** The id of the saved list open in the editor; null while none is, or a new one is written. */
@@ -650,15 +655,24 @@ export class PriceListsPage implements OnInit {
       else this.showRefused(this.facade.refusals());
       return;
     }
+    const showed = this.sync.sending();
     const outcome = await this.facade.revise(
       companyId,
       editing.id,
       input,
       this.sync.version() ?? editing.version,
     );
-    if (outcome === 'saved') this.closeSaved();
-    else if (outcome === 'changed') {
-      if ((await this.sync.savedElsewhere()) === 'mine') this.closeSaved();
+    if (outcome === 'saved') {
+      if (this.sync.typedSince(this.form, showed)) {
+        // The collection carries no prices: the list typed in meanwhile stands on what was saved once it is read again.
+        await this.readOpen();
+        this.sync.savedHere(this.form, showed);
+        this.feedback.success('price_lists.saved');
+      } else this.closeSaved();
+    } else if (outcome === 'changed') {
+      if ((await this.sync.savedElsewhere(showed)) !== 'mine') return;
+      if (this.sync.typedIn(this.form)) this.feedback.success('price_lists.saved');
+      else this.closeSaved();
     } else this.showRefused(this.facade.refusals());
   }
 

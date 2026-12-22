@@ -14,6 +14,8 @@ import {
   TranslateLoader,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
+import { ScreenActions } from '../shared/actions/screen-actions';
+import { UnsavedChanges } from '../shared/form/unsaved-changes';
 import { AuthFacade } from '../auth/auth-facade';
 import { Feedback } from '../shared/feedback/feedback';
 import { RecordDeletes } from '../shared/records/record-deletes';
@@ -1082,5 +1084,31 @@ describe('PurchaseOrderPage', () => {
       await open('o1');
       expect(await menuEntry('delete')).toBeNull();
     });
+  });
+
+  it('asks about what is typed before duplicating, and copies nothing for whoever stays', async () => {
+    const asked = vi
+      .spyOn(TestBed.inject(UnsavedChanges), 'confirmLeave')
+      .mockReturnValue(of(false));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    order.set(orderIn('draft'));
+    await open('o1');
+    type('field-notesInternal', 'Saisi');
+    await settle();
+    const duplicate = TestBed.inject(ScreenActions)
+      .actions()
+      .find((each) => each.id === 'duplicate');
+
+    duplicate!.run!();
+    await settle();
+    expect(asked).toHaveBeenCalledOnce();
+    expect(facade.duplicate).not.toHaveBeenCalled();
+    expect((q('field-notesInternal') as HTMLInputElement).value).toBe('Saisi');
+
+    asked.mockReturnValue(of(true));
+    duplicate!.run!();
+    await settle();
+    expect(facade.duplicate).toHaveBeenCalledWith('c1', 'o1');
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
   });
 });
