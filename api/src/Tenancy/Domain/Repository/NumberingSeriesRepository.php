@@ -17,6 +17,14 @@ interface NumberingSeriesRepository
     /** @return list<NumberingSeries> one company's series, by establishment code, then document type */
     public function ofCompany(Uuid $companyId): array;
 
+    /**
+     * Every series of a company read fresh and locked until the current transaction ends, in one order for every caller:
+     * what holds between two of them is then judged on both as they stand.
+     *
+     * @return list<NumberingSeries> by id
+     */
+    public function lockedOfCompany(Uuid $companyId): array;
+
     /** Null for a series that does not exist or belongs to another company. */
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?NumberingSeries;
 

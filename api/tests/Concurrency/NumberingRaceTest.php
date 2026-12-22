@@ -10,9 +10,17 @@ declare(strict_types=1);
 namespace App\Tests\Concurrency;
 
 use App\Module\Invoices\Application\Chain\VerifyInvoiceChains;
+use App\Tenancy\Application\Establishment\EstablishmentDetails;
+use App\Tenancy\Application\Establishment\ManageEstablishments;
+use App\Tenancy\Application\Numbering\ManageNumberingSeries;
+use App\Tenancy\Application\Numbering\NumberingChanges;
+use App\Tenancy\Domain\Model\Company;
+use App\Tenancy\Domain\Model\NumberingSeries;
 use App\Tests\Concurrency\Support\Outcome;
 use App\Tests\Concurrency\Support\Race;
 use App\Tests\Concurrency\Support\SaleRaceTestCase;
+use App\Tests\Concurrency\Support\Signal;
+use App\Tests\Concurrency\Support\Steps\ReviseNumberingSeries;
 use App\Tests\Concurrency\Support\Steps\SellDocument;
 
 /**
@@ -54,6 +62,35 @@ final class NumberingRaceTest extends SaleRaceTestCase
     public function testEightPurchaseOrdersSentAtOnceTakeOneThroughEight(): void
     {
         $this->numberedInOrder('purchase_order', 'purchase-orders');
+    }
+
+    /**
+     * Two establishments whose formats their code alone tells apart, both given the same format without it at once: the
+     * second is refused, or the two would print the same numbers. No row of either series says so, so a revision holds
+     * them all before it reads them.
+     */
+    public function testTwoSeriesGivenOneFormatAtOnceNeverShareTheirNumbers(): void
+    {
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        static::getContainer()->get(ManageEstablishments::class)->create($company, new EstablishmentDetails('001', 'Agence de Sfax', null, null, null, 'Sfax', null, null, false), null);
+        $manage = static::getContainer()->get(ManageNumberingSeries::class);
+        $invoices = array_values(array_filter($manage->list($company), static fn (NumberingSeries $series): bool => 'invoice' === $series->getDocumentType()));
+        self::assertCount(2, $invoices);
+        foreach ($invoices as $series) {
+            $manage->revise($company, $series->getId(), new NumberingChanges('{EST}/F-{YYYY}-{SEQ:5}', 1, 'yearly'), null);
+        }
+
+        $outcomes = Race::run(ReviseNumberingSeries::class, 2, [
+            'company' => $company->getId()->toRfc4122(), 'signal' => Signal::draw(), 'format' => 'F-{YYYY}-{SEQ:5}',
+            'series' => array_map(static fn (NumberingSeries $series): string => $series->getId()->toRfc4122(), $invoices),
+        ]);
+
+        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame([Outcome::OK, Outcome::ERROR], array_map(static fn (Outcome $outcome): string => $outcome->kind, $outcomes), $said);
+        self::assertStringContainsString('NumberingSeriesOverlap', $outcomes[1]->message, $said);
+        $formats = $this->em()->getConnection()->fetchFirstColumn("SELECT format FROM numbering_series WHERE company_id = ? AND document_type = 'invoice'", [$company->getId()->toRfc4122()]);
+        self::assertEqualsCanonicalizing(['F-{YYYY}-{SEQ:5}', '{EST}/F-{YYYY}-{SEQ:5}'], $formats, $said);
     }
 
     private function numberedInOrder(string $kind, string $resource): void

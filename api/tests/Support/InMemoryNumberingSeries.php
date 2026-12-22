@@ -26,6 +26,14 @@ final class InMemoryNumberingSeries implements NumberingSeriesRepository
         return $mine;
     }
 
+    public function lockedOfCompany(Uuid $companyId): array
+    {
+        $mine = $this->ofCompany($companyId);
+        usort($mine, static fn (NumberingSeries $a, NumberingSeries $b) => $a->getId()->toRfc4122() <=> $b->getId()->toRfc4122());
+
+        return $mine;
+    }
+
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?NumberingSeries
     {
         foreach ($this->ofCompany($companyId) as $series) {

@@ -62,7 +62,9 @@ final readonly class ManageNumberingSeries implements DeclaresAuditActions
     public function revise(Company $company, Uuid $seriesId, NumberingChanges $changes, ?Uuid $actorUserId, ?int $version = null): NumberingSeries
     {
         return $this->transactions->run(function () use ($company, $seriesId, $changes, $actorUserId, $version): NumberingSeries {
-            $series = $this->series->ofIdInCompany($seriesId, $company->getId()) ?? throw new NumberingSeriesNotFound('No such numbering series.');
+            // All of them held: another series given the same format at the same moment is seen here, or waits and sees this one.
+            $held = $this->series->lockedOfCompany($company->getId());
+            $series = array_find($held, static fn (NumberingSeries $one): bool => $one->getId()->equals($seriesId)) ?? throw new NumberingSeriesNotFound('No such numbering series.');
             if (null !== $version) {
                 $this->versions->expect($series, $version);
             }
@@ -72,7 +74,7 @@ final readonly class ManageNumberingSeries implements DeclaresAuditActions
             $format = new NumberFormat($changes->format);
             // One document type's numbers are one company's, whichever establishment issues them: the refusal comes
             // here, where the format is written, and not at the issue its number would collide on.
-            foreach ($this->series->ofCompany($company->getId()) as $other) {
+            foreach ($held as $other) {
                 if ($other->getDocumentType() !== $series->getDocumentType() || $other->getId()->equals($series->getId())) {
                     continue;
                 }

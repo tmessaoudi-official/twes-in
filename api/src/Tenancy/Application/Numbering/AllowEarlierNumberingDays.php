@@ -125,16 +125,13 @@ final readonly class AllowEarlierNumberingDays implements DeclaresAuditActions
     }
 
     /**
-     * Every series the company numbers with, each locked as an issue locks it, so a document numbered meanwhile is read
-     * first; in one order for every caller, so two operators at once never wait on each other's series.
+     * Every series the company numbers with, held as an issue holds its own, so a document numbered meanwhile is read
+     * first; in the one order a revision holds them in, so neither ever waits on what the other has.
      *
      * @return list<NumberingSeries>
      */
     private function lockedDefaults(Uuid $companyId): array
     {
-        $defaults = array_filter($this->series->ofCompany($companyId), static fn (NumberingSeries $one): bool => $one->isDefault());
-        usort($defaults, static fn (NumberingSeries $a, NumberingSeries $b): int => [$a->getEstablishment()->getId()->toRfc4122(), $a->getDocumentType()] <=> [$b->getEstablishment()->getId()->toRfc4122(), $b->getDocumentType()]);
-
-        return array_map(fn (NumberingSeries $one): NumberingSeries => $this->series->lockedDefaultFor($one->getEstablishment()->getId(), $one->getDocumentType()) ?? $one, $defaults);
+        return array_values(array_filter($this->series->lockedOfCompany($companyId), static fn (NumberingSeries $one): bool => $one->isDefault()));
     }
 }

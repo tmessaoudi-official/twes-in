@@ -39,6 +39,24 @@ final readonly class DoctrineNumberingSeriesRepository implements NumberingSerie
         return $series;
     }
 
+    public function lockedOfCompany(Uuid $companyId): array
+    {
+        /** @var list<NumberingSeries> $series */
+        $series = $this->entityManager->createQueryBuilder()
+            ->select('s')
+            ->from(NumberingSeries::class, 's')
+            ->where('s.company = :company')
+            ->setParameter('company', $companyId, 'uuid')
+            ->orderBy('s.id', \SortDirection::Ascending)
+            ->getQuery()
+            // SELECT … FOR UPDATE and the refresh hint, as `lockedDefaultFor` reads its one.
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->setHint(Query::HINT_REFRESH, true)
+            ->getResult();
+
+        return $series;
+    }
+
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?NumberingSeries
     {
         $series = $this->entityManager->find(NumberingSeries::class, $id);
