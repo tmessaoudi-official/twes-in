@@ -715,12 +715,12 @@ final class PurchaseOrdersTest extends ApiTestCase
         $sent = $this->printed($id);
         self::assertStringContainsString('class="layout-classic"', $sent, 'the design it was sent with');
         self::assertStringContainsString('lang="fr"', $sent, 'the language it was sent in');
-        self::assertStringContainsString('<td>'.$sentAs.'</td>', $sent, 'the unit named as it was sent');
+        self::assertStringContainsString('<td><bdi>'.$sentAs.'</bdi></td>', $sent, 'the unit named as it was sent');
         self::assertStringNotContainsString('Pièce renommée', $sent);
         self::assertStringNotContainsString('Renamed piece', $sent);
 
         $this->give('document.names_as_issued', false);
-        self::assertStringContainsString('<td>Pièce renommée</td>', $this->printed($id), 'a company keeping names live prints today\'s, in the language the order was sent in');
+        self::assertStringContainsString('<td><bdi>Pièce renommée</bdi></td>', $this->printed($id), 'a company keeping names live prints today\'s, in the language the order was sent in');
         self::assertStringContainsString('class="layout-classic"', $this->printed($id), 'the names live, the look stays as sent');
 
         $this->give('document.look_as_issued', false);
