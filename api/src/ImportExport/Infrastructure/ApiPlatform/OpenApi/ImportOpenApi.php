@@ -27,8 +27,7 @@ use App\ImportExport\Domain\ValueObject\ImportJobStatus;
 use App\ImportExport\Infrastructure\Http\ImportRequests;
 use App\ImportExport\Infrastructure\Messenger\RunImportJob;
 use App\Records\Domain\Exception\RemovalNoLongerPending;
-use App\Records\Domain\ValueObject\RemovalKind;
-use App\Records\Domain\ValueObject\RemovalState;
+use App\Records\Infrastructure\ApiPlatform\OpenApi\RecordsOpenApi;
 use App\Shared\Application\Spreadsheet\SpreadsheetFormat;
 use App\Shared\Application\Spreadsheet\TextEncoding;
 use App\Shared\Application\Spreadsheet\UnreadableSpreadsheet;
@@ -153,21 +152,7 @@ final readonly class ImportOpenApi implements OpenApiFactoryInterface
                 ]]],
             ],
         ];
-        $label = ['type' => 'object', 'required' => ['id', 'label'], 'properties' => ['id' => ['type' => 'string', 'format' => 'uuid'], 'label' => ['type' => 'string']]];
-        $restored = [
-            'type' => 'object',
-            'required' => ['id', 'kind', 'subject', 'kept', 'items', 'removedAt', 'effectiveAt', 'state'],
-            'properties' => [
-                'id' => ['type' => 'string', 'format' => 'uuid', 'description' => 'The delete put back.'],
-                'kind' => ['type' => 'string', 'enum' => array_map(static fn (RemovalKind $kind): string => $kind->value, RemovalKind::cases())],
-                'subject' => ['type' => 'string'],
-                'kept' => ['description' => 'The record a merge kept; null for anything else.', 'oneOf' => [$label, ['type' => 'null']]],
-                'items' => ['type' => 'array', 'description' => 'The records put back.', 'items' => $label],
-                'removedAt' => ['type' => 'string', 'format' => 'date-time'],
-                'effectiveAt' => ['type' => 'string', 'format' => 'date-time', 'description' => 'When it would have been final.'],
-                'state' => ['type' => 'string', 'enum' => array_map(static fn (RemovalState $state): string => $state->value, RemovalState::cases())],
-            ],
-        ];
+        $restored = RecordsOpenApi::removal();
         $params = ['type' => 'object', 'additionalProperties' => ['type' => ['string', 'integer']], 'description' => 'What the translation names.'];
         $reports = [
             $report,

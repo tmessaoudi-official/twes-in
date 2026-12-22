@@ -31,6 +31,7 @@ use App\Shared\Application\Spreadsheet\UnreadableSpreadsheet;
 use App\Shared\Domain\Exception\InvalidFilter;
 use App\Shared\Domain\ValueObject\ListFilters;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
 /**
@@ -39,12 +40,20 @@ use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
  */
 final class OpenApiTest extends KernelTestCase
 {
-    /** Codes of the Identity context whose routes the contract does not describe: strike one off when its route enters it. */
-    private const array ON_ROUTES_LEFT_OUT = [
-        'link_not_usable' => '/api/auth/password/reset',
-        'platform_operator' => '/api/auth/account',
-        'session_not_found' => '/api/auth/sessions/{id}',
-        'sole_owner' => '/api/auth/account',
+    /** Routes the contract leaves out, each with why: no screen and no client of the API reads their answers. */
+    private const array ROUTES_LEFT_OUT = [
+        '/api/client-errors' => 'the page reports its own errors there and reads no answer',
+        '/api/health/deep' => 'the monitor\'s own; to anyone else it does not exist',
+        '/api/legal/security.txt' => 'the text file RFC 9116 describes, read at /.well-known/security.txt',
+        '/api/web-manifest' => 'the browser reads it, in the shape the W3C\'s Web Application Manifest gives',
+        '/api/docs' => 'the document itself',
+        '/api/{index}' => 'API Platform\'s entry point, the resources\' addresses',
+        '/api/contexts/{shortName}' => 'API Platform\'s JSON-LD contexts',
+        '/api/.well-known/genid/{id}' => 'API Platform\'s name for what has no address, answered to nobody',
+        '/api/errors/{status}' => 'API Platform\'s name for an error',
+        '/api/validation_errors/{id}' => 'API Platform\'s name for a refusal',
+        '/api/stock_holdings/{locationId}' => 'API Platform\'s name for a line of a list, answered to nobody',
+        '/api/invoice_reminders/{id}' => 'API Platform\'s name for a line of a list, answered to nobody',
     ];
 
     public function testTheAuthEndpointsAndTheMeShapeAreInTheContract(): void
@@ -129,11 +138,51 @@ final class OpenApiTest extends KernelTestCase
         $answered = self::codesTheIdentityContextAnswers();
 
         self::assertGreaterThanOrEqual(25, \count($answered), 'the sweep reads the codes');
-        self::assertSame([], array_values(array_diff($answered, $named, array_keys(self::ON_ROUTES_LEFT_OUT))), 'answered, and not in AuthError');
-        self::assertSame([], array_values(array_diff(array_keys(self::ON_ROUTES_LEFT_OUT), $answered)), 'listed, and answered no more');
-        foreach (self::ON_ROUTES_LEFT_OUT as $code => $path) {
-            self::assertNull($openApi->getPaths()->getPath($path), "$path is in the contract now: name $code there");
+        self::assertSame([], array_values(array_diff($answered, $named)), 'answered, and not in AuthError');
+    }
+
+    /**
+     * A plain controller's route is unknown to API Platform, so a context's own decorator describes it: a route neither
+     * described nor left out with its reason is one a client cannot know, and whose answer may change with no type-check.
+     */
+    public function testEveryRouteOfTheApiIsInTheContractOrSaysWhyNot(): void
+    {
+        self::bootKernel();
+        $paths = static::getContainer()->get(OpenApiFactoryInterface::class)()->getPaths();
+
+        $met = 0;
+        $undescribed = [];
+        $left = [];
+        foreach (static::getContainer()->get(RouterInterface::class)->getRouteCollection() as $route) {
+            $path = str_replace('.{_format}', '', $route->getPath());
+            if (!str_starts_with($path, '/api/')) {
+                continue;
+            }
+            foreach ($route->getMethods() ?: ['GET'] as $method) {
+                if ('HEAD' === $method) {
+                    continue;
+                }
+                ++$met;
+                $described = null !== match ($method) {
+                    'GET' => $paths->getPath($path)?->getGet(),
+                    'POST' => $paths->getPath($path)?->getPost(),
+                    'PUT' => $paths->getPath($path)?->getPut(),
+                    'PATCH' => $paths->getPath($path)?->getPatch(),
+                    'DELETE' => $paths->getPath($path)?->getDelete(),
+                    default => self::fail("$method $path: a method this sweep does not read"),
+                };
+                if (isset(self::ROUTES_LEFT_OUT[$path])) {
+                    self::assertFalse($described, "$path is in the contract now: strike it off");
+                    $left[$path] = true;
+                } elseif (!$described) {
+                    $undescribed[] = "$method $path";
+                }
+            }
         }
+
+        self::assertGreaterThan(250, $met, 'the routes are found');
+        self::assertSame([], $undescribed);
+        self::assertSame([], array_values(array_diff(array_keys(self::ROUTES_LEFT_OUT), array_keys($left))), 'left out, and no route');
     }
 
     /** `nullable` is OpenAPI 3.0's word, which 3.1 reads as nothing: a property that may be null names it in its type. */
