@@ -123,6 +123,8 @@ describe('NotificationChoices', () => {
     fixture = TestBed.createComponent(NotificationChoices);
     fixture.detectChanges();
     await fixture.whenStable();
+    // whenStable() does not wait for the mocked API's answer.
+    await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }

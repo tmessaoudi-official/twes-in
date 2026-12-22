@@ -27,6 +27,7 @@ import { ReadFailed } from '../../shared/feedback/read-failed';
 import { RefusalPipe } from '../../shared/errors/refusal-pipe';
 import type { UnknownRefusal } from '../../shared/errors/unknown-refusal';
 import { failureOf } from '../../shared/errors/unknown-refusal-api';
+import { LatestRequest } from '../../shared/feedback/request-state';
 
 /** A product selected that gets no label, and why: no longer found, or holding no code of its own to print. */
 export interface LeftOutProduct {
@@ -129,17 +130,23 @@ export class ProductLabelsSheetPage {
     void this.load(this.asked());
   }
 
+  private readonly reads = new LatestRequest();
+
   private async load(asked: readonly string[]): Promise<void> {
     const company = this.session.me()?.company;
     if (!company) return;
     this.products.set(null);
     this.error.set(null);
     if (asked.length === 0) {
+      this.reads.next();
       this.products.set([]);
       return;
     }
     try {
-      this.products.set(await this.api.labels(company.id, asked));
+      await this.reads.take(
+        () => this.api.labels(company.id, asked),
+        (products) => this.products.set(products),
+      );
     } catch (error) {
       this.error.set(error instanceof ProductsRefused ? error.code : failureOf(error));
     }

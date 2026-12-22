@@ -88,6 +88,24 @@ describe('ProductLabelsPage', () => {
     expect(all('product-label')).toHaveLength(1);
   });
 
+  it('never shows the label of a product for the one its address names now', async () => {
+    await open();
+    let late: (products: LabelledProduct[]) => void = () => undefined;
+    api.labels.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    fixture.componentRef.setInput('productId', 'p2');
+    fixture.detectChanges();
+    expect(all('product-label')).toHaveLength(0);
+
+    api.labels.mockResolvedValueOnce([{ ...product, productId: 'p3', name: 'Boulon' }]);
+    fixture.componentRef.setInput('productId', 'p3');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    late([{ ...product, productId: 'p2', name: 'Écrou' }]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(all('product-label')[0]?.textContent).toContain('Boulon');
+  });
+
   it('prints the code asked for, a pack at the price of the pack', async () => {
     await open({ code: '14006381333938' });
     const [label] = all('product-label');

@@ -28,6 +28,17 @@ describe('PendingErasure', () => {
     expect(banner.erasure()).toBe(shown);
   });
 
+  it('never brings back an erasure another read has since taken down', async () => {
+    const banner = TestBed.inject(PendingErasure);
+    let late: (erasure: Erasure) => void = () => undefined;
+    pending.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    const asked = banner.load('c1');
+    banner.shown(null);
+    late(shown);
+    await asked;
+    expect(banner.erasure()).toBeNull();
+  });
+
   it('takes the banner down on a refusal it knows, such as the reader not being the owner', async () => {
     const banner = TestBed.inject(PendingErasure);
     banner.shown(shown);

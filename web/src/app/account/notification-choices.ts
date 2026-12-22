@@ -22,6 +22,7 @@ import {
   NotificationChoicesApi,
 } from './notification-choices-api';
 import { saidAlready } from '../shared/errors/said-already';
+import { LatestRequest } from '../shared/feedback/request-state';
 
 /** What stands where the e-mail switch would be, for a kind the notification centre does not mail. */
 const APART_KEYS: Readonly<Record<MailedApart, string>> = {
@@ -101,6 +102,11 @@ export class NotificationChoices implements OnInit {
   ): Promise<void> {
     const changed = { ...choice, [channel]: event.checked };
     this.replace(choice, changed);
+    // A list on its way may hold the switch as it was: it is dropped, and read again once this is kept.
+    const overtaken = this.reading;
+    const asked = this.asked;
+    this.lists.next();
+    this.reading = false;
     try {
       await this.api.change(changed);
     } catch (error) {
@@ -108,8 +114,10 @@ export class NotificationChoices implements OnInit {
       // The binding reads the same value it last drew, so it would not move the switch back by itself.
       event.source.checked = choice[channel];
       if (!saidAlready(error)) this.feedback.failure('account.notifications.failed');
+      if (overtaken) void this.load();
       return;
     }
+    if (overtaken || asked !== this.asked) void this.load();
     // The bell counts on the API's side, and this tab hears no live change it caused itself.
     void this.bell.refresh();
   }
@@ -122,11 +130,25 @@ export class NotificationChoices implements OnInit {
     );
   }
 
+  private readonly lists = new LatestRequest();
+  /** How many times the list was asked for, and whether an answer is awaited: what a switch moved meanwhile overtakes. */
+  private asked = 0;
+  private reading = false;
+
   private async load(): Promise<void> {
+    this.asked++;
+    this.reading = true;
     try {
-      this.choices.set(await this.api.list());
-      this.unreachable.set(false);
+      await this.lists.take(
+        () => this.api.list(),
+        (choices) => {
+          this.reading = false;
+          this.choices.set(choices);
+          this.unreachable.set(false);
+        },
+      );
     } catch {
+      this.reading = false;
       this.unreachable.set(true);
     }
   }

@@ -35,6 +35,7 @@ import {
   type SupportAccessState,
 } from './support-access-api';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
+import { LatestRequest } from '../shared/feedback/request-state';
 
 /**
  * « Accès du support »: the owner lets the platform's support read the company for an hour, a day or three, read-only,
@@ -122,13 +123,14 @@ export class SupportAccessPage {
       if (hours === null) return;
       const typed = typedText(this.reason());
       const reason = typed === '' ? null : typed;
-      this.state.set(
-        await this.stepUp.retrying(
-          () => this.api.grant(companyId, hours, reason, this.operator()),
-          (error) => error instanceof SupportAccessRefused && error.code === 'step_up_required',
-          'step_up.intro_change',
-        ),
+      const granted = await this.stepUp.retrying(
+        () => this.api.grant(companyId, hours, reason, this.operator()),
+        (error) => error instanceof SupportAccessRefused && error.code === 'step_up_required',
+        'step_up.intro_change',
       );
+      this.reads.next();
+      // answer-order: the window this owner just opened, newer than any read on its way, which was dropped above.
+      this.state.set(granted);
       this.reason.set('');
       this.feedback.effect('support_access.granted', { until: this.until() }, 'corrigeable');
       await this.auth.refresh();
@@ -159,12 +161,20 @@ export class SupportAccessPage {
     this.reason.set((event.target as HTMLTextAreaElement).value);
   }
 
+  /** A read asked before access was opened or ended never says it as it was. */
+  private readonly reads = new LatestRequest();
+
   private async reload(): Promise<void> {
     const companyId = this.company()?.id;
     if (!companyId) return;
     try {
-      this.state.set(await this.api.read(companyId));
-      this.ownerOnly.set(false);
+      await this.reads.take(
+        () => this.api.read(companyId),
+        (state) => {
+          this.state.set(state);
+          this.ownerOnly.set(false);
+        },
+      );
     } catch (error) {
       if (error instanceof SupportAccessRefused && error.code === 'owner_only') {
         this.ownerOnly.set(true);

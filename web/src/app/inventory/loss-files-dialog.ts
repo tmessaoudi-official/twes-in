@@ -19,6 +19,7 @@ import { refusalKey } from '../shared/errors/unknown-refusal';
 import { sayRefusal } from '../shared/form/refusal-words';
 import { FileRemovals } from '../shared/records/file-removals';
 import { saidAlready } from '../shared/errors/said-already';
+import { LatestRequest } from '../shared/feedback/request-state';
 
 export interface LossFilesDialogData {
   companyId: string;
@@ -141,6 +142,8 @@ export class LossFilesDialog {
   protected readonly busy = this.facade.busy;
   protected readonly error = this.facade.error;
   protected readonly readFailed = this.facade.readFailed;
+  /** Read after each file added, taken off or put back: an older answer never lists what was since taken off. */
+  private readonly reads = new LatestRequest();
   private readonly translate = inject(TranslateService);
   private readonly words = new FormStep(this.translate, inject(RefusalFigures));
   /** What the API refused of the file last sent, in its words, said where files are chosen until one is kept. */
@@ -201,7 +204,10 @@ export class LossFilesDialog {
   }
 
   private async read(): Promise<void> {
-    this.files.set(await this.facade.lossFiles(this.data.companyId, this.data.movementId));
+    await this.reads.take(
+      () => this.facade.lossFiles(this.data.companyId, this.data.movementId),
+      (files) => this.files.set(files),
+    );
   }
 
   /** « Réessayer », offered only after a read failed: read again as on opening. */

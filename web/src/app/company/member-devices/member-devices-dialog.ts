@@ -30,6 +30,7 @@ import {
   MemberDevicesRefused,
 } from './member-devices-api';
 import { failureOf } from '../../shared/errors/unknown-refusal-api';
+import { LatestRequest } from '../../shared/feedback/request-state';
 
 export interface MemberDevicesOf {
   readonly companyId: string;
@@ -157,14 +158,20 @@ export class MemberDevicesDialog implements OnInit {
     return [browser, system].filter((part) => part !== null).join(' · ');
   }
 
+  private readonly lists = new LatestRequest();
+
   /** Reads the list as on opening; after a refused sign-out, `keepRefusal` leaves that refusal said above it. */
   protected async load(keepRefusal = false): Promise<void> {
     try {
-      this.devices.set(await this.api.list(this.data.companyId, this.data.userId));
-      if (!keepRefusal) {
-        this.error.set(null);
-        this.readFailed.set(false);
-      }
+      await this.lists.take(
+        () => this.api.list(this.data.companyId, this.data.userId),
+        (devices) => {
+          this.devices.set(devices);
+          if (keepRefusal) return;
+          this.error.set(null);
+          this.readFailed.set(false);
+        },
+      );
     } catch (error) {
       this.devices.set(null);
       this.said(error, true);

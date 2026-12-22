@@ -53,6 +53,8 @@ describe('DemoMailsPage', () => {
     fixture = TestBed.createComponent(DemoMailsPage);
     fixture.detectChanges();
     await fixture.whenStable();
+    // whenStable() does not wait for the mocked API's answer.
+    await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
   }
 

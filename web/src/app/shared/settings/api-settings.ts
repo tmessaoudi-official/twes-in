@@ -20,6 +20,7 @@ import { type SettingDefinition, SettingsFacade, UnregisteredSetting } from './s
 import { SettingsApi } from './settings-api';
 import { isRegisteredSetting } from './settings-registry';
 import type { SettingLevel, SettingRow } from './settings-types';
+import { LatestRequest } from '../feedback/request-state';
 
 const FORGOTTEN = Symbol('forgotten');
 /** The chain has not answered for a setting, so nothing says yet what was chosen. */
@@ -80,6 +81,7 @@ export class ApiSettings extends SettingsFacade {
   private readonly state = signal<State>({ scope: null, known: new Map(), read: false });
   /** Choices made while the chain is being read, which its answer must not overwrite. */
   private pending = new Map<string, unknown>();
+  private readonly chains = new LatestRequest();
 
   constructor() {
     super();
@@ -166,14 +168,15 @@ export class ApiSettings extends SettingsFacade {
     }
     if (scope === null) return;
 
-    let rows: SettingRow[] | null = null;
+    const latest = this.chains.next();
+    let rows: SettingRow[] = [];
     try {
       rows = await this.api.chain(scope.companyId, 'presentation');
     } catch {
       // failure-kept: an unreadable chain leaves what is on screen in force; choices made meanwhile are still kept.
     }
-    const state = this.state();
-    if (!sameScope(state.scope, scope)) return;
+    // A chain asked before the last change was said would show the setting as it was before it.
+    if (!latest() || !sameScope(this.state().scope, scope)) return;
 
     let known: ReadonlyMap<string, Known> =
       rows === null ? state.known : new Map(rows.map((row) => [row.key, toKnown(row)]));

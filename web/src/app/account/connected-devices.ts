@@ -16,6 +16,7 @@ import { FormatFacade } from '../shared/i18n/format-facade';
 import { alreadyEnded, type ConnectedDevice, ConnectedDevicesApi } from './connected-devices-api';
 import { deviceLabel } from './device-label';
 import { EndOtherSessions } from './end-other-sessions';
+import { LatestRequest } from '../shared/feedback/request-state';
 
 /**
  * « Appareils connectés »: where the account is signed in, and the means to end a session left open somewhere else.
@@ -86,10 +87,18 @@ export class ConnectedDevices implements OnInit {
     await this.load();
   }
 
+  /** Read after a device is signed out and on every live change: the older answer never puts a device back. */
+  private readonly lists = new LatestRequest();
+
   private async load(): Promise<void> {
     try {
-      this.devices.set(await this.api.list());
-      this.unreachable.set(false);
+      await this.lists.take(
+        () => this.api.list(),
+        (devices) => {
+          this.devices.set(devices);
+          this.unreachable.set(false);
+        },
+      );
     } catch {
       this.unreachable.set(true);
     }

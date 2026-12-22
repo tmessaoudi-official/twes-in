@@ -20,6 +20,7 @@ import { FirstStepsApi } from './first-steps-api';
 import { withSessionKinds } from '../shared/session/session-kinds';
 import { FIRST_STEP_LINKS, FIRST_STEPS_KINDS, type FirstSteps } from './first-steps-types';
 import { Label } from '../shared/a11y/label';
+import { LatestRequest } from '../shared/feedback/request-state';
 
 /**
  * « Premiers pas » on the home (docs/SPEC.md § 7, 2026-09-25 22:17, row 139; design direction § 4.2): the steps the
@@ -73,10 +74,17 @@ export class FirstStepsHome implements OnInit {
     if (companyId) await this.load(companyId);
   }
 
+  private readonly reads = new LatestRequest();
+
   private async load(companyId: string): Promise<void> {
     try {
-      this.current.set(await this.api.read(companyId));
-      this.failed.set(false);
+      await this.reads.take(
+        () => this.api.read(companyId),
+        (steps) => {
+          this.current.set(steps);
+          this.failed.set(false);
+        },
+      );
     } catch {
       this.current.set(null);
       this.failed.set(true);

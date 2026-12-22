@@ -32,6 +32,7 @@ import { ErasurePreviewDialog, type ErasurePreviewLine } from './erasure-preview
 import { refusalToast } from './erasure-texts';
 import { PendingErasure } from './pending-erasure';
 import { saidAlready } from '../shared/errors/said-already';
+import { LatestRequest } from '../shared/feedback/request-state';
 
 /** How long the open page waits for anything to be done on it before it closes again. */
 export const ERASURE_PAGE_IDLE_MS = 10 * 60 * 1000;
@@ -79,6 +80,7 @@ export class DataErasurePage {
     const at = this.confirmedAt();
     return at === null ? '' : this.format.time(at, this.company()?.timezone);
   });
+  private readonly counts = new LatestRequest();
   private idle: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -195,10 +197,14 @@ export class DataErasurePage {
     const companyId = this.company()?.id;
     if (!companyId || this.confirmedAt() === null) return false;
     try {
-      const preview = await this.api.preview(companyId);
-      this.parts.set(preview.parts);
-      this.pending.shown(preview.pending);
-      return true;
+      // Counts asked before the page closed itself, or before an erasure, are not put back on it.
+      return await this.counts.take(
+        () => this.api.preview(companyId),
+        (preview) => {
+          this.parts.set(preview.parts);
+          this.pending.shown(preview.pending);
+        },
+      );
     } catch (error) {
       if (error instanceof ErasureRefused && error.code === 'step_up_required') {
         this.close();
@@ -211,6 +217,7 @@ export class DataErasurePage {
   }
 
   private close(): void {
+    this.counts.next();
     this.stopIdle();
     this.confirmedAt.set(null);
     this.parts.set([]);

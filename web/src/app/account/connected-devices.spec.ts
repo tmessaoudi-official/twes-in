@@ -77,6 +77,8 @@ describe('ConnectedDevices', () => {
   async function render() {
     const fixture = TestBed.createComponent(ConnectedDevices);
     await fixture.whenStable();
+    // whenStable() does not wait for the mocked API's answer.
+    await new Promise((resolve) => setTimeout(resolve));
     const el = fixture.nativeElement as HTMLElement;
     const query = <T extends HTMLElement>(id: string) =>
       el.querySelector<T>(`[data-testid="${id}"]`);

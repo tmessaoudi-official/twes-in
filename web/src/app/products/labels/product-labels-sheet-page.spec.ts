@@ -85,6 +85,23 @@ describe('ProductLabelsSheetPage', () => {
     vi.spyOn(TestBed.inject(DOCUMENT).defaultView!, 'print').mockImplementation(print);
   });
 
+  it('keeps the labels of the products named last, whichever answers last', async () => {
+    let late: (products: LabelledProduct[]) => void = () => undefined;
+    api.labels.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    await open('p1');
+    api.labels.mockResolvedValueOnce([boxes]);
+    fixture.componentRef.setInput('id', 'p2');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    late([screws]);
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+
+    expect(all('product-label').map((label) => label.textContent)).toEqual([
+      expect.stringContaining(boxes.name),
+    ]);
+  });
+
   it('prints one label per product, in the order selected, with the code its own sheet carries by default', async () => {
     await open(['p1', 'p2', 'p3', 'p1']);
 

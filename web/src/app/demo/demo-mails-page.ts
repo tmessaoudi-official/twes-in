@@ -16,6 +16,7 @@ import { MomentPipe } from '../shared/i18n/format-pipes';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { DEMO_MAIL_KIND, DemoMailsApi, type DemoMail } from './demo-mails-api';
 import { ReadFailed } from '../shared/feedback/read-failed';
+import { LatestRequest } from '../shared/feedback/request-state';
 
 /**
  * « Courriers de la démo »: what the application would have mailed the visitor, kept instead, so a demo shows its
@@ -61,10 +62,17 @@ export class DemoMailsPage implements OnInit {
     this.openedId.set(mail.id);
   }
 
+  private readonly lists = new LatestRequest();
+
   private async load(companyId: string): Promise<void> {
     try {
-      this.mails.set(await this.api.list(companyId));
-      this.failed.set(false);
+      await this.lists.take(
+        () => this.api.list(companyId),
+        (mails) => {
+          this.mails.set(mails);
+          this.failed.set(false);
+        },
+      );
     } catch {
       this.failed.set(true);
     }

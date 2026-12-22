@@ -24,6 +24,7 @@ import { labelCode, ProductLabel } from './product-label';
 import { ProductsApi } from '../products-api';
 import type { LabelCode, LabelledProduct } from '../products-types';
 import { typedText } from '../../shared/form/typed-text';
+import { LatestRequest } from '../../shared/feedback/request-state';
 
 /**
  * Printed product labels: the product's name and reference, what a customer
@@ -117,10 +118,16 @@ export class ProductLabelsPage {
     this.document.defaultView?.print();
   }
 
+  private readonly reads = new LatestRequest();
+
   private async load(productId: string): Promise<void> {
     const company = this.session.me()?.company;
     if (!company) return;
-    const [product] = await this.api.labels(company.id, [productId]);
-    this.product.set(product ?? null);
+    // The label printed is always the product's of the address: nothing is shown until it is read.
+    this.product.set(null);
+    await this.reads.take(
+      () => this.api.labels(company.id, [productId]),
+      ([product]) => this.product.set(product ?? null),
+    );
   }
 }

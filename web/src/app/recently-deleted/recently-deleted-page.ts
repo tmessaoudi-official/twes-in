@@ -18,6 +18,7 @@ import { RecordRemovalsApi, type RecordRemoval } from '../shared/records/record-
 import { RemovedFilesApi, type RemovedFile } from '../shared/records/removed-files-api';
 import { DataList, DataListCell } from '../shared/list/data-list';
 import type { EmptyState, ListDescriptor } from '../shared/list/list-types';
+import { LatestRequest } from '../shared/feedback/request-state';
 
 /** The record removal's own kind: a delete that became final leaves the list. */
 const REMOVAL_KIND = 'record_removal';
@@ -154,17 +155,21 @@ export class RecentlyDeletedPage implements OnInit {
     if (companyId) void this.load(companyId);
   }
 
+  /** Read again after each thing put back: an older answer never lists it once more. */
+  private readonly reads = new LatestRequest();
+
   private async load(companyId: string): Promise<void> {
     try {
-      const [removals, files] = await Promise.all([
-        this.api.pending(companyId),
-        this.files.pending(companyId),
-      ]);
-      this.rows.set([
-        ...removals.map((removal): BinRow => ({ kind: 'removal', id: removal.id, removal })),
-        ...files.map((file): BinRow => ({ kind: 'file', id: file.id, file })),
-      ]);
-      this.failed.set(false);
+      await this.reads.take(
+        () => Promise.all([this.api.pending(companyId), this.files.pending(companyId)]),
+        ([removals, files]) => {
+          this.rows.set([
+            ...removals.map((removal): BinRow => ({ kind: 'removal', id: removal.id, removal })),
+            ...files.map((file): BinRow => ({ kind: 'file', id: file.id, file })),
+          ]);
+          this.failed.set(false);
+        },
+      );
     } catch {
       this.failed.set(true);
     }

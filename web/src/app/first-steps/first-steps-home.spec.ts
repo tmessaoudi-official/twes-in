@@ -50,6 +50,8 @@ describe('FirstStepsHome', () => {
     fixture = TestBed.createComponent(FirstStepsHome);
     fixture.detectChanges();
     await fixture.whenStable();
+    // whenStable() does not wait for the mocked API's answer.
+    await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
   }
 
@@ -123,6 +125,8 @@ describe('FirstStepsHome', () => {
     fixture = TestBed.createComponent(FirstStepsHome);
     fixture.detectChanges();
     await fixture.whenStable();
+    // whenStable() does not wait for the mocked API's answer.
+    await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
 
     expect(q('home-first-steps-error')?.getAttribute('role')).toBe('alert');

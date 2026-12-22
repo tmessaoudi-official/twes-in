@@ -796,8 +796,11 @@ export class StockPage implements OnInit {
       control?.markAsDirty();
     }
     if (productId !== null) {
+      const held: unknown = form.get('productId')?.value;
       const [product] = await this.facade.pickProducts(companyId, { ids: [productId] });
       if (product === undefined || this.operation() !== operation) return;
+      // A product chosen or scanned meanwhile is the person's later word.
+      if ((this.form() ?? form).get('productId')?.value !== held) return;
       this.known.set(product.id, product);
       (this.form() ?? form).get('productId')?.setValue(product.id);
     }
