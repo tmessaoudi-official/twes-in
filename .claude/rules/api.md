@@ -58,7 +58,8 @@ the end of § Lessons here; one about writing a test goes to
   imported may carry notes, `RowNotes`, such as the reference its new product was given; a doubtful cell (an identifier's
   shape or check, an e-mail, a phone, an IBAN, a BIC, a barcode) is set aside by `SetAside` rather than refusing its row: the
   record is written without it and marked « À vérifier » by `Infrastructure/Import/SetAsideMarks` (the `imports` text
-  domain), and the report notes `set_aside` on that cell (a phone kept outside its country's ranges under « Garder et marquer » is noted `phone_kept_to_check`, judged by the use case's own `phoneKept` before the write); a subject offers switches,
+  domain, in the language its job was asked in and the company's own words: every writer of a note goes through
+  `TextsInForce::for`, held by `CompanyWordingTest`), and the report notes `set_aside` on that cell (a phone kept outside its country's ranges under « Garder et marquer » is noted `phone_kept_to_check`, judged by the use case's own `phoneKept` before the write); a subject offers switches,
   `ImportSwitch`, worded by the screen alone, which may name the company setting it starts from (`$setting`, read by
   `ImportDefaults` for the guide's `ticked` and `answer` and for the run alike, which also gives a CSV the company's
   notation, `Application/Notation/ImportNotation`, the guide's `decimalMark` and `dayOrder`, which a request's own may

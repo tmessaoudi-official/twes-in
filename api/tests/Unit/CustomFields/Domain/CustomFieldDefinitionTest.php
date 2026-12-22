@@ -43,6 +43,7 @@ final class CustomFieldDefinitionTest extends TestCase
         yield 'a key with capitals' => ['key', 'Sector', CustomFieldType::Text, []];
         yield 'a key starting with a digit' => ['key', '1st_order', CustomFieldType::Text, []];
         yield 'a key longer than 40' => ['key', str_repeat('k', 41), CustomFieldType::Text, []];
+        yield 'a key with a line break after it' => ['key', "code\n", CustomFieldType::Text, []];
         yield 'a choice field without choices' => ['choices', 'sector', CustomFieldType::Choice, []];
         yield 'choices on a text field' => ['choices', 'sector', CustomFieldType::Text, ['a']];
         yield 'the same choice twice' => ['choices', 'sector', CustomFieldType::Choice, ['a', ' a']];
