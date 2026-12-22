@@ -138,6 +138,7 @@ statement:
     opening: 'Solde à l’ouverture'
     totals: 'Totaux'
     closing: 'Solde à la clôture'
+    credit_balance: 'À votre crédit au %date%, à déduire d’une prochaine facture'
     none: 'Aucun mouvement sur la période.'
     invoice: 'Facture'
     credit_note: 'Avoir'

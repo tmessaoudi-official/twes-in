@@ -138,6 +138,7 @@ statement:
     opening: 'Opening balance'
     totals: 'Totals'
     closing: 'Closing balance'
+    credit_balance: 'To your credit on %date%, to take off a later invoice'
     none: 'No movement in the period.'
     invoice: 'Invoice'
     credit_note: 'Credit note'

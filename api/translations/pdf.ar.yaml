@@ -138,6 +138,7 @@ statement:
     opening: 'الرصيد عند الافتتاح'
     totals: 'المجاميع'
     closing: 'الرصيد عند الإقفال'
+    credit_balance: 'لفائدتكم بتاريخ %date%، يُخصم من فاتورة قادمة'
     none: 'لا حركة خلال الفترة.'
     invoice: 'فاتورة'
     credit_note: 'فاتورة تعديلية'

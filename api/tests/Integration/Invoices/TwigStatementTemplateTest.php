@@ -25,6 +25,21 @@ final class TwigStatementTemplateTest extends KernelTestCase
      * What the customer holds on account is said beside the balance, as the screen says it, or they are asked for money
      * the company already has. It is what they held when the period ended, so it says that day.
      */
+    public function testTheCreditTheCustomerHoldsPrintsUnderTheClosingBalanceWithItsDay(): void
+    {
+        foreach ([
+            ['fr', 'À votre crédit au 30/09/2026, à déduire d’une prochaine facture', '100,000'],
+            ['en', 'To your credit on 30/09/2026, to take off a later invoice', '100.000'],
+            ['ar', 'لفائدتكم بتاريخ 30/09/2026، يُخصم من فاتورة قادمة', '100,000'],
+        ] as [$language, $said, $amount]) {
+            $html = $this->html($language, '100.000');
+
+            self::assertMatchesRegularExpression('#<tr class="credit-balance">\s*<td colspan="4">'.preg_quote($said, '#').'</td>\s*<td class="number">'.preg_quote($amount, '#').' TND</td>#u', $html, $language);
+            self::assertGreaterThan((int) strpos($html, 'class="closing"'), (int) strpos($html, 'class="credit-balance"'), 'apart from the balance, which it does not change');
+            self::assertStringNotContainsString('class="credit-balance"', $this->html($language, '0.000'), "$language: nothing held, nothing said");
+        }
+    }
+
     public function testACustomerAbroadPrintsItsCountryAndTheCompanysOwn(): void
     {
         $html = $this->html('fr', '0.000');

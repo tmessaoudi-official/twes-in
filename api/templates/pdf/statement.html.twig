@@ -100,6 +100,14 @@
         <td colspan="4">{{ 'statement.closing'|trans({}, t, locale) }}</td>
         <td class="number">{{ statement.closingBalance|decimal(scale, locale, page.numberFormat) }} {{ statement.currency }}</td>
       </tr>
+      {#- What the customer held on account when the period ended: apart from the balance, which stays what the invoices
+          still have due, or they would be asked for money the company already has. #}
+      {%- if statement.creditBalance|trim('0.-', 'both') != '' %}
+        <tr class="credit-balance">
+          <td colspan="4">{{ 'statement.credit_balance'|trans({'%date%': statement.to|date(dateFormat, 'UTC')}, t, locale) }}</td>
+          <td class="number">{{ statement.creditBalance|decimal(scale, locale, page.numberFormat) }} {{ statement.currency }}</td>
+        </tr>
+      {%- endif %}
     </tfoot>
   </table>
 </body>
