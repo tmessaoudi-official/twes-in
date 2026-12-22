@@ -26,7 +26,7 @@ PHP
   printf '<?php\n$c->executeStatement("SELECT fiscal_release_company(?, ?)");\n' > "$d/api/src/Tenancy/Companies.php"
   echo "$d"
 }
-run() { bash "$GATE" --root "$1" 2>&1; }
+run() { git -C "$1" init -q; bash "$GATE" --root "$1" 2>&1; }
 echo "fiscal-test-door gate"
 
 d=$(tree); out=$(run "$d"); check "the door made by the bootstrap and named by the tests and the scale generator passes" $? 0 "$out" "OK"
@@ -42,6 +42,22 @@ out=$(run "$d"); check "a script of the images naming the door is refused" $? 1 
 
 d=$(tree); printf 'x: "SELECT fiscal_guard_test_release(true)"\n' > "$d/scripts/run.yaml"
 out=$(run "$d"); check "a script of the tree naming the door is refused" $? 1 "$out" "scripts/run.yaml:1"
+
+# Whatever the file is called and wherever it sits: a command with no extension, an image's recipe, a file at the root.
+named=(scripts/onprem/twes infra/api/Dockerfile Makefile compose.live.yaml api/bin/console api/.env infra/api/entrypoint
+  web/scripts/seed.mjs .github/workflows/ci.yml)
+for file in "${named[@]}"; do
+  d=$(tree); mkdir -p "$d/$(dirname "$file")"; printf 'x\nSELECT fiscal_guard_test_release(true)\n' > "$d/$file"
+  out=$(run "$d"); check "$file naming the door is refused" $? 1 "$out" "$file:2"
+done
+
+d=$(tree); mkdir -p "$d/docs" "$d/api/var"; printf 'The door fiscal_guard_test_release is the tests own.\n' > "$d/docs/SPEC.md"; printf '/var/\n' > "$d/api/.gitignore"; printf 'SELECT fiscal_guard_test_release(true)\n' > "$d/api/var/dev.log"
+out=$(run "$d"); check "a document explaining the door, and a log git ignores, are no use of it" $? 0 "$out" "OK"
+
+d=$(tree); out=$(bash "$GATE" --root "$d" 2>&1); check "a tree git cannot list is refused, not read as naming it nowhere" $? 1 "$out" "git lists no file"
+
+d=$(tree); printf 'CREATE FUNCTION fiscal_guard_test_open() RETURNS void AS $$ $$;\n' > "$d/api/tests/Support/door.sql"
+out=$(run "$d"); check "a door made in a file that is not PHP is refused" $? 1 "$out" "made in api/tests/bootstrap.php alone"
 
 d=$(tree); printf '<?php\n$c->executeStatement("CREATE FUNCTION fiscal_guard_test_release(open boolean) RETURNS void AS \\$\\$ BEGIN END \\$\\$");\n' > "$d/api/tests/Support/Another.php"
 out=$(run "$d"); check "the door made a second time elsewhere in the tests is refused" $? 1 "$out" "made in api/tests/bootstrap.php alone"
