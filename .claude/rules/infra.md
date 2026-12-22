@@ -190,3 +190,7 @@ the end of § Lessons here.
   what a later step relies on before removing it. And Docker makes a mounted folder that is not there: before any `compose
   run` that writes `/backup`, ask `backup_folder_ready`, or an unplugged drive's backups go to the computer's own disk, its
   name file with them.
+- A failed read is not an empty one: `while read … done < <(jq …)`, `mapfile < <(…)`, `2>&1` into the value read and
+  `a || b=''` each told an unreadable repository, registry or list as one holding nothing, and the run said OK. Take the
+  output into a variable with its exit asked, its errors kept apart, its shape checked, and say what could not be read. An
+  `exec` runs no EXIT trap: clean the temporary folder before it.
