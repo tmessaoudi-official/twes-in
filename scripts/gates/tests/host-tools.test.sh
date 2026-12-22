@@ -47,4 +47,33 @@ out=$(run "$d"); check "a missing CI file is refused, not skipped" $? 1 "$out" "
 d=$(tree); printf 'jobs:\n  drill:\n    steps:\n      - uses: actions/setup-node@v7\n' > "$d/.github/workflows/restore-drill.yml"
 out=$(run "$d"); check "a host toolchain step in another workflow is named with its file" $? 1 "$out" "restore-drill.yml"
 
+# Each way a recipe line runs a host tool: named, behind make's own prefixes, a variable set for it, or a first command.
+refused=('vendor/bin/phpstan analyse' '@vendor/bin/phpstan analyse' 'bin/console cache:clear' 'api/bin/console cache:clear'
+  '-npm ci' '@-npm ci' 'CI=1 npm ci' 'mkdir -p web && cd web && npm ci' 'test -d web || npx prettier .; echo done'
+  'if [ -d web ]; then npm ci; fi')
+for recipe in "${refused[@]}"; do
+  d=$(tree); printf '\nlint:\n\t%s\n' "$recipe" >> "$d/Makefile"
+  out=$(run "$d"); check "the recipe « $recipe » in a public target is refused" $? 1 "$out" "target lint, runs a host tool"
+done
+
+# What a wrapper runs in the container is no host tool, whatever its quotes hold or however many lines it spreads over.
+kept=('$(WEB_TOOLS) sh -c "cd web && npm ci && npx ng test"' 'docker run --rm node:26 \\\n\t  npm ci'
+  '@echo "npm ci" # && composer install')
+for recipe in "${kept[@]}"; do
+  d=$(tree); printf '\nlint:\n\t%b\n' "$recipe" >> "$d/Makefile"
+  out=$(run "$d"); check "the recipe « $recipe » runs none on the host and passes" $? 0 "$out" "OK"
+done
+
+step() { local d; d=$(tree); printf '%b' "$1" >> "$d/.github/workflows/ci.yml"; echo "$d"; }
+d=$(step '      - run: |\n          make bootstrap\n          npm ci\n')
+out=$(run "$d"); check "a host tool on a later line of a step's block is refused by its line" $? 1 "$out" "ci.yml:8 names a host toolchain step: npm ci"
+d=$(step '      - name: Types\n        run: >-\n          composer install\n        env:\n          A: 1\n')
+out=$(run "$d"); check "a folded block is read as a block too" $? 1 "$out" "ci.yml:8 names a host toolchain step: composer install"
+d=$(step '      - run: cd web && npm ci\n')
+out=$(run "$d"); check "a host tool after another command of the step is refused" $? 1 "$out" "ci.yml:6"
+d=$(step '      - run: "CI=1 vendor/bin/phpunit"\n')
+out=$(run "$d"); check "vendor/bin in a quoted step is refused" $? 1 "$out" "ci.yml:6"
+d=$(step '      - name: Build with npm\n        run: |\n          docker run --rm node:26 \\\n            npm ci\n          # npm ci would run on the runner\n          make tools CMD="php -v"\n        shell: bash\n')
+out=$(run "$d"); check "a step naming a tool in its title, a container's command, a comment or make's own argument passes" $? 0 "$out" "OK"
+
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]
