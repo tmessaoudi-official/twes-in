@@ -21,6 +21,6 @@ final readonly class AttachmentRecordReferences implements DeclaresRecordReferen
 
     public function references(): array
     {
-        return [RecordReference::ignored('attachment', 'entity_id', null, 'A file is attached to an expense, a quote, a movement or the company\'s logo, never to a record a person deletes or merges.')];
+        return [RecordReference::ignored('attachment', 'entity_id', null, 'A record a person deletes with files of its own declares them owned, as the draft expense and the draft quote do; this covers the subjects nobody deletes or merges, a stock loss and the company\'s logo.')];
     }
 }
