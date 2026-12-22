@@ -64,6 +64,8 @@ final readonly class ManageModules implements DeclaresAuditActions
                 throw new ModuleNotAvailable($key);
             }
             $companyId = $company->getId();
+            // One switch at a time in a company: two at once would each decide before seeing the other's.
+            $this->rows->lockedOfCompany($companyId);
             if ($this->states->isEnabled($companyId, $key) === $enabled) {
                 return new ModuleView($manifest, $enabled);
             }

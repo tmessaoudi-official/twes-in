@@ -23,6 +23,11 @@ final class InMemoryModuleStates implements ModuleStateRepository
         return array_values(array_filter($this->rows, static fn (ModuleState $row) => $row->getCompany()->getId()->equals($companyId)));
     }
 
+    public function lockedOfCompany(Uuid $companyId): array
+    {
+        return $this->ofCompany($companyId);
+    }
+
     public function ofKeyInCompany(string $key, Uuid $companyId): ?ModuleState
     {
         foreach ($this->ofCompany($companyId) as $row) {

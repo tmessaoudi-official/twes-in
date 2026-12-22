@@ -58,12 +58,14 @@ final readonly class ChangeMemberRole implements DeclaresAuditActions
     public function handle(Uuid $companyId, Uuid $userId, string $roleName, ?Uuid $actorUserId): void
     {
         $this->transactions->run(function () use ($companyId, $userId, $roleName, $actorUserId): void {
+            // Held before anything is decided: two owners acting at once would otherwise each count the other.
+            $members = $this->memberships->lockedOfCompany($companyId);
             $bounded = $this->bounded($companyId, $userId, $roleName, $actorUserId);
             if (null === $bounded) {
                 return;
             }
             [$membership, $from, $role] = $bounded;
-            if (Role::OWNER === $from->getName() && 1 === $this->countOwners($companyId)) {
+            if (Role::OWNER === $from->getName() && 1 === self::countOwners($members)) {
                 throw new LastOwner('A company keeps at least one owner.');
             }
 
@@ -115,12 +117,10 @@ final readonly class ChangeMemberRole implements DeclaresAuditActions
         return [$membership, $from, $role];
     }
 
-    private function countOwners(Uuid $companyId): int
+    /** @param list<Membership> $members */
+    private static function countOwners(array $members): int
     {
-        return \count(array_filter(
-            $this->memberships->ofCompany($companyId),
-            static fn (Membership $m) => Role::OWNER === $m->getRole()->getName(),
-        ));
+        return \count(array_filter($members, static fn (Membership $m) => Role::OWNER === $m->getRole()->getName()));
     }
 
     public function auditActions(): array

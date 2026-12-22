@@ -13,7 +13,9 @@ use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Model\Role;
 use App\Tenancy\Domain\Repository\MembershipRepository;
 use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Query;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class DoctrineMembershipRepository implements MembershipRepository
@@ -56,6 +58,23 @@ final readonly class DoctrineMembershipRepository implements MembershipRepositor
     public function ofCompany(Uuid $companyId): array
     {
         return $this->entityManager->getRepository(Membership::class)->findBy(['company' => $companyId], ['createdAt' => 'ASC']);
+    }
+
+    public function lockedOfCompany(Uuid $companyId): array
+    {
+        /** @var list<Membership> $memberships */
+        $memberships = $this->entityManager->createQueryBuilder()->select('m')->from(Membership::class, 'm')
+            ->where('m.company = :company')->setParameter('company', $companyId, 'uuid')
+            // By id, as every holder of several members takes them, so two of them wait rather than block each other.
+            ->orderBy('m.id', \SortDirection::Ascending)
+            ->getQuery()
+            // SELECT … FOR UPDATE, which Doctrine refuses outside a transaction; the refresh hint replaces what an
+            // earlier read of the request left in memory, a role changed since included.
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->setHint(Query::HINT_REFRESH, true)
+            ->getResult();
+
+        return $memberships;
     }
 
     public function ofUsers(array $userIds): array

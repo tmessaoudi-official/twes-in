@@ -21,6 +21,14 @@ interface MembershipRepository
     public function ofCompany(Uuid $companyId): array;
 
     /**
+     * Every member of one company, each row held until the transaction ends and read again as it stands once held: what
+     * a change decides on when it depends on who else is a member, such as the owner a company always keeps.
+     *
+     * @return list<Membership>
+     */
+    public function lockedOfCompany(Uuid $companyId): array;
+
+    /**
      * Every membership of these users, each with its company and role: one query for a whole page of accounts.
      *
      * @param list<Uuid> $userIds

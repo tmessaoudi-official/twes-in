@@ -67,6 +67,9 @@ final readonly class FinalizeAccountDeletions implements DeclaresAuditActions
         foreach ($this->users->deletionsRequestedBefore($this->clock->now()->modify(\sprintf('-%d days', $days))) as $due) {
             $userId = $due->getId();
             $done = $this->transactions->run(function () use ($userId, $withdraw): ?bool {
+                // Before the account's own row, the order a change of role takes them in: an owner stepping down now
+                // waits, or has already left this account the company's only owner.
+                $this->ownedAlone->hold($userId);
                 $user = $this->users->lockedOfId($userId);
                 // Signed in again since the list was read: taken back.
                 if (null === $user || !$user->isDeletionPending()) {

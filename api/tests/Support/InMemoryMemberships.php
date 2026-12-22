@@ -64,6 +64,11 @@ final class InMemoryMemberships implements MembershipRepository
         return array_values(array_filter($this->memberships, static fn (Membership $m) => $m->getCompany()->getId()->equals($companyId)));
     }
 
+    public function lockedOfCompany(Uuid $companyId): array
+    {
+        return $this->ofCompany($companyId);
+    }
+
     public function ofUsers(array $userIds): array
     {
         $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $userIds);

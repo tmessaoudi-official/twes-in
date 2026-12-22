@@ -26,6 +26,19 @@ final readonly class MembershipCompaniesOwnedAlone implements CompaniesOwnedAlon
     {
     }
 
+    public function hold(Uuid $userId): void
+    {
+        $this->connection->executeQuery(
+            'SELECT m.id FROM membership m
+                WHERE m.company_id IN (
+                    SELECT mine.company_id FROM membership mine JOIN role r ON r.id = mine.role_id
+                    WHERE mine.user_id = :user AND r.name = :owner
+                )
+                ORDER BY m.id FOR UPDATE',
+            ['user' => $userId->toRfc4122(), 'owner' => Role::OWNER],
+        )->free();
+    }
+
     public function of(Uuid $userId): array
     {
         $rows = $this->connection->fetchAllAssociative(

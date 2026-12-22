@@ -18,6 +18,12 @@ use Symfony\Component\Uid\Uuid;
  */
 interface CompaniesOwnedAlone
 {
+    /**
+     * Holds who belongs to each company this account owns until the transaction ends, so what `of` then answers stays
+     * true until the account has gone: no other owner steps down or is removed in between.
+     */
+    public function hold(Uuid $userId): void;
+
     /** @return list<OwnedAlone> by name */
     public function of(Uuid $userId): array;
 }
