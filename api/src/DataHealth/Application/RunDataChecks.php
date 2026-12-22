@@ -129,6 +129,9 @@ final readonly class RunDataChecks
     }
 
     /**
+     * A check that fails is a finding of its own, of no company: it is told like any other, since data nobody could read
+     * is data nobody checked, and the checks after it still run.
+     *
      * @param list<string> $leftOut
      *
      * @return list<CheckRun>
@@ -141,10 +144,14 @@ final readonly class RunDataChecks
             foreach (array_diff($declaration->dataChecks(), $leftOut) as $check) {
                 $started = hrtime(true);
                 $findings = [];
-                foreach ($declaration->findings($check) as $finding) {
-                    if (!isset($demos[$finding->companyId?->toRfc4122() ?? ''])) {
-                        $findings[] = $finding;
+                try {
+                    foreach ($declaration->findings($check) as $finding) {
+                        if (!isset($demos[$finding->companyId?->toRfc4122() ?? ''])) {
+                            $findings[] = $finding;
+                        }
                     }
+                } catch (\Throwable $failure) {
+                    $findings[] = new DataFinding($check, null, \sprintf('the check could not run to its end: %s, %s', $failure::class, $failure->getMessage()));
                 }
                 $runs[] = new CheckRun($check, $findings, (hrtime(true) - $started) / 1e9);
             }

@@ -149,10 +149,14 @@ final class DataCheckTest extends ApiTestCase
      * be dated before it. The numbers are read in the order they were given, which the day no longer tells.
      *
      * @param list<array{string, string}> $days
+     * @param string|null                 $format the series' format, null for the preset's
      */
     #[DataProvider('numberedOnAllowedEarlierDays')]
-    public function testANumberGivenOnAnEarlierDayAnOperatorAllowedIsReadInTheOrderItWasGiven(array $days, bool $gap): void
+    public function testANumberGivenOnAnEarlierDayAnOperatorAllowedIsReadInTheOrderItWasGiven(array $days, bool $gap, ?string $format = null): void
     {
+        if (null !== $format) {
+            $this->numberedAs($format);
+        }
         $ids = array_map(fn (): string => $this->draft('100'), $days);
         foreach ($ids as $id) {
             $this->issue($id);
@@ -163,14 +167,52 @@ final class DataCheckTest extends ApiTestCase
             : self::assertNotContains('invoices.numbering', $this->checksFound());
     }
 
-    /** @return iterable<string, array{list<array{string, string}>, bool}> */
+    /** @return iterable<string, array{0: list<array{string, string}>, 1: bool, 2?: string}> */
     public static function numberedOnAllowedEarlierDays(): iterable
     {
         yield 'within a month' => [[['2026-03-10', 'FAC-2026-03-00001'], ['2026-03-12', 'FAC-2026-03-00002'], ['2026-03-11', 'FAC-2026-03-00003']], false];
-        yield 'into the next month' => [[['2026-03-30', 'FAC-2026-03-00005'], ['2026-04-01', 'FAC-2026-04-00001'], ['2026-03-31', 'FAC-2026-04-00002']], false];
-        yield 'a yearly series over the new year' => [[['2026-11-10', 'FAC-2026-00001'], ['2026-12-30', 'FAC-2026-00002'], ['2027-01-02', 'FAC-2027-00001'], ['2027-01-03', 'FAC-2027-00002']], false];
-        yield 'a format revised: the numbers go on' => [[['2026-03-10', 'FAC-00007'], ['2026-03-12', 'AAA-00008'], ['2026-03-11', 'AAA-00009']], false];
+        yield 'into the next month' => [[['2026-03-30', 'FAC-2026-03-00005'], ['2026-04-01', 'FAC-2026-04-00006'], ['2026-03-31', 'FAC-2026-03-00007'], ['2026-04-02', 'FAC-2026-04-00008']], false];
+        yield 'into the next month, a number skipped' => [[['2026-03-30', 'FAC-2026-03-00005'], ['2026-04-01', 'FAC-2026-04-00006'], ['2026-03-31', 'FAC-2026-03-00008']], true];
+        yield 'a yearly series over the new year' => [[['2026-11-10', 'FAC-2026-00001'], ['2026-12-30', 'FAC-2026-00002'], ['2027-01-02', 'FAC-2027-00001'], ['2027-01-03', 'FAC-2027-00002']], false, 'FAC-{YYYY}-{SEQ:5}'];
+        yield 'a format revised: the numbers go on' => [[['2026-03-10', 'FAC-00007'], ['2026-03-12', 'AAA-00008'], ['2026-03-11', 'AAA-00009']], false, 'AAA-{SEQ:5}'];
         yield 'a number skipped, the days out of order' => [[['2026-03-10', 'FAC-2026-03-00001'], ['2026-03-12', 'FAC-2026-03-00002'], ['2026-03-11', 'FAC-2026-03-00004']], true];
+    }
+
+    /**
+     * A number is read by its series' format, never as its last run of digits, which takes in the period printed right
+     * before the sequence and the year an earlier format ended on.
+     *
+     * @param list<array{string, string}> $days
+     */
+    #[DataProvider('numberedByTheirFormat')]
+    public function testANumberIsReadByItsSeriesFormat(string $format, array $days, bool $gap): void
+    {
+        $this->numberedAs($format);
+        $ids = array_map(fn (): string => $this->draft('100'), $days);
+        foreach ($ids as $id) {
+            $this->issue($id);
+        }
+        $this->renumber($ids, $days);
+
+        $found = $this->checksFound();
+        $gap ? self::assertContains('invoices.numbering', $found) : self::assertNotContains('invoices.numbering', $found);
+        self::assertContains('invoices.chain', $found, 'the other checks still run');
+    }
+
+    /** @return iterable<string, array{string, list<array{string, string}>, bool}> */
+    public static function numberedByTheirFormat(): iterable
+    {
+        yield 'the year right before the sequence' => ['F{YY}{SEQ:3}', [['2026-12-10', 'F26001'], ['2026-12-20', 'F26002'], ['2027-01-05', 'F27001']], false];
+        yield 'the year right before it, a number skipped' => ['F{YY}{SEQ:3}', [['2026-12-10', 'F26001'], ['2026-12-20', 'F26003']], true];
+        yield 'the month right before the sequence' => ['FA{YYYY}{MM}{SEQ:4}', [['2026-01-31', 'FA2026010005'], ['2026-02-01', 'FA2026020001']], false];
+        yield 'more digits than a whole number holds' => ['{YYYY}{MM}{EST}{SEQ:12}', [['2026-01-31', '202601000000000000001'], ['2026-01-31', '202601000000000000002']], false];
+        yield 'a sequence grown past its padding after a digit' => ['F1{SEQ:4}', [['2026-01-31', 'F19999'], ['2026-01-31', 'F110000']], false];
+        yield 'the year after the sequence' => ['{SEQ:4}/{YYYY}', [['2026-01-31', '0001/2026'], ['2026-02-01', '0002/2026']], false];
+        yield 'the year after the sequence, a number skipped' => ['{SEQ:4}/{YYYY}', [['2026-01-31', '0001/2026'], ['2026-02-01', '0003/2026']], true];
+        yield 'only the month printed, over two years' => ['F{MM}-{SEQ:4}', [['2026-01-31', 'F01-0001'], ['2026-02-01', 'F02-0002'], ['2027-01-03', 'F01-0003']], false];
+        yield 'the format revised' => ['FA-{YYYY}-{SEQ:4}', [['2026-01-31', '0001/2026'], ['2026-02-01', '0002/2026'], ['2026-02-02', 'FA-2026-0003']], false];
+        yield 'the format revised and put back' => ['FA-{YYYY}-{SEQ:4}', [['2026-01-31', 'FA-2026-0001'], ['2026-02-01', '0002/2026'], ['2026-02-02', 'FA-2026-0003']], false];
+        yield 'the format revised, a number skipped since' => ['FA-{YYYY}-{SEQ:4}', [['2026-01-31', '0001/2026'], ['2026-02-02', 'FA-2026-0002'], ['2026-02-03', 'FA-2026-0004']], true];
     }
 
     public function testAReferenceIntoAnotherCompanyIsFound(): void
@@ -372,6 +414,11 @@ final class DataCheckTest extends ApiTestCase
         foreach ($ids as $n => $id) {
             $this->pastFiscalGuard('a state no use case makes, which the data check must notice', 'UPDATE invoice SET issue_date = ?, number = ? WHERE id = ?', [$days[$n][0], $days[$n][1], $id]);
         }
+    }
+
+    private function numberedAs(string $format): void
+    {
+        $this->connection()->executeStatement("UPDATE numbering_series SET format = ? WHERE company_id = ? AND document_type = 'invoice'", [$format, $this->company->getId()->toRfc4122()]);
     }
 
     private function draft(string $price, ?string $discount = null, bool $taxed = false): string
