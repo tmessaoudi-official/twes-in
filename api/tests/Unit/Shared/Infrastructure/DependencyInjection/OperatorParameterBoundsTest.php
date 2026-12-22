@@ -9,17 +9,22 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Shared\Infrastructure\DependencyInjection;
 
+use App\Audit\Infrastructure\Scheduler\FailedSignInPurgeBounds;
+use App\DataHealth\Infrastructure\Scheduler\DataCheckBounds;
 use App\Demo\Infrastructure\Http\DemoBounds;
 use App\Erasure\Infrastructure\Http\ErasureUndoBounds;
+use App\Files\Infrastructure\AttachmentBounds;
 use App\Files\Infrastructure\Gd\PhotoQualityBounds;
 use App\Files\Infrastructure\Scheduler\UnnamedBytesBounds;
 use App\Identity\Infrastructure\Mfa\PendingSecondFactorBounds;
 use App\Identity\Infrastructure\Mfa\RecoveryCodeBounds;
 use App\Identity\Infrastructure\Password\PasswordLengthBounds;
 use App\Identity\Infrastructure\Password\PasswordResetBounds;
+use App\Identity\Infrastructure\Scheduler\AccountDeletionBounds;
 use App\Identity\Infrastructure\Security\LockoutBounds;
 use App\Identity\Infrastructure\Session\SessionBounds;
 use App\ImportExport\Infrastructure\Scheduler\ImportJobBounds;
+use App\Inbox\Infrastructure\InboxPageBounds;
 use App\Inbox\Infrastructure\Mail\MailStopKeysBounds;
 use App\Kernel;
 use App\Licensing\Infrastructure\Http\SubscriptionHistoryBounds;
@@ -29,6 +34,7 @@ use App\Module\DeliveryNotes\Infrastructure\Watch\DraftWatchBounds;
 use App\Module\Products\Infrastructure\Http\CostHistoryBounds;
 use App\Module\Products\Infrastructure\Http\CustomerScreenBounds;
 use App\Module\Products\Infrastructure\Http\PhotoCacheBounds;
+use App\Module\Products\Infrastructure\Http\ProductPhotoBounds;
 use App\Module\Products\Infrastructure\Scheduler\RemovedPhotosBounds;
 use App\Module\Recurring\Infrastructure\Scheduler\RecurringPassBounds;
 use App\Module\RecurringExpenses\Infrastructure\Scheduler\RecurringExpensePassBounds;
@@ -42,7 +48,12 @@ use App\Shared\Infrastructure\Health\HealthBounds;
 use App\Shared\Infrastructure\Http\LongRequestBounds;
 use App\Shared\Infrastructure\Http\PickerBounds;
 use App\Shared\Infrastructure\Http\RateLimitBounds;
+use App\Shared\Infrastructure\Http\UploadWeightBounds;
+use App\Shared\Infrastructure\Logging\DebugRecordsBounds;
+use App\Shared\Infrastructure\Pdf\PdfCatchUpBounds;
 use App\Shared\Infrastructure\Realtime\RealtimeTokenBounds;
+use App\Shared\Infrastructure\Spreadsheet\InflatedWorkbookBounds;
+use App\Shared\Infrastructure\Storage\ScratchRoomBounds;
 use App\Shared\Infrastructure\Submissions\SubmissionRetryBounds;
 use App\Shared\Infrastructure\Validation\ListLimitsBounds;
 use App\Tenancy\Infrastructure\Console\EarlierNumberingDaysBounds;
@@ -54,6 +65,7 @@ use App\Tenancy\Infrastructure\Invitation\InvitationBounds;
 use App\Tenancy\Infrastructure\Scheduler\RemovalNoticeBounds;
 use App\Tenancy\Infrastructure\Session\CompanyProofBounds;
 use App\Tenancy\Infrastructure\Signup\SignupBounds;
+use App\Texts\Infrastructure\Http\TextCatalogueBounds;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
@@ -180,7 +192,7 @@ final class OperatorParameterBoundsTest extends TestCase
         }
     }
 
-    /** @return iterable<string, array{0: string, 1: array<mixed>|bool|int|string, 2?: array<string, array<mixed>|int|string>}> */
+    /** @return iterable<string, array{0: string, 1: array<mixed>|bool|float|int|string, 2?: array<string, array<mixed>|int|string>}> */
     public static function withinBounds(): iterable
     {
         yield 'every restore asks a proof' => ['app.step_up.on_restore', true];
@@ -290,15 +302,23 @@ final class OperatorParameterBoundsTest extends TestCase
         yield 'sign-ins counted over a minute' => ['app.rate_limit.login.interval', '1 minute'];
         yield 'sign-ins counted over a day' => ['app.rate_limit.login.interval', '1 day'];
         yield 'mail stops counted over 24 hours' => ['app.rate_limit.notification_mail_stop.interval', '24 hours'];
+        yield 'failed sign-ins kept five years' => ['app.audit.failed_sign_in_months', 60];
+        yield 'the data checks at midnight' => ['app.data_check.at', '00:00'];
+        yield 'the data checks a minute before midnight' => ['app.data_check.at', '23:59'];
+        yield 'one missing PDF a pass' => ['app.documents.pdf_catch_up_batch', 1];
+        yield 'no share of the disk asked free' => ['app.health.disk_free_minimum', 0];
+        yield 'nine tenths of the disk asked free' => ['app.health.disk_free_minimum', 0.9];
+        yield 'an attachment as large as the web server lets through' => ['app.files.upload_max_bytes', 11_534_336];
+        yield 'a page of the texts at its most' => ['app.texts.catalogue_page_size', 200];
         yield 'a mask of the operator' => ['app.error_reporting.extra_masks', [['pattern' => '/\bTN\d{2}\b/', 'replacement' => '[branch]']]];
     }
 
     /**
-     * @param array<mixed>|bool|int|string           $value
+     * @param array<mixed>|bool|float|int|string     $value
      * @param array<string, array<mixed>|int|string> $beside other parameters a bound is measured against, set first
      */
     #[DataProvider('withinBounds')]
-    public function testAValueWithinItsBoundsIsKept(string $parameter, array|bool|int|string $value, array $beside = []): void
+    public function testAValueWithinItsBoundsIsKept(string $parameter, array|bool|float|int|string $value, array $beside = []): void
     {
         $container = $this->withShipped($parameter, $value, $beside);
         foreach (self::passes() as $pass) {
@@ -307,7 +327,7 @@ final class OperatorParameterBoundsTest extends TestCase
         self::assertSame($value, $container->getParameter($parameter));
     }
 
-    /** @return iterable<string, array{0: string, 1: array<mixed>|int|string, 2?: array<string, array<mixed>|int|string>}> */
+    /** @return iterable<string, array{0: string, 1: array<mixed>|float|int|string, 2?: array<string, array<mixed>|int|string>}> */
     public static function outOfBounds(): iterable
     {
         yield 'a session noted every 59 seconds' => ['app.session.touch_every', 'PT59S'];
@@ -480,16 +500,64 @@ final class OperatorParameterBoundsTest extends TestCase
         // The window is held below what the API keeps, so what the API keeps must be a number to compare with.
         yield 'keys kept for no hour' => ['app.submissions.kept_hours', 0];
         yield 'keys kept as text' => ['app.submissions.kept_hours', '24'];
+        yield 'failed sign-ins kept eleven months' => ['app.audit.failed_sign_in_months', 11];
+        yield 'failed sign-ins kept 61 months' => ['app.audit.failed_sign_in_months', 61];
+        yield 'the purge at an hour no clock shows' => ['app.audit.purge_at', '25:99'];
+        yield 'the purge at 24:00' => ['app.audit.purge_at', '24:00'];
+        yield 'the data checks at an hour alone' => ['app.data_check.at', '2'];
+        yield 'the data checks at an hour on two lines' => ['app.data_check.at', "02:30\n"];
+        yield 'the deletion of accounts at 02:60' => ['app.account.deletion_at', '02:60'];
+        yield 'the deletion of accounts at noon in words' => ['app.account.deletion_at', 'noon'];
+        yield 'the removal of companies at no hour' => ['app.company.removal_at', ''];
+        yield 'the removal of companies as minutes' => ['app.company.removal_at', 210];
+        yield 'no missing PDF a pass' => ['app.documents.pdf_catch_up_batch', 0];
+        yield 'five hundred and one missing PDFs a pass' => ['app.documents.pdf_catch_up_batch', 501];
+        yield 'more than the whole disk asked free' => ['app.health.disk_free_minimum', 1.5];
+        yield 'less than nothing asked free' => ['app.health.disk_free_minimum', -0.1];
+        yield 'a share of the disk as text' => ['app.health.disk_free_minimum', '20%'];
+        yield 'a share of the disk that is no number' => ['app.health.disk_free_minimum', \NAN];
+        yield 'a disk never read as full' => ['app.files.scratch_room_minimum', 0];
+        yield 'a disk of a gigabyte and more read as full' => ['app.files.scratch_room_minimum', 1_073_741_825];
+        yield 'an attachment of no byte' => ['app.files.upload_max_bytes', 0];
+        yield 'an attachment the web server refuses first' => ['app.files.upload_max_bytes', 12_582_912];
+        yield 'no attachment on a record' => ['app.files.attachments_per_subject', 0];
+        yield 'a hundred and one attachments on a record' => ['app.files.attachments_per_subject', 101];
+        yield 'no photo on a product' => ['app.products.photos_per_product', 0];
+        yield 'fifty-one photos on a product' => ['app.products.photos_per_product', 51];
+        yield 'a photo of no byte' => ['app.products.photo_max_bytes', 0];
+        yield 'a photo the web server refuses first' => ['app.products.photo_max_bytes', 12_582_912];
+        yield 'a photo of no megapixel' => ['app.products.photo_max_megapixels', 0];
+        yield 'a photo a worker cannot decode' => ['app.products.photo_max_megapixels', 25];
+        yield 'a small copy of no side' => ['app.products.photo_small_side', 0];
+        yield 'a small copy as large as the large one' => ['app.products.photo_small_side', 481];
+        yield 'a large copy as small as the small one' => ['app.products.photo_large_side', 480];
+        yield 'a large copy of 4,097 pixels' => ['app.products.photo_large_side', 4_097];
+        yield 'a workbook of no byte' => ['app.import.max_inflated_bytes', 0];
+        yield 'a workbook past 512 MiB' => ['app.import.max_inflated_bytes', 536_870_913];
+        yield 'a text shorter than the longest shipped' => ['app.texts.max_length', 999];
+        yield 'a text of 10,001 characters' => ['app.texts.max_length', 10_001];
+        yield 'a page of no text' => ['app.texts.catalogue_page_size', 0];
+        yield 'a page of texts past its most' => ['app.texts.catalogue_page_size', 201];
+        yield 'fewer texts a page than the list asks' => ['app.texts.catalogue_page_max', 199];
+        yield 'a thousand and one texts a page' => ['app.texts.catalogue_page_max', 1_001];
+        yield 'nine notifications at once' => ['app.inbox.page_size', 9];
+        yield 'two hundred and one notifications at once' => ['app.inbox.page_size', 201];
+        yield 'ninety-nine queries kept' => ['app.debug.queries_kept', 99];
+        yield 'every query kept' => ['app.debug.queries_kept', 20_001];
+        yield 'ninety-nine log records kept' => ['app.debug.logs_kept', 99];
+        yield 'every log record kept' => ['app.debug.logs_kept', 20_001];
+        yield 'the breach check switched off in words' => ['app.password.breach_check_enabled', 'no'];
+        yield 'the live changes switched off in words' => ['app.realtime.push_enabled', 'off'];
         yield 'lists\' limits as a number' => ['app.list_limits', 1_000];
         yield 'no list\'s limit' => ['app.list_limits', []];
     }
 
     /**
-     * @param array<mixed>|int|string                $value
+     * @param array<mixed>|float|int|string          $value
      * @param array<string, array<mixed>|int|string> $beside other parameters a bound is measured against, set first
      */
     #[DataProvider('outOfBounds')]
-    public function testAValueOutOfItsBoundsStopsTheContainer(string $parameter, array|int|string $value, array $beside = []): void
+    public function testAValueOutOfItsBoundsStopsTheContainer(string $parameter, array|float|int|string $value, array $beside = []): void
     {
         $container = $this->withShipped($parameter, $value, $beside);
 
@@ -499,6 +567,39 @@ final class OperatorParameterBoundsTest extends TestCase
         foreach (self::passes() as $pass) {
             $pass->process($container);
         }
+    }
+
+    /**
+     * A number, a switch, a length of time or an hour of services.yaml is held by a pass the kernel adds, whichever it
+     * is: one added later is held the day it comes, or an operator's slip in it shows only where it bites.
+     */
+    public function testEveryNumberSwitchLengthAndHourIsHeld(): void
+    {
+        $container = new ContainerBuilder();
+        (new \ReflectionMethod(Kernel::class, 'build'))->invoke(new Kernel('test', false), $container);
+        $bounds = array_filter($container->getCompilerPassConfig()->getPasses(), static fn (CompilerPassInterface $pass): bool => str_starts_with($pass::class, 'App\\') && str_ends_with($pass::class, 'Bounds'));
+
+        $measured = 0;
+        $free = [];
+        foreach ($this->shipped() as $name => $value) {
+            $isMeasure = \is_int($value) || \is_float($value) || \is_bool($value)
+                || (\is_string($value) && 1 === preg_match('/^(P[0-9T][0-9A-Z]*|\d{1,2}:\d{2}|\d+ (second|minute|hour|day)s?)$/D', $value));
+            if (!$isMeasure) {
+                continue;
+            }
+            ++$measured;
+            $slipped = $this->withShipped($name, 'a slip');
+            try {
+                foreach ($bounds as $pass) {
+                    $pass->process($slipped);
+                }
+                $free[] = $name;
+            } catch (InvalidArgumentException $refused) {
+                self::assertStringContainsString($name, $refused->getMessage());
+            }
+        }
+        self::assertSame([], $free, 'held by no pass');
+        self::assertGreaterThan(110, $measured);
     }
 
     /** Every limiter services.yaml declares is held, not only those named above: one added later is held the day it comes. */
@@ -585,7 +686,7 @@ final class OperatorParameterBoundsTest extends TestCase
     /** @return list<CompilerPassInterface> */
     private static function passes(): array
     {
-        return [new SessionBounds(), new SupportVisitBounds(), new RecoveryCodeBounds(), new PasswordResetBounds(), new PasswordLengthBounds(), new MailStopKeysBounds(), new SupportWindowBounds(), new InvitationBounds(), new ErrorReportingMasksBounds(), new RestoreStepUpBounds(), new ClientErrorBounds(), new SubmissionRetryBounds(), new SignupBounds(), new RecordUndoBounds(), new ErasureUndoBounds(), new LockoutBounds(), new PendingSecondFactorBounds(), new CompanyProofBounds(), new RealtimeTokenBounds(), new DemoBounds(), new LongRequestBounds(), new HealthBounds(), new DraftWatchBounds(), new RecurringPassBounds(), new RecurringExpensePassBounds(), new PhotoQualityBounds(), new CostHistoryBounds(), new ReportDocumentsBounds(), new ReportPeriodBounds(), new JournalPeriodBounds(), new RoleHoldersBounds(), new PickerBounds(), new CustomerScreenBounds(), new SubscriptionHistoryBounds(), new CompaniesPerPersonBounds(), new RemovalNoticeBounds(), new LapseNoticeBounds(), new UnnamedBytesBounds(), new ImportJobBounds(), new RemovedPhotosBounds(), new PhotoCacheBounds(), new EarlierNumberingDaysBounds(), new RateLimitBounds(), new ListLimitsBounds()];
+        return [new SessionBounds(), new SupportVisitBounds(), new RecoveryCodeBounds(), new PasswordResetBounds(), new PasswordLengthBounds(), new MailStopKeysBounds(), new SupportWindowBounds(), new InvitationBounds(), new ErrorReportingMasksBounds(), new RestoreStepUpBounds(), new ClientErrorBounds(), new SubmissionRetryBounds(), new SignupBounds(), new RecordUndoBounds(), new ErasureUndoBounds(), new LockoutBounds(), new PendingSecondFactorBounds(), new CompanyProofBounds(), new RealtimeTokenBounds(), new DemoBounds(), new LongRequestBounds(), new HealthBounds(), new DraftWatchBounds(), new RecurringPassBounds(), new RecurringExpensePassBounds(), new PhotoQualityBounds(), new CostHistoryBounds(), new ReportDocumentsBounds(), new ReportPeriodBounds(), new JournalPeriodBounds(), new RoleHoldersBounds(), new PickerBounds(), new CustomerScreenBounds(), new SubscriptionHistoryBounds(), new CompaniesPerPersonBounds(), new RemovalNoticeBounds(), new LapseNoticeBounds(), new UnnamedBytesBounds(), new ImportJobBounds(), new RemovedPhotosBounds(), new PhotoCacheBounds(), new EarlierNumberingDaysBounds(), new RateLimitBounds(), new FailedSignInPurgeBounds(), new DataCheckBounds(), new AttachmentBounds(), new AccountDeletionBounds(), new InboxPageBounds(), new ProductPhotoBounds(), new UploadWeightBounds(), new DebugRecordsBounds(), new PdfCatchUpBounds(), new InflatedWorkbookBounds(), new ScratchRoomBounds(), new TextCatalogueBounds(), new ListLimitsBounds()];
     }
 
     /**
@@ -612,8 +713,7 @@ final class OperatorParameterBoundsTest extends TestCase
         $file = Yaml::parseFile(__DIR__.'/../../../../../config/services.yaml', Yaml::PARSE_CONSTANT | Yaml::PARSE_CUSTOM_TAGS);
         self::assertIsArray($file);
         self::assertIsArray($file['parameters'] ?? null);
-        $names = ['app.session.touch_every', 'app.support.read_recorded_every', 'app.recovery_codes.per_set', 'app.password_reset.valid_for', 'app.password.min_length', 'app.notification.stop_keys', 'app.support.windows_hours', 'app.support.default_window_hours', 'app.health.public_build', 'app.products.removed_photos_kept_for', 'app.products.photo_cache_max_age', 'app.error_reporting.extra_masks', 'app.step_up.on_restore', 'app.client_errors.max_body', 'app.client_errors.max_message', 'app.client_errors.max_stack', 'app.client_errors.per_page', 'app.submissions.retry_minutes', 'app.submissions.kept_hours', 'app.signup.valid_for', 'app.records.undoable_for', 'app.erasure.undoable_for', 'app.session.idle_ttl', 'app.session.absolute_ttl', 'app.auth.lock_duration', 'app.mfa.pending_ttl', 'app.company_proof.idle', 'app.company_proof.lifetime', 'app.realtime.token_lifetime', 'app.invitation.expired_shown_for', 'app.demo.idle_ttl', 'app.demo.build_gives_up_after', 'app.long_request.max_seconds', 'app.health.oldest_waiting_seconds', 'app.watch.drafts_to_validate_after_hours', 'app.recurring.invoices_per_pass', 'app.recurring.expenses_per_pass', 'app.files.photo_quality', 'app.products.cost_history_shown', 'app.company.removal_notice_days', 'app.reports.documents_shown', 'app.reports.longest_days', 'app.accounting_export.longest_days', 'app.roles.named_holders', 'app.pickers.shown', 'app.customer_screen.shown', 'app.subscription.history_shown', 'app.companies.per_person', 'app.subscription.lapse_notice_days', 'app.numbering.earlier_days_hours_max', 'app.auth.lock_after_failures', 'app.auth.account_lock_after_failures', 'app.files.unnamed_removed_after', 'app.imports.jobs_kept_for', 'app.list_limits'];
-        $names = [...$names, ...array_values(array_filter(array_map('strval', array_keys($file['parameters'])), static fn (string $name): bool => str_starts_with($name, 'app.rate_limit.')))];
+        $names = array_values(array_filter(array_map('strval', array_keys($file['parameters'])), static fn (string $name): bool => str_starts_with($name, 'app.')));
         $shipped = [];
         foreach ($names as $name) {
             self::assertArrayHasKey($name, $file['parameters']);

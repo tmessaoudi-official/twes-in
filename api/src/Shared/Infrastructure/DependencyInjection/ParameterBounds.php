@@ -15,7 +15,8 @@ use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
 /**
  * How an operator's parameter is held between its floor and its ceiling when the container is built: a deployment
  * outside them never starts, so no value typed in services.yaml weakens what the shipped value protects. Each context's
- * compiler pass names its parameters and their bounds; this says how a duration, a whole number and a switch are read.
+ * compiler pass names its parameters and their bounds; this says how a duration, a whole number, a share, an hour
+ * and a switch are read.
  */
 final class ParameterBounds
 {
@@ -46,6 +47,33 @@ final class ParameterBounds
         if (!\is_int($value) || $value < $fewest || $value > $most) {
             $from = null === $mostFrom ? '' : ' ('.$mostFrom.')';
             throw new InvalidArgumentException(\sprintf('%s is a whole number from %d to %d%s; %s is not.', $parameter, $fewest, $most, $from, json_encode($value)));
+        }
+    }
+
+    /**
+     * A part of a whole, « 0.2 » for a fifth.
+     *
+     * @throws InvalidArgumentException when the parameter is no number within the bounds
+     */
+    public static function share(ContainerBuilder $container, string $parameter, float $least, float $most): void
+    {
+        $value = $container->getParameter($parameter);
+        // Asked to be within, not outside: a value that is no number compares false both ways.
+        if ((!\is_int($value) && !\is_float($value)) || !($value >= $least && $value <= $most)) {
+            throw new InvalidArgumentException(\sprintf('%s is a share from %s to %s; %s is not.', $parameter, $least, $most, var_export($value, true)));
+        }
+    }
+
+    /**
+     * An hour of the day as a clock shows it, « 02:30 »: PHP's own reading takes a day name or an hour of tomorrow too.
+     *
+     * @throws InvalidArgumentException when the parameter is no hour from 00:00 to 23:59
+     */
+    public static function clock(ContainerBuilder $container, string $parameter): void
+    {
+        $value = $container->getParameter($parameter);
+        if (!\is_string($value) || 1 !== preg_match('/^([01]\d|2[0-3]):[0-5]\d$/D', $value)) {
+            throw new InvalidArgumentException(\sprintf('%s is an hour of the day from 00:00 to 23:59; %s is not.', $parameter, json_encode($value)));
         }
     }
 
