@@ -118,6 +118,33 @@ for statement in 'ALTER TABLE invoice ALTER COLUMN note SET DATA TYPE SMALLINT' 
   d=$(repo released); since "$d" "$(sql "$statement")"
   out=$(run "$d"); check "refused after a release: $statement" $? 1 "$out" "Version20261021000000.php:11"
 done
+# A name may hold a digit or stand in quotes, and a drop may be followed by anything: a comma, CASCADE, the end of a
+# double-quoted string or of a heredoc.
+for statement in 'ALTER TABLE invoice DROP address_line2' 'ALTER TABLE invoice DROP "note2"' 'ALTER TABLE invoice DROP a, DROP b' \
+  'ALTER TABLE invoice DROP IF EXISTS a' 'ALTER TABLE invoice DROP note CASCADE' 'ALTER TABLE invoice DROP CONSTRAINT fk_old, DROP note' \
+  'ALTER TABLE IF EXISTS ONLY invoice DROP note' 'ALTER TABLE invoice ADD c INT DEFAULT NULL, DROP note' \
+  'ALTER TABLE invoice ALTER line2 TYPE TEXT' 'ALTER TABLE invoice ALTER COLUMN "line2" TYPE TEXT' 'DROP MATERIALIZED VIEW totals' \
+  'ALTER TABLE invoice ADD a INT DEFAULT NULL, ADD b INT NOT NULL' 'ALTER TABLE invoice ALTER a SET DEFAULT 1, ADD COLUMN b INT NOT NULL' \
+  'ALTER TABLE invoice ADD CONSTRAINT keep CHECK (a > 0), ADD b INT NOT NULL'; do
+  d=$(repo released); since "$d" "$(sql "$statement")"
+  out=$(run "$d"); check "refused after a release: $statement" $? 1 "$out" "Version20261021000000.php:11"
+done
+d=$(repo released); since "$d" '        $this->addSql("ALTER TABLE invoice DROP note");'
+out=$(run "$d"); check "refused after a release: a drop in double quotes" $? 1 "$out" "Version20261021000000.php:11"
+heredoc() { printf "        \$this->addSql(<<<'SQL'\n            %s\n            SQL%s" "$1" "${2:-);}"; }
+d=$(repo released); since "$d" "$(heredoc 'ALTER TABLE invoice DROP note')"
+out=$(run "$d"); check "refused after a release: a drop in a heredoc" $? 1 "$out" "Version20261021000000.php:11"
+d=$(repo released); since "$d" "$(heredoc 'ALTER TABLE invoice DROP note' '); // contract: the release before this one stopped reading note')"
+out=$(run "$d"); check "  its reason, after the heredoc, passes" $? 0 "$out" "OK"
+d=$(repo released); since "$d" "$(heredoc 'ALTER TABLE invoice ADD c INT DEFAULT coalesce(1);
+            ALTER TABLE invoice
+            DROP note')"
+out=$(run "$d"); check "  a heredoc is read to its end, whatever its lines end with" $? 1 "$out" "Version20261021000000.php:11"
+d=$(repo released); since "$d" "$(sql 'ALTER TABLE invoice ADD a INT DEFAULT NULL, ADD b INT DEFAULT 0 NOT NULL, ALTER note DROP NOT NULL, DROP CONSTRAINT fk_old')
+$(sql 'ALTER TABLE invoice DROP CONSTRAINT IF EXISTS fk_2')
+$(sql "ALTER TABLE invoice ADD d VARCHAR(9) DEFAULT \\'x, y\\' NOT NULL")
+$(heredoc 'DROP INDEX idx_2')"
+out=$(run "$d"); check "  while a list that only adds and loosens passes, its commas read" $? 0 "$out" "OK"
 d=$(repo released); since "$d" "$(sql 'ALTER TABLE invoice ADD CONSTRAINT positive CHECK (total > 0) NOT VALID')"
 out=$(run "$d"); check "a CHECK constraint on a held table is a new rule, not a NOT NULL column" $? 1 "$out" "a new rule on invoice"
 d=$(repo released); since "$d" "        \$this->addSql(sprintf('ALTER TABLE %s ADD CONSTRAINT u UNIQUE (a)', 'invoice'));"
@@ -130,6 +157,9 @@ d=$(repo released); since "$d" "        \$this->dropOld();"
 printf '%s\n' '<?php' 'final class Version20261021000000 extends AbstractMigration' '{' '    public function up(Schema $schema): void' '    {' '        $this->dropOld();' '    }' '' '    private function dropOld(): void' '    {' "        \$this->addSql('ALTER TABLE invoice DROP COLUMN a');" '    }' '' '    public function down(Schema $schema): void' '    {' "        \$this->addSql('ALTER TABLE invoice DROP COLUMN b');" '    }' '}' > "$d/api/migrations/Version20261021000000.php"; git -C "$d" add -A
 out=$(run "$d"); check "a contraction in a helper up() calls: refused" $? 1 "$out" "Version20261021000000.php:11"
 check "  while down()'s own drops stay the way back" 0 0 "$out" "1 statement(s)"
+d=$(repo released); since "$d" "        \$this->step2();"
+printf '%s\n' '<?php' 'final class Version20261021000000 extends AbstractMigration' '{' '    public function up(Schema $schema): void' '    {' '        $this->step2();' '    }' '' '    public function down(Schema $schema): void' '    {' '    }' '' '    private function step2(): void' '    {' "        \$this->addSql('ALTER TABLE invoice DROP COLUMN a');" '    }' '}' > "$d/api/migrations/Version20261021000000.php"; git -C "$d" add -A
+out=$(run "$d"); check "a helper whose name holds a digit, written after down(), is read too" $? 1 "$out" "Version20261021000000.php:15"
 d=$(repo released); git -C "$d" rm -q api/migrations/Version20261001000000.php; mkdir -p "$d/api/migrations"; since "$d" "$(sql 'CREATE TABLE note (id UUID NOT NULL)')"
 out=$(run "$d"); check "a released migration deleted: refused, a shop ran it" $? 1 "$out" "Version20261001000000.php"
 # The release a commit is judged against is the newest it descends from: a patch on a release's own branch is not

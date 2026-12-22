@@ -17,7 +17,10 @@ set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
 release_tags='v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].*'
-contracting='\b(DROP[[:space:]]+(TABLE|VIEW|COLUMN)|RENAME|SET[[:space:]]+NOT[[:space:]]+NULL|SET[[:space:]]+DATA[[:space:]]+TYPE|DROP[[:space:]]+DEFAULT)\b|\bALTER[[:space:]]+(COLUMN[[:space:]]+)?[A-Za-z_"]+[[:space:]]+TYPE\b|\bALTER[[:space:]]+TABLE[[:space:]]+[^[:space:]]+[[:space:]]+DROP[[:space:]]+[A-Za-z_"]+'"'"'\)'
+# A name may hold a digit or stand in quotes, and what follows it is anything: a comma, CASCADE, the string's end. Whatever
+# an ALTER TABLE still drops once the loosening forms are taken out is a column, or a default.
+name='"?[A-Z_][A-Z0-9_$]*"?'
+contracting='\b(DROP[[:space:]]+(TABLE|(MATERIALIZED[[:space:]]+)?VIEW|COLUMN)|RENAME|SET[[:space:]]+NOT[[:space:]]+NULL|SET[[:space:]]+DATA[[:space:]]+TYPE|DROP[[:space:]]+DEFAULT)\b|\bALTER[[:space:]]+(COLUMN[[:space:]]+)?'"$name"'[[:space:]]+TYPE\b|\bALTER[[:space:]]+TABLE\b.*\bDROP\b'
 # Dropping an index or a constraint, or a NOT NULL, loosens what the release before may write; it never contracts.
 loosening='DROP[[:space:]]+(INDEX|CONSTRAINT|NOT[[:space:]]+NULL|TRIGGER)\b'
 
@@ -60,6 +63,19 @@ for path in "${since[@]}"; do
     | awk '{ print tolower($NF) }')
 done
 
+# Whether a statement adds a NOT NULL column with no default, which the release before inserts without. Read clause by
+# clause: one column's default says nothing of the next one's.
+adds_unfilled() { # the statement, in capitals
+  STATEMENT=$1 perl -e '
+    my $s = $ENV{STATEMENT};
+    exit 1 unless $s =~ /\bALTER\s+TABLE\b/;
+    for (split /;|,(?=\s*(?:ADD|ALTER|DROP|VALIDATE|SET|ENABLE|DISABLE|OWNER|INHERIT|ATTACH|REPLICA)\b)/, $s) {
+      next unless /\bADD\s+(?!(?:CONSTRAINT|CHECK|UNIQUE|PRIMARY|FOREIGN|EXCLUDE)\b)/;
+      exit 0 if /\bNOT\s+NULL\b/ && !/\bDEFAULT\b/;
+    }
+    exit 1;'
+}
+
 # Judges one statement of up(), written on one line or over several, reported at the line it starts on.
 judge() { # file, line, the statement as written
   local file=$1 n=$2 code=$3 statement table
@@ -71,9 +87,7 @@ judge() { # file, line, the statement as written
   [[ "$code" =~ //[[:space:]]*contract:[[:space:]]*[^[:space:]] ]] && return
   statement=$(sed -E "s/$loosening//g" <<<"$statement")
   # A NOT NULL column added with no default: the release before inserts rows without it, which are refused.
-  if grep -qE "$contracting" <<<"$statement" \
-    || { grep -qE '\bALTER[[:space:]]+TABLE\b.*\bADD\b.*\bNOT[[:space:]]+NULL\b' <<<"$statement" \
-      && ! grep -qE '\bDEFAULT\b|\bADD[[:space:]]+(CONSTRAINT[[:space:]]+[^[:space:]]+[[:space:]]+)?CHECK\b' <<<"$statement"; }; then
+  if grep -qE "$contracting" <<<"$statement" || adds_unfilled "$statement"; then
     problems+=("api/migrations/$file:$n: ${code:0:110}"); return
   fi
   # A new CHECK, UNIQUE, EXCLUDE or trigger on a table the release before writes to refuses what it writes; a foreign key
@@ -106,14 +120,14 @@ judge() { # file, line, the statement as written
 
 for path in "${since[@]}"; do
   file=${path##*/}
-  n=0 inside=0 pending='' start=0
+  n=0 inside=0 pending='' start=0 heredoc=''
   while IFS= read -r line || [[ -n "$line" ]]; do
     n=$((n + 1))
     # Every method but down() is read as up(): a helper up() calls migrates as up() does, and down() is the way back.
-    if [[ "$line" =~ function[[:space:]]+([a-zA-Z_]+)[[:space:]]*\( ]]; then
+    if [[ "$line" =~ function[[:space:]]+([a-zA-Z_][a-zA-Z0-9_]*)[[:space:]]*\( ]]; then
       # A statement still open when a method ends is judged as read, never dropped unseen.
       [[ -n "$pending" ]] && judge "$file" "$start" "$pending"
-      pending=''
+      pending='' heredoc=''
       [[ "${BASH_REMATCH[1]}" == down ]] && inside=0 || inside=1
       continue
     fi
@@ -124,6 +138,14 @@ for path in "${since[@]}"; do
       start=$n pending=$code
     else
       pending+=" $code"
+    fi
+    # A heredoc is read to the line closing it, whatever the lines of its SQL end with.
+    if [[ -n "$heredoc" ]]; then
+      [[ "$code" =~ ^"$heredoc"([^A-Za-z0-9_]|$) ]] || continue
+      heredoc=''
+    elif [[ "$code" =~ \<\<\<[[:space:]]*[\'\"]?([A-Za-z_][A-Za-z0-9_]*)[\'\"]?[[:space:]]*$ ]]; then
+      heredoc=${BASH_REMATCH[1]}
+      continue
     fi
     # An addSql call whose closing `);` is not yet read continues on the next line.
     [[ "$pending" == *'addSql('* && ! "$pending" =~ \)[[:space:]]*\;[[:space:]\;]*(//.*)?$ ]] && continue
