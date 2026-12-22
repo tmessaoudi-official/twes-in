@@ -31,6 +31,7 @@ use App\Shared\Domain\ValueObject\CheckMark;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
 use App\Shared\Infrastructure\Intl\GroupedPhones;
 use App\Shared\Infrastructure\Validation\ContactRule;
+use App\Shared\Infrastructure\Validation\Identifier;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -213,7 +214,7 @@ final class VendorResource
     public array $checkReasons = [];
 
     /** The expense category this vendor's expenses usually go to. */
-    #[Assert\Uuid(groups: [self::WRITE])]
+    #[Identifier(groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $defaultExpenseCategoryId = null;
 

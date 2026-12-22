@@ -15,6 +15,7 @@ use ApiPlatform\Metadata\Post;
 use App\Module\DeliveryNotes\Infrastructure\ApiPlatform\State\Processor\DraftInvoicesFromDeliveryNotesProcessor;
 use App\Shared\Application\ListLimits;
 use App\Shared\Infrastructure\Submissions\Submissions;
+use App\Shared\Infrastructure\Validation\Identifier;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -48,7 +49,7 @@ final class InvoicesFromDeliveryNotesResource
     #[ApiProperty(schema: ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'string', 'format' => 'uuid']])]
     #[Assert\Type('list', groups: [self::WRITE])]
     #[ListLimit(ListLimits::SELECTION, groups: [self::WRITE], reason: 'selection_count')]
-    #[Assert\All([new Assert\Type('string', groups: [self::WRITE]), new Assert\Uuid(groups: [self::WRITE])], groups: [self::WRITE])]
+    #[Assert\All([new Assert\Type('string', groups: [self::WRITE]), new Identifier(groups: [self::WRITE], nullable: false)], groups: [self::WRITE])]
     #[Groups([self::WRITE])]
     public array $deliveryNoteIds = [];
 

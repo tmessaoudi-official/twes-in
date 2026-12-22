@@ -238,6 +238,11 @@ final class InvoicesTest extends ApiTestCase
             ['lines[0].taxComponentIds', ['customerId' => $exempt, 'lines' => [[...$piece, 'taxComponentIds' => [$this->taxId('TVA19')]]]], 'regime_excludes_tax', ['tax' => 'TVA19']],
             ['documentTaxComponentIds', ['documentTaxComponentIds' => [$this->taxId('TVA19')]], 'tax_on_line', ['tax' => 'TVA19']],
             ['documentTaxComponentIds', ['documentTaxComponentIds' => [self::ABSENT]], 'unknown_tax', []],
+            // An empty string is no id: refused by name, where it used to end in a server error.
+            ['establishmentId', ['establishmentId' => ''], 'unknown_choice', []],
+            ['lines[0][productId]', ['lines' => [[...$piece, 'productId' => '']]], 'unknown_choice', []],
+            ['lines[0][taxComponentIds][0]', ['lines' => [[...$piece, 'taxComponentIds' => ['']]]], 'unknown_choice', []],
+            ['documentTaxComponentIds[0]', ['documentTaxComponentIds' => ['']], 'unknown_choice', []],
         ] as [$field, $change, $reason, $params]) {
             $this->postJson($this->path(), $this->invoice($change));
             self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, $field);
@@ -2026,8 +2031,10 @@ final class InvoicesTest extends ApiTestCase
         $this->postJson($this->path().'/bulk-check', ['action' => 'export', 'ids' => $many]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'one more than the operator lets a selection hold');
         self::assertSame([['propertyPath' => 'ids', 'reason' => 'selection_count', 'params' => ['max' => $this->selectionMost()]]], $this->refusals());
-        $this->postJson($this->path().'/bulk-check', ['action' => 'export', 'ids' => ['not-an-id']]);
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        foreach (['not-an-id', '', '{'.self::ABSENT.'}', str_replace('-', '', self::ABSENT)] as $notAnId) {
+            $this->postJson($this->path().'/bulk-check', ['action' => 'export', 'ids' => [$notAnId]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, "\"$notAnId\" is written as no id is");
+        }
 
         $this->sendJson('POST', '/api/auth/logout');
         $this->login('nobody@twes.local', 'password-1234');

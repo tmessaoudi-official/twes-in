@@ -17,6 +17,7 @@ use ApiPlatform\Metadata\Put;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\WriteStockFloorProcessor;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Provider\StockFloorCollectionProvider;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
+use App\Shared\Infrastructure\Validation\Identifier;
 use App\Venue\Domain\Model\VenueArea;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -97,7 +98,7 @@ final class StockFloorResource
     public ?string $depthMetres = null;
 
     /** The plan shown behind the drawing, or none. */
-    #[Assert\Uuid(groups: [self::WRITE])]
+    #[Identifier(groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $imageFileId = null;
 

@@ -17,6 +17,7 @@ use App\Module\Inventory\Domain\ValueObject\ReceiptDocument;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\RecordStockReceiptProcessor;
 use App\Shared\Application\ListLimits;
 use App\Shared\Infrastructure\Submissions\Submissions;
+use App\Shared\Infrastructure\Validation\Identifier;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -89,7 +90,7 @@ final class StockReceiptResource
 
     /** The same vendor, supplier reference and day for every part, as for one receipt; all optional. */
     #[ApiProperty(schema: ['type' => ['string', 'null'], 'format' => 'uuid'])]
-    #[Assert\Uuid(groups: [self::WRITE], payload: ['reason' => 'unknown_choice'])]
+    #[Identifier(groups: [self::WRITE], payload: ['reason' => 'unknown_choice'])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $vendorId = null;
 

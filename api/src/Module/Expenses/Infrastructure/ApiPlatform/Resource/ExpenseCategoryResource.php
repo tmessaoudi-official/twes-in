@@ -19,6 +19,7 @@ use App\Module\Expenses\Infrastructure\ApiPlatform\State\Processor\CreateExpense
 use App\Module\Expenses\Infrastructure\ApiPlatform\State\Processor\ReviseExpenseCategoryProcessor;
 use App\Module\Expenses\Infrastructure\ApiPlatform\State\Provider\ExpenseCategoryCollectionProvider;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
+use App\Shared\Infrastructure\Validation\Identifier;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -70,7 +71,7 @@ final class ExpenseCategoryResource
     public string $name = '';
 
     /** The category this one sits under; null at the top. */
-    #[Assert\Uuid(groups: [self::WRITE])]
+    #[Identifier(groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $parentId = null;
 

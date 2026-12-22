@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Products\Infrastructure\ApiPlatform\Output;
 
+use App\Shared\Infrastructure\Validation\Identifier;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -17,7 +18,7 @@ final class ProductPhotoOrder
 {
     /** @var list<string> */
     #[Assert\Type('list')]
-    #[Assert\All([new Assert\Type('string'), new Assert\Uuid()])]
+    #[Assert\All([new Assert\Type('string'), new Identifier(nullable: false)])]
     public array $photoIds = [];
 
     /** @return list<Uuid> */

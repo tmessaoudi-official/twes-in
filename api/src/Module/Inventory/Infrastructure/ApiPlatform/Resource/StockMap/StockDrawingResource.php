@@ -20,6 +20,7 @@ use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\DrawStockDra
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\EraseStockDrawingProcessor;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Provider\StockDrawingCollectionProvider;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
+use App\Shared\Infrastructure\Validation\Identifier;
 use App\Venue\Domain\Model\VenueSpot;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -83,7 +84,7 @@ final class StockDrawingResource
     public ?string $floorId = null;
 
     /** The place a rectangle is drawn for; left empty when the three `newLocation…` fields name a place to create. */
-    #[Assert\Uuid(groups: [self::WRITE])]
+    #[Identifier(groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public string $locationId = '';
 

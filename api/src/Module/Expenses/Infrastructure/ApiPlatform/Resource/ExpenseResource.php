@@ -39,6 +39,7 @@ use App\Module\Expenses\Infrastructure\ApiPlatform\State\Provider\ExpenseItemPro
 use App\Shared\Application\ListLimits;
 use App\Shared\Domain\ValueObject\PaymentMethod;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
+use App\Shared\Infrastructure\Validation\Identifier;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Uid\Uuid;
@@ -191,7 +192,7 @@ final class ExpenseResource
     #[Groups([self::READ, self::WRITE])]
     public string $description = '';
 
-    #[Assert\Uuid(groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
+    #[Identifier(groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $vendorId = null;
 
@@ -204,7 +205,7 @@ final class ExpenseResource
     #[Groups([self::READ, self::WRITE])]
     public ?string $payee = null;
 
-    #[Assert\Uuid(groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
+    #[Identifier(groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $categoryId = null;
 
@@ -239,7 +240,7 @@ final class ExpenseResource
         'amountNet' => new Assert\Required([new Assert\NotBlank(groups: [self::WRITE]), new Assert\Type('string', groups: [self::WRITE])], groups: [self::WRITE]),
         'taxComponentIds' => new Assert\Optional([
             new Assert\Type('list', groups: [self::WRITE]),
-            new Assert\All([new Assert\Type('string', groups: [self::WRITE]), new Assert\Uuid(groups: [self::WRITE])], groups: [self::WRITE]),
+            new Assert\All([new Assert\Type('string', groups: [self::WRITE]), new Identifier(groups: [self::WRITE], nullable: false)], groups: [self::WRITE]),
         ], groups: [self::WRITE]),
     ], allowExtraFields: true, groups: [self::WRITE])], groups: [self::WRITE])]
     #[ListLimit(ListLimits::DOCUMENT_LINES, groups: [self::WRITE])]
@@ -253,7 +254,7 @@ final class ExpenseResource
      */
     #[ApiProperty(schema: ['type' => 'array', 'items' => self::ID])]
     #[Assert\Type('list', groups: [self::WRITE])]
-    #[Assert\All([new Assert\Type('string', groups: [self::WRITE]), new Assert\Uuid(groups: [self::WRITE])], groups: [self::WRITE])]
+    #[Assert\All([new Assert\Type('string', groups: [self::WRITE]), new Identifier(groups: [self::WRITE], nullable: false)], groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     #[ListLimit(ListLimits::RECORD_TAXES, groups: [self::WRITE])]
     public array $documentTaxComponentIds = [];

@@ -36,6 +36,7 @@ use App\Module\Purchases\Infrastructure\ApiPlatform\State\Provider\PurchaseOrder
 use App\Shared\Application\ListLimits;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
 use App\Shared\Infrastructure\Intl\GroupedPhones;
+use App\Shared\Infrastructure\Validation\Identifier;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
@@ -179,7 +180,7 @@ final class PurchaseOrderResource
     public string $vendorName = '';
 
     /** One of the company's establishments; left out, the default one. */
-    #[Assert\Uuid(groups: [self::WRITE], payload: ['reason' => 'unknown_choice'])]
+    #[Identifier(groups: [self::WRITE], payload: ['reason' => 'unknown_choice'])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $establishmentId = null;
 

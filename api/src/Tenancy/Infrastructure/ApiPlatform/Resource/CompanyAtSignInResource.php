@@ -11,9 +11,9 @@ namespace App\Tenancy\Infrastructure\ApiPlatform\Resource;
 
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Put;
+use App\Shared\Infrastructure\Validation\Identifier;
 use App\Tenancy\Infrastructure\ApiPlatform\State\Processor\PinCompanyAtSignInProcessor;
 use Symfony\Component\Serializer\Attribute\Groups;
-use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * « Société à l'ouverture » (docs/SPEC.md § 7, 2026-09-25 09:03): the company every sign-in of this person opens, or
@@ -37,7 +37,7 @@ final class CompanyAtSignInResource
 {
     public const string WRITE = 'company_at_sign_in:write';
 
-    #[Assert\Uuid(groups: [self::WRITE])]
+    #[Identifier(groups: [self::WRITE])]
     #[Groups([self::WRITE])]
     public ?string $companyId = null;
 }

@@ -20,6 +20,7 @@ use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\CreateStockL
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\ReviseStockLocationProcessor;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Provider\StockLocationCollectionProvider;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
+use App\Shared\Infrastructure\Validation\Identifier;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -74,7 +75,7 @@ final class StockLocationResource
     public string $establishmentId = '';
 
     /** The location this one sits under; null for a default location, and written null for "under the default". */
-    #[Assert\Uuid(groups: [self::WRITE])]
+    #[Identifier(groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $parentId = null;
 

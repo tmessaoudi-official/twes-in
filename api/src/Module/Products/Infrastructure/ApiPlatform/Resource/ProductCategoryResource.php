@@ -19,6 +19,7 @@ use App\Module\Products\Infrastructure\ApiPlatform\State\Processor\CreateProduct
 use App\Module\Products\Infrastructure\ApiPlatform\State\Processor\ReviseProductCategoryProcessor;
 use App\Module\Products\Infrastructure\ApiPlatform\State\Provider\ProductCategoryCollectionProvider;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
+use App\Shared\Infrastructure\Validation\Identifier;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -70,7 +71,7 @@ final class ProductCategoryResource
     public string $name = '';
 
     /** The category this one sits under; null at the top. */
-    #[Assert\Uuid(groups: [self::WRITE])]
+    #[Identifier(groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $parentId = null;
 

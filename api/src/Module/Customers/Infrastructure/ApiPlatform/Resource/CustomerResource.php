@@ -33,6 +33,7 @@ use App\Shared\Domain\ValueObject\CheckMark;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
 use App\Shared\Infrastructure\Intl\GroupedPhones;
 use App\Shared\Infrastructure\Validation\ContactRule;
+use App\Shared\Infrastructure\Validation\Identifier;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -130,7 +131,7 @@ final class CustomerResource
     #[Groups([self::READ, self::WRITE])]
     public string $kind = 'company';
 
-    #[Assert\Uuid(groups: [self::WRITE])]
+    #[Identifier(groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $customerGroupId = null;
 
@@ -210,7 +211,7 @@ final class CustomerResource
 
     /** @var list<string> the ids of the company's taxes a new line for this customer starts with */
     #[Assert\Type('list', groups: [self::WRITE])]
-    #[Assert\All([new Assert\Uuid()], groups: [self::WRITE])]
+    #[Assert\All([new Identifier(nullable: false)], groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     #[ListLimit(ListLimits::RECORD_TAXES, groups: [self::WRITE])]
     public array $defaultTaxComponentIds = [];

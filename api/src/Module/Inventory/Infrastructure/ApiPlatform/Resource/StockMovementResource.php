@@ -23,6 +23,7 @@ use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\RecordStockM
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\TakeBackStockMovementProcessor;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Provider\StockMovementCollectionProvider;
 use App\Shared\Infrastructure\Submissions\Submissions;
+use App\Shared\Infrastructure\Validation\Identifier;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -162,7 +163,7 @@ final class StockMovementResource
      * is never one still to come.
      */
     #[ApiProperty(schema: ['type' => ['string', 'null'], 'format' => 'uuid'])]
-    #[Assert\Uuid(groups: [self::WRITE], payload: ['reason' => 'unknown_choice'])]
+    #[Identifier(groups: [self::WRITE], payload: ['reason' => 'unknown_choice'])]
     #[Assert\When(expression: 'this.operation !== "'.self::RECEIVE.'"', constraints: [new Assert\IsNull(message: 'Only a receipt names a vendor.', payload: ['reason' => 'invalid_value'])], groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $vendorId = null;

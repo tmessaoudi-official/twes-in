@@ -14,6 +14,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Post;
 use App\Module\Products\Infrastructure\ApiPlatform\State\Processor\ReserveProductReferenceProcessor;
 use App\Shared\Infrastructure\Submissions\Submissions;
+use App\Shared\Infrastructure\Validation\Identifier;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -44,7 +45,7 @@ final class ProductReferenceReservationResource
     public const string WRITE = 'product_reference_reservation:write';
 
     /** The category the product is filed in, whose own format wins over the company's. */
-    #[Assert\Uuid(groups: [self::WRITE])]
+    #[Identifier(groups: [self::WRITE])]
     #[Groups([self::WRITE])]
     public ?string $categoryId = null;
 

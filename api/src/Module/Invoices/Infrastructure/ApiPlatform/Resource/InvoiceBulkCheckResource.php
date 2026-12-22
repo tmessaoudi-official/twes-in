@@ -15,6 +15,7 @@ use ApiPlatform\Metadata\Post;
 use App\Module\Invoices\Application\Bulk\BulkAction;
 use App\Module\Invoices\Infrastructure\ApiPlatform\State\Processor\InvoiceBulkCheckProcessor;
 use App\Shared\Application\ListLimits;
+use App\Shared\Infrastructure\Validation\Identifier;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -70,7 +71,7 @@ final class InvoiceBulkCheckResource
     #[ApiProperty(schema: ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid'], 'minItems' => 1])]
     #[Assert\Type('list', groups: [self::WRITE])]
     #[ListLimit(ListLimits::SELECTION, groups: [self::WRITE], reason: 'selection_count', least: 1)]
-    #[Assert\All([new Assert\Uuid(strict: false)], groups: [self::WRITE])]
+    #[Assert\All([new Identifier(nullable: false)], groups: [self::WRITE])]
     #[Groups([self::WRITE])]
     public array $ids = [];
 

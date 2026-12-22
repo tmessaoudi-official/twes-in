@@ -35,6 +35,7 @@ use App\Module\Products\Infrastructure\ApiPlatform\State\Provider\ProductItemPro
 use App\Shared\Application\ListLimits;
 use App\Shared\Domain\ValueObject\CheckMark;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
+use App\Shared\Infrastructure\Validation\Identifier;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
@@ -206,7 +207,7 @@ final class ProductResource
     #[Groups([self::READ])]
     public ?array $priceReview = null;
 
-    #[Assert\Uuid(groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
+    #[Identifier(groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $categoryId = null;
 
@@ -230,7 +231,7 @@ final class ProductResource
 
     /** @var list<string> the ids of the company's line taxes a new line for this product starts with */
     #[Assert\Type('list', groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
-    #[Assert\All([new Assert\Uuid(payload: ['reason' => 'invalid_value'])], groups: [self::WRITE])]
+    #[Assert\All([new Identifier(payload: ['reason' => 'invalid_value'], nullable: false)], groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     #[ListLimit(ListLimits::RECORD_TAXES, groups: [self::WRITE])]
     public array $defaultTaxComponentIds = [];
@@ -244,7 +245,7 @@ final class ProductResource
      */
     #[ApiProperty(schema: ['type' => ['array', 'null'], 'items' => ['type' => 'string', 'format' => 'uuid']])]
     #[Assert\Type('list', groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
-    #[Assert\All([new Assert\Uuid(payload: ['reason' => 'invalid_value'])], groups: [self::WRITE])]
+    #[Assert\All([new Identifier(payload: ['reason' => 'invalid_value'], nullable: false)], groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     #[ListLimit(ListLimits::PRODUCT_VENDORS, groups: [self::WRITE])]
     public ?array $vendorIds = null;

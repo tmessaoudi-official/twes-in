@@ -72,7 +72,7 @@ final class InvoiceBulkPaymentResource
     #[Assert\Type('list', groups: [self::WRITE])]
     #[ListLimit(ListLimits::SELECTION, groups: [self::WRITE], reason: 'selection_count', least: 1)]
     #[Assert\All([new Assert\Collection(fields: [
-        'id' => [new Assert\NotBlank(groups: [self::WRITE]), new Assert\Type('string', groups: [self::WRITE]), new Assert\Uuid(strict: false, groups: [self::WRITE])],
+        'id' => [new Assert\NotBlank(groups: [self::WRITE]), new Assert\Type('string', groups: [self::WRITE]), new Assert\Uuid(groups: [self::WRITE])],
         'amount' => [new Assert\NotBlank(groups: [self::WRITE]), new Assert\Type('string', groups: [self::WRITE])],
     ], groups: [self::WRITE])], groups: [self::WRITE])]
     #[Groups([self::WRITE])]

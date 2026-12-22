@@ -18,6 +18,7 @@ use App\Module\Products\Domain\ValueObject\BarcodeLine;
 use App\Module\Products\Domain\ValueObject\BarcodeRole;
 use App\Module\Products\Infrastructure\ApiPlatform\Resource\ProductBarcodesResource;
 use App\Module\Products\Infrastructure\ApiPlatform\Resource\ProductResource;
+use App\Shared\Infrastructure\Validation\Identifier;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -46,7 +47,7 @@ final class ProductBarcodeRow
     public int $quantity = 1;
 
     /** The supplier who prints it (GET .../vendors), for a supplier's code only. */
-    #[Assert\Uuid(groups: [ProductBarcodesResource::WRITE], payload: ['reason' => 'unknown_choice'])]
+    #[Identifier(groups: [ProductBarcodesResource::WRITE], payload: ['reason' => 'unknown_choice'])]
     #[Groups([ProductResource::READ, ProductBarcodesResource::READ, ProductBarcodesResource::WRITE])]
     public ?string $supplierId = null;
 
