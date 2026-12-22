@@ -290,7 +290,7 @@
           "12": "12 times a page"
         },
         "watermark_spread": {
-          "grouped": "Grouped on the diagonal",
+          "grouped": "Grouped in the middle of the page",
           "spread": "Spread over the whole page"
         },
         "watermark_turn": {

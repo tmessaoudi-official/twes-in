@@ -6,6 +6,19 @@ import arSettings from '../../../public/i18n/settings/ar.json';
 import enSettings from '../../../public/i18n/settings/en.json';
 import frSettings from '../../../public/i18n/settings/fr.json';
 
+describe('the watermark’s copies kept together', () => {
+  // The word's own turn is a setting beside this one, level included: a choice naming an angle would contradict it.
+  it.each([
+    ['fr', frSettings, 'diagonale'],
+    ['en', enSettings, 'diagonal'],
+    ['ar', arSettings, 'القطر'],
+  ] as const)('are named by where they sit, never by an angle, in %s', (_tag, texts, angle) => {
+    const { grouped } = texts.settings.choices.document.watermark_spread;
+    expect(grouped).not.toBe('');
+    expect(grouped).not.toContain(angle);
+  });
+});
+
 /**
  * The design page says which documents a change reaches, and names the setting that keeps a copy's look by its label
  * as the settings page writes it: a label reworded there would leave the page pointing at a switch nobody finds.

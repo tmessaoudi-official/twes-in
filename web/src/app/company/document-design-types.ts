@@ -18,7 +18,7 @@ export const WATERMARK_INTENSITIES: readonly WatermarkIntensity[] = [
 export type WatermarkCopies = '1' | '3' | '6' | '12';
 export const WATERMARK_COPIES: readonly WatermarkCopies[] = ['1', '3', '6', '12'];
 
-/** How several copies sit: in one block on the diagonal, or one in each cell of a grid over the page. */
+/** How several copies sit: in one block in the middle, turned as the word is, or one in each cell of a grid over the page. */
 export type WatermarkSpread = 'grouped' | 'spread';
 export const WATERMARK_SPREADS: readonly WatermarkSpread[] = ['grouped', 'spread'];
 
