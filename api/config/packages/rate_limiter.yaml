@@ -6,16 +6,19 @@ framework:
         # The second factor is six digits with one step of leeway either way, which is a small space to guess
         # in: three valid codes per million, and a patient attacker who already has the password. Keyed on the
         # pending user rather than the IP, so a botnet does not get one budget per address. Shared by every answer to
-        # who is at the screen (the sign-in's second step, recovery codes, a step-up, a company's entry proof, a password
+        # who is at the screen (the sign-in's six digits, new recovery codes, a step-up, a company's entry proof, a password
         # change): each spends one before it is checked, and one that holds gives the budget back, so it counts guesses,
         # never the entries of a person going about their day.
         mfa_verify:
             policy: 'fixed_window'
             limit: '%app.rate_limit.mfa_verify.limit%'
             interval: '%app.rate_limit.mfa_verify.interval%'
-        # Setting up an app, or moving to a new one, checks a code against a secret just handed to this session: as
-        # few guesses as at sign-in, on a budget of its own, so a mistyped first code never holds back the sign-in or the
-        # proof of who is there.
+        # What the password's lock lets through at the sign-in's second step, a recovery code and a passkey: wrong codes set
+        # that lock and spend `mfa_verify` with it, so these ways in are paced apart from it, one budget per person for each.
+        mfa_way_in:
+            policy: 'fixed_window'
+            limit: '%app.rate_limit.mfa_way_in.limit%'
+            interval: '%app.rate_limit.mfa_way_in.interval%'
         # A sign-in with a passkey alone names no account until the passkey is proved, so its tries are counted per client:
         # as many as the password sign-in allows one address across all its accounts, so an office behind one address is
         # not held back, while a script guessing at credentials is.
@@ -23,6 +26,9 @@ framework:
             policy: 'fixed_window'
             limit: '%app.rate_limit.passkey_sign_in.limit%'
             interval: '%app.rate_limit.passkey_sign_in.interval%'
+        # Setting up an app, or moving to a new one, checks a code against a secret just handed to this session: as
+        # few guesses as at sign-in, on a budget of its own, so a mistyped first code never holds back the sign-in or the
+        # proof of who is there.
         mfa_confirm:
             policy: 'fixed_window'
             limit: '%app.rate_limit.mfa_confirm.limit%'

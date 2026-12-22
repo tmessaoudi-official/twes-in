@@ -43,8 +43,9 @@ use Symfony\Component\Uid\Uuid;
  * recovery codes against one.
  *
  * The two login endpoints are public in `access_control` for the reason /api/auth/mfa/verify is: no session exists yet,
- * and what authorises them is the pending marker the password step left. The login and the replacement of the codes
- * share that endpoint's budget of five attempts, since each is the same proof paid another way.
+ * and what authorises them is the pending marker the password step left. The replacement of the codes shares that
+ * endpoint's budget, since it is the same proof paid another way. The login has one of its own (`mfa_way_in`): a passkey
+ * gets past the lock wrong codes set, and those codes have spent the other.
  */
 final readonly class PasskeyController
 {
@@ -58,6 +59,8 @@ final readonly class PasskeyController
         private PasskeyChallenges $challenges,
         #[Target('mfa_verify')]
         private RateLimiterFactoryInterface $mfaVerifyLimiter,
+        #[Target('mfa_way_in')]
+        private RateLimiterFactoryInterface $mfaWayInLimiter,
         private UserRepository $users,
         private PasskeyRepository $passkeys,
         private BeginPasskeyRegistration $beginRegistration,
@@ -164,8 +167,9 @@ final readonly class PasskeyController
             return new JsonResponse(['error' => 'mfa_not_pending'], Response::HTTP_UNAUTHORIZED);
         }
 
-        // Spent before the passkey is checked, so parallel attempts cannot outrun the budget; one that holds gives it back.
-        $attempts = $this->mfaVerifyLimiter->create($userId->toRfc4122());
+        // Spent before the passkey is checked, so parallel attempts cannot outrun the budget; one that holds gives it back,
+        // and with it the codes' own, so the session it opens can prove who is at the screen.
+        $attempts = $this->mfaWayInLimiter->create($userId->toRfc4122().' passkey');
         $limit = $attempts->consume();
         if (!$limit->isAccepted()) {
             return SpentBudget::answer($limit);
@@ -184,6 +188,7 @@ final readonly class PasskeyController
             return self::refused(Response::HTTP_UNAUTHORIZED);
         }
         $attempts->reset();
+        $this->mfaVerifyLimiter->create($userId->toRfc4122())->reset();
 
         return $this->secondFactorLogin->complete($user, SignInFactors::PasswordAndFactor);
     }

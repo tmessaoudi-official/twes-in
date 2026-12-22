@@ -343,12 +343,11 @@ final class SecondFactorTest extends ApiTestCase
     {
         $codes = $this->enrolledUser('someone@twes.local');
         $this->login('someone@twes.local', self::PASSWORD);
-        // Set here rather than by five wrong codes, which would also spend the verify limiter's five: the limiter paces a
-        // recovery code as it paces any guess, and its window is not what this case is about.
-        $this->em()->getConnection()->executeStatement(
-            'UPDATE "user" SET failed_login_count = 5, locked_until = ? WHERE email = ?',
-            [self::heldNow()->modify('+15 minutes')->format('Y-m-d H:i:s'), 'someone@twes.local'],
-        );
+        // The owner's own slips, which spend the codes' budget as they set the lock: the way in has a budget of its own.
+        for ($i = 0; $i < 5; ++$i) {
+            $this->postJson('/api/auth/mfa/verify', ['code' => '000000']);
+            self::assertSame('invalid_code', $this->stringAt($this->json(), 'error'));
+        }
         $this->postJson('/api/auth/mfa/verify', ['code' => $this->currentCode()]);
         self::assertSame('account_locked', $this->stringAt($this->json(), 'error'), 'six digits stay refused on the lock');
 
@@ -357,8 +356,28 @@ final class SecondFactorTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $this->getJson('/api/auth/me');
         self::assertResponseIsSuccessful();
-        $locked = $this->em()->getConnection()->fetchOne('SELECT locked_until > ? FROM "user" WHERE email = ?', [self::apiNow(), 'someone@twes.local']);
-        self::assertTrue($locked, 'the password stays locked after the way in');
+        // The codes' budget is given back with the sign-in: the session opened can prove who is at the screen at once.
+        $this->postJson('/api/auth/step-up', ['password' => 'not-the-password']);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->signOut();
+        $this->login('someone@twes.local', self::PASSWORD);
+        self::assertSame('invalid_credentials', $this->stringAt($this->json(), 'error'), 'the password stays locked after the way in');
+    }
+
+    /** The way past the lock is paced as the codes are: a try is spent before the code is checked, and five are all there are. */
+    public function testRecoveryCodesHaveABudgetOfFiveOfTheirOwn(): void
+    {
+        $this->enrolledUser('someone@twes.local');
+        $this->login('someone@twes.local', self::PASSWORD);
+
+        for ($i = 0; $i < 5; ++$i) {
+            $this->postJson('/api/auth/mfa/verify', ['code' => 'aaaaa-aaaaa']);
+            self::assertSame('invalid_code', $this->stringAt($this->json(), 'error'));
+        }
+
+        $this->postJson('/api/auth/mfa/verify', ['code' => 'aaaaa-aaaaa']);
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        $this->assertTheWaitIsSaid(300);
     }
 
     /**

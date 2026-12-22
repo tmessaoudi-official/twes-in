@@ -25,6 +25,7 @@ use App\Identity\Application\Mfa\Totp\ConfirmTotpReplacement;
 use App\Identity\Application\Mfa\Totp\RemoveAuthenticator;
 use App\Identity\Application\Mfa\VerifySecondFactor;
 use App\Identity\Application\StepUp\StepUpRequired;
+use App\Identity\Domain\ValueObject\RecoveryCode;
 use App\Identity\Infrastructure\Security\PendingSecondFactor;
 use App\Identity\Infrastructure\Security\SecondFactorLogin;
 use App\Identity\Infrastructure\Security\SecurityUser;
@@ -47,7 +48,8 @@ use Symfony\Component\Routing\Attribute\Route;
  * marker the password step left in this very session, not a role. Throttled hard, because six digits with a
  * step of leeway is a small space to guess in — and throttling alone only paces an attacker, so wrong codes
  * lock the account too, and a locked one is refused here rather than by `UserChecker`, which never runs on an
- * endpoint that has no session yet (docs/SPEC.md § 8 row 22, review S6).
+ * endpoint that has no session yet. A recovery code, the way past that lock, is counted on a budget of its own
+ * (`mfa_way_in`): the wrong codes that set the lock have spent the other.
  */
 final readonly class MfaController
 {
@@ -57,6 +59,8 @@ final readonly class MfaController
         private Security $security,
         #[Target('mfa_verify')]
         private RateLimiterFactoryInterface $mfaVerifyLimiter,
+        #[Target('mfa_way_in')]
+        private RateLimiterFactoryInterface $mfaWayInLimiter,
         #[Target('mfa_confirm')]
         private RateLimiterFactoryInterface $mfaConfirmLimiter,
         private SecondFactorLockout $lockout,
@@ -88,7 +92,8 @@ final readonly class MfaController
         }
 
         // Spent before the code is checked, so parallel guesses cannot outrun the budget; a right code gives it back.
-        $attempts = $this->mfaVerifyLimiter->create($userId->toRfc4122());
+        $guesses = $this->mfaVerifyLimiter->create($userId->toRfc4122());
+        $attempts = RecoveryCode::isShaped($code) ? $this->mfaWayInLimiter->create($userId->toRfc4122().' recovery') : $guesses;
         $limit = $attempts->consume();
         if (!$limit->isAccepted()) {
             return SpentBudget::answer($limit);
@@ -107,6 +112,7 @@ final readonly class MfaController
             return new JsonResponse(['error' => 'invalid_code'], Response::HTTP_UNAUTHORIZED);
         }
         $attempts->reset();
+        $guesses->reset();
 
         return $this->secondFactorLogin->complete($user, SignInFactors::PasswordAndFactor);
     }

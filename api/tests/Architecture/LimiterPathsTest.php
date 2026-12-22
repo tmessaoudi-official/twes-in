@@ -44,7 +44,7 @@ final class LimiterPathsTest extends TestCase
             'MfaController::confirmReplacement' => 'an authenticator set up (POST /api/auth/mfa/enrolment/confirm, …/authenticator/replacement/confirm)',
         ]],
         'mfa_verify' => [
-            'shared' => 'every answer to who is at the screen guesses at the same secrets (a code, a recovery code, a passkey, the password), so one budget per person counts its guesses whichever door they come through; each that holds gives its try back',
+            'shared' => 'every answer to who is at the screen guesses at the same secrets (a code, a recovery code, a passkey, the password), so one budget per person counts its guesses whichever door they come through; each that holds gives its try back; the sign-in by passkey spends its own, mfa_way_in, and only gives this one back',
             'spent' => [
                 'ChangePasswordController::__invoke' => 'a password change (PUT /api/auth/password)',
                 'CompanyProofController::passkey' => "a company's entry proof (POST /api/companies/{companyId}/proof, …/proof/passkey)",
@@ -57,6 +57,10 @@ final class LimiterPathsTest extends TestCase
                 'StepUpController::password' => 'a step-up (POST /api/auth/step-up, …/step-up/passkey)',
             ],
         ],
+        'mfa_way_in' => ['shared' => null, 'spent' => [
+            'MfaController::__invoke' => "the sign-in's second step (POST /api/auth/mfa/verify, /api/auth/mfa/passkey-login)",
+            'PasskeyController::login' => "the sign-in's second step (POST /api/auth/mfa/verify, /api/auth/mfa/passkey-login)",
+        ]],
         'notification_mail_stop' => ['shared' => null, 'spent' => ['NotificationMailStopController::__invoke' => "a notification mail's stop link"]],
         'passkey_sign_in' => ['shared' => null, 'spent' => ['PasskeySignInController::signIn' => 'a sign-in with a passkey alone']],
         'password_reset_address' => ['shared' => null, 'spent' => ['PasswordResetController::forgot' => 'a forgotten password asked']],

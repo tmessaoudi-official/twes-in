@@ -23,7 +23,8 @@ use Symfony\Component\Uid\Uuid;
  * million, which a patient attacker holding the password reaches in a year of the limiter's own budget. So a
  * wrong code counts towards the same lock a wrong password does, and a six-digit code is refused on it at the
  * place the guess is made, since no session exists there yet to be checked (review S6). A passkey cannot be
- * guessed, so it meets no lock, and a recovery code gets past it (`refuses`).
+ * guessed, so it meets no lock, and a recovery code gets past it (`refuses`); each is paced on a budget the wrong
+ * codes that set the lock have not spent (the `mfa_way_in` limiter).
  */
 final readonly class SecondFactorLockout
 {

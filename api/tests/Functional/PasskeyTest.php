@@ -257,7 +257,26 @@ final class PasskeyTest extends ApiTestCase
         self::assertSame(['failed_login_count' => 5, 'locked_until' => $lockedUntil], $row, 'the password stays locked, its guesses still counted');
     }
 
-    public function testAPasskeyLoginSharesTheBudgetOfFiveAttempts(): void
+    /** Five wrong codes lock the password and spend the codes' budget: the passkey, which the lock lets through, has its own. */
+    public function testAPasskeyStillSignsInAfterTheWrongCodesThatSetTheLock(): void
+    {
+        $authenticator = new FakeAuthenticator();
+        $this->withPasskey('someone@twes.local', $authenticator);
+        $this->signOut();
+        $this->login('someone@twes.local', self::PASSWORD);
+        for ($i = 0; $i < 5; ++$i) {
+            $this->postJson('/api/auth/mfa/verify', ['code' => '000000']);
+            self::assertSame('invalid_code', $this->stringAt($this->json(), 'error'));
+        }
+
+        $this->postJson('/api/auth/mfa/passkey-login', ['credential' => $authenticator->assert($this->requestOptions())]);
+
+        self::assertResponseIsSuccessful();
+        $this->getJson('/api/auth/me');
+        self::assertResponseIsSuccessful();
+    }
+
+    public function testAPasskeyLoginHasABudgetOfFiveAttempts(): void
     {
         $this->withPasskey('someone@twes.local', new FakeAuthenticator());
         $this->signOut();

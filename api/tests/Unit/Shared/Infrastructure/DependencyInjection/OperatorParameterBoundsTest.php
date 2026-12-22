@@ -155,7 +155,7 @@ final class OperatorParameterBoundsTest extends TestCase
         self::assertSame(1, $parameters['app.rate_limit.signup_address.limit']);
         self::assertSame(240, $parameters['app.rate_limit.scan_pairing_phone.limit']);
         self::assertSame('1 minute', $parameters['app.rate_limit.scan_pairing_phone.interval']);
-        self::assertCount(17 * 2, array_filter(array_keys($parameters), static fn (string $name): bool => str_starts_with($name, 'app.rate_limit.')));
+        self::assertCount(18 * 2, array_filter(array_keys($parameters), static fn (string $name): bool => str_starts_with($name, 'app.rate_limit.')));
 
         $container = new ContainerBuilder();
         foreach ($parameters as $name => $value) {
@@ -520,7 +520,7 @@ final class OperatorParameterBoundsTest extends TestCase
             }
             ++$held;
         }
-        self::assertSame(17 * 2, $held);
+        self::assertSame(18 * 2, $held);
     }
 
     /** @return iterable<string, array{array<string, mixed>, string}> the shipped limits changed so, and what is said */
