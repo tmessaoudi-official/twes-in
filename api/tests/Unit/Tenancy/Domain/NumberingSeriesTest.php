@@ -73,7 +73,7 @@ final class NumberingSeriesTest extends TestCase
             $series->revise(new NumberFormat(str_repeat('G', 59).'{SEQ}'), ResetPeriod::Never, 7, new \DateTimeImmutable());
             self::fail('refused');
         } catch (InvalidNumbering $refused) {
-            self::assertSame(['format', 'number_too_long', ['length' => 69, 'max' => 64]], [$refused->field, $refused->reason, $refused->params]);
+            self::assertSame(['format', 'numbers_of_format_too_long', ['length' => 69, 'max' => 64]], [$refused->field, $refused->reason, $refused->params]);
         }
     }
 

@@ -2,7 +2,7 @@
 
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import type { FormAnswer } from '../feedback/request-state';
 import type { KeepsError } from '../feedback/undone-elsewhere';
 import { effectToasts, failuresSaid, offeredNext, provideQuietFeedback } from '../testing/feedback';
@@ -76,6 +76,9 @@ describe('ReceiverCorrections', () => {
   });
 
   it('says what the API refused it for, and offers nothing more', async () => {
+    TestBed.inject(TranslateService).setTranslation('fr', {
+      import: { rejections: { unknown_choice: 'Ce choix n’existe plus.' } },
+    });
     correct.mockResolvedValue({
       refused: [{ field: 'receivedBy', reason: 'unknown_choice', params: {} }],
     });
@@ -86,7 +89,7 @@ describe('ReceiverCorrections', () => {
       expect(failuresSaid()).toEqual([
         {
           key: 'receivers.undo_refused',
-          params: { why: expect.stringContaining('unknown_choice') },
+          params: { why: 'Ce choix n’existe plus.' },
         },
       ]),
     );

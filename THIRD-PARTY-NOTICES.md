@@ -24,7 +24,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | dama/doctrine-test-bundle | 8.8.0 | MIT | dev |
 | doctrine/collections | 3.1.1 | MIT | runtime |
 | doctrine/data-fixtures | 2.3.0 | MIT | dev |
-| doctrine/dbal | 4.6.0 | MIT | runtime |
+| doctrine/dbal | 4.5.1 | MIT | runtime |
 | doctrine/deprecations | 1.2.0 | MIT | runtime |
 | doctrine/doctrine-bundle | 3.4.2 | MIT | runtime |
 | doctrine/doctrine-fixtures-bundle | 4.3.1 | MIT | dev |

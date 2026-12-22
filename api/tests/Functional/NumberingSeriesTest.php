@@ -122,7 +122,7 @@ final class NumberingSeriesTest extends ApiTestCase
 
         $this->revise($this->idOf('invoice'), ['format' => str_repeat('F', 53).'{SEQ:12}', 'nextNumber' => 1, 'resetPeriod' => 'never']);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame([['propertyPath' => 'format', 'reason' => 'number_too_long', 'params' => ['length' => 65, 'max' => 64]]], $this->refusals());
+        self::assertSame([['propertyPath' => 'format', 'reason' => 'numbers_of_format_too_long', 'params' => ['length' => 65, 'max' => 64]]], $this->refusals());
     }
 
     public function testAResetPeriodThatDoesNotExistIsUnprocessable(): void

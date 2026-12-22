@@ -55,7 +55,7 @@ final class CheckNoteWordingTest extends ApiTestCase
     public static function languages(): iterable
     {
         yield 'French' => ['fr', "Adresse e-mail du fichier\u{a0}: «\u{a0}leila\u{a0}», mis de côté\u{a0}: ce n’est pas une adresse e-mail."];
-        yield 'English' => ['en', 'E-mail address in the file: “leila”, set aside: it is not an e-mail address.'];
+        yield 'English' => ['en', 'Email address in the file: “leila”, set aside: it is not an email address.'];
         yield 'Arabic' => ['ar', 'البريد الإلكتروني في الملف: « leila »، تُرك جانبًا: ليس عنوان بريد إلكتروني.'];
     }
 

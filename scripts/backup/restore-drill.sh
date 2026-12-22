@@ -138,6 +138,9 @@ if [[ "$mode" == local ]]; then
   for done_step in full archive-check copy verify restore-check; do
     dc exec -T backup test -s "/var/lib/twes-backup/outcome/$done_step.ok" || fail "due wrote down no success for $done_step"
   done
+  # The off-site copy is made in that run, so its first read-back falls due in the next, and nothing in the one after.
+  dc exec -T backup twes-backup due < /dev/null
+  dc exec -T backup test -s /var/lib/twes-backup/outcome/offsite-check.ok || fail "the run after the first off-site copy read none of it back"
   again=$(dc exec -T backup twes-backup due 2>&1)
   [[ -z "$again" ]] || fail "due ran again what it had just done: $again"
   dc exec -T backup test ! -e /var/lib/twes-backup/restore-check || fail "the restore check left its folder behind"

@@ -28,6 +28,7 @@ final class ListenedKindsStagedTest extends KernelTestCase
         'web/src/app/shared/form/live-record.ts' => 'liveRecord, which hands its kind to on(); every call names its own, read here',
         'web/src/app/shared/form/list-record.ts' => 'listRecord, which hands its kind to liveRecord; every call names its own, read here',
         'web/src/app/shared/realtime/picked-names.ts' => 'followPickedNames, which hands its kind to reloadOn(); every call names its own, read here',
+        'web/src/app/shared/documents/document-customer.ts' => 'DocumentCustomer, which hands its kind to followPickedNames(); every page making one names its own, read here',
         'web/src/app/activity/record-history.ts' => "a record's history, listening to the kind its page names, one ACTIVITY_KINDS lists (AuditActionWordsTest)",
     ];
 
@@ -164,7 +165,7 @@ final class ListenedKindsStagedTest extends KernelTestCase
             // A listener's first argument; a declaration's typed parameter (`kinds: readonly string[]`) is none.
             preg_match_all('/(?:reloadOn|withSessionKinds|LiveChanges\)\.on|live\.on)\(\s*'.self::ARGUMENT.'(?!\s*:)/', $source, $calls);
             array_push($arguments, ...$calls[1]);
-            preg_match_all('/(?:liveRecord|listRecord|followPickedNames)\(\{.{0,1500}?\bkind:\s*'.self::ARGUMENT.'/s', $source, $records);
+            preg_match_all('/(?:liveRecord|listRecord|followPickedNames|new DocumentCustomer<\w+>)\(\{.{0,1500}?\bkind:\s*'.self::ARGUMENT.'/s', $source, $records);
             array_push($arguments, ...$records[1]);
             if (str_contains($source, 'withSessionKinds(')) {
                 $arguments[] = 'SESSION_KINDS';

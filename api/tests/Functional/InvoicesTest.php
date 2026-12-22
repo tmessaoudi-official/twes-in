@@ -879,7 +879,7 @@ final class InvoicesTest extends ApiTestCase
         $this->client->request('GET', $preview);
         $saved = (string) $this->client->getResponse()->getContent();
         self::assertStringContainsString('<div class="watermark watermark-many watermark-grouped" style="font-size: 48pt">'.str_repeat('<span>APERÇU</span>', 3).'</div>', $saved);
-        self::assertStringContainsString('translateY(-50%) rotate(-30deg); }', $saved, 'the turn the company has where the query leaves it out');
+        self::assertStringContainsString('translate(-50%, -50%) rotate(-30deg);', $saved, 'the turn the company has where the query leaves it out');
 
         $width = ['whole_number_between', ['min' => DocumentDesign::LOGO_WIDTH_MM_MIN, 'max' => DocumentDesign::LOGO_WIDTH_MM_MAX]];
         $height = ['whole_number_between', ['min' => DocumentDesign::LOGO_HEIGHT_MM_MIN, 'max' => DocumentDesign::LOGO_HEIGHT_MM_MAX]];

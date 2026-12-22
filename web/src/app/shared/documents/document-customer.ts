@@ -122,6 +122,8 @@ export class DocumentCustomer<C extends PickedRecord> {
       const another = this.rowSignal()?.id !== id;
       if (another) {
         const known = this.known.get(id);
+        // The row shown is another customer's: nobody is named until this one is read.
+        if (known === undefined) this.rowSignal.set(null);
         const found = known ? [known] : await this.options.read([id]);
         // Somebody else was named while it was read.
         if (this.named() !== id) return;

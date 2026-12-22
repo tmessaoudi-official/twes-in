@@ -73,7 +73,8 @@ final class XlsxSheetBounds
 
     private static function isWiderThanASheet(\XMLReader $part): bool
     {
-        while ($part->read()) {
+        // A part whose bytes were damaged warns as it is read; the reader that opens the workbook next refuses it in its own words.
+        while (@$part->read()) {
             if (\XMLReader::ELEMENT !== $part->nodeType) {
                 continue;
             }

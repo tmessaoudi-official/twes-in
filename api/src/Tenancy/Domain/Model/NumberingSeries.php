@@ -286,7 +286,7 @@ class NumberingSeries implements CompanyOwned
     {
         $longest = $format->longestFor($establishment->getCode());
         if ($longest > NumberFormat::MAX_LENGTH) {
-            throw new InvalidNumbering('format', \sprintf('Numbers of this format could come to %d characters, and a document keeps %d.', $longest, NumberFormat::MAX_LENGTH), 'number_too_long', ['length' => $longest, 'max' => NumberFormat::MAX_LENGTH]);
+            throw new InvalidNumbering('format', \sprintf('Numbers of this format could come to %d characters, and a document keeps %d.', $longest, NumberFormat::MAX_LENGTH), 'numbers_of_format_too_long', ['length' => $longest, 'max' => NumberFormat::MAX_LENGTH]);
         }
     }
 
