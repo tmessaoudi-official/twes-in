@@ -30,8 +30,9 @@ use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
  * it can correct in a spreadsheet and bring back. The import offers `cost_price` only to whoever may read costs
  * (`product.cost.read`), and the file takes its columns from it, so a reader without that permission is given no cost
  * column at all rather than an empty one. Where a product lies and its reorder point are left to the stock list: they
- * are the inventory's to say, and an import reads a file that does not carry them. Only the unit barcode goes out: a
- * supplier's own codes are costs' neighbours and stay behind the same permission.
+ * are the inventory's to say, and an import reads a file that does not carry them. Of a product's codes, the
+ * unit's, one pack's and one supplier go out, that supplier's own code only to whoever may read costs; its further codes
+ * are not in the file.
  */
 final readonly class ProductExport implements DeclaresExport
 {
