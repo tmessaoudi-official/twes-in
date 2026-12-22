@@ -100,9 +100,13 @@ final class OpenApiTest extends KernelTestCase
         self::bootKernel();
         $openApi = static::getContainer()->get(OpenApiFactoryInterface::class)();
         $schemas = json_decode(json_encode($openApi->getComponents()->getSchemas(), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
-        self::assertIsArray($schemas);
-        $named = $schemas['AuthError']['properties']['error']['enum'] ?? null;
+        $named = $schemas;
+        foreach (['AuthError', 'properties', 'error', 'enum'] as $key) {
+            self::assertIsArray($named);
+            $named = $named[$key] ?? null;
+        }
         self::assertIsArray($named);
+        $named = array_filter($named, is_string(...));
 
         $answered = self::codesTheIdentityContextAnswers();
 
@@ -314,8 +318,9 @@ final class OpenApiTest extends KernelTestCase
                 if ('' === $token) {
                     continue;
                 }
-                [$holder, $constant] = [...explode('::', $token), null];
-                $holder = 'self' === $holder ? $class : $files[$holder] ?? null;
+                $parts = explode('::', $token);
+                $constant = $parts[1] ?? null;
+                $holder = 'self' === $parts[0] ? $class : $files[$parts[0]] ?? null;
                 self::assertNotNull($holder, "$name names $token, a class of another context: read it here too");
                 self::assertTrue(class_exists($holder));
                 $values = new \ReflectionClass($holder)->getConstants();

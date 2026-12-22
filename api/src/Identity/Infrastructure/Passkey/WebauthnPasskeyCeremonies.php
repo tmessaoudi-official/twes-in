@@ -49,7 +49,12 @@ final readonly class WebauthnPasskeyCeremonies implements PasskeyCeremonies
     private const int ES256 = -7;
     private const int RS256 = -257;
 
-    /** How long the browser asks for the passkey, in milliseconds: as long as the API waits for the answer. */
+    /**
+     * How long the browser asks for the passkey, in milliseconds: as long as the API waits for the answer, a minute at
+     * least (PendingSecondFactorBounds).
+     *
+     * @var positive-int
+     */
     private int $timeout;
 
     private SerializerInterface $serializer;
@@ -67,7 +72,7 @@ final readonly class WebauthnPasskeyCeremonies implements PasskeyCeremonies
         string $pendingTtl,
     ) {
         $start = new \DateTimeImmutable('@0');
-        $this->timeout = $start->add(new \DateInterval($pendingTtl))->getTimestamp() * 1000;
+        $this->timeout = max(1, $start->add(new \DateInterval($pendingTtl))->getTimestamp() * 1000);
         $attestation = AttestationStatementSupportManager::create([NoneAttestationStatementSupport::create()]);
         $this->serializer = (new WebauthnSerializerFactory($attestation))->create();
         $steps = new CeremonyStepManagerFactory();

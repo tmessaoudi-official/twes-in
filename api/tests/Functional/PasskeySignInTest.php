@@ -174,8 +174,9 @@ final class PasskeySignInTest extends ApiTestCase
         $ids = [];
         foreach ($this->section($this->json(), 'passkeys') as $passkey) {
             self::assertIsArray($passkey);
-            if (true === $passkey['discoverable']) {
-                $ids[] = $this->stringAt($passkey, 'id');
+            self::assertIsString($passkey['id'] ?? null);
+            if (true === ($passkey['discoverable'] ?? null)) {
+                $ids[] = $passkey['id'];
             }
         }
         self::assertCount(2, $ids);
