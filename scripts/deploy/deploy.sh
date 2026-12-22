@@ -26,9 +26,10 @@
 # committed development .env, which compose would otherwise read for any value the file lacks.
 # A deployment by digest is written down in releases/ beside the values: <commit>.env, the images it ran, which is what a
 # rollback deploys again, and a line of history, which is what staging-follow.sh compares with. releases/starting names a
-# release from the moment its containers are touched until they answer: a deployment that failed without writing it changed
-# nothing, which scripts/onprem/twes reads. Images that could not be fetched end it with 75 (sysexits.h's EX_TEMPFAIL),
-# since trying again is what mends that; every other failure with 1.
+# release from the moment its containers are touched until they answer: a deployment that failed, or was cut short, without
+# writing it changed nothing, which scripts/onprem/twes reads; one that cannot write it (a full disk) touches none.
+# Images that could not be fetched end it with 75 (sysexits.h's EX_TEMPFAIL), since trying again is what mends that;
+# every other failure with 1.
 set -euo pipefail
 usage() {
   echo "Usage: deploy.sh --release <values file> | --staging <values file> <release file> | --build <values file> | --again <values file>" >&2
@@ -289,7 +290,9 @@ if [[ "$mode" == --reset ]]; then
     || refuse "app:platform:reset did not empty the installation: read its answer above; the backup $label takes it back"
   printf '%s\n' "$first" | dc exec -T api bin/console app:seed --no-interaction "--operator-email=$email" \
     --operator-password-stdin --without-company >&2 || refuse "the application did not make the operator: read its answer above"
-  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) done $record" >> "$records/resets.log"
+  # Done whatever the log takes: failed for its last line, it would be run again over the installation just made.
+  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) done $record" >> "$records/resets.log" \
+    || echo "deploy: $records/resets.log could not be written (is the disk full?): this reset is not marked done in it" >&2
   echo "deploy: emptied in place $emptied; the operator $email made again; the backup $label holds what was there"
   exit 0
 fi
@@ -317,21 +320,45 @@ umask 077
 mkdir -p "$records"
 export TWES_API_IMAGE=${release_value[TWES_API_IMAGE]} TWES_WEB_IMAGE=${release_value[TWES_WEB_IMAGE]}
 export TWES_DATABASE_IMAGE=${release_value[TWES_DATABASE_IMAGE]}
+# Written whole and on the disk before what follows it: left empty by a full disk, or lost to a power cut while what came
+# after it was kept, a file here would say what is not so.
+whole() { # file, text
+  if printf '%s\n' "$2" > "$1.new" && sync "$1.new" && mv -f "$1.new" "$1" && sync "$records"; then return 0; fi
+  rm -f "$1.new"
+  return 1
+}
+# A line of history, begun on a line of its own where a full disk cut the one before.
+log_line() { # its word
+  local cut=''
+  [[ ! -s "$records/history" || -z "$(tail -c 1 "$records/history")" ]] || cut=$'\n'
+  printf '%s%s %s %s %s\n' "$cut" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$revision" "$way" >> "$records/history"
+}
 echo "deploy: $revision ($way), by digest"
 cd "$root"
-[[ "$mode" == --again ]] || echo "$revision" > "$records/starting"
+[[ "$mode" == --again ]] || whole "$records/starting" "$revision" \
+  || refuse "$records/starting could not be written (is the disk full?): nothing was started"
 if ! docker compose --env-file "$values" "${files[@]}" -f compose.release.yaml "${extra[@]}" up -d --no-build --wait; then
-  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) failed $revision $way" >> "$records/history"
+  log_line failed || echo "deploy: $records/history could not be written (is the disk full?)" >&2
   echo "deploy: $revision did not start; the last line of $records/history before this one names what ran" >&2
   exit 1
 fi
 # Started again, the record is what was just read: written again at every start, a full disk or a cut would empty it one
-# morning and every later start would refuse. A new one is written whole, beside its place.
+# morning and every later start would refuse.
 if [[ "$mode" != --again ]]; then
-  printf '%s\n' "TWES_REVISION=$revision" "TWES_API_IMAGE=$TWES_API_IMAGE" "TWES_WEB_IMAGE=$TWES_WEB_IMAGE" \
-    "TWES_DATABASE_IMAGE=$TWES_DATABASE_IMAGE" > "$records/$revision.env.new"
-  mv -f "$records/$revision.env.new" "$records/$revision.env"
+  whole "$records/$revision.env" "TWES_REVISION=$revision
+TWES_API_IMAGE=$TWES_API_IMAGE
+TWES_WEB_IMAGE=$TWES_WEB_IMAGE
+TWES_DATABASE_IMAGE=$TWES_DATABASE_IMAGE" \
+    || refuse "$revision runs, but $records/$revision.env could not be written (is the disk full?): it counts as not deployed"
 fi
-echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $done_word $revision $way" >> "$records/history"
-[[ "$mode" == --again ]] || rm -f "$records/starting"
+if ! log_line "$done_word"; then
+  # What runs is read from the history alone, so a deployment without its line failed. One started again was running before:
+  # the shop is open, and a start or a rollback counted as failed for a line would send it to a restore it does not need.
+  [[ "$mode" == --again ]] \
+    || refuse "$revision runs, but $records/history could not be written (is the disk full?): it counts as not deployed"
+  echo "deploy: $revision runs, but $records/history could not be written (is the disk full?): make room, the next start writes it" >&2
+  exit 0
+fi
+# The line on the disk before the mark goes: the mark gone and the line lost to a power cut would say nothing was touched.
+[[ "$mode" == --again ]] || { sync "$records/history" && rm -f "$records/starting"; }
 echo "deploy: $revision running; written down in $records"

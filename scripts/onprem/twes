@@ -107,7 +107,13 @@ put() { # its name, its text
 # The same for one that nothing is stopped for: a start or an alert goes on over a full disk, which is said.
 note() { put "$@" || say "$state/$1 could not be written (is the disk full?): it stays as it was"; }
 # A line added to one that lists what was already met.
-append() { printf '%s\n' "$2" >> "$state/$1" || say "$state/$1 could not be written (is the disk full?): $2 is not in it"; }
+append() { add_line "$state/$1" "$2" || say "$state/$1 could not be written (is the disk full?): $2 is not in it"; }
+# Begun on a line of its own where a full disk cut the one before.
+add_line() { # file, line
+  local cut=''
+  [[ ! -s "$1" || -z "$(tail -c 1 "$1")" ]] || cut=$'\n'
+  printf '%s%s\n' "$cut" "$2" >> "$1"
+}
 # Whether a state file lists a line, exactly.
 listed() { [[ -f "$state/$2" ]] && grep -qxF -e "$1" "$state/$2"; }
 # A moment in the shop's time, HH:MM; GNU date and BSD date (macOS) each take the epoch their own way.
@@ -647,10 +653,18 @@ tell_address() { # the address the installation runs at
 # move it to the newest release, and every start, backup and update was then refused, this release having no record. An
 # update under way, or cut short, has written its own way on.
 return_checkout() {
-  local at ran
+  local at ran newest previous label
   [[ ! -s "$state/update-in-progress" ]] || return 0
   ran=$(running)
   at=$(git -C "$root" rev-parse HEAD)
+  # The last update taken back while the disk was full: started again, its line of history lost, and the next update would
+  # name the release that failed as the one to go back to.
+  if [[ -n "$ran" && "$at" != "$ran" && -s "$state/last-update" ]] && read -r newest previous label < "$state/last-update" \
+    && [[ "$at" == "$previous" && "$(tag_of "$ran")" == "$newest" ]]; then
+    add_line "$records/history" "$(date -u +%Y-%m-%dT%H:%M:%SZ) started $at again" \
+      || say "$records/history could not be written (is the disk full?): it still names $newest, not $(tag_of "$at"), which runs"
+    return 0
+  fi
   [[ -n "$ran" && "$at" != "$ran" && ! -f "$records/$at.env" && -s "$records/$ran.env" ]] || return 0
   say "the checkout was at $(tag_of "$at"), never deployed here: back to $(tag_of "$ran"), which runs"
   git -C "$root" checkout --quiet --detach "$ran" || refuse "the checkout could not go back to $(tag_of "$ran"): read git's answer above"
@@ -791,13 +805,14 @@ update() {
     say "backed up before the update: $label"
   fi
 
+  # deploy.sh writes releases/starting just before it touches a container: a failure, or a cut, without it changed nothing
+  # here. One an earlier try left goes before this one is written down, or it would be read as this one's.
+  rm -f "$records/starting"
   # Written before the checkout moves: an update cut short (the computer switched off, a task's time limit) leaves the
   # checkout on a release nothing answered for, and the next start or tick takes the shop back from what is written here.
   [[ -z "$previous" ]] || put update-in-progress "$newest $previous $label" \
     || { say "$state/update-in-progress could not be written (is the disk full?): nothing changed"; return 1; }
   step
-  # deploy.sh writes releases/starting just before it touches a container: a failure without it changed nothing here.
-  rm -f "$records/starting"
   failure=''
   if git -C "$root" checkout --quiet --detach "$newest"; then LAN_HOST=$address bash "$deploy" --release "$values" || code=$?; else code=1; fi
   if ((code == 0)) && { step; failure=$(deep_health 18) || only_start_steps "$failure"; }; then
@@ -835,12 +850,16 @@ update() {
   return 1
 }
 
-# A release whose start was never tried: its images did not come (75, deploy.sh's own status for it), or deploy.sh refused
-# what it was given (a secret left empty, a master key to set). No container was touched, so what ran still runs, and it
-# says nothing of the release, which the next try takes again. Mailed to the developer alone: nothing changed in the shop.
-release_not_started() { # the release, the commit running or nothing, deploy.sh's status
-  local why current='' what="L'installation de $1" stays="Rien ne tourne encore sur cet ordinateur : relancez twes install."
-  if (($3 == 75)); then
+# A release whose start was never tried: its images did not come (75, deploy.sh's own status for it), deploy.sh refused
+# what it was given (a secret left empty, a master key to set), or the update was cut short before (`cut`). No container
+# was touched, so what ran still runs, and it says nothing of the release, which the next try takes again. Mailed to the
+# developer alone: nothing changed in the shop.
+release_not_started() { # the release, the commit running or nothing, deploy.sh's status or cut
+  local why day current='' what="L'installation de $1" stays="Rien ne tourne encore sur cet ordinateur : relancez twes install."
+  if [[ "$3" == cut ]]; then
+    say "the update to $1 was cut short before anything started: nothing changed, the next try takes it again"
+    why="elle a été interrompue avant que rien ne démarre (ordinateur éteint ou redémarré pendant le téléchargement)"
+  elif (($3 == 75)); then
     say "$1 could not be downloaded: nothing changed, the next try takes it again"
     why="ses images n'ont pas pu être téléchargées (coupure du réseau, ou registre qui ne répond pas)"
   else
@@ -851,10 +870,29 @@ release_not_started() { # the release, the commit running or nothing, deploy.sh'
     current=$(tag_of "$2")
     what="La mise à jour vers $1"
     stays="Rien n'a été changé, $current tourne toujours. Elle sera reprise à la prochaine fenêtre de mise à jour (twes policy auto), ou dès que vous lancez twes update."
-    # Left written down when the checkout does not go back: the next start or tick takes the shop back from there.
-    git -C "$root" checkout --quiet --force --detach "$2" && rm -f "$state/update-in-progress"
+    if checkout_back "$2"; then
+      rm -f "$state/update-in-progress"
+    else
+      # Left written down: the next start or tick tries again from there, and mails it once a shop day.
+      say "the checkout could not go back to $current: read git's answer above; tried again at the next start or tick"
+      day=$(shop_day "$(now)")
+      [[ "$(recall checkout-told)" != "$day" ]] || return 0
+      note checkout-told "$day"
+      stays="$current tourne toujours, mais le dossier de l'installation ($root) n'a pas pu y revenir : le disque est sans doute plein. D'ici là, les sauvegardes ne sont plus surveillées, aucune mise à jour ne se fait et l'application ne redémarrerait pas. Faites de la place (docs/RUNBOOK.md, « The disk fills »), puis lancez twes start ; il est aussi réessayé tous les quarts d'heure."
+    fi
   fi
   mail_alert "[twes-in $(hostname)] $what n'a pas commencé" "$what n'a pas commencé : $why. $stays"
+}
+
+# The checkout put back on the release an update left. Run under the update lock, so no other checkout of ours is writing: a
+# lock git left is a cut checkout's, and kept it would refuse this one and every later start, before anyone is told.
+# Forced, over what that checkout half wrote.
+checkout_back() { # commit
+  if [[ -e "$root/.git/index.lock" ]]; then
+    say "a checkout cut short left git's lock: removed"
+    rm -f "$root/.git/index.lock"
+  fi
+  git -C "$root" checkout --quiet --force --detach "$1"
 }
 
 # The release the shop ran before an update, started again on the current schema, and everyone told: the update is
@@ -870,13 +908,7 @@ take_back() { # newest, previous commit, label, address, what happened to the up
     sql=$(cat "$root/scripts/onprem/lib/end-named-grants.sql") || sql=failed
     [[ "$sql" == failed ]] || before=$(end_named_grants "$sql")
   fi
-  # Run under the update lock, so no other checkout of ours is writing: a lock git left is a cut checkout's, and kept it
-  # would refuse this one and every later start, before anyone is told. Forced, over what that checkout half wrote.
-  if [[ -e "$root/.git/index.lock" ]]; then
-    say "a checkout cut short left git's lock: removed"
-    rm -f "$root/.git/index.lock"
-  fi
-  git -C "$root" checkout --quiet --force --detach "$2" && LAN_HOST=$4 bash "$deploy" --again "$values" && started=1
+  checkout_back "$2" && LAN_HOST=$4 bash "$deploy" --again "$values" && started=1
   if [[ -n "$sql" ]]; then
     if ((started)) && [[ "$sql" != failed ]]; then after=$(end_named_grants "$sql"); else after=failed; fi
     # The first try counts only when it answered: the second is the one that decides.
@@ -918,7 +950,9 @@ end_named_grants() { # statement
 }
 
 # An update cut short before its verdict: found by start, tick or a later update while no update runs (the lock held by
-# the caller is named \`held\`), it takes the shop back to the release it ran, as an unhealthy update does.
+# the caller is named \`held\`), it takes the shop back to the release it ran, as an unhealthy update does. Cut before any
+# container was touched, the images still coming, there is nothing to take back: a shop that closes at night would
+# otherwise have the release counted as failed, and never applied again by itself.
 resume_cut_update() { # [held]
   local newest previous label
   [[ -s "$state/update-in-progress" ]] || return 0
@@ -927,8 +961,12 @@ resume_cut_update() { # [held]
     flock -n 7 || { exec 7>&-; return 0; }
   fi
   read -r newest previous label < "$state/update-in-progress"
-  say "the update to $newest was cut short: starting $(tag_of "$previous") again"
-  take_back "$newest" "$previous" "$label" "$(recall lan-host 127.0.0.1)" "a été interrompue avant la fin (ordinateur éteint ou redémarré pendant qu'elle se faisait)" interrompue
+  if [[ ! -e "$records/starting" && "$(running)" == "$previous" ]]; then
+    release_not_started "$newest" "$previous" cut
+  else
+    say "the update to $newest was cut short: starting $(tag_of "$previous") again"
+    take_back "$newest" "$previous" "$label" "$(recall lan-host 127.0.0.1)" "a été interrompue avant la fin (ordinateur éteint ou redémarré pendant qu'elle se faisait)" interrompue
+  fi
   [[ "${1:-}" == held ]] || exec 7>&-
 }
 

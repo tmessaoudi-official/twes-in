@@ -52,9 +52,14 @@ echo "LAN_HOST=${LAN_HOST:-} $mode $*" >> "$TMPDIR/deploy.calls"
 if [[ -n "${KILL_AT:-}" && "$mode $*" == *"$KILL_AT"* ]]; then kill -9 "$PPID"; exit 137; fi
 case "$mode" in
   --release)
-    # RELEASE_CUT: the update killed while it deploys (before the release is written down), or once it is written
-    # down and before its health is read (after), as a computer switched off or a task's time limit would.
-    if [[ -n "${RELEASE_CUT:-}" ]]; then [[ "$RELEASE_CUT" != after ]] || echo "t deployed $rev release" >> "$records/history"; kill -9 "$PPID"; exit 137; fi
+    # RELEASE_CUT: the update killed while it downloads, before any container is touched (fetch), while the containers
+    # start (before), or once the release is written down and before its health is read (after), as a computer switched
+    # off or a task's time limit would.
+    if [[ -n "${RELEASE_CUT:-}" ]]; then
+      [[ "$RELEASE_CUT" != before ]] || echo "$rev" > "$records/starting"
+      [[ "$RELEASE_CUT" != after ]] || echo "t deployed $rev release" >> "$records/history"
+      kill -9 "$PPID"; exit 137
+    fi
     # FETCH_CUT: an image that does not come. REFUSES: what the release was given refused. Neither touches a container;
     # past them releases/starting is there until the containers answer, as the real one leaves it (RELEASE_EXIT).
     [[ -z "${FETCH_CUT:-}" ]] || { echo "deploy: an image could not be fetched" >&2; exit 75; }
@@ -63,7 +68,8 @@ case "$mode" in
     if [[ "${RELEASE_EXIT:-0}" == 0 ]]; then rm -f "$records/starting"; echo "t deployed $rev release" >> "$records/history"; else echo "t failed $rev release" >> "$records/history"; exit 1; fi ;;
   --again)
     grep -q " $rev " "$records/history" 2>/dev/null || { echo "never deployed here" >&2; exit 1; }
-    if [[ "${AGAIN_EXIT:-0}" == 0 ]]; then echo "t started $rev again" >> "$records/history"; else echo "t failed $rev again" >> "$records/history"; exit 1; fi ;;
+    # AGAIN_UNLOGGED: started, its line of history lost to a full disk, which stops nothing.
+    if [[ -n "${AGAIN_UNLOGGED:-}" ]]; then exit 0; elif [[ "${AGAIN_EXIT:-0}" == 0 ]]; then echo "t started $rev again" >> "$records/history"; else echo "t failed $rev again" >> "$records/history"; exit 1; fi ;;
   --compose)
     # Compose hands a container its caller's input on exec and run, and reads it whole: a call twes did not mean to feed
     # takes the answers typed or pasted after it (move-check, 2026-12-10). Each such call here eats its input as compose
@@ -160,7 +166,7 @@ case "$url" in
     else echo '{"status":"ok","failing":[]}' > "$out"; printf 200; fi ;;
   https://api.ipify.org) [[ "${PUBLIC:-}" != silent ]] || exit 6; echo "${PUBLIC:-41.226.10.20}" ;;
   */api/auth/demo) [[ -z "${DEMO_SILENT:-}" ]] || { printf 000; exit 7; }; echo "{\"enabled\":${DEMO_OPEN:-false},\"countries\":[]}" > "$out"; printf 200 ;;
-  smtp*) cp "$upload" "$TMPDIR/mail.eml"; cp "$netrc" "$TMPDIR/mail.netrc"; echo "$url" > "$TMPDIR/mail.url"; exit "${MAIL_EXIT:-0}" ;;
+  smtp*) cp "$upload" "$TMPDIR/mail.eml"; cat "$upload" >> "$TMPDIR/mails"; cp "$netrc" "$TMPDIR/mail.netrc"; echo "$url" > "$TMPDIR/mail.url"; exit "${MAIL_EXIT:-0}" ;;
 esac
 EOF
 printf '#!/usr/bin/env bash\n[[ -z "${NO_ROUTE:-}" ]] || { echo "RTNETLINK answers: Network is unreachable" >&2; exit 2; }\necho "1.1.1.1 via 192.168.1.1 dev eth0 src ${ADDRESS:-192.168.1.20} uid 1000"\n' > "$TMPDIR/bin/ip"
@@ -253,7 +259,7 @@ shop() { # the clone, and its values beside it under its own folder
 }
 twes() { # shop folder, then the command
   local d=$1; shift
-  rm -f "$TMPDIR/grants.calls" "$TMPDIR/grants.sql" "$TMPDIR/demo-off" "$TMPDIR/deploy.calls" "$TMPDIR/curl.calls" "$TMPDIR/told" "$TMPDIR/mail.eml" "$TMPDIR/mail.netrc" "$TMPDIR/docker.tries" "$TMPDIR/seeded" \
+  rm -f "$TMPDIR/grants.calls" "$TMPDIR/grants.sql" "$TMPDIR/demo-off" "$TMPDIR/deploy.calls" "$TMPDIR/curl.calls" "$TMPDIR/told" "$TMPDIR/mail.eml" "$TMPDIR/mails" "$TMPDIR/mail.netrc" "$TMPDIR/docker.tries" "$TMPDIR/seeded" \
     "$TMPDIR/systemd.calls" "$TMPDIR/health.reads" "$TMPDIR/edge.asked"
   mkdir -p "$d/units"
   (cd "$TMPDIR" && env PATH="$TMPDIR/bin:$PATH" TWES_VALUES="$d/etc/install.env" TWES_ROOT="$d/twes-in" TWES_PLATFORM="${PLATFORM:-linux}" TWES_SYSTEMD_DIR="$d/units" TWES_BIN_DIR="$d/bin" \
@@ -262,7 +268,8 @@ twes() { # shop folder, then the command
 at_tag() { git -C "$1/twes-in" describe --exact-match --tags HEAD 2>/dev/null; }
 deployed() { [[ -f "$TMPDIR/deploy.calls" ]] && tr '\n' '|' < "$TMPDIR/deploy.calls"; }
 told() { [[ -f "$TMPDIR/told" ]] && tr '\n' '|' < "$TMPDIR/told"; }
-mailed() { [[ -f "$TMPDIR/mail.eml" ]] && cat "$TMPDIR/mail.eml"; }
+mailed() { [[ -f "$TMPDIR/mail.eml" ]] && cat "$TMPDIR/mail.eml"; } # the last one
+all_mailed() { [[ -f "$TMPDIR/mails" ]] && cat "$TMPDIR/mails"; }
 subject() { mailed | sed -n 's/^Subject: =?UTF-8?B?\(.*\)?=\r$/\1/p' | base64 -d; }
 installed() { # a shop running the old release
   local d; d=$(shop); git -C "$d/twes-in" checkout -q --detach "$OLD"
@@ -602,11 +609,46 @@ check "  the release written down as failed, so it is not applied again by itsel
 [[ ! -e "$d/etc/state/update-in-progress" ]]; check "  and the journal cleared" $? 0 "" ""
 out=$(twes "$d" start); [[ "$out" != *"cut short"* ]]; check "  a start after it: nothing more to take back" $? 0 "$out" "running:"
 
+# Cut before any container was touched (the images still coming), the release that runs was never left: nothing is taken
+# back, and the release is not counted as failed, or a shop closing at night would never be given it again.
+d=$(installed); twes "$d" policy auto 13:00-14:00 >/dev/null
+out=$(RELEASE_CUT=fetch BACKUP_LABEL=$LABEL twes "$d" tick); [[ "$(at_tag "$d")" == "$NEW" && -s "$d/etc/state/update-in-progress" ]]
+check "an update cut short while its images download" $? 0 "$(at_tag "$d")" ""
+: > "$d/twes-in/.git/index.lock"
+out=$(twes "$d" start); check "  the next start says nothing had started" $? 0 "$out" "the update to $NEW was cut short before anything started"
+check "  the checkout back on the release that runs, whatever lock the cut left" 0 0 "$(at_tag "$d")" "$OLD"
+[[ ! -e "$d/etc/state/update-in-progress" ]] && ! grep -qsx "$NEW" "$d/etc/state/failed-releases"; check "  neither cut short any more nor written down as failed" $? 0 "$(ls "$d/etc/state")" ""
+check "  the developer mailed what happened" 0 0 "$(mailed)" "elle a été interrompue avant que rien ne démarre"
+[[ "$(told)" != *installation.* && "$(deployed)" != *psql* ]]; check "  the operators told of no rollback, no support grant ended" $? 0 "$(told) $(deployed)" ""
+echo $((NOON + 86400 - 900)) > "$d/etc/state/last-tick" # on all day, ticking
+out=$(AT=$((NOON + 86400)) BACKUP_LABEL=$LABEL twes "$d" tick); check "  the next day's window takes it" $? 0 "$out" "updated to $NEW"
+# A mark an earlier failure left says nothing of this one.
+d=$(installed)
+out=$(RELEASE_EXIT=1 BACKUP_LABEL=$LABEL twes "$d" update); rm -f "$d/etc/state/failed-releases"
+out=$(RELEASE_CUT=fetch BACKUP_LABEL=$LABEL twes "$d" update); out=$(twes "$d" tick)
+! grep -qsx "$NEW" "$d/etc/state/failed-releases"; check "  after another try that did fail: read for itself" $? 0 "$out" "cut short before anything started"
+# The checkout not going back (a full disk): said, mailed once a day, and tried again until it does. No policy, whose fetch
+# would give the emptied store its objects back.
+d=$(installed); twes "$d" policy off >/dev/null; out=$(RELEASE_CUT=fetch BACKUP_LABEL=$LABEL twes "$d" update); mv "$d/twes-in/.git/objects" "$d/objects.kept"; mkdir "$d/twes-in/.git/objects"
+out=$(twes "$d" tick); check "  a checkout that does not go back: the developer mailed what to do" 0 0 "$(all_mailed)" "n'a pas pu y revenir"
+[[ -s "$d/etc/state/update-in-progress" ]]; check "    kept for the next try" $? 0 "$out" ""
+out=$(AT=$((NOON + 900)) twes "$d" tick); [[ "$(all_mailed)" != *"n'a pas pu y revenir"* ]]; check "    mailed once a day" $? 0 "$(all_mailed)" ""
+rm -rf "$d/twes-in/.git/objects"; mv "$d/objects.kept" "$d/twes-in/.git/objects"
+out=$(AT=$((NOON + 1800)) twes "$d" tick); [[ ! -e "$d/etc/state/update-in-progress" ]]; check "    and back once it can" $? 0 "$(at_tag "$d")" "$OLD"
+
+# Which release runs is read from the history: the line of a rollback a full disk refused is written once it can be, or the
+# next update would name the release that failed as the one to go back to.
+d=$(installed)
+out=$(BAD=$NEW AGAIN_UNLOGGED=1 BACKUP_LABEL=$LABEL twes "$d" update); check "a rollback whose line of history was lost: told as the rollback it is" 0 0 "$(told)" "installation.rolled_back version=$NEW previous=$OLD label=$LABEL"
+printf '2026-10-21T12:30:00Z star' >> "$d/etc/releases/history" # what the full disk took of it
+out=$(twes "$d" tick); check "  the next tick writes it" $? 0 "$(tail -n 1 "$d/etc/releases/history")" " started $(git -C "$d/twes-in" rev-parse "$OLD^{commit}") again"
+lines=$(wc -l < "$d/etc/releases/history"); out=$(AT=$((NOON + 900)) twes "$d" tick); check "    once" 0 0 "$(wc -l < "$d/etc/releases/history")" "$lines"
+
 # A grant naming one operator reads as open to every operator to a release older than that column (S5.72a).
 # The last « again » is the start's own, after the take-back has run.
 grants_order() { deployed | tr '|' '\n' | sed -n 's/.*postgres psql.* -c .*/column/p; s/.*postgres psql.*-qtAX$/end/p; s/.*--again.*/again/p' | tr '\n' ' '; }
 d=$(installed)
-out=$(RELEASE_CUT=before BACKUP_LABEL=$LABEL twes "$d" update)
+out=$(RELEASE_CUT=after BACKUP_LABEL=$LABEL twes "$d" update)
 out=$(GRANTS_ENDED="2 1" twes "$d" start); check "taken back to a release that reads no operator's name: the grants naming one ended" $? 0 "$out" "ended 3 support grants naming an operator, which $OLD would read as open to every operator"
 check "  before it starts again, and once more as it starts" 0 0 "$(grants_order)" "column end again column end again "
 cmp -s "$TMPDIR/grants.sql" "$HERE/onprem/lib/end-named-grants.sql"; check "  through the statement the release taken back from carries" $? 0 "" ""
@@ -614,11 +656,14 @@ check "  the developer told how many" 0 0 "$(mailed)" "Accès du support nommant
 check "  and the operators told the rollback as before" 0 0 "$(told)" "installation.rolled_back version=$NEW previous=$OLD label=$LABEL"
 d=$(installed)
 out=$(RELEASE_CUT=before BACKUP_LABEL=$LABEL twes "$d" update)
+out=$(GRANTS_ENDED=3 twes "$d" start); check "cut while its containers start, no record of it to reach the database through: ended as the release taken back starts" $? 0 "$out" "ended 3 support grants"
+d=$(installed)
+out=$(RELEASE_CUT=after BACKUP_LABEL=$LABEL twes "$d" update)
 out=$(PSQL_DOWN_AT=$OLD GRANTS_ENDED="1" twes "$d" start); check "the database not answering once it starts: the shop still taken back" $? 0 "$out" "the support grants naming an operator could not be ended"
 check "  and the developer told to end them by hand" 0 0 "$(mailed)" "n'ont pas pu être fermés : $OLD les lit ouverts à tous les opérateurs"
 [[ "$(mailed)" != *"fermés : 1"* ]]; check "  a first close that answered is not told as enough" $? 0 "$(mailed)" ""
 d=$(installed)
-out=$(RELEASE_CUT=before BACKUP_LABEL=$LABEL twes "$d" update)
+out=$(RELEASE_CUT=after BACKUP_LABEL=$LABEL twes "$d" update)
 out=$(GRANT_COLUMN=0 twes "$d" start); [[ "$(grants_order)" == "column again column again " && "$(mailed)" != *"Accès du support"* ]]
 check "a schema that names no operator: nothing ended, nothing said" $? 0 "$(grants_order) $(mailed)" ""
 d=$(OLD_NAMES_OPERATORS=1 installed)

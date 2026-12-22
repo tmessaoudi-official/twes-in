@@ -67,7 +67,8 @@ release_lines() { # commit
 annotate() { # repo, message: the release tag again, annotated
   git -C "$1" tag -d v2026.10.12.1 >/dev/null; git -C "$1" tag -a v2026.10.12.1 -m "$2"
 }
-run() { rm -f "$TMPDIR/docker.args" "$TMPDIR/docker.pulled"; local d=$1; shift; (cd "$TMPDIR" && PATH="$TMPDIR/bin:$PATH" LABEL_REV="${LABEL_REV:-$(git -C "$d" rev-parse HEAD)}" bash "$d/scripts/deploy/deploy.sh" "$@" 2>&1); }
+# DISK_FULL: no byte more can be written to any file, as on a full disk: a file is still made, and stays empty.
+run() { rm -f "$TMPDIR/docker.args" "$TMPDIR/docker.pulled"; local d=$1; shift; (cd "$TMPDIR" && { [[ -z "${DISK_FULL:-}" ]] || { trap '' XFSZ; ulimit -f 0; }; } && PATH="$TMPDIR/bin:$PATH" LABEL_REV="${LABEL_REV:-$(git -C "$d" rev-parse HEAD)}" bash "$d/scripts/deploy/deploy.sh" "$@" 2>&1); }
 called() { [[ -f "$TMPDIR/docker.args" ]] && tr '\n' ' ' < "$TMPDIR/docker.args"; }
 echo "deploy"
 
@@ -172,6 +173,19 @@ out=$(COMPOSE_EXIT=1 run "$d" --release "$e"); check "  it stays when they do no
 rm -f "$s"; lines=$(wc -l < "$(dirname "$e")/releases/history")
 out=$(PULL_CUT=1 run "$d" --release "$e"); check "an image that cannot be fetched: 75, which says to try again" $? 75 "$out" "could not be fetched: read docker's answer above; nothing was started"
 [[ -z "$(called)" && ! -e "$s" && "$(wc -l < "$(dirname "$e")/releases/history")" == "$lines" ]]; check "  nothing started, nothing written down as failed" $? 0 "$(called)" ""
+# Made and left empty by a full disk, it would read as a start that was tried, and an update that touched nothing would be
+# taken back and never applied again by itself.
+out=$(DISK_FULL=1 run "$d" --release "$e"); check "a disk too full to write it: refused, saying so" $? 1 "$out" "refused — $s could not be written (is the disk full?): nothing was started"
+[[ ! -e "$TMPDIR/docker.args" && -z "$(ls "$(dirname "$s")" | grep starting)" ]]; check "  no container touched, and none left empty to say one was" $? 0 "$(ls "$(dirname "$s")")" ""
+# Which release runs is read from the history alone: a deployment whose line is lost counts as failed, and says why.
+h=$(dirname "$s")/history; mv "$h" "$h.kept"; ln -s /dev/full "$h"
+out=$(run "$d" --release "$e"); check "a deployment whose line of history cannot be written: failed, saying so" $? 1 "$out" "$head runs, but $h could not be written (is the disk full?): it counts as not deployed"
+check "  its start still written down as tried" 0 0 "$(cat "$s" 2>&1)" "$head"
+rm -f "$h" "$s"; mv "$h.kept" "$h"
+# A power cut keeps what was synced: the mark gone and the line lost would say a release that ran was never tried.
+printf '#!/usr/bin/env bash\n[[ "$1" != */history ]]\n' > "$TMPDIR/bin/sync"; chmod +x "$TMPDIR/bin/sync"
+out=$(run "$d" --release "$e"); check "a line of history not known to be on the disk: deployed, its start still written down as tried" $? 0 "$(cat "$s" 2>&1)" "$head"
+rm -f "$TMPDIR/bin/sync"
 
 d=$(repo); e=$(envfile)
 out=$(run "$d" --release "$e"); check "a lightweight tag, which names no image, is refused" $? 1 "$out" "annotated"
@@ -303,6 +317,10 @@ d=$(repo); e=$(onprem_values); head=$(git -C "$d" rev-parse HEAD); annotate "$d"
 run "$d" --release "$e" >/dev/null
 out=$(COMPOSE_EXIT=1 run "$d" --again "$e"); check "a start again that fails fails" $? 1 "$out" "did not start"
 check "  and is written down as failed" 0 0 "$(tail -1 "$(dirname "$e")/releases/history" 2>&1)" "failed $head again"
+# A log line stops no start: the shop runs, and a rollback counted as failed would send it to a restore it does not need.
+out=$(DISK_FULL=1 run "$d" --again "$e"); check "a start again whose line of history cannot be written: started, saying so" $? 0 "$out" "$head runs, but $(dirname "$e")/releases/history could not be written (is the disk full?)"
+[[ -e "$TMPDIR/docker.args" ]]; check "  its containers brought up" $? 0 "$out" ""
+out=$(DISK_FULL=1 COMPOSE_EXIT=1 run "$d" --again "$e"); check "  one that fails still says that it did not start" $? 1 "$out" "$head did not start"
 
 d=$(repo); e=$(onprem_values); head=$(git -C "$d" rev-parse HEAD); annotate "$d" "$(release_lines "$head")"
 run "$d" --release "$e" >/dev/null
