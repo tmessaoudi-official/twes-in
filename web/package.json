@@ -43,7 +43,7 @@
     "lean-qr": "^2.7.4",
     "libphonenumber-js": "^1.13.17",
     "marked": "^18.2.1",
-    "material-symbols": "^0.48.3",
+    "material-symbols": "^0.51.0",
     "rxjs": "~7.8.0",
     "three": "^0.188.0",
     "tslib": "^2.9.1",

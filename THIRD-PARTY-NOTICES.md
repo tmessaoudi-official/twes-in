@@ -655,7 +655,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | lru-cache | 11.5.3 | BlueOak-1.0.0 | dev |
 | magic-string | 1.4.5 | MIT | dev |
 | marked | 18.2.1 | MIT | runtime |
-| material-symbols | 0.48.3 | Apache-2.0 | runtime |
+| material-symbols | 0.51.0 | Apache-2.0 | runtime |
 | meshoptimizer | 1.1.1 | MIT | dev |
 | mimic-function | 5.0.1 | MIT | dev |
 | minimatch | 11.0.10 | BlueOak-1.0.0 | dev |
