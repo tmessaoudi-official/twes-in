@@ -12,6 +12,7 @@ namespace App\Files\Infrastructure\Flysystem;
 use App\Files\Application\FileStorage;
 use App\Files\Application\StoredFileMissing;
 use App\Shared\Application\Storage\StorageFull;
+use League\Flysystem\DirectoryAttributes;
 use League\Flysystem\FileAttributes;
 use League\Flysystem\FilesystemException;
 use League\Flysystem\FilesystemOperator;
@@ -55,6 +56,15 @@ final readonly class FlysystemFileStorage implements FileStorage
     {
         // Flysystem's delete of an absent file succeeds on every adapter it ships.
         $this->filesystem->delete($key);
+    }
+
+    public function foldersIn(string $prefix): iterable
+    {
+        foreach ($this->filesystem->listContents($prefix, FilesystemReader::LIST_SHALLOW) as $item) {
+            if ($item instanceof DirectoryAttributes) {
+                yield basename($item->path());
+            }
+        }
     }
 
     public function keysUnder(string $prefix): iterable

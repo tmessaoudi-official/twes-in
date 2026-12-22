@@ -67,11 +67,24 @@ final readonly class Files
         return $this->records->storageKeysOfCompany($companyId);
     }
 
-    /** @param list<string> $keys */
+    /**
+     * Every one of them is tried, and the first failure said once they were: their records are already gone, so what the
+     * storage kept waits for the hourly task that removes the bytes no record names.
+     *
+     * @param list<string> $keys
+     */
     public function deleteContents(array $keys): void
     {
+        $failure = null;
         foreach ($keys as $key) {
-            $this->storage->delete($key);
+            try {
+                $this->storage->delete($key);
+            } catch (\Throwable $refused) {
+                $failure ??= $refused;
+            }
+        }
+        if (null !== $failure) {
+            throw $failure;
         }
     }
 

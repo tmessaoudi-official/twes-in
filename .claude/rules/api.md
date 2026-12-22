@@ -26,7 +26,8 @@ the end of § Lessons here; one about writing a test goes to
   (`twes reset`, `deploy.sh --reset`); `make reset-empty` runs it on development.
 - Stored bytes no file row names (a write cut short) are removed by `Files/Infrastructure/Scheduler/RemoveUnnamedBytesEveryHour`
   once older than `app.files.unnamed_removed_after`; `Files/Infrastructure/Doctrine/StoredBytes` reads a company's folder
-  against its rows for it and for the `files.stored` data check.
+  against its rows for it and for the `files.stored` data check, the folder of a company removed whole included. A
+  test run starts by emptying its own `var/test-files<token>`: the cases' rows are rolled back, their files are not.
 - `api/src/Shared/Infrastructure/Scheduler/Schedule.php` — the worker's one Symfony Scheduler schedule (`default`,
   consumed as `scheduler_default` beside `async`); a module adds a task with `#[AsPeriodicTask]` or `#[AsCronTask]` on its
   own service (the reminder run: `Module/Invoices/Infrastructure/Scheduler/`). Every task is idempotent, as one worker is

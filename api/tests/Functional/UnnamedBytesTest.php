@@ -13,8 +13,10 @@ use App\DataHealth\Application\DataFinding;
 use App\DataHealth\Application\RunDataChecks;
 use App\Files\Application\Files;
 use App\Files\Application\FileStorage;
+use App\Files\Infrastructure\Doctrine\StoredBytes;
 use App\Files\Infrastructure\Scheduler\RemoveUnnamedBytesEveryHour;
 use App\Tenancy\Domain\Model\Company;
+use Psr\Log\NullLogger;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Uid\Uuid;
@@ -97,6 +99,92 @@ final class UnnamedBytesTest extends ApiTestCase
         }
     }
 
+    /**
+     * A company removed whole takes its rows with it, then its bytes: a storage that failed in between leaves bytes under
+     * the folder of a company no row names, which the table of companies alone would never lead to.
+     */
+    public function testWhatARemovedCompanyLeftIsReportedThenTaken(): void
+    {
+        $gone = Uuid::v7()->toRfc4122();
+        $left = 'companies/'.$gone.'/'.Uuid::v7()->toRfc4122();
+        $this->storage()->write($left, 'left behind');
+        $written = iterator_to_array($this->storage()->keysUnder('companies/'.$gone))[$left] ?? self::fail('The bytes are listed.');
+        try {
+            Clock::set(new MockClock($written->modify('+23 hours')));
+            $this->removeDue();
+            self::assertSame('left behind', $this->storage()->read($left), 'too recent to be sure of');
+
+            Clock::set(new MockClock($written->modify('+26 hours')));
+            self::assertSame(['1 stored files of company '.$gone.', which was removed'], $this->findingsOfNoCompany());
+
+            $this->removeDue();
+            self::assertSame([], iterator_to_array($this->storage()->keysUnder('companies/'.$gone)));
+            self::assertSame([], $this->findingsOfNoCompany());
+        } finally {
+            $this->forget($left);
+        }
+    }
+
+    /** One key the storage cannot delete would otherwise keep, hour after hour, every key listed after it. */
+    public function testBytesThatCannotBeDeletedKeepNoneOfTheOthers(): void
+    {
+        $keys = [$this->writtenWithNoRow('first'), $this->writtenWithNoRow('second')];
+        $written = $this->writtenAt($keys[1]);
+        $stuck = array_key_first($this->keys());
+        self::assertIsString($stuck);
+        $real = $this->storage();
+        $failing = new class($real, $stuck) implements FileStorage {
+            public function __construct(private FileStorage $real, private string $stuck)
+            {
+            }
+
+            public function write(string $key, string $contents): void
+            {
+                $this->real->write($key, $contents);
+            }
+
+            public function read(string $key): string
+            {
+                return $this->real->read($key);
+            }
+
+            public function delete(string $key): void
+            {
+                $key === $this->stuck ? throw new \RuntimeException('The storage refused.') : $this->real->delete($key);
+            }
+
+            public function foldersIn(string $prefix): iterable
+            {
+                return $this->real->foldersIn($prefix);
+            }
+
+            public function keysUnder(string $prefix): iterable
+            {
+                return $this->real->keysUnder($prefix);
+            }
+        };
+        $task = new RemoveUnnamedBytesEveryHour(new StoredBytes($this->em()->getConnection(), $failing), $failing, new MockClock($written->modify('+25 hours')), new NullLogger(), 'PT24H');
+        try {
+            $task();
+
+            self::assertSame([$stuck], array_keys($this->keys()));
+        } finally {
+            $this->forget(...$keys);
+        }
+    }
+
+    /**
+     * @return list<string>
+     *
+     * @phpstan-impure
+     */
+    private function findingsOfNoCompany(): array
+    {
+        $found = array_filter(static::getContainer()->get(RunDataChecks::class)->findings(), static fn (DataFinding $finding): bool => 'files.stored' === $finding->check && null === $finding->companyId);
+
+        return array_values(array_map(static fn (DataFinding $finding): string => $finding->detail, $found));
+    }
+
     private function writtenWithNoRow(string $contents): string
     {
         $key = 'companies/'.$this->company->getId()->toRfc4122().'/'.Uuid::v7()->toRfc4122();
@@ -141,8 +229,10 @@ final class UnnamedBytesTest extends ApiTestCase
     }
 
     /** Deleting what is already gone succeeds, so the case leaves nothing behind whichever way it ended. */
-    private function forget(string $key): void
+    private function forget(string ...$keys): void
     {
-        $this->storage()->delete($key);
+        foreach ($keys as $key) {
+            $this->storage()->delete($key);
+        }
     }
 }

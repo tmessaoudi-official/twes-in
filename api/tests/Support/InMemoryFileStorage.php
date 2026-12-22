@@ -17,6 +17,9 @@ final class InMemoryFileStorage implements FileStorage
     /** @var array<string, string> the bytes by key */
     public array $contents = [];
 
+    /** @var list<string> the keys whose deletion the storage fails */
+    public array $undeletable = [];
+
     public function write(string $key, string $contents): void
     {
         if (\array_key_exists($key, $this->contents)) {
@@ -32,7 +35,22 @@ final class InMemoryFileStorage implements FileStorage
 
     public function delete(string $key): void
     {
+        if (\in_array($key, $this->undeletable, true)) {
+            throw new \RuntimeException(\sprintf('%s could not be deleted.', $key));
+        }
         unset($this->contents[$key]);
+    }
+
+    public function foldersIn(string $prefix): iterable
+    {
+        $folders = [];
+        foreach (array_keys($this->contents) as $key) {
+            if (preg_match('~^'.preg_quote(rtrim($prefix, '/'), '~').'/([^/]+)/~', $key, $found)) {
+                $folders[$found[1]] = $found[1];
+            }
+        }
+
+        return array_values($folders);
     }
 
     public function keysUnder(string $prefix): iterable

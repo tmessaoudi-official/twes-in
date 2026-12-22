@@ -68,6 +68,17 @@ if ($_SERVER['APP_DEBUG']) {
     }
 })();
 
+// The cases' companies are rolled back and their files are not: what an earlier run left is a removed company's bytes, which
+// the data check reports once a case holds the clock past their age.
+(static function (): void {
+    // The racers share one directory with the run that started them.
+    if (defined('TWES_TEST_RACER')) {
+        return;
+    }
+    $token = $_SERVER['TEST_TOKEN'] ?? '';
+    (new Filesystem())->remove(dirname(__DIR__).'/var/test-files'.(is_string($token) ? $token : ''));
+})();
+
 // A test that tampers with an issued invoice on purpose (a data check or the chain must notice it) opens the fiscal guard
 // through this door, PastFiscalGuard::pastFiscalGuard; FiscalGuardTest empties a table as the owner through the second,
 // which the application's role could never do. Both are made here, in this process's test database alone, never by a

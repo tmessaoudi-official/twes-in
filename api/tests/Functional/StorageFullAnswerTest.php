@@ -62,6 +62,11 @@ final class StorageFullAnswerTest extends ApiTestCase
             {
             }
 
+            public function foldersIn(string $prefix): iterable
+            {
+                return [];
+            }
+
             public function keysUnder(string $prefix): iterable
             {
                 return [];

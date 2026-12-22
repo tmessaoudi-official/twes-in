@@ -27,6 +27,14 @@ interface FileStorage
     public function delete(string $key): void;
 
     /**
+     * The names of the folders directly in the prefix, a folder left empty by the deletion of its files included where
+     * the storage keeps one: which companies the storage holds bytes of, the ones whose rows are gone too.
+     *
+     * @return iterable<string>
+     */
+    public function foldersIn(string $prefix): iterable;
+
+    /**
      * Every key stored under the prefix, at any depth, with when its bytes were written: what the data check holds the
      * file rows to.
      *

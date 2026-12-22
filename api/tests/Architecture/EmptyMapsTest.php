@@ -44,7 +44,7 @@ final class EmptyMapsTest extends KernelTestCase
                     $context = $operation->getNormalizationContext() ?? [];
                     $callbacks = $context[AbstractNormalizer::CALLBACKS] ?? [];
                     self::assertIsArray($callbacks);
-                    foreach (self::mapsOf($answered, (array) ($context['groups'] ?? [])) as $property => $isTheMap) {
+                    foreach (self::mapsOf($answered, array_filter((array) ($context['groups'] ?? []), is_string(...))) as $property => $isTheMap) {
                         ++$read;
                         if (true !== ($context[AbstractObjectNormalizer::PRESERVE_EMPTY_OBJECTS] ?? false)) {
                             $violations[] = "$name: $property, the operation writes an empty object as a list";
@@ -74,7 +74,7 @@ final class EmptyMapsTest extends KernelTestCase
      * The properties of these groups whose schema holds a map, each with whether it is the map itself rather than holds one deeper.
      *
      * @param class-string $class
-     * @param array<mixed> $groups
+     * @param array<string> $groups
      *
      * @return array<string, bool>
      */

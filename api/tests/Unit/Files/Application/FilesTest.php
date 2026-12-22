@@ -60,4 +60,19 @@ final class FilesTest extends TestCase
         $this->expectException(StoredFileCorrupted::class);
         $this->files->contents($file);
     }
+
+    /** Their rows are already gone: a key given up on because another failed would wait for the hourly task. */
+    public function testOneKeyTheStorageCannotDeleteKeepsNoneOfTheOthers(): void
+    {
+        $this->storage->contents = ['a' => 'a', 'b' => 'b', 'c' => 'c'];
+        $this->storage->undeletable = ['b'];
+
+        try {
+            $this->files->deleteContents(['a', 'b', 'c']);
+            self::fail('A failed deletion is said.');
+        } catch (\RuntimeException $failure) {
+            self::assertSame('b could not be deleted.', $failure->getMessage());
+        }
+        self::assertSame(['b' => 'b'], $this->storage->contents);
+    }
 }

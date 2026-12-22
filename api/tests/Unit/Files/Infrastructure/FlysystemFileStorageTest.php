@@ -63,6 +63,18 @@ final class FlysystemFileStorageTest extends TestCase
         self::assertSame('first', $this->storage->read('companies/c1/f1'));
     }
 
+    public function testTheFoldersDirectlyInAPrefixAreNamedAndNothingDeeper(): void
+    {
+        self::assertSame([], iterator_to_array($this->storage->foldersIn('companies'), false), 'nothing stored yet');
+        $this->storage->write('companies/c1/f1', 'one');
+        $this->storage->write('companies/c2/deeper/f2', 'two');
+        $this->storage->write('companies/loose', 'no folder');
+
+        $folders = iterator_to_array($this->storage->foldersIn('companies'), false);
+        sort($folders);
+        self::assertSame(['c1', 'c2'], $folders);
+    }
+
     /**
      * /dev/full answers every write as a full disk does (ENOSPC), so a key linked to it is a disk that filled: the write
      * is said as storage full, which the request answers in words, never as an unknown failure.
