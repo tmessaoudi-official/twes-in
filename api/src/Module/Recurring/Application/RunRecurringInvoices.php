@@ -15,6 +15,7 @@ use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Module\Recurring\Domain\Repository\RecurringInvoiceRepository;
+use App\Module\Recurring\Domain\ValueObject\StopCause;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
 use App\Shared\Application\Transactions;
@@ -28,13 +29,15 @@ use Symfony\Component\Uid\Uuid;
  * copied from its model, and whoever writes invoices is told it waits for them; nothing is issued. Drafting an
  * occurrence and moving to the next happen in one transaction, on the schedule locked and read again, so a pass run
  * twice, or two at once, drafts each occurrence once. A schedule whose model can no longer be copied is paused and
- * said so. Occurrences missed while the worker was down are drafted on the next pass, a bounded number at a time.
+ * said so, with why. Occurrences missed while the worker was down are drafted on the next pass, a bounded number at a time.
  * Drafts are free of a closed period: issuing one dated in it is what `AllocateNumber` refuses.
  */
 final readonly class RunRecurringInvoices implements DeclaresAuditActions
 {
     public const string DRAFTED = 'invoice.recurring_drafted';
     public const string STOPPED = 'invoice.recurring_stopped';
+    /** What a notice says its model is when it has no number to name it by. */
+    public const string MODEL_DRAFT = 'draft';
     /** Who is told: whoever writes invoices. */
     public const string PERMISSION = 'invoice.write';
     private const string AUDIT_DRAFTED = 'recurring_invoice.drafted';
@@ -97,20 +100,20 @@ final readonly class RunRecurringInvoices implements DeclaresAuditActions
         }
         $dueOn = $recurring->getRecurrence()->nextOn?->format('Y-m-d') ?? $today->format('Y-m-d');
         $model = $this->models->describe($company, $recurring->getModelInvoiceId());
-        $draftId = null === $model ? null : $this->drafts->draftFrom($company, $recurring->getModelInvoiceId(), $recurring->getId(), $dueOn);
+        $draft = null === $model ? StopCause::Gone : $this->drafts->draftFrom($company, $recurring->getModelInvoiceId(), $recurring->getId(), $dueOn);
         $payload = ['recurringInvoiceId' => $id->toRfc4122(), 'customer' => $model->customerName ?? '', 'number' => $model->number ?? ''];
-        if (null === $draftId) {
-            $recurring->pause($this->clock->now());
+        if ($draft instanceof StopCause) {
+            $recurring->stop($draft, $this->clock->now());
             $this->recurring->save($recurring);
-            $this->audit->record(new AuditEntry(ManageRecurringInvoices::ENTITY_TYPE, $id, self::AUDIT_PAUSED, null, ['fields' => ['paused']], $company->getId()));
+            $this->audit->record(new AuditEntry(ManageRecurringInvoices::ENTITY_TYPE, $id, self::AUDIT_PAUSED, null, ['fields' => ['paused', 'stoppedBy']], $company->getId()));
 
-            return ['type' => self::STOPPED, 'payload' => $payload];
+            return ['type' => self::STOPPED, 'payload' => [...$payload, 'cause' => $draft->value]];
         }
-        $recurring->drafted($draftId, $this->clock->now());
+        $recurring->drafted($draft, $this->clock->now());
         $this->recurring->save($recurring);
         $this->audit->record(new AuditEntry(ManageRecurringInvoices::ENTITY_TYPE, $id, self::AUDIT_DRAFTED, null, ['fields' => ['drafted', 'nextOn', 'lastInvoiceId']], $company->getId()));
 
-        return ['type' => self::DRAFTED, 'payload' => [...$payload, 'invoiceId' => $draftId->toRfc4122(), 'dueOn' => $dueOn]];
+        return ['type' => self::DRAFTED, 'payload' => [...$payload, 'model' => '' === $payload['number'] ? self::MODEL_DRAFT : 'numbered', 'invoiceId' => $draft->toRfc4122(), 'dueOn' => $dueOn]];
     }
 
     /** @param array<string, string> $payload */

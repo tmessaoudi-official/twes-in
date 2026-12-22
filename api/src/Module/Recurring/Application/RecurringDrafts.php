@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Recurring\Application;
 
+use App\Module\Recurring\Domain\ValueObject\StopCause;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\Uid\Uuid;
 
@@ -16,9 +17,9 @@ use Symfony\Component\Uid\Uuid;
 interface RecurringDrafts
 {
     /**
-     * The draft's id, or null when the model can no longer be copied (gone, or a document that is not copied).
+     * The draft's id, or why the model can no longer be copied: gone, abandoned, or a document that is not copied.
      *
      * @param string $dueOn the occurrence's day, recorded with the draft as where it came from
      */
-    public function draftFrom(Company $company, Uuid $modelInvoiceId, Uuid $recurringInvoiceId, string $dueOn): ?Uuid;
+    public function draftFrom(Company $company, Uuid $modelInvoiceId, Uuid $recurringInvoiceId, string $dueOn): Uuid|StopCause;
 }

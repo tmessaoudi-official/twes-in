@@ -295,7 +295,46 @@ final class RecurringInvoicesTest extends ApiTestCase
         self::assertSame([], $this->draftsOf($recurring), 'nothing is copied from a cancelled invoice');
         $this->getJson($this->path().'/recurring-invoices/'.$recurring);
         self::assertTrue($this->json()['paused'], 'it is paused rather than tried again every hour');
+        self::assertSame('cancelled', $this->json()['stoppedBy'], 'and says why');
         self::assertSame(['invoice.recurring_stopped'], $this->told(), 'whoever writes invoices is told once, never left to find it stopped');
+        self::assertSame(['cancelled'], $this->toldOf('cause'));
+
+        $resumed = $this->revise($recurring, [...self::WEEK, 'endsOn' => null, 'paused' => false, 'version' => $this->storedVersion('recurring_invoice', $recurring)]);
+        self::assertNull($resumed['stoppedBy'] ?? null, 'taken up again, it is stopped by nothing');
+    }
+
+    /** Put back from « Récemment supprimés » after the draft it copied was deleted in turn, it has nothing to copy. */
+    public function testOneWhoseModelIsGonePausesAndSaysSoOnce(): void
+    {
+        $model = $this->drafted('100');
+        $recurring = $this->recurring($model, self::WEEK, $this->day(0));
+        $this->postJson($this->path().'/record-removals', ['subject' => 'recurring_invoice', 'ids' => [$recurring]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path().'/record-removals', ['subject' => 'invoice', 'ids' => [$model]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->path().'/record-removals/'.$removal.'/restore', null);
+        self::assertResponseIsSuccessful();
+
+        $this->passEachDay(8);
+
+        self::assertSame([], $this->draftsOf($recurring));
+        $this->getJson($this->path().'/recurring-invoices/'.$recurring);
+        self::assertSame([true, 'gone'], [$this->json()['paused'], $this->json()['stoppedBy']]);
+        self::assertSame(['invoice.recurring_stopped'], $this->told());
+        self::assertSame(['gone'], $this->toldOf('cause'));
+    }
+
+    /** Three drafts of one model read alike: what is told of each names the day it is for, and says a model with no number as one. */
+    public function testEachDraftIsToldWithTheDayItIsForAndADraftModelAsOne(): void
+    {
+        $this->recurring($this->drafted('100'), self::WEEK, $this->day(0));
+
+        $this->runOn($this->day(15));
+        $this->clockBack();
+
+        self::assertSame([$this->day(0), $this->day(7), $this->day(14)], $this->toldOf('dueOn'));
+        self::assertSame(['draft', 'draft', 'draft'], $this->toldOf('model'));
     }
 
     public function testReadingIsInvoiceReadAndTheRestInvoiceWriteAndDeletingKeepsTheDraftsAndComesBack(): void
@@ -491,6 +530,12 @@ final class RecurringInvoicesTest extends ApiTestCase
     private function told(): array
     {
         return array_map(static fn (mixed $type): string => \is_string($type) ? $type : '', $this->em()->getConnection()->fetchFirstColumn("SELECT type FROM inbox_item WHERE recipient_id = :u AND type LIKE 'invoice.recurring_%' ORDER BY created_at", ['u' => $this->userId]));
+    }
+
+    /** @return list<string> one field of what the member was told of recurring invoices, oldest first, '' where it is missing */
+    private function toldOf(string $field): array
+    {
+        return array_map(static fn (mixed $value): string => \is_string($value) ? $value : '', $this->em()->getConnection()->fetchFirstColumn("SELECT payload->>:f FROM inbox_item WHERE recipient_id = :u AND type LIKE 'invoice.recurring_%' ORDER BY created_at, id", ['f' => $field, 'u' => $this->userId]));
     }
 
     /** The company's day, `$offset` days from today. */

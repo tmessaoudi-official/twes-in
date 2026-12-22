@@ -9,6 +9,7 @@ import {
   provideTranslateLoader,
   provideTranslateService,
   TranslateLoader,
+  TranslateService,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
@@ -16,6 +17,7 @@ import type { SignedInState } from '../auth/auth-types';
 import { formatAmount, formatDay, formatMoment } from '../shared/i18n/format';
 import { FormatFacade } from '../shared/i18n/format-facade';
 import { DocumentDirection } from '../shared/i18n/document-direction';
+import { TextsParts } from '../shared/i18n/texts-part';
 import { NotificationBell } from './notification-bell';
 import { NotificationsFacade } from './notifications-facade';
 import type { InboxEntry } from './notifications-types';
@@ -44,6 +46,8 @@ class StaticLoader implements TranslateLoader {
           invitation_accepted: '{{display_name}} a rejoint l’entreprise',
           unknown: 'Nouvelle notification',
           module_arrived: '« {{label}} » est arrivé pour {{company}}',
+          invoice_recurring_drafted: 'Copie de {{number}} pour le {{dueOn}}',
+          invoice_recurring_stopped: 'Mise en pause pour {{customer}}',
           invoice_credit_limit_passed: '{{customer}} doit {{owed}} {{currency}} pour {{limit}}',
           stock_low: '{{product}} est tombé à {{on_hand}}, seuil {{point}}',
           support_access_granted: 'Support ouvert jusqu’au {{until}}',
@@ -117,6 +121,7 @@ describe('NotificationBell', () => {
   const permitted = signal(true);
   const failed = signal(false);
   const markFailed = signal(false);
+  const texts = { open: vi.fn<(name: string) => Promise<void>>() };
   const facade = {
     items: items.asReadonly(),
     unread: unread.asReadonly(),
@@ -139,6 +144,7 @@ describe('NotificationBell', () => {
     failed.set(false);
     markFailed.set(false);
     vi.clearAllMocks();
+    texts.open.mockReset().mockResolvedValue();
     await TestBed.configureTestingModule({
       imports: [NotificationBell],
       providers: [
@@ -159,6 +165,7 @@ describe('NotificationBell', () => {
           },
         },
         { provide: NotificationsFacade, useValue: facade },
+        { provide: TextsParts, useValue: texts },
         provideTranslateService({
           lang: 'fr',
           fallbackLang: 'fr',
@@ -201,6 +208,67 @@ describe('NotificationBell', () => {
     Array.from(document.querySelectorAll<HTMLElement>(`[data-testid="${testId}"]`));
   const text = (element: Element | null | undefined) =>
     element?.textContent?.replace(/\s+/g, ' ').trim();
+
+  const stopped: InboxEntry = {
+    ...unreadEntry,
+    id: 'n9',
+    type: 'invoice.recurring_stopped',
+    payload: { customer: 'Atelier', number: 'F-7', cause: 'cancelled' },
+  };
+
+  it('says why a recurring invoice stopped once the words that say it are fetched, the general sentence until then', async () => {
+    let arrived = (): void => undefined;
+    texts.open.mockReturnValue(
+      new Promise<void>((resolve) => {
+        arrived = () => {
+          TestBed.inject(TranslateService).setTranslation(
+            'fr',
+            {
+              notifications: {
+                types: {
+                  invoice_recurring_stopped_cancelled: 'Brouillon abandonné : {{customer}}',
+                },
+              },
+            },
+            true,
+          );
+          resolve();
+        };
+      }),
+    );
+    items.set([stopped]);
+    const fixture = render();
+    await open(fixture);
+
+    expect(texts.open).toHaveBeenCalledExactlyOnceWith('schedule');
+    expect(text(all('notification-item')[0])).toContain('Mise en pause pour Atelier');
+
+    arrived();
+    await settle(fixture);
+    expect(text(all('notification-item')[0])).toContain('Brouillon abandonné : Atelier');
+  });
+
+  it('keeps the general sentence when those words cannot be fetched', async () => {
+    texts.open.mockRejectedValue(new Error('offline'));
+    items.set([stopped]);
+    const fixture = render();
+    await open(fixture);
+    await settle(fixture);
+    expect(text(all('notification-item')[0])).toContain('Mise en pause pour Atelier');
+  });
+
+  it('fetches no words a notice has no use for, and says the due day as the screen writes a day', async () => {
+    items.set([
+      {
+        ...unreadEntry,
+        type: 'invoice.recurring_drafted',
+        payload: { customer: 'Atelier', number: 'F-7', model: 'numbered', dueOn: '2026-10-08' },
+      },
+    ]);
+    await open(render());
+    expect(texts.open).not.toHaveBeenCalled();
+    expect(text(all('notification-item')[0])).toContain('Copie de F-7 pour le 08/10/2026');
+  });
 
   it('connects and loads the centre when it appears', () => {
     render();

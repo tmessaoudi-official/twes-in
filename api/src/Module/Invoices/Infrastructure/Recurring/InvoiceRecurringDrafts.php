@@ -15,6 +15,7 @@ use App\Module\Invoices\Domain\Exception\InvalidInvoice;
 use App\Module\Invoices\Domain\Exception\InvoiceTransitionRefused;
 use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use App\Module\Recurring\Application\RecurringDrafts;
+use App\Module\Recurring\Domain\ValueObject\StopCause;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\Uid\Uuid;
 
@@ -29,16 +30,18 @@ final readonly class InvoiceRecurringDrafts implements RecurringDrafts
     {
     }
 
-    public function draftFrom(Company $company, Uuid $modelInvoiceId, Uuid $recurringInvoiceId, string $dueOn): ?Uuid
+    public function draftFrom(Company $company, Uuid $modelInvoiceId, Uuid $recurringInvoiceId, string $dueOn): Uuid|StopCause
     {
         try {
             if (InvoiceStatus::Cancelled === $this->invoices->get($company, $modelInvoiceId)->getStatus()) {
-                return null;
+                return StopCause::Cancelled;
             }
 
             return $this->invoices->draftFromModel($company, $modelInvoiceId, ['recurringInvoiceId' => $recurringInvoiceId->toRfc4122(), 'dueOn' => $dueOn])->getId();
-        } catch (InvoiceNotFound|InvoiceTransitionRefused|InvalidInvoice) {
-            return null;
+        } catch (InvoiceNotFound) {
+            return StopCause::Gone;
+        } catch (InvoiceTransitionRefused|InvalidInvoice) {
+            return StopCause::Refused;
         }
     }
 }

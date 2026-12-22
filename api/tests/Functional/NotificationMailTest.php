@@ -238,6 +238,34 @@ final class NotificationMailTest extends ApiTestCase
         self::assertStringContainsString('un brouillon du 01.02.2027 attend', $bodies['clerk@twes.local']);
     }
 
+    /** Drafts of one model read alike, and a model may have no number, or be gone: each mail still says a whole sentence. */
+    public function testARecurringDocumentsMailNamesItsDueDayAndSaysWhatStoppedIt(): void
+    {
+        $clerk = $this->member('clerk@twes.local', 'fr', 'clerk', ['expense.write', 'expense.read', 'invoice.write', 'invoice.read', 'company.read']);
+        $mailed = function (string $type, array $payload) use ($clerk): string {
+            $this->tell($clerk, $type, $payload);
+            self::assertSame(1, $this->deliverQueued(), $type);
+
+            return $this->bodiesTo()['clerk@twes.local'];
+        };
+        $drafted = ['customer' => 'Carthage', 'dueOn' => '2027-02-01', 'invoiceId' => Uuid::v7()->toRfc4122()];
+
+        self::assertStringContainsString("Carthage\u{a0}: un brouillon copié de la facture F-7, pour l’échéance du 01/02/2027, attend", $mailed('invoice.recurring_drafted', ['number' => 'F-7', 'model' => 'numbered'] + $drafted));
+        self::assertStringContainsString("Carthage\u{a0}: un brouillon copié d’un autre brouillon, pour l’échéance du 01/02/2027, attend", $mailed('invoice.recurring_drafted', ['number' => '', 'model' => 'draft'] + $drafted));
+        foreach ([
+            'invoice.recurring_stopped' => ['gone' => 'la facture qu’elle copiait a été supprimée', 'cancelled' => 'le brouillon qu’elle copie a été abandonné', 'refused' => 'ne peut plus être copiée telle quelle'],
+            'expense.recurring_stopped' => ['gone' => 'la dépense qu’elle copiait a été supprimée', 'vendor' => 'le fournisseur de la dépense qu’elle copie ne peut plus être choisi', 'category' => 'la catégorie de la dépense qu’elle copie n’est plus active', 'tax' => 'une taxe de la dépense qu’elle copie n’est plus active', 'refused' => 'ne peut plus être copiée telle quelle'],
+        ] as $type => $sentences) {
+            foreach ($sentences as $cause => $said) {
+                $named = 'gone' === $cause ? '' : 'Carthage';
+                $body = $mailed($type, ['customer' => $named, 'number' => '', 'description' => $named, 'payee' => '', 'cause' => $cause]);
+                self::assertStringContainsString($said, $body, "$type $cause");
+                self::assertStringNotContainsString("«\u{a0}\u{a0}»", $body, "$type $cause");
+                self::assertSame('gone' !== $cause, str_contains($body, 'Carthage'), "$type $cause");
+            }
+        }
+    }
+
     public function testTheReadersNumberFormatWinsOverTheLanguageForAmountsAndQuantities(): void
     {
         $lea = $this->member('lea@twes.local', 'fr', 'invoicer', ['invoice.issue', 'invoice.read', 'stock.read', 'stock.write', 'company.read']);

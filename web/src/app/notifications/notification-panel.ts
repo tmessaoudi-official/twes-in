@@ -6,6 +6,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -16,13 +17,16 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { FormatFacade } from '../shared/i18n/format-facade';
+import { TextsParts } from '../shared/i18n/texts-part';
 import { groupByDay, relativeTime } from './notification-days';
 import { NotificationsFacade } from './notifications-facade';
 import {
   type InboxEntry,
+  notificationKey,
   notificationRecord,
   type NotificationRecord,
   sentenceKey,
+  sentenceTexts,
 } from './notifications-types';
 import { Label } from '../shared/a11y/label';
 import { typedText } from '../shared/form/typed-text';
@@ -55,6 +59,7 @@ export class NotificationPanel {
   private readonly auth = inject(AuthFacade);
   private readonly format = inject(FormatFacade);
   private readonly translate = inject(TranslateService);
+  private readonly texts = inject(TextsParts);
   private readonly panel = inject<MatDialogRef<NotificationPanel>>(MatDialogRef);
 
   protected readonly unread = this.facade.unread;
@@ -67,8 +72,22 @@ export class NotificationPanel {
   /** Moves once a minute, so "il y a 5 minutes" keeps up while the panel stays open. */
   private readonly now = signal(new Date());
 
+  /** The texts parts the sentences shown wait in, each once. */
+  private readonly partsNeeded = computed(
+    () =>
+      [
+        ...new Set(
+          this.facade.items().map((entry) => sentenceTexts(entry, notificationRecord(entry.type))),
+        ),
+      ].filter((part) => part !== null),
+    { equal: (one, other) => one.join() === other.join() },
+  );
+  /** Those that arrived: until its own does, an entry says its type's general sentence, never a key. */
+  private readonly partsOpen = signal<ReadonlySet<string>>(new Set());
+
   protected readonly groups = computed(() => {
     const now = this.now();
+    const open = this.partsOpen();
     const locale = this.format.locale();
     const timeZone =
       this.auth.me()?.company?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -82,11 +101,15 @@ export class NotificationPanel {
       day: this.format.day(group.key),
       rows: group.entries.map((entry) => {
         const record = notificationRecord(entry.type);
+        const part = sentenceTexts(entry, record);
         const allowed = record.permission === null || this.auth.hasPermission(record.permission);
         return {
           entry,
           icon: record.icon,
-          textKey: sentenceKey(entry, record),
+          textKey:
+            part === null || open.has(part)
+              ? sentenceKey(entry, record)
+              : notificationKey(entry.type),
           params: this.params(entry, record),
           route: allowed ? record.route : null,
           ago: relativeTime(entry.createdAt, now, locale, timeZone),
@@ -99,6 +122,19 @@ export class NotificationPanel {
   constructor() {
     const timer = setInterval(() => this.now.set(new Date()), 60_000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    effect(() => {
+      for (const part of this.partsNeeded()) void this.openPart(part);
+    });
+  }
+
+  /** A part that cannot be fetched leaves the general sentence, and is asked for again when the panel next opens. */
+  private async openPart(part: string): Promise<void> {
+    try {
+      await this.texts.open(part);
+    } catch {
+      return;
+    }
+    this.partsOpen.update((open) => new Set([...open, part]));
   }
 
   /**

@@ -17,11 +17,12 @@ import {
   type ScheduleAnchor,
   type ScheduleUnit,
 } from '../shared/schedule/schedule';
-import type {
-  RecurringError,
-  RecurringInvoiceDraft,
-  RecurringInvoiceRevision,
-  RecurringInvoiceRow,
+import {
+  STOP_CAUSES,
+  type RecurringError,
+  type RecurringInvoiceDraft,
+  type RecurringInvoiceRevision,
+  type RecurringInvoiceRow,
 } from './recurring-types';
 import { refusedFor } from '../shared/errors/said-already';
 import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
@@ -138,6 +139,7 @@ function toRow(raw: RecurringInvoiceRecurringInvoiceRead): RecurringInvoiceRow {
     startsOn: raw.startsOn ?? '',
     endsOn: raw.endsOn ?? null,
     paused: raw.paused === true,
+    stoppedBy: STOP_CAUSES.find((cause) => cause === raw.stoppedBy) ?? null,
     nextOn: raw.nextOn ?? null,
     drafted: raw.drafted ?? 0,
     lastInvoiceId: raw.lastInvoiceId ?? null,

@@ -17,11 +17,12 @@ import {
   type ScheduleAnchor,
   type ScheduleUnit,
 } from '../shared/schedule/schedule';
-import type {
-  RecurringExpenseDraft,
-  RecurringExpenseError,
-  RecurringExpenseRevision,
-  RecurringExpenseRow,
+import {
+  STOP_CAUSES,
+  type RecurringExpenseDraft,
+  type RecurringExpenseError,
+  type RecurringExpenseRevision,
+  type RecurringExpenseRow,
 } from './recurring-expenses-types';
 import { refusedFor } from '../shared/errors/said-already';
 import { failureOf, isUnreachable, unnamedRefusal } from '../shared/errors/unknown-refusal-api';
@@ -142,6 +143,7 @@ function toRow(raw: RecurringExpenseRecurringExpenseRead): RecurringExpenseRow {
     endsOn: raw.endsOn ?? null,
     variableAmount: raw.variableAmount === true,
     paused: raw.paused === true,
+    stoppedBy: STOP_CAUSES.find((cause) => cause === raw.stoppedBy) ?? null,
     nextOn: raw.nextOn ?? null,
     drafted: raw.drafted ?? 0,
     lastExpenseId: raw.lastExpenseId ?? null,

@@ -47,6 +47,33 @@
       "monthDay": "The day of the month goes from 1 to 31.",
       "ordinal": "Choose which one.",
       "weekday": "Choose a day of the week."
+    },
+    "stopped": {
+      "invoice": {
+        "gone": "The invoice copied was deleted.",
+        "cancelled": "The draft copied was abandoned.",
+        "refused": "The invoice copied can no longer be copied as it is."
+      },
+      "expense": {
+        "gone": "The expense copied was deleted.",
+        "vendor": "Its vendor can no longer be chosen.",
+        "category": "Its category is no longer active.",
+        "tax": "One of its taxes is no longer active.",
+        "refused": "The expense copied can no longer be copied as it is."
+      }
+    }
+  },
+  "notifications": {
+    "types": {
+      "invoice_recurring_drafted_draft": "Recurring invoice for {{customer}}: a draft copied from another draft, for the due day of {{dueOn}}, is waiting to be issued.",
+      "invoice_recurring_stopped_gone": "A recurring invoice is paused: the invoice it copied was deleted.",
+      "invoice_recurring_stopped_cancelled": "Recurring invoice for {{customer}} paused: the draft it copies was abandoned.",
+      "invoice_recurring_stopped_refused": "Recurring invoice for {{customer}} paused: the invoice it copies can no longer be copied as it is. Duplicate it to see what is refused.",
+      "expense_recurring_stopped_gone": "A recurring expense is paused: the expense it copied was deleted.",
+      "expense_recurring_stopped_vendor": "Recurring expense “{{description}}” paused: the vendor of the expense it copies can no longer be chosen (switched off, or the Vendors module is).",
+      "expense_recurring_stopped_category": "Recurring expense “{{description}}” paused: the category of the expense it copies is no longer active.",
+      "expense_recurring_stopped_tax": "Recurring expense “{{description}}” paused: a tax of the expense it copies is no longer active.",
+      "expense_recurring_stopped_refused": "Recurring expense “{{description}}” paused: the expense it copies can no longer be copied as it is."
     }
   }
 }

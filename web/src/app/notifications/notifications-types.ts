@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { IconName } from '../shared/icons/icons';
+import { SCHEDULE_TEXTS } from '../shared/schedule/schedule-texts';
 
 /**
  * The notification centre seen from its components. Built by the API adapter (notifications-api.ts) from the
@@ -96,6 +97,13 @@ export function sentenceKey(entry: InboxEntry, record: NotificationRecord): stri
     : base;
 }
 
+/** The texts part an entry's sentence waits in; null when the language's own file holds it. */
+export function sentenceTexts(entry: InboxEntry, record: NotificationRecord): string | null {
+  return sentenceKey(entry, record) === notificationKey(entry.type)
+    ? null
+    : (record.variantTexts ?? null);
+}
+
 /** The kind's name where a person chooses how it is told: "stock.low" → "notifications.kinds.stock_low". */
 export function notificationKindKey(type: string): string {
   return (KNOWN_NOTIFICATION_TYPES as readonly string[]).includes(type)
@@ -120,6 +128,8 @@ export interface NotificationRecord {
    * payment had; a notice without it, or with a value not listed, says the type's general sentence
    */
   readonly variant?: { readonly field: string; readonly values: readonly string[] };
+  /** the texts part the variant's sentences wait in, when they are not in the language's own file */
+  readonly variantTexts?: string;
   /** the payload's moments, sent as the company's `YYYY-MM-DD HH:mm`, which the words write in the screen's order of a day */
   readonly moments?: readonly string[];
   /** the payload's days, sent as the company's `YYYY-MM-DD`, written the same way */
@@ -233,24 +243,44 @@ const RECORDS = new Map<string, NotificationRecord>([
     },
   ],
   // A recurring invoice drafted its copy, which waits among the invoices to be issued; or it paused itself because
-  // the invoice it copies can no longer be copied, which the recurring invoices show.
+  // the invoice it copies can no longer be copied, which the recurring invoices show. A model still a draft has no
+  // number to be named by, and a stop says what stopped it.
   [
     'invoice.recurring_drafted',
-    { icon: 'event_repeat', route: '/invoices', permission: 'invoice.read' },
+    {
+      icon: 'event_repeat',
+      route: '/invoices',
+      permission: 'invoice.read',
+      days: ['dueOn'],
+      variant: { field: 'model', values: ['draft'] },
+      variantTexts: SCHEDULE_TEXTS,
+    },
   ],
   [
     'invoice.recurring_stopped',
-    { icon: 'event_repeat', route: '/invoices/recurring', permission: 'invoice.read' },
+    {
+      icon: 'event_repeat',
+      route: '/invoices/recurring',
+      permission: 'invoice.read',
+      variant: { field: 'cause', values: ['gone', 'cancelled', 'refused'] },
+      variantTexts: SCHEDULE_TEXTS,
+    },
   ],
   // A recurring expense drafted its copy, which waits among the expenses to be checked and recorded; or it paused
   // itself because the expense it copies can no longer be copied, which the recurring expenses show.
   [
     'expense.recurring_drafted',
-    { icon: 'event_repeat', route: '/expenses', permission: 'expense.read' },
+    { icon: 'event_repeat', route: '/expenses', permission: 'expense.read', days: ['dueOn'] },
   ],
   [
     'expense.recurring_stopped',
-    { icon: 'event_repeat', route: '/expenses/recurring', permission: 'expense.read' },
+    {
+      icon: 'event_repeat',
+      route: '/expenses/recurring',
+      permission: 'expense.read',
+      variant: { field: 'cause', values: ['gone', 'vendor', 'category', 'tax', 'refused'] },
+      variantTexts: SCHEDULE_TEXTS,
+    },
   ],
   // An operator's: the company that declared it is not one of theirs, so it leads to the platform queue.
   [

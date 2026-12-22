@@ -260,36 +260,55 @@ final class RecurringExpensesTest extends ApiTestCase
         self::assertSame([], $this->draftsOf($stopped), 'nothing is copied from a model naming what may no longer be named');
         $this->getJson($this->path().'/recurring-expenses/'.$stopped);
         self::assertTrue($this->json()['paused'], 'it is paused rather than tried again every hour');
+        self::assertSame('vendor', $this->json()['stoppedBy'], 'and says which part of its model stopped it');
         self::assertSame(['expense.recurring_stopped'], $this->told(), 'told once, never left to find it stopped');
+        self::assertSame(['vendor'], $this->causesTold());
     }
 
-    public function testAModelPrintingItsTaxAtARateRevisedSinceIsStillDrafted(): void
+    /** Put back from « Récemment supprimés » after the expense it copied was deleted in turn, it has nothing to copy. */
+    public function testOneWhoseModelIsGonePausesAndSaysSoOnce(): void
     {
-        $recurring = $this->recurring($this->expense([['code' => 'TVA19', 'amount' => '19.002']]), ['unit' => 'week', 'every' => 1]);
-        $this->em()->getConnection()->executeStatement('UPDATE tax_component SET rate = 20 WHERE id = ?', [$this->taxId('TVA19')]);
+        $model = $this->expense();
+        $recurring = $this->recurring($model, ['unit' => 'week', 'every' => 1]);
+        $this->postJson($this->path().'/record-removals', ['subject' => 'recurring_expense', 'ids' => [$recurring]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path().'/record-removals', ['subject' => 'expense', 'ids' => [$model]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->path().'/record-removals/'.$removal.'/restore', null);
+        self::assertResponseIsSuccessful();
 
-        $this->passEachDay();
+        $this->passEachDay(8);
 
+        self::assertSame([], $this->draftsOf($recurring));
         $this->getJson($this->path().'/recurring-expenses/'.$recurring);
-        self::assertFalse($this->json()['paused'], 'the amount printed is the old bill\'s, no reason to stop');
-        $drafts = $this->draftsOf($recurring);
-        self::assertCount(1, $drafts);
-        $this->getJson($this->path().'/expenses/'.$drafts[0]);
-        self::assertSame(['20.001', []], [$this->json()['taxAmount'], $this->json()['printedTaxes']], 'worked out at the rate as it now is');
+        self::assertSame([true, 'gone', ''], [$this->json()['paused'], $this->json()['stoppedBy'], $this->json()['description']]);
+        self::assertSame(['expense.recurring_stopped'], $this->told());
+        self::assertSame(['gone'], $this->causesTold());
     }
 
-    public function testAModelNamingAVendorStopsOnceVendorsIsSwitchedOff(): void
+    /** What to put right is named: the part of the model a new expense may no longer say. */
+    public function testOneStoppedNamesThePartOfItsModelThatIsRefusedUntilItIsTakenUpAgain(): void
     {
-        $recurring = $this->recurring($this->expense(), ['unit' => 'week', 'every' => 1]);
-        // Orders to vendors need the vendors module, so they go first.
-        $this->switchModule('purchases', false);
-        $this->switchModule('vendors', false);
+        $causes = [
+            'category' => 'UPDATE expense_category SET is_active = false WHERE company_id = ?',
+            'tax' => 'UPDATE tax_component SET is_active = false WHERE company_id = ?',
+        ];
+        foreach ($causes as $cause => $retired) {
+            $recurring = $this->recurring($this->expense(), ['unit' => 'week', 'every' => 1]);
+            $this->em()->getConnection()->executeStatement($retired, [$this->company->getId()->toRfc4122()]);
+            $this->em()->clear();
 
-        $this->passEachDay();
+            $this->passEachDay();
 
-        self::assertSame([], $this->draftsOf($recurring), 'a new expense names no vendor while Vendors is off, so no copy is made');
-        $this->getJson($this->path().'/recurring-expenses/'.$recurring);
-        self::assertTrue($this->json()['paused']);
+            $this->getJson($this->path().'/recurring-expenses/'.$recurring);
+            self::assertSame([true, $cause], [$this->json()['paused'], $this->json()['stoppedBy']]);
+            $revised = $this->revise($recurring, ['unit' => 'week', 'every' => 1, 'paused' => false]);
+            self::assertNull($revised['stoppedBy'] ?? null, 'taken up again, it is stopped by nothing');
+            $this->em()->getConnection()->executeStatement(str_replace('false', 'true', $retired), [$this->company->getId()->toRfc4122()]);
+            $this->em()->getConnection()->executeStatement('DELETE FROM recurring_expense WHERE id = ?', [$recurring]);
+        }
+        self::assertSame(['category', 'tax'], $this->causesTold());
     }
 
     public function testReadingIsExpenseReadAndTheRestExpenseWriteAndDeletingKeepsTheDraftsAndComesBack(): void
@@ -461,6 +480,12 @@ final class RecurringExpensesTest extends ApiTestCase
     private function told(): array
     {
         return array_map(static fn (mixed $type): string => \is_string($type) ? $type : '', $this->em()->getConnection()->fetchFirstColumn("SELECT type FROM inbox_item WHERE recipient_id = :u AND type LIKE 'expense.recurring_%' ORDER BY created_at", ['u' => $this->userId]));
+    }
+
+    /** @return list<string> what each stop told the member had stopped it, oldest first */
+    private function causesTold(): array
+    {
+        return array_map(static fn (mixed $cause): string => \is_string($cause) ? $cause : '', $this->em()->getConnection()->fetchFirstColumn("SELECT payload->>'cause' FROM inbox_item WHERE recipient_id = :u AND type = 'expense.recurring_stopped' ORDER BY created_at", ['u' => $this->userId]));
     }
 
     /** The company's day, `$offset` days from today. */

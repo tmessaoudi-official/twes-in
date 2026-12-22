@@ -2,6 +2,8 @@
 
 import en from '../../../public/i18n/en.json';
 import fr from '../../../public/i18n/fr.json';
+import enSchedule from '../../../public/i18n/schedule/en.json';
+import frSchedule from '../../../public/i18n/schedule/fr.json';
 import {
   KNOWN_NOTIFICATION_TYPES,
   notificationKey,
@@ -26,8 +28,15 @@ describe('KNOWN_NOTIFICATION_TYPES', () => {
       const variant = notificationRecord(type).variant;
       return [key, ...(variant?.values ?? []).map((value) => `${key}_${value}`)];
     });
-    for (const words of [fr, en]) {
-      const said = Object.keys(words.notifications.types).filter((key) => key !== 'unknown');
+    // A sentence only a variant picks may wait in a texts part, which the panel opens when such a notice shows.
+    for (const [words, part] of [
+      [fr, frSchedule],
+      [en, enSchedule],
+    ] as const) {
+      const said = [
+        ...Object.keys(words.notifications.types).filter((key) => key !== 'unknown'),
+        ...Object.keys(part.notifications.types),
+      ];
       for (const key of said) {
         expect(known, key).toContain(key);
       }
@@ -146,8 +155,14 @@ describe('reminder notifications', () => {
       icon: 'event_repeat',
       route: '/invoices',
       permission: 'invoice.read',
+      days: ['dueOn'],
+      variant: { field: 'model', values: ['draft'] },
+      variantTexts: 'schedule',
     });
-    expect(notificationRecord('invoice.recurring_stopped')?.route).toBe('/invoices/recurring');
+    expect(notificationRecord('invoice.recurring_stopped')).toMatchObject({
+      route: '/invoices/recurring',
+      variantTexts: 'schedule',
+    });
   });
 
   it('say when a recurring expense drafted its copy, or paused itself, and lead to where each is', () => {
@@ -161,8 +176,12 @@ describe('reminder notifications', () => {
       icon: 'event_repeat',
       route: '/expenses',
       permission: 'expense.read',
+      days: ['dueOn'],
     });
-    expect(notificationRecord('expense.recurring_stopped')?.route).toBe('/expenses/recurring');
+    expect(notificationRecord('expense.recurring_stopped')).toMatchObject({
+      route: '/expenses/recurring',
+      variantTexts: 'schedule',
+    });
   });
 });
 

@@ -15,6 +15,7 @@ use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Module\RecurringExpenses\Domain\Repository\RecurringExpenseRepository;
+use App\Module\RecurringExpenses\Domain\ValueObject\StopCause;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
 use App\Shared\Application\Transactions;
@@ -28,7 +29,7 @@ use Symfony\Component\Uid\Uuid;
  * copied from its model and dated on its own day, and whoever writes expenses is told it waits for them; nothing is
  * recorded. Drafting an occurrence and moving to the next happen in one transaction, on the schedule locked and read
  * again, so a pass run twice, or two at once, drafts each occurrence once. A schedule whose model can no longer be
- * copied is paused and said so once. Occurrences missed while the worker was down are drafted on the next pass, a
+ * copied is paused and said so once, with why. Occurrences missed while the worker was down are drafted on the next pass, a
  * bounded number at a time.
  */
 final readonly class RunRecurringExpenses implements DeclaresAuditActions
@@ -97,20 +98,20 @@ final readonly class RunRecurringExpenses implements DeclaresAuditActions
         }
         $day = $recurring->getRecurrence()->nextOn ?? $today;
         $model = $this->models->describe($company, $recurring->getModelExpenseId());
-        $draftId = null === $model ? null : $this->drafts->draftFrom($company, $recurring->getModelExpenseId(), $recurring->getId(), $day, $recurring->hasVariableAmount());
+        $draft = null === $model ? StopCause::Gone : $this->drafts->draftFrom($company, $recurring->getModelExpenseId(), $recurring->getId(), $day, $recurring->hasVariableAmount());
         $payload = ['recurringExpenseId' => $id->toRfc4122(), 'description' => $model->description ?? '', 'payee' => $model->payee ?? ''];
-        if (null === $draftId) {
-            $recurring->pause($this->clock->now());
+        if ($draft instanceof StopCause) {
+            $recurring->stop($draft, $this->clock->now());
             $this->recurring->save($recurring);
-            $this->audit->record(new AuditEntry(ManageRecurringExpenses::ENTITY_TYPE, $id, self::AUDIT_PAUSED, null, ['fields' => ['paused']], $company->getId()));
+            $this->audit->record(new AuditEntry(ManageRecurringExpenses::ENTITY_TYPE, $id, self::AUDIT_PAUSED, null, ['fields' => ['paused', 'stoppedBy']], $company->getId()));
 
-            return ['type' => self::STOPPED, 'payload' => $payload];
+            return ['type' => self::STOPPED, 'payload' => [...$payload, 'cause' => $draft->value]];
         }
-        $recurring->drafted($draftId, $this->clock->now());
+        $recurring->drafted($draft, $this->clock->now());
         $this->recurring->save($recurring);
         $this->audit->record(new AuditEntry(ManageRecurringExpenses::ENTITY_TYPE, $id, self::AUDIT_DRAFTED, null, ['fields' => ['drafted', 'nextOn', 'lastExpenseId']], $company->getId()));
 
-        return ['type' => self::DRAFTED, 'payload' => [...$payload, 'expenseId' => $draftId->toRfc4122(), 'dueOn' => $day->format('Y-m-d')]];
+        return ['type' => self::DRAFTED, 'payload' => [...$payload, 'expenseId' => $draft->toRfc4122(), 'dueOn' => $day->format('Y-m-d')]];
     }
 
     /** @param array<string, string> $payload */

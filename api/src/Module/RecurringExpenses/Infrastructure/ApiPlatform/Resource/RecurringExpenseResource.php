@@ -153,6 +153,11 @@ final class RecurringExpenseResource implements ScheduleRequest
     #[Groups([self::READ, RecordVersion::REVISE])]
     public ?int $version = null;
 
+    /** What stopped it when a run did, one of gone, vendor, category, tax, refused; null once taken up again, and when a person paused it. */
+    #[ApiProperty(writable: false)]
+    #[Groups([self::READ])]
+    public ?string $stoppedBy = null;
+
     /** The day of the next draft; null once past the last day. */
     #[ApiProperty(writable: false)]
     #[Groups([self::READ])]
@@ -191,6 +196,7 @@ final class RecurringExpenseResource implements ScheduleRequest
         $resource->endsOn = $recurrence->endsOn?->format('Y-m-d');
         $resource->variableAmount = $recurring->hasVariableAmount();
         $resource->paused = $recurrence->paused;
+        $resource->stoppedBy = $recurring->getStoppedBy()?->value;
         $resource->version = $recurring->getVersion();
         $resource->nextOn = $recurrence->nextOn?->format('Y-m-d');
         $resource->drafted = $recurrence->drafted;

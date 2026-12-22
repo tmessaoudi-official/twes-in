@@ -47,6 +47,33 @@
       "monthDay": "Le jour du mois va de 1 à 31.",
       "ordinal": "Choisissez lequel.",
       "weekday": "Choisissez un jour de la semaine."
+    },
+    "stopped": {
+      "invoice": {
+        "gone": "La facture copiée a été supprimée.",
+        "cancelled": "Le brouillon copié a été abandonné.",
+        "refused": "La facture copiée ne peut plus l’être telle quelle."
+      },
+      "expense": {
+        "gone": "La dépense copiée a été supprimée.",
+        "vendor": "Son fournisseur ne peut plus être choisi.",
+        "category": "Sa catégorie n’est plus active.",
+        "tax": "Une de ses taxes n’est plus active.",
+        "refused": "La dépense copiée ne peut plus l’être telle quelle."
+      }
+    }
+  },
+  "notifications": {
+    "types": {
+      "invoice_recurring_drafted_draft": "Facture récurrente de {{customer}} : un brouillon copié d’un autre brouillon, pour l’échéance du {{dueOn}}, attend d’être émis.",
+      "invoice_recurring_stopped_gone": "Une facture récurrente est mise en pause : la facture qu’elle copiait a été supprimée.",
+      "invoice_recurring_stopped_cancelled": "Facture récurrente de {{customer}} mise en pause : le brouillon qu’elle copie a été abandonné.",
+      "invoice_recurring_stopped_refused": "Facture récurrente de {{customer}} mise en pause : la facture qu’elle copie ne peut plus être copiée telle quelle. Dupliquez-la pour voir ce qui est refusé.",
+      "expense_recurring_stopped_gone": "Une dépense récurrente est mise en pause : la dépense qu’elle copiait a été supprimée.",
+      "expense_recurring_stopped_vendor": "Dépense récurrente « {{description}} » mise en pause : le fournisseur de la dépense qu’elle copie ne peut plus être choisi (désactivé, ou module Fournisseurs désactivé).",
+      "expense_recurring_stopped_category": "Dépense récurrente « {{description}} » mise en pause : la catégorie de la dépense qu’elle copie n’est plus active.",
+      "expense_recurring_stopped_tax": "Dépense récurrente « {{description}} » mise en pause : une taxe de la dépense qu’elle copie n’est plus active.",
+      "expense_recurring_stopped_refused": "Dépense récurrente « {{description}} » mise en pause : la dépense qu’elle copie ne peut plus être copiée telle quelle."
     }
   }
 }

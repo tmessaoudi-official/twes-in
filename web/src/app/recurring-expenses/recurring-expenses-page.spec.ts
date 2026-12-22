@@ -47,6 +47,7 @@ class StaticLoader implements TranslateLoader {
           date: '{{every}}, le {{day}}',
         },
         in_month: '{{on}}, en {{month}}',
+        stopped: { expense: { vendor: 'Son fournisseur ne peut plus être choisi.' } },
       },
       expenses: {
         recurring: {
@@ -78,6 +79,7 @@ const rent: RecurringExpenseRow = {
   endsOn: null,
   variableAmount: false,
   paused: false,
+  stoppedBy: null,
   nextOn: '2026-11-27',
   drafted: 1,
   lastExpenseId: 'e9',
@@ -226,6 +228,20 @@ describe('RecurringExpensesPage', () => {
     await open();
 
     expect(q('recurring-expense-r1')?.textContent ?? '').toContain('جانفي');
+  });
+
+  it('says beside « En pause » what stopped one by itself, and nothing where a person paused it', async () => {
+    api.list.mockResolvedValue([{ ...rent, paused: true, stoppedBy: 'vendor' }]);
+    await open();
+    expect(q('recurring-expense-r1')?.textContent).toContain('En pause');
+    expect(q('recurring-expense-r1')?.textContent).toContain(
+      'Son fournisseur ne peut plus être choisi.',
+    );
+
+    api.list.mockResolvedValue([{ ...rent, paused: true }]);
+    await open();
+    expect(q('recurring-expense-r1')?.textContent).toContain('En pause');
+    expect(q('stopped-r1')).toBeNull();
   });
 
   it('narrows by several states at once: « Active » and « En pause » together', async () => {

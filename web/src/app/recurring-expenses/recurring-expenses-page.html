@@ -58,6 +58,14 @@
         <app-status-badge [tone]="tone(row)">
           {{ 'expenses.recurring.states.' + state(row) | translate }}
         </app-status-badge>
+        @if (row.stoppedBy; as cause) {
+          <span
+            class="block text-sm text-on-surface-variant"
+            [attr.data-testid]="'stopped-' + row.id"
+          >
+            {{ 'schedule.stopped.expense.' + cause | translate }}
+          </span>
+        }
       </ng-template>
     </app-data-list>
   </section>

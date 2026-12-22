@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\RecurringExpenses\Domain\Model;
 
+use App\Module\RecurringExpenses\Domain\ValueObject\StopCause;
 use App\Shared\Domain\Exception\InvalidSchedule;
 use App\Shared\Domain\Model\Recurrence;
 use App\Shared\Domain\Model\Schedule;
@@ -49,6 +50,10 @@ class RecurringExpense implements CompanyOwned
 
     #[ORM\Column(name: 'last_expense_id', type: 'uuid', nullable: true)]
     private ?Uuid $lastExpenseId = null;
+
+    /** What stopped it, when a run did: null once taken up again, and when a person paused it. */
+    #[ORM\Column(name: 'stopped_by', type: Types::STRING, length: 16, nullable: true, enumType: StopCause::class)]
+    private ?StopCause $stoppedBy = null;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
@@ -96,6 +101,9 @@ class RecurringExpense implements CompanyOwned
     public function revise(Schedule $schedule, ?\DateTimeImmutable $endsOn, bool $paused, bool $variableAmount, \DateTimeImmutable $today, \DateTimeImmutable $now): array
     {
         $changed = $this->recurrence->revise($schedule, $endsOn, $paused, $today);
+        if (!$paused) {
+            $this->stoppedBy = null;
+        }
         if ($variableAmount !== $this->variableAmount) {
             $this->variableAmount = $variableAmount;
             $changed[] = 'variableAmount';
@@ -107,11 +115,17 @@ class RecurringExpense implements CompanyOwned
         return $changed;
     }
 
-    /** It stops drafting, as when the model can no longer be copied. */
-    public function pause(\DateTimeImmutable $now): void
+    /** It stops drafting, its model being one that can no longer be copied. */
+    public function stop(StopCause $cause, \DateTimeImmutable $now): void
     {
         $this->recurrence->pause();
+        $this->stoppedBy = $cause;
         $this->updatedAt = $now;
+    }
+
+    public function getStoppedBy(): ?StopCause
+    {
+        return $this->stoppedBy;
     }
 
     public function getVersion(): int

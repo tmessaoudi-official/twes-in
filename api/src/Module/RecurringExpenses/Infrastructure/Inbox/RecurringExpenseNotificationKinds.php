@@ -12,7 +12,9 @@ namespace App\Module\RecurringExpenses\Infrastructure\Inbox;
 use App\Inbox\Application\DeclaresNotificationKinds;
 use App\Inbox\Application\NotificationAudience;
 use App\Inbox\Application\NotificationKind;
+use App\Inbox\Application\NotificationVariant;
 use App\Module\RecurringExpenses\Application\RunRecurringExpenses;
+use App\Module\RecurringExpenses\Domain\ValueObject\StopCause;
 use App\Module\RecurringExpenses\Infrastructure\Module\RecurringExpensesModule;
 
 /** What the recurring expenses tell whoever writes expenses: a draft to check, a recurrence stopped. */
@@ -22,7 +24,7 @@ final readonly class RecurringExpenseNotificationKinds implements DeclaresNotifi
     {
         return [
             new NotificationKind(RunRecurringExpenses::DRAFTED, NotificationAudience::Company, RecurringExpensesModule::KEY, RunRecurringExpenses::PERMISSION, days: ['dueOn']),
-            new NotificationKind(RunRecurringExpenses::STOPPED, NotificationAudience::Company, RecurringExpensesModule::KEY, RunRecurringExpenses::PERMISSION),
+            new NotificationKind(RunRecurringExpenses::STOPPED, NotificationAudience::Company, RecurringExpensesModule::KEY, RunRecurringExpenses::PERMISSION, variant: new NotificationVariant('cause', StopCause::values())),
         ];
     }
 }

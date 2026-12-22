@@ -662,9 +662,9 @@
       "invoice_late_fee_drafted": "تذكير {{stage}} يجب إرساله: الفاتورة {{number}} الخاصة بـ{{customer}}، بمبلغ {{amount_due}} {{currency}}، {days_late, plural, zero {دون تأخير} one {متأخرة بيوم واحد} two {متأخرة بيومين} few {متأخرة بـ{{days_late}} أيام} many {متأخرة بـ{{days_late}} يومًا} other {متأخرة بـ{{days_late}} يوم}}. أُعدّت مصاريف تأخير بقيمة {{late_fee}} {{currency}} كمسودة.",
       "invoice_late_fee_not_drafted": "تذكير {{stage}} يجب إرساله: الفاتورة {{number}} الخاصة بـ{{customer}}، بمبلغ {{amount_due}} {{currency}}، {days_late, plural, zero {دون تأخير} one {متأخرة بيوم واحد} two {متأخرة بيومين} few {متأخرة بـ{{days_late}} أيام} many {متأخرة بـ{{days_late}} يومًا} other {متأخرة بـ{{days_late}} يوم}}. تعذّر إعداد مصاريف التأخير بقيمة {{late_fee}} {{currency}} ({{code}}): أعدّها يدويًا، أو راجع مصاريف التأخير في الإعدادات.",
       "invoice_reminder_due": "تذكير {{stage}} يجب إرساله: الفاتورة {{number}} الخاصة بـ{{customer}}، بمبلغ {{amount_due}} {{currency}}، {days_late, plural, zero {دون تأخير} one {متأخرة بيوم واحد} two {متأخرة بيومين} few {متأخرة بـ{{days_late}} أيام} many {متأخرة بـ{{days_late}} يومًا} other {متأخرة بـ{{days_late}} يوم}}.",
-      "invoice_recurring_drafted": "فاتورة دورية لـ{{customer}}: مسودة منسوخة من الفاتورة {{number}} في انتظار إصدارها.",
+      "invoice_recurring_drafted": "فاتورة دورية لـ{{customer}}: مسودة منسوخة من الفاتورة {{number}}، لأجل {{dueOn}}، في انتظار إصدارها.",
       "invoice_recurring_stopped": "أُوقفت مؤقتًا الفاتورة الدورية لـ{{customer}}: لم يعد بالإمكان نسخ الفاتورة {{number}} التي تنسخها.",
-      "expense_recurring_drafted": "مصروف دوري « {{description}} »: مسودة في انتظار التحقق منها وحفظها.",
+      "expense_recurring_drafted": "مصروف دوري « {{description}} »: مسودة بتاريخ {{dueOn}} في انتظار التحقق منها وحفظها.",
       "expense_recurring_stopped": "أُوقف مؤقتًا المصروف الدوري « {{description}} »: لم يعد بالإمكان نسخ المصروف الذي ينسخه.",
       "stock_imported": "وجد استيراد للمخزون {differences, plural, zero {لا فوارق} one {فارقًا واحدًا} two {فارقين} few {{{differences}} فوارق} many {{{differences}} فارقًا} other {{{differences}} فارق}} من أصل {counted, plural, zero {لا أسطر معدودة} one {سطر واحد معدود} two {سطرين معدودين} few {{{counted}} أسطر معدودة} many {{{counted}} سطرًا معدودًا} other {{{counted}} سطر معدود}}.",
       "installation_update_available": "الإصدار {{version}} متاح؛ يعمل هذا الحاسوب بالإصدار {{previous}}. اطلب ممّن يدير التثبيت تحديثه.",
@@ -3769,7 +3769,7 @@
     "make": {
       "action": "جعلها دورية",
       "title": "متى تُعدّ النسخة",
-      "intro": "كلّ أجل يُعدّ مسودة منسوخة من هذه الفاتورة، مؤرّخة بيومها. لا يصدر شيء دونك.",
+      "intro": "كلّ أجل يُعدّ مسودة منسوخة من هذه الفاتورة. لا يصدر شيء دونك.",
       "confirm": "جعلها دورية"
     },
     "cancel": "إغلاق",

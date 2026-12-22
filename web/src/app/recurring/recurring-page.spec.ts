@@ -42,6 +42,7 @@ class StaticLoader implements TranslateLoader {
           date: '{{every}}, le {{day}}',
         },
         in_month: '{{on}}, en {{month}}',
+        stopped: { invoice: { cancelled: 'Le brouillon copié a été abandonné.' } },
       },
       recurring: {
         states: { active: 'Active', paused: 'En pause', ended: 'Terminée' },
@@ -67,6 +68,7 @@ const rent: RecurringInvoiceRow = {
   startsOn: '2026-10-31',
   endsOn: null,
   paused: false,
+  stoppedBy: null,
   nextOn: '2026-11-30',
   drafted: 1,
   lastInvoiceId: 'i9',
@@ -166,6 +168,18 @@ describe('RecurringPage', () => {
       expect.any(Function),
       expect.anything(),
     );
+  });
+
+  it('says beside « En pause » what stopped one by itself, and nothing where a person paused it', async () => {
+    api.list.mockResolvedValue([{ ...rent, paused: true, stoppedBy: 'cancelled' }]);
+    await open();
+    expect(q('recurring-r1')?.textContent).toContain('En pause');
+    expect(q('recurring-r1')?.textContent).toContain('Le brouillon copié a été abandonné.');
+
+    api.list.mockResolvedValue([{ ...rent, paused: true }]);
+    await open();
+    expect(q('recurring-r1')?.textContent).toContain('En pause');
+    expect(q('stopped-r1')).toBeNull();
   });
 
   it('narrows by several states at once: « Active » and « En pause » together', async () => {

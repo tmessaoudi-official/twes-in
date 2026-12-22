@@ -2,6 +2,10 @@
 
 import type { Schedule } from '../shared/schedule/schedule';
 
+/** What stopped one by itself: its model deleted, a part of it no longer chosen, or no longer copied as it is. */
+export const STOP_CAUSES = ['gone', 'vendor', 'category', 'tax', 'refused'] as const;
+export type StopCause = (typeof STOP_CAUSES)[number];
+
 /** A recurring expense as the screens show it: what it copies, when, and where it stands. */
 export interface RecurringExpenseRow {
   readonly id: string;
@@ -20,6 +24,8 @@ export interface RecurringExpenseRow {
   /** Each bill comes to a different amount: every draft is flagged « montant à vérifier ». */
   readonly variableAmount: boolean;
   readonly paused: boolean;
+  /** Why it paused itself, until it is taken up again; null for one running or paused by a person. */
+  readonly stoppedBy: StopCause | null;
   /** The day of the next draft; null once past the last day. */
   readonly nextOn: string | null;
   readonly drafted: number;
