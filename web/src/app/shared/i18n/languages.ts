@@ -4,7 +4,7 @@ import catalogue from './languages.json';
 
 /**
  * The languages twes-in knows, as data: adding one is an entry in `languages.json` (and its copy in
- * `api/config/`, which `scripts/gates/language-catalogue.sh` holds equal), its screen texts and, for a new
+ * `api/config/`, which the API's `CatalogueLanguagesTest` holds equal), its screen texts and, for a new
  * script, a font — never a code change. A tag is a canonical BCP 47 tag, as stored.
  */
 export type Direction = 'ltr' | 'rtl';

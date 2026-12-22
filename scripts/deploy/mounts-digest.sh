@@ -4,7 +4,7 @@
 # standard input (`docker compose … config`). A checkout replaces such a file with a new one, which a running container
 # never sees: its mount still holds the file it started with, and compose, finding the configuration unchanged, keeps the
 # container. Every service mounting a file carries this digest as the label twes.mounts-digest
-# (scripts/gates/mounted-files.sh), so a changed file recreates it and an unchanged one recreates nothing. A directory's
+# (scripts/gates/secrets-overlay.sh), so a changed file recreates it and an unchanged one recreates nothing. A directory's
 # mount sees what changes inside it, and is left out. Nothing but bash, awk and sha256sum: a shop's machine has no jq.
 # Usage: docker compose … config | mounts-digest.sh
 set -euo pipefail
