@@ -13,8 +13,8 @@ use Symfony\Component\Validator\Constraints\Uuid;
 
 /**
  * The id of a record where naming one is optional: null names none, and anything else is a UUID as RFC 9562 writes it.
- * An entry of a list of ids names one always, so there it is `nullable: false`. Symfony's own `Uuid` lets an empty string through for `NotBlank` to refuse, which an
- * optional field never carries, so the processor was left to read it as an id.
+ * An entry of a list of ids names one always, so there it is `nullable: false`. Symfony's own `Uuid` lets an empty string
+ * through for `NotBlank` to refuse, which an optional field never carries, so the processor was left to read it as an id.
  */
 #[\Attribute(\Attribute::TARGET_PROPERTY)]
 final class Identifier extends Uuid

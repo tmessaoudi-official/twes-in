@@ -19,6 +19,9 @@ use PHPUnit\Framework\TestCase;
  */
 final class OptionalIdentifiersTest extends TestCase
 {
+    /** An empty id its processor reads as an answer of its own, which StockMapTest and StockMapStepTest hold. */
+    private const array EMPTY_IS_READ = ['StockDrawingResource.php' => 'locationId'];
+
     public function testAnIdIsCheckedByTheConstraintThatRefusesAnEmptyOne(): void
     {
         $found = 0;
@@ -37,6 +40,10 @@ final class OptionalIdentifiersTest extends TestCase
                     continue;
                 }
                 ++$found;
+                $read = self::EMPTY_IS_READ[$file->getBasename()] ?? null;
+                if (null !== $read && str_contains(implode("\n", \array_slice($lines, $at, 3)), 'public string $'.$read.' = \'\';')) {
+                    continue;
+                }
                 // A constraint nested in a list of others names them on its own line; an attribute sits among its property's.
                 $beside = str_contains($line, '#[Assert\Uuid') ? self::attributesAround($lines, $at) : $line;
                 if (!str_contains($beside, 'Assert\NotBlank') || str_contains($line, 'strict: false')) {
