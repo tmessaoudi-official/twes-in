@@ -118,8 +118,8 @@ final class InvoiceSectionsTest extends ApiTestCase
         $this->client->request('GET', $this->invoicePath($id).'/pdf/current');
         $pdf = (string) $this->client->getResponse()->getContent();
         self::assertStringContainsString('Démontage', $pdf);
-        self::assertStringContainsString('Sous-total Démontage', $pdf);
-        self::assertStringContainsString('Sous-total Pièces', $pdf);
+        self::assertStringContainsString('Sous-total <bdi>Démontage</bdi>', $pdf);
+        self::assertStringContainsString('Sous-total <bdi>Pièces</bdi>', $pdf);
         self::assertStringContainsString('25,50', $pdf);
 
         $this->client->request('GET', $this->invoicePath($id).'/factur-x.xml');

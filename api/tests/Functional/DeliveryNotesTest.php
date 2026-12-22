@@ -791,7 +791,7 @@ final class DeliveryNotesTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         $cancelled = (string) $this->client->getResponse()->getContent();
-        self::assertStringContainsString('<div class="company-name">Acme</div>', $cancelled);
+        self::assertStringContainsString('<div class="company-name"><bdi>Acme</bdi></div>', $cancelled);
         self::assertStringNotContainsString('Acme Holding', $cancelled);
         self::assertStringNotContainsString('avenue Nouvelle', $cancelled);
     }

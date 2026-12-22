@@ -1,0 +1,7 @@
+{#- A party's address on any printed document, which keeps to this one so none leaves a part out. `address` holds line1,
+    line2, postalCode, city and countryCode; `country` is the company's, in lower case. The country is written where it is
+    not the company's, and on the company's own address when the document leaves the country (`abroad`). -#}
+{%- set said = address.countryCode and (abroad or address.countryCode|lower != country) -%}
+{% if address.line1 %}<div><bdi>{{ address.line1 }}</bdi></div>{% endif %}
+{% if address.line2 %}<div><bdi>{{ address.line2 }}</bdi></div>{% endif %}
+{% if address.postalCode or address.city or said %}<div><bdi>{{ [address.postalCode, address.city, said ? address.countryCode : null]|filter(part => part)|join(' ') }}</bdi></div>{% endif %}

@@ -217,8 +217,8 @@ final class TwigInvoiceTemplateTest extends KernelTestCase
         self::assertStringContainsString('<bdi>Réglage du tour</bdi>', $arabic);
         self::assertStringContainsString('"Noto Sans Arabic"', $arabic);
         self::assertDoesNotMatchRegularExpression('/%[a-z_]+%/', $arabic);
-        self::assertStringContainsString('<td>Unité</td>', $french);
-        self::assertStringContainsString('<td>وحدة</td>', $arabic, 'a unit prints its name in the document\'s language');
+        self::assertStringContainsString('<td><bdi>Unité</bdi></td>', $french);
+        self::assertStringContainsString('<td><bdi>وحدة</bdi></td>', $arabic, 'a unit prints its name in the document\'s language');
     }
 
     /** The payment terms' days choose their noun's form: « À 1 jour », « Within 30 days », never both forms. */
@@ -413,7 +413,7 @@ final class TwigInvoiceTemplateTest extends KernelTestCase
 
         self::assertStringNotContainsString('data-testid="quantities"', $this->html(new DocumentDesign(), [], []));
         $html = $this->html(new DocumentDesign(), [], [], quantities: [new QuantityTotal('pièce', 0, '12'), new QuantityTotal('kg', 3, '3.5')]);
-        self::assertMatchesRegularExpression('#data-testid="quantities">Quantités\x{00A0}: 12 pièce · 3,500 kg</p>#u', $html);
+        self::assertMatchesRegularExpression('#data-testid="quantities">Quantités\x{00A0}: 12 <bdi>pièce</bdi> · 3,500 <bdi>kg</bdi></p>#u', $html);
     }
 
     /**
@@ -471,7 +471,7 @@ final class TwigInvoiceTemplateTest extends KernelTestCase
         self::bootKernel();
         $this->invoice->getCompany()->reviseProfile(new CompanyProfile(legalName: 'Atelier Durand SAS', legalForm: 'SAS'), new \DateTimeImmutable());
 
-        self::assertStringContainsString('<div class="company-name">Atelier Durand SAS</div>', $this->html(new DocumentDesign(), [], []));
+        self::assertStringContainsString('<div class="company-name"><bdi>Atelier Durand SAS</bdi></div>', $this->html(new DocumentDesign(), [], []));
         foreach (['invoice', 'quote', 'delivery_note', 'statement'] as $document) {
             $source = (string) file_get_contents(self::TEMPLATES.'/'.$document.'.html.twig');
             self::assertStringContainsString('{{ seller.printedName }}', $source, $document);

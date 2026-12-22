@@ -28,6 +28,7 @@ final class MentionExtensionTest extends TestCase
         $translator = new Translator('fr');
         $translator->addLoader('array', new ArrayLoader());
         $translator->addResource('array', ['m.exempt' => 'Exonération de TVA, %reference%.', 'm.plain' => 'Vente en suspension de la TVA.', 'm.rate' => 'Au taux de %rate%, soit 12 % l’an.'], 'ar', 'fiscal');
+        $translator->addResource('array', ['line.subtotal' => 'Sous-total <%title%>'], 'ar', 'pdf');
         $this->mentions = new MentionExtension($translator);
     }
 
@@ -50,5 +51,10 @@ final class MentionExtensionTest extends TestCase
     {
         self::assertNull($this->mentions->printed('m.exempt', [], 'ar'));
         self::assertSame('Au taux de <bdi>5 %</bdi>, soit 12 % l’an.', $this->mentions->printed('m.rate', ['%rate%' => '5 %'], 'ar'), 'a percent sign of its own is no placeholder');
+    }
+
+    public function testATypedValueFilledIntoALabelReadsInItsOwnDirectionAndIsNoMarkup(): void
+    {
+        self::assertSame('Sous-total &lt;<bdi>Pose &amp; réglage S.A.</bdi>&gt;', (string) $this->mentions->label('line.subtotal', ['%title%' => 'Pose & réglage S.A.'], 'pdf', 'ar'));
     }
 }

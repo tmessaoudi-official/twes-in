@@ -44,7 +44,7 @@ final class ApiTranslationParityTest extends TestCase
         $missing = [];
         $found = 0;
         foreach (glob(__DIR__.'/../../../templates/pdf/*.twig') ?: [] as $template) {
-            preg_match_all("/'([\\w.]+)'\\|trans\\(.*?,\\s*(t|'\\w+'),\\s*locale\\)/", (string) file_get_contents($template), $calls, \PREG_SET_ORDER);
+            preg_match_all("/'([\\w.]+)'\\|trans(?:_typed)?\\(.*?,\\s*(t|'\\w+'),\\s*locale\\)/", (string) file_get_contents($template), $calls, \PREG_SET_ORDER);
             foreach ($calls as [, $key, $domain]) {
                 ++$found;
                 $domain = 't' === $domain ? 'pdf' : trim($domain, "'");

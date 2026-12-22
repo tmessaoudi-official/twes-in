@@ -12,6 +12,7 @@ namespace App\Shared\Infrastructure\Twig;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Extension\AbstractExtension;
 use Twig\Markup;
+use Twig\TwigFilter;
 use Twig\TwigFunction;
 
 /**
@@ -19,6 +20,9 @@ use Twig\TwigFunction;
  * the company typed into it (a rate, a reference, an authorization) in a `<bdi>`, so inside an Arabic page a French
  * reference keeps its own order, as every other typed text does (PdfTypedTextDirectionTest). The wording and the values
  * are escaped; only the `<bdi>` is markup. A mention still waiting for a value is not printed half-written: null.
+ *
+ * `trans_typed`: `trans` for a printed label a typed value is filled into (a credit note's reason, a section's title, a
+ * document's number), each value in its `<bdi>` the same way. A day or a figure keeps `trans`.
  */
 final class MentionExtension extends AbstractExtension
 {
@@ -30,6 +34,17 @@ final class MentionExtension extends AbstractExtension
     {
         // A Markup, not `is_safe`: the templates `set` the mention to test it first, and a set value is escaped again.
         return [new TwigFunction('printed_mention', $this->markup(...))];
+    }
+
+    public function getFilters(): array
+    {
+        return [new TwigFilter('trans_typed', $this->label(...))];
+    }
+
+    /** @param array<string, string> $values by placeholder, `%title%` */
+    public function label(string $key, array $values, string $domain, string $language): Markup
+    {
+        return new Markup(self::filled($this->translator->trans($key, [], $domain, $language), $values), 'UTF-8');
     }
 
     /** @param array<string, string> $values */
@@ -49,6 +64,12 @@ final class MentionExtension extends AbstractExtension
             return null;
         }
 
+        return self::filled($wording, $values);
+    }
+
+    /** @param array<string, string> $values */
+    private static function filled(string $wording, array $values): string
+    {
         return strtr(self::escaped($wording), array_map(static fn (string $value): string => '<bdi>'.self::escaped($value).'</bdi>', $values));
     }
 

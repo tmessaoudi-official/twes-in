@@ -62,4 +62,48 @@ final class PdfTypedTextDirectionTest extends TestCase
         }
         self::assertGreaterThanOrEqual(6, $found, 'the seller\'s on four documents and the buyer\'s and vendor\'s on the order to a vendor');
     }
+
+    /**
+     * A party's name, a section's title and a unit's name are typed too: « Carthage Conseil S.A.R.L. » in a page read
+     * right to left would leave its last full stop at the other end of the name.
+     */
+    public function testEveryPrintedNameOrTitleReadsInItsOwnDirection(): void
+    {
+        $found = 0;
+        foreach (glob(\dirname(__DIR__, 4).'/templates/pdf/*.twig') ?: [] as $template) {
+            $source = (string) file_get_contents($template);
+            preg_match_all('/\{\{[^}]*(?:\.(?:name|legalName|printedName|title|unitName)|names\.unit\([^)]*\))\s*\}\}/', $source, $names, \PREG_OFFSET_CAPTURE);
+            foreach ($names[0] as [$name, $at]) {
+                ++$found;
+                self::assertMatchesRegularExpression('/<bdi>$/', substr($source, 0, $at), basename($template).": $name is read in the document's direction");
+            }
+        }
+
+        // The seller and the customer's two names on four documents, the buyer and the vendor's two on the order, a
+        // section's title, the unit of the lines of four documents and of what they come to.
+        self::assertGreaterThanOrEqual(21, $found, 'the printed names are found, so an empty set cannot pass');
+    }
+
+    /**
+     * A value typed by a person and filled into a sentence (a reason, a section's title, a document's number) is
+     * isolated inside it as well (`trans_typed`); only a day, a figure, a count, a currency or a hash is written bare.
+     */
+    public function testEveryTypedValueFilledIntoASentenceReadsInItsOwnDirection(): void
+    {
+        $typed = 0;
+        foreach (glob(\dirname(__DIR__, 4).'/templates/pdf/*.twig') ?: [] as $template) {
+            $source = (string) file_get_contents($template);
+            $typed += preg_match_all('/\|trans_typed\(\{/', $source);
+            preg_match_all("/\\|trans\\(\\{'%.*?\\}, (?:t|'\\w+'), locale\\)/", $source, $sentences);
+            foreach ($sentences[0] as $sentence) {
+                preg_match_all("/'(%\\w+%)': (.*?)(?=, '%|\\}, (?:t|'))/", $sentence, $values, \PREG_SET_ORDER);
+                self::assertNotSame([], $values, basename($template).": $sentence");
+                foreach ($values as [, $placeholder, $value]) {
+                    self::assertMatchesRegularExpression('/\|(?:date|decimal)\(|\.(?:currency|paymentTermsDays|fingerprint)$/', $value, basename($template).": $placeholder is filled with a typed value, which reads in the document's direction");
+                }
+            }
+        }
+
+        self::assertGreaterThanOrEqual(3, $typed, 'what a credit note corrects, its reason and a section\'s subtotal');
+    }
 }

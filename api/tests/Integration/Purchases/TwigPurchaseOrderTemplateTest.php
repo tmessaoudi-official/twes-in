@@ -73,7 +73,7 @@ final class TwigPurchaseOrderTemplateTest extends KernelTestCase
         foreach ([
             '<html lang="fr" dir="ltr">', 'Bon de commande', 'BCF-2026-10-00001', '18/10/2026', '02/11/2026',
             'Fournisseur', 'Quincaillerie du Sud SARL', 'FRN-0001', 'Matricule fiscal', '7654321BAM000', 'Route de Gabès', 'Sfax',
-            'Acme Distribution', 'VIS-6', 'Vis &lt;6 mm&gt;', 'Réf. fournisseur', '<td><bdi>QDS/61-A</bdi></td>', 'Fil de fer', '<td>Unité</td>',
+            'Acme Distribution', 'VIS-6', 'Vis &lt;6 mm&gt;', 'Réf. fournisseur', '<td><bdi>QDS/61-A</bdi></td>', 'Fil de fer', '<td><bdi>Unité</bdi></td>',
             // A price prints at its own precision, never below the currency's: the vendor reads what the line comes to.
             '0,250', '0,3333', '125,000', '1,000', '126,000', 'Total HT', 'Montants en TND',
             'Livrer le matin.<br />', 'Quai 3.',

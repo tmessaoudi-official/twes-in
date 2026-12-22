@@ -342,7 +342,7 @@ final class FacturXTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         $pdf = (string) $this->client->getResponse()->getContent();
-        self::assertStringContainsString('<div class="company-name">Atelier Durand SARL</div>', $pdf);
+        self::assertStringContainsString('<div class="company-name"><bdi>Atelier Durand SARL</bdi></div>', $pdf);
         self::assertStringContainsString('12 rue des Forges', $pdf);
         self::assertStringNotContainsString('Durand Industries', $pdf);
         self::assertStringNotContainsString('quai Nouveau', $pdf);

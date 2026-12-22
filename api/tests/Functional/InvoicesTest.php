@@ -1087,8 +1087,8 @@ final class InvoicesTest extends ApiTestCase
         $this->client->request('GET', $this->path($creditId).'/pdf');
         $printed = (string) $this->client->getResponse()->getContent();
         $issuedOn = new \DateTimeImmutable($this->stringAt($invoice, 'issueDate'))->format('d/m/Y');
-        self::assertStringContainsString(\sprintf('Avoir sur la facture %s du %s', $this->stringAt($invoice, 'number'), $issuedOn), $printed, 'the number and date of the invoice it corrects (EN 16931 BG-3)');
-        self::assertStringContainsString("Motif\u{00A0}: Retour de deux portables", $printed);
+        self::assertStringContainsString(\sprintf('Avoir sur la facture <bdi>%s</bdi> du <bdi>%s</bdi>', $this->stringAt($invoice, 'number'), $issuedOn), $printed, 'the number and date of the invoice it corrects (EN 16931 BG-3)');
+        self::assertStringContainsString("Motif\u{00A0}: <bdi>Retour de deux portables</bdi>", $printed);
         self::assertStringStartsWith('-', $credited);
         $credited = ltrim($credited, '-');
         self::assertIsNumeric($credited);

@@ -87,7 +87,7 @@ final class TwigQuoteTemplateTest extends KernelTestCase
             names: KeptNames::of($quote),
         ));
         self::assertMatchesRegularExpression('#<p data-testid="savings">Vous économisez 42,50 HT grâce aux remises\.</p>#u', $html);
-        self::assertMatchesRegularExpression('#data-testid="quantities">Quantités\x{00A0}: 3 pièce</p>#u', $html);
+        self::assertMatchesRegularExpression('#data-testid="quantities">Quantités\x{00A0}: 3 <bdi>pièce</bdi></p>#u', $html);
     }
 
     /** A tax prints as the quote's language names it, with the rate the quote froze where the name does not say it. */
