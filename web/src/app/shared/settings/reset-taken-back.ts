@@ -11,10 +11,17 @@ export interface ResetAtLevel {
   readonly level: SettingLevel;
   /** The rows as the screen holds them now: read before the reset for the value, after it for the version. */
   readonly rows: () => readonly SettingRow[];
+  /**
+   * The rows « Annuler » stands on, null when they could not be read; `rows` when left out. Its toast outlives the
+   * screen, so one that shows one subject after another answers those of the subject reset, never the one open by then.
+   */
+  readonly rowsToUndo?: () => Promise<readonly SettingRow[] | null>;
   readonly reset: () => Promise<boolean>;
   readonly save: (changes: readonly VersionedSettingChange[]) => Promise<boolean>;
   /** What the screen does after either write, such as showing the chain as the API now holds it. */
   readonly written: () => void;
+  /** What says a refused « Annuler » where the screen no longer shows what was reset. */
+  readonly undoRefused?: () => void;
 }
 
 /**
@@ -35,10 +42,15 @@ export async function resetTakenBack(
   at.written();
 
   const putBack = async (value: VersionedSettingChange['value']): Promise<void> => {
-    const changes = versioned([{ key: at.key, value }], versionsAt(at.rows(), at.level));
-    if (await at.save(changes)) {
+    const now = at.rowsToUndo === undefined ? at.rows() : await at.rowsToUndo();
+    if (
+      now !== null &&
+      (await at.save(versioned([{ key: at.key, value }], versionsAt(now, at.level))))
+    ) {
       at.written();
       feedback.success('settings.overrides.put_back', { label });
+    } else {
+      at.undoRefused?.();
     }
   };
   feedback.success(

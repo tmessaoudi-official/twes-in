@@ -68,6 +68,8 @@ describe('ArticleDefaults', () => {
     refresh: vi.fn(async () => undefined),
     save: vi.fn(),
     reset: vi.fn(),
+    // Read as the screen holds them, unless a case shows another subject by then.
+    rowsOf: vi.fn(async (): Promise<readonly SettingRow[] | null> => rows()),
     clearError: vi.fn(),
   };
   const auth = {
@@ -369,5 +371,86 @@ describe('ArticleDefaults', () => {
     q('article-defaults-retry')!.click();
 
     expect(facade.load).toHaveBeenCalledTimes(before + 1);
+  });
+
+  /** The read of the subject left answers last: what is typed on the one open since is not built over. */
+  it('keeps what is typed on this subject when the one left answers late', async () => {
+    let late: () => void = () => undefined;
+    facade.load.mockImplementationOnce(() => new Promise<void>((resolve) => (late = resolve)));
+    await open({ productId: 'p1' });
+    fixture.componentRef.setInput('subject', { productId: 'p2' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    const input = q('field-article__default_unit') as HTMLInputElement;
+    input.value = 'KGM';
+    input.dispatchEvent(new Event('input'));
+
+    late();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+
+    expect((q('field-article__default_unit') as HTMLInputElement).value).toBe('KGM');
+  });
+
+  describe('« Annuler » on a reset, another subject open by then', () => {
+    async function resetThenLeave(): Promise<void> {
+      rows.set([
+        {
+          ...unit,
+          levels: [...unit.levels, { level: 'product', value: 'KGM' }],
+          versions: { product_category: 1, product: 3 },
+        },
+      ]);
+      await open({ productId: 'p1' });
+      q('article-defaults-reset-article.default_unit')!.click();
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+      rows.set([{ ...unit, versions: { product: 9 } }]);
+      fixture.componentRef.setInput('subject', { productId: 'p2' });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+    }
+    const said = () => (TestBed.inject(Feedback) as RecordedFeedback).said;
+
+    it('puts the value back on its own subject, at the version that one holds', async () => {
+      await resetThenLeave();
+      facade.rowsOf.mockResolvedValueOnce([{ ...unit, versions: { product: 4 } }]);
+
+      said()[0].action!.run();
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+
+      expect(facade.rowsOf).toHaveBeenLastCalledWith('c1', { productId: 'p1' });
+      expect(facade.save).toHaveBeenLastCalledWith('c1', { productId: 'p1' }, [
+        { key: 'article.default_unit', value: 'KGM', version: 4 },
+      ]);
+      expect(said().at(-1)?.key).toBe('settings.overrides.put_back');
+    });
+
+    it('says a refusal as a toast, never as this subject’s', async () => {
+      await resetThenLeave();
+      facade.save.mockImplementationOnce(async () => {
+        error.set('not_found');
+        return false;
+      });
+      facade.clearError.mockImplementationOnce(() => error.set(null));
+
+      said()[0].action!.run();
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+
+      expect(said().at(-1)).toEqual(
+        expect.objectContaining({ key: 'products.defaults.errors.not_found' }),
+      );
+      expect(q('article-defaults-error')).toBeNull();
+    });
   });
 });

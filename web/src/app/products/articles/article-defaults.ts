@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -13,6 +14,8 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { LatestRequest } from '../../shared/feedback/request-state';
+import { saidOfTheOneLeft } from '../../shared/feedback/undone-elsewhere';
 import { resetTakenBack } from '../../shared/settings/reset-taken-back';
 import { AuthFacade } from '../../auth/auth-facade';
 import type { ScreenAction } from '../../shared/actions/screen-action';
@@ -68,6 +71,9 @@ export class ArticleDefaults {
   private readonly feedback = inject(Feedback);
   private readonly translate = inject(TranslateService);
   private readonly auth = inject(AuthFacade);
+  private readonly destroyRef = inject(DestroyRef);
+  /** The reading of the subject shown last: an earlier subject's end neither shows the form nor builds it again. */
+  private readonly readings = new LatestRequest();
   private readonly fiscal = inject(FiscalFacade);
 
   readonly subject = input.required<ArticleSubject>();
@@ -171,22 +177,26 @@ export class ArticleDefaults {
     effect(() => {
       const key = this.subjectKey();
       untracked(() => {
-        // Another subject's rows can describe the same fields: its form starts once they are read.
-        void this.read().then(() => {
-          if (key === this.subjectKey()) this.loaded.set(key);
-        });
+        if (companyId) {
+          this.ready.set(false);
+          this.read(companyId, subject);
+        }
       });
     });
   }
 
-  private async read(): Promise<void> {
-    const companyId = this.companyId();
-    if (!companyId) return;
+  private read(companyId: string, subject: ArticleSubject): void {
+    const current = this.readings.next();
     // The units name the default unit's choices; without them the field stays the code it is held as.
     const units = this.auth.hasPermission('fiscal.read')
       ? this.fiscal.loadUnits(companyId)
       : Promise.resolve();
-    await Promise.all([this.settings.load(companyId, this.subject()), units]);
+    // Another subject's rows can describe the same fields: build the form again once they are read.
+    void Promise.all([this.settings.load(companyId, subject), units]).then(() => {
+      if (!current()) return;
+      this.ready.set(true);
+      this.revision.update((revision) => revision + 1);
+    });
   }
 
   /** The chain's values at this form's level, for the fields it shows. */
@@ -229,18 +239,35 @@ export class ArticleDefaults {
     const companyId = this.companyId();
     if (!companyId || this.busy()) return;
     const subject = this.subject();
+    const shown = () => !this.destroyRef.destroyed && sameSubject(subject, this.subject());
     await resetTakenBack(this.feedback, this.translate, {
       key,
       level: this.level(),
       rows: () => this.settings.rows(),
+      rowsToUndo: () => this.settings.rowsOf(companyId, subject),
       reset: () => this.settings.reset(companyId, subject, key),
       save: (changes) => this.settings.save(companyId, subject, changes),
-      written: () => this.sync.savedField(this.form(), fieldIdOf(key)),
+      // The form is built again on the chain just written, unless it shows another subject's by now.
+      written: () => {
+        if (shown()) this.revision.update((revision) => revision + 1);
+      },
+      // A value saved since is said the same way on this screen, whose line has no words for it.
+      undoRefused: () => {
+        if (!shown() || this.settings.error() === 'record_changed') {
+          saidOfTheOneLeft(this.feedback, 'products.defaults.errors', this.settings);
+        }
+      },
     });
   }
 
   /** « Réessayer », offered only after a read failed: read again as on opening. */
   protected readAgain(): void {
-    void this.read().then(() => this.sync.takeOwn(this.form(), this.values()));
+    const companyId = this.companyId();
+    if (companyId) this.read(companyId, this.subject());
   }
+}
+
+/** Whether two subjects name the same one: the page hands a new object each time it draws. */
+function sameSubject(one: ArticleSubject, other: ArticleSubject): boolean {
+  return JSON.stringify(one) === JSON.stringify(other);
 }

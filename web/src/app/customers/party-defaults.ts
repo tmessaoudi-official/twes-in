@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -13,6 +14,8 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { LatestRequest } from '../shared/feedback/request-state';
+import { saidOfTheOneLeft } from '../shared/feedback/undone-elsewhere';
 import { resetTakenBack } from '../shared/settings/reset-taken-back';
 import { AuthFacade } from '../auth/auth-facade';
 import type { ScreenAction } from '../shared/actions/screen-action';
@@ -66,6 +69,9 @@ export class PartyDefaults {
   private readonly feedback = inject(Feedback);
   private readonly translate = inject(TranslateService);
   private readonly auth = inject(AuthFacade);
+  private readonly destroyRef = inject(DestroyRef);
+  /** The reading of the subject shown last: an earlier subject's end neither shows the form nor builds it again. */
+  private readonly readings = new LatestRequest();
 
   readonly subject = input.required<PartySubject>();
 
@@ -158,17 +164,19 @@ export class PartyDefaults {
     effect(() => {
       const key = this.subjectKey();
       untracked(() => {
-        // Another subject's rows can describe the same fields: its form starts once they are read.
-        void this.read().then(() => {
-          if (key === this.subjectKey()) this.loaded.set(key);
-        });
+        if (companyId) {
+          this.read(companyId, subject);
+        }
       });
     });
   }
 
-  private async read(): Promise<void> {
-    const companyId = this.companyId();
-    if (companyId) await this.settings.load(companyId, this.subject());
+  /** Another subject's rows can describe the same fields: the form is built again once they are read. */
+  private read(companyId: string, subject: PartySubject): void {
+    const current = this.readings.next();
+    void this.settings.load(companyId, subject).then(() => {
+      if (current()) this.revision.update((revision) => revision + 1);
+    });
   }
 
   /** The chain's values at this form's level, for the fields it shows. */
@@ -211,18 +219,37 @@ export class PartyDefaults {
     const companyId = this.companyId();
     if (!companyId || this.busy()) return;
     const subject = this.subject();
+    const shown = () => !this.destroyRef.destroyed && sameSubject(subject, this.subject());
     await resetTakenBack(this.feedback, this.translate, {
       key,
       level: this.level(),
       rows: () => this.settings.rows(),
+      rowsToUndo: () => this.settings.rowsOf(companyId, subject),
       reset: () => this.settings.reset(companyId, subject, key),
       save: (changes) => this.settings.save(companyId, subject, changes),
-      written: () => this.sync.savedField(this.form(), fieldIdOf(key)),
+      // The form is built again on the chain just written, unless it shows another subject's by now.
+      written: () => {
+        if (shown()) this.revision.update((revision) => revision + 1);
+      },
+      // A value saved since is said the same way on this screen, whose line has no words for it.
+      undoRefused: () => {
+        if (!shown() || this.settings.error() === 'record_changed') {
+          saidOfTheOneLeft(this.feedback, 'customers.defaults.errors', this.settings);
+        }
+      },
     });
   }
 
   /** « Réessayer », offered only after a read failed: read again as on opening. */
   protected readAgain(): void {
-    void this.read().then(() => this.sync.takeOwn(this.form(), this.values()));
+    const companyId = this.companyId();
+    if (companyId) {
+      this.read(companyId, this.subject());
+    }
   }
+}
+
+/** Whether two subjects name the same one: the page hands a new object each time it draws. */
+function sameSubject(one: PartySubject, other: PartySubject): boolean {
+  return JSON.stringify(one) === JSON.stringify(other);
 }

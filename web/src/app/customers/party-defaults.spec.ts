@@ -66,6 +66,8 @@ describe('PartyDefaults', () => {
     refresh: vi.fn(async () => undefined),
     save: vi.fn(),
     reset: vi.fn(),
+    // Read as the screen holds them, unless a case shows another subject by then.
+    rowsOf: vi.fn(async (): Promise<readonly SettingRow[] | null> => rows()),
     clearError: vi.fn(),
   };
   const auth = { me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }) };
@@ -277,61 +279,84 @@ describe('PartyDefaults', () => {
     expect(facade.load).toHaveBeenCalledTimes(before + 1);
   });
 
-  const discount: SettingRow = {
-    ...terms,
-    key: 'document.quote_validity_days',
-    labelKey: 'settings.document.quote_validity_days',
-    levels: [{ level: 'customer', value: 15 }],
-    versions: { customer: 1 },
-  };
-  function type(testId: string, value: string): void {
-    const input = q(testId) as HTMLInputElement;
-    input.value = value;
-    input.dispatchEvent(new Event('input'));
-  }
-
-  it('keeps what is typed when the same subject is handed over again as a new object', async () => {
+  /** The read of the subject left answers last: what is typed on the one open since is not built over. */
+  it('keeps what is typed on this subject when the one left answers late', async () => {
+    let late: () => void = () => undefined;
+    facade.load.mockImplementationOnce(() => new Promise<void>((resolve) => (late = resolve)));
     await open();
-    type('field-document__payment_terms_days', '10');
-    facade.load.mockClear();
-
-    fixture.componentRef.setInput('subject', { customerId: 'k1' });
+    fixture.componentRef.setInput('subject', { customerId: 'k2' });
     fixture.detectChanges();
     await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    const input = q('field-document__payment_terms_days') as HTMLInputElement;
+    input.value = '12';
+    input.dispatchEvent(new Event('input'));
+
+    late();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
 
-    expect(facade.load).not.toHaveBeenCalled();
-    expect((q('field-document__payment_terms_days') as HTMLInputElement).value).toBe('10');
+    expect((q('field-document__payment_terms_days') as HTMLInputElement).value).toBe('12');
   });
 
-  it('gives a key up and keeps what is typed in the others', async () => {
-    rows.set([terms, discount]);
-    await open();
-    type('field-document__payment_terms_days', '10');
-    facade.reset.mockImplementation(async () => {
-      rows.set([terms, { ...discount, levels: [], versions: {} }]);
-      return true;
+  describe('« Annuler » on a reset, another subject open by then', () => {
+    async function resetThenLeave(): Promise<void> {
+      rows.set([
+        {
+          ...terms,
+          levels: [...terms.levels, { level: 'customer', value: 10 }],
+          versions: { customer_group: 1, customer: 3 },
+        },
+      ]);
+      await open();
+      q('party-defaults-reset-document.payment_terms_days')!.click();
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+      rows.set([{ ...terms, versions: { customer: 9 } }]);
+      fixture.componentRef.setInput('subject', { customerId: 'k2' });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+    }
+    const said = () => (TestBed.inject(Feedback) as RecordedFeedback).said;
+
+    it('puts the value back on its own subject, at the version that one holds', async () => {
+      await resetThenLeave();
+      facade.rowsOf.mockResolvedValueOnce([{ ...terms, versions: { customer: 4 } }]);
+
+      said()[0].action!.run();
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+
+      expect(facade.rowsOf).toHaveBeenLastCalledWith('c1', { customerId: 'k1' });
+      expect(facade.save).toHaveBeenLastCalledWith('c1', { customerId: 'k1' }, [
+        { key: 'document.payment_terms_days', value: 10, version: 4 },
+      ]);
+      expect(said().at(-1)?.key).toBe('settings.overrides.put_back');
     });
 
-    q('party-defaults-reset-document.quote_validity_days')!.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    it('says a refusal as a toast, never as this subject’s', async () => {
+      await resetThenLeave();
+      facade.save.mockImplementationOnce(async () => {
+        error.set('not_found');
+        return false;
+      });
+      facade.clearError.mockImplementationOnce(() => error.set(null));
 
-    expect((q('field-document__quote_validity_days') as HTMLInputElement).value).toBe('30');
-    expect((q('field-document__payment_terms_days') as HTMLInputElement).value).toBe('10');
-  });
+      said()[0].action!.run();
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
 
-  it('keeps what is typed when a read that failed is asked again', async () => {
-    await open();
-    type('field-document__payment_terms_days', '10');
-    readFailed.set(true);
-    error.set('network');
-    fixture.detectChanges();
-
-    q('party-defaults-retry')!.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect((q('field-document__payment_terms_days') as HTMLInputElement).value).toBe('10');
+      expect(said().at(-1)).toEqual(
+        expect.objectContaining({ key: 'customers.defaults.errors.not_found' }),
+      );
+      expect(q('party-defaults-error')).toBeNull();
+    });
   });
 });

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { requestState } from '../shared/feedback/request-state';
+import { OpenSubject } from '../shared/feedback/open-subject';
 import { SettingsApi, SettingsRefused } from '../shared/settings/settings-api';
 import type {
   SettingLevel,
@@ -11,6 +12,7 @@ import type {
   VersionedSettingChange,
 } from '../shared/settings/settings-types';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
+import { sessionSignal } from '../shared/session/session-data';
 
 /** The level a customer's or a customer group's own values are stored at. */
 export const levelOf = (subject: PartySubject): SettingLevel =>
@@ -20,8 +22,10 @@ export const levelOf = (subject: PartySubject): SettingLevel =>
 @Injectable({ providedIn: 'root' })
 export class PartySettings {
   private readonly api = inject(SettingsApi);
-  private readonly rowsSignal = signal<readonly SettingRow[]>([]);
+  private readonly rowsSignal = sessionSignal<readonly SettingRow[]>([]);
   private readonly state = requestState(codeOf);
+  /** Whose rows are held: they are shown, and what is typed is compared with them, for that subject alone. */
+  private readonly held = new OpenSubject(() => this.rowsSignal.set([]));
 
   readonly rows = this.rowsSignal.asReadonly();
   readonly busy = this.state.busy;
@@ -32,9 +36,27 @@ export class PartySettings {
   readonly refusals = this.state.refusals;
 
   async load(companyId: string, subject: PartySubject): Promise<void> {
-    await this.state.read(async () =>
-      this.rowsSignal.set(await this.api.chain(companyId, 'parties', subject)),
+    await this.state.read(() =>
+      this.held.open(
+        keyOf(subject),
+        () => this.api.chain(companyId, 'parties', subject),
+        (rows) => this.rowsSignal.set(rows),
+      ),
     );
+  }
+
+  /**
+   * The rows of `subject` as they are now, held or read: what « Annuler » on a toast stands on once another subject is
+   * open. Null when they could not be read, said in `error`.
+   */
+  async rowsOf(companyId: string, subject: PartySubject): Promise<readonly SettingRow[] | null> {
+    if (this.held.isOpen(keyOf(subject))) return this.rowsSignal();
+    try {
+      return await this.api.chain(companyId, 'parties', subject);
+    } catch (error) {
+      this.state.fail(error);
+      return null;
+    }
   }
 
   /** True when the API accepted every change, together; the chain is read again after. */
@@ -65,9 +87,19 @@ export class PartySettings {
     call: () => Promise<unknown>,
   ): Promise<boolean> {
     return this.state.write(call, {
-      reread: async () => this.rowsSignal.set(await this.api.chain(companyId, 'parties', subject)),
+      reread: () =>
+        this.held.again(
+          keyOf(subject),
+          () => this.api.chain(companyId, 'parties', subject),
+          (rows) => this.rowsSignal.set(rows),
+        ),
     });
   }
+}
+
+/** The subject by its content: a page hands a new object naming the same one. */
+function keyOf(subject: PartySubject): string {
+  return JSON.stringify(subject);
 }
 
 function codeOf(error: unknown): SettingsError {
