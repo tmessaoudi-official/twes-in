@@ -223,7 +223,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | @bufbuild/protobuf | 2.17.0 | (Apache-2.0 AND BSD-3-Clause) | dev |
 | @cacheable/memory | 2.2.0 | MIT | dev |
 | @cacheable/utils | 2.5.0 | MIT | dev |
-| @dimforge/rapier3d-compat | 0.12.0 | Apache-2.0 | dev |
+| @dimforge/rapier3d-compat | 0.21.0 | Apache-2.0 | dev |
 | @emnapi/core | 1.11.3 | MIT | dev |
 | @emnapi/core | 2.0.0-alpha.6 | MIT | dev |
 | @emnapi/core | 2.0.0-beta.2 | MIT | dev |
@@ -454,7 +454,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | @types/json-schema | 7.0.15 | MIT | dev |
 | @types/node | 26.6.6 | MIT | runtime |
 | @types/stats.js | 0.17.4 | MIT | dev |
-| @types/three | 0.187.0 | MIT | dev |
+| @types/three | 0.188.0 | MIT | dev |
 | @types/webxr | 0.5.24 | MIT | dev |
 | @typescript-eslint/eslint-plugin | 8.77.0 | MIT | dev |
 | @typescript-eslint/parser | 8.77.0 | MIT | dev |
@@ -763,7 +763,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | tagged-tag | 1.0.0 | MIT | runtime |
 | tailwindcss | 4.3.5 | MIT | dev |
 | tapable | 2.3.3 | MIT | dev |
-| three | 0.187.0 | MIT | runtime |
+| three | 0.188.0 | MIT | runtime |
 | tinybench | 6.2.3 | MIT | dev |
 | tinyexec | 1.3.1 | MIT | dev |
 | tinyglobby | 0.2.17 | MIT | dev |
