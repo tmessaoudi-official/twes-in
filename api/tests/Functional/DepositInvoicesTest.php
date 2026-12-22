@@ -339,7 +339,7 @@ final class DepositInvoicesTest extends ApiTestCase
         $final = $this->invoice($finalId);
         $lines = array_map(fn (array $line): array => [
             ...array_intersect_key($line, array_flip(['productId', 'description', 'quantity', 'unitId', 'unitPriceNet', 'discountRate', 'deductsInvoiceId'])),
-            'taxComponentIds' => array_values(array_diff($this->arrayAt($line, 'taxComponentIds'), [$this->taxId('TVA19')])),
+            'taxComponentIds' => array_values(array_filter($this->arrayAt($line, 'taxComponentIds'), fn (mixed $id): bool => $this->taxId('TVA19') !== $id)),
         ], $this->rows($final, 'lines'));
         $this->sendJson('PUT', $this->companyPath().'/invoices/'.$finalId, [...$this->editable($final), 'lines' => $lines]);
         self::assertResponseIsSuccessful();

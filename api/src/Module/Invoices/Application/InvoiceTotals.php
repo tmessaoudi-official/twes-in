@@ -47,9 +47,6 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class InvoiceTotals
 {
-    /** The calculator's word for deposits above the net of what they are given back on, said of their taxes too. */
-    private const string BEYOND_DEPOSITS = 'deposits_beyond_invoice';
-
     public function __construct(private CurrencyScales $scales, private VatRoundingPoints $points, private StampOnCorrections $stamps)
     {
     }
@@ -83,7 +80,10 @@ final readonly class InvoiceTotals
 
             $totals = $this->of($invoice);
         } catch (InvalidDocument|UnsupportedTaxCombination $refused) {
-            throw self::BEYOND_DEPOSITS === $refused->reason ? self::beyondItsDeposits($invoice) : new InvalidInvoice($refused->field('quantity'), $refused->getMessage(), $refused->reason);
+            if ('deposits_beyond_invoice' === $refused->reason) {
+                throw self::beyondItsDeposits($invoice);
+            }
+            throw new InvalidInvoice($refused->field('quantity'), $refused->getMessage(), $refused->reason);
         }
         // The calculator holds the net above zero; the deposits' taxes are theirs, so they may still take more off than
         // what is sold owes. A draft already saved so is still read, which is why the calculator does not refuse it.
@@ -108,7 +108,7 @@ final readonly class InvoiceTotals
         }
         $references = implode(', ', $references);
 
-        return new InvalidInvoice(\sprintf('lines[%d].deductsInvoiceId', $first ?? throw new \LogicException('Only deposits given back bring an invoice below zero.')), \sprintf('An invoice never comes to less than the deposits it gives back, taxes included: %s.', $references), self::BEYOND_DEPOSITS, ['references' => $references]);
+        return new InvalidInvoice(\sprintf('lines[%d].deductsInvoiceId', $first ?? throw new \LogicException('Only deposits given back bring an invoice below zero.')), \sprintf('An invoice never comes to less than the deposits it gives back, taxes included: %s.', $references), 'deposits_beyond_invoice', ['references' => $references]);
     }
 
     /** @throws InvalidInvoice */

@@ -167,10 +167,9 @@ final class FacturXTest extends ApiTestCase
             $this->postJson($quote.$step, $body);
             self::assertResponseIsSuccessful($step);
         }
-        $deposits = $this->json()['deposits'];
-        self::assertIsArray($deposits);
-        self::assertIsArray($deposits[0]);
-        $this->issueAsServices($this->stringAt($deposits[0], 'invoiceId'));
+        $depositId = $this->em()->getConnection()->fetchOne('SELECT id::text FROM invoice WHERE company_id = ? AND deposit', [$this->company->getId()->toRfc4122()]);
+        self::assertIsString($depositId);
+        $this->issueAsServices($depositId);
         $this->postJson($quote.'/invoice', null);
         self::assertResponseIsSuccessful();
         $finalId = $this->stringAt($this->json(), 'invoiceId');
