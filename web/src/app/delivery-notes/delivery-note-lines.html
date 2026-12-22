@@ -52,6 +52,7 @@
             <div class="sm:col-span-4">
               <app-line-substitutes
                 [companyId]="companyId()"
+                [establishmentId]="establishmentId()"
                 [productId]="line.controls.productId.value"
                 [quantity]="line.controls.quantity.value"
                 (swap)="swapTo(line, $event)"

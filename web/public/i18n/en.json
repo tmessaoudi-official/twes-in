@@ -2907,6 +2907,7 @@
       "location_code": "A code is 1 to {{max}} letters without accents, digits, dots, dashes or underscores, with no space (example: R2-A).",
       "other_establishment": "This location is in another establishment: choose one of the same establishment.",
       "default_at_top": "The establishment’s default location stays at the top of its tree: it sits under no other.",
+      "drawn_not_bin": "This location is drawn on the plan, and a bin is kept in its rack: take it off the plan first.",
       "default_not_quarantine": "The default location never becomes a quarantine: every delivery falls back on it, so what is there must be sellable.",
       "location_twice": "This location is already in the list: remove one of the two.",
       "establishment_kept": "A location stays in its establishment: create one in the other establishment.",

@@ -546,7 +546,7 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
         return $lots;
     }
 
-    public function totalsOf(Uuid $companyId, array $productIds, ?Uuid $establishmentId = null): array
+    public function totalsOf(Uuid $companyId, array $productIds, bool $quarantineCounted, ?Uuid $establishmentId = null): array
     {
         $totals = [];
         foreach ($productIds as $id) {
@@ -563,8 +563,14 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
             ->groupBy('m.product')
             ->setParameter('company', $companyId, 'uuid')
             ->setParameter('products', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $productIds), ArrayParameterType::STRING);
+        if (null !== $establishmentId || !$quarantineCounted) {
+            $query->join('m.location', 'l');
+        }
         if (null !== $establishmentId) {
-            $query->join('m.location', 'l')->andWhere('l.establishment = :establishment')->setParameter('establishment', $establishmentId, 'uuid');
+            $query->andWhere('l.establishment = :establishment')->setParameter('establishment', $establishmentId, 'uuid');
+        }
+        if (!$quarantineCounted) {
+            $query->andWhere('l.kind <> :quarantine')->setParameter('quarantine', StockLocationKind::Quarantine);
         }
         $rows = $query->getQuery()->getArrayResult();
         foreach ($rows as $row) {
@@ -595,28 +601,6 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
         }
 
         return $held;
-    }
-
-    public function levels(Uuid $companyId): array
-    {
-        $rows = $this->entityManager->createQueryBuilder()
-            ->select('IDENTITY(m.product) AS product', 'IDENTITY(m.location) AS location', 'lt.id AS lot', 'lt.code AS lotCode', 'lt.expiresOn AS lotExpiresOn', 'lt.releasedAt AS lotReleasedAt', 'SUM(m.quantity) AS quantity')
-            ->from(StockMovement::class, 'm')
-            ->leftJoin('m.lot', 'lt')
-            ->where('m.company = :company')
-            ->groupBy('m.product', 'm.location', 'lt.id')
-            ->setParameter('company', $companyId, 'uuid')
-            ->getQuery()
-            ->getArrayResult();
-
-        $levels = [];
-        foreach ($rows as $row) {
-            if (\is_array($row) && \is_string($row['product'] ?? null) && \is_string($row['location'] ?? null)) {
-                $levels[] = self::level(Uuid::fromString($row['product']), Uuid::fromString($row['location']), $row);
-            }
-        }
-
-        return $levels;
     }
 
     public function levelsOf(Uuid $companyId, Uuid $productId): array

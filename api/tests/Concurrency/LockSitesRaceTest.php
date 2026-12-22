@@ -44,6 +44,7 @@ use App\Tests\Concurrency\Support\Steps\DeleteRecords;
 use App\Tests\Concurrency\Support\Steps\IssueOrMergeCustomer;
 use App\Tests\Concurrency\Support\Steps\ReceiveLot;
 use App\Tests\Concurrency\Support\Steps\RunRecurring;
+use App\Tests\Concurrency\Support\Steps\TakeBackLossOrReceiveLot;
 use App\Tests\Concurrency\Support\Steps\UndoImportRun;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
@@ -59,6 +60,7 @@ use Symfony\Component\Uid\Uuid;
  * | Customers DoctrineCustomerRepository::lockedOfIdInCompany (FOR UPDATE),     | testACreditSpentOnTwoInvoicesAtOnceIsSpentOnce              | a customer's credit never spent twice                   |
  * |   held by ManageCustomerCredit::apply through CustomerAccountsHeld         |                                                             |                                                         |
  * | Inventory DoctrineStockLotRepository::lock (advisory, product and code)    | testOneSerialNumberReceivedTwiceAtOnceIsInStockOnce         | a serial number in stock once, its lot opened once      |
+ * |   the same, taken by TakeBackStockMovement for a serial number coming back  | testALossTakenBackWhileItsSerialNumberIsReceivedLeaves…     | a serial number in stock once                           |
  * | Products DoctrineProductRepository::lockedOfIdInCompany (FOR UPDATE)       | testTwoCostChangesOfOneProductAtOnceAreBothKeptInOrder       | each cost change taken in, its history one chain        |
  * | ImportExport DoctrineImportRunRepository::lockedOfId (FOR UPDATE)          | testOneImportUndoneTwiceAtOnceIsUndoneOnce                  | an import taken back once                               |
  * | ImportExport DoctrineImportRunRepository::holdFile (advisory, company,      | ImportRaceTest's stock file                                 | the later of two runs of one file told it was imported  |
@@ -164,6 +166,21 @@ final class LockSitesRaceTest extends SaleRaceTestCase
             "SELECT SUM(m.quantity) FROM stock_movement m JOIN stock_lot l ON l.id = m.lot_id WHERE m.product_id = ? AND l.code = 'SN-0001'",
             [$product],
         )), 'the serial number in stock once');
+    }
+
+    /** A loss taken back brings the piece back while somebody receives it again: whichever holds its number first wins. */
+    public function testALossTakenBackWhileItsSerialNumberIsReceivedLeavesThePieceInStockOnce(): void
+    {
+        $product = $this->serialProduct();
+        $location = $this->defaultPlace();
+        $stock = static::getContainer()->get(KeepStock::class);
+        $stock->receive($this->freshCompany(), Uuid::fromString($product), Uuid::fromString($location), '1', null, new NamedLot('SN-0002'));
+        $loss = $stock->writeOff($this->freshCompany(), Uuid::fromString($product), Uuid::fromString($location), '1', StockLossReason::Lost, null, null, new NamedLot('SN-0002'));
+
+        $outcomes = Race::run(TakeBackLossOrReceiveLot::class, 2, ['company' => $this->companyId(), 'product' => $product, 'location' => $location, 'lot' => 'SN-0002', 'movement' => $loss->getId()->toRfc4122(), 'lingerMs' => 1500]);
+
+        $this->oneWonOneRefused($outcomes, 'is already in stock');
+        self::assertSame('1.000', Rows::text($this->em()->getConnection()->fetchOne('SELECT SUM(quantity) FROM stock_movement WHERE product_id = ?', [$product])), 'the piece in stock once');
     }
 
     /** The second change waits for the first and is taken in after it: none refused, the history a chain. */

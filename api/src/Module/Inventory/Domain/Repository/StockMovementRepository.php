@@ -177,10 +177,7 @@ interface StockMovementRepository
      *
      * @return array<string, numeric-string> by the product's id
      */
-    public function totalsOf(Uuid $companyId, array $productIds, ?Uuid $establishmentId = null): array;
-
-    /** @return list<StockLevel> every product, location and lot of the company something moved in */
-    public function levels(Uuid $companyId): array;
+    public function totalsOf(Uuid $companyId, array $productIds, bool $quarantineCounted, ?Uuid $establishmentId = null): array;
 
     /**
      * The products each location of the company holds some of, its lots together: what a shelf says it holds. A

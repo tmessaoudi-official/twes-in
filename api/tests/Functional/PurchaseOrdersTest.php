@@ -324,6 +324,35 @@ final class PurchaseOrdersTest extends ApiTestCase
         self::assertSame(['order_not_open', ['reference']], $this->refusedWholeAs(), 'the reason it is said with');
     }
 
+    /** A sent order keeps naming what the vendor was sent; merged away since, its goods come in as the product kept. */
+    public function testGoodsOrderedOfAProductMergedSinceComeInAsTheProductKept(): void
+    {
+        $piece = static::getContainer()->get(UnitRepository::class)->ofCodeInCompany('C62', $this->company->getId());
+        self::assertNotNull($piece);
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $doubled = Product::create($company, 'VIS-6B', new ProductDetails('Vis 6 mm', null, ProductKind::Goods, '0.5'), $piece, null, [], self::heldNow());
+        $this->em()->persist($doubled);
+        $this->em()->flush();
+        $id = $this->sent([['productId' => $doubled->getId()->toRfc4122(), 'quantity' => '10', 'unitPriceNet' => '0.30'], ['productId' => $this->screws, 'quantity' => '4', 'unitPriceNet' => '0.20']]);
+        $this->give('stock.cost_on_receive', 'last');
+        [$first, $second] = $this->lineIds($id);
+        $this->stepUp(self::PASSWORD);
+        $this->postJson($this->companyPath().'/record-merges', ['subject' => 'product', 'keptId' => $this->screws, 'ids' => [$doubled->getId()->toRfc4122()]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $this->postJson($this->path($id).'/receipts', ['receivedOn' => $this->today(), 'lines' => [
+            ['orderLineId' => $first, 'locationId' => $this->site, 'quantity' => '10'],
+            ['orderLineId' => $second, 'locationId' => $this->site, 'quantity' => '4'],
+        ]]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([['product' => $this->screws, 'quantity' => '14.000']], $this->em()->getConnection()->fetchAllAssociative("SELECT product_id::text AS product, SUM(quantity)::text AS quantity FROM stock_movement WHERE source_type = 'receipt' GROUP BY product_id"));
+        self::assertSame(1, $this->em()->getConnection()->fetchOne("SELECT count(*)::int FROM product_cost_change WHERE source <> 'edited'"), 'one delivery moves the product\'s cost once');
+        $this->getJson($this->companyPath().'/stock-options/on-hand?ids[]='.$doubled->getId()->toRfc4122());
+        self::assertSame(['14.000'], array_column($this->rows($this->json(), 'items'), 'onHand'), 'a document still naming the product merged away reads what the kept one holds');
+    }
+
     public function testAReceiptBringsNoMoreThanIsExpectedAndARefusedOneMovesNothing(): void
     {
         $this->signedIn('buyer', self::BUYER);

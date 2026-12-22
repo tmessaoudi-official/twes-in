@@ -233,6 +233,20 @@ final class RepeatStockDrawingTest extends TestCase
         self::assertSame([], $this->codesLike('R'));
     }
 
+    /** What a code may hold is asked of every copy first, and refused on the code that was typed. */
+    public function testACodeAPlaceCannotCarryIsRefusedOnTheFirstCode(): void
+    {
+        foreach (['R 2' => 1, 'É2' => 1, str_repeat('R', 31).'9' => 2] as $code => $count) {
+            try {
+                $this->map->repeat($this->company, $this->drawn('1', '1'), $count, '0.6', PlanWay::Down, (string) $code, $this->actor);
+                self::fail($code.' was accepted.');
+            } catch (InvalidStockLocation $refused) {
+                self::assertSame(['firstCode', 'location_code'], [$refused->field, $refused->reason]);
+            }
+        }
+        self::assertCount(2, $this->locations->list($this->company), 'the site and the rack: no copy was created');
+    }
+
     public function testARectangleDrawnForNothingCannotBeRepeated(): void
     {
         $bare = $this->venue->place($this->company, $this->ground, $this->rect('1', '4'), $this->actor);

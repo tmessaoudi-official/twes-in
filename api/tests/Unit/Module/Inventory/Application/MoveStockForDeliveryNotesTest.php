@@ -514,6 +514,39 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         self::assertSame(['0.000', '0.000'], array_map(static fn ($level) => $level->quantity, $this->movements->levels($this->company->getId())));
     }
 
+    /**
+     * A serial number is in stock once: the piece a note or an invoice took, received again since under its number, is
+     * not brought back a second time by the note's cancellation or the invoice's credit note.
+     */
+    public function testAPieceReceivedAgainUnderItsSerialNumberIsNotBroughtBackASecondTime(): void
+    {
+        $this->laptop->track(ProductTracking::Serial, $this->clock->now());
+        $depot = $this->manage->defaultOf($this->depot)->getId();
+        $receive = fn (string $serial) => $this->keep->receive($this->company, $this->laptop->getId(), $depot, '1', null, new NamedLot($serial));
+        [$note, $invoice] = [Uuid::v7(), Uuid::v7()];
+        foreach (['SN-1', 'SN-2', 'SN-3', 'SN-4'] as $serial) {
+            $receive($serial);
+        }
+        $this->move->validated($note, $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '1.000', $this->piece, 'SN-1'), $this->line($this->laptop, '1.000', $this->piece, 'SN-2')]);
+        $this->move->invoiced($invoice, $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '1.000', $this->piece, 'SN-3'), $this->line($this->laptop, '1.000', $this->piece, 'SN-4')]);
+        $receive('SN-1');
+        $receive('SN-3');
+
+        $kept = $this->move->cancelled($note, $this->company->getId());
+        $skipped = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [$this->line($this->laptop, '1.000', $this->piece, 'SN-3'), $this->line($this->laptop, '1.000', $this->piece, 'SN-4')]);
+
+        $onHand = [];
+        foreach ($this->movements->movements as $movement) {
+            $serial = (string) $movement->getLot()?->getCode();
+            $onHand[$serial] = bcadd($onHand[$serial] ?? '0', $movement->getQuantity(), 0);
+        }
+        self::assertSame(['SN-1' => '1', 'SN-2' => '1', 'SN-3' => '1', 'SN-4' => '1'], $onHand);
+        self::assertCount(1, $kept);
+        self::assertStringContainsString('SN-1', $kept[0]);
+        self::assertCount(1, $skipped);
+        self::assertStringContainsString('SN-3', $skipped[0]);
+    }
+
     public function testTwoRunsOfOneCancellationAtOnceBringTheGoodsBackOnce(): void
     {
         // A retry beside a slow first run, or two workers: the other run returns the goods while this one waits for its

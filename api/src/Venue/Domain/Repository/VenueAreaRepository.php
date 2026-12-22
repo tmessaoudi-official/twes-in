@@ -24,6 +24,4 @@ interface VenueAreaRepository
     public function ofLevelInEstablishment(int $level, Uuid $establishmentId): ?VenueArea;
 
     public function save(VenueArea $area): void;
-
-    public function remove(VenueArea $area): void;
 }

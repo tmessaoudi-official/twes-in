@@ -351,7 +351,7 @@ final class KeepStockTest extends TestCase
     /** @return list<array{string, string, string}> */
     private function levels(): array
     {
-        return array_map(static fn (StockLevel $level) => [$level->productId->toRfc4122(), $level->locationId->toRfc4122(), $level->quantity], $this->keep->levels($this->company));
+        return array_map(static fn (StockLevel $level) => [$level->productId->toRfc4122(), $level->locationId->toRfc4122(), $level->quantity], $this->movements->levels($this->company->getId()));
     }
 
     public function testAMoveTakesGoodsFromOneLocationToAnotherInOneTransaction(): void
@@ -433,7 +433,7 @@ final class KeepStockTest extends TestCase
         [, $in] = $this->keep->move($this->company, $this->laptop->getId(), $this->site->getId(), $rack->getId(), '4', null, new NamedLot('L2'));
         self::assertSame('L2', $in->getLot()?->getCode());
 
-        $levels = array_map(static fn (StockLevel $level) => [$level->locationId->toRfc4122(), $level->lotCode, $level->lotExpiresOn, $level->quantity], $this->keep->levels($this->company));
+        $levels = array_map(static fn (StockLevel $level) => [$level->locationId->toRfc4122(), $level->lotCode, $level->lotExpiresOn, $level->quantity], $this->movements->levels($this->company->getId()));
         sort($levels);
         $site = $this->site->getId()->toRfc4122();
         $expected = [[$rack->getId()->toRfc4122(), 'L2', null, '4.000'], [$site, 'L1', '2027-01-31', '6.000'], [$site, 'L2', null, '0.000']];

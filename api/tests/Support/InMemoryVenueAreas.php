@@ -42,9 +42,4 @@ final class InMemoryVenueAreas implements VenueAreaRepository
             $this->areas[] = $area;
         }
     }
-
-    public function remove(VenueArea $area): void
-    {
-        $this->areas = array_values(array_filter($this->areas, static fn (VenueArea $a) => $a !== $area));
-    }
 }

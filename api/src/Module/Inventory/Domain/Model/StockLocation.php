@@ -128,6 +128,9 @@ class StockLocation implements CompanyOwned
             // Every delivery falls back on the default location, so goods there are goods that can be sold.
             throw new InvalidStockLocation('kind', 'The default location of an establishment is never a quarantine.', 'default_not_quarantine');
         }
+        if (null !== $this->spot && !$kind->isDrawable()) {
+            throw new InvalidStockLocation('kind', 'A location drawn on the plan is taken off it before it becomes a bin.', 'drawn_not_bin');
+        }
 
         $changed = [];
         if ($parent?->id->toRfc4122() !== $this->parent?->id->toRfc4122()) {

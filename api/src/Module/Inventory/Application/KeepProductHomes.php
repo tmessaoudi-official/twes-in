@@ -129,17 +129,22 @@ final readonly class KeepProductHomes implements DeclaresAuditActions
         $location = $this->locations->ofIdInCompany($locationId, $company->getId())
             ?? throw new InvalidStockLocation('locationId', 'No stock location of this company has this id.', 'invalid_location');
         $establishmentId = $location->getEstablishment()->getId();
-        $others = array_values(array_filter(
-            array_map(static fn (ProductHomeLocation $home): Uuid => $home->getLocation()->getId(), $this->homes->ofProductInEstablishment($productId, $establishmentId)),
-            static fn (Uuid $id): bool => !$id->equals($locationId),
-        ));
 
-        foreach ($this->write($company, $productId, $establishmentId, [$locationId, ...$others], $actorUserId, null)[0] as $home) {
-            if ($home->getLocation()->getId()->equals($locationId)) {
-                return $home;
+        return $this->transactions->run(function () use ($company, $productId, $establishmentId, $locationId, $actorUserId): ProductHomeLocation {
+            // The product is held before its homes are read: a place somebody else names meanwhile is one of them by then.
+            $this->held->held($company, $productId, null) ?? throw new ProductNotInCompany();
+            $others = array_values(array_filter(
+                array_map(static fn (ProductHomeLocation $home): Uuid => $home->getLocation()->getId(), $this->homes->ofProductInEstablishment($productId, $establishmentId)),
+                static fn (Uuid $id): bool => !$id->equals($locationId),
+            ));
+
+            foreach ($this->write($company, $productId, $establishmentId, [$locationId, ...$others], $actorUserId, null)[0] as $home) {
+                if ($home->getLocation()->getId()->equals($locationId)) {
+                    return $home;
+                }
             }
-        }
-        throw new \LogicException('The place just made a home is not among the homes.');
+            throw new \LogicException('The place just made a home is not among the homes.');
+        });
     }
 
     /**

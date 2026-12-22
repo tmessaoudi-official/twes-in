@@ -18,6 +18,7 @@ final class InMemoryVenueSpots implements VenueSpotRepository
     /** @var list<VenueSpot> */
     public array $spots = [];
 
+    /** @return list<VenueSpot> what a test finds drawn on one area */
     public function ofArea(Uuid $areaId): array
     {
         return array_values(array_filter($this->spots, static fn (VenueSpot $s) => $s->getArea()->getId()->equals($areaId)));
@@ -26,16 +27,6 @@ final class InMemoryVenueSpots implements VenueSpotRepository
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?VenueSpot
     {
         return array_find($this->spots, static fn (VenueSpot $s) => $s->getId()->equals($id) && $s->getCompany()->getId()->equals($companyId));
-    }
-
-    public function ofIdsInCompany(array $ids, Uuid $companyId): array
-    {
-        $wanted = array_map(static fn (Uuid $id): string => $id->toRfc4122(), $ids);
-
-        return array_values(array_filter(
-            $this->spots,
-            static fn (VenueSpot $s): bool => $s->getCompany()->getId()->equals($companyId) && \in_array($s->getId()->toRfc4122(), $wanted, true),
-        ));
     }
 
     public function save(VenueSpot $spot): void

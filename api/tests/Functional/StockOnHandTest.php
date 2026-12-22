@@ -79,6 +79,30 @@ final class StockOnHandTest extends ApiTestCase
         self::assertSame([$this->laptop => [$this->piece, '8.000'], $this->keyboard => [$this->piece, '0.000']], $this->onHandAt(null), 'a document that names no establishment is the main one\'s, never the whole company\'s');
     }
 
+    /**
+     * stock.quarantine_on_hand: goods put aside wait for a decision, so they are not what an establishment has to sell,
+     * unless the company counts them.
+     */
+    public function testGoodsInQuarantineAreOnHandOnlyWhereTheCompanyCountsThem(): void
+    {
+        $this->putAside($this->laptop, '6');
+        self::assertSame('2.000', $this->onHandAt(null)[$this->laptop][1]);
+
+        $this->em()->persist(new Setting(SettingAddress::company($this->company()), 'stock.quarantine_on_hand', 'counted', self::heldNow()));
+        $this->em()->flush();
+        self::assertSame('8.000', $this->onHandAt(null)[$this->laptop][1]);
+    }
+
+    private function putAside(string $product, string $quantity): void
+    {
+        $this->getJson($this->path('stock-locations'));
+        $site = $this->jsonList()[0];
+        $this->postJson($this->path('stock-locations'), ['establishmentId' => $this->stringAt($site, 'establishmentId'), 'parentId' => $this->stringAt($site, 'id'), 'kind' => 'quarantine', 'code' => 'QRT', 'name' => 'Quarantaine']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->postJson($this->path('stock-movements'), ['operation' => 'move', 'productId' => $product, 'locationId' => $this->stringAt($site, 'id'), 'toLocationId' => $this->stringAt($this->json(), 'id'), 'quantity' => $quantity]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+    }
+
     public function testSomebodyWhoCannotReadStockAnotherCompanyAndItsEstablishmentAreAnsweredAsAStranger(): void
     {
         $this->login('clerk@twes.local', 'password-1234');

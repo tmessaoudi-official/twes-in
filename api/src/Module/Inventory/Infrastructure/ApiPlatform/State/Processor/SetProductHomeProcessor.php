@@ -23,8 +23,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Gives a product a home. A PUT with no establishment in the path because the LOCATION says which establishment
- * this is the home for, and a product already having one there has it moved rather than doubled.
+ * Gives a product its main home. A PUT with no establishment in the path because the LOCATION says which establishment
+ * this is the home for; the homes the product already had there follow it, in their order.
  *
  * @implements ProcessorInterface<ProductHomeResource, ProductHomeResource>
  */

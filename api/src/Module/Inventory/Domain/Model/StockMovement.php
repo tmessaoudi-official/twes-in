@@ -695,7 +695,6 @@ class StockMovement implements CompanyOwned
         return new Number($normalized)->value;
     }
 
-    /** The invoice whose sale this movement takes back; none for any other movement. */
     /** Marks a receipt or a count as written by the import kept under that id; anything else no file writes. */
     public function importedBy(Uuid $runId): void
     {
@@ -716,13 +715,17 @@ class StockMovement implements CompanyOwned
         return $this->sourcePart;
     }
 
+    /** The invoice whose sale this movement takes back; none for any other movement. */
     public function getReversesSourceId(): ?Uuid
     {
         return $this->reversesSourceId;
     }
 
-    /** Values a movement that came with no cost: what it moves is worth this much a unit. Never changes one that has it. */
-    /** @param numeric-string $unitCost */
+    /**
+     * Values a movement that came with no cost: what it moves is worth this much a unit. Never changes one that has it.
+     *
+     * @param numeric-string $unitCost
+     */
     public function valuedAt(string $unitCost): void
     {
         $this->unitCost ??= $unitCost;

@@ -114,7 +114,7 @@
       "shortage_place": "Shortage counted on",
       "shortage_place_hint": "What no place holds still leaves and leaves the stock below zero: on the product's main place, where it lives, or on the establishment's default location.",
       "quarantine_on_hand": "Quarantine in stock on hand",
-      "quarantine_on_hand_hint": "Goods in quarantine wait for a decision: leave them out of the stock that triggers the reorder point and the days left on “To watch”, or count them, where they nearly always come back. A delivery never takes them."
+      "quarantine_on_hand_hint": "Goods in quarantine wait for a decision: leave them out of the stock that triggers the reorder point and the days left on “To watch”, and of what documents, substitutes and the customer screen say there is, or count them, where they nearly always come back. A delivery never takes them."
     },
     "customer_screen": {
       "show_stock": "Say on the customer screen whether a product is in stock or not",

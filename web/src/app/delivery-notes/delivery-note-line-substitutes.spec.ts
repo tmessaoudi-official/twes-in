@@ -7,6 +7,7 @@ import {
   TranslateLoader,
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
+import { InventoryFacade } from '../inventory/inventory-facade';
 import { ProductsApi } from '../products/products-api';
 import type { ProductSubstituteRow } from '../products/products-types';
 import { LineSubstitutes } from './delivery-note-line-substitutes';
@@ -34,7 +35,8 @@ const sub = (reference: string, isActive = true): ProductSubstituteRow => ({
 
 // docs/SPEC.md § 7: a line whose product is short offers the substitutes that have what it asks.
 describe('LineSubstitutes', () => {
-  const api = { substitutes: vi.fn(), stockTotals: vi.fn() };
+  const api = { substitutes: vi.fn() };
+  const inventory = { onHand: vi.fn() };
   let fixture: ComponentFixture<LineSubstitutes>;
   const q = (id: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(`[data-testid="${id}"]`);
@@ -45,10 +47,17 @@ describe('LineSubstitutes', () => {
     rows = [sub('B'), sub('C')],
   ) {
     api.substitutes.mockResolvedValue(rows);
-    if (totals === null) api.stockTotals.mockRejectedValue(new Error('403'));
-    else api.stockTotals.mockResolvedValue(new Map(Object.entries(totals)));
+    // The facade answers nothing where the stock cannot be read, and leaves out a product whose stock is not kept.
+    inventory.onHand.mockResolvedValue(
+      Object.entries(totals ?? {}).map(([productId, onHand]) => ({
+        productId,
+        unitId: 'u1',
+        onHand,
+      })),
+    );
     fixture = TestBed.createComponent(LineSubstitutes);
     fixture.componentRef.setInput('companyId', 'c1');
+    fixture.componentRef.setInput('establishmentId', 'e1');
     fixture.componentRef.setInput('productId', 'p1');
     fixture.componentRef.setInput('quantity', quantity);
     fixture.detectChanges();
@@ -60,12 +69,13 @@ describe('LineSubstitutes', () => {
 
   beforeEach(() => {
     api.substitutes.mockReset();
-    api.stockTotals.mockReset();
+    inventory.onHand.mockReset();
     TestBed.configureTestingModule({
       imports: [LineSubstitutes],
       providers: [
         provideTranslateService({ lang: 'fr', loader: provideTranslateLoader(StaticLoader) }),
         { provide: ProductsApi, useValue: api },
+        { provide: InventoryFacade, useValue: inventory },
       ],
     });
   });
@@ -75,6 +85,7 @@ describe('LineSubstitutes', () => {
 
     expect(q('line-substitute-B')).not.toBeNull();
     expect(q('line-substitute-C')).toBeNull();
+    expect(inventory.onHand).toHaveBeenCalledWith('c1', 'e1', ['p1', 'id-B', 'id-C']);
     const swapped: string[] = [];
     fixture.componentInstance.swap.subscribe((id) => swapped.push(id));
     (q('line-substitute-B') as HTMLButtonElement).click();
@@ -86,6 +97,10 @@ describe('LineSubstitutes', () => {
     expect(q('line-substitutes')).toBeNull();
 
     await open('5', null);
+    expect(q('line-substitutes')).toBeNull();
+
+    // The line's product keeps no stock: it is never short, whatever its substitutes hold.
+    await open('5', { 'id-B': '9.000' });
     expect(q('line-substitutes')).toBeNull();
   });
 

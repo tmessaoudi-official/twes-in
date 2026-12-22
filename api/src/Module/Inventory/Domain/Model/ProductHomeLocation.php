@@ -20,13 +20,13 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * Where a product normally lives, in one establishment (docs/SPEC.md row 101): the shelf a receipt proposes, so a
- * person putting goods away is not asked the same question every time. One per product per establishment, and
- * nullable in the sense that most products have none — a home is a convenience, never a rule about where stock may
- * sit, and nothing refuses a movement to another location.
+ * person putting goods away is not asked the same question every time. A product may be kept at several places of one
+ * establishment, in order, the first its main home; most have none. A home is a convenience, never a rule about where
+ * stock may sit, and nothing refuses a movement to another location.
  *
- * The establishment is stored beside the location rather than read through it, because it is what the uniqueness is
- * about: a product has one home in Tunis and another in Sfax, and a database cannot enforce that over a column it
- * has to join to find. The two are kept in step by the constructor, which is the only way one is made.
+ * The establishment is stored beside the location rather than read through it, because a product's homes are read and
+ * ordered per establishment: its main home in Tunis and another in Sfax. The two are kept in step by the constructor,
+ * which is the only way one is made. What is unique is the place: a product is at home there once.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'product_home_location')]
@@ -48,7 +48,7 @@ class ProductHomeLocation implements CompanyOwned
     #[ORM\JoinColumn(name: 'product_id', nullable: false, onDelete: 'CASCADE')]
     private Product $product;
 
-    /** What the uniqueness is about; always the location's own, kept so by `moveTo`. */
+    /** What the order runs within; always the location's own, as nothing changes a home's location. */
     #[ORM\ManyToOne(targetEntity: Establishment::class)]
     #[ORM\JoinColumn(name: 'establishment_id', nullable: false, onDelete: 'CASCADE')]
     private Establishment $establishment;

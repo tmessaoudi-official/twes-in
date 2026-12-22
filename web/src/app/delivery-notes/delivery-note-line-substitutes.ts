@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
+import { InventoryFacade } from '../inventory/inventory-facade';
 import { ProductsApi } from '../products/products-api';
 import type { ProductSubstituteRow } from '../products/products-types';
 import { LiveChanges } from '../shared/realtime/live-changes';
@@ -30,8 +31,9 @@ function plain(quantity: string): string {
 
 /**
  * The substitutes a line could take when its product is short: shown only when the quantity asked is more than is on
- * hand of the line's product AND some substitute has that much, so a product whose stock is not kept (which reads
- * zero everywhere) never raises it. A person without the right to read stock sees nothing, since "short" cannot be known.
+ * hand of the line's product AND some substitute has that much, both on the shelves of the establishment the note is
+ * made at. A product whose stock is not kept, and a person without the right to read stock, are answered nothing, so
+ * nothing is offered: "short" cannot be known.
  */
 @Component({
   selector: 'app-line-substitutes',
@@ -66,9 +68,12 @@ function plain(quantity: string): string {
 })
 export class LineSubstitutes {
   private readonly api = inject(ProductsApi);
+  private readonly inventory = inject(InventoryFacade);
   private request = 0;
 
   readonly companyId = input.required<string>();
+  /** The establishment the note is made at; null for the main one. */
+  readonly establishmentId = input.required<string | null>();
   readonly productId = input.required<string>();
   readonly quantity = input.required<string>();
   /** The id of the substitute the person chose to put on the line instead. */
@@ -88,14 +93,21 @@ export class LineSubstitutes {
   constructor() {
     effect(() => {
       const companyId = this.companyId();
+      const establishmentId = this.establishmentId();
       const productId = this.productId();
-      void this.load(companyId, productId);
+      void this.load(companyId, establishmentId, productId);
     });
     // What the product and its substitutes hold moves as anyone records stock: read again, keeping what is shown
     // meanwhile.
     inject(LiveChanges).reloadOn(
       ['stock', 'delivery_note', 'invoice'],
-      () => this.load(untracked(this.companyId), untracked(this.productId), true),
+      () =>
+        this.load(
+          untracked(this.companyId),
+          untracked(this.establishmentId),
+          untracked(this.productId),
+          true,
+        ),
       inject(DestroyRef),
     );
   }
@@ -104,22 +116,33 @@ export class LineSubstitutes {
     return row.onHand === null ? '' : plain(row.onHand);
   }
 
-  private async load(companyId: string, productId: string, again = false): Promise<void> {
+  private async load(
+    companyId: string,
+    establishmentId: string | null,
+    productId: string,
+    again = false,
+  ): Promise<void> {
     const request = ++this.request;
     if (!again) this.known.set(null);
     if (productId === '') return;
     try {
       const substitutes = await this.api.substitutes(companyId, productId);
       if (substitutes.length === 0) return;
-      const totals = await this.api.stockTotals(companyId, [
+      const there = await this.inventory.onHand(companyId, establishmentId, [
         productId,
         ...substitutes.map((row) => row.id),
       ]);
       if (request !== this.request) return;
-      this.known.set({
-        own: Number(totals.get(productId) ?? 0),
-        rows: substitutes.map((row) => ({ ...row, onHand: totals.get(row.id) ?? null })),
-      });
+      const held = new Map(there.map((row) => [row.productId, row.onHand]));
+      const own = held.get(productId);
+      this.known.set(
+        own === undefined
+          ? null
+          : {
+              own: Number(own),
+              rows: substitutes.map((row) => ({ ...row, onHand: held.get(row.id) ?? null })),
+            },
+      );
     } catch {
       // failure-kept: stock or the substitutes cannot be read here: nothing is offered rather than a guess.
     }

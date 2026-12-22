@@ -366,6 +366,31 @@ final class StockMapTest extends ApiTestCase
         self::assertCount(4, $this->jsonList());
     }
 
+    /** A bin is kept in its rack, never drawn: a place on the plan is taken off it before it becomes one. */
+    public function testAPlaceDrawnOnThePlanDoesNotBecomeABinUntilItIsTakenOff(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write']);
+        $this->locations();
+        $this->postJson($this->path('stock-floors'), ['establishmentId' => $this->establishmentId, 'name' => 'Rez-de-chaussée', 'level' => 0, 'widthMetres' => '24', 'depthMetres' => '15']);
+        $this->postJson($this->path('stock-floors', $this->stringAt($this->json(), 'id')).'/drawings', $this->drawing(['locationId' => $this->rackId]));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $drawing = $this->stringAt($this->json(), 'id');
+        $asBin = function (): void {
+            $this->getJson($this->path('stock-locations'));
+            $rack = array_values(array_filter($this->jsonList(), fn (array $row): bool => $row['id'] === $this->rackId))[0];
+            $this->sendJson('PUT', $this->path('stock-locations', $this->rackId), ['establishmentId' => $this->establishmentId, 'parentId' => $rack['parentId'], 'kind' => 'bin', 'code' => $rack['code'], 'name' => $rack['name'], 'version' => $rack['version']]);
+        };
+
+        $asBin();
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([['propertyPath' => 'kind', 'reason' => 'drawn_not_bin', 'params' => []]], $this->refusals());
+
+        $this->sendJson('DELETE', $this->path('stock-drawings', $drawing));
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $asBin();
+        self::assertResponseIsSuccessful();
+    }
+
     public function testRepeatingNeedsTheWritePermissionAndARectangleOfThisCompany(): void
     {
         $this->signedIn(['stock.read', 'stock.write']);

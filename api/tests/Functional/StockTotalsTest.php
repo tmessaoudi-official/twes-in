@@ -75,6 +75,30 @@ final class StockTotalsTest extends ApiTestCase
         self::assertSame([$this->laptopId => '14.000', $this->mouseId => '7.000', $this->idleId => '0.000'], $totals, 'a product nothing moved for is on hand zero, not missing');
     }
 
+    /**
+     * stock.quarantine_on_hand: goods put aside wait for a decision, so they are not what an establishment has to sell,
+     * unless the company counts them.
+     */
+    public function testGoodsInQuarantineAreOnHandOnlyWhereTheCompanyCountsThem(): void
+    {
+        $this->login('keeper@twes.local', 'password-1234');
+        $site = $this->defaultLocationId();
+        $this->receive($this->laptopId, $site, '10');
+        $this->postJson($this->path('stock-locations'), ['kind' => 'quarantine', 'code' => 'QRT', 'name' => 'Quarantaine', 'parentId' => $site, 'establishmentId' => $this->establishmentId()]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->receive($this->laptopId, $this->stringAt($this->json(), 'id'), '4');
+
+        $this->getJson($this->path('stock-totals').'?productId[]='.$this->laptopId);
+        self::assertSame(['10.000'], array_column($this->jsonList(), 'quantity'));
+
+        $company = $this->em()->find(Company::class, $this->company->getId());
+        self::assertNotNull($company);
+        $this->em()->persist(new Setting(SettingAddress::company($company), 'stock.quarantine_on_hand', 'counted', self::heldNow()));
+        $this->em()->flush();
+        $this->getJson($this->path('stock-totals').'?productId[]='.$this->laptopId);
+        self::assertSame(['14.000'], array_column($this->jsonList(), 'quantity'));
+    }
+
     public function testItNeedsTheStockRightAndLeavesOutWhatIsNotAnId(): void
     {
         $this->login('nobody@twes.local', 'password-1234');

@@ -331,7 +331,7 @@ final class InMemoryStockMovements implements StockMovementRepository
         return $values;
     }
 
-    public function totalsOf(Uuid $companyId, array $productIds, ?Uuid $establishmentId = null): array
+    public function totalsOf(Uuid $companyId, array $productIds, bool $quarantineCounted, ?Uuid $establishmentId = null): array
     {
         $totals = [];
         foreach ($productIds as $id) {
@@ -339,7 +339,8 @@ final class InMemoryStockMovements implements StockMovementRepository
         }
         foreach ($this->movements as $movement) {
             $key = $movement->getProduct()->getId()->toRfc4122();
-            $there = null === $establishmentId || $movement->getLocation()->getEstablishment()->getId()->equals($establishmentId);
+            $there = (null === $establishmentId || $movement->getLocation()->getEstablishment()->getId()->equals($establishmentId))
+                && ($quarantineCounted || StockLocationKind::Quarantine !== $movement->getLocation()->getKind());
             if ($movement->getCompany()->getId()->equals($companyId) && isset($totals[$key]) && $there) {
                 $totals[$key] = $totals[$key]->add($movement->getQuantity());
             }
@@ -370,6 +371,7 @@ final class InMemoryStockMovements implements StockMovementRepository
         return $products;
     }
 
+    /** @return list<StockLevel> what a test finds on every shelf: each product, location and lot something moved in */
     public function levels(Uuid $companyId): array
     {
         $sums = [];

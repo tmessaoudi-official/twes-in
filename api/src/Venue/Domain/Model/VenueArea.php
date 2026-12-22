@@ -36,7 +36,7 @@ use Symfony\Component\Uid\Uuid;
 class VenueArea implements CompanyOwned
 {
     public const int NAME_MAX = 120;
-    /** Deep enough for any basement a business draws, and bounded so an ordering column cannot run away. */
+    /** The ground is the lowest level drawn, and the highest is bounded so an ordering column cannot run away. */
     public const int LEVEL_MIN = 0;
     public const int LEVEL_MAX = 200;
 

@@ -97,7 +97,7 @@ final class ArrangeVenueTest extends TestCase
             ],
             array_map(static fn (AuditEntry $entry) => [$entry->entityType, $entry->action], $this->audit->entries),
         );
-        self::assertSame('5.400', $this->venue->spotsOf($this->company, $ground->getId())[0]->getRect()->y);
+        self::assertSame('5.400', $this->spots->ofArea($ground->getId())[0]->getRect()->y);
     }
 
     public function testMovingARectangleNowhereIsNotAChange(): void
@@ -125,7 +125,7 @@ final class ArrangeVenueTest extends TestCase
             array_map(static fn ($s) => $s->getKind(), $this->venue->structuresOf($this->company, $ground->getId())),
         );
         // A wall is not a spot: drawing the building leaves the stock drawing of that floor untouched.
-        self::assertSame([], $this->venue->spotsOf($this->company, $ground->getId()));
+        self::assertSame([], $this->spots->ofArea($ground->getId()));
         self::assertSame(ArrangeVenue::STRUCTURE_CREATED, $this->lastEntry()->action);
         self::assertSame($wall->getCompany()->getId()->toRfc4122(), $this->company->getId()->toRfc4122());
     }
@@ -218,6 +218,6 @@ final class ArrangeVenueTest extends TestCase
     public function testAnAreaThatIsNotThisCompanysIsNotFound(): void
     {
         $this->expectException(VenueAreaNotFound::class);
-        $this->venue->spotsOf($this->company, Uuid::v7());
+        $this->venue->area($this->company, Uuid::v7());
     }
 }

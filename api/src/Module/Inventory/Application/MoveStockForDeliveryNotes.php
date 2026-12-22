@@ -552,6 +552,7 @@ final readonly class MoveStockForDeliveryNotes
                 }
             }
             ksort($locks);
+            $this->holdSerials(array_values(array_filter($sales, static fn (StockMovement $sale): bool => array_any($asked, static fn (array $line): bool => $line[0]->getId()->equals($sale->getProduct()->standingFor()->getId())))));
             foreach ($locks as [$productId, $locationId]) {
                 $this->movements->lockStockOf($productId, $locationId);
             }
@@ -589,6 +590,13 @@ final readonly class MoveStockForDeliveryNotes
                     }
                     $take = 1 === $left[$key]->compare($want) ? $want : $left[$key];
                     if (1 !== $take->compare(0)) {
+                        continue;
+                    }
+                    $inStock = isset($give[$key]) ? null : $this->alreadyBack($sale);
+                    if (null !== $inStock) {
+                        $skipped[] = $inStock;
+                        $left[$key] = $left[$key]->sub($take);
+                        $want = $want->sub($take);
                         continue;
                     }
                     $give[$key] = ($give[$key] ?? new Number(0))->add($take);
@@ -687,19 +695,62 @@ final readonly class MoveStockForDeliveryNotes
         return StockMovement::SOURCE_DELIVERY_NOTE === $sourceType && $this->cancelledNotes->isCancelled($sourceId, $companyId);
     }
 
-    public function cancelled(Uuid $deliveryNoteId, Uuid $companyId): void
+    /**
+     * The serial numbers these movements took, held until the transaction ends, in one order and before any stock is, as a
+     * receipt holds them: whether a piece is in stock already is then read once nobody else can bring it in.
+     *
+     * @param list<StockMovement> $taken
+     */
+    private function holdSerials(array $taken): void
+    {
+        $serials = [];
+        foreach ($taken as $movement) {
+            $product = $movement->getProduct()->standingFor();
+            if (null !== $movement->getLot() && ProductTracking::Serial === $product->getTracking()) {
+                $serials[$product->getId()->toRfc4122().' '.$movement->getLot()->getCode()] = [$product->getId(), $movement->getLot()->getCode()];
+            }
+        }
+        ksort($serials);
+        foreach ($serials as [$productId, $code]) {
+            $this->lots->lock($productId, $code);
+        }
+    }
+
+    /**
+     * Why the piece a sale took does not come back: a serial number is in stock once, and it was received again since.
+     * None for anything else.
+     */
+    private function alreadyBack(StockMovement $sale): ?string
+    {
+        $product = $sale->getProduct()->standingFor();
+        $lot = $this->lotKept($sale) ?? $sale->getLot();
+        if (null === $lot || ProductTracking::Serial !== $product->getTracking() || 1 !== new Number($this->movements->onHandOfLot($lot->getId()))->compare(0)) {
+            return null;
+        }
+
+        return \sprintf('the serial number %s of %s is in stock already, so it was not brought back a second time', $lot->getCode(), $product->getReference());
+    }
+
+    /**
+     * What a cancelled note took comes back, once.
+     *
+     * @return list<string> why a piece it took did not: received again since, it is in stock already
+     */
+    public function cancelled(Uuid $deliveryNoteId, Uuid $companyId): array
     {
         $written = $this->movements->ofSource(StockMovement::SOURCE_DELIVERY_NOTE, $deliveryNoteId, $companyId);
         if (array_any($written, static fn (StockMovement $movement): bool => StockMovementKind::In === $movement->getKind())) {
-            return;
+            return [];
         }
         $taken = array_values(array_filter($written, static fn (StockMovement $movement): bool => StockMovementKind::Out === $movement->getKind()));
         if ([] === $taken) {
-            return;
+            return [];
         }
 
         $now = $this->clock->now();
-        $this->transactions->run(function () use ($taken, $now, $companyId, $deliveryNoteId): void {
+
+        return $this->transactions->run(function () use ($taken, $now, $companyId, $deliveryNoteId): array {
+            $this->holdSerials($taken);
             // Every place the goods come back to is locked, in one fixed order, then the note's movements are read again:
             // another run of the same cancellation that held the locks first (a retry, a second worker) has returned them.
             $locks = [];
@@ -716,11 +767,22 @@ final readonly class MoveStockForDeliveryNotes
             }
             $written = $this->movements->ofSource(StockMovement::SOURCE_DELIVERY_NOTE, $deliveryNoteId, $companyId);
             if (array_any($written, static fn (StockMovement $movement): bool => StockMovementKind::In === $movement->getKind())) {
-                return;
+                return [];
             }
-            $returns = array_values(array_map(fn (array $deliveries): StockMovement => StockMovement::returnOfNote($deliveries, $now, $this->lotKept($deliveries[0])), $takenAt));
+            $returns = [];
+            $kept = [];
+            foreach ($takenAt as $deliveries) {
+                $inStock = $this->alreadyBack($deliveries[0]);
+                if (null !== $inStock) {
+                    $kept[] = $inStock;
+                    continue;
+                }
+                $returns[] = StockMovement::returnOfNote($deliveries, $now, $this->lotKept($deliveries[0]));
+            }
             $this->movements->save(...$returns);
             $this->told('stock.cancelled', $companyId, ...$returns);
+
+            return $kept;
         });
     }
 

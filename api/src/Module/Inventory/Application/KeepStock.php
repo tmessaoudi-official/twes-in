@@ -12,6 +12,7 @@ namespace App\Module\Inventory\Application;
 use App\Module\Inventory\Application\ReceiptCost\GoodsGoneSince;
 use App\Module\Inventory\Application\ReceiptCost\ReceiptCosts;
 use App\Module\Inventory\Application\ReceiptCost\StockCostSettings;
+use App\Module\Inventory\Application\StockSettings\StockQuarantineSettings;
 use App\Module\Inventory\Domain\Exception\InvalidStockMovement;
 use App\Module\Inventory\Domain\Exception\StockMovementCostKnown;
 use App\Module\Inventory\Domain\Model\StockLocation;
@@ -135,7 +136,8 @@ final readonly class KeepStock
             $last = [];
             foreach ($lines as $index => $line) {
                 try {
-                    $product = $this->products->ofIdInCompany($line->productId, $company->getId())
+                    // A sent order names what the vendor was sent; merged away since, its goods are the product kept's.
+                    $product = $this->products->ofIdInCompany($line->productId, $company->getId())?->standingFor()
                         ?? throw new InvalidStockMovement('productId', 'No product of this company has this id.', reason: 'unknown_choice');
                     if (null === $this->locations->ofIdInCompany($line->locationId, $company->getId())) {
                         throw new InvalidStockMovement('locationId', 'No stock location of this company has this id.', reason: 'unknown_choice');
@@ -143,12 +145,12 @@ final readonly class KeepStock
                     if (!$this->tracked($product)) {
                         continue;
                     }
-                    [$receipt, $typed] = $this->receiptAt($company, $line->productId, $line->locationId, $line->quantity, $actorUserId, $line->lot, $line->unitCost, $document, $line->costToComplete, null, $line->sourceId);
+                    [$receipt, $typed] = $this->receiptAt($company, $product->getId(), $line->locationId, $line->quantity, $actorUserId, $line->lot, $line->unitCost, $document, $line->costToComplete, null, $line->sourceId);
                 } catch (InvalidStockMovement $refused) {
                     throw new OrderedGoodsRefused($index, $refused);
                 }
                 $written[] = $receipt;
-                $last[$line->productId->toRfc4122()] = [$receipt, $typed, $index];
+                $last[$product->getId()->toRfc4122()] = [$receipt, $typed, $index];
             }
             foreach ($last as [$receipt, $typed, $index]) {
                 try {
@@ -521,7 +523,8 @@ final readonly class KeepStock
     }
 
     /**
-     * What is on hand of each product asked for, wherever it is; products of another company are never counted.
+     * What is on hand of each product asked for, wherever it is, what waits in quarantine as the company counts it;
+     * products of another company are never counted.
      *
      * @param list<Uuid> $productIds
      *
@@ -529,13 +532,7 @@ final readonly class KeepStock
      */
     public function totalsOf(Company $company, array $productIds): array
     {
-        return $this->movements->totalsOf($company->getId(), $productIds);
-    }
-
-    /** @return list<StockLevel> */
-    public function levels(Company $company): array
-    {
-        return $this->movements->levels($company->getId());
+        return $this->movements->totalsOf($company->getId(), $productIds, StockQuarantineSettings::counted($this->settings, $company));
     }
 
     /**

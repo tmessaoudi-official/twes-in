@@ -60,11 +60,17 @@ final readonly class MoveStockOnDeliveryNotes
     public function onCancelled(DeliveryNoteCancelled $event): void
     {
         try {
-            $this->move->cancelled($event->deliveryNoteId, $event->companyId);
+            $kept = $this->move->cancelled($event->deliveryNoteId, $event->companyId);
         } catch (\Throwable $failure) {
             $this->logger->error('Delivery note {number} was cancelled, but its stock could not be returned: {failure}.', ['number' => $event->number, 'failure' => $failure->getMessage(), 'exception' => $failure]);
             $this->failures->record($event->companyId, FailedMove::DeliveryNoteCancelled, $event->deliveryNoteId, $event->number);
             $this->told(fn () => $this->tell->deliveryNoteMovedNoStock($event->companyId, $event->deliveryNoteId, $event->number, $event->actorId));
+
+            return;
+        }
+        // Nobody is told: the piece is in stock once, as it should be, so nothing is left to do.
+        foreach ($kept as $reason) {
+            $this->logger->notice('Delivery note {number} was cancelled, but {reason}.', ['number' => $event->number, 'reason' => $reason]);
         }
     }
 

@@ -21,7 +21,8 @@ use App\Tenancy\Domain\Model\Company;
 
 /**
  * Whether goods in quarantine count as on hand where the stock is judged against what can be sold: the reorder point's
- * alert and effect, and « À surveiller »'s reorder point and days left. By default they are left out, as they wait for a
+ * alert and effect, « À surveiller »'s reorder point and days left, and what a document, a product's substitutes and the
+ * customer screen say there is. By default they are left out, as they wait for a
  * decision; a shop whose quarantine is goods to check that nearly always come back counts them, so putting them aside
  * raises nothing. A delivery never takes from quarantine in either choice. The key and the choices are written out
  * because the label gate reads them from the source.

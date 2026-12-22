@@ -54,10 +54,4 @@ final readonly class DoctrineVenueAreaRepository implements VenueAreaRepository
         $this->entityManager->persist($area);
         $this->entityManager->flush();
     }
-
-    public function remove(VenueArea $area): void
-    {
-        $this->entityManager->remove($area);
-        $this->entityManager->flush();
-    }
 }

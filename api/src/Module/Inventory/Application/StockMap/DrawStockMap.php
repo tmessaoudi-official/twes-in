@@ -376,7 +376,7 @@ final readonly class DrawStockMap
      *
      * @return list<string>
      *
-     * @throws InvalidStockLocation   when the first code has no number to count on from
+     * @throws InvalidStockLocation   when the first code has no number to count on from, or one of them is no place's code
      * @throws StockLocationCodeTaken naming the code that is already in use
      */
     private function codes(Company $company, StockLocation $source, string $firstCode, int $count): array
@@ -398,6 +398,11 @@ final readonly class DrawStockMap
         for ($made = 0; $made < $count; ++$made) {
             // Padded back to the width it was typed with, and never truncated: R99 is followed by R100.
             $code = $stem.str_pad((string) ((int) $number + $made), $width, '0', \STR_PAD_LEFT);
+            try {
+                StockLocation::namingOf($code, $source->getName());
+            } catch (InvalidStockLocation $refused) {
+                throw new InvalidStockLocation('firstCode', $refused->getMessage(), $refused->reason, $refused->params);
+            }
             if (isset($taken[$code])) {
                 throw new StockLocationCodeTaken($code);
             }

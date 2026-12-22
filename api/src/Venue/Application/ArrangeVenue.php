@@ -78,16 +78,6 @@ final readonly class ArrangeVenue implements DeclaresAuditActions
     }
 
     /**
-     * @return list<VenueSpot>
-     *
-     * @throws VenueAreaNotFound
-     */
-    public function spotsOf(Company $company, Uuid $areaId): array
-    {
-        return $this->spots->ofArea($this->area($company, $areaId)->getId());
-    }
-
-    /**
      * @throws VenueAreaNotFound
      * @throws VenueLevelTaken
      * @throws InvalidVenue

@@ -15,6 +15,7 @@ use App\Module\Inventory\Application\StockMovementNotFound;
 use App\Module\Inventory\Domain\Exception\InvalidStockMovement;
 use App\Module\Inventory\Domain\Exception\StockMovementNotTakenBack;
 use App\Module\Inventory\Domain\Model\StockMovement;
+use App\Module\Inventory\Domain\Repository\StockLotRepository;
 use App\Module\Inventory\Domain\Repository\StockMovementRepository;
 use App\Module\Products\Domain\ValueObject\ProductTracking;
 use App\Shared\Application\Effect;
@@ -42,6 +43,7 @@ final readonly class TakeBackStockMovement
 
     public function __construct(
         private StockMovementRepository $movements,
+        private StockLotRepository $lots,
         private Transactions $transactions,
         private ClockInterface $clock,
         private LiveChanges $liveChanges,
@@ -114,7 +116,8 @@ final readonly class TakeBackStockMovement
 
     /**
      * Each product's stock at each place held until the transaction ends, taken in one order, so two people taking back
-     * the two legs of one move wait for each other rather than both reading enough.
+     * the two legs of one move wait for each other rather than both reading enough. A serial number is held first, as a
+     * receipt holds it, so a piece coming back and the same piece received are read one after the other.
      *
      * @param list<StockMovement> $legs
      */
@@ -122,6 +125,9 @@ final readonly class TakeBackStockMovement
     {
         $places = [];
         foreach ($legs as $leg) {
+            if (null !== $leg->getLot() && ProductTracking::Serial === $leg->getProduct()->getTracking()) {
+                $this->lots->lock($leg->getProduct()->getId(), $leg->getLot()->getCode());
+            }
             $places[$leg->getProduct()->getId()->toRfc4122().' '.$leg->getLocation()->getId()->toRfc4122()] = $leg;
         }
         ksort($places);

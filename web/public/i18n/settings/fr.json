@@ -114,7 +114,7 @@
       "shortage_place": "Manque compté sur",
       "shortage_place_hint": "Ce qu’aucun emplacement ne contient sort quand même et laisse un stock négatif : sur l’emplacement principal de l’article, là où il vit, ou sur l’emplacement par défaut de l’établissement.",
       "quarantine_on_hand": "Quarantaine dans le stock disponible",
-      "quarantine_on_hand_hint": "Les marchandises en quarantaine attendent une décision : les laisser hors du stock qui déclenche le point de commande et les jours restants de « À surveiller », ou les compter, là où elles reviennent presque toujours. Une livraison ne les prend jamais."
+      "quarantine_on_hand_hint": "Les marchandises en quarantaine attendent une décision : les laisser hors du stock qui déclenche le point de commande et les jours restants de « À surveiller », et de celui qu’annoncent les documents, les produits de remplacement et l’écran client, ou les compter, là où elles reviennent presque toujours. Une livraison ne les prend jamais."
     },
     "customer_screen": {
       "show_stock": "Dire sur l’écran client si un produit est en stock ou non",
