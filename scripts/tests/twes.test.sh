@@ -71,6 +71,8 @@ case "$mode" in
     # AGAIN_UNLOGGED: started, its line of history lost to a full disk, which stops nothing.
     if [[ -n "${AGAIN_UNLOGGED:-}" ]]; then exit 0; elif [[ "${AGAIN_EXIT:-0}" == 0 ]]; then echo "t started $rev again" >> "$records/history"; else echo "t failed $rev again" >> "$records/history"; exit 1; fi ;;
   --compose)
+    # As the real one refuses a commit it holds no record of: only a release deployed here is reached.
+    grep -qE " (deployed|started) $rev " "$records/history" 2>/dev/null || { echo "deploy: refused — $rev was never deployed here" >&2; exit 1; }
     # Compose hands a container its caller's input on exec and run, and reads it whole: a call twes did not mean to feed
     # takes the answers typed or pasted after it (move-check, 2026-12-10). Each such call here eats its input as compose
     # does; a case that reads what it was fed finds it on its own input.
@@ -326,8 +328,13 @@ d=$(installed); rm -f "$d/etc/state/twes.log"; mkdir "$d/etc/state/twes.log"
 out=$(twes "$d" start); check "a log that cannot be written: started all the same" $? 0 "$out" "running: https://localhost here"
 # What a state file says is read back later: each is written whole beside itself and moved (put, note), never emptied
 # first; a list only grows (>>), and the locks hold nothing.
-out=$(grep -nE '[^>2&]> *"\$state/' "$HERE/onprem/twes" "$HERE/onprem/lib/"*.sh | grep -v '\.lock"')
+in_place='(^|[^>])>[|]?[[:space:]]*"?\$\{?state\}?"?/'
+out=$(grep -nE "$in_place" "$HERE/onprem/twes" "$HERE/onprem/lib/"*.sh | grep -v '\.lock"')
 check "no state file is written in place" 0 0 "[$out]" "[]"
+out=$(printf '%s\n' 'echo x > "$state/f"' 'echo x >"${state}/f"' 'echo x > $state/f' 'echo x > "$state"/f' 'echo x > "${state}"/f' 'echo x >| "$state/f"' '>"$state/f"' | grep -cE "$in_place")
+check "  however the redirect is quoted" 0 0 "[$out]" "[7]"
+out=$(printf '%s\n' 'echo x >> "$state/f"' 'put f "$x"' '[[ a > b ]] && cat "$state/f"' | grep -cE "$in_place")
+check "  a line added to a list or a file read is none" 0 0 "[$out]" "[0]"
 # An installer run again used to move the checkout to the newest release, which was never deployed here: every start,
 # backup and update was then refused.
 moved() { # a shop running the old release, its record there, the checkout left at the newest
