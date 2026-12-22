@@ -24,10 +24,4 @@ final readonly class ReportDrill
             throw new \LogicException('Filters narrow a list; the documents behind a row take none.');
         }
     }
-
-    /** The same place, for a row read from the period compared alone. */
-    public function ofThePeriodCompared(): self
-    {
-        return new self($this->list, $this->filters, true);
-    }
 }

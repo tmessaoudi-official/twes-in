@@ -40,7 +40,7 @@ final readonly class RunReport
         }
         foreach ($previous ?? [] as $row) {
             if (!isset($seen[$row->key])) {
-                $rows[] = ['row' => new ReportRow($row->key, self::labelsOnly($columns, $row->cells), $row->drill?->ofThePeriodCompared()), 'previous' => $row->cells];
+                $rows[] = ['row' => new ReportRow($row->key, self::labelsOnly($columns, $row->cells), null === $row->drill ? null : new ReportDrill($row->drill->list, $row->drill->filters, compared: true)), 'previous' => $row->cells];
             }
         }
 
