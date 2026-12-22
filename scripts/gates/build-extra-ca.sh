@@ -5,8 +5,10 @@
 #   - every RUN of a Dockerfile under infra/ that downloads (npm, composer, install-php-extensions, Install-Module, curl,
 #     wget, pip) mounts the secret: `--mount=type=secret,id=extra_ca`, absent on a computer and in CI, so their builds are
 #     unchanged;
-#   - no Dockerfile, compose file or the Makefile switches a TLS check off (strict-ssl false, NODE_TLS_REJECT_UNAUTHORIZED,
-#     --insecure, secure-http false, sslverify false);
+#   - no file saying how something runs switches a TLS check off (strict-ssl false, NODE_TLS_REJECT_UNAUTHORIZED,
+#     curl's --insecure or -k, secure-http false, sslverify false, GIT_SSL_NO_VERIFY): the Dockerfiles, everything at the
+#     root (each compose file, the Makefile), under infra/, scripts/ and .github/, and npm's, Composer's and the API's
+#     settings in api/ and web/. Tests are left out: some reach a certificate of their own on the loopback;
 #   - compose.extra-ca.yaml, which the Makefile adds when CCS_EXTRA_CA_FILE names a file, gives the secret to every
 #     service compose.yaml builds, and names no service compose.yaml does not define (it also goes with compose.yaml
 #     alone, `make up-images`, where such a service is built from ./Dockerfile and the stack does not start);
@@ -38,8 +40,9 @@ import os, re, sys
 root = sys.argv[1]
 FETCH = re.compile(r'\bnpm\s+(ci|install)\b|\bcomposer\s+(install|update|require)\b|\binstall-php-extensions\b'
                    r'|\bInstall-Module\b|\bcurl\s|\bwget\s|\bpip3?\s+install\b')
-TLS_OFF = re.compile(r'strict-ssl\s*(=|\s)\s*false|NODE_TLS_REJECT_UNAUTHORIZED|--insecure\b|secure-http\s*(=|\s)\s*false'
-                     r'|sslverify\s*(=|\s)\s*(false|0)', re.I)
+OFF = r'["\']?\s*[=:\s]\s*["\']?(false|0)\b'  # the value, as a shell, YAML, JSON or an ini file writes it
+TLS_OFF = re.compile(r'strict[-_]ssl' + OFF + r'|NODE_TLS_REJECT_UNAUTHORIZED|--insecure\b|secure-http' + OFF
+                     + r'|sslverify' + OFF + r'|GIT_SSL_NO_VERIFY|\bcurl\s([^|;&]*\s)?-(?-i:[a-zA-Z]*k[a-zA-Z]*)\b', re.I)
 
 def dockerfiles():
     out = []
@@ -67,13 +70,22 @@ for path in files:
         if re.match(r'\s*RUN\b', instr) and FETCH.search(instr) and 'type=secret,id=extra_ca' not in instr:
             print('%s:%d downloads without --mount=type=secret,id=extra_ca: a proxy re-terminating TLS refuses it' % (rel, start + 1))
 
-for name in ('compose.yaml', 'compose.extra-ca.yaml', 'Makefile'):
-    p = os.path.join(root, name)
-    if not os.path.exists(p):
-        continue
-    for n, line in enumerate(open(p, encoding='utf-8'), 1):
+def runs():
+    """Every other file saying how something runs, by its path from the root; this gate, which names the switches, aside."""
+    top = [f for f in os.listdir(root) if not f.endswith('.md')]
+    top += [os.path.join(part, f) for part in ('api', 'web') if os.path.isdir(os.path.join(root, part))
+            for f in os.listdir(os.path.join(root, part)) if f in ('.npmrc', 'composer.json', 'package.json') or f.startswith('.env')]
+    out = [f for f in top if os.path.isfile(os.path.join(root, f))]
+    for part in ('infra', 'scripts', '.github'):
+        for dp, dn, fn in os.walk(os.path.join(root, part)):
+            dn[:] = [x for x in dn if x != 'tests']
+            out += [os.path.relpath(os.path.join(dp, f), root) for f in fn if not f.endswith('.md')]
+    return sorted(set(out) - {os.path.relpath(f, root) for f in files} - {'scripts/gates/build-extra-ca.sh'})
+
+for name in runs():
+    for n, line in enumerate(open(os.path.join(root, name), encoding='utf-8', errors='replace'), 1):
         if not line.lstrip().startswith('#') and TLS_OFF.search(line.split(' #')[0]):
-            print('%s:%d switches a TLS check off: hand the CA to the build instead (extra_ca)' % (name, n))
+            print('%s:%d switches a TLS check off: hand over the CA instead (extra_ca)' % (name, n))
 
 # compose.yaml's built services, read by indentation: a service at two spaces, its `build:` at four.
 # The services the Makefile's default COMPOSE_FILE builds: compose.yaml and compose.live.yaml. A service builds when it

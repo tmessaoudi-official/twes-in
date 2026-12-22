@@ -153,6 +153,20 @@ out=$(run "$d"); check "switching TLS checks off is refused, even beside the CA"
 d=$(tree); printf 'web:\n\tnpm config set strict-ssl false\n' >> "$d/Makefile"
 out=$(run "$d"); check "strict-ssl false in the Makefile is refused" $? 1 "$out" "Makefile:5 switches a TLS check off"
 
+# Every file that says how something runs is read: each compose file, the scripts, npm's and Composer's settings, CI.
+off() { # path, line: the line written at the end of that file
+  local d; d=$(tree); mkdir -p "$d/$(dirname "$1")"; printf '%s\n' "$2" >> "$d/$1"; echo "$d"
+}
+while IFS='|' read -r file line; do
+  d=$(off "$file" "$line")
+  out=$(run "$d"); check "a TLS check switched off in $file is refused ($line)" $? 1 "$out" "$file:$(wc -l < "$d/$file") switches a TLS check off"
+done < <(printf '%s\n' 'compose.live.yaml|      NODE_TLS_REJECT_UNAUTHORIZED: "0"' 'infra/monitor/compose.yaml|      NODE_TLS_REJECT_UNAUTHORIZED: "0"' \
+  'compose.onprem.yaml|      NPM_CONFIG_STRICT_SSL: "false"' 'infra/web/live.sh|npm config set strict-ssl false' 'infra/api/live-entrypoint.sh|git -c http.sslVerify=false fetch' \
+  'web/.npmrc|strict-ssl=false' '.npmrc|strict-ssl = false' 'api/composer.json|  "secure-http": false' 'scripts/onprem/twes|  curl -fsSk https://example.test/x' \
+  'scripts/backup/drill.compose.yaml|      GIT_SSL_NO_VERIFY: "1"' '.github/workflows/ci.yml|      - run: curl --insecure https://example.test')
+d=$(off infra/web/live.sh '# never strict-ssl false here: the CA is handed over instead')
+out=$(run "$d"); check "a comment naming a switch is not one" $? 0 "$out" "OK"
+
 d=$(tree); printf '  pdf:\n    build:\n      context: .\n' >> "$d/compose.yaml"
 out=$(run "$d"); check "a built service the overlay leaves without the secret is refused" $? 1 "$out" "service pdf,"
 
