@@ -109,10 +109,6 @@ final class AttachmentsTest extends TestCase
 
         self::assertSame([], $this->attachments->of($this->acme, 'expense', $this->expenseId));
         self::assertCount(1, $this->storage->contents, 'a stored file is never removed');
-        $this->attachments->attach($this->acme, 'expense', $this->expenseId, 'b.pdf', self::PDF, null);
-        $this->attachments->attach($this->acme, 'expense', $this->expenseId, 'c.pdf', self::PDF, null);
-        $this->attachments->detachAll($this->acme, 'expense', $this->expenseId);
-        self::assertSame([], $this->records->attachments, 'deleting a subject takes its files taken off with it');
     }
 
     public function testAFileTakenOffIsKeptOutOfWhatIsReadUntilItIsPutBackWhereItWas(): void

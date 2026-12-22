@@ -75,9 +75,4 @@ final class InMemoryAttachments implements AttachmentRepository
             $this->attachments[] = $attachment;
         }
     }
-
-    public function remove(Attachment $attachment): void
-    {
-        $this->attachments = array_values(array_filter($this->attachments, static fn (Attachment $a) => $a !== $attachment));
-    }
 }

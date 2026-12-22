@@ -107,10 +107,4 @@ final readonly class DoctrineAttachmentRepository implements AttachmentRepositor
         $this->entityManager->persist($attachment);
         $this->entityManager->flush();
     }
-
-    public function remove(Attachment $attachment): void
-    {
-        $this->entityManager->remove($attachment);
-        $this->entityManager->flush();
-    }
 }

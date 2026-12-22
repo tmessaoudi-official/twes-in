@@ -43,6 +43,4 @@ interface AttachmentRepository
     public function fileIdsOfEntities(string $entityType, array $entityIds): array;
 
     public function save(Attachment $attachment): void;
-
-    public function remove(Attachment $attachment): void;
 }

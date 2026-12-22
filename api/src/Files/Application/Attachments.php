@@ -152,14 +152,6 @@ final readonly class Attachments
         return $this->attachments->removedSince($company->getId(), $entityType, $since);
     }
 
-    /** Deletes a subject's attachments for good, those taken off included: the subject itself is going. */
-    public function detachAll(Company $company, string $entityType, Uuid $entityId): void
-    {
-        foreach ($this->attachments->ofEntityWithRemoved($company->getId(), $entityType, $entityId) as $attachment) {
-            $this->attachments->remove($attachment);
-        }
-    }
-
     private function tooMany(): AttachmentRefused
     {
         return new AttachmentRefused(\sprintf('At most %d files are attached to one record.', $this->perSubject), AttachmentRefused::TOO_MANY_FILES, ['max' => $this->perSubject]);
