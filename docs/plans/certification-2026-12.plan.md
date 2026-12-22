@@ -50,7 +50,7 @@ A security finding is named here in general terms only (docs/SPEC.md § 7, 2026-
 Where each stopped, on 2026-12-22:
 
 - L0: every pin and package at its newest stable release; the scans read the published images, so they turn green once this lands and the images are built again.
-- L1: the web suite and the race tests pass whole; the API suite, the licence gates and the browser tests are read from CI on this branch.
+- L1: the API and web suites, the licence gates, the race tests, the production images, the restore drill and the deployment, monitoring and staging checks pass; of 352 browser tests here, 350 passed in one run and the two others once corrected (one said an old wording, the other met a full disk). Not run: the update rehearsal, the chaos run, the release-candidate lane.
 - L2: one round read and fixed; no second clean round.
 - L3: the API read in three rounds, the web and the operations in one; no area had two clean rounds.
 - L4: not started, but for the API's third round.

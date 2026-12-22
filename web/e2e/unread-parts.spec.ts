@@ -117,7 +117,7 @@ test('a new product is not created while its article defaults could not be read,
   await page.getByTestId('record-save').click();
 
   await expect(toast(page)).toContainText(
-    'Rien n’est créé tant que les valeurs par défaut des articles n’ont pas été lues\u00a0: rechargez la page.',
+    'Rien n’est créé tant que les valeurs par défaut des produits n’ont pas été lues\u00a0: rechargez la page.',
   );
   await expect(page).toHaveURL(/\/products\/new$/);
   expect(posts).toEqual([]);
