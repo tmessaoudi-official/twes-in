@@ -15,6 +15,7 @@ use App\Module\Expenses\Domain\Repository\ExpenseRepository;
 use App\Module\Expenses\Domain\ValueObject\TejOperationCode;
 use App\Module\Expenses\Domain\ValueObject\WithholdingOperation;
 use App\Module\Vendors\Domain\Model\Vendor;
+use App\Shared\Domain\Model\PostalAddress;
 use App\Shared\Domain\Service\TypedText;
 use App\Tenancy\Domain\Model\Company;
 
@@ -27,6 +28,9 @@ use App\Tenancy\Domain\Model\Company;
  * Nothing is written while any of those payments lacks what the platform asks for: its operation code, or its
  * supplier's matricule, address, email or phone. Each such payment is named with what it lacks instead, since a
  * month's initial filing is made once and anything left out has to be rectified on the platform afterwards.
+ *
+ * A payment made to a vendor merged away since is declared under the vendor recorded, as the books keep it. Its card can
+ * no longer be completed, so what it lacks is read from the vendor kept, the same business, which the refusal names too.
  */
 final readonly class DeclareTejWithholdings
 {
@@ -78,7 +82,7 @@ final readonly class DeclareTejWithholdings
                     'paidOn' => (string) $expense->getPaidOn()?->format('Y-m-d'),
                     'description' => $expense->getDescription(),
                     'reference' => $expense->getReference(),
-                    'vendorName' => $expense->getVendor()?->getProfile()->name,
+                    'vendorName' => $expense->getVendor()?->standingFor()->getProfile()->name,
                     'problems' => $problems,
                 ];
                 continue;
@@ -100,8 +104,8 @@ final readonly class DeclareTejWithholdings
         if (null === $vendor) {
             $problems[] = 'vendor_missing';
         } else {
-            $profile = $vendor->getProfile();
-            $matricule = $profile->identifiers[TejMatricule::KEY] ?? null;
+            $email = self::email($vendor);
+            $matricule = self::matricule($vendor);
             $parsed = null === $matricule ? null : TejMatricule::parse($matricule);
             $problems[] = match (true) {
                 null === $matricule => 'vendor_matricule_missing',
@@ -111,11 +115,11 @@ final readonly class DeclareTejWithholdings
             };
             $problems[] = '' === self::address($vendor) ? 'vendor_address_missing' : null;
             $problems[] = match (true) {
-                null === $profile->email => 'vendor_email_missing',
-                1 !== preg_match(self::EMAIL, $profile->email) => 'vendor_email_unaccepted',
+                null === $email => 'vendor_email_missing',
+                !self::takesEmail($email) => 'vendor_email_unaccepted',
                 default => null,
             };
-            $problems[] = null === $profile->phone ? 'vendor_phone_missing' : null;
+            $problems[] = null === self::phone($vendor) ? 'vendor_phone_missing' : null;
         }
         $problems[] = null === $expense->getWithholdingOperationCode() ? 'operation_code_missing' : null;
         $problems[] = null === self::rate($expense->getWithholdingRate()) ? 'withholding_rate_too_precise' : null;
@@ -130,7 +134,7 @@ final readonly class DeclareTejWithholdings
         // problems() found all of these present.
         $vendor = $expense->getVendor() ?? throw new \LogicException('A declared payment names its vendor.');
         $profile = $vendor->getProfile();
-        $matricule = TejMatricule::parse($profile->identifiers[TejMatricule::KEY] ?? '') ?? throw new \LogicException('A declared vendor has its matricule.');
+        $matricule = TejMatricule::parse((string) self::matricule($vendor)) ?? throw new \LogicException('A declared vendor has its matricule.');
         $paidOn = $expense->getPaidOn() ?? throw new \LogicException('A declared expense is paid.');
         $code = $expense->getWithholdingOperationCode() ?? throw new \LogicException('A declared payment names its operation.');
         $rate = $expense->getWithholdingRate() ?? '0';
@@ -161,8 +165,8 @@ final readonly class DeclareTejWithholdings
             (string) $matricule->category,
             $profile->legalName ?? $profile->name,
             self::address($vendor),
-            (string) $profile->email,
-            (string) $profile->phone,
+            (string) self::email($vendor),
+            (string) self::phone($vendor),
             $paidOn,
             $expense->getId()->toRfc4122(),
             $operations,
@@ -195,10 +199,43 @@ final readonly class DeclareTejWithholdings
         return str_contains($written, '.') ? rtrim(rtrim($written, '0'), '.') : $written;
     }
 
-    /** The lines, then the postal code and the city, on one line. */
+    /** The vendor's own matricule, or the kept vendor's where the platform would not take it. */
+    private static function matricule(Vendor $vendor): ?string
+    {
+        $own = $vendor->getProfile()->identifiers[TejMatricule::KEY] ?? null;
+
+        return null !== $own && null !== TejMatricule::parse($own)?->category ? $own : $vendor->standingFor()->getProfile()->identifiers[TejMatricule::KEY] ?? null;
+    }
+
+    /** The vendor's own e-mail, or the kept vendor's where the platform would not take it. */
+    private static function email(Vendor $vendor): ?string
+    {
+        $own = $vendor->getProfile()->email;
+
+        return null !== $own && self::takesEmail($own) ? $own : $vendor->standingFor()->getProfile()->email;
+    }
+
+    private static function takesEmail(string $email): bool
+    {
+        return 1 === preg_match(self::EMAIL, $email);
+    }
+
+    private static function phone(Vendor $vendor): ?string
+    {
+        return $vendor->getProfile()->phone ?? $vendor->standingFor()->getProfile()->phone;
+    }
+
+    /** The vendor's own address, or the kept vendor's when it has none, never half of each. */
     private static function address(Vendor $vendor): string
     {
-        $address = $vendor->getProfile()->address;
+        $own = self::written($vendor->getProfile()->address);
+
+        return '' !== $own ? $own : self::written($vendor->standingFor()->getProfile()->address);
+    }
+
+    /** The lines, then the postal code and the city, on one line. */
+    private static function written(PostalAddress $address): string
+    {
         $city = TypedText::trimmed(($address->postalCode ?? '').' '.($address->city ?? ''));
 
         return implode(', ', array_filter([$address->line1, $address->line2, $city], static fn (?string $part): bool => null !== $part && '' !== $part));

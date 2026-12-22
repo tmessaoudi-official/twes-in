@@ -155,6 +155,37 @@ final class DeclareTejWithholdingsTest extends TestCase
         self::assertSame([$expense->getId()->toRfc4122() => ['vendor_category_unknown']], array_column($this->refused(2026, 9)->expenses, 'problems', 'expenseId'));
     }
 
+    /**
+     * A payment recorded to a vendor merged away since is declared under that vendor, with what its frozen card lacks,
+     * or wrote as the platform takes none, said by the vendor kept: the same business, whose card can still be completed.
+     */
+    public function testWhatAVendorMergedAwayLacksIsSaidByTheVendorKept(): void
+    {
+        $quick = Vendor::create($this->acme, 'FRN-0002', new VendorProfile('Sotumag Sfax', email: 'ali!compta@exemple.tn', phone: '+216 74 000 000'), $this->now);
+        $this->paid('1500', '2026-09-02', '1', TejOperationCode::Rs7_000001, vendor: $quick);
+        self::mergedInto($quick, $this->sotumag);
+
+        $certificate = $this->declare(2026, 9)->certificates[0];
+
+        self::assertSame(
+            ['7654321B', 'PM', 'Sotumag Sfax', '4, rue de Marseille, 1000 Tunis', 'achats@sotumag.tn', '+216 74 000 000'],
+            [$certificate->beneficiary, $certificate->beneficiaryCategory, $certificate->beneficiaryName, $certificate->beneficiaryAddress, $certificate->beneficiaryEmail, $certificate->beneficiaryPhone],
+        );
+    }
+
+    /** What neither card says stops the month on the vendor kept, the one of the two that can be completed. */
+    public function testWhatNeitherCardSaysIsAskedOfTheVendorKept(): void
+    {
+        $kept = Vendor::create($this->acme, 'FRN-0004', new VendorProfile('Kiosque du Lac', email: 'ali!compta@exemple.tn'), $this->now);
+        $quick = Vendor::create($this->acme, 'FRN-0005', new VendorProfile('Kiosque', phone: '71 000 000'), $this->now);
+        $this->paid('1500', '2026-09-02', '1', TejOperationCode::Rs7_000001, vendor: $quick);
+        self::mergedInto($quick, $kept);
+
+        $refused = $this->refused(2026, 9)->expenses;
+
+        self::assertSame([['Kiosque du Lac', ['vendor_matricule_missing', 'vendor_address_missing', 'vendor_email_unaccepted']]], array_map(static fn (array $expense): array => [$expense['vendorName'], $expense['problems']], $refused));
+    }
+
     public function testACompanyWithoutItsMatriculeOrOutsideTunisiaOrWithNothingToDeclareIsRefused(): void
     {
         self::assertSame(['nothing_to_declare', ['year' => 2026, 'month' => 9]], [($r = $this->refused(2026, 9))->reason, $r->params]);
@@ -184,6 +215,13 @@ final class DeclareTejWithholdingsTest extends TestCase
         $this->stored[] = $expense;
 
         return $expense;
+    }
+
+    /** The records engine writes the link and switches the vendor off, as no method of the vendor does. */
+    private static function mergedInto(Vendor $merged, Vendor $kept): void
+    {
+        new \ReflectionProperty(Vendor::class, 'mergedInto')->setValue($merged, $kept);
+        new \ReflectionProperty(Vendor::class, 'isActive')->setValue($merged, false);
     }
 
     private function declare(int $year, int $month): \App\Module\Expenses\Application\Tej\TejDeclaration

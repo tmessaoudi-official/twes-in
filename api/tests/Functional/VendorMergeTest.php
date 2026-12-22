@@ -383,6 +383,32 @@ final class VendorMergeTest extends ApiTestCase
     }
 
     /**
+     * A withholding paid to a card written in a hurry, merged since into the complete one: the frozen card can be
+     * completed no more, so the month's declaration says what it lacks from the vendor kept rather than stop for good.
+     */
+    public function testTheMonthsWithholdingsAreDeclaredThoughTheVendorMergedAwayWasIncomplete(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->vendorId('F-001'), $this->vendorId('F-003')];
+        $this->em()->getConnection()->update('vendor', ['email' => 'achats@sotumag.tn', 'phone' => '+21671000000', 'address_line1' => '4, rue de Marseille', 'address_city' => 'Tunis'], ['id' => $kept]);
+        $expense = $this->anExpense($merged, record: true);
+        $today = self::dayOf($this->company);
+        $this->postJson($this->path("expenses/$expense/pay"), ['paymentMethod' => 'transfer', 'paidOn' => $today, 'withholdingRate' => '1', 'withholdingOperationCode' => 'RS7_000001']);
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        $this->merged($kept, [$merged]);
+
+        $this->exportFile($this->path('exports/tej.xml?month='.substr($today, 0, 7)));
+
+        self::assertResponseIsSuccessful();
+        $xml = (string) $this->client->getResponse()->getContent();
+        // Declared under the vendor recorded, as the books keep it, with the matricule and the contact of the one kept.
+        foreach (['Sotumag Gabès', '4, rue de Marseille', 'achats@sotumag.tn', "<Ref_certif_chez_declarant>$expense</Ref_certif_chez_declarant>"] as $said) {
+            self::assertStringContainsString($said, $xml);
+        }
+        self::assertSame(2, substr_count($xml, '<Identifiant>1234567A</Identifiant>'), 'the company, which has the same matricule in these cases, and the vendor kept');
+    }
+
+    /**
      * A company may ask its screens to name the vendor a record was made with, by its own name, rather than the one kept:
      * every list and record shows it and sorts by it, while pickers still offer the vendor kept alone.
      */
