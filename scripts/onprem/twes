@@ -610,6 +610,7 @@ start() {
   note lan-host "$address"
   why=$(backup_folder_ready) || backup_folder_missing "$why"
   resume_cut_update
+  return_checkout
   # Said by its status, never left to errexit: tick calls this in a condition, where a failing line is passed over.
   LAN_HOST=$address bash "$deploy" --again "$values" || { exec 9>&-; return 1; }
   note started-at "$(now)"
@@ -639,6 +640,19 @@ tell_address() { # the address the installation runs at
   [[ "$before" != "$1" ]] || return 0
   [[ -z "$before" ]] || tell installation.address_moved "from=$before" "to=$1"
   note address-told "$1"
+}
+
+# The checkout back on the release that runs here when it sits on one never deployed here: an installer run again used to
+# move it to the newest release, and every start, backup and update was then refused, this release having no record. An
+# update under way, or cut short, has written its own way on.
+return_checkout() {
+  local at ran
+  [[ ! -s "$state/update-in-progress" ]] || return 0
+  ran=$(running)
+  at=$(git -C "$root" rev-parse HEAD)
+  [[ -n "$ran" && "$at" != "$ran" && ! -f "$records/$at.env" && -s "$records/$ran.env" ]] || return 0
+  say "the checkout was at $(tag_of "$at"), never deployed here: back to $(tag_of "$ran"), which runs"
+  git -C "$root" checkout --quiet --detach "$ran" || refuse "the checkout could not go back to $(tag_of "$ran"): read git's answer above"
 }
 
 # A restore stops every container and outlasts a quarter hour: held, tick would otherwise start the installation again in
@@ -712,6 +726,7 @@ update() {
   # Asked under the lock, which twes hold on waits for: a hold taken since is never passed over.
   ! on_hold || refuse "$(held_why "no update until twes hold off")"
   resume_cut_update held
+  return_checkout
   git -C "$root" fetch --quiet --tags origin || { say "the releases could not be read (no network?): nothing changed"; return 1; }
   # The whole list read, its first line kept: head leaving at the first line cut git off mid-write once the list passed
   # one write (about 300 tags), and pipefail with set -e stopped the update on its SIGPIPE.
@@ -1112,6 +1127,7 @@ tick() {
   awake=$(awake_since)
   if on_hold; then say "$(held_why "nothing done until twes hold off")"; return 0; fi
   resume_cut_update held
+  return_checkout
   address=$(lan_address)
   if [[ "$address" != "$(recall lan-host)" ]]; then
     say "the network address moved from $(recall lan-host) to $address"

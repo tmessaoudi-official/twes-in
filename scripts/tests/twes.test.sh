@@ -314,6 +314,20 @@ out=$(twes "$d" start); check "Docker up already: no word about waiting" $? 0 "$
 # A full disk takes no line more in the log: what is said is on the terminal, and nothing stops for it.
 d=$(installed); rm -f "$d/etc/state/twes.log"; mkdir "$d/etc/state/twes.log"
 out=$(twes "$d" start); check "a log that cannot be written: started all the same" $? 0 "$out" "running: https://localhost here"
+# An installer run again used to move the checkout to the newest release, which was never deployed here: every start,
+# backup and update was then refused.
+moved() { # a shop running the old release, its record there, the checkout left at the newest
+  local d; d=$(installed); echo "TWES_REVISION=$(git -C "$d/twes-in" rev-parse HEAD)" > "$d/etc/releases/$(git -C "$d/twes-in" rev-parse HEAD).env"
+  git -C "$d/twes-in" checkout -q --detach "$NEW"; echo "$d"
+}
+d=$(moved)
+out=$(twes "$d" start); check "a checkout moved to a release never deployed here: started again at the one that runs" $? 0 "$out" "back to $OLD, which runs"
+[[ "$(at_tag "$d")" == "$OLD" ]]; check "  the checkout back on it" $? 0 "$(at_tag "$d")" ""
+d=$(moved)
+out=$(twes "$d" tick); check "  by a tick too" $? 0 "$(at_tag "$d")" "$OLD"
+d=$(moved)
+out=$(BACKUP_LABEL=$LABEL twes "$d" update); check "  and an update, backed up from the release that runs" $? 0 "$out" "updated to $NEW"
+check "    its way back written down" 0 0 "$(cat "$d/etc/state/last-update")" "$NEW $(git -C "$d/twes-in" rev-parse "$OLD^{commit}") $LABEL"
 
 # The values file holds every key of the shop: written again on a full disk, it stays as it was.
 d=$(installed); mkdir -p "$TMPDIR/second-disk"; sed -i "s|^BACKUP_DIRECTORY=.*|BACKUP_DIRECTORY=$TMPDIR/second-disk|" "$d/etc/install.env"; cp "$d/etc/install.env" "$TMPDIR/values.before"
@@ -1156,6 +1170,21 @@ d=$(SIGN_NEW=other installed); git -C "$d/twes-in" checkout -q --detach "$NEW"; 
 d=$(installed); cp "$TMPDIR/other-key.asc" "$d/twes-in/infra/onprem/release-key.asc"
 git -C "$d/twes-in" commit -qam "another key"; sign "$d/twes-in" v2026.10.22.1 other; git -C "$d/twes-in" checkout -q --detach v2026.10.22.1
 out=$(checkout_check "$d"); check "  a tag signed by the key a forged checkout carries refused" $? 5 "$out" ""
+# Run again on a computer already installed, it leaves the release that runs where it is: a newer one is twes update's to
+# take, with its backup, and a checkout moved without it refuses every start.
+at_release() { ln -sfn etc "$1/.twes-in"; installer_runs atRelease "$1"; } # shop folder
+d=$(installed); out=$(at_release "$d"); check "installer run again on a shop, a newer release out: the checkout stays" $? 0 "$(at_tag "$d")" "$OLD"
+out=$(twes "$d" start); check "  and the shop still starts" $? 0 "$out" "running:"
+out=$(checkout_check "$d"); check "  its tag verified as before" $? 0 "$out" ""
+d=$(installed); git -C "$d/twes-in" checkout -q --detach "$NEW"; out=$(at_release "$d"); check "  a checkout moved earlier goes back to the release that runs" $? 0 "$(at_tag "$d")" "$OLD"
+d=$(installed); git -C "$d/twes-in" checkout -q --detach "$NEW"; echo "$NEW x $LABEL" > "$d/etc/state/update-in-progress"
+out=$(at_release "$d"); check "  an update cut short left to the start that takes it back" $? 0 "$(at_tag "$d")" "$NEW"
+d=$(installed); git -C "$d/twes-in" checkout -q --detach "$NEW"; echo "t deployed $(git -C "$d/twes-in" rev-parse HEAD) release" >> "$d/etc/releases/history"
+git -C "$d/twes-in" checkout -q --detach "$OLD"; echo "$NOON" > "$d/etc/state/hold"
+out=$(at_release "$d"); check "  a restore under way left where it is" $? 0 "$(at_tag "$d")" "$OLD"
+d=$(shop); git -C "$d/twes-in" checkout -q --detach "$OLD"; out=$(at_release "$d"); check "  nothing deployed: the newest release" $? 0 "$(at_tag "$d")" "$NEW"
+d=$(shop); git -C "$d/twes-in" checkout -q --detach "$OLD"; mkdir -p "$d/etc/releases"; echo "t failed $(git -C "$d/twes-in" rev-parse HEAD) release" > "$d/etc/releases/history"
+out=$(at_release "$d"); check "  only a first install that failed: the newest release too" $? 0 "$(at_tag "$d")" "$NEW"
 
 # Windows PowerShell 5.1 reads a script without a byte-order mark in the computer's ANSI code page.
 # grep answers 1 when no line holds anything else, 2 when it could not read the file.

@@ -19,7 +19,8 @@
     1. WSL and its Ubuntu (a restart of Windows may be asked, then Ubuntu opened once to make its user);
     2. Desktop: Docker Desktop (started once by hand, its terms accepted, "Start Docker Desktop when you sign in" ticked);
     3. git, gpg, curl and flock inside Ubuntu;
-    4. the checkout, in Ubuntu's own home (never under /mnt/c), at the newest release;
+    4. the checkout, in Ubuntu's own home (never under /mnt/c), at the newest release, or at the one that runs here on a
+       computer already installed (twes update is what takes a newer one, its backup first);
        Wsl: then WSL's settings (.wslconfig) and Docker Engine, through the checkout's scripts/onprem/wsl-engine.sh;
     5. scripts/onprem/twes install there: the shop's facts, the release key once its fingerprint is confirmed, the
        release, the operator (Wsl: and systemd's units, sudo asking Ubuntu's password);
@@ -227,15 +228,22 @@ if ((Invoke-Ubuntu 'command -v git && command -v gpg && command -v curl && comma
     }
 }
 
-# --- 4. The checkout, at the newest release ---------------------------------------------------------------------------
+# --- 4. The checkout, at the release to run ---------------------------------------------------------------------------
 Write-Step
 if ((Invoke-Ubuntu "test -d ~/twes-in/.git || git clone --quiet '$Repository' ~/twes-in") -ne 0) {
     Stop-Install "the checkout could not be cloned from $Repository into $Distribution's ~/twes-in."
 }
-# The installer runs released code: the checkout moves to the newest release tag, whose signature twes checks from then on.
-# A checkout with changes of its own is left as it is, and the check below refuses it.
-$atRelease = 'cd ~/twes-in && git fetch --quiet --tags origin && t=$(git tag --list ''v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].*'' --sort=-v:refname | sed -n 1p) && case $t in v*) ;; *) exit 1 ;; esac && { git diff --quiet HEAD || exit 0; git checkout --quiet --detach $t; }'
-if ((Invoke-Ubuntu $atRelease) -ne 0) { Stop-Install "no release is published at $Repository yet, or it could not be read." }
+# The installer runs released code: on a computer where nothing is deployed, the checkout moves to the newest release tag,
+# whose signature twes checks from then on. Where a release runs (twes reads it the same way, from releases/history), the
+# checkout stays on it, or goes back to it: moved without an update, every start and backup after it is refused. An update
+# cut short or a hold (a restore, an import) has the checkout where it needs it. A checkout with changes of its own is
+# left as it is, and the check below refuses it.
+$atRelease = 'cd ~/twes-in || exit 1; git diff --quiet HEAD || exit 0; h=~/.twes-in; r=; test ! -f $h/releases/history || r=$(awk ''$2 ~ /^(deployed|started)$/ { r = $3 } END { print r }'' $h/releases/history); case $r in ?*) test -s $h/state/update-in-progress || test -f $h/state/hold || git checkout --quiet --detach $r || exit 6; exit 0 ;; esac; git fetch --quiet --tags origin && t=$(git tag --list ''v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].*'' --sort=-v:refname | sed -n 1p) && case $t in v*) ;; *) exit 1 ;; esac && git checkout --quiet --detach $t'
+switch (Invoke-Ubuntu $atRelease) {
+    0 { }
+    6 { Stop-Install "the checkout ~/twes-in in $Distribution could not go back to the release that runs here: read git's answer above." }
+    default { Stop-Install "no release is published at $Repository yet, or it could not be read." }
+}
 # The tag is verified here, against the fingerprint this installer carries, before anything from the checkout runs: twes
 # install shows the checkout's own key to confirm, and a forged tag's twes could show any. A tag signed by a key a forged
 # checkout carries fails too, since the fingerprint compared is this file's.
