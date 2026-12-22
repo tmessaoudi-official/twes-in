@@ -14,7 +14,7 @@ use Symfony\Component\Uid\Uuid;
 /**
  * A line as it is written: the product ordered, how much of it in the product's unit, and what one unit should cost,
  * net. A description left out is the product's name; a price left out starts at the product's cost, for whoever may
- * read costs.
+ * read costs. A line the draft already has names itself by its id, which is how it keeps a price its writer may not read.
  */
 final readonly class PurchaseOrderLineInput
 {
@@ -23,6 +23,7 @@ final readonly class PurchaseOrderLineInput
         public string $quantity,
         public ?string $description = null,
         public ?string $unitPriceNet = null,
+        public ?Uuid $id = null,
     ) {
     }
 }

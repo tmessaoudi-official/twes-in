@@ -40,8 +40,8 @@ use Symfony\Component\Uid\Uuid;
  * A company's orders to its vendors while they are drafts. An order goes to one of its active vendors from one of its
  * establishments; a line orders one of its active goods, in the product's own unit. A vendor or product retired since
  * stays with the draft that already names it. What one unit should cost is a cost, so it is written and read only by
- * whoever may read costs (`$seesCost`): for anyone else a line keeps the price the draft already had for its product,
- * and a new line has none. Audited with the names of the fields a revision changed, never their values.
+ * whoever may read costs (`$seesCost`): for anyone else a line keeps the price it already had in the draft, and a new
+ * line has none. Audited with the names of the fields a revision changed, never their values.
  */
 final readonly class ManagePurchaseOrders implements DeclaresAuditActions
 {
@@ -218,15 +218,16 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
         foreach ($this->products->ofIds($company, array_map(static fn (PurchaseOrderLineInput $line): Uuid => $line->productId, $input->lines)) as $product) {
             $products[$product->id->toRfc4122()] = $product;
         }
-        $kept = [];
+        $kept = null === $current ? [] : self::keptLines($current, $input->lines);
+        $named = [];
         foreach ($current?->getLines() ?? [] as $line) {
-            $kept[$line->getProductId()->toRfc4122()] ??= $line;
+            $named[$line->getProductId()->toRfc4122()] = true;
         }
 
         $lines = [];
         foreach ($input->lines as $index => $line) {
             try {
-                $lines[] = $this->line($company, $line, $products[$line->productId->toRfc4122()] ?? null, $kept[$line->productId->toRfc4122()] ?? null, $seesCost, $copied);
+                $lines[] = $this->line($company, $line, $products[$line->productId->toRfc4122()] ?? null, $kept[$index] ?? null, isset($named[$line->productId->toRfc4122()]), $seesCost, $copied);
             } catch (InvalidPurchaseOrder $refused) {
                 throw $refused->within("lines[$index]");
             }
@@ -235,8 +236,48 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
         return [$establishment, $vendor, $lines];
     }
 
-    /** @throws InvalidPurchaseOrder */
-    private function line(Company $company, PurchaseOrderLineInput $line, ?OrderProduct $product, ?PurchaseOrderLine $kept, bool $seesCost, bool $copied): PurchaseOrderLineDetails
+    /**
+     * The draft's line each written line stands for, by the written line's place: the one whose id it sends back, else
+     * the next one of its product nobody named. Each stands for one written line at most, so two lines of a product
+     * never share one's price.
+     *
+     * @param list<PurchaseOrderLineInput> $written
+     *
+     * @return array<int, PurchaseOrderLine>
+     */
+    private static function keptLines(PurchaseOrder $current, array $written): array
+    {
+        $left = [];
+        foreach ($current->getLines() as $line) {
+            $left[$line->getId()->toRfc4122()] = $line;
+        }
+        $kept = [];
+        $take = static function (int $index, ?PurchaseOrderLine $line) use (&$kept, &$left): void {
+            if (null !== $line) {
+                $kept[$index] = $line;
+                unset($left[$line->getId()->toRfc4122()]);
+            }
+        };
+        foreach ($written as $index => $line) {
+            $named = null === $line->id ? null : $left[$line->id->toRfc4122()] ?? null;
+            $take($index, true === $named?->getProductId()->equals($line->productId) ? $named : null);
+        }
+        foreach ($written as $index => $line) {
+            if (!isset($kept[$index])) {
+                $take($index, array_find($left, static fn (PurchaseOrderLine $each): bool => $each->getProductId()->equals($line->productId)));
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
+     * @param ?PurchaseOrderLine $kept  the draft's line this one stands for, whose price it keeps
+     * @param bool               $named whether the draft names the product already, and so keeps it retired or not
+     *
+     * @throws InvalidPurchaseOrder
+     */
+    private function line(Company $company, PurchaseOrderLineInput $line, ?OrderProduct $product, ?PurchaseOrderLine $kept, bool $named, bool $seesCost, bool $copied): PurchaseOrderLineDetails
     {
         if (null === $product) {
             throw new InvalidPurchaseOrder('productId', 'No product of this company has this id.', 'unknown_choice');
@@ -244,7 +285,7 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
         if (!$product->goods) {
             throw new InvalidPurchaseOrder('productId', \sprintf('The product %s is a service: only goods are ordered from a vendor here.', $product->reference), 'not_stocked');
         }
-        if (!$product->active && null === $kept) {
+        if (!$product->active && !$named) {
             throw new InvalidPurchaseOrder('productId', null === $product->keptReference ? \sprintf('The product %s is deactivated.', $product->reference) : \sprintf('The product %s was merged into %s: a new document names the product kept.', $product->reference, $product->keptReference), ...(null === $product->keptReference ? ['product_deactivated', ['reference' => $product->reference]] : ['product_merged_choose', ['reference' => $product->reference, 'kept' => $product->keptReference]]));
         }
         $unit = $this->units->ofIdInCompany($product->unitId, $company->getId())

@@ -56,6 +56,7 @@ import {
   purchaseOrderInput,
   purchaseOrderValues,
   refusedPlace,
+  showSaved,
   shownOrderStatus,
 } from './purchase-order-forms';
 import { PurchaseOrderLines } from './purchase-order-lines';
@@ -613,10 +614,8 @@ export class PurchaseOrderPage {
     const form = this.form();
     const lines = this.lines();
     const saved = this.current()?.lines ?? null;
-    const asSent = JSON.stringify(lines?.getRawValue() ?? []) === showed.parts.get('lines');
-    if (lines !== null && saved !== null && asSent && saved.length === lines.length) {
-      // Written into the lines shown rather than drawn again, so the field typed into keeps its place and its focus.
-      lines.setValue(linesArray(saved).getRawValue());
+    if (lines !== null && saved !== null && saved.length === lines.length) {
+      showSaved(lines, saved);
       lines.markAsPristine();
       lines.markAsUntouched();
     }

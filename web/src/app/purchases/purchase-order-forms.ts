@@ -241,10 +241,16 @@ export type LineGroup = FormGroup<{
   unitPriceNet: FormControl<string>;
 }>;
 
+/** The saved line each line shown stands for; kept off the form's values, where it would count as a change. */
+const SAVED_LINE = new WeakMap<LineGroup, string>();
+
 export function lineGroup(
-  line: Pick<PurchaseOrderLine, 'productId' | 'description' | 'quantity' | 'unitPriceNet'> | null,
+  line: Pick<
+    PurchaseOrderLine,
+    'id' | 'productId' | 'description' | 'quantity' | 'unitPriceNet'
+  > | null,
 ): LineGroup {
-  return new FormGroup({
+  const group: LineGroup = new FormGroup({
     productId: new FormControl(line?.productId ?? '', {
       nonNullable: true,
       validators: [Validators.required],
@@ -262,11 +268,20 @@ export function lineGroup(
       { nonNullable: true, validators: [Validators.pattern(PRICE_PATTERN)] },
     ),
   });
+  if (line !== null) SAVED_LINE.set(group, line.id);
+  return group;
 }
 
 /** The lines as the form holds them; a new order starts with one empty line to fill in. */
 export function linesArray(lines: readonly PurchaseOrderLine[] | null): FormArray<LineGroup> {
   return new FormArray(lines === null ? [lineGroup(null)] : lines.map((line) => lineGroup(line)));
+}
+
+/** Writes the saved lines into the ones shown, one for one, so the field typed into keeps its place and its focus. */
+export function showSaved(lines: FormArray<LineGroup>, saved: readonly PurchaseOrderLine[]): void {
+  lines.setValue(linesArray(saved).getRawValue());
+  // A save of the lines writes each anew, under an id of its own.
+  saved.forEach((line, index) => SAVED_LINE.set(lines.at(index), line.id));
 }
 
 function text(value: FieldValue | undefined): string | null {
@@ -275,7 +290,7 @@ function text(value: FieldValue | undefined): string | null {
 
 /**
  * What a save sends. A price is sent only by whoever may read costs: left out by anyone else, the API keeps what a
- * cost reader set rather than taking an empty price for "free".
+ * cost reader set rather than taking an empty price for "free", each line's own by the id the line was read with.
  */
 export function purchaseOrderInput(
   values: FormValues,
@@ -288,12 +303,17 @@ export function purchaseOrderInput(
     expectedOn: text(values['expectedOn']),
     remarksPrinted: text(values['remarksPrinted']),
     notesInternal: text(values['notesInternal']),
-    lines: lines.getRawValue().map((line) => ({
-      productId: line.productId,
-      description: text(line.description),
-      quantity: line.quantity,
-      unitPriceNet: seesCost ? text(line.unitPriceNet) : null,
-    })),
+    lines: lines.controls.map((group) => {
+      const line = group.getRawValue();
+      const id = SAVED_LINE.get(group);
+      return {
+        ...(id === undefined ? {} : { id }),
+        productId: line.productId,
+        description: text(line.description),
+        quantity: line.quantity,
+        unitPriceNet: seesCost ? text(line.unitPriceNet) : null,
+      };
+    }),
   };
 }
 

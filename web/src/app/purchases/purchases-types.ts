@@ -90,6 +90,8 @@ export interface PurchaseOrderLine {
 }
 
 export interface PurchaseOrderLineInput {
+  /** The saved line this one stands for, which keeps a price its writer may not read; left out for a new line. */
+  id?: string;
   productId: string;
   description: string | null;
   quantity: string;

@@ -237,7 +237,8 @@ final class PurchaseOrderResource
 
     /**
      * The lines, in order. A line names the product it orders and how much of it, in the product's unit; it may leave
-     * out its description (the product's name) and its price (the product's cost, for whoever may read costs). The
+     * out its description (the product's name) and its price (the product's cost, for whoever may read costs). A line
+     * the draft already has sends its id back. The
      * received, outstanding and receivable quantities and the net amount are answered, never read.
      *
      * @var list<array<string, mixed>>
@@ -248,7 +249,7 @@ final class PurchaseOrderResource
             'type' => 'object',
             'required' => ['productId', 'quantity'],
             'properties' => [
-                'id' => ['type' => 'string', 'format' => 'uuid', 'readOnly' => true, 'description' => 'What a receipt names the line by.'],
+                'id' => ['type' => 'string', 'format' => 'uuid', 'description' => 'What a receipt names the line by, and a revision of the draft: sent back, the line keeps the price its writer may not read. Left out, the line is a new one, or the next of its product no other line names.'],
                 'productId' => self::ID,
                 'productReference' => ['type' => 'string', 'readOnly' => true, 'description' => 'The product\'s reference as the line was written.'],
                 'vendorCode' => ['type' => ['string', 'null'], 'readOnly' => true, 'description' => 'The vendor\'s own code for the product, its supplier code entering one piece, read when the draft was last saved or the order sent; withheld from whoever may not read costs.'],
@@ -268,6 +269,7 @@ final class PurchaseOrderResource
     ])]
     #[Assert\Type('list', groups: [self::WRITE])]
     #[Assert\All([new Assert\Collection(fields: [
+        'id' => new Assert\Optional([new Assert\Type(['string', 'null'], groups: [self::WRITE]), new Assert\Uuid(groups: [self::WRITE], payload: ['reason' => 'unknown_choice'])], groups: [self::WRITE]),
         'productId' => new Assert\Required([new Assert\NotBlank(groups: [self::WRITE], payload: ['reason' => 'value_required']), new Assert\Type('string', groups: [self::WRITE]), new Assert\Uuid(groups: [self::WRITE], payload: ['reason' => 'unknown_choice'])], groups: [self::WRITE]),
         'description' => new Assert\Optional([new Assert\Type(['string', 'null'], groups: [self::WRITE]), new Assert\Length(max: PurchaseOrderLineDetails::DESCRIPTION_MAX, groups: [self::WRITE], payload: ['reason' => 'invalid_text', 'params' => ['max' => PurchaseOrderLineDetails::DESCRIPTION_MAX]])], groups: [self::WRITE]),
         'quantity' => new Assert\Required([new Assert\NotBlank(groups: [self::WRITE], payload: ['reason' => 'value_required']), new Assert\Type('string', groups: [self::WRITE])], groups: [self::WRITE]),
@@ -439,11 +441,13 @@ final class PurchaseOrderResource
     {
         $lines = [];
         foreach ($this->lines as $line) {
+            $id = self::text($line, 'id');
             $lines[] = new PurchaseOrderLineInput(
                 Uuid::fromString(self::text($line, 'productId') ?? ''),
                 self::text($line, 'quantity') ?? '',
                 self::text($line, 'description'),
                 self::text($line, 'unitPriceNet'),
+                null === $id || '' === $id ? null : Uuid::fromString($id),
             );
         }
 

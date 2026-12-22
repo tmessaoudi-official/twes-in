@@ -172,6 +172,43 @@ final class PurchaseOrdersTest extends ApiTestCase
         self::assertSame(3, $order['currencyScale']);
     }
 
+    /**
+     * Whoever may not read costs saves an order without its prices: each line keeps its own, whichever others name the
+     * same product, are taken off or are added. They see no price, so nothing would tell them of one changed.
+     */
+    public function testEachLineOfOneProductKeepsItsOwnPriceWhenSavedWithoutTheRightToReadCosts(): void
+    {
+        $this->signedIn('buyer', self::BUYER);
+        $this->postJson($this->path(), ['vendorId' => $this->vendor, 'lines' => [
+            ['productId' => $this->screws, 'quantity' => '500', 'unitPriceNet' => '0.2500'],
+            ['productId' => $this->screws, 'quantity' => '3', 'unitPriceNet' => '0.3333'],
+        ]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $id = $this->stringAt($this->json(), 'id');
+        $this->signedIn('writer', self::WRITER);
+        $prices = fn (): array => $this->em()->getConnection()->fetchFirstColumn('SELECT unit_price_net FROM purchase_order_line WHERE purchase_order_id = ? ORDER BY position', [$id]);
+        $save = function (array $lines, string $expectedOn) use ($id): void {
+            $this->sendJson('PUT', $this->path($id), ['vendorId' => $this->vendor, 'version' => $this->storedVersion('purchase_order', $id), 'expectedOn' => $expectedOn, 'lines' => $lines]);
+            self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        };
+
+        // Without the lines' ids, as a program may send them: taken in their order.
+        $save([['productId' => $this->screws, 'quantity' => '500'], ['productId' => $this->screws, 'quantity' => '4']], '2026-11-02');
+        self::assertSame(['0.2500', '0.3333'], $prices(), 'each line of the product keeps its own');
+
+        // The first is taken off, and one more of the product is asked for before the line that stays.
+        $save([['id' => $this->lineIds($id)[1], 'productId' => $this->screws, 'quantity' => '4']], '2026-11-03');
+        self::assertSame(['0.3333'], $prices(), 'the line that stays is not given the price of the one taken off');
+        $save([['productId' => $this->screws, 'quantity' => '20'], ['id' => $this->lineIds($id)[0], 'productId' => $this->screws, 'quantity' => '4']], '2026-11-04');
+        self::assertSame([null, '0.3333'], $prices(), 'a line added has no price until someone who reads costs gives it');
+
+        // A line now ordering another product leaves its price behind.
+        $save([['id' => $this->lineIds($id)[1], 'productId' => $this->paint, 'quantity' => '4']], '2026-11-05');
+        self::assertSame([null], $prices());
+        $this->sendJson('PUT', $this->path($id), ['vendorId' => $this->vendor, 'version' => $this->storedVersion('purchase_order', $id), 'lines' => [['id' => 'first', 'productId' => $this->paint, 'quantity' => '4']]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY, 'an id is one');
+    }
+
     public function testWhatTheOrderRefusesAnswersUnprocessableNamingTheField(): void
     {
         $this->signedIn('writer', self::WRITER);

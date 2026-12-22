@@ -9,6 +9,7 @@ import {
   purchaseOrderSearch,
   purchaseOrderValues,
   refusedPlace,
+  showSaved,
   shownOrderStatus,
 } from './purchase-order-forms';
 import type { PurchaseOrderLine, PurchaseOrderRow } from './purchases-types';
@@ -152,7 +153,7 @@ describe('purchase order forms', () => {
     const values = purchaseOrderValues(order);
 
     expect(purchaseOrderInput(values, lines, true).lines).toEqual([
-      { productId: 'p1', description: 'Vis 6 mm', quantity: '12.5', unitPriceNet: '2.5' },
+      { id: 'l1', productId: 'p1', description: 'Vis 6 mm', quantity: '12.5', unitPriceNet: '2.5' },
     ]);
     expect(purchaseOrderInput(values, lines, false)).toEqual({
       vendorId: 'v1',
@@ -160,8 +161,34 @@ describe('purchase order forms', () => {
       expectedOn: '2026-10-25',
       remarksPrinted: 'Livrer le matin',
       notesInternal: null,
-      lines: [{ productId: 'p1', description: 'Vis 6 mm', quantity: '12.5', unitPriceNet: null }],
+      lines: [
+        {
+          id: 'l1',
+          productId: 'p1',
+          description: 'Vis 6 mm',
+          quantity: '12.5',
+          unitPriceNet: null,
+        },
+      ],
     });
+  });
+
+  it('names each saved line by the id it was read with, and a new one by none', () => {
+    // Whoever may not read costs is shown no price: the API keeps each line's own by the line's id, whichever is removed.
+    const lines = linesArray([line, { ...line, id: 'l2', quantity: '3.000' }]);
+    lines.removeAt(0);
+    lines.push(lineGroup(null));
+    const sent = (): (string | undefined)[] =>
+      purchaseOrderInput(purchaseOrderValues(order), lines, false).lines.map((each) => each.id);
+    expect(sent()).toEqual(['l2', undefined]);
+    expect(lines.getRawValue()[0]).not.toHaveProperty('id');
+
+    showSaved(lines, [
+      { ...line, id: 'l3', quantity: '3.000' },
+      { ...line, id: 'l4' },
+    ]);
+    expect(sent()).toEqual(['l3', 'l4']);
+    expect(lines.getRawValue().map((each) => each.quantity)).toEqual(['3', '12.5']);
   });
 
   it('places a refusal on its line and field', () => {
