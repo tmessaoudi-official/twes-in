@@ -26,6 +26,7 @@ for installation in server shop development images monitor; do
   # env -i: the Makefile exports COMPOSE_FILE and COMPOSE_PROFILES, which would replace the files and profiles named here.
   config=$(cd "$root" && env -i PATH="$PATH" HOME="$HOME" docker compose "${args[@]}" --profile '*' config --no-interpolate --format json 2>&1) \
     || { problems+=("$installation: docker compose config failed: $config"); continue; }
+  # A reader's own exit is asked for: one that stopped names nothing, which would read as nothing wrong.
   while IFS=$'\t' read -r service restart; do
     [[ -n "$service" ]] || continue
     services=$((services + 1))
@@ -35,6 +36,7 @@ for installation in server shop development images monitor; do
       *) problems+=("$installation: $service restarts « $restart »: unless-stopped if it runs, \"no\" if it does a job and exits") ;;
     esac
   done < <(jq -r '.services | to_entries[] | [.key, (.value.restart // "")] | @tsv' <<<"$config")
+  wait "$!" || problems+=("$installation: jq could not read its configuration: ${config:0:200}")
 done
 ((services > 0)) || problems+=("read no service in any installation: the check would pass over nothing")
 if ((${#problems[@]})); then

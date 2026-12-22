@@ -96,5 +96,9 @@ out=$(bash "$GATE" --root "$d" 2>&1); check "a tree whose mounted files are all 
 d=$(project); rm "$d/compose.onprem.yaml"
 out=$(bash "$GATE" --root "$d" 2>&1); check "an installation whose file is missing fails" $? 1 "$out" "shop: found no compose.onprem.yaml"
 
+# A reading of the anchors cut short found none it had not reached: it says so, never OK.
+d=$(project); mkdir "$d/bin"; printf '#!/bin/sh\nexit 3\n' > "$d/bin/python3"; chmod +x "$d/bin/python3"
+out=$(PATH="$d/bin:$PATH" bash "$GATE" --root "$d" 2>&1); check "a reading of the anchors that stopped is refused" $? 1 "$out" "python3 stopped before its end"
+
 echo "secrets-overlay gate: $pass passed, $fail failed"
 ((fail == 0))

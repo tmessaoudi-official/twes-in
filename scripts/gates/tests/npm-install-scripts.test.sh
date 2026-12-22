@@ -54,4 +54,11 @@ out=$(run "$d"); check "a manifest with no allowScripts is refused: the flag wou
 d=$(tree); printf 'all:\n\ttrue\n' > "$d/Makefile"; rm "$d/infra/web/live.sh"
 out=$(run "$d"); check "fewer installs than the floor is refused: a moved install is not a passing one" $? 1 "$out" "found 1"
 
+# A reading cut short is no reading: what it had not reached was never held.
+d=$(tree); ln -s /nowhere/at/all "$d/scripts/aaa.sh"; sed -i 's/npm ci --strict-allow-scripts/npm ci/' "$d/Makefile"
+out=$(run "$d"); check "a file that cannot be read is refused by its name" $? 1 "$out" "scripts/aaa.sh cannot be read"
+check "  and the others are still held" 1 1 "$out" "Makefile:1 runs npm ci without"
+d=$(tree); mkdir "$d/bin"; printf '#!/bin/sh\necho found=3\nexit 3\n' > "$d/bin/python3"; chmod +x "$d/bin/python3"
+out=$(PATH="$d/bin:$PATH" run "$d"); check "a reading that stopped before its end is refused, never read as no problem" $? 1 "$out" "stopped before its end"
+
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

@@ -97,6 +97,7 @@ for installation in server shop; do
   printf '%s\n' "${values[@]}" LAN_HOST=192.0.2.10 > "$env_file"
   started=$(cd "$root" && env -i PATH="$PATH" HOME="$HOME" docker compose --env-file "$env_file" "${files[@]}" -f compose.release.yaml config --format json 2>&1) \
     || { problem "docker compose config failed on the $installation's files with compose.release.yaml: $started"; continue; }
+  # A reader's own exit is asked for: one that stopped names nothing, which would read as nothing wrong.
   while IFS=$'\t' read -r service image; do
     [[ -n "$service" ]] || continue
     pinned=$((pinned+1))
@@ -104,5 +105,6 @@ for installation in server shop; do
       || problem "the $installation starts $service on $image: name it by tag and index digest, <name>:<tag>@sha256:<64 hex> (docs/UPDATE.md)"
   done < <(jq -r --argjson ours "$ours" '.services | to_entries[]
     | select((.value.image // "") as $i | $ours | index($i) | not) | "\(.key)\t\(.value.image // "(no image)")"' <<<"$started")
+  wait "$!" || problem "jq could not read the $installation's configuration: ${started:0:200}"
 done
 finish

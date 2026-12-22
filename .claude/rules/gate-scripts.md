@@ -58,3 +58,6 @@ the end of § Lessons here.
   reading unseen (`app-clock.sh` asked for 2,418 files of 2,754). Where git can say what must be read, compare with
   `git ls-files` and name what was passed over instead of counting; where only a count is possible, keep the floor about
   three below today's, and raise it with the lines that make the count grow.
+- A reader inside `< <(…)` whose exit nobody asks for turns a crash into « nothing found », an OK: a file Python could not
+  open, a warning Docker printed into the configuration. Capture its output and status (`found=$(python3 …)`, then `$?`), or
+  ask `wait "$!"` right after the loop, and test it with a broken link or a command on `PATH` that stops.

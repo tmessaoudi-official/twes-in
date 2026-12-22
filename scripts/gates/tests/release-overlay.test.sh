@@ -102,5 +102,12 @@ verdict "a missing shop overlay is refused" "$d" 1 "found no compose.onprem.yaml
 d=$(project); rm "$d/compose.release.yaml"
 verdict "a missing overlay is refused" "$d" 1 "found no compose.release.yaml"
 
+# A warning Docker prints beside the configuration leaves it unreadable: that installation was not held, and says so.
+mkdir "$TMPDIR/noisy"; printf '#!/bin/sh\ncase "$*" in *compose.onprem.yaml*) echo "WARN an option is deprecated";; esac\nexec %s "$@"\n' "$(command -v docker)" > "$TMPDIR/noisy/docker"
+chmod +x "$TMPDIR/noisy/docker"
+d=$(project); sed -i "s|$PIN|1.37|" "$d/compose.onprem.yaml"
+verdict "  (the shop's edge started by its tag alone is refused)" "$d" 1 "the shop starts edge on"
+out=$(PATH="$TMPDIR/noisy:$PATH" bash "$GATE" --root "$d" 2>&1); check "an installation whose configuration cannot be read is named" $? 1 "$out" "jq could not read the shop's configuration"
+
 echo "release-overlay.test: $pass passed, $fail failed"
 ((fail == 0))

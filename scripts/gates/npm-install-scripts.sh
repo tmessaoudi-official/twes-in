@@ -15,7 +15,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
 floor=3
 
-mapfile -t lines < <(python3 -I - "$root" "$floor" <<'PY'
+read_out=$(python3 -I - "$root" "$floor" <<'PY'
 import json, os, re, sys
 root, floor = sys.argv[1], int(sys.argv[2])
 INSTALL = re.compile(r'\bnpm\s+(ci|install|i)\b(?P<rest>[^;&|)]*)')
@@ -40,7 +40,12 @@ BYPASS = re.compile(r'dangerously[-_]allow[-_]all[-_]scripts', re.I)
 
 found, problems = 0, []
 for rel in files():
-    lines = open(os.path.join(root, rel), encoding='utf-8').read().split('\n')
+    try:
+        with open(os.path.join(root, rel), encoding='utf-8', errors='replace') as source:
+            lines = source.read().split('\n')
+    except OSError as error:  # a problem of its own, and the files after it are still held
+        problems.append('%s cannot be read (%s): what it installs is unknown' % (rel, error.strerror))
+        continue
     for n, line in enumerate(lines, 1):
         code = line.split('#')[0] if not rel.endswith(('.yml', '.yaml')) else line
         if line.lstrip().startswith('#'):
@@ -78,9 +83,12 @@ for p in problems:
     print(p)
 PY
 )
-
+finished=$?
+mapfile -t lines <<<"$read_out"
 found=${lines[0]#found=}
 problems=("${lines[@]:1}")
+# What a reading that stopped had not reached was never held, so it is never an OK.
+((finished == 0)) || problems+=("the reading stopped before its end (python3 answered $finished): what it says above is all it read")
 if ((${#problems[@]})); then
   printf 'npm-install-scripts: FAIL — %d problem(s):\n' "${#problems[@]}"
   printf '  %s\n' "${problems[@]}"

@@ -193,6 +193,8 @@ for path in sys.argv[1:]:
             print(f'{path}:{i + 1} &{anchor.group(1)} carries !reset or !override to an alias, which Compose 2.38 drops: write it in each service')
 PY
 )
+# A reader's own exit is asked for: one that stopped names nothing, which would read as nothing wrong.
+wait "$!" || problem "the compose files' anchors could not be read: python3 stopped before its end"
 
 if ((${#problems[@]})); then
   printf 'secrets-overlay: FAIL — %d problem(s) with how secrets reach the containers (docs/SPEC.md § 7, Docker secrets):\n' "${#problems[@]}"

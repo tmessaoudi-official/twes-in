@@ -34,5 +34,11 @@ out=$(bash "$GATE" --root "$d" 2>&1); check "the monitor's gatus saying nothing 
 d=$(project); rm "$d/compose.onprem.yaml"
 out=$(bash "$GATE" --root "$d" 2>&1); check "an installation whose file is missing fails" $? 1 "$out" "shop: found no compose.onprem.yaml"
 
+# A warning Docker prints beside the configuration leaves it unreadable: that installation was not held, and says so.
+mkdir "$TMPDIR/noisy"; printf '#!/bin/sh\ncase "$*" in *compose.onprem.yaml*) echo "WARN an option is deprecated";; esac\nexec %s "$@"\n' "$(command -v docker)" > "$TMPDIR/noisy/docker"
+chmod +x "$TMPDIR/noisy/docker"
+d=$(project)
+out=$(PATH="$TMPDIR/noisy:$PATH" bash "$GATE" --root "$d" 2>&1); check "an installation whose configuration cannot be read is named" $? 1 "$out" "shop: jq could not read its configuration"
+
 echo "compose-restart gate: $pass passed, $fail failed"
 ((fail == 0))
