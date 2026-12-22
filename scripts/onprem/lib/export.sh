@@ -53,12 +53,15 @@ export_installation() { # folder, --with-images or nothing
   # back however the export ends, and anything recorded after the final backup stays here. An export cut short (the
   # computer switched off, the process killed) leaves its mark, this boot and this process, by which on_hold gives the
   # hold back rather than keep the shop shut.
-  trap 'rm -rf "$export_work" "$export_plain"; [[ -z "$export_held" ]] || { rm -f "$state/export-hold"; hold off >/dev/null; }' EXIT
+  trap 'rm -rf "$export_work" "$export_plain"; [[ -z "$export_held" ]] || hold off >/dev/null' EXIT
   hold on >/dev/null
   export_held=yes
-  printf '%s %s\n' "$(cat /proc/sys/kernel/random/boot_id)" "$$" > "$state/export-hold"
+  export_hold_marked
   export_write "$folder" "$images" "$passphrase" ''
 }
+
+# The hold's mark: this boot and this process, which on_hold gives the hold back by once either is gone.
+export_hold_marked() { put export-hold "$(cat /proc/sys/kernel/random/boot_id) $$" || refuse "$state could not be written (is the disk full?)"; }
 
 # What an export needs before it asks anything: a folder to write, a release running, no hold, the backups' folder,
 # APP_MFA_KEY among the values. A caller holding the installation itself (twes reset) asks this before its own hold.

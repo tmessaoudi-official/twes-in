@@ -10,14 +10,22 @@
 # folder, the edge's authority, the database (pgBackRest, to the archive's final backup) and the files (restic)
 # restored, the installation started, its documents' chains verified, its data checked, its counts compared with the
 # MANIFEST's. A check that fails holds the installation. What a person does by hand after a move ends it, as a list.
+#
+# Given the export a reset cut short kept aside (state/reset-in-progress names it), the same road takes this computer's
+# own installation back as it was: its backups' folder kept, the backups moved back from where the reset put them, and
+# what the reset had begun beside them moved aside, never deleted.
 
 import_installation() { # archive
-  local archive=$1 passphrase release tag commit major want label counts now_counts image images=() opened code why importing=1 retake=''
+  local archive=$1 passphrase release tag commit major want label counts now_counts image images=() opened code why importing=1 retake='' undone=''
   # An import cut short once it began writing left its marker: the same command takes it again from the start.
   [[ ! -f "$state/import-in-progress" ]] || retake=1
-  [[ ! -f "$values" || -z "$(running)" || -f "$state/import-in-progress" ]] \
+  [[ ! -f "$state/reset-in-progress" ]] || undone=$(sed -n 1p "$state/reset-in-progress")
+  [[ ! -f "$values" || -z "$(running)" || -f "$state/import-in-progress" || -n "$undone" ]] \
     || refuse "an installation runs here: twes import sets up a computer that has none; nothing imported"
   export_readable "$archive"
+  # Any other archive would be set over what the reset left of this installation, and its own way back lost with it.
+  [[ -z "$undone" || "$(tar -xOf "$archive" reset-record.json 2>/dev/null)" == *"\"backupsAside\":\"$undone\""* ]] \
+    || refuse "a reset was cut short here, which only its own export takes back: twes import $(sed -n 2p "$state/reset-in-progress"); nothing imported"
   import_archive=$(realpath "$archive")
   # Where its log goes from the first line it says, the values' folder readable by this account alone.
   mkdir -p "$state"; chmod 700 "$(dirname "$values")"
@@ -58,7 +66,8 @@ import_installation() { # archive
     mapfile -t images < <(git -C "$root" for-each-ref --format='%(contents)' "refs/tags/$tag" | sed -n 's/^TWES_\(API\|WEB\|DATABASE\)_IMAGE=//p')
     ((${#images[@]} == 3)) || refuse "$tag names no images; nothing imported"
     for image in "${images[@]}"; do
-      docker pull -q "$image" > /dev/null \
+      # Named by its digest, so one already here is the one wanted: the installation a reset left needs no network.
+      docker image inspect "$image" > /dev/null 2>&1 || docker pull -q "$image" > /dev/null \
         || refuse "the archive holds no images and the registry did not give $image: twes export --with-images on the other computer, or the network here; nothing imported"
     done
   fi
@@ -75,14 +84,17 @@ import_installation() { # archive
   # From here on it writes: held, so no tick, update or start acts on half an installation (its own start, which
   # `importing` names, passes), until the checks below have passed.
   hold on > /dev/null
-  printf '%s\n%s\n' "$tag" "$import_archive" > "$state/import-in-progress"
+  put import-in-progress "$tag"$'\n'"$import_archive" \
+    || { [[ -n "$retake$undone" ]] || hold off > /dev/null; refuse "$state could not be written (is the disk full?): nothing imported"; }
   [[ ! -f "$values" ]] || cp -p "$values" "$values.before-import-$(date -u -d "@$(now)" +%Y%m%d-%H%M%S)"
-  # twes defines install() (the shop's setup), which a bare `install` would run: coreutils' is asked for by name.
-  command install -m 600 "$opened" "$values"
+  # twes defines install() (the shop's setup), which a bare `install` would run: coreutils' is asked for by name. Beside
+  # the file, then over it: a full disk must not leave the one holding every key cut.
+  command install -m 600 "$opened" "$values.new.$$"
+  mv -f "$values.new.$$" "$values"
   rm -f "$opened"
   # The other computer's backups' folder (a drive of its own) is not this one's: the backups go to this computer's
   # Docker volume until a folder is named here again.
-  if [[ -n "$(value BACKUP_DIRECTORY)" ]]; then
+  if [[ -z "$undone" && -n "$(value BACKUP_DIRECTORY)" ]]; then
     set_value BACKUP_DIRECTORY ''
     set_value BACKUP_FOLDER_ID ''
   fi
@@ -104,8 +116,7 @@ import_installation() { # archive
   # docs/RUNBOOK.md « Restore a shop » does, never restored under a running database. Nothing to stop the first time.
   compose stop < /dev/null || import_cut "the containers could not be stopped for the restore"
 
-  compose_fed run -T --rm --no-deps restore sh -c 'tar -C /backup -xf -' < <(tar -xOf "$archive" backup.tar) \
-    || import_cut "the backups could not be put in their folder"
+  import_backups "$archive" "$undone"
   if tar -tf "$archive" ca.tar.gpg > /dev/null 2>&1; then
     export_open "$passphrase" <(tar -xOf "$archive" ca.tar.gpg) "$import_work/ca.tar" || import_cut "the edge's authority could not be opened"
     # The edge's own entrypoint is `sh -c` (compose.onprem.yaml), which would take `sh` alone for its command string.
@@ -130,12 +141,17 @@ import_installation() { # archive
   fi
   if [[ -n "$why" ]]; then
     # Set up whole, so no longer an import to take again; still held, as it has been since it began writing.
-    rm -f "$state/import-in-progress"
+    rm -f "$state/import-in-progress" "$state/reset-in-progress"
     refuse "imported, but $why: the installation is held until it is understood (twes hold off then); the other computer still has it all"
   fi
-  rm -f "$state/import-in-progress" "$state/hold"
+  [[ -z "$undone" ]] || printf '%s undone backupsAside=%s export=%s\n' "$(date -u -d "@$(now)" +%Y-%m-%dT%H:%M:%SZ)" "$undone" "$import_archive" >> "$(dirname "$values")/resets.log"
+  rm -f "$state/import-in-progress" "$state/reset-in-progress" "$state/hold"
   echo "$(date -u -d "@$(now)" +%Y-%m-%dT%H:%M:%SZ) imported $tag from $(sed -n 's/^host //p' <<<"$export_manifest") $(basename "$archive")" >> "$state/imports"
   say "imported: $tag, $counts, the chains verified and the data checked"
+  if [[ -n "$undone" ]]; then
+    say "the installation is back as it was before the reset; the reset may be run again"
+    return 0
+  fi
   cat >&2 <<EOF
 What is left by hand, in this order:
   1. Switch the other computer's installation off for good (on it: twes hold on): two installations would number the
@@ -146,6 +162,21 @@ What is left by hand, in this order:
      twes start; the off-site copy follows as it was (twes status says it).
   5. Tailscale or the public address, if the shop had one: sign this computer in, and point the name at it.
 EOF
+}
+# The backups in their folder. After a cut reset they are still in it, moved aside whole or not yet moved, so they are
+# taken from there: the archive's copy over a stanza the reset had begun would mix two histories. Taken again after a cut,
+# what is back in place stays. An aside folder no longer there (4) leaves the archive's own.
+import_backups() { # archive, the folder a cut reset moved the backups to or nothing
+  local code=4
+  if [[ -n "$2" ]]; then
+    code=0
+    compose run -T --rm --no-deps restore sh -c "set -e; new=/backup/after-$2; for d in pgbackrest restic; do if [ -e /backup/$2/\$d ]; then if [ -e /backup/\$d ]; then mkdir -p \$new; mv /backup/\$d \$new/\$d; fi; mv /backup/$2/\$d /backup/\$d; fi; done; if [ -e /backup/pgbackrest ] && [ -e /backup/restic ]; then exit 0; else exit 4; fi" \
+      || code=$?
+    ((code == 0 || code == 4)) || import_cut "the backups could not be taken back from $2 in their folder"
+  fi
+  ((code == 4)) || return 0
+  compose_fed run -T --rm --no-deps restore sh -c 'tar -C /backup -xf -' < <(tar -xOf "$1" backup.tar) \
+    || import_cut "the backups could not be put in their folder"
 }
 import_work='' import_archive='' import_told=''
 import_cut() { import_told=1; refuse "$1: the installation is held, half set up; twes import $import_archive again takes it from the start"; }

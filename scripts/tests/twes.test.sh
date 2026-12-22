@@ -314,6 +314,10 @@ out=$(twes "$d" start); check "Docker up already: no word about waiting" $? 0 "$
 # A full disk takes no line more in the log: what is said is on the terminal, and nothing stops for it.
 d=$(installed); rm -f "$d/etc/state/twes.log"; mkdir "$d/etc/state/twes.log"
 out=$(twes "$d" start); check "a log that cannot be written: started all the same" $? 0 "$out" "running: https://localhost here"
+# What a state file says is read back later: each is written whole beside itself and moved (put, note), never emptied
+# first; a list only grows (>>), and the locks hold nothing.
+out=$(grep -nE '[^>2&]> *"\$state/' "$HERE/onprem/twes" "$HERE/onprem/lib/"*.sh | grep -v '\.lock"')
+check "no state file is written in place" 0 0 "[$out]" "[]"
 # An installer run again used to move the checkout to the newest release, which was never deployed here: every start,
 # backup and update was then refused.
 moved() { # a shop running the old release, its record there, the checkout left at the newest
@@ -1400,6 +1404,20 @@ out=$(printf 'twes-in\npw\npw\n%s\n%s\n' "$PASS" "$PASS" | resetting "$d" reset)
 twes "$d" hold off > /dev/null
 out=$(printf 'twes-in\npw\npw\n%s\n%s\n' "$PASS" "$PASS" | INIT_EXIT=1 resetting "$d" reset); check "  cut after it began: refused, said" $? 1 "$out" "the reset stopped after it began: the installation stays held"
 check "  the hold kept, its log begun and never done" 0 0 "[$(held "$d")]$(cut -d' ' -f2 "$d/etc/resets.log" | tr '\n' ' ')" "[held]began "
+# Killed before it changed anything, it gives its hold back as an export does; once it began, it keeps it and names its
+# way back, which twes import takes on this same computer.
+d=$(installed); echo op@shop.test > "$d/etc/state/operator"; tree=$(mktemp -d)
+out=$(printf 'twes-in\npw\npw\n%s\n%s\n' "$PASS" "$PASS" | KILL_AT='exec -T backup tar' resetting "$d" reset)
+check "reset killed during its export: held as it dies" 0 0 "[$(held "$d")]" "[held]"
+out=$(twes "$d" start); check "  the next start gives the hold back and goes on" $? 0 "$out" "hold given back"
+check "    started" 0 0 "[$(held "$d")]$(deployed)" "--again"
+d=$(installed); echo op@shop.test > "$d/etc/state/operator"; tree=$(mktemp -d); sed -i -e "s|^BACKUP_DIRECTORY=.*|BACKUP_DIRECTORY=$tree|" "$d/etc/install.env"; echo id > "$tree/twes-in-backups.id"
+out=$(printf 'twes-in\n%s\npw\npw\n%s\n%s\n' "$SENTENCE" "$PASS" "$PASS" | SUMMARY=$FISCAL KILL_AT='twes-backup init' resetting "$d" reset --with-issued-documents)
+a=$(compgen -G "$d/etc/kept-aside/twes-export-*.tar" | head -n 1)
+out=$(twes "$d" start); check "reset killed once it began: its start refused, naming what takes it back" $? 1 "$out" "a reset began here and has not ended: if it was cut short, twes import $a takes the installation back as it was"
+out=$(twes "$d" hold off); check "  hold off refused the same" $? 1 "$out" "twes import $a"
+out=$(twes "$d" tick); check "  a tick says it and does nothing" $? 0 "$out" "twes import $a"
+out=$(twes "$d" status); check "  and status" $? 0 "$out" "held:     a reset began here and has not ended"
 d=$(installed); echo op@shop.test > "$d/etc/state/operator"; tree=$(mktemp -d)
 out=$(printf 'twes-in\npw\npw\n%s\n%s\n' "$PASS" "$PASS" | EMPTY_EXIT=3 resetting "$d" reset); check "  app:platform:reset refusing stops it, held" $? 1 "$out" "app:platform:reset did not empty the installation"
 check "  nothing stopped after it" 0 0 "[$(held "$d")$(steps | grep -o down)]" "[held]"
@@ -1492,6 +1510,37 @@ out=$(printf '%s\n' "$PASS" | AGAIN_EXIT=1 importing "$n" import "$a" 2>&1); che
 out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "  the same import again: done" $? 0 "$out" "imported: $OLD"
 order=$(grep -oE -- '--compose (stop|run --rm --no-deps restore gosu postgres pgbackrest)' "$TMPDIR/deploy.calls" | sed 's/--compose //; s/run.*/restore/' | uniq | tr '\n' ' ')
 check "  every container stopped before the database restored" 0 0 "[$order]" "[stop restore ]"
+# A reset cut once it began is taken back by the export it kept aside, on the computer it was cut on: the backups moved
+# back from where it put them, what it had begun beside them kept apart, never mixed with them, its folder and its values its own.
+undo() { printf '%s\n' "$PASS" | EDGE_DIR=$edge BACKUP_TREE=$tree SUMMARY=$FISCAL twes "$@"; } # shop folder, then import's arguments
+cut_reset() { # a shop whose reset is killed as it makes the call holding these words: its folder in $d, its archive in $a
+  d=$(installed); echo op@shop.test > "$d/etc/state/operator"; tree=$(mktemp -d); edge=$(mktemp -d); rm -f "$TMPDIR/restored" "$TMPDIR/docker.pulled"
+  sed -i -e "s|^BACKUP_DIRECTORY=.*|BACKUP_DIRECTORY=$tree|" "$d/etc/install.env"; echo id > "$tree/twes-in-backups.id"
+  printf 'twes-in\n%s\npw\npw\n%s\n%s\n' "$SENTENCE" "$PASS" "$PASS" | SUMMARY=$FISCAL KILL_AT=$1 resetting "$d" reset --with-issued-documents > /dev/null 2>&1
+  a=$(compgen -G "$d/etc/kept-aside/twes-export-*.tar" | head -n 1)
+}
+cut_reset 'twes-backup init'
+mkdir -p "$tree/pgbackrest" "$tree/restic"; echo new > "$tree/pgbackrest/archive"
+o5=$(mktemp -d); other=$(installed); exporting "$other" export "$o5"
+out=$(undo "$d" import "$(archive_in "$o5")"); check "a cut reset: another archive refused" $? 1 "$out" "only its own export takes back: twes import $a"
+check "  nothing touched" 0 0 "$(cat "$tree/pgbackrest/archive")[$(held "$d")]" "new[held]"
+out=$(IMAGES_HERE=1 PULL_EXIT=1 undo "$d" import "$a"); check "  its own takes it back, its images here and no network" $? 0 "$out" "the installation is back as it was before the reset"
+check "  the backups back in place" 0 0 "$(cat "$tree/pgbackrest/archive")" "wal"
+check "  what the reset had begun kept apart" 0 0 "$(cat "$tree/after-before-reset-20261021-123000/pgbackrest/archive")" "new"
+check "  the database and the files restored from them" 0 0 "$(grep -c "set=$LABEL\|restic restore" "$TMPDIR/restored")" "2"
+check "  its backups' folder still its own" 0 0 "$(value_of "$d" BACKUP_DIRECTORY)" "$tree"
+check "  neither held nor marked" 0 0 "[$(held "$d")$(ls "$d/etc/state" | grep progress)]" "[]"
+check "  written down beside the reset" 0 0 "$(cut -d' ' -f2 "$d/etc/resets.log" | tr '\n' ' ')" "began undone "
+[[ "$out" != *"Switch the other computer"* ]]; check "  and no other computer spoken of" $? 0 "$out" ""
+out=$(twes "$d" start); check "  it starts again as any other" $? 0 "$out" "running:"
+out=$(undo "$d" import "$a"); check "  and the same archive is refused from then on" $? 1 "$out" "an installation runs here"
+cut_reset '--compose down'
+out=$(undo "$d" import "$a"); check "  cut before the backups were moved: left where they are" $? 0 "$(cat "$tree/pgbackrest/archive")[$(compgen -G "$tree/after-*")]" "wal[]"
+cut_reset 'twes-backup init'; rm -rf "$tree"/before-reset-*
+out=$(undo "$d" import "$a"); check "  the folder it moved them to gone: the archive's own" $? 0 "$(cat "$tree/pgbackrest/archive")" "wal"
+cut_reset 'twes-backup init'
+out=$(RESTORE_EXIT=1 undo "$d" import "$a"); check "  itself cut short: held, said how to go on" $? 1 "$out" "twes import $a again takes it from the start"
+out=$(undo "$d" import "$a"); check "    taken again: done" $? 0 "$out$(cat "$tree/pgbackrest/archive")" "back as it was before the reset"
 # A new computer whose address is another than the one the shop's phones saved tells them.
 a=$(archive_in "$o")
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)

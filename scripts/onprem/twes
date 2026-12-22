@@ -35,7 +35,8 @@
 #   twes import <archive>         on a computer with no installation, the one an export carries: read back with its
 #                                  passphrase, refused for a release this checkout does not hold or a PostgreSQL major
 #                                  its database image does not run, set up at that release, restored, its chains,
-#                                  data and counts checked, then what is left by hand listed (scripts/onprem/lib/import.sh)
+#                                  data and counts checked, then what is left by hand listed; given the export a reset cut
+#                                  short kept aside, it takes that installation back (scripts/onprem/lib/import.sh)
 #   twes reset [--with-issued-documents]  the installation taken back to a new one, its operator made again: held, an
 #                                  export kept aside and read back first, the backups moved aside and never deleted;
 #                                  issued documents only with the flag, the name and their counts typed, its volumes
@@ -657,14 +658,15 @@ return_checkout() {
 
 # A restore stops every container and outlasts a quarter hour: held, tick would otherwise start the installation again in
 # its middle, on a database being restored, and the start at boot after a power cut too.
-# A hold an export took (scripts/onprem/lib/export.sh) and could not give back, the computer switched off or the process
-# killed under it, is given back here: its mark names a boot this is not, or a process gone.
+# A hold an export took (scripts/onprem/lib/export.sh), or a reset before it changed anything (lib/reset.sh), and could
+# not give back, the computer switched off or the process killed under it, is given back here: its mark names a boot this
+# is not, or a process gone.
 on_hold() {
   local boot pid
-  if [[ -f "$state/hold" && -f "$state/export-hold" ]] && read -r boot pid < "$state/export-hold" \
+  if [[ -f "$state/hold" && -f "$state/export-hold" && ! -f "$state/reset-in-progress" ]] && read -r boot pid < "$state/export-hold" \
     && { [[ "$boot" != "$(cat /proc/sys/kernel/random/boot_id)" ]] || ! kill -0 "$pid" 2>/dev/null; }; then
     rm -f "$state/hold" "$state/export-hold"
-    say "hold given back: the export that took it was cut short (a .twes-export folder or a .part file it left in its folder is no archive); twes export again" >&2
+    say "hold given back: the export that took it was cut short, a reset's own included, before anything was changed (a .twes-export folder or a .part file it left in its folder is no archive); run it again" >&2
   fi
   [[ -f "$state/hold" ]]
 }
@@ -672,8 +674,15 @@ hold_said() { echo "held for a restore since $(shop_day "$(recall hold)") $(shop
 # Said by start and hold off while a twes import is cut short (scripts/onprem/lib/import.sh): started half set up, the
 # next import would restore over whatever it did meanwhile.
 import_cut_said() { echo "an import was cut short here: twes import $(sed -n 2p "$state/import-in-progress") again takes it from the start"; }
-# Why it is held, then what waits (its argument): a cut import names its own way on, as twes hold off refuses then.
-held_why() { if [[ -f "$state/import-in-progress" ]]; then import_cut_said; else echo "$(hold_said): $1"; fi; }
+# The same while a reset that began to change things has not ended (scripts/onprem/lib/reset.sh): what it left is neither
+# the old installation nor a new one.
+reset_cut_said() { echo "a reset began here and has not ended: if it was cut short, twes import $(sed -n 2p "$state/reset-in-progress") takes the installation back as it was"; }
+# Why it is held, then what waits (its argument): a cut import or reset names its own way on, as twes hold off refuses then.
+held_why() {
+  if [[ -f "$state/import-in-progress" ]]; then import_cut_said
+  elif [[ -f "$state/reset-in-progress" ]]; then reset_cut_said
+  else echo "$(hold_said): $1"; fi
+}
 hold() {
   case "$1" in
     on)
@@ -689,6 +698,7 @@ hold() {
       say "held: tick and update act on nothing and twes start refuses until twes hold off" ;;
     off)
       [[ ! -f "$state/import-in-progress" ]] || refuse "$(import_cut_said)"
+      [[ ! -f "$state/reset-in-progress" ]] || refuse "$(reset_cut_said)"
       rm -f "$state/hold" "$state/export-hold"; say "hold ended: tick and update act again; twes start starts the installation" ;;
     *) usage ;;
   esac

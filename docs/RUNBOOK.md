@@ -376,6 +376,22 @@ checkout:
    (`app.files.unnamed_removed_after`): a document the shop needs from that window is found among them before then, by
    its date under `companies/<company id>/`.
 
+## A reset cut short
+
+`twes reset` stopped after it began (the computer switched off, Docker stopped, a step refused) leaves the installation
+held, neither the old one nor a new one: `twes start`, `twes hold off`, `twes tick` and `twes status` all name the
+command that takes it back. pgBackRest's restore over the newer database was tried in a container, the commands with
+stand-ins (`scripts/tests/twes.test.sh`); the whole is untried on a shop's computer.
+
+1. `bash scripts/onprem/twes import <the archive named>`, under `~/.twes-in/kept-aside/`, with the passphrase typed at the
+   reset. It needs no network when the release's images are still on the computer. The backups are moved back from
+   `before-reset-<moment>/` in their folder; what the reset had begun beside them is kept in
+   `after-before-reset-<moment>/`, to delete by hand once the shop works. The database and the files are restored, the
+   chains, the data and the counts checked, and the installation starts, no longer held.
+2. Cut short itself, the same command takes it again from the start. `resets.log` beside the values ends with `undone`.
+3. The archive lost or its passphrase forgotten: move the backups back in their folder by hand, follow « Restore a shop »
+   above from its step 2 (the release that ran), and at its step 6 remove `state/reset-in-progress` with `state/hold`.
+
 ## Restore a lost shop machine
 
 Steps 5 to 8 are the ones `make backup-drill DRILL=local` runs every week in CI (scripts/backup/restore-drill.sh: the

@@ -10,7 +10,9 @@
 # hold of its own: an export kept aside beside the values, read back with its passphrase before anything is removed,
 # carrying the reset's own record; the backups moved aside in their folder, never deleted, and a new stanza begun, a
 # base backup made at once; the record written as a line outside the volumes (resets.log beside the values), as the
-# journal goes with the rest. A reset cut short after it began keeps the hold: its export takes the shop back.
+# journal goes with the rest. A reset cut short before it changed anything gives its hold back at the next start or tick;
+# one cut after leaves state/reset-in-progress and the hold, and twes import with the export kept aside takes the shop
+# back as it was (scripts/onprem/lib/import.sh).
 
 # The volumes a reset holding issued documents removes: the database, the stored files, what the api shares between
 # its workers, the archive's spool and the nightly dump. The edge's authority (edge-data, edge-config), which the shop's
@@ -55,11 +57,12 @@ reset_installation() { # --with-issued-documents or nothing
   [[ -n "$first" && "$first" == "$second" ]] || refuse "the two passwords differ: nothing reset"
   passphrase=$(export_passphrase) || exit 1
 
-  # Given back if it ends before anything went; kept once it began, so neither tick nor a start runs a half-reset
-  # installation: the export kept aside takes it back.
+  # Given back if it ends before anything went, a computer switched off then included (the mark an export leaves); kept
+  # once it began, so neither tick nor a start runs a half-reset installation: the export kept aside takes it back.
   trap 'rm -rf "$export_work" "$export_plain" "$export_check_work" "$reset_record"; reset_ended' EXIT
   hold on >/dev/null
   reset_held=yes
+  export_hold_marked
   stamp=$(date -u -d "@$(now)" +%Y%m%d-%H%M%S) at=$(date -u -d "@$(now)" +%Y-%m-%dT%H:%M:%SZ)
   aside=before-reset-$stamp
   reset_record=$(mktemp -t twes-reset.XXXXXX)
@@ -72,7 +75,10 @@ reset_installation() { # --with-issued-documents or nothing
   export_check "$reset_archive" "$passphrase" > /dev/null
   say "reset: the export kept aside reads back whole: $reset_archive"
   printf '%s began %s export=%s\n' "$at" "$(cat "$reset_record")" "$reset_archive" >> "$(dirname "$values")/resets.log"
+  # Written before anything goes: the folder the backups move to, and the export that takes the installation back.
+  put reset-in-progress "$aside"$'\n'"$reset_archive" || refuse "$state could not be written (is the disk full?): nothing reset"
   reset_began=yes
+  rm -f "$state/export-hold"
 
   if [[ "$mode" == in-place ]]; then
     emptied=$(printf '%s\n' "$project" | compose_fed run -T --rm --no-deps migrate bin/console app:platform:reset --force \
@@ -94,12 +100,13 @@ reset_installation() { # --with-issued-documents or nothing
   LAN_HOST=$(cat "$state/lan-host") bash "$deploy" --again "$values" || refuse "the installation did not start again"
   printf '%s\n' "$first" | compose_fed exec -T api bin/console app:seed --no-interaction "--operator-email=$email" \
     --operator-password-stdin --without-company >&2 || refuse "the application did not make the operator: read its answer above"
-  echo "$email" > "$state/operator"
+  put operator "$email" || refuse "$state could not be written (is the disk full?)"
   compose exec -T backup twes-backup init || refuse "the backups' new stanza was not made: read the backup service's answer above"
   compose exec -T backup twes-backup before-update | sed -n 's/.*before-update: //p' | grep -q . \
     || refuse "the first backup after the reset was not made: read the backup service's answer above"
 
   printf '%s done %s export=%s\n' "$(date -u -d "@$(now)" +%Y-%m-%dT%H:%M:%SZ)" "$(cat "$reset_record")" "$reset_archive" >> "$(dirname "$values")/resets.log"
+  rm -f "$state/reset-in-progress"
   reset_began=''
   say "reset: $project is a new installation, its operator $email; the export kept aside is $reset_archive, its passphrase the one just typed"
 }
@@ -107,7 +114,7 @@ reset_installation() { # --with-issued-documents or nothing
 reset_ended() {
   [[ -n "$reset_held" ]] || return 0
   if [[ -n "$reset_began" ]]; then
-    say "the reset stopped after it began: the installation stays held; ${reset_archive:-the export kept aside} takes it back (docs/RUNBOOK.md « Restore a shop »), then twes hold off" >&2
+    say "the reset stopped after it began: the installation stays held; twes import $reset_archive takes it back as it was (docs/RUNBOOK.md « A reset cut short »)" >&2
   else
     hold off > /dev/null
   fi
