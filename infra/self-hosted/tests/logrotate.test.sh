@@ -31,5 +31,18 @@ exec 3>&-
 check "a writer that kept the file open writes to the live file" "$(grep -c after "$dir/request.log")" 1
 check "and not to the rotated one" "$(cat "$dir"/request.log-* | grep -c after)" 0
 
+# The size limit is for a log that fills in an afternoon: past it, a later run the same day rotates again, unforced.
+# Two rotations of one day under one name, and logrotate skipped the second: the file went on growing.
+sed -i 's/maxsize 100M/maxsize 1k/' "$dir/twes-in.conf"
+sleep 1 # a rotation's name holds its second
+for ((line = 0; line < 100; line++)); do printf '{"channel":"request","message":"flood %d"}\n' "$line"; done >> "$dir/request.log"
+out=$(logrotate -s "$dir/state" "$dir/twes-in.conf" 2>&1); code=$?
+check "a file past the size limit, rotated already that day: rotated again" "$code" 0
+check "  without a word of a name already taken" "$(grep -c 'already exists' <<<"$out")" 0
+check "  the live file emptied" "$(wc -c < "$dir/request.log" | tr -d ' ')" 0
+check "  each rotation kept" "$(find "$dir" -name 'request.log-*' | wc -l | tr -d ' ')" 2
+check "  its lines in one of them, none lost" "$(find "$dir" -name 'request.log-*' -exec cat {} + | grep -c flood)" 100
+check "a file under it waits for its day" "$(find "$dir" -name 'doctrine.log-*' | wc -l | tr -d ' ')" 1
+
 rm -rf "$dir"
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]
