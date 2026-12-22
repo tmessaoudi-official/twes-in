@@ -85,7 +85,7 @@
       "not_found": "This delete no longer exists, or you may not put it back.",
       "no_record": "Choose at least one record to delete.",
       "record_used": "Nothing is deleted, because a record is still in use.",
-      "restore_conflict": "Nothing is put back, because a record made since takes its place (the same number, for instance), or a record it names has been deleted since.",
+      "restore_conflict": "Nothing is put back, because a record made since takes its place (the same number, for instance), or a record it names has been deleted or merged since.",
       "restore_merged_holder": "Nothing is put back, because the customer of what comes back has been merged into another since: add it again on the customer kept.",
       "removal_final": "The time to undo it ({{duration}}) is over. The delete is final.",
       "removal_restored": "Put back already: what was deleted is there again.",

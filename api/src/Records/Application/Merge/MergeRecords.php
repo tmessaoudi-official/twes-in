@@ -121,6 +121,7 @@ final readonly class MergeRecords implements DeclaresAuditActions
             $moving = array_values(array_filter($naming, static fn (RecordReference $reference): bool => \in_array($reference->onMerge, [RecordMerge::Moves, RecordMerge::MovesOrDrops], true)));
             $owned = array_values(array_filter($naming, static fn (RecordReference $reference): bool => RecordUse::Owned === $reference->onDelete));
 
+            $now = $this->clock->now();
             $merge = RecordRemoval::merge(
                 Uuid::v7(),
                 $company,
@@ -128,8 +129,8 @@ final readonly class MergeRecords implements DeclaresAuditActions
                 ['id' => $kept->toRfc4122(), 'label' => $labels[$kept->toRfc4122()]],
                 array_map(static fn (Uuid $id): array => ['id' => $id->toRfc4122(), 'label' => $labels[$id->toRfc4122()]], $merged),
                 $actorUserId,
-                $this->clock->now(),
-                $this->windows->undoableFor($company),
+                $now,
+                $this->windows->keptFrom($company, $now),
             );
             $this->removals->save($merge);
             // Before anything is pointed elsewhere, while what is merged away still stands as itself.

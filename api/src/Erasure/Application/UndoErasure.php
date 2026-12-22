@@ -26,8 +26,9 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * « Annuler l'effacement »: everything the erasure took comes back in one go, as it was, until the erasure's end, and
- * not one second after, whether or not the worker has ended it yet. When something made since stands in the way, nothing
- * comes back and the erasure still waits, so the owner may clear the way and try again.
+ * not one second after, whether or not the worker has ended it yet. When something made since stands in the way, or a
+ * record it names was deleted since, nothing comes back and the erasure still waits, so the owner may clear the way or
+ * put that record back, and try again.
  */
 final readonly class UndoErasure implements DeclaresAuditActions
 {
@@ -50,6 +51,7 @@ final readonly class UndoErasure implements DeclaresAuditActions
      * @throws ErasureNotFound
      * @throws ErasureNoLongerPending
      * @throws ErasureConflict
+     * @throws ErasureNamesDeleted
      */
     public function handle(Company $company, Uuid $actorUserId, Uuid $erasureId): DataErasure
     {

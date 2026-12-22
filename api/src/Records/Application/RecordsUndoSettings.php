@@ -62,7 +62,8 @@ final readonly class RecordsUndoSettings implements DeclaresSettings
         return max(1, intdiv(self::secondsIn($operatorWindow), self::HOUR));
     }
 
-    private static function secondsIn(string $window): int
+    /** A window written as a duration, in seconds. */
+    public static function secondsIn(string $window): int
     {
         $epoch = new \DateTimeImmutable('@0');
 

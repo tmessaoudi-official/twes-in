@@ -10,8 +10,8 @@ declare(strict_types=1);
 namespace App\Erasure\Application;
 
 /**
- * Something made since the erasure stands where a row would come back (the level a new floor took, a row it names that
- * is gone): the undo puts back all or nothing, and names the table where it stopped.
+ * Something made since the erasure stands where a row would come back (the level a new floor took): the undo puts back
+ * all or nothing, and names the table where it stopped.
  */
 final class ErasureConflict extends \DomainException
 {

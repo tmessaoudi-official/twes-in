@@ -97,7 +97,8 @@ final readonly class RemoveRecords implements DeclaresAuditActions
 
             $items = array_map(static fn (Uuid $id): array => ['id' => $id->toRfc4122(), 'label' => $labels[$id->toRfc4122()]], $chosen);
             // The record first: every row copied names it.
-            $removal = new RecordRemoval(Uuid::v7(), $company, $subject->table, $items, $actorUserId, $this->clock->now(), $this->windows->undoableFor($company));
+            $now = $this->clock->now();
+            $removal = new RecordRemoval(Uuid::v7(), $company, $subject->table, $items, $actorUserId, $now, $this->windows->keptFrom($company, $now));
             $this->removals->save($removal);
             // What the delete changes beyond the records, while they stand: copied after it, they keep what it changed.
             foreach ($this->removing as $effects) {
@@ -188,7 +189,8 @@ final readonly class RemoveRecords implements DeclaresAuditActions
                 return new ImportedRecordsTaken(null, [], $kept);
             }
 
-            $removal = RecordRemoval::import(Uuid::v7(), $company, $subject->table, $removed, $actorUserId, $this->clock->now(), $this->windows->undoableFor($company));
+            $now = $this->clock->now();
+            $removal = RecordRemoval::import(Uuid::v7(), $company, $subject->table, $removed, $actorUserId, $now, $this->windows->keptFrom($company, $now));
             $this->removals->save($removal);
             $this->store->clear($company->getId(), $removal->getId(), $removable, $this->catalogue->ofAliases($subject->table));
             $this->store->remove($company->getId(), $removal->getId(), $subject, $removable, [...self::of($naming, RecordUse::Owned), ...$byImport]);

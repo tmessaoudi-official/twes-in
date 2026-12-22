@@ -35,6 +35,9 @@
       "erasure_final": "This erasure is final: nothing comes back.",
       "erasure_conflict": "Nothing came back: {{table}} made since stands where what was erased would go. Clear it, then undo again.",
       "erasure_conflict_any": "Nothing came back: something made since stands where what was erased would go.",
+      "erasure_names_deleted_customer": "Nothing came back: an erased document names a customer deleted since. Put that customer back from “Recently deleted”, then undo again.",
+      "erasure_names_deleted_product": "Nothing came back: an erased line names a product deleted since. Put that product back from “Recently deleted”, then undo again.",
+      "erasure_names_deleted_any": "Nothing came back: what was erased names a record deleted since. Put it back from “Recently deleted”, then undo again.",
       "no_part": "Choose at least one part to erase.",
       "unknown_part": "This part does not exist."
     }

@@ -44,10 +44,14 @@ export type ErasureError =
   | 'erasure_pending'
   | 'erasure_final'
   | 'erasure_conflict'
+  | 'erasure_names_deleted'
   | 'no_part'
   | 'unknown_part';
 
-/** Thrown when the API refuses; carries the code, and for a conflict the table something new stands in. */
+/**
+ * Thrown when the API refuses; carries the code, and the table to look in: for a conflict the one something new stands
+ * in, for a record deleted since the one it was in.
+ */
 export class ErasureRefused extends Error {
   constructor(
     readonly code: ErasureError | UnknownRefusal,
@@ -107,6 +111,7 @@ const CODES: readonly ErasureError[] = [
   'erasure_pending',
   'erasure_final',
   'erasure_conflict',
+  'erasure_names_deleted',
   'no_part',
   'unknown_part',
 ];
@@ -123,7 +128,9 @@ function refusal(error: unknown): ErasureRefused {
       ? (body as Record<string, unknown>)['error']
       : null) ?? refusalsIn(body)[0]?.reason;
   const table =
-    typeof body === 'object' && body !== null ? (body as Record<string, unknown>)['table'] : null;
+    typeof body === 'object' && body !== null
+      ? (body as Record<string, unknown>)[code === 'erasure_names_deleted' ? 'names' : 'table']
+      : null;
   const known = CODES.find((candidate) => candidate === code);
   return refusedFor(
     error,

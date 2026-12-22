@@ -70,6 +70,7 @@ merge_transacted act the record merged away carries documents and stays
 erasure_pending act an erasure already waits
 erasure_final act the erasure's day is over
 erasure_conflict act the erasure collides with a change made since
+erasure_names_deleted act a record the erased rows name was deleted since and is put back first
 
 # Imports
 import_undone act the import was already taken back

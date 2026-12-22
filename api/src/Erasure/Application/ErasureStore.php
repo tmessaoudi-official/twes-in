@@ -39,7 +39,8 @@ interface ErasureStore
      *
      * @param list<ErasureReference> $references
      *
-     * @throws ErasureConflict when something made since stands in a row's way
+     * @throws ErasureConflict     when something made since stands in a row's way
+     * @throws ErasureNamesDeleted when a record a row names was deleted since
      */
     public function restore(Uuid $companyId, Uuid $erasureId, array $references): void;
 

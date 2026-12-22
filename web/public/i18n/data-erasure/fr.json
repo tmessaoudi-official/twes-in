@@ -35,6 +35,9 @@
       "erasure_final": "Cet effacement est définitif : rien ne revient.",
       "erasure_conflict": "Rien n’est revenu : {{table}} créé depuis prend la place de ce qui était effacé. Libérez-la, puis annulez de nouveau.",
       "erasure_conflict_any": "Rien n’est revenu : quelque chose créé depuis prend la place de ce qui était effacé.",
+      "erasure_names_deleted_customer": "Rien n’est revenu : un document effacé nomme un client supprimé depuis. Remettez ce client depuis « Récemment supprimés », puis annulez de nouveau.",
+      "erasure_names_deleted_product": "Rien n’est revenu : une ligne effacée nomme un produit supprimé depuis. Remettez ce produit depuis « Récemment supprimés », puis annulez de nouveau.",
+      "erasure_names_deleted_any": "Rien n’est revenu : ce qui était effacé nomme une fiche supprimée depuis. Remettez-la depuis « Récemment supprimés », puis annulez de nouveau.",
       "no_part": "Choisissez au moins une partie à effacer.",
       "unknown_part": "Cette partie n’existe pas."
     }

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Erasure\Infrastructure;
 
 use App\Erasure\Application\ErasureConflict;
+use App\Erasure\Application\ErasureNamesDeleted;
 use App\Erasure\Application\ErasureReference;
 use App\Erasure\Application\ErasureStore;
 use App\Erasure\Application\NamedFile;
@@ -17,7 +18,6 @@ use App\Erasure\Domain\Model\DataErasureRow;
 use App\Files\Infrastructure\Doctrine\UnnamedFiles;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
-use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Component\Uid\Uuid;
 
@@ -120,15 +120,43 @@ final readonly class DbalErasureStore implements ErasureStore
             }
             $this->connection->executeStatement('DELETE FROM data_erasure_row WHERE erasure_id = :erasure AND company_id = :company', $parameters);
             $this->connection->commit();
-        } catch (UniqueConstraintViolationException|ForeignKeyConstraintViolationException|NotNullConstraintViolationException $inTheWay) {
+        } catch (UniqueConstraintViolationException $inTheWay) {
             $this->connection->rollBack();
 
             throw new ErasureConflict($table ?? 'data_erasure_row', $inTheWay);
+        } catch (ForeignKeyConstraintViolationException $missing) {
+            $this->connection->rollBack();
+            $table ??= 'data_erasure_row';
+
+            throw new ErasureNamesDeleted($table, $this->missingFrom($companyId, $erasureId, $table), $missing);
         } catch (\Throwable $failure) {
             $this->connection->rollBack();
 
             throw $failure;
         }
+    }
+
+    /** The table a record was in that the copied rows of this one name and that is neither there nor among the rows erased. */
+    private function missingFrom(Uuid $companyId, Uuid $erasureId, string $table): ?string
+    {
+        $keys = $this->connection->fetchAllAssociative(
+            "SELECT a.attname::text AS column_name, p.relname::text AS parent FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_class p ON p.oid = k.confrelid JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1] WHERE k.contype = 'f' AND n.nspname = current_schema() AND c.relname = :table ORDER BY k.conname",
+            ['table' => $table],
+        );
+        foreach ($keys as ['column_name' => $column, 'parent' => $parent]) {
+            if (!\is_string($column) || !\is_string($parent)) {
+                throw new \LogicException('A foreign key names its column and its table.');
+            }
+            $missing = $this->connection->fetchOne(
+                \sprintf("SELECT EXISTS (SELECT 1 FROM data_erasure_row d WHERE d.erasure_id = :erasure AND d.company_id = :company AND d.kind = :kind AND d.table_name = :table AND d.snapshot->>:column IS NOT NULL AND NOT EXISTS (SELECT 1 FROM %s p WHERE p.id = CAST(d.snapshot->>:column AS uuid)) AND NOT EXISTS (SELECT 1 FROM data_erasure_row o WHERE o.erasure_id = d.erasure_id AND o.table_name = :parent AND o.snapshot->>'id' = d.snapshot->>:column))", $this->name($parent)),
+                ['erasure' => $erasureId->toRfc4122(), 'company' => $companyId->toRfc4122(), 'kind' => DataErasureRow::ROW, 'table' => $table, 'column' => $column, 'parent' => $parent],
+            );
+            if (true === $missing) {
+                return $parent;
+            }
+        }
+
+        return null;
     }
 
     public function forget(Uuid $companyId, Uuid $erasureId, array $files): array

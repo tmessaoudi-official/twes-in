@@ -12,6 +12,7 @@ namespace App\Erasure\Infrastructure\Http;
 use App\Erasure\Application\EraseData;
 use App\Erasure\Application\ErasureCatalogue;
 use App\Erasure\Application\ErasureConflict;
+use App\Erasure\Application\ErasureNamesDeleted;
 use App\Erasure\Application\ErasureNotFound;
 use App\Erasure\Application\ErasurePending;
 use App\Erasure\Application\NoPartChosen;
@@ -125,6 +126,8 @@ final readonly class DataErasureController
             return new JsonResponse(['error' => 'erasure_final'], Response::HTTP_CONFLICT);
         } catch (ErasureConflict $conflict) {
             return new JsonResponse(['error' => 'erasure_conflict', 'table' => $conflict->table], Response::HTTP_CONFLICT);
+        } catch (ErasureNamesDeleted $deleted) {
+            return new JsonResponse(['error' => 'erasure_names_deleted', 'table' => $deleted->table, 'names' => $deleted->names], Response::HTTP_CONFLICT);
         } catch (ErasureNotFound $absent) {
             throw new NotFoundHttpException($absent->getMessage(), $absent);
         }

@@ -112,7 +112,7 @@ the end of § Lessons here; one about writing a test goes to
   the delete then empties it, said as the effect `records.links_cleared`, and the restore writes it back where it is still
   empty and makes no loop, saying the rest as `records.links_not_restored`), keeps them in `record_removal_row` for `RestoreRecords` for the company's `records.undoable_for`,
   `RecordsUndoSettings` (whole hours, an hour up to the operator's `app.records.undoable_for`, which `/auth/me`'s
-  `company.recordsUndoableSeconds` says to every screen through `DurationWords`), stamped when made, and the
+  `company.recordsUndoableSeconds` says to every screen through `DurationWords`), stamped when made and as long as another undo still offered may put back rows naming them, `Window/KeepsRemovalsUntil`, a waiting erasure's, never past the operator's, and the
   worker makes them final every quarter hour, letting go the files nothing names any more through the Files context's
   `UnnamedFiles`, which the erasure shares; `Merge/MergeRecords` merges records of a subject that says how, its
   `MergedAway`: an alias stays switched off pointing at the record kept (`merged_into_id`, which `RecordReferenceCoverage`

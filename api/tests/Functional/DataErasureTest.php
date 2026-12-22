@@ -26,6 +26,7 @@ use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Module\Recurring\Application\ManageRecurringInvoices;
+use App\Records\Application\EndDueRemovals;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Shared\Domain\Model\Schedule;
@@ -303,6 +304,87 @@ final class DataErasureTest extends ApiTestCase
         self::assertSame(['error' => 'erasure_conflict', 'table' => 'venue_area'], $this->json());
         self::assertSame(0, $this->rowsOf("SELECT COUNT(*) FROM venue_spot WHERE company_id = '{$this->companyId()}'"), 'nothing came back by halves');
         self::assertSame(['pending', 1], [$this->text("SELECT state FROM data_erasure WHERE id = '$erasureId'"), $this->rowsOf("SELECT COUNT(*) FROM data_erasure_row WHERE erasure_id = '$erasureId' AND table_name = 'venue_area'")]);
+    }
+
+    /**
+     * A customer or a product only the erased rows named has nothing naming it any more, so it may be deleted: the undo
+     * then says which kind of record to put back first, never that something new stands in the way, and works once it is.
+     */
+    #[DataProvider('namedByAQuote')]
+    public function testUndoSaysWhichRecordDeletedSinceToPutBackFirst(string $subject, string $table): void
+    {
+        $this->signedIn('owner@twes.local', 'owner');
+        $this->stepUp(self::PASSWORD);
+        $quote = $this->quote();
+        $this->postJson($this->path('data-erasures'), ['parts' => ['drafts']]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $erasureId = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path('record-removals'), ['subject' => $subject, 'ids' => ['customer' === $subject ? $this->customerId : $this->productId]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+
+        $this->postJson($this->path("data-erasures/$erasureId/undo"), null);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['error' => 'erasure_names_deleted', 'table' => $table, 'names' => $subject], $this->json());
+        self::assertSame(0, $this->rowsOf("SELECT COUNT(*) FROM quote WHERE id = '$quote'"), 'nothing came back by halves');
+
+        $this->postJson($this->path("record-removals/$removal/restore"), null);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->path("data-erasures/$erasureId/undo"), null);
+        self::assertResponseIsSuccessful();
+        self::assertSame(1, $this->rowsOf("SELECT COUNT(*) FROM quote WHERE id = '$quote'"));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function namedByAQuote(): iterable
+    {
+        yield 'its customer' => ['customer', 'quote'];
+        yield 'the product of a line' => ['product', 'quote_line'];
+    }
+
+    /**
+     * What a waiting erasure's rows may name stays in the bin as long as that erasure may be undone, however short the
+     * company keeps its own deletes: the day promised to the erasure would otherwise end with the delete's hour.
+     */
+    public function testARecordDeletedWhileAnErasureWaitsIsKeptAsLongAsTheErasure(): void
+    {
+        $this->companyChooses($this->company, 'records.undoable_for', 1);
+        $this->signedIn('owner@twes.local', 'owner');
+        $this->stepUp(self::PASSWORD);
+        $quote = $this->quote();
+        $this->postJson($this->path('data-erasures'), ['parts' => ['drafts']]);
+        $erasureId = $this->stringAt($this->json(), 'id');
+        $until = $this->stringAt($this->json(), 'effectiveAt');
+        $this->postJson($this->path('record-removals'), ['subject' => 'customer', 'ids' => [$this->customerId]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+        self::assertEquals(new \DateTimeImmutable($until), new \DateTimeImmutable($this->text("SELECT effective_at::text || '+00' FROM record_removal WHERE id = '$removal'")));
+
+        $this->moveClock('+3 hours');
+        try {
+            static::getContainer()->get(EndDueRemovals::class)->handle();
+            $this->stepUp(self::PASSWORD);
+            $this->postJson($this->path("record-removals/$removal/restore"), null);
+            self::assertResponseIsSuccessful();
+            $this->postJson($this->path("data-erasures/$erasureId/undo"), null);
+            self::assertResponseIsSuccessful();
+        } finally {
+            $this->clockBack();
+        }
+        self::assertSame(1, $this->rowsOf("SELECT COUNT(*) FROM quote WHERE id = '$quote'"));
+
+        // No erasure waits any more: the company's own hour is back.
+        $this->postJson($this->path('record-removals'), ['subject' => 'product_category', 'ids' => [$this->aCategory()]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame('01:00:00', $this->text("SELECT (effective_at - removed_at)::text FROM record_removal WHERE subject = 'product_category'"));
+    }
+
+    private function aCategory(): string
+    {
+        $this->postJson($this->path('product-categories'), ['name' => 'Quincaillerie']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        return $this->stringAt($this->json(), 'id');
     }
 
     /**

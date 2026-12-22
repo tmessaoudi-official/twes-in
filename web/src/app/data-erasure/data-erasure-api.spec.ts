@@ -88,6 +88,19 @@ describe('DataErasureApi', () => {
       'venue_area',
     ]);
 
+    // The table read is the one the missing record was in, not the one the undo stopped at.
+    const names = api.undo('c1', 'e1');
+    http
+      .expectOne('/api/companies/c1/data-erasures/e1/undo')
+      .flush(
+        { error: 'erasure_names_deleted', table: 'quote', names: 'customer' },
+        { status: 409, statusText: 'x' },
+      );
+    await expect(names).rejects.toMatchObject({
+      code: 'erasure_names_deleted',
+      table: 'customer',
+    });
+
     const gone = api.undo('c1', 'e2');
     http
       .expectOne('/api/companies/c1/data-erasures/e2/undo')
