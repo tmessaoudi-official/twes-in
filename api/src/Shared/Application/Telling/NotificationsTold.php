@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace App\Shared\Application;
+namespace App\Shared\Application\Telling;
 
 use Symfony\Component\Uid\Uuid;
 

@@ -107,8 +107,10 @@ final class TellStockKeepersTest extends TestCase
             ['user:'.$keeper->toRfc4122(), TellStockKeepers::CREDIT_LINES_RETURNED],
             ['user:'.$clerk->toRfc4122(), TellStockKeepers::DOCUMENT_LINES_RETURNED],
         ], array_map(static fn ($n) => [$n->channel, $n->type], $notifications->published));
-        self::assertSame(['invoice_id' => $creditNote->toRfc4122(), 'number' => 'AV-2026-00001', 'company' => 'Acme'], $notifications->published[2]->payload);
-        self::assertSame(['document' => 'credit_note', 'document_id' => $creditNote->toRfc4122(), 'number' => 'AV-2026-00001', 'company' => 'Acme'], $notifications->published[3]->payload);
+        self::assertSame([
+            ['invoice_id' => $creditNote->toRfc4122(), 'number' => 'AV-2026-00001', 'company' => 'Acme'],
+            ['document' => 'credit_note', 'document_id' => $creditNote->toRfc4122(), 'number' => 'AV-2026-00001', 'company' => 'Acme'],
+        ], array_map(static fn ($n) => $n->payload, \array_slice($notifications->published, 2)));
     }
 
     /** @param list<string> $permissions */

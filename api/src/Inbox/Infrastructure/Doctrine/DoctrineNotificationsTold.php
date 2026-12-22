@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace App\Inbox\Infrastructure\Doctrine;
 
-use App\Shared\Application\NotificationsTold;
+use App\Shared\Application\Telling\NotificationsTold;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Uid\Uuid;
 

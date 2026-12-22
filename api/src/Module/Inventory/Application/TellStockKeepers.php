@@ -13,7 +13,7 @@ use App\Shared\Application\Effect;
 use App\Shared\Application\Effects;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
-use App\Shared\Application\NotificationsTold;
+use App\Shared\Application\Telling\NotificationsTold;
 use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Repository\MembershipRepository;
 use Symfony\Component\Uid\Uuid;

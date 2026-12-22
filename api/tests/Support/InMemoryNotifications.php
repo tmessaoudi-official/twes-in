@@ -11,7 +11,7 @@ namespace App\Tests\Support;
 
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
-use App\Shared\Application\NotificationsTold;
+use App\Shared\Application\Telling\NotificationsTold;
 use Symfony\Component\Uid\Uuid;
 
 final class InMemoryNotifications implements Notifications, NotificationsTold
