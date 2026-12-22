@@ -76,6 +76,16 @@ interface InvoiceRepository
      */
     public function withCorrectionsOfIdsInCompany(array $ids, Uuid $companyId): array;
 
+    /**
+     * Those of these ids whose document of the company was neither cancelled nor given a credit note, a draft one
+     * included: what stands without reading it whole.
+     *
+     * @param list<Uuid> $ids
+     *
+     * @return list<Uuid>
+     */
+    public function uncorrectedOfIdsInCompany(array $ids, Uuid $companyId): array;
+
     /** The company's invoice created last that is not a cancelled draft, which a design preview shows; credit notes aside. */
     public function latestOfCompany(Uuid $companyId): ?Invoice;
 

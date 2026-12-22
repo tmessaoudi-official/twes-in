@@ -82,21 +82,21 @@ describe('quote forms', () => {
     expect(draft?.customer).toBe('Acme');
   });
 
-  it('asks the API for the statuses it knows, never « expired », with the customers, days and order', () => {
+  it('asks the API for the statuses the list shows, « expired » among them, with the customers, days and order', () => {
     const query: ListQuery = {
       pageIndex: 1,
       pageSize: 50,
       query: 'tour',
       sort: { column: 'validUntil', direction: 'asc' },
       filters: {
-        status: 'sent,expired,accepted',
+        status: 'sent,expired,accepted,unheard-of',
         customer: '0192c3a4-0000-7000-8000-000000000001',
         'issueDate.from': '2026-10-01',
       },
     };
     const search = quoteSearch(query);
     expect(search.page).toBe(2);
-    expect(search.status).toEqual(['sent', 'accepted']);
+    expect(search.status).toEqual(['sent', 'expired', 'accepted']);
     expect(search.customerIds).toEqual(['0192c3a4-0000-7000-8000-000000000001']);
     expect(search.intervals).toEqual({ 'issueDate.from': '2026-10-01' });
     expect(search.order).toEqual({ key: 'validUntil', direction: 'asc' });

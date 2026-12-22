@@ -120,8 +120,8 @@ describe('expense forms', () => {
 
     it('passes the statuses and ways of paying it knows, and drops what it does not', () => {
       expect(
-        expenseSearch({ ...query, filters: { status: 'recorded,nonsense,paid' } }).status,
-      ).toEqual(['recorded', 'paid']);
+        expenseSearch({ ...query, filters: { status: 'recorded,late,nonsense,paid' } }).status,
+      ).toEqual(['recorded', 'late', 'paid']);
       expect(
         expenseSearch({ ...query, filters: { paymentMethod: 'cash,barter' } }).paymentMethods,
       ).toEqual(['cash']);

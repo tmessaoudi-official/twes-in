@@ -199,7 +199,7 @@ describe('ExpensesPage', () => {
       'c1',
       expect.objectContaining({ q: '', vendorIds: [], categoryIds: [], intervals: {} }),
     );
-    statusCounts.set({ all: 16, statuses: { draft: 2, recorded: 5, paid: 9 } });
+    statusCounts.set({ all: 16, statuses: { draft: 2, recorded: 5, paid: 9, late: 1 } });
     fixture.detectChanges();
     const settle = async (): Promise<void> => {
       fixture.detectChanges();

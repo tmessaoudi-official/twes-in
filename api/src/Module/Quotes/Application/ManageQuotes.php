@@ -76,6 +76,7 @@ final readonly class ManageQuotes implements DeclaresAuditActions
         private ExcludedTaxFamilies $excluded,
         private Attachments $attachments,
         private RecordVersions $versions,
+        private QuoteInvoices $invoices,
     ) {
     }
 
@@ -86,7 +87,20 @@ final readonly class ManageQuotes implements DeclaresAuditActions
      */
     public function search(Company $company, QuoteSearch $search, PageRequest $page): Page
     {
-        return $this->quotes->search($company->getId(), $this->findingShownNames($company, $search), $page);
+        return $this->quotes->search($company->getId(), $this->judged($company, $this->findingShownNames($company, $search), $search->invoiced), $page);
+    }
+
+    /**
+     * « Expiré » and « Facturé », as each row shows them: by the company's own day, and by whether the invoice an accepted
+     * quote names still stands, which the invoices say and is asked only where it is read.
+     */
+    private function judged(Company $company, QuoteSearch $search, bool $readsInvoiced): QuoteSearch
+    {
+        $named = $readsInvoiced ? $this->quotes->invoiceIds($company->getId()) : [];
+        $standing = [] === $named ? [] : $this->invoices->standing($company, $named);
+        $today = new \DateTimeImmutable($this->clock->now()->setTimezone(new \DateTimeZone($company->getTimezone()))->format('Y-m-d'), new \DateTimeZone('UTC'));
+
+        return $search->judgedBy($today, array_values(array_filter($named, static fn (Uuid $id): bool => !isset($standing[$id->toRfc4122()]))));
     }
 
     /** Words find a document by its customer's name today as well as by the one it kept: a draft keeps none, and a customer renamed or merged since goes by another. */
@@ -102,7 +116,7 @@ final readonly class ManageQuotes implements DeclaresAuditActions
      */
     public function statusCounts(Company $company, QuoteSearch $search): array
     {
-        return $this->quotes->statusCounts($company->getId(), $this->findingShownNames($company, $search));
+        return $this->quotes->statusCounts($company->getId(), $this->judged($company, $this->findingShownNames($company, $search), true));
     }
 
     /** @throws QuoteNotFound */

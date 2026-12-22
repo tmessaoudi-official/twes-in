@@ -255,18 +255,39 @@ final class ExpensesTest extends ApiTestCase
 
         $shown = $late();
         self::assertSame([true, false, false], [$shown[$dueYesterday] ?? null, $shown[$dueToday] ?? null, $shown[$draft] ?? null], 'due yesterday is late; due today is not yet; a draft owes nothing');
+
+        // The list's « En retard » finds the rows showing it, alone or beside a status, and its chip counts them.
+        $asked = function (string $query): array {
+            $this->getJson($this->path().'?'.$query);
+            self::assertResponseIsSuccessful($query);
+            $ids = array_column($this->jsonList(), 'id');
+            sort($ids);
+
+            return $ids;
+        };
+        $counted = function (): mixed {
+            $this->getJson($this->companyPath().'/expense-status-counts');
+            self::assertResponseIsSuccessful();
+
+            return $this->arrayAt($this->json(), 'statuses')['late'] ?? null;
+        };
+        $both = [$dueYesterday, $draft];
+        sort($both);
+        self::assertSame([[$dueYesterday], $both, 1], [$asked('status[]=late'), $asked('status[]=late&status[]=draft'), $counted()]);
         $this->getJson($this->path($dueYesterday));
         self::assertTrue($this->json()['late'], 'its page says the same');
 
         $this->sendJson('PUT', $this->companyPath().'/settings/expense.late_grace_days', ['level' => 'company', 'value' => 1]);
         self::assertResponseIsSuccessful();
         self::assertFalse($late()[$dueYesterday], 'one day of grace: due yesterday is not late yet');
+        self::assertSame([[], 0], [$asked('status[]=late'), $counted()], 'the filter counts the same grace');
 
         $this->sendJson('PUT', $this->companyPath().'/settings/expense.late_grace_days', ['level' => 'company', 'value' => 0]);
         self::assertResponseIsSuccessful();
         $this->postJson($this->path($dueYesterday).'/pay', ['paymentMethod' => 'cash', 'paidOn' => self::dayOf($this->company)]);
         self::assertResponseIsSuccessful();
         self::assertFalse($this->json()['late'], 'paid, it owes nothing more');
+        self::assertSame([[], 0], [$asked('status[]=late'), $counted()]);
     }
 
     public function testAWriterDraftsAnExpenseWhoseFiguresComeFromTheNetAndTheRate(): void
@@ -1024,7 +1045,7 @@ final class ExpensesTest extends ApiTestCase
             self::assertResponseIsSuccessful($narrowing);
             $statuses = $this->json()['statuses'];
             self::assertIsArray($statuses);
-            foreach (['draft', 'recorded', 'paid'] as $status) {
+            foreach (['draft', 'recorded', 'paid', 'late'] as $status) {
                 $this->getJson($this->path().'?'.ltrim($narrowing.'&status='.$status, '&'));
                 self::assertSame($this->jsonPage()['totalItems'], $statuses[$status], $narrowing.' '.$status);
             }
@@ -1057,7 +1078,7 @@ final class ExpensesTest extends ApiTestCase
         $this->getJson($this->companyPath().'/expense-status-counts');
         self::assertResponseIsSuccessful();
         self::assertSame(2, $this->json()['all']);
-        self::assertSame(['draft' => 1, 'recorded' => 1, 'paid' => 0], $this->json()['statuses']);
+        self::assertSame(['draft' => 1, 'recorded' => 1, 'paid' => 0, 'late' => 1], $this->json()['statuses']);
 
         foreach (['', 'q=loyer', 'vendorId='.$otherId, 'categoryId='.$fuel] as $filters) {
             $this->getJson($this->companyPath().'/expense-status-counts?'.$filters);
@@ -1067,7 +1088,7 @@ final class ExpensesTest extends ApiTestCase
             self::assertIsArray($statuses);
             $this->getJson($this->path().'?'.$filters);
             self::assertSame($this->jsonPage()['totalItems'], $counts['all'], $filters);
-            foreach (['draft', 'recorded', 'paid'] as $status) {
+            foreach (['draft', 'recorded', 'paid', 'late'] as $status) {
                 $this->getJson($this->path().'?'.ltrim($filters.'&status='.$status, '&'));
                 self::assertSame($this->jsonPage()['totalItems'], $statuses[$status], $filters.' '.$status);
             }

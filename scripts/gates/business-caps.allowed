@@ -99,6 +99,7 @@ StockMovementExport::BATCH kept a file's rows read at once
 VendorExport::BATCH kept a file's rows read at once
 LetRemovedPhotosGo::BATCH kept the rows one pass lets go
 TellRunOutInvitations::BATCH kept the rows one pass reads
+DoctrineInvoiceRepository::IDS_PER_READ kept the ids one statement names, under what a statement may carry
 SealInvoiceChains::SLICE kept the invoices one pass seals
 VerifyInvoiceChains::SLICE kept the invoices one pass verifies
 LetGo::COLLECTED_PAST_ROOTS kept when the worker collects memory

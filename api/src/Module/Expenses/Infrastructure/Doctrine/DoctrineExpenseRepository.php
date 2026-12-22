@@ -33,6 +33,7 @@ final readonly class DoctrineExpenseRepository implements ExpenseRepository
 {
     /** The condition the expense trigram index answers; `SearchIndexesTest` proves the pair. */
     public const string MATCHES_WORDS = "SEARCH_TEXT(e.description, e.reference) LIKE CONCAT('%', SEARCH_TEXT(:text), '%')";
+    private const string LATE = 'late';
 
     private const array SORTED_BY = [
         'date' => 'e.date',
@@ -139,8 +140,12 @@ final readonly class DoctrineExpenseRepository implements ExpenseRepository
         foreach ($rows as $row) {
             $counts[$row['status']->value] = (int) $row['total'];
         }
+        $all = array_sum($counts);
+        // Late by the very condition the list narrows with, so the chip and the list it opens cannot disagree.
+        $counts[self::LATE] = (int) $this->filtered($companyId, $search->onlyLate())
+            ->select('COUNT(e.id)')->getQuery()->getSingleScalarResult();
 
-        return ['all' => array_sum($counts), 'statuses' => $counts];
+        return ['all' => $all, 'statuses' => $counts];
     }
 
     /** The company's expenses narrowed as a search asks, its order and its page left to the caller. */
@@ -158,9 +163,20 @@ final readonly class DoctrineExpenseRepository implements ExpenseRepository
         } elseif ('' !== $words) {
             $query->andWhere('LOWER(e.reference) = LOWER(:reference)')->setParameter('reference', $words);
         }
+        // The values of one filter are OR'd, the filters AND'd. Late is one more value of the status filter.
+        $status = [];
         if ([] !== $search->statuses) {
-            $query->andWhere('e.status IN (:statuses)')
-                ->setParameter('statuses', array_map(static fn (ExpenseStatus $each): string => $each->value, $search->statuses), ArrayParameterType::STRING);
+            $status[] = 'e.status IN (:statuses)';
+            $query->setParameter('statuses', array_map(static fn (ExpenseStatus $each): string => $each->value, $search->statuses), ArrayParameterType::STRING);
+        }
+        if ($search->late) {
+            // The due day as `Expense::getDueDate` counts it: the recorded vendor's terms from the expense's day.
+            $status[] = "(e.status = :toPay AND DATE_ADD(e.date, v.paymentTermsDays, 'DAY') < :lateBefore)";
+            $query->setParameter('toPay', ExpenseStatus::Recorded->value)
+                ->setParameter('lateBefore', $search->lateBefore ?? throw new \LogicException('What is late is asked with the day it is late before.'));
+        }
+        if ([] !== $status) {
+            $query->andWhere('('.implode(' OR ', $status).')');
         }
         if ([] !== $search->vendors) {
             // A vendor's expenses are also those recorded with a vendor merged into it.

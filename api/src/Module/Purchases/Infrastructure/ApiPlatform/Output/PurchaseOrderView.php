@@ -87,8 +87,7 @@ final readonly class PurchaseOrderView
             $resource = PurchaseOrderResource::of($order, $seesCost, $scale, $tracking, $tolerance);
             $resource->offersCancel = !isset($deleteAlone[$order->getId()->toRfc4122()]);
             $resource->printable = $printable;
-            $awaited = PurchaseOrderStatus::Sent === $order->getStatus() || PurchaseOrderStatus::PartlyReceived === $order->getStatus();
-            $resource->late = $awaited && null !== $resource->expectedOn && $resource->expectedOn < $lateBefore;
+            $resource->late = $order->getStatus()->open() && null !== $resource->expectedOn && $resource->expectedOn < $lateBefore;
             $resource->vendorName = $shown[$order->getVendorId()->toRfc4122()] ?? $resource->vendorName;
 
             return $resource;

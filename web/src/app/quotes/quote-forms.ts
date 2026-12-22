@@ -8,7 +8,7 @@ import type { ListDescriptor, ListQuery } from '../shared/list/list-types';
 import { AMOUNT_WIDTH } from '../shared/list/list-view';
 import {
   QUOTE_STATUS_TONES,
-  QUOTE_STATUSES,
+  QUOTE_SHOWN_STATUSES,
   type QuoteInput,
   type QuoteRow,
   type QuoteSearch,
@@ -42,7 +42,7 @@ const SORT_KEYS: Readonly<Record<string, QuoteSortKey>> = {
 
 /** What the API is asked for the page of quotes the list shows. */
 export function quoteSearch(query: ListQuery): QuoteSearch {
-  const status = QUOTE_STATUSES.filter((known) =>
+  const status = QUOTE_SHOWN_STATUSES.filter((known) =>
     filterValues(query.filters['status']).includes(known),
   );
   const key = query.sort === null ? undefined : SORT_KEYS[query.sort.column];
@@ -146,8 +146,8 @@ export const QUOTES_LIST: ListDescriptor<QuoteListRow> = {
       id: 'status',
       label: `${FIELDS}.status`,
       multiple: true,
-      value: (row) => row.status,
-      options: QUOTE_STATUSES.map((status) => ({
+      value: (row) => row.shown,
+      options: QUOTE_SHOWN_STATUSES.map((status) => ({
         value: status,
         label: `quotes.statuses.${status}`,
         tone: QUOTE_STATUS_TONES[status],

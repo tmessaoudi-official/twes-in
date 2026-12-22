@@ -18,13 +18,18 @@ export type ExpensesError =
 
 export type ExpenseStatus = 'draft' | 'recorded' | 'paid';
 
-export const EXPENSE_STATUSES: readonly ExpenseStatus[] = ['draft', 'recorded', 'paid'];
-
 /**
  * What a list or a header shows: a recorded expense whose due day and the company's days of grace have passed reads
- * « En retard », which the API works out and does not store.
+ * « En retard », which the API works out and does not store, and finds and counts as one more value of the list's
+ * status filter.
  */
 export type ExpenseShownStatus = ExpenseStatus | 'late';
+export const EXPENSE_SHOWN_STATUSES: readonly ExpenseShownStatus[] = [
+  'draft',
+  'recorded',
+  'late',
+  'paid',
+];
 
 /** Where each status stands (design direction § 1.1); the badge's tone derives from it. A late one is an alarm. */
 export const EXPENSE_STATUS_STAGES: Readonly<Record<ExpenseShownStatus, LifecycleStage>> = {
@@ -66,7 +71,7 @@ export interface ExpenseSummary {
 /** What each status chip of the list would show under the same search, as the API counted it. */
 export interface ExpenseStatusCounts {
   all: number;
-  statuses: Record<ExpenseStatus, number>;
+  statuses: Record<ExpenseShownStatus, number>;
 }
 
 /** One page of the expenses list as the API searches, narrows and sorts it (docs/SPEC.md § 7, lists at scale). */
@@ -76,8 +81,8 @@ export interface ExpenseSearch {
   itemsPerPage: number;
   /** Words found in what the expense is for or in the vendor's reference on it; empty finds all. */
   q: string;
-  /** Any of these; none is every status. Each filter's values are OR'd, the filters AND'd (row 197). */
-  status: readonly ExpenseStatus[];
+  /** Any of these; none is every status. Each filter's values are OR'd, the filters AND'd. */
+  status: readonly ExpenseShownStatus[];
   paymentMethods: readonly PaymentMethod[];
   /** Whether something was withheld at the source when it was paid; null asks either. */
   withheld: 'yes' | 'no' | null;

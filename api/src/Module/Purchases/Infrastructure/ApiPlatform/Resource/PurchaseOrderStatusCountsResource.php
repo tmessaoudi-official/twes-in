@@ -48,7 +48,7 @@ final class PurchaseOrderStatusCountsResource
     /** @var array<string, int> */
     #[ApiProperty(schema: [
         'type' => 'object',
-        'required' => PurchaseOrderResource::STATUSES,
+        'required' => PurchaseOrderResource::SHOWN_STATUSES,
         'properties' => [
             'draft' => self::COUNT,
             'sent' => self::COUNT,
@@ -56,6 +56,7 @@ final class PurchaseOrderStatusCountsResource
             'received' => self::COUNT,
             'closed' => self::COUNT,
             'cancelled' => self::COUNT,
+            'late' => self::COUNT,
         ],
     ])]
     #[Groups([self::READ])]

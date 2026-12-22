@@ -105,16 +105,37 @@ final class PurchaseOrdersTest extends ApiTestCase
 
         $shown = $late();
         self::assertSame([true, false, false, false], [$shown[$yesterday] ?? null, $shown[$today] ?? null, $shown[$undated] ?? null, $shown[$draft] ?? null], 'expected yesterday is late; today is not yet; no day, no lateness; a draft is not sent');
+
+        // The list's « En retard » finds the rows showing it, alone or beside a status, and its chip counts them.
+        $asked = function (string $query): array {
+            $this->getJson($this->path().'?'.$query);
+            self::assertResponseIsSuccessful($query);
+            $ids = array_column($this->jsonList(), 'id');
+            sort($ids);
+
+            return $ids;
+        };
+        $counted = function (): mixed {
+            $this->getJson($this->companyPath().'/purchase-order-status-counts');
+            self::assertResponseIsSuccessful();
+
+            return $this->arrayAt($this->json(), 'statuses')['late'] ?? null;
+        };
+        $both = [$yesterday, $draft];
+        sort($both);
+        self::assertSame([[$yesterday], $both, 1], [$asked('status[]=late'), $asked('status[]=late&status[]=draft'), $counted()]);
         $this->getJson($this->path($yesterday));
         self::assertTrue($this->json()['late'], 'its page says the same');
 
         $this->give('purchase_order.late_grace_days', 1);
         self::assertFalse($late()[$yesterday], 'one day of grace: expected yesterday is not late yet');
+        self::assertSame([[], 0], [$asked('status[]=late'), $counted()], 'the filter counts the same grace');
 
         $this->give('purchase_order.late_grace_days', 0);
         $this->postJson($this->path($yesterday).'/cancel', null);
         self::assertResponseIsSuccessful();
         self::assertFalse($this->json()['late'], 'cancelled, nothing is awaited');
+        self::assertSame([[], 0], [$asked('status[]=late'), $counted()]);
     }
 
     public function testAWriterDraftsAnOrderWhoseLinesStartFromTheirProductsAndSeesNoPrice(): void
@@ -843,7 +864,7 @@ final class PurchaseOrdersTest extends ApiTestCase
         $this->getJson($this->companyPath().'/purchase-order-status-counts');
         self::assertResponseIsSuccessful();
         self::assertSame(3, $this->json()['all']);
-        self::assertSame(['draft' => 2, 'sent' => 1, 'partly_received' => 0, 'received' => 0, 'closed' => 0, 'cancelled' => 0], $this->json()['statuses']);
+        self::assertSame(['draft' => 2, 'sent' => 1, 'partly_received' => 0, 'received' => 0, 'closed' => 0, 'cancelled' => 0, 'late' => 0], $this->json()['statuses']);
     }
 
     public function testThePickersOfferGoodsAndTellTheCostOnlyToWhoeverMayReadIt(): void

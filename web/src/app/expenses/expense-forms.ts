@@ -12,7 +12,7 @@ import { filterValues, idValues, rangeParams } from '../shared/list/list-filters
 import type { ListDescriptor, ListQuery } from '../shared/list/list-types';
 import { AMOUNT_WIDTH } from '../shared/list/list-view';
 import {
-  EXPENSE_STATUSES,
+  EXPENSE_SHOWN_STATUSES,
   PAYMENT_METHODS,
   type ExpenseCategoryInput,
   type ExpenseCategoryRow,
@@ -132,8 +132,8 @@ export const EXPENSES_LIST: ListDescriptor<ExpenseRow> = {
       id: 'status',
       label: `${FIELDS}.status`,
       multiple: true,
-      value: (row) => row.status,
-      options: EXPENSE_STATUSES.map((status) => ({
+      value: (row) => shownExpenseStatus(row),
+      options: EXPENSE_SHOWN_STATUSES.map((status) => ({
         value: status,
         label: `expenses.statuses.${status}`,
         tone: EXPENSE_STATUS_TONES[status],
@@ -182,7 +182,7 @@ export function expenseSearch(query: ListQuery): ExpenseSearch {
     page: query.pageIndex + 1,
     itemsPerPage: query.pageSize,
     q: query.query,
-    status: EXPENSE_STATUSES.filter((known) => chosen.includes(known)),
+    status: EXPENSE_SHOWN_STATUSES.filter((known) => chosen.includes(known)),
     paymentMethods: PAYMENT_METHODS.filter((known) => methods.includes(known)),
     withheld,
     vendorIds: idValues(query.filters['vendor']),

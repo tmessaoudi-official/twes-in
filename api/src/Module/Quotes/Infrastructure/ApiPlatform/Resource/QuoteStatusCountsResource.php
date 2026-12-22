@@ -46,13 +46,15 @@ final class QuoteStatusCountsResource
     /** @var array<string, int> */
     #[ApiProperty(schema: [
         'type' => 'object',
-        'required' => ['draft', 'sent', 'accepted', 'refused', 'cancelled'],
+        'required' => ['draft', 'sent', 'accepted', 'refused', 'cancelled', 'expired', 'invoiced'],
         'properties' => [
             'draft' => self::COUNT,
             'sent' => self::COUNT,
             'accepted' => self::COUNT,
             'refused' => self::COUNT,
             'cancelled' => self::COUNT,
+            'expired' => self::COUNT,
+            'invoiced' => self::COUNT,
         ],
     ])]
     #[Groups([self::READ])]

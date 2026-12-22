@@ -30,6 +30,11 @@ final readonly class PurchaseOrderSearch
      *                                                  a sort by vendor reads; empty, each order sorts by the name it saved
      * @param list<Uuid>                  $vendorsNamed the vendors whose name on the company's screens holds the words, whose
      *                                                  orders the words find too; empty, only the names the orders saved
+     * @param bool                        $late         « En retard » is among the statuses wanted, OR'd with them: what the status
+     *                                                  column shows for an order still awaited past its expected day, and not a
+     *                                                  status the order holds
+     * @param ?string                     $lateBefore   the first expected day not late, YYYY-MM-DD, by the rule the badge reads; the
+     *                                                  use case sets it, before a search or its counts reach the repository
      */
     public function __construct(
         public ?string $text = null,
@@ -40,6 +45,8 @@ final readonly class PurchaseOrderSearch
         public ?DateRange $expectedOn = null,
         public array $vendorNames = [],
         public array $vendorsNamed = [],
+        public bool $late = false,
+        public ?string $lateBefore = null,
     ) {
     }
 
@@ -50,7 +57,7 @@ final readonly class PurchaseOrderSearch
      */
     public function forVendors(array $vendors): self
     {
-        return new self($this->text, $this->statuses, $vendors, $this->order, $this->issueDate, $this->expectedOn, $this->vendorNames, $this->vendorsNamed);
+        return clone($this, ['vendors' => $vendors]);
     }
 
     /**
@@ -60,7 +67,7 @@ final readonly class PurchaseOrderSearch
      */
     public function withVendorNames(array $vendorNames): self
     {
-        return new self($this->text, $this->statuses, $this->vendors, $this->order, $this->issueDate, $this->expectedOn, $vendorNames, $this->vendorsNamed);
+        return clone($this, ['vendorNames' => $vendorNames]);
     }
 
     /**
@@ -70,7 +77,7 @@ final readonly class PurchaseOrderSearch
      */
     public function withVendorsNamed(array $vendorsNamed): self
     {
-        return new self($this->text, $this->statuses, $this->vendors, $this->order, $this->issueDate, $this->expectedOn, $this->vendorNames, $vendorsNamed);
+        return clone($this, ['vendorsNamed' => $vendorsNamed]);
     }
 
     public function sortsByVendor(): bool
@@ -81,6 +88,18 @@ final readonly class PurchaseOrderSearch
     /** The same search with no status named, which is what a status chip's count is made under. */
     public function withoutStatus(): self
     {
-        return new self($this->text, [], $this->vendors, [], $this->issueDate, $this->expectedOn, [], $this->vendorsNamed);
+        return clone($this, ['statuses' => [], 'late' => false, 'order' => [], 'vendorNames' => []]);
+    }
+
+    /** The same search asking only for what is late: what the « En retard » chip would list. */
+    public function onlyLate(): self
+    {
+        return clone($this->withoutStatus(), ['late' => true]);
+    }
+
+    /** The same search judging what is late by this day, YYYY-MM-DD, the first expected day that is not. */
+    public function lateBefore(string $day): self
+    {
+        return clone($this, ['lateBefore' => $day]);
     }
 }

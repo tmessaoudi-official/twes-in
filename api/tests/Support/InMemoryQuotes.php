@@ -44,6 +44,11 @@ final class InMemoryQuotes implements QuoteRepository
         return ['all' => \count($mine), 'statuses' => $counts];
     }
 
+    public function invoiceIds(Uuid $companyId): array
+    {
+        return array_values(array_filter(array_map(static fn (Quote $quote): ?Uuid => QuoteStatus::Accepted === $quote->getStatus() ? $quote->getInvoiceId() : null, $this->ofCompany($companyId))));
+    }
+
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?Quote
     {
         foreach ($this->ofCompany($companyId) as $quote) {

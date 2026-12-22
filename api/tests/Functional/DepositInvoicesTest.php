@@ -306,11 +306,15 @@ final class DepositInvoicesTest extends ApiTestCase
         self::assertSame('deposit_given_back', $this->refusalOf('lines[1].deductsInvoiceId')[0]);
         $this->postJson($this->quotePath($quoteId).'/invoice', null);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, 'nor is the quote invoiced again');
+        $this->getJson($this->companyPath().'/quotes?status[]=invoiced');
+        self::assertSame([$quoteId], array_column($this->jsonList(), 'id'), 'and the list still finds it as invoiced');
 
         $this->issue($creditId);
         if ($fromTheQuote) {
             $this->getJson($this->quotePath($quoteId));
             self::assertFalse($this->json()['invoiced'], 'its only invoice was credited whole');
+            $this->getJson($this->companyPath().'/quotes?status[]=invoiced');
+            self::assertSame([], $this->jsonList(), 'nor does the list find it as invoiced');
             $this->postJson($this->quotePath($quoteId).'/invoice', null);
             self::assertResponseIsSuccessful();
             $againId = $this->stringAt($this->json(), 'invoiceId');

@@ -21,6 +21,9 @@ use App\Shared\Domain\ValueObject\PaymentMethod;
  */
 final class ExpenseSearchReader
 {
+    /** What the status column shows for an expense to pay past its due day, which is not a status the expense holds. */
+    public const string LATE = 'late';
+
     /**
      * @param array<array-key, mixed>     $parameters the query string
      * @param array<string, 'asc'|'desc'> $order      what the caller read of `order[…]`
@@ -30,13 +33,14 @@ final class ExpenseSearchReader
     public static function read(array $parameters, ?string $text, array $order, bool $withStatus = true): ExpenseSearch
     {
         $filters = new ListFilters($parameters);
+        $statuses = $withStatus ? $filters->choices('status', [...array_column(ExpenseStatus::cases(), 'value'), self::LATE]) : [];
         $withheld = $filters->choices('withheld', ['yes', 'no']);
         $date = $filters->dateRange('date');
         $amountGross = $filters->decimalRange('amountGross');
 
         return new ExpenseSearch(
             $text,
-            $withStatus ? array_map(ExpenseStatus::from(...), $filters->choices('status', array_column(ExpenseStatus::cases(), 'value'))) : [],
+            array_map(ExpenseStatus::from(...), array_values(array_diff($statuses, [self::LATE]))),
             $filters->uuids('vendorId'),
             $filters->uuids('categoryId'),
             $order,
@@ -44,6 +48,7 @@ final class ExpenseSearchReader
             [] === $withheld ? null : 'yes' === $withheld[0],
             $date->isOpen() ? null : $date,
             $amountGross->isOpen() ? null : $amountGross,
+            late: \in_array(self::LATE, $statuses, true),
         );
     }
 }

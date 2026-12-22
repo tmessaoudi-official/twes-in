@@ -680,7 +680,65 @@ final class QuotesTest extends ApiTestCase
         $this->getJson($this->path().'?q=alpha');
         self::assertSame([$sent], array_column($this->jsonList(), 'id'));
         $this->getJson($this->companyPath().'/quote-status-counts');
-        self::assertSame(['all' => 3, 'statuses' => ['draft' => 2, 'sent' => 1, 'accepted' => 0, 'refused' => 0, 'cancelled' => 0]], $this->json());
+        self::assertSame(['all' => 3, 'statuses' => ['draft' => 2, 'sent' => 1, 'accepted' => 0, 'refused' => 0, 'cancelled' => 0, 'expired' => 0, 'invoiced' => 0]], $this->json());
+    }
+
+    /**
+     * What the status column shows beyond the stored status is found and counted by the list too: « Expiré », a sent
+     * quote past its validity on the company's day, and « Facturé », an accepted one on an invoice that still stands.
+     */
+    public function testTheListFindsAndCountsTheQuotesShownExpiredOrInvoiced(): void
+    {
+        $this->signedIn(self::WRITER);
+        [$binding, $expired, $accepted, $invoiced, $lastDay] = [$this->sent(), $this->sent(), $this->accepted(), $this->accepted(), $this->sent()];
+        // A quote's validity runs from the day it is sent, which a send through the API cannot backdate.
+        $this->em()->getConnection()->executeStatement('UPDATE quote SET valid_until = ? WHERE id IN (?, ?)', [self::dayOf($this->company, '-1 day'), $expired, $accepted]);
+        $this->em()->getConnection()->executeStatement('UPDATE quote SET valid_until = ? WHERE id = ?', [self::dayOf($this->company), $lastDay]);
+        $this->postJson($this->path($invoiced).'/invoice', null);
+        self::assertResponseIsSuccessful();
+        $invoiceId = $this->stringAt($this->json(), 'invoiceId');
+
+        self::assertSame([$expired], $this->found('status[]=expired'), 'the last day still binds, and an answered quote is past nothing');
+        self::assertSame([$invoiced], $this->found('status[]=invoiced'));
+        self::assertSame(self::sorted([$expired, $invoiced]), $this->found('status[]=expired&status[]=invoiced'));
+        self::assertSame(self::sorted([$accepted, $invoiced, $expired]), $this->found('status[]=accepted&status[]=expired'));
+        self::assertSame(self::sorted([$binding, $expired, $lastDay]), $this->found('status[]=sent'), 'a stored status finds what it holds, however it reads');
+        self::assertSame(['draft' => 0, 'sent' => 3, 'accepted' => 2, 'refused' => 0, 'cancelled' => 0, 'expired' => 1, 'invoiced' => 1], $this->counted());
+
+        $this->postJson($this->companyPath().'/invoices/'.$invoiceId.'/cancel', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->found('status[]=invoiced'), 'its invoice cancelled, the quote is to invoice again');
+        self::assertSame(0, $this->counted()['invoiced']);
+    }
+
+    /** @return list<string> the ids of the quotes the list finds under this query, sorted */
+    private function found(string $query): array
+    {
+        $this->getJson($this->path().'?'.$query);
+        self::assertResponseIsSuccessful($query);
+
+        return self::sorted(array_map(fn (array $row): string => $this->stringAt($row, 'id'), $this->jsonList()));
+    }
+
+    /** @return array<array-key, mixed> how many quotes each status chip counts */
+    private function counted(): array
+    {
+        $this->getJson($this->companyPath().'/quote-status-counts');
+        self::assertResponseIsSuccessful();
+
+        return $this->arrayAt($this->json(), 'statuses');
+    }
+
+    /**
+     * @param list<string> $ids
+     *
+     * @return list<string>
+     */
+    private static function sorted(array $ids): array
+    {
+        sort($ids);
+
+        return $ids;
     }
 
     public function testASignedCopyTakenOffWaitsInTheBinUnderItsQuotesNumber(): void

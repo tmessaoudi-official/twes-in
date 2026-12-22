@@ -99,7 +99,9 @@ final readonly class ManageExpenses implements DeclaresAuditActions
      */
     public function search(Company $company, ExpenseSearch $search, PageRequest $page): Page
     {
-        return $this->expenses->search($company->getId(), $this->withSubcategories($company, $search), $page);
+        $search = $this->withSubcategories($company, $search);
+
+        return $this->expenses->search($company->getId(), $search->late ? $search->lateBefore($this->lateBefore($company)) : $search, $page);
     }
 
     /** The first due day not yet late on the company's own day, its days of grace counted (ExpenseSettings). */
@@ -120,13 +122,13 @@ final readonly class ManageExpenses implements DeclaresAuditActions
     }
 
     /**
-     * What each status chip of the list would show under the same search (docs/SPEC.md § 7, 2026-09-26).
+     * What each status chip of the list would show under the same search, « En retard » by the rule its badge reads.
      *
      * @return array{all: int, statuses: array<string, int>}
      */
     public function statusCounts(Company $company, ExpenseSearch $search): array
     {
-        return $this->expenses->statusCounts($company->getId(), $this->withSubcategories($company, $search));
+        return $this->expenses->statusCounts($company->getId(), $this->withSubcategories($company, $search)->lateBefore($this->lateBefore($company)));
     }
 
     /**

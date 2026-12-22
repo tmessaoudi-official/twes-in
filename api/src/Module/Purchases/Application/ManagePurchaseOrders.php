@@ -15,6 +15,7 @@ use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Fiscal\Domain\Repository\UnitRepository;
+use App\Module\Purchases\Application\Receivers\PurchaseReceiptSettings;
 use App\Module\Purchases\Application\VendorNames\VendorNamesShown;
 use App\Module\Purchases\Domain\Exception\InvalidPurchaseOrder;
 use App\Module\Purchases\Domain\Exception\PurchaseOrderTransitionRefused;
@@ -24,6 +25,7 @@ use App\Module\Purchases\Domain\Repository\PurchaseOrderRepository;
 use App\Module\Purchases\Domain\ValueObject\PurchaseOrderHeader;
 use App\Module\Purchases\Domain\ValueObject\PurchaseOrderLineDetails;
 use App\Module\Purchases\Domain\ValueObject\PurchaseOrderSearch;
+use App\Settings\Application\ReadSetting;
 use App\Shared\Application\RecordChanged;
 use App\Shared\Application\RecordVersions;
 use App\Shared\Application\Transactions;
@@ -60,7 +62,16 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
         private ClockInterface $clock,
         private RecordVersions $versions,
         private VendorNamesShown $vendorNames,
+        private ReadSetting $settings,
     ) {
+    }
+
+    /** The first expected day not yet late on the company's own day, YYYY-MM-DD, its days of grace counted. */
+    public function lateBefore(Company $company): string
+    {
+        $today = new \DateTimeImmutable($this->clock->now()->setTimezone(new \DateTimeZone($company->getTimezone()))->format('Y-m-d'), new \DateTimeZone('UTC'));
+
+        return PurchaseReceiptSettings::lateBefore($this->settings, $company, $today);
     }
 
     /**
@@ -77,13 +88,13 @@ final readonly class ManagePurchaseOrders implements DeclaresAuditActions
             $search = null === $names ? $search : $search->withVendorNames($names);
         }
 
-        return $this->orders->search($company->getId(), $search, $page);
+        return $this->orders->search($company->getId(), $search->late ? $search->lateBefore($this->lateBefore($company)) : $search, $page);
     }
 
     /** @return array{all: int, statuses: array<string, int>} */
     public function statusCounts(Company $company, PurchaseOrderSearch $search): array
     {
-        return $this->orders->statusCounts($company->getId(), $this->findingShownNames($company, $this->takingInMergedAway($company, $search)));
+        return $this->orders->statusCounts($company->getId(), $this->findingShownNames($company, $this->takingInMergedAway($company, $search))->lateBefore($this->lateBefore($company)));
     }
 
     /** Words find an order by the vendor name the list shows, which the name the order saved is not once its vendor was merged or renamed. */

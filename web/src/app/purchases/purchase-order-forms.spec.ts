@@ -101,14 +101,14 @@ describe('purchase order forms', () => {
         pageIndex: 1,
         pageSize: 50,
         query: 'vis',
-        filters: { status: 'sent,unknown', vendor: `${VENDOR},not-an-id` },
+        filters: { status: 'sent,late,unknown', vendor: `${VENDOR},not-an-id` },
         sort: { column: 'vendor', direction: 'asc' },
       }),
     ).toMatchObject({
       page: 2,
       itemsPerPage: 50,
       q: 'vis',
-      status: ['sent'],
+      status: ['sent', 'late'],
       vendorIds: [VENDOR],
       order: { key: 'vendor', direction: 'asc' },
     });

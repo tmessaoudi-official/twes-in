@@ -32,6 +32,9 @@ interface QuoteRepository
      */
     public function statusCounts(Uuid $companyId, QuoteSearch $search): array;
 
+    /** @return list<Uuid> the invoice each accepted quote of the company names, whether or not it still stands */
+    public function invoiceIds(Uuid $companyId): array;
+
     /** Null for a quote that does not exist or belongs to another company. */
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?Quote;
 

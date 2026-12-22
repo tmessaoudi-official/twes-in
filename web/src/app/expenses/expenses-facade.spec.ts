@@ -131,7 +131,10 @@ describe('ExpensesFacade', () => {
   });
 
   it('shows the chips’ counts of the latest search, whatever order the answers come back in', async () => {
-    const counts = (all: number) => ({ all, statuses: { draft: all, recorded: 0, paid: 0 } });
+    const counts = (all: number) => ({
+      all,
+      statuses: { draft: all, recorded: 0, paid: 0, late: 0 },
+    });
     let answerStale: (value: ReturnType<typeof counts>) => void = () => undefined;
     api.statusCounts
       .mockReturnValueOnce(new Promise((resolve) => (answerStale = resolve)))

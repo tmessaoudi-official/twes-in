@@ -36,9 +36,19 @@ export const QUOTE_STATUSES: readonly QuoteStatus[] = [
 
 /**
  * What a list or a header shows: a sent quote past its validity day reads « Expiré », and an accepted one on an
- * invoice that stands « Facturé », neither of which the API stores.
+ * invoice that stands « Facturé », neither of which the API stores; it finds and counts both as more values of the
+ * list's status filter.
  */
 export type QuoteShownStatus = QuoteStatus | 'expired' | 'invoiced';
+export const QUOTE_SHOWN_STATUSES: readonly QuoteShownStatus[] = [
+  'draft',
+  'sent',
+  'expired',
+  'accepted',
+  'invoiced',
+  'refused',
+  'cancelled',
+];
 
 /**
  * Where each status stands: a draft is not started, a sent quote waits on the customer, an expired one asks the
@@ -62,7 +72,7 @@ export type QuoteSortKey = 'number' | 'customer' | 'issueDate' | 'validUntil' | 
 
 export interface QuoteStatusCounts {
   all: number;
-  statuses: Record<QuoteStatus, number>;
+  statuses: Record<QuoteShownStatus, number>;
 }
 
 export interface QuoteSearch {
@@ -71,8 +81,8 @@ export interface QuoteSearch {
   itemsPerPage: number;
   /** Words found in the number, the customer's reference, the customer the quote recorded or who answered; empty finds all. */
   q: string;
-  /** Statuses the quote may hold, OR'd; none lists every one. */
-  status: readonly QuoteStatus[];
+  /** Statuses the list may show for the quote, OR'd; none lists every one. */
+  status: readonly QuoteShownStatus[];
   customerIds: readonly string[];
   /** The ends of the issue day's interval, by `issueDate.from` and `issueDate.to`: each already valid. */
   intervals: Readonly<Record<string, string>>;

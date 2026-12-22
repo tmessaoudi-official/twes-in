@@ -66,7 +66,15 @@ function order(id: string, patch: Partial<PurchaseOrderRow>): PurchaseOrderRow {
 
 const counts: PurchaseOrderStatusCounts = {
   all: 3,
-  statuses: { draft: 1, sent: 1, partly_received: 0, received: 0, closed: 0, cancelled: 1 },
+  statuses: {
+    draft: 1,
+    sent: 1,
+    partly_received: 0,
+    received: 0,
+    closed: 0,
+    cancelled: 1,
+    late: 0,
+  },
 };
 
 describe('PurchasesPage', () => {

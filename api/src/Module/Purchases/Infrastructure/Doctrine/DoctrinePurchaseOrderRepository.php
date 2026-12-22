@@ -41,6 +41,8 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
      */
     public const string MATCHES_WORDS_OR_VENDORS = '('.self::MATCHES_WORDS.' OR o.vendorId IN (:vendorsNamed))';
 
+    private const string LATE = 'late';
+
     private const array SORTED_BY = [
         'number' => 'o.number',
         'vendor' => 'o.vendorName',
@@ -130,8 +132,12 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
         foreach ($rows as $row) {
             $counts[$row['status']->value] = (int) $row['total'];
         }
+        $all = array_sum($counts);
+        // Late by the very condition the list narrows with, so the chip and the list it opens cannot disagree.
+        $counts[self::LATE] = (int) $this->filtered($companyId, $search->onlyLate())
+            ->select('COUNT(o.id)')->getQuery()->getSingleScalarResult();
 
-        return ['all' => array_sum($counts), 'statuses' => $counts];
+        return ['all' => $all, 'statuses' => $counts];
     }
 
     /** The company's orders narrowed as a search asks, its order and its page left to the caller. */
@@ -149,10 +155,19 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
         } elseif ('' !== $words) {
             $query->andWhere('LOWER(o.number) = LOWER(:number)')->setParameter('number', $words);
         }
-        // The values of one filter are OR'd, the filters AND'd.
+        // The values of one filter are OR'd, the filters AND'd. Late is one more value of the status filter.
+        $status = [];
         if ([] !== $search->statuses) {
-            $query->andWhere('o.status IN (:statuses)')
-                ->setParameter('statuses', array_map(static fn (PurchaseOrderStatus $each): string => $each->value, $search->statuses), ArrayParameterType::STRING);
+            $status[] = 'o.status IN (:statuses)';
+            $query->setParameter('statuses', self::values($search->statuses), ArrayParameterType::STRING);
+        }
+        if ($search->late) {
+            $status[] = '(o.status IN (:awaited) AND o.expectedOn < :lateBefore)';
+            $query->setParameter('awaited', self::values(array_filter(PurchaseOrderStatus::cases(), static fn (PurchaseOrderStatus $each): bool => $each->open())), ArrayParameterType::STRING)
+                ->setParameter('lateBefore', $search->lateBefore ?? throw new \LogicException('What is late is asked with the day it is late before.'));
+        }
+        if ([] !== $status) {
+            $query->andWhere('('.implode(' OR ', $status).')');
         }
         if ([] !== $search->vendors) {
             $query->andWhere('o.vendorId IN (:vendorIds)')
@@ -162,6 +177,16 @@ final readonly class DoctrinePurchaseOrderRepository implements PurchaseOrderRep
         Intervals::days($query, 'o.expectedOn', 'expected', $search->expectedOn);
 
         return $query;
+    }
+
+    /**
+     * @param array<PurchaseOrderStatus> $statuses
+     *
+     * @return list<string>
+     */
+    private static function values(array $statuses): array
+    {
+        return array_values(array_map(static fn (PurchaseOrderStatus $each): string => $each->value, $statuses));
     }
 
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?PurchaseOrder

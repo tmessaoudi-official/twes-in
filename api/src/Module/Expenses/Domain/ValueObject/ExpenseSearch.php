@@ -41,6 +41,11 @@ final readonly class ExpenseSearch
      * @param list<PaymentMethod>         $paymentMethods   any of them; an expense not paid yet has none and is left out by any
      * @param bool|null                   $withheld         true: something was withheld when it was paid; false: nothing was; null: either
      * @param bool                        $vendorAsRecorded the vendor a row names, and sorts by, is the one recorded rather than the one kept for it
+     * @param bool                        $late             « En retard » is among the statuses wanted, OR'd with them: what the
+     *                                                      status column shows for an expense recorded, not yet paid and past its
+     *                                                      due day, and not a status the expense holds
+     * @param ?string                     $lateBefore       the first due day not late, YYYY-MM-DD, by the rule the badge reads; the
+     *                                                      use case sets it, before a search or its counts reach the repository
      */
     public function __construct(
         public ?string $text = null,
@@ -53,6 +58,8 @@ final readonly class ExpenseSearch
         public ?DateRange $date = null,
         public ?DecimalRange $amountGross = null,
         public bool $vendorAsRecorded = false,
+        public bool $late = false,
+        public ?string $lateBefore = null,
     ) {
     }
 
@@ -63,18 +70,30 @@ final readonly class ExpenseSearch
      */
     public function withCategories(array $categories): self
     {
-        return new self($this->text, $this->statuses, $this->vendors, $categories, $this->order, $this->paymentMethods, $this->withheld, $this->date, $this->amountGross, $this->vendorAsRecorded);
+        return new self($this->text, $this->statuses, $this->vendors, $categories, $this->order, $this->paymentMethods, $this->withheld, $this->date, $this->amountGross, $this->vendorAsRecorded, $this->late, $this->lateBefore);
     }
 
     /** The same search whatever the status, which is what the status chips count under. */
     public function withoutStatus(): self
     {
-        return new self($this->text, [], $this->vendors, $this->categories, [], $this->paymentMethods, $this->withheld, $this->date, $this->amountGross, $this->vendorAsRecorded);
+        return new self($this->text, [], $this->vendors, $this->categories, [], $this->paymentMethods, $this->withheld, $this->date, $this->amountGross, $this->vendorAsRecorded, false, $this->lateBefore);
+    }
+
+    /** The same search asking only for what is late: what the « En retard » chip would list. */
+    public function onlyLate(): self
+    {
+        return clone($this->withoutStatus(), ['late' => true]);
+    }
+
+    /** The same search judging what is late by this day, YYYY-MM-DD, the first due day that is not. */
+    public function lateBefore(string $day): self
+    {
+        return clone($this, ['lateBefore' => $day]);
     }
 
     /** The same search naming each row's vendor as recorded, or as kept. */
     public function withVendorAsRecorded(bool $recorded): self
     {
-        return new self($this->text, $this->statuses, $this->vendors, $this->categories, $this->order, $this->paymentMethods, $this->withheld, $this->date, $this->amountGross, $recorded);
+        return new self($this->text, $this->statuses, $this->vendors, $this->categories, $this->order, $this->paymentMethods, $this->withheld, $this->date, $this->amountGross, $recorded, $this->late, $this->lateBefore);
     }
 }

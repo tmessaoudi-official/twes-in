@@ -6,7 +6,7 @@ import { filterValues, idValues, rangeParams } from '../shared/list/list-filters
 import type { ListDescriptor, ListQuery } from '../shared/list/list-types';
 import { AMOUNT_WIDTH } from '../shared/list/list-view';
 import {
-  PURCHASE_ORDER_STATUSES,
+  PURCHASE_ORDER_SHOWN_STATUSES,
   PURCHASE_ORDER_STATUS_TONES,
   type PurchaseOrderInput,
   type PurchaseOrderLine,
@@ -49,7 +49,7 @@ const INTERVALS: readonly { id: string; label: string }[] = [
 
 /** What the API is asked for the page of orders the list shows. */
 export function purchaseOrderSearch(query: ListQuery): PurchaseOrderSearch {
-  const status = PURCHASE_ORDER_STATUSES.filter((known) =>
+  const status = PURCHASE_ORDER_SHOWN_STATUSES.filter((known) =>
     filterValues(query.filters['status']).includes(known),
   );
   const key = query.sort === null ? undefined : SORT_KEYS[query.sort.column];
@@ -147,8 +147,8 @@ export const PURCHASES_LIST: ListDescriptor<PurchaseOrderRow> = {
       id: 'status',
       label: `${FIELDS}.status`,
       multiple: true,
-      value: (row) => row.status,
-      options: PURCHASE_ORDER_STATUSES.map((status) => ({
+      value: (row) => shownOrderStatus(row),
+      options: PURCHASE_ORDER_SHOWN_STATUSES.map((status) => ({
         value: status,
         label: `purchases.statuses.${status}`,
         tone: PURCHASE_ORDER_STATUS_TONES[status],

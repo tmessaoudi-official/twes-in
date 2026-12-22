@@ -58,11 +58,12 @@ final class ExpenseStatusCountsResource
     /** @var array<string, int> */
     #[ApiProperty(schema: [
         'type' => 'object',
-        'required' => ['draft', 'recorded', 'paid'],
+        'required' => ['draft', 'recorded', 'paid', 'late'],
         'properties' => [
             'draft' => self::COUNT,
             'recorded' => self::COUNT,
             'paid' => self::COUNT,
+            'late' => self::COUNT,
         ],
     ])]
     #[Groups([self::READ])]

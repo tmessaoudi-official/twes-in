@@ -29,6 +29,12 @@ final readonly class QuoteSearch
      * @param array<string, 'asc'|'desc'> $order          one of SORTS per key, in the order it applies
      * @param list<Uuid>                  $customersNamed the customers the list shows by a name holding the words, whose
      *                                                    documents the words find too; empty, only what the documents hold
+     * @param bool                        $expired        « Expiré » is among the statuses wanted, OR'd with them: what the status column shows
+     *                                                    for a sent quote past its validity, and not a status the quote holds
+     * @param bool                        $invoiced       « Facturé » likewise: an accepted quote on an invoice that still stands
+     * @param ?\DateTimeImmutable         $today          the company's own day, which says what expired; the use case sets it, and
+     *                                                    `$invoicesGone`, before a search or its counts reach the repository
+     * @param list<Uuid>                  $invoicesGone   the invoices accepted quotes name that no longer stand
      */
     public function __construct(
         public ?string $text = null,
@@ -37,6 +43,10 @@ final readonly class QuoteSearch
         public array $order = [],
         public ?DateRange $issueDate = null,
         public array $customersNamed = [],
+        public bool $expired = false,
+        public bool $invoiced = false,
+        public ?\DateTimeImmutable $today = null,
+        public array $invoicesGone = [],
     ) {
     }
 
@@ -53,6 +63,28 @@ final readonly class QuoteSearch
     /** The same search with no status named, which is what a status chip's count is made under. */
     public function withoutStatus(): self
     {
-        return new self($this->text, [], $this->customers, [], $this->issueDate, $this->customersNamed);
+        return clone($this, ['statuses' => [], 'expired' => false, 'invoiced' => false, 'order' => []]);
+    }
+
+    /** The same search asking only for what expired: what the « Expiré » chip would list. */
+    public function onlyExpired(): self
+    {
+        return clone($this->withoutStatus(), ['expired' => true]);
+    }
+
+    /** The same search asking only for what is invoiced: what the « Facturé » chip would list. */
+    public function onlyInvoiced(): self
+    {
+        return clone($this->withoutStatus(), ['invoiced' => true]);
+    }
+
+    /**
+     * The same search judging what expired by this day, and what is invoiced without the invoices that stand no more.
+     *
+     * @param list<Uuid> $invoicesGone
+     */
+    public function judgedBy(\DateTimeImmutable $today, array $invoicesGone): self
+    {
+        return clone($this, ['today' => $today, 'invoicesGone' => $invoicesGone]);
     }
 }

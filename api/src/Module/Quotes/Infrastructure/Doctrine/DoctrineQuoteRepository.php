@@ -23,6 +23,7 @@ use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Shared\Infrastructure\Doctrine\SearchText;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\LockMode;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
@@ -38,6 +39,9 @@ final readonly class DoctrineQuoteRepository implements QuoteRepository
      * own index (idx_quote_search, idx_quote_customer), as `SearchIndexesTest` holds.
      */
     public const string MATCHES_WORDS_OR_CUSTOMERS = '('.self::MATCHES_WORDS.' OR q.customer IN (:customersNamed))';
+
+    private const string EXPIRED = 'expired';
+    private const string INVOICED = 'invoiced';
 
     private const array SORTED_BY = [
         'number' => 'q.number',
@@ -96,8 +100,26 @@ final readonly class DoctrineQuoteRepository implements QuoteRepository
         foreach ($rows as $row) {
             $counts[$row['status']->value] = (int) $row['total'];
         }
+        $all = array_sum($counts);
+        // By the very conditions the list narrows with, so each chip and the list it opens cannot disagree.
+        foreach ([self::EXPIRED => $search->onlyExpired(), self::INVOICED => $search->onlyInvoiced()] as $shown => $only) {
+            $counts[$shown] = (int) $this->filtered($companyId, $only)->select('COUNT(q.id)')->getQuery()->getSingleScalarResult();
+        }
 
-        return ['all' => array_sum($counts), 'statuses' => $counts];
+        return ['all' => $all, 'statuses' => $counts];
+    }
+
+    public function invoiceIds(Uuid $companyId): array
+    {
+        // A single column is handed back as the database gives it, its type never converted: the id's text.
+        $ids = $this->entityManager->createQueryBuilder()
+            ->select('DISTINCT q.invoiceId')->from(Quote::class, 'q')
+            ->where('q.company = :company')->setParameter('company', $companyId, 'uuid')
+            ->andWhere('q.status = :accepted')->setParameter('accepted', QuoteStatus::Accepted->value)
+            ->andWhere('q.invoiceId IS NOT NULL')
+            ->getQuery()->getSingleColumnResult();
+
+        return array_values(array_map(static fn (mixed $id): Uuid => Uuid::fromString(Rows::text($id)), $ids));
     }
 
     /** The company's quotes narrowed as a search asks, its order and its page left to the caller. */
@@ -117,10 +139,27 @@ final readonly class DoctrineQuoteRepository implements QuoteRepository
         } elseif ('' !== $words) {
             $query->andWhere('LOWER(q.number) = LOWER(:number)')->setParameter('number', $words);
         }
-        // The values of one filter are OR'd, the filters AND'd.
+        // The values of one filter are OR'd, the filters AND'd. Expired and invoiced are two more values of the status filter.
+        $status = [];
         if ([] !== $search->statuses) {
-            $query->andWhere('q.status IN (:statuses)')
-                ->setParameter('statuses', array_map(static fn (QuoteStatus $each): string => $each->value, $search->statuses), ArrayParameterType::STRING);
+            $status[] = 'q.status IN (:statuses)';
+            $query->setParameter('statuses', array_map(static fn (QuoteStatus $each): string => $each->value, $search->statuses), ArrayParameterType::STRING);
+        }
+        if ($search->expired) {
+            // As `Quote::isExpired` reads it.
+            $status[] = '(q.status = :sent AND q.validUntil < :today)';
+            $query->setParameter('sent', QuoteStatus::Sent->value)
+                ->setParameter('today', $search->today ?? throw new \LogicException('What expired is asked with the day it is read on.'), Types::DATE_IMMUTABLE);
+        }
+        if ($search->invoiced) {
+            $status[] = '(q.status = :accepted AND q.invoiceId IS NOT NULL'.([] === $search->invoicesGone ? '' : ' AND q.invoiceId NOT IN (:invoicesGone)').')';
+            $query->setParameter('accepted', QuoteStatus::Accepted->value);
+            if ([] !== $search->invoicesGone) {
+                $query->setParameter('invoicesGone', array_map(static fn (Uuid $each): string => $each->toRfc4122(), $search->invoicesGone), ArrayParameterType::STRING);
+            }
+        }
+        if ([] !== $status) {
+            $query->andWhere('('.implode(' OR ', $status).')');
         }
         if ([] !== $search->customers) {
             // A customer's documents are also those made out to a customer merged into it.

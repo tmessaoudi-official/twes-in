@@ -34,9 +34,19 @@ export const PURCHASE_ORDER_STATUSES: readonly PurchaseOrderStatus[] = [
 
 /**
  * What a list or a header shows: a sent or partly received order whose expected day and the company's days of grace
- * have passed reads « En retard », which the API works out and does not store.
+ * have passed reads « En retard », which the API works out and does not store, and finds and counts as one more value of
+ * the list's status filter.
  */
 export type PurchaseOrderShownStatus = PurchaseOrderStatus | 'late';
+export const PURCHASE_ORDER_SHOWN_STATUSES: readonly PurchaseOrderShownStatus[] = [
+  'draft',
+  'sent',
+  'partly_received',
+  'late',
+  'received',
+  'closed',
+  'cancelled',
+];
 
 /**
  * Where each status stands (design direction § 1.1): a draft is not started, a sent order is under way, one partly
@@ -179,7 +189,7 @@ export interface PurchaseOrderSearch {
   /** Words found in the number or the vendor's name; empty finds all. */
   q: string;
   /** Statuses the order may hold, OR'd; none lists every one. */
-  status: readonly PurchaseOrderStatus[];
+  status: readonly PurchaseOrderShownStatus[];
   vendorIds: readonly string[];
   /** The ends of the intervals, by `issueDate.from`, `expectedOn.to`: each already valid. */
   intervals: Readonly<Record<string, string>>;
@@ -188,7 +198,7 @@ export interface PurchaseOrderSearch {
 
 export interface PurchaseOrderStatusCounts {
   all: number;
-  statuses: Record<PurchaseOrderStatus, number>;
+  statuses: Record<PurchaseOrderShownStatus, number>;
 }
 
 /** One vendor as the order's picker answers it. */
