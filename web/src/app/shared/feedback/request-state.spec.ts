@@ -519,4 +519,66 @@ describe('requestState', () => {
     expect(state.error()).toBeNull();
     expect(await state.marked(async () => 'kept')).toBe('kept');
   });
+
+  describe('the refusals behind the error', () => {
+    const [first, second] = ['quote_answered', 'quote_delivered_whole'].map((reason) => [
+      { field: '', reason, params: {} },
+    ]) as [FieldRefusal[], FieldRefusal[]];
+
+    class RefusedOn extends Refused {
+      constructor(readonly refusals: readonly FieldRefusal[]) {
+        super('held');
+      }
+    }
+
+    it('are always those of the last failure said, whichever call it came from', async () => {
+      await state.write(() => Promise.reject(new RefusedOn(first)));
+      expect(state.refusals()).toEqual(first);
+
+      await state.writeAnswer(() => Promise.reject(new RefusedOn(second)));
+      expect(state.refusals()).toEqual(second);
+
+      state.fail(new Refused('not_found'));
+      expect(state.refusals()).toEqual([]);
+
+      await state.read(() => Promise.reject(new RefusedOn(first)));
+      expect(state.refusals()).toEqual(first);
+
+      state.refuse(new RefusedOn(second));
+      expect(state.refusals()).toEqual(second);
+    });
+
+    it('go once a write starts, and stay those of a refused save while a reload nobody asked for fails', async () => {
+      await state.write(() => Promise.reject(new RefusedOn(first)));
+      await quiet.quietly(() => state.read(() => Promise.reject(new RefusedOn(second))));
+      expect(state.refusals()).toEqual(first);
+
+      const work = pending<void>();
+      const writing = state.write(() => work.promise);
+      expect(state.refusals()).toEqual([]);
+      work.answer(undefined);
+      await writing;
+    });
+
+    it('are not kept when a form that stays open is handed them', async () => {
+      await state.write(() => Promise.reject(new RefusedOn(first)));
+      const answer = await state.writeOrRefuse(
+        () => Promise.reject(new RefusedOn(second)),
+        (error) => (error instanceof RefusedOn ? error.refusals : []),
+      );
+
+      expect(answer).toEqual({ refused: second });
+      expect(state.refusals()).toEqual([]);
+    });
+
+    it('go with the company they were said in', async () => {
+      const session = TestBed.inject(SessionData);
+      session.heard({ user: { id: 'ann' }, company: { id: 'x' } });
+      await state.write(() => Promise.reject(new RefusedOn(first)));
+
+      session.heard({ user: { id: 'ann' }, company: { id: 'y' } });
+
+      expect(state.refusals()).toEqual([]);
+    });
+  });
 });

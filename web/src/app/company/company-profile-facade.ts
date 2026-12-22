@@ -22,7 +22,6 @@ export class CompanyProfileFacade {
   private readonly stepUp = inject(StepUp);
   private readonly profileSignal = sessionSignal<CompanyProfile | null>(null);
   private readonly state = requestState(codeOf);
-  private readonly refusalsSignal = sessionSignal<readonly FieldRefusal[]>([]);
   private readonly logoRefusalSignal = sessionSignal<FieldRefusal | null>(null);
 
   readonly profile = this.profileSignal.asReadonly();
@@ -31,7 +30,7 @@ export class CompanyProfileFacade {
   /** Whether `error` is a read's failure, which « Réessayer » answers; a refused save is not. */
   readonly readFailed = this.state.readFailed;
   /** The fields the last save was refused on, each with the reason the screens translate. */
-  readonly refusals = this.refusalsSignal.asReadonly();
+  readonly refusals = this.state.refusals;
   /** What the API refused of the picture last sent, for the zone that took it to say; null once one is kept. */
   readonly logoRefusal = this.logoRefusalSignal.asReadonly();
 
@@ -46,20 +45,16 @@ export class CompanyProfileFacade {
     changes: CompanyProfileChanges,
     version: number | null,
   ): Promise<boolean> {
-    this.refusalsSignal.set([]);
-    return this.state.write(
-      async () => {
-        // New bank details wait for the person to prove who they are again; the rest of the profile asks nothing.
-        this.profileSignal.set(
-          await this.stepUp.retrying(
-            () => this.api.reviseProfile(companyId, changes, version),
-            (error) => error instanceof CompanyRefused && error.code === 'step_up_required',
-            'step_up.intro_sensitive',
-          ),
-        );
-      },
-      { failed: (error) => this.refusalsSignal.set(refusalsOf(error)) },
-    );
+    return this.state.write(async () => {
+      // New bank details wait for the person to prove who they are again; the rest of the profile asks nothing.
+      this.profileSignal.set(
+        await this.stepUp.retrying(
+          () => this.api.reviseProfile(companyId, changes, version),
+          (error) => error instanceof CompanyRefused && error.code === 'step_up_required',
+          'step_up.intro_sensitive',
+        ),
+      );
+    });
   }
 
   clearError(): void {

@@ -12,7 +12,6 @@ import type {
   UnitRow,
 } from './fiscal-types';
 import { sessionSignal } from '../shared/session/session-data';
-import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
 
@@ -23,7 +22,6 @@ export class FiscalFacade {
   private readonly taxesSignal = sessionSignal<readonly TaxComponentRow[]>([]);
   private readonly unitsSignal = sessionSignal<readonly UnitRow[]>([]);
   private readonly regimesSignal = sessionSignal<readonly CustomerTaxRegimeRow[]>([]);
-  private readonly refusalsSignal = sessionSignal<readonly FieldRefusal[]>([]);
   private readonly state = requestState(codeOf);
 
   readonly taxes = this.taxesSignal.asReadonly();
@@ -34,7 +32,7 @@ export class FiscalFacade {
   /** Whether `error` is a read's failure, what a list says in place of its rows; a refused save is not. */
   readonly readFailed = this.state.readFailed;
   /** The fields the last save was refused on, each with the reason the screens translate. */
-  readonly refusals = this.refusalsSignal.asReadonly();
+  readonly refusals = this.state.refusals;
 
   async loadTaxes(companyId: string): Promise<void> {
     await this.read(async () => {
@@ -99,11 +97,8 @@ export class FiscalFacade {
   }
 
   private async write(call: () => Promise<unknown>, reload: () => Promise<void>): Promise<boolean> {
-    this.refusalsSignal.set([]);
     return this.state.write(call, {
       reread: reload,
-      failed: (error) =>
-        this.refusalsSignal.set(error instanceof FiscalRefused ? error.refusals : []),
     });
   }
 }

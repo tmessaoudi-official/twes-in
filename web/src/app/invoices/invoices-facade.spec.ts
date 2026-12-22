@@ -360,4 +360,19 @@ describe('InvoicesFacade', () => {
     expect(await facade.readCustomers('c1', ['k1'])).toBeNull();
     expect(facade.error()).toBe('network');
   });
+
+  it('says a refused delivery with its own reason, never the one an earlier step left', async () => {
+    const paid = [{ field: '', reason: 'invoice_paid', params: {} }];
+    const delivered = [{ field: '', reason: 'invoice_delivered_whole', params: {} }];
+    api.cancel.mockRejectedValue(new InvoicesRefused('conflict', paid));
+    await facade.cancel('c1', 'i1');
+    expect(facade.refusals()).toEqual(paid);
+
+    const deliver = vi.fn().mockRejectedValue(new InvoicesRefused('conflict', delivered));
+    Object.assign(api, { deliver });
+    expect(await facade.deliver('c1', 'i1', null)).toBeNull();
+
+    expect(facade.error()).toBe('conflict');
+    expect(facade.refusals()).toEqual(delivered);
+  });
 });

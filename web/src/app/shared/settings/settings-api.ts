@@ -43,10 +43,6 @@ export class SettingsRefused extends Error {
   }
 }
 
-/** What a failed settings write refused, each on its setting's field; none for any other failure. */
-export const refusalsOf = (error: unknown): readonly FieldRefusal[] =>
-  error instanceof SettingsRefused ? error.refusals : [];
-
 /** The HTTP edge of the settings engine: the only code here that knows its endpoints and generated types. */
 @Injectable({ providedIn: 'root' })
 export class SettingsApi {

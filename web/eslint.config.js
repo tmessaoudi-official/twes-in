@@ -152,6 +152,11 @@ module.exports = defineConfig([
           message:
             'A choice labelled by a name somebody gave says `ownWords: true`, or the form looks that name up in the texts (shared/i18n/words).',
         },
+        {
+          selector: "PropertyDefinition[key.name='refusalsSignal']",
+          message:
+            'RequestState holds what the failure it says was refused on (state.refusals): kept beside it, a call that forgets to set them says a later failure with an earlier one’s reason.',
+        },
       ],
     },
   },

@@ -12,7 +12,6 @@ import type {
   WaitingPayment,
 } from './subscription-types';
 import { sessionSignal } from '../shared/session/session-data';
-import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
 
@@ -32,7 +31,6 @@ export class SubscriptionFacade {
   /** Told apart from "not loaded yet": a company licensing does not manage has no subscription at all. */
   private readonly managedSignal = sessionSignal(true);
   /** What the last refused declaration or decision named: each field with why, the request as a whole at ''. */
-  private readonly refusalsSignal = sessionSignal<readonly FieldRefusal[]>([]);
 
   readonly subscription = this.subscriptionSignal.asReadonly();
   readonly waiting = this.waitingSignal.asReadonly();
@@ -41,7 +39,7 @@ export class SubscriptionFacade {
   /** Whether `error` is a read's failure, which « Réessayer » answers; a refused save is not. */
   readonly readFailed = this.state.readFailed;
   readonly managed = this.managedSignal.asReadonly();
-  readonly refusals = this.refusalsSignal.asReadonly();
+  readonly refusals = this.state.refusals;
 
   async load(companyId: string): Promise<void> {
     await this.state.read(async () => {
@@ -53,10 +51,8 @@ export class SubscriptionFacade {
 
   /** True when the API kept the declaration; the page then shows what it kept. */
   async declare(companyId: string, payment: DeclaredPayment): Promise<boolean> {
-    this.refusalsSignal.set([]);
     return this.state.write(() => this.api.declare(companyId, payment), {
       reread: () => this.reread(companyId),
-      failed: (error) => this.refusalsSignal.set(refusalsOf(error)),
     });
   }
 
@@ -74,7 +70,6 @@ export class SubscriptionFacade {
   }
 
   private async decide(call: () => Promise<unknown>): Promise<boolean> {
-    this.refusalsSignal.set([]);
     return this.state.write(
       // A decision is a platform write: it waits for the operator to prove who is at the screen (docs/SPEC.md § 7).
       () =>
@@ -90,7 +85,6 @@ export class SubscriptionFacade {
           await this.auth.refresh();
           this.waitingSignal.set(await this.api.waiting());
         },
-        failed: (error) => this.refusalsSignal.set(refusalsOf(error)),
       },
     );
   }
@@ -102,10 +96,6 @@ export class SubscriptionFacade {
     await this.auth.refresh();
     this.subscriptionSignal.set(await this.api.ofCompany(companyId));
   }
-}
-
-function refusalsOf(error: unknown): readonly FieldRefusal[] {
-  return error instanceof SubscriptionRefused ? error.refusals : [];
 }
 
 function codeOf(error: unknown): SubscriptionError | UnknownRefusal {

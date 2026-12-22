@@ -47,7 +47,6 @@ export class ProductsFacade {
   private readonly defaultUnitCodeSignal = sessionSignal<string | null>(null);
   private readonly defaultTrackingSignal = sessionSignal<ProductTracking>('none');
   private readonly state = requestState(codeOf);
-  private readonly refusalsSignal = sessionSignal<readonly FieldRefusal[]>([]);
   private readonly unreadPartsSignal = sessionSignal<readonly UnreadPart[]>([]);
 
   readonly products = this.productsSignal.asReadonly();
@@ -70,7 +69,7 @@ export class ProductsFacade {
   readonly readFailed = this.state.readFailed;
   readonly readRefusedFilter = this.state.readRefusedFilter;
   /** The fields the last save was refused on, for the form to say under each. */
-  readonly refusals = this.refusalsSignal.asReadonly();
+  readonly refusals = this.state.refusals;
   /** The parts another read answers that the last load could not read: the screen shows without them, naming each. */
   readonly unreadParts = this.unreadPartsSignal.asReadonly();
   /**
@@ -323,26 +322,16 @@ export class ProductsFacade {
   }
 
   private async save(call: () => Promise<ProductRow>): Promise<ProductRow | null> {
-    this.refusalsSignal.set([]);
-    return this.state.writeAnswer(
-      async () => {
-        const product = await call();
-        this.productSignal.set(product);
-        return product;
-      },
-      {
-        failed: (error) =>
-          this.refusalsSignal.set(error instanceof ProductsRefused ? error.refusals : []),
-      },
-    );
+    return this.state.writeAnswer(async () => {
+      const product = await call();
+      this.productSignal.set(product);
+      return product;
+    });
   }
 
   private async write(call: () => Promise<unknown>, reload: () => Promise<void>): Promise<boolean> {
-    this.refusalsSignal.set([]);
     return this.state.write(call, {
       reread: reload,
-      failed: (error) =>
-        this.refusalsSignal.set(error instanceof ProductsRefused ? error.refusals : []),
     });
   }
 }

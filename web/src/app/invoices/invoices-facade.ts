@@ -29,7 +29,6 @@ import type {
 } from './invoices-types';
 import type { PreviewBody } from '../shared/documents/document-figures';
 import { sessionSignal } from '../shared/session/session-data';
-import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { ReceiverChoice, ReceiverContact } from '../shared/receivers/receiver';
 import type { ProductSelector } from '../shared/unoffered/unoffered-products-api';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
@@ -47,7 +46,6 @@ export class InvoicesFacade {
   private readonly summarySignal = sessionSignal<InvoiceSummary | null>(null);
   private readonly totalSignal = sessionSignal(0);
   private readonly statusCountsSignal = sessionSignal<InvoiceStatusCounts | null>(null);
-  private readonly refusalsSignal = sessionSignal<readonly FieldRefusal[]>([]);
   private readonly pages = new LatestRequest();
   private readonly counts = new LatestRequest();
   private readonly state = requestState(codeOf);
@@ -68,7 +66,7 @@ export class InvoicesFacade {
   readonly readFailed = this.state.readFailed;
   readonly readRefusedFilter = this.state.readRefusedFilter;
   /** Each field the last step was refused on, with why; empty after a step the API took. */
-  readonly refusals = this.refusalsSignal.asReadonly();
+  readonly refusals = this.state.refusals;
 
   /** What the list screen needs besides its page: the options that name its drafts' customers. */
   async loadListContext(companyId: string): Promise<void> {
@@ -388,18 +386,11 @@ export class InvoicesFacade {
   }
 
   private async step(call: () => Promise<InvoiceRow>): Promise<InvoiceRow | null> {
-    this.refusalsSignal.set([]);
-    return this.state.writeAnswer(
-      async () => {
-        const invoice = await call();
-        this.invoiceSignal.set(invoice);
-        return invoice;
-      },
-      {
-        failed: (error) =>
-          this.refusalsSignal.set(error instanceof InvoicesRefused ? error.refusals : []),
-      },
-    );
+    return this.state.writeAnswer(async () => {
+      const invoice = await call();
+      this.invoiceSignal.set(invoice);
+      return invoice;
+    });
   }
 
   /** A payment step a dialog asked for, kept once the API recorded it, with the invoice then read again. */
@@ -432,11 +423,8 @@ export class InvoicesFacade {
     id: string,
     call: () => Promise<void>,
   ): Promise<boolean> {
-    this.refusalsSignal.set([]);
     return this.state.write(call, {
       reread: () => this.reloadInvoice(companyId, id),
-      failed: (error) =>
-        this.refusalsSignal.set(error instanceof InvoicesRefused ? error.refusals : []),
     });
   }
 

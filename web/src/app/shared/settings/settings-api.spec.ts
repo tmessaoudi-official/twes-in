@@ -6,7 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { SILENT } from '../feedback/activity-interceptor';
 import { RECORD_CHANGED } from '../errors/record-changed';
 import { TextsParts } from '../i18n/texts-part';
-import { refusalsOf, SettingsApi, SettingsRefused } from './settings-api';
+import { SettingsApi, SettingsRefused } from './settings-api';
 
 const density = {
   key: 'presentation.density',
@@ -179,7 +179,7 @@ describe('SettingsApi', () => {
       (error: unknown) => error,
     );
     expect(refused).toBeInstanceOf(SettingsRefused);
-    expect(refusalsOf(refused)).toEqual([
+    expect((refused as SettingsRefused).refusals).toEqual([
       { field: 'late_fees__tiers', reason: 'invalid_late_fee_tiers', params: {} },
       { field: 'reminders__stages', reason: 'at_most', params: { max: 5 } },
     ]);

@@ -42,7 +42,6 @@ export class ExpensesFacade {
   private readonly pageRequests = new LatestRequest();
   private readonly countsRequests = new LatestRequest();
   private readonly state = requestState(codeOf);
-  private readonly refusalsSignal = sessionSignal<readonly FieldRefusal[]>([]);
   private readonly fileRefusalSignal = sessionSignal<FieldRefusal | null>(null);
 
   readonly expenses = this.expensesSignal.asReadonly();
@@ -62,7 +61,7 @@ export class ExpensesFacade {
   readonly readFailed = this.state.readFailed;
   readonly readRefusedFilter = this.state.readRefusedFilter;
   /** The fields the last save or recording was refused on, for the form and the bill to say under each. */
-  readonly refusals = this.refusalsSignal.asReadonly();
+  readonly refusals = this.state.refusals;
   /** What the API refused of the file last sent, for the zone that took it to say; null once one is kept. */
   readonly fileRefusal = this.fileRefusalSignal.asReadonly();
 
@@ -277,27 +276,17 @@ export class ExpensesFacade {
   }
 
   private async save(call: () => Promise<ExpenseRow>): Promise<ExpenseRow | null> {
-    this.refusalsSignal.set([]);
-    return this.state.writeAnswer(
-      async () => {
-        const expense = await call();
-        this.expenseSignal.set(expense);
-        return expense;
-      },
-      {
-        failed: (error) =>
-          this.refusalsSignal.set(error instanceof ExpensesRefused ? error.refusals : []),
-      },
-    );
+    return this.state.writeAnswer(async () => {
+      const expense = await call();
+      this.expenseSignal.set(expense);
+      return expense;
+    });
   }
 
   /** A write whose refusal, a move the expense's state refuses, is kept with its reason for the page to say. */
   private async write(call: () => Promise<unknown>, reload: () => Promise<void>): Promise<boolean> {
-    this.refusalsSignal.set([]);
     return this.state.write(call, {
       reread: reload,
-      failed: (error) =>
-        this.refusalsSignal.set(error instanceof ExpensesRefused ? error.refusals : []),
     });
   }
 }

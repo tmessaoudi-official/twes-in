@@ -77,7 +77,6 @@ export class InventoryFacade {
   private readonly whereaboutsRequests = new LatestRequest();
   private readonly state = requestState(codeOf);
   private readonly refusedEntrySignal = sessionSignal<string | null>(null);
-  private readonly refusalsSignal = sessionSignal<readonly FieldRefusal[]>([]);
 
   readonly options = this.optionsSignal.asReadonly();
   readonly levels = this.levelsSignal.asReadonly();
@@ -110,7 +109,7 @@ export class InventoryFacade {
   /** The entry of the last floor step the API refused by name (`moves[2].x`), so the screen can show that shape. */
   readonly refusedEntry = this.refusedEntrySignal.asReadonly();
   /** Each field a location's save was refused on, for its form to say under that field. */
-  readonly refusals = this.refusalsSignal.asReadonly();
+  readonly refusals = this.state.refusals;
 
   /** What the stock screen needs besides its page: what a movement may be recorded against. */
   async loadStockContext(companyId: string): Promise<void> {
@@ -654,7 +653,6 @@ export class InventoryFacade {
     step: PlanStep,
   ): Promise<StockPlanSaved | null> {
     this.refusedEntrySignal.set(null);
-    this.refusalsSignal.set([]);
     return this.state.writeAnswer(() => this.api.changePlan(companyId, floorId, step), {
       reread: () =>
         Promise.all([
@@ -664,7 +662,6 @@ export class InventoryFacade {
         ]),
       failed: (error) => {
         this.refusedEntrySignal.set(error instanceof InventoryRefused ? error.entry : null);
-        this.refusalsSignal.set(error instanceof InventoryRefused ? error.refusals : []);
       },
     });
   }
@@ -730,11 +727,8 @@ export class InventoryFacade {
   }
 
   private async write(call: () => Promise<unknown>, reload: () => Promise<void>): Promise<boolean> {
-    this.refusalsSignal.set([]);
     return this.state.write(call, {
       reread: reload,
-      failed: (error) =>
-        this.refusalsSignal.set(error instanceof InventoryRefused ? error.refusals : []),
     });
   }
 }

@@ -3,7 +3,6 @@
 import { inject, Injectable } from '@angular/core';
 import type { ExportFormat } from '../shared/list/export-address';
 import { LatestRequest, requestState } from '../shared/feedback/request-state';
-import type { FieldRefusal } from '../shared/form/field-refusals';
 import { StepUp } from '../shared/step-up/step-up';
 import { VendorsApi, VendorsRefused } from './vendors-api';
 import type {
@@ -28,7 +27,6 @@ export class VendorsFacade {
   private readonly optionsSignal = sessionSignal<VendorOptions | null>(null);
   private readonly vendorSignal = sessionSignal<VendorRow | null>(null);
   private readonly state = requestState(codeOf);
-  private readonly refusalsSignal = sessionSignal<readonly FieldRefusal[]>([]);
 
   readonly vendors = this.vendorsSignal.asReadonly();
   /** How many vendors the last search found in all, the page shown being one part of them. */
@@ -41,7 +39,7 @@ export class VendorsFacade {
   readonly readFailed = this.state.readFailed;
   readonly readRefusedFilter = this.state.readRefusedFilter;
   /** The fields the last save was refused on, each with the reason the screens translate. */
-  readonly refusals = this.refusalsSignal.asReadonly();
+  readonly refusals = this.state.refusals;
 
   exportUrl(companyId: string, search: VendorSearch, format: ExportFormat): string {
     return this.api.exportUrl(companyId, search, format);
@@ -96,23 +94,16 @@ export class VendorsFacade {
   }
 
   private async save(call: () => Promise<VendorRow>): Promise<VendorRow | null> {
-    this.refusalsSignal.set([]);
-    return this.state.writeAnswer(
-      async () => {
-        // A vendor's bank details, set or changed, wait for the person to prove who they are again (docs/SPEC.md § 7).
-        const vendor = await this.stepUp.retrying(
-          call,
-          (error) => error instanceof VendorsRefused && error.code === 'step_up_required',
-          'step_up.intro_sensitive',
-        );
-        this.vendorSignal.set(vendor);
-        return vendor;
-      },
-      {
-        failed: (error) =>
-          this.refusalsSignal.set(error instanceof VendorsRefused ? error.refusals : []),
-      },
-    );
+    return this.state.writeAnswer(async () => {
+      // A vendor's bank details, set or changed, wait for the person to prove who they are again (docs/SPEC.md § 7).
+      const vendor = await this.stepUp.retrying(
+        call,
+        (error) => error instanceof VendorsRefused && error.code === 'step_up_required',
+        'step_up.intro_sensitive',
+      );
+      this.vendorSignal.set(vendor);
+      return vendor;
+    });
   }
 }
 

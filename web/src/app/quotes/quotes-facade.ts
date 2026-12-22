@@ -45,7 +45,6 @@ export class QuotesFacade implements LineCatalogue {
   private readonly attachmentsSignal = sessionSignal<readonly QuoteAttachment[]>([]);
   private readonly totalSignal = sessionSignal(0);
   private readonly statusCountsSignal = sessionSignal<QuoteStatusCounts | null>(null);
-  private readonly refusalsSignal = sessionSignal<readonly FieldRefusal[]>([]);
   private readonly fileRefusalSignal = sessionSignal<FieldRefusal | null>(null);
   private readonly pageRequests = new LatestRequest();
   private readonly countsRequests = new LatestRequest();
@@ -67,7 +66,7 @@ export class QuotesFacade implements LineCatalogue {
   readonly readFailed = this.state.readFailed;
   readonly readRefusedFilter = this.state.readRefusedFilter;
   /** Each field the last step was refused on, with why; empty after a step the API took. */
-  readonly refusals = this.refusalsSignal.asReadonly();
+  readonly refusals = this.state.refusals;
   /**
    * What the API refused of the file last sent, the signed copy sent with a yes among them, for the files zone to say;
    * null once one is kept.
@@ -321,11 +320,8 @@ export class QuotesFacade implements LineCatalogue {
   }
 
   async detach(companyId: string, id: string, attachmentId: string): Promise<boolean> {
-    this.refusalsSignal.set([]);
     return this.state.write(() => this.api.detach(companyId, id, attachmentId), {
       reread: () => this.reloadFiles(companyId, id),
-      failed: (error) =>
-        this.refusalsSignal.set(error instanceof QuotesRefused ? error.refusals : []),
     });
   }
 
@@ -387,18 +383,11 @@ export class QuotesFacade implements LineCatalogue {
   }
 
   private async step(call: () => Promise<QuoteRow>): Promise<QuoteRow | null> {
-    this.refusalsSignal.set([]);
-    return this.state.writeAnswer(
-      async () => {
-        const quote = await call();
-        this.quoteSignal.set(quote);
-        return quote;
-      },
-      {
-        failed: (error) =>
-          this.refusalsSignal.set(error instanceof QuotesRefused ? error.refusals : []),
-      },
-    );
+    return this.state.writeAnswer(async () => {
+      const quote = await call();
+      this.quoteSignal.set(quote);
+      return quote;
+    });
   }
 
   private async reloadFiles(companyId: string, id: string): Promise<void> {

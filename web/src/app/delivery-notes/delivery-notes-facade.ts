@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { type FormAnswer, LatestRequest, requestState } from '../shared/feedback/request-state';
-import { sessionLeft } from '../shared/errors/said-already';
 import { inject, Injectable } from '@angular/core';
 import { DeliveryNotesApi, DeliveryNotesRefused } from './delivery-notes-api';
 import type { PickAsked } from '../shared/form/pick-api';
@@ -24,7 +23,6 @@ import type {
   InvoicingCheck,
 } from './delivery-notes-types';
 import { sessionSignal } from '../shared/session/session-data';
-import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { ReceiverChoice, ReceiverContact } from '../shared/receivers/receiver';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
@@ -39,7 +37,6 @@ export class DeliveryNotesFacade {
   private readonly noteSignal = sessionSignal<DeliveryNoteRow | null>(null);
   private readonly totalSignal = sessionSignal(0);
   private readonly statusCountsSignal = sessionSignal<DeliveryNoteStatusCounts | null>(null);
-  private readonly refusalsSignal = sessionSignal<readonly FieldRefusal[]>([]);
   private readonly pageRequests = new LatestRequest();
   private readonly countsRequests = new LatestRequest();
   private readonly state = requestState(codeOf);
@@ -58,7 +55,7 @@ export class DeliveryNotesFacade {
   readonly readFailed = this.state.readFailed;
   readonly readRefusedFilter = this.state.readRefusedFilter;
   /** Each field the last step was refused on, with why; empty after a step the API took. */
-  readonly refusals = this.refusalsSignal.asReadonly();
+  readonly refusals = this.state.refusals;
 
   /** What the list screen needs besides its page: the options that name its drafts' customers. */
   async loadListContext(companyId: string): Promise<void> {
@@ -235,7 +232,6 @@ export class DeliveryNotesFacade {
     delivered: string | null,
     receivedBy: ReceiverChoice | null = null,
   ): Promise<FormAnswer<DeliveryNoteRow>> {
-    this.refusalsSignal.set([]);
     const answer = await this.state.writeOrRefuse(
       () => this.api.deliver(companyId, id, delivered, receivedBy),
       (error) => (error instanceof DeliveryNotesRefused ? error.refusals : []),
@@ -250,7 +246,6 @@ export class DeliveryNotesFacade {
     id: string,
     receivedBy: ReceiverChoice | null,
   ): Promise<FormAnswer<DeliveryNoteRow>> {
-    this.refusalsSignal.set([]);
     const answer = await this.state.writeOrRefuse(
       () => this.api.correctReceiver(companyId, id, receivedBy),
       (error) => (error instanceof DeliveryNotesRefused ? error.refusals : []),
@@ -279,7 +274,7 @@ export class DeliveryNotesFacade {
     try {
       return await this.api.left(companyId, id);
     } catch (error) {
-      this.fail(error);
+      this.state.fail(error);
       return null;
     }
   }
@@ -294,13 +289,7 @@ export class DeliveryNotesFacade {
     quantities?: Readonly<Record<string, string>>,
     intoDraftId?: string,
   ): Promise<string | null> {
-    this.refusalsSignal.set([]);
-    return this.state.writeAnswer(
-      () => this.api.invoice(companyId, [id], quantities, intoDraftId),
-      {
-        failed: (error) => this.keepRefusalsOf(error),
-      },
-    );
+    return this.state.writeAnswer(() => this.api.invoice(companyId, [id], quantities, intoDraftId));
   }
 
   /** An invoice for part of the note, asked in a dialog, which says a line's refused quantity on its line. */
@@ -310,7 +299,6 @@ export class DeliveryNotesFacade {
     quantities: Readonly<Record<string, string>>,
     intoDraftId?: string,
   ): Promise<FormAnswer<string>> {
-    this.refusalsSignal.set([]);
     return this.state.writeOrRefuse(
       () => this.api.invoice(companyId, [id], quantities, intoDraftId),
       (error) => (error instanceof DeliveryNotesRefused ? error.refusals : []),
@@ -366,7 +354,7 @@ export class DeliveryNotesFacade {
     try {
       return await this.api.draftsOf(companyId, customerId, establishmentId);
     } catch (error) {
-      this.fail(error);
+      this.state.fail(error);
       return null;
     }
   }
@@ -388,25 +376,9 @@ export class DeliveryNotesFacade {
     try {
       return await call();
     } catch (error) {
-      this.fail(error);
+      this.state.fail(error);
       return [];
     }
-  }
-
-  /**
-   * The refusals the page's line reads are always those of the error it shows: a conflict now carries its reason, so
-   * one an earlier step left would otherwise be said for a later failure.
-   */
-  private keepRefusalsOf(error: unknown): void {
-    this.refusalsSignal.set(error instanceof DeliveryNotesRefused ? error.refusals : []);
-  }
-
-  /** A failure outside a marked request, said with its own refusals. */
-  private fail(error: unknown): void {
-    // An answer for a session that moved is not this one's: the refusals shown stay, as the error does.
-    if (sessionLeft(error)) return;
-    this.state.fail(error);
-    this.keepRefusalsOf(error);
   }
 
   private async read(load: () => Promise<void>): Promise<void> {
@@ -414,15 +386,11 @@ export class DeliveryNotesFacade {
   }
 
   private async step(call: () => Promise<DeliveryNoteRow>): Promise<DeliveryNoteRow | null> {
-    this.refusalsSignal.set([]);
-    return this.state.writeAnswer(
-      async () => {
-        const note = await call();
-        this.noteSignal.set(note);
-        return note;
-      },
-      { failed: (error) => this.keepRefusalsOf(error) },
-    );
+    return this.state.writeAnswer(async () => {
+      const note = await call();
+      this.noteSignal.set(note);
+      return note;
+    });
   }
 }
 

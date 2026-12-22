@@ -13,7 +13,6 @@ import type {
   CustomFieldInput,
 } from '../shared/custom-fields/custom-fields-types';
 import { sessionSignal } from '../shared/session/session-data';
-import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
 
@@ -23,7 +22,6 @@ export class CustomFieldsFacade {
   private readonly api = inject(CustomFieldsApi);
   private readonly fieldsSignal = sessionSignal<readonly CustomFieldDefinition[]>([]);
   private readonly state = requestState(codeOf);
-  private readonly refusalsSignal = sessionSignal<readonly FieldRefusal[]>([]);
 
   readonly fields = this.fieldsSignal.asReadonly();
   readonly busy = this.state.busy;
@@ -31,7 +29,7 @@ export class CustomFieldsFacade {
   /** Whether `error` is a read's failure, what a list says in place of its rows; a refused save is not. */
   readonly readFailed = this.state.readFailed;
   /** The fields the last save was refused on, for the form to say under each. */
-  readonly refusals = this.refusalsSignal.asReadonly();
+  readonly refusals = this.state.refusals;
 
   async load(companyId: string, entity: CustomFieldEntity): Promise<void> {
     await this.state.read(async () =>
@@ -64,11 +62,8 @@ export class CustomFieldsFacade {
     entity: CustomFieldEntity,
     call: () => Promise<unknown>,
   ): Promise<boolean> {
-    this.refusalsSignal.set([]);
     return this.state.write(call, {
       reread: async () => this.fieldsSignal.set(await this.api.list(companyId, entity)),
-      failed: (error) =>
-        this.refusalsSignal.set(error instanceof CustomFieldsRefused ? error.refusals : []),
     });
   }
 }

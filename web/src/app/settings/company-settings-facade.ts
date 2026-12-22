@@ -2,8 +2,7 @@
 
 import { requestState } from '../shared/feedback/request-state';
 import { inject, Injectable, signal } from '@angular/core';
-import type { FieldRefusal } from '../shared/form/field-refusals';
-import { refusalsOf, SettingsApi, SettingsRefused } from '../shared/settings/settings-api';
+import { SettingsApi, SettingsRefused } from '../shared/settings/settings-api';
 import { SettingsFacade } from '../shared/settings/settings-facade';
 import type {
   SettingRow,
@@ -21,15 +20,13 @@ export class CompanySettings {
   private readonly rowsSignal = signal<readonly SettingRow[]>([]);
   private readonly state = requestState(codeOf);
 
-  private readonly refusalsSignal = signal<readonly FieldRefusal[]>([]);
-
   readonly rows = this.rowsSignal.asReadonly();
   readonly busy = this.state.busy;
   readonly error = this.state.error;
   /** Whether `error` is a read's failure, which « Réessayer » answers; a refused save is not. */
   readonly readFailed = this.state.readFailed;
   /** What the last write refused, each on its setting's field, until the next write. */
-  readonly refusals = this.refusalsSignal.asReadonly();
+  readonly refusals = this.state.refusals;
 
   async load(companyId: string): Promise<void> {
     await this.state.read(() => this.fetch(companyId));
@@ -58,7 +55,6 @@ export class CompanySettings {
   }
 
   private async write(companyId: string, call: () => Promise<unknown>): Promise<boolean> {
-    this.refusalsSignal.set([]);
     return this.state.write(call, {
       reread: () => {
         // What was just written is a value the whole application reads: the accent, the density, the language, the
@@ -68,7 +64,6 @@ export class CompanySettings {
         this.live.refresh();
         return this.fetch(companyId);
       },
-      failed: (error) => this.refusalsSignal.set(refusalsOf(error)),
     });
   }
 }

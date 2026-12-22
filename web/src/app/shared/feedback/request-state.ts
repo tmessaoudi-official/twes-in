@@ -35,8 +35,18 @@ export interface Followed<T> {
 export interface WriteOptions<E, T = unknown> extends Followed<T> {
   /** This write's own code for a failure, such as a demo refusal already said, which shows no error (null). */
   readonly code?: (error: unknown) => E | null;
-  /** Runs after the error is set, for what the facade keeps beside it (the fields refused). */
+  /** Runs after the error is set, for what the facade keeps beside it (the entry of a list refused). */
   readonly failed?: (error: unknown) => void;
+}
+
+/** One value for « nothing refused », so a page comparing what it placed with what is held sees no change. */
+const NONE: readonly FieldRefusal[] = [];
+
+/** The refusals a feature's own error carries (`refusals`, on every `…Refused` built from a 422 or a 409), or none. */
+function refusalsOn(error: unknown): readonly FieldRefusal[] {
+  return error instanceof Error && 'refusals' in error && Array.isArray(error.refusals)
+    ? error.refusals
+    : NONE;
 }
 
 /**
@@ -65,6 +75,14 @@ export class RequestState<E> {
 
   readonly busy: Signal<boolean> = this.busySignal.asReadonly();
   readonly error: Signal<E | null> = this.errorSignal.asReadonly();
+  private readonly refusedOn = signal(NONE);
+  /**
+   * What the failure `error` says was refused on, field by field or as a whole, with the API's reasons: always those
+   * of that same failure, whichever call it came from. A facade keeping its own beside the state had to set them in
+   * every call, and one that forgot said a later failure with an earlier step's reason. Gone when a write starts;
+   * empty when a form that stays open was handed them (`writeOrRefuse`), and for a failure that names none.
+   */
+  readonly refusals: Signal<readonly FieldRefusal[]> = this.refusedOn.asReadonly();
   /** What the last read was refused for among the filters it asked for, or false; such a read sets no `error`. */
   private readonly filterRefusedSignal = signal<false | RefusedFilter>(false);
   /**
@@ -141,7 +159,9 @@ export class RequestState<E> {
       },
     });
     if (outcome.kept) return { kept: outcome.answer };
-    return refused.length > 0 ? { refused } : null;
+    if (refused.length === 0) return null;
+    this.refusedOn.set(NONE);
+    return { refused };
   }
 
   /**
@@ -189,10 +209,17 @@ export class RequestState<E> {
   refuse(error: unknown): void {
     if (sessionLeft(error)) return;
     this.say(this.shown(error, this.code), true);
+    this.refusedOn.set(refusalsOn(error));
   }
 
   clearError(): void {
     this.say(null, false);
+  }
+
+  /** What was said belongs to the company it was said in, its refusals included. */
+  forget(): void {
+    this.clearError();
+    this.refusedOn.set(NONE);
   }
 
   private async attempt<T>(
@@ -201,6 +228,7 @@ export class RequestState<E> {
   ): Promise<{ kept: true; answer: T } | { kept: false }> {
     const end = this.begin();
     this.say(null, false);
+    this.refusedOn.set(NONE);
     try {
       let answer: T;
       try {
@@ -208,6 +236,7 @@ export class RequestState<E> {
       } catch (error) {
         if (sessionLeft(error)) return { kept: false };
         this.say(this.shown(error, options.code ?? this.code), true);
+        this.refusedOn.set(refusalsOn(error));
         options.failed?.(error);
         return { kept: false };
       }
@@ -234,6 +263,7 @@ export class RequestState<E> {
     const refused = refusedFilterIn(error);
     if (refused !== null) this.say(null, false, refused);
     else this.say(this.shown(error, this.code), false);
+    this.refusedOn.set(refused !== null ? NONE : refusalsOn(error));
   }
 
   private say(
@@ -268,7 +298,7 @@ export class RequestState<E> {
 export function requestState<E>(code: (error: unknown) => E | null): RequestState<E> {
   const state = new RequestState(inject(QuietReads), code);
   // What a read or a save was refused for belongs to the company it was asked in, as the values it sits beside do.
-  inject(SessionData).keep(() => state.clearError(), 'company', inject(DestroyRef));
+  inject(SessionData).keep(() => state.forget(), 'company', inject(DestroyRef));
   return state;
 }
 

@@ -81,6 +81,7 @@ describe('QuotesFacade', () => {
     draftsOf: vi.fn(),
     attach: vi.fn(),
     detach: vi.fn(),
+    deliver: vi.fn(),
     restoreAttachment: vi.fn(),
     pickCustomers: vi.fn(),
     pickProducts: vi.fn(),
@@ -238,5 +239,31 @@ describe('QuotesFacade', () => {
     api.pickCustomers.mockRejectedValueOnce(new QuotesRefused('network'));
     expect(await facade.readCustomers('c1', ['k1'])).toBeNull();
     expect(facade.error()).toBe('network');
+  });
+
+  it('says a refused delivery with its own reason, never the one an earlier step left', async () => {
+    const answered = [{ field: '', reason: 'quote_answered', params: {} }];
+    const delivered = [{ field: '', reason: 'quote_delivered_whole', params: {} }];
+    api.cancel.mockRejectedValue(new QuotesRefused('conflict', answered));
+    await facade.cancel('c1', 'q1');
+    expect(facade.refusals()).toEqual(answered);
+
+    api.deliver.mockRejectedValue(new QuotesRefused('conflict', delivered));
+    expect(await facade.deliver('c1', 'q1', null)).toBeNull();
+
+    expect(facade.error()).toBe('conflict');
+    expect(facade.refusals()).toEqual(delivered);
+  });
+
+  it('leaves no earlier step’s reason beside the failure of a picker', async () => {
+    api.cancel.mockRejectedValue(
+      new QuotesRefused('conflict', [{ field: '', reason: 'quote_answered', params: {} }]),
+    );
+    await facade.cancel('c1', 'q1');
+    api.pickProducts.mockRejectedValue(new QuotesRefused('invalid'));
+
+    await facade.pickProducts('c1', { words: 'tour' });
+
+    expect(facade.refusals()).toEqual([]);
   });
 });

@@ -8,7 +8,6 @@ import { unreadPart, type UnreadPart, type UnknownRefusal } from '../shared/erro
 import type { CustomerGroupRow } from '../customers/customers-types';
 import { ProductsApi } from '../products/products-api';
 import { requestState } from '../shared/feedback/request-state';
-import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { PickOption } from '../shared/form/pick-field';
 import { PriceListsApi, PriceListsRefused } from './price-lists-api';
 import type { ProductFigures } from './price-lists-figures';
@@ -34,7 +33,6 @@ export class PriceListsFacade {
   private readonly listsSignal = sessionSignal<readonly PriceListRow[]>([]);
   private readonly groupsSignal = sessionSignal<readonly CustomerGroupRow[]>([]);
   private readonly figuresSignal = sessionSignal<ReadonlyMap<string, ProductFigures>>(new Map());
-  private readonly refusalsSignal = sessionSignal<readonly FieldRefusal[]>([]);
   private readonly unreadPartsSignal = sessionSignal<readonly UnreadPart[]>([]);
   private readonly state = requestState<PriceListsError | UnreadPart | UnknownRefusal>((error) => {
     if (error instanceof CustomersRefused) return unreadPart('customer_groups', error.code);
@@ -50,7 +48,7 @@ export class PriceListsFacade {
   /** Whether `error` is a read's failure, what a list says in place of its rows; a refused save is not. */
   readonly readFailed = this.state.readFailed;
   /** The fields the last save was refused on, for the editor to say under each. */
-  readonly refusals = this.refusalsSignal.asReadonly();
+  readonly refusals = this.state.refusals;
   /** The customer groups, when they could not be read: the lists still show, a group-scoped one keeping its group. */
   readonly unreadParts = this.unreadPartsSignal.asReadonly();
 
@@ -197,11 +195,8 @@ export class PriceListsFacade {
 
   /** A write, then the lists read again, since a save moves a list's price count. */
   private async write(companyId: string, call: () => Promise<unknown>): Promise<boolean> {
-    this.refusalsSignal.set([]);
     return this.state.write(call, {
       reread: async () => this.listsSignal.set(await this.api.list(companyId)),
-      failed: (error) =>
-        this.refusalsSignal.set(error instanceof PriceListsRefused ? error.refusals : []),
     });
   }
 }

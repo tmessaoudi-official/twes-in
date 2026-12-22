@@ -11,7 +11,6 @@ import type {
   NumberingSeriesRow,
 } from './company-types';
 import { sessionSignal } from '../shared/session/session-data';
-import type { FieldRefusal } from '../shared/form/field-refusals';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
 
@@ -22,7 +21,6 @@ export class EstablishmentsFacade {
   private readonly establishmentsSignal = sessionSignal<readonly EstablishmentRow[]>([]);
   private readonly seriesSignal = sessionSignal<readonly NumberingSeriesRow[]>([]);
   private readonly state = requestState(codeOf);
-  private readonly refusalsSignal = sessionSignal<readonly FieldRefusal[]>([]);
 
   readonly establishments = this.establishmentsSignal.asReadonly();
   readonly series = this.seriesSignal.asReadonly();
@@ -31,7 +29,7 @@ export class EstablishmentsFacade {
   /** Whether `error` is a read's failure, what a list says in place of its rows; a refused save is not. */
   readonly readFailed = this.state.readFailed;
   /** The fields the last save was refused on, for the form to say under each. */
-  readonly refusals = this.refusalsSignal.asReadonly();
+  readonly refusals = this.state.refusals;
 
   async loadEstablishments(companyId: string): Promise<void> {
     await this.state.read(async () =>
@@ -82,11 +80,8 @@ export class EstablishmentsFacade {
   }
 
   private async write(call: () => Promise<unknown>, reload: () => Promise<void>): Promise<boolean> {
-    this.refusalsSignal.set([]);
     return this.state.write(call, {
       reread: reload,
-      failed: (error) =>
-        this.refusalsSignal.set(error instanceof CompanyRefused ? error.refusals : []),
     });
   }
 }
