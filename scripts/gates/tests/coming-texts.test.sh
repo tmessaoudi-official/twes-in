@@ -9,7 +9,7 @@ check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo 
 export COMING_TEXTS_PLANNED_FLOOR=2 COMING_TEXTS_SETTINGS_FLOOR=1 COMING_TEXTS_ROWS_FLOOR=2
 
 # A tree with two planned modules (quotes, row 7; zakat, no row), one coming settings page (alerts, row 9), their
-# texts in both languages and a roadmap where rows 7 and 9 are still to do.
+# texts in every language the interface speaks and a roadmap where rows 7 and 9 are still to do.
 # The language catalogue the gate reads its languages from: each tag given, spoken by the interface.
 speaks() {
   local d=$1 tag sep=''; shift

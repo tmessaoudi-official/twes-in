@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Every permission a role may be given, and every heading the groups are drawn under, has a label a person can
-# read, in both languages (docs/SPEC.md § 7, 2026-09-20 11:30, row 104).
+# read, in every language the interface speaks.
 #
 # The catalogue is COLLECTED from the modules, so adding a permission is one line in a manifest and nothing warns
 # that the roles screen will then draw a raw dotted string where a sentence belongs — the same drift the collected

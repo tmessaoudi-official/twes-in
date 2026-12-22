@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # What the « En construction » page draws stays true as entries ship. The page is drawn from the coming entries — the
 # modules the API still plans (`PlannedModules`) and the settings pages not built yet (`COMING_NAV`) — and from their
-# texts under `coming.<key>` in both languages. Once a module ships it leaves the planned list, and nothing else warns
-# that its texts, its menu place and the roadmap row its page names are left behind. Both ways are checked: every
+# texts under `coming.<key>` in every language the interface speaks. Once a module ships it leaves the planned list, and
+# nothing else warns that its texts, its menu place and the roadmap row its page names are left behind. Both ways are checked: every
 # entry has its texts, and every `coming.<key>` object names an entry; every menu place names a planned module; and the
 # roadmap row an entry names is one docs/SPEC.md § 8 holds and has not finished. Each discovery has its own floor, so a
 # pattern that no longer matches cannot compare two empty sets and pass.

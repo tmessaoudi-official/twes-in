@@ -62,7 +62,7 @@ echo "permission-labels gate"
 
 d=$(repo); labels "$d" "$BOTH" "$BOTH"; git -C "$d" add -A
 out=$(PERMISSION_LABELS_FLOOR=2 PERMISSION_GROUPS_FLOOR=2 bash "$GATE" --root "$d" 2>&1)
-check "every permission labelled in both languages passes" $? 0 "$out" "OK — 2 permissions"
+check "every permission labelled in every language the interface speaks passes" $? 0 "$out" "OK — 2 permissions"
 check "a platform permission is not wanted, so it is not counted" 0 0 "$out" "OK — 2 permissions"
 
 d=$(repo); labels "$d" "$BOTH" '{'"$HEAD_MOD"',"permissions":{'"$HEAD_GRP"',"shop":{"read":"a"}}}'; git -C "$d" add -A

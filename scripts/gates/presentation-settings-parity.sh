@@ -59,7 +59,7 @@ status=0
 if [[ -n "$unpersisted" ]]; then
   echo "presentation-settings-parity: FAIL — the SPA writes keys the API does not declare, so they are lost on reload:"
   printf '  %s\n' $unpersisted
-  echo "  declare them in api/src/Settings/Application/PresentationSettings.php, with a label in both languages"
+  echo "  declare them in api/src/Settings/Application/PresentationSettings.php, with a label in every language the interface speaks"
   status=1
 fi
 if [[ -n "$unread" ]]; then

@@ -57,7 +57,7 @@ BLANK='{"modules":{"quotes":"q","zakat":"  "},"coming":{"quotes":{"heading":"h",
 
 d=$(repo); labels "$d" "$BOTH" "$BOTH"
 out=$(PLANNED_MODULE_LABELS_FLOOR=2 bash "$GATE" --root "$d" 2>&1)
-check "every planned module named and described in both languages passes" $? 0 "$out" "OK — 2 planned modules"
+check "every planned module named and described in every language the interface speaks passes" $? 0 "$out" "OK — 2 planned modules"
 
 d=$(repo); labels "$d" "$BOTH" "$NO_DOES"
 out=$(PLANNED_MODULE_LABELS_FLOOR=2 bash "$GATE" --root "$d" 2>&1)

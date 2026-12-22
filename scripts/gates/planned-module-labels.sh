@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Every planned module the API lists has what the modules page draws for it, in both languages: its name
-# (`modules.<key>`) and what it will do (`coming.<key>.heading`, `coming.<key>.does`) (docs/SPEC.md § 7,
-# 2026-09-26 10:08, row 150).
+# Every planned module the API lists has what the modules page draws for it, in every language the interface speaks:
+# its name (`modules.<key>`) and what it will do (`coming.<key>.heading`, `coming.<key>.does`).
 #
 # The planned modules are declared in the API (`PlannedModules`), and the page draws them from the list the API
 # answers, so adding one is a line in PHP and nothing else warns that the page will then show a raw dotted key where
