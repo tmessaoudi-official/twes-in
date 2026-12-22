@@ -102,7 +102,7 @@ final readonly class DoctrineDemoSandboxRepository implements DemoSandboxReposit
                 WHERE s.state = ?
                   AND NOT EXISTS (SELECT 1 FROM user_session u WHERE u.user_id = s.owner_id AND u.revoked_at IS NULL AND u.last_seen_at >= ?)
                   AND (s.claimed_at < ? OR EXISTS (SELECT 1 FROM user_session u WHERE u.user_id = s.owner_id AND u.revoked_at IS NOT NULL))
-                ORDER BY s.claimed_at
+                ORDER BY s.claimed_at, s.id
                 SQL,
             [SandboxState::Claimed->value, $lastUsedBefore, $lastUsedBefore],
             [1 => 'datetime_immutable', 2 => 'datetime_immutable'],

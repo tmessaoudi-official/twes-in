@@ -650,6 +650,7 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
             ->setFirstResult($page->offset())->setMaxResults($page->size);
         $this->onTheSum($rows, $search, $companyId);
         foreach ($search->order as $sort => $direction) {
+            // order-tie: the three keys below go last.
             $rows->addOrderBy(self::SORTED_BY[$sort] ?? throw new \InvalidArgumentException("This list is not sorted by $sort."), ListOrder::direction($direction));
         }
         // Three keys settle every tie, because one row is one triple of them; a lot's code is unique within its product.

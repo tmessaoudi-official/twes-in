@@ -34,11 +34,14 @@ final class ListOrder
             [$column, $empty] = \is_array($column) ? $column : [$column, "$column IS NULL"];
             if (\in_array($sort, $nullable, true)) {
                 $alias = 'empty_'.$sort;
+                // order-tie: the tie-break below goes last.
                 $query->addSelect("CASE WHEN $empty THEN 1 ELSE 0 END AS HIDDEN $alias")->addOrderBy($alias, \SortDirection::Ascending);
             }
+            // order-tie: the tie-break below goes last.
             $query->addOrderBy($column, self::direction($direction));
         }
 
+        // order-tie: each caller's tie-break is judged where it calls.
         return $query->addOrderBy($tieBreak, $tieFirst);
     }
 

@@ -75,6 +75,35 @@ out=$(run "$d"); check "a paged list tied by its id after that moment passes" $?
 d=$(tree); printf "<?php\n\$dql = 'SELECT t FROM T t ORDER BY t.date DESC';\n" > "$d/api/src/Things/Dated.php"
 out=$(run "$d"); check "a column named date is a moment as well" $? 1 "$out" "Dated.php:2"
 
+# A chain, a statement or a mapping whose order is not written there says nothing of its ties: refused, as a finder's is.
+order() { # what, the PHP, the refusal
+  local d out; d=$(tree); printf '<?php\n%s\n' "$2" > "$d/api/src/Things/Order.php"
+  out=$(run "$d"); check "$1" $? 1 "$out" "$3"
+}
+order "a builder order put together at run time is refused" "\$q->orderBy(\$alias.'.createdAt', 1);" "Order.php:2: order not written out here"
+order "  and one in a variable" "\$q->orderBy('t.id')->addOrderBy(\$column);" "Order.php:2: order not written out here"
+order "  and one ending on a variable inside its string" '$q->orderBy("t.$column");' "Order.php:2: order not written out here"
+order "a builder order handed by its name is read" "\$q->orderBy(sort: 'x.createdAt');" "Order.php:2: ends on x.createdAt"
+order "  and one of several keys, by its last" "\$q->orderBy('t.name, created_at DESC');" "Order.php:2: ends on created_at"
+order "a criteria's order array is read by its last key" "\$r->matching(Criteria::create()->orderBy(['name' => 1, 'createdAt' => Order::Ascending]));" "Order.php:2: ends on createdAt"
+order "  refused when that key is not written out" "\$r->findBy([], ['name' => 'ASC', self::NEWEST => 'DESC']);" "Order.php:2: order not written out here"
+order "a statement's order put in from a variable is refused" "\$sql = \$select.' ORDER BY '.\$order.' LIMIT 5';" "Order.php:2: order not written out here"
+order "  and one whose last key is" "\$sql = \\sprintf('SELECT id FROM t ORDER BY t.name, t.%s', \$column);" "Order.php:2: order not written out here"
+order "a statement's order going on in the next string is read to its end" "\$sql = 'SELECT id FROM t ORDER BY name'
+    .', created_at';" "Order.php:2: ends on created_at"
+order "a statement written as a heredoc is read to its end, not into the code after it" "\$this->fetch(<<<'SQL'
+    SELECT id FROM t WHERE state = 'x'
+    ORDER BY t.claimed_at
+    SQL, [\$id]);" "Order.php:4: ends on t.claimed_at"
+order "a mapped order that is a constant is refused" "    #[ORM\\OrderBy(self::NEWEST_FIRST)]" "Order.php:2: order not written out here"
+order "a paged list's tie-break in a variable is refused" "ListOrder::apply(\$q, \$order, self::SORTED_BY, [], \$tie);" "Order.php:2: order not written out here"
+
+d=$(tree); printf '%s\n' '<?php' '// the list'"'"'s order, ->orderBy($x) in a comment' '$q->orderBy("$alias.id", /* newest isn'"'"'t first */ 1);' '$sql = "SELECT id FROM t ORDER BY code, snapshot->>'"'"'id'"'"'";' '$sql = \sprintf("SELECT id FROM t ORDER BY t.id%%s", $lock);' '$q->orderBy($x)->addOrderBy("t.id");' > "$d/api/src/Things/Read.php"
+out=$(run "$d"); check "an order whose last key can be read passes, whatever is put in before or after it" $? 0 "$out" "OK — no order in api/src ends on a moment (7 orders read)"
+
+d=$(tree); printf "<?php\n// order-tie: each order of source() ends in the ids\n\$sql = \$select.' ORDER BY '.\$order;\n" > "$d/api/src/Things/Order.php"
+out=$(run "$d"); check "an order put in from elsewhere that says why it ties nothing passes" $? 0 "$out" "OK"
+
 d=$(tree); printf "<?php\n// order-tie: one row a day, the query groups by it\n\$sql = 'SELECT day, SUM(x) FROM t GROUP BY day ORDER BY day';\n" > "$d/api/src/Things/Said.php"
 out=$(run "$d"); check "an order that says why its moment ties nothing, on the line above, passes" $? 0 "$out" "OK"
 

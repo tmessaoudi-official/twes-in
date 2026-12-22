@@ -89,6 +89,7 @@ final readonly class StockWatch implements DeclaresWatch
         }
         [$select, $params, $order, $item] = $this->source($kind, $company, $today);
         $rows = $this->connection->fetchAllAssociative(
+            // order-tie: each order source() gives ends in the ids that make its row one.
             $select.' ORDER BY '.$order.' LIMIT :limit OFFSET :offset',
             $params + ['limit' => $request->size, 'offset' => $request->offset()],
         );
