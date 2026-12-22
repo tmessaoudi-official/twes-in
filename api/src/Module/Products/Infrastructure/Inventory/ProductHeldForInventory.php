@@ -12,6 +12,7 @@ namespace App\Module\Products\Infrastructure\Inventory;
 use App\Module\Inventory\Application\ProductsHeld;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\Repository\ProductRepository;
+use App\Shared\Application\RecordChanged;
 use App\Shared\Application\RecordVersions;
 use App\Tenancy\Domain\Model\Company;
 use Psr\Clock\ClockInterface;
@@ -27,6 +28,10 @@ final readonly class ProductHeldForInventory implements ProductsHeld
     public function held(Company $company, Uuid $productId, ?int $version): ?Product
     {
         $product = $this->products->lockedOfIdInCompany($productId, $company->getId());
+        if (true === $product?->isMergedAway()) {
+            // What it held went to the product kept: a place or a reorder point written here would be shown nowhere.
+            throw new RecordChanged();
+        }
         if (null !== $product && null !== $version) {
             $this->versions->expect($product, $version);
         }

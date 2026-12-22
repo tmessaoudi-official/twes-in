@@ -92,6 +92,12 @@ final readonly class RestoreRecords implements DeclaresAuditActions
             $merge = RemovalKind::Merge === $removal->getKind();
             $naming = $this->catalogue->naming($removal->getSubject());
             $kept = $removal->kept();
+            if ($merge && null !== $kept) {
+                // Held as the merge held them, the records then what it moved, before the refusals read them: a document
+                // sent at the same moment is waited for and counts, never handed back to a record its paper does not name.
+                $this->store->lockedLabels($company->getId(), $this->catalogue->subject($removal->getSubject()), [Uuid::fromString($kept['id']), ...$removal->recordIds()]);
+                $this->store->lockMoved($company->getId(), $removal->getId(), $naming);
+            }
             $this->refuse($company, $removal, $actorUserId);
             if ($merge && null !== $kept) {
                 // What the merge moved and was deleted since is the merged record's again, in the bin or, when it went

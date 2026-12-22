@@ -326,6 +326,28 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
         ));
     }
 
+    public function lockMoved(Uuid $companyId, Uuid $mergeId, array $naming): void
+    {
+        $parameters = ['company' => $companyId->toRfc4122(), 'merge' => $mergeId->toRfc4122()];
+        foreach ($this->connection->fetchAllAssociative('SELECT DISTINCT table_name, column_name FROM record_merge_move WHERE removal_id = :merge AND company_id = :company ORDER BY 1, 2', $parameters) as $moved) {
+            $table = self::text($moved['table_name']);
+            $column = self::text($moved['column_name']);
+            $rows = 'SELECT m.row_id FROM record_merge_move m WHERE m.removal_id = :merge AND m.company_id = :company AND m.table_name = :table AND m.column_name = :column';
+            foreach ($naming as $reference) {
+                if ($reference->table === $table && $reference->column === $column && null !== $reference->parentTable && null !== $reference->parentKey) {
+                    $this->connection->executeQuery(
+                        \sprintf('SELECT p.id FROM %1$s p WHERE p.company_id = :company AND p.id IN (SELECT t.%2$s FROM %3$s t WHERE t.id IN (%4$s)) ORDER BY p.id FOR UPDATE', $this->name($reference->parentTable), $this->name($reference->parentKey), $this->name($table), $rows),
+                        [...$parameters, 'table' => $table, 'column' => $column],
+                    );
+                }
+            }
+            $this->connection->executeQuery(
+                \sprintf('SELECT t.id FROM %1$s t WHERE t.company_id = :company AND t.id IN (%2$s) ORDER BY t.id FOR UPDATE', $this->name($table), $rows),
+                [...$parameters, 'table' => $table, 'column' => $column],
+            );
+        }
+    }
+
     public function disagreeing(Uuid $companyId, RecordSubject $subject, array $ids): ?string
     {
         $parameters = ['company' => $companyId->toRfc4122(), 'ids' => self::array($ids)];

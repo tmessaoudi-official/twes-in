@@ -11,6 +11,7 @@ namespace App\Tests\Unit\Shared\Infrastructure\Http;
 
 use App\Shared\Infrastructure\ApiPlatform\Output\BusyProblem;
 use App\Shared\Infrastructure\Doctrine\CommittedWork;
+use App\Shared\Infrastructure\Doctrine\MergedMeanwhile;
 use App\Shared\Infrastructure\Http\BusyListener;
 use Doctrine\DBAL\Driver\AbstractException;
 use Doctrine\DBAL\Exception\DeadlockException;
@@ -33,16 +34,17 @@ final class BusyListenerTest extends TestCase
 {
     private const string SQL = 'INSERT INTO customer (number) VALUES (?)';
 
-    /** @return iterable<string, array{DriverException}> */
+    /** @return iterable<string, array{\Throwable}> */
     public static function clashes(): iterable
     {
         yield 'a number both took' => [new UniqueConstraintViolationException(self::driverError('23505'), new Query(self::SQL, [], []))];
         yield 'a deadlock' => [new DeadlockException(self::driverError('40P01'), null)];
         yield 'a lock waited on too long' => [new LockWaitTimeoutException(self::driverError('55P03'), null)];
+        yield 'a record merged away as another write named it' => [new MergedMeanwhile('A customer named here was merged into another since it was read.')];
     }
 
     #[DataProvider('clashes')]
-    public function testAClashInTheDatabaseAnswersBusyWithoutItsSql(DriverException $clash): void
+    public function testAClashInTheDatabaseAnswersBusyWithoutItsSql(\Throwable $clash): void
     {
         $event = self::event($clash);
         (new BusyListener(new NullLogger(), self::committed(false)))($event);

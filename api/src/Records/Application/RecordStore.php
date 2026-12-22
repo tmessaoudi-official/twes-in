@@ -137,6 +137,14 @@ interface RecordStore
     public function mergedAwayAmong(Uuid $companyId, RecordSubject $subject, array $ids): array;
 
     /**
+     * Holds every row a merge moved until the transaction ends, a document before its lines as its own save holds them: a
+     * document being sent meanwhile is waited for, and read as it then stands.
+     *
+     * @param list<RecordReference> $naming what names the subject's records
+     */
+    public function lockMoved(Uuid $companyId, Uuid $mergeId, array $naming): void;
+
+    /**
      * The first of the subject's columns that must agree in which the records hold different values, if any.
      *
      * @param list<Uuid> $ids

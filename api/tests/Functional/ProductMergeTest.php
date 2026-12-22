@@ -231,6 +231,29 @@ final class ProductMergeTest extends ApiTestCase
         self::assertSame([$m1 => true, $m2 => false], $this->gallery($merged));
     }
 
+    /**
+     * A page open since before the merge still writes on the product merged away, whose gallery and settings are the
+     * product kept's now: refused as changed since, so it is read again, never left where no screen shows it.
+     */
+    public function testNothingIsWrittenBesideAProductMergedAway(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->products['VIS-6'], $this->products['VIS-6B']];
+        $photo = $this->aPhoto($merged);
+        $this->merged($kept, [$merged]);
+
+        $this->uploadFile($this->photos($merged), 'photo.jpg', self::jpeg(40, 30));
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame('/problems/record-changed', $this->json()['type'] ?? null);
+        $this->sendJson('PUT', $this->path('settings/article.stock_tracking'), ['level' => 'product', 'productId' => $merged, 'value' => false]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, (string) $this->client->getResponse()->getContent());
+        $this->sendJson('PUT', $this->path("products/$merged/home-locations/".$this->site()), ['locationIds' => [], 'version' => $this->versionOf('product', $merged)]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT, (string) $this->client->getResponse()->getContent());
+
+        self::assertSame([$photo => true], $this->gallery($kept));
+        self::assertSame(0, $this->em()->getConnection()->fetchOne('SELECT count(*) FROM setting WHERE level_id = ?', [$this->companyId().'/'.$merged]));
+    }
+
     /** The category of a product merged away holds nothing a person can see or file elsewhere: it reads empty and is deleted. */
     public function testACategoryWhoseOnlyProductWasMergedAwayIsEmptyAndDeleted(): void
     {

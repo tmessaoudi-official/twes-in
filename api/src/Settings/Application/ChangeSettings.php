@@ -15,6 +15,7 @@ use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
 use App\Audit\Domain\ValueObject\Recorded;
 use App\Settings\Application\Rules\GovernsSetting;
+use App\Settings\Application\Rules\HoldsSettingRecord;
 use App\Settings\Domain\Event\PersonalSettingChanged;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\Repository\SettingRepository;
@@ -58,6 +59,9 @@ final readonly class ChangeSettings implements DeclaresAuditActions
         /** @var iterable<GovernsSetting> */
         #[AutowireIterator('app.settings.rules')]
         private iterable $rules = [],
+        /** @var iterable<HoldsSettingRecord> */
+        #[AutowireIterator('app.settings.records')]
+        private iterable $records = [],
     ) {
     }
 
@@ -74,6 +78,7 @@ final readonly class ChangeSettings implements DeclaresAuditActions
      * @throws UnknownSetting
      * @throws SettingLevelRefused
      * @throws InvalidSettingValue
+     * @throws RecordChanged
      */
     public function change(SettingContext $context, string $key, SettingLevel $level, mixed $value, ?Uuid $actorUserId): ResolvedSetting
     {
@@ -90,7 +95,8 @@ final readonly class ChangeSettings implements DeclaresAuditActions
 
         // A single key is a person's own choice or a value set from a script: the last word is the intent, and holding
         // the row keeps two of them from meeting at the version check of a flush.
-        $this->transactions->run(function () use ($address, $key, $value, $actorUserId): void {
+        $this->transactions->run(function () use ($context, $level, $address, $key, $value, $actorUserId): void {
+            $this->hold($context, $level);
             $this->events->publish(...$this->store($address, $key, $value, $this->settings->lockedFind($address, $key), $actorUserId));
         });
 
@@ -140,7 +146,8 @@ final readonly class ChangeSettings implements DeclaresAuditActions
             throw new InvalidSettingValue($refused);
         }
 
-        $this->transactions->run(function () use ($located, $actorUserId): void {
+        $this->transactions->run(function () use ($context, $level, $located, $actorUserId): void {
+            $this->hold($context, $level);
             $told = [];
             foreach ($located as $key => [$address, $value, $version]) {
                 $setting = $this->settings->lockedFind($address, $key);
@@ -205,7 +212,8 @@ final readonly class ChangeSettings implements DeclaresAuditActions
     public function reset(SettingContext $context, string $key, SettingLevel $level, ?Uuid $actorUserId, ?int $version = null): ResolvedSetting
     {
         [$definition, $address] = $this->locate($context, $key, $level);
-        $this->transactions->run(function () use ($context, $definition, $address, $key, $actorUserId, $version): void {
+        $this->transactions->run(function () use ($context, $level, $definition, $address, $key, $actorUserId, $version): void {
+            $this->hold($context, $level);
             $setting = $this->settings->lockedFind($address, $key);
             if (null !== $version && (null === $setting ? 0 : $setting->getVersion()) !== $version) {
                 throw new RecordChanged();
@@ -227,6 +235,21 @@ final readonly class ChangeSettings implements DeclaresAuditActions
         });
 
         return $this->resolve->one($context, $key);
+    }
+
+    /**
+     * The record the setting is kept at, held while it changes, before the setting's own row as a merge holds them. One
+     * merged away or deleted since the screen read it takes no setting any more.
+     *
+     * @throws RecordChanged
+     */
+    private function hold(SettingContext $context, SettingLevel $level): void
+    {
+        foreach ($this->records as $record) {
+            if (!$record->holds($context, $level)) {
+                throw new RecordChanged();
+            }
+        }
     }
 
     private function ruleOf(string $key): ?GovernsSetting

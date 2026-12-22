@@ -68,7 +68,7 @@ final readonly class ManageContacts implements DeclaresAuditActions
     public function add(Company $company, Uuid $customerId, ContactDetails $details, bool $isPrimary, ?Uuid $actorUserId): Contact
     {
         return $this->transactions->run(function () use ($company, $customerId, $details, $isPrimary, $actorUserId): Contact {
-            $customer = $this->customer($company, $customerId);
+            $customer = $this->heldCustomer($company, $customerId);
             $details = $this->withPhoneAsKept($company, $customer, $details, null, $actorUserId);
             $others = $this->contacts->ofCustomer($customer->getId());
             $isPrimary = $isPrimary || [] === $others;
@@ -159,6 +159,20 @@ final readonly class ManageContacts implements DeclaresAuditActions
     private function customer(Company $company, Uuid $customerId): Customer
     {
         return ($this->customers->ofIdInCompany($customerId, $company->getId()) ?? throw new CustomerNotFound())->standingFor();
+    }
+
+    /**
+     * The customer a new contact goes to, held until it is saved: a merge under way is waited for, and the contact lands
+     * on the customer kept rather than on the one just merged away, where no screen would show it.
+     */
+    private function heldCustomer(Company $company, Uuid $customerId): Customer
+    {
+        do {
+            $customer = $this->customers->lockedOfIdInCompany($customerId, $company->getId()) ?? throw new CustomerNotFound();
+            $customerId = $customer->standingFor()->getId();
+        } while ($customer->isMergedAway());
+
+        return $customer;
     }
 
     private function contact(Company $company, Uuid $customerId, Uuid $contactId): Contact

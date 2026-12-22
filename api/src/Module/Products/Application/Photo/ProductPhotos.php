@@ -26,6 +26,7 @@ use App\Module\Products\Domain\Repository\ProductRepository;
 use App\Module\Products\Domain\ValueObject\PhotoSize;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
+use App\Shared\Application\RecordChanged;
 use App\Shared\Application\Transactions;
 use App\Tenancy\Domain\Model\Company;
 use Psr\Clock\ClockInterface;
@@ -128,8 +129,7 @@ final readonly class ProductPhotos implements DeclaresAuditActions
         $large = $this->pictures->fitted($bytes, $this->largeSide);
 
         return $this->transactions->run(function () use ($company, $productId, $originalName, $bytes, $picture, $small, $large, $actorUserId): ProductPhoto {
-            $product = $this->product($company, $productId);
-            $this->photos->lockProduct($product->getId());
+            $product = $this->held($company, $productId);
             $gallery = $this->photos->ofProduct($product->getId(), $company->getId());
             if (\count($gallery) >= $this->perProduct) {
                 throw new ProductPhotoRefused(\sprintf('A product has at most %d photos.', $this->perProduct), ProductPhotoRefused::TOO_MANY_PHOTOS, ['max' => $this->perProduct]);
@@ -298,14 +298,29 @@ final readonly class ProductPhotos implements DeclaresAuditActions
     }
 
     /**
+     * The product held until the change ends, so two photos sent at once cannot both take the last place in the gallery,
+     * nor both become the first main photo. One merged away handed its gallery to the product kept: a photo written on it
+     * would be shown nowhere, so the screen is told to read it again.
+     *
+     * @throws ProductNotFound
+     * @throws RecordChanged
+     */
+    private function held(Company $company, Uuid $productId): Product
+    {
+        $product = $this->products->lockedOfIdInCompany($productId, $company->getId()) ?? throw new ProductNotFound();
+
+        return $product->isMergedAway() ? throw new RecordChanged() : $product;
+    }
+
+    /**
      * @return list<ProductPhoto>
      *
      * @throws ProductNotFound
+     * @throws RecordChanged
      */
     private function lockedGallery(Company $company, Uuid $productId): array
     {
-        $product = $this->product($company, $productId);
-        $this->photos->lockProduct($product->getId());
+        $product = $this->held($company, $productId);
 
         return $this->photos->ofProduct($product->getId(), $company->getId());
     }

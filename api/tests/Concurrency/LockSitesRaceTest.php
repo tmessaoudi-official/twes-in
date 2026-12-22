@@ -46,6 +46,8 @@ use App\Tests\Concurrency\Support\Steps\ReceiveLot;
 use App\Tests\Concurrency\Support\Steps\RunRecurring;
 use App\Tests\Concurrency\Support\Steps\TakeBackLossOrReceiveLot;
 use App\Tests\Concurrency\Support\Steps\UndoImportRun;
+use App\Tests\Concurrency\Support\Steps\UndoMergeWhileSending;
+use App\Tests\Concurrency\Support\Steps\WriteWhileMerging;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
@@ -74,6 +76,9 @@ use Symfony\Component\Uid\Uuid;
  * |   held by TellCreditWatchers::whileIssuing, last of an issue's locks       |                                                             |                                                         |
  * | FC#80: the invoice's row (issue) against the merge's moves                 | testACustomerMergedWhileItsDraftIsIssuedLeavesOneTruth      | an issued invoice bills whom it printed, no draft left  |
  * |                                                                            |                                                             | on a customer merged away, never a 500 carrying SQL     |
+ * | Records DbalRecordStore::lockMoved (FOR UPDATE OF what a merge moved)      | testAMergeIsNotUndoneAroundASendOfTheDraftItMoved           | a document sent during the undo refuses it              |
+ * | Customers ManageContacts::heldCustomer, Settings HoldsSettingRecord (both  | testNothingWrittenDuringAMergeStaysUnderTheCustomerMergedAway | nothing left under a customer merged away             |
+ * |   FOR UPDATE), Shared NothingUnderAnAlias (FOR KEY SHARE)                  |                                                             |                                                         |
  */
 final class LockSitesRaceTest extends SaleRaceTestCase
 {
@@ -283,6 +288,57 @@ final class LockSitesRaceTest extends SaleRaceTestCase
         if (Outcome::OK === $outcomes[1]->kind) {
             self::assertSame($kept, Rows::text($this->em()->getConnection()->fetchOne('SELECT merged_into_id::text FROM customer WHERE id = ?', [$merged])), 'the customer merged away points at the one kept');
             self::assertSame(0, $this->rows("SELECT count(*) FROM invoice WHERE customer_id = ? AND status = 'draft'", $merged), 'no draft left billing the customer merged away');
+        }
+    }
+
+    /**
+     * The merge moved the draft and its paper will name the customer kept: once it is being sent, the undo waits for the
+     * send and is refused as after it, never pointing a sent quote at a customer its paper does not name.
+     */
+    public function testAMergeIsNotUndoneAroundASendOfTheDraftItMoved(): void
+    {
+        $owner = $this->owner();
+        $merged = $this->customer();
+        $kept = $this->aCustomer('CLI-0002', 'Carthage Conseil SARL', business: true);
+        $quote = $this->draft('quotes', $merged);
+        $this->postJson($this->path('record-merges'), ['subject' => 'customer', 'keptId' => $kept, 'ids' => [$merged]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+
+        $outcomes = Race::run(UndoMergeWhileSending::class, 2, ['company' => $this->companyId(), 'quote' => $quote, 'merge' => $this->stringAt($this->json(), 'id'), 'actor' => $owner, 'lingerMs' => 3000]);
+
+        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame(Outcome::OK, $outcomes[0]->kind, $said);
+        self::assertStringContainsString('MergeTransacted', $outcomes[1]->message, $said);
+        self::assertSame(['sent', $kept], $this->em()->getConnection()->fetchNumeric('SELECT status, customer_id::text FROM quote WHERE id = ?', [$quote]));
+    }
+
+    /** @return iterable<string, array{string, string}> what is written, and how its writer is answered */
+    public static function writtenDuringAMerge(): iterable
+    {
+        yield 'a contact, which lands on the customer kept' => ['contact', Outcome::OK];
+        yield 'a setting, whose screen reads the customer again' => ['setting', 'RecordChanged'];
+        yield 'a quote, sent again a moment later' => ['quote', 'MergedMeanwhile'];
+    }
+
+    /** Written under a customer read just before it was merged away, nothing is left where no screen shows it. */
+    #[DataProvider('writtenDuringAMerge')]
+    public function testNothingWrittenDuringAMergeStaysUnderTheCustomerMergedAway(string $writing, string $answered): void
+    {
+        $owner = $this->owner();
+        $merged = $this->customer();
+        $kept = $this->aCustomer('CLI-0002', 'Carthage Conseil SARL', business: true);
+
+        $outcomes = Race::run(WriteWhileMerging::class, 2, ['company' => $this->companyId(), 'merged' => $merged, 'kept' => $kept, 'writing' => $writing, 'actor' => $owner, 'lingerMs' => 3000]);
+
+        $said = implode("\n", array_map(static fn (Outcome $outcome): string => $outcome->describe(), $outcomes));
+        self::assertSame(Outcome::OK, $outcomes[0]->kind, $said);
+        self::assertSame(1, $this->rows('SELECT count(*) FROM customer WHERE id = ? AND merged_into_id = ?', $merged, $kept));
+        self::assertSame(0, $this->rows('SELECT (SELECT count(*) FROM contact WHERE customer_id = CAST(? AS uuid)) + (SELECT count(*) FROM quote WHERE customer_id = CAST(? AS uuid)) + (SELECT count(*) FROM setting WHERE level_id = ?)', $merged, $merged, $this->companyId().'/'.$merged), $said);
+        if (Outcome::OK === $answered) {
+            self::assertSame(Outcome::OK, $outcomes[1]->kind, $said);
+            self::assertSame(1, $this->rows('SELECT count(*) FROM contact WHERE customer_id = ?', $kept));
+        } else {
+            self::assertStringContainsString($answered, $outcomes[1]->message, $said);
         }
     }
 
