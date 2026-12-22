@@ -24,6 +24,7 @@ import {
   SettingsFacade,
 } from '../shared/settings/settings-facade';
 import { failureToasts, provideQuietFeedback, successToasts } from '../shared/testing/feedback';
+import { refusedByTheDemo } from '../shared/testing/said-answers';
 import { RecurringApi, RecurringRefused } from './recurring-api';
 import { RecurringPage } from './recurring-page';
 import type { RecurringInvoiceRow } from './recurring-types';
@@ -287,6 +288,20 @@ describe('RecurringPage', () => {
       await vi.waitFor(() => expect(successToasts()).toEqual(['recurring.revised']));
       await settle();
       expect(q('recurring-r1')?.textContent).toContain('Tous les 3 mois');
+    });
+
+    it('says nothing more of a refusal already said in words, the demo\'s own', async () => {
+      api.revise.mockRejectedValue(refusedByTheDemo(new RecurringRefused('not_found')));
+      await open();
+
+      await rowAction('revise', 'r1');
+      type('field-every', '3');
+      await confirm();
+
+      await vi.waitFor(() => expect(api.revise).toHaveBeenCalledTimes(1));
+      await settle();
+      expect(failureToasts()).toEqual([]);
+      expect(successToasts()).toEqual([]);
     });
 
     it('is offered on one that is over too, which a later last day takes up again', async () => {

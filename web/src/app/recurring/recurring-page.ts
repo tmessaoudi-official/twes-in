@@ -13,6 +13,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
+import { saidAlready } from '../shared/errors/said-already';
 import { Feedback } from '../shared/feedback/feedback';
 import { buildFormGroup } from '../shared/form/form-builder';
 import { mergeSavedVersion, partKeptAs, type FieldConflict } from '../shared/form/form-merge';
@@ -307,7 +308,7 @@ export class RecurringPage implements OnInit {
       if (error instanceof RecurringRefused && error.code === 'record_changed') {
         await this.refresh(company.id);
         saved = this.rows().find((one) => one.id === row.id) ?? null;
-      } else {
+      } else if (!saidAlready(error)) {
         const said = recurringFailure(error);
         this.feedback.failure(said.key, said.params);
       }
