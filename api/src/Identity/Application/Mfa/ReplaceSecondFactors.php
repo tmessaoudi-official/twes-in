@@ -19,6 +19,7 @@ use App\Identity\Application\Security\SecurityNotices;
 use App\Identity\Domain\Repository\PasskeyRepository;
 use App\Identity\Domain\Repository\RecoveryCodeRepository;
 use App\Identity\Domain\Repository\UserRepository;
+use App\Identity\Domain\Repository\UserSessionRepository;
 use App\Identity\Domain\ValueObject\Email;
 use App\Shared\Application\Transactions;
 use Psr\Clock\ClockInterface;
@@ -42,6 +43,7 @@ final readonly class ReplaceSecondFactors implements DeclaresAuditActions
         private Transactions $transactions,
         private SecurityNotices $notices,
         private ClockInterface $clock,
+        private UserSessionRepository $sessions,
     ) {
     }
 
@@ -68,6 +70,7 @@ final readonly class ReplaceSecondFactors implements DeclaresAuditActions
             }
             $user->rotateSecurityStamp($now);
             $this->users->save($user);
+            $this->sessions->revokeEveryOf($user, $now);
             // Which kinds of factor went, never how many or which device: the trail says what happened, not what was held.
             $this->audit->record(new AuditEntry('user', $user->getId(), self::REPLACED, null, ['factors' => $replaced->kinds()]));
             $this->notices->tell($user->getId(), SecurityChange::FactorsReplaced);

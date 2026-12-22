@@ -50,6 +50,9 @@ final class EndEverySessionCommandTest extends ApiTestCase
 
         $this->postJson('/api/auth/login', ['email' => 'owner@twes.local', 'password' => self::PASSWORD]);
         self::assertResponseIsSuccessful('signing in again is enough');
+        $this->getJson('/api/auth/me');
+        $this->getJson('/api/auth/sessions');
+        self::assertSame([true], array_column($this->jsonList(), 'current'), 'the session ended is no longer among the devices signed in');
     }
 
     public function testWithoutForceAScriptIsRefusedAndAPersonIsAskedFirst(): void

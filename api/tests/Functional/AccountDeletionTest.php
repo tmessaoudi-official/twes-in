@@ -218,13 +218,21 @@ final class AccountDeletionTest extends ApiTestCase
 
     public function testSigningInAgainWithinTheDaysCancelsIt(): void
     {
+        // Signed in on another browser too, whose session ends with the account's closing.
+        $this->login(self::LEAVING, self::PASSWORD);
+        $this->getJson('/api/auth/me');
+        $this->client->getCookieJar()->clear();
         $this->askToGo();
+        $this->client->getCookieJar()->clear();
 
         $this->login(self::LEAVING, self::PASSWORD);
 
         self::assertResponseIsSuccessful();
         self::assertFalse($this->reload($this->leaving)->isDeletionPending());
         self::assertSame(1, $this->journalCount('account.deletion_cancelled'));
+        $this->getJson('/api/auth/me');
+        $this->getJson('/api/auth/sessions');
+        self::assertSame([true], array_column($this->jsonList(), 'current'), 'every session opened before the deletion ended with it');
     }
 
     public function testAWrongPasswordNeitherCancelsItNorSaysSo(): void

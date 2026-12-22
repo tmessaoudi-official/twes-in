@@ -116,6 +116,12 @@ final class PlatformAccountsTest extends ApiTestCase
         $this->getJson('/api/auth/me');
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
         self::assertSame(['account.sessions_ended'], $this->auditedActions($target));
+
+        $this->client->getCookieJar()->clear();
+        $this->login('nadia@acme.test', self::PASSWORD);
+        $this->getJson('/api/auth/me');
+        $this->getJson('/api/auth/sessions');
+        self::assertSame([true], array_column($this->jsonList(), 'current'), 'the browser signed out is no longer among the devices signed in');
     }
 
     public function testADeactivatedAccountIsSignedOutAndCannotSignInUntilReactivated(): void
@@ -147,6 +153,9 @@ final class PlatformAccountsTest extends ApiTestCase
         $this->login('nadia@acme.test', self::PASSWORD);
         self::assertResponseIsSuccessful();
         self::assertSame(['account.deactivated', 'account.reactivated'], $this->auditedActions($target));
+        $this->getJson('/api/auth/me');
+        $this->getJson('/api/auth/sessions');
+        self::assertSame([true], array_column($this->jsonList(), 'current'), 'the browser signed out is no longer among the devices signed in');
     }
 
     /**

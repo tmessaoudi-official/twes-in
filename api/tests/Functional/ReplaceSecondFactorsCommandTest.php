@@ -51,6 +51,9 @@ final class ReplaceSecondFactorsCommandTest extends ApiTestCase
         $this->client->request('GET', '/api/auth/me');
         self::assertResponseStatusCodeSame(401);
 
+        $sessions = $this->em()->getConnection()->fetchFirstColumn('SELECT revoked_at IS NOT NULL FROM user_session WHERE user_id = ?', [$user->getId()->toRfc4122()]);
+        self::assertSame([true], $sessions, 'and its record says so, so no list of devices shows it as signed in');
+
         $this->postJson('/api/auth/login', ['email' => 'lost@twes.local', 'password' => self::PASSWORD]);
         self::assertResponseIsSuccessful();
 

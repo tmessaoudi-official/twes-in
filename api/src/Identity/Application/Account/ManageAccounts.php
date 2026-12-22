@@ -20,6 +20,7 @@ use App\Identity\Application\Security\SecurityChange;
 use App\Identity\Application\Security\SecurityNotices;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\Repository\UserRepository;
+use App\Identity\Domain\Repository\UserSessionRepository;
 use App\Identity\Domain\ValueObject\AccountSearch;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\ValueObject\Page;
@@ -52,6 +53,7 @@ final readonly class ManageAccounts implements DeclaresAuditActions
         private AccountChanges $accounts,
         private ClockInterface $clock,
         private PasswordLock $lock,
+        private UserSessionRepository $sessions,
     ) {
     }
 
@@ -88,8 +90,7 @@ final readonly class ManageAccounts implements DeclaresAuditActions
     {
         return $this->transactions->run(function () use ($userId, $operatorId): AccountView {
             $user = $this->accountOf($userId);
-            $user->rotateSecurityStamp($this->clock->now());
-            $this->users->save($user);
+            $this->signOutEverywhere($user, $this->clock->now());
             $this->record($user, self::SESSIONS_ENDED, $operatorId);
             $this->notices->tell($user->getId(), SecurityChange::OperatorEndedSessions);
 
@@ -111,8 +112,7 @@ final readonly class ManageAccounts implements DeclaresAuditActions
                     // Deleted since the ids were read: it holds no session left to end.
                     return 0;
                 }
-                $user->rotateSecurityStamp($this->clock->now());
-                $this->users->save($user);
+                $this->signOutEverywhere($user, $this->clock->now());
                 $this->record($user, self::SESSIONS_ENDED, null);
                 $this->notices->tell($user->getId(), SecurityChange::OperatorEndedSessions);
 
@@ -134,8 +134,7 @@ final readonly class ManageAccounts implements DeclaresAuditActions
             if ($user->isActive()) {
                 $now = $this->clock->now();
                 $user->setActive(false, $now);
-                $user->rotateSecurityStamp($now);
-                $this->users->save($user);
+                $this->signOutEverywhere($user, $now);
                 $this->record($user, self::DEACTIVATED, $operatorId);
                 $this->accounts->said($user->getId(), self::DEACTIVATED);
                 $this->notices->tell($user->getId(), SecurityChange::OperatorDeactivated);
@@ -166,6 +165,14 @@ final readonly class ManageAccounts implements DeclaresAuditActions
     private function accountOf(Uuid $userId): User
     {
         return $this->users->lockedOfId($userId) ?? throw new AccountNotFound(\sprintf('No account %s.', $userId->toRfc4122()));
+    }
+
+    /** Every session ends with the stamp it was opened under, and its record says so: no list of devices shows it any more. */
+    private function signOutEverywhere(User $user, \DateTimeImmutable $now): void
+    {
+        $user->rotateSecurityStamp($now);
+        $this->users->save($user);
+        $this->sessions->revokeEveryOf($user, $now);
     }
 
     /** The entry names the account by its id, never by its address: the journal records names, not values. */

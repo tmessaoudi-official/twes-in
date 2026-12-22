@@ -18,6 +18,7 @@ use App\Identity\Application\StepUp\ConfirmStepUp;
 use App\Identity\Application\StepUp\StepUpRequired;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\Repository\UserRepository;
+use App\Identity\Domain\Repository\UserSessionRepository;
 use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
 use App\Shared\Application\Transactions;
@@ -44,6 +45,7 @@ final readonly class DeleteOwnAccount implements DeclaresAuditActions
         private AuditTrail $audit,
         private Transactions $transactions,
         private ClockInterface $clock,
+        private UserSessionRepository $sessions,
     ) {
     }
 
@@ -67,6 +69,7 @@ final readonly class DeleteOwnAccount implements DeclaresAuditActions
             $now = $this->clock->now();
             $user->requestDeletion($now);
             $this->users->save($user);
+            $this->sessions->revokeEveryOf($user, $now);
             $this->audit->record(new AuditEntry(ManageAccounts::ENTITY_TYPE, $userId, self::REQUESTED, $userId, []));
             $finalAt = $now->modify(\sprintf('+%d days', $days));
             // Queued with the change, never sent after it: a mail server out of reach then would fail a deletion made.
