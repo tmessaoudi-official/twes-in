@@ -72,7 +72,7 @@ final class StockMovementTest extends TestCase
 
         $delivery = StockMovement::delivery($this->laptop, $this->site, '1', Uuid::v7(), $this->now);
         $delivery->valuedAt('7.0000');
-        self::assertSame('7.0000', StockMovement::returnOf($delivery, $this->now)->getUnitCost());
+        self::assertSame('7.0000', StockMovement::returnOfNote([$delivery], $this->now)->getUnitCost());
     }
 
     public function testAReceiptRemembersWhetherItsCostWasTypedAndValuingNeverMakesAnAverageLookTyped(): void
@@ -144,7 +144,7 @@ final class StockMovementTest extends TestCase
         $this->laptop->track(ProductTracking::Lot, $this->now);
         $lot = StockLot::open($this->laptop, 'L1', null, $this->now);
 
-        self::assertSame($lot, StockMovement::returnOf(StockMovement::delivery($this->laptop, $this->site, '1', Uuid::v7(), $this->now, $lot), $this->now)->getLot());
+        self::assertSame($lot, StockMovement::returnOfNote([StockMovement::delivery($this->laptop, $this->site, '1', Uuid::v7(), $this->now, $lot)], $this->now)->getLot());
     }
 
     private static function tracked(Product $product, \DateTimeImmutable $now): Product
@@ -216,13 +216,13 @@ final class StockMovementTest extends TestCase
         $noteId = Uuid::v7();
 
         $out = StockMovement::delivery($this->laptop, $this->site, '3', $noteId, $this->now);
-        $back = StockMovement::returnOf($out, $this->now);
+        $back = StockMovement::returnOfNote([$out], $this->now);
 
         self::assertSame([StockMovementKind::Out, '-3.000', StockMovement::SOURCE_DELIVERY_NOTE, $noteId, null], [$out->getKind(), $out->getQuantity(), $out->getSourceType(), $out->getSourceId(), $out->getRecordedBy()]);
         self::assertSame([StockMovementKind::In, '3.000', StockMovement::SOURCE_DELIVERY_NOTE, $noteId, $this->laptop, $this->site], [$back->getKind(), $back->getQuantity(), $back->getSourceType(), $back->getSourceId(), $back->getProduct(), $back->getLocation()]);
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('Only what a delivery note took out is returned.');
-        StockMovement::returnOf(StockMovement::receipt($this->laptop, $this->site, '1', null, $this->now), $this->now);
+        $this->expectExceptionMessage('Only what one delivery note took out is returned.');
+        StockMovement::returnOfNote([StockMovement::receipt($this->laptop, $this->site, '1', null, $this->now)], $this->now);
     }
 
     public function testAReturnOfASaleGoesBackToItsLotAtItsCostAndNamesTheInvoiceItReverses(): void

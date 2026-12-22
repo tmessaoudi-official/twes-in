@@ -199,6 +199,30 @@ final class SaleWithoutStockTest extends ApiTestCase
         self::assertSame(['G1' => '0.000', 'G2' => '5.000'], $this->lotLevels($glue), 'the lot named, never another in its place');
     }
 
+    /** Two lines that end on the same lot, one naming it and one not, or both naming it in another case, take from it once. */
+    public function testLinesEndingOnTheSameLotTakeTheirSumFromItWhateverTheRule(): void
+    {
+        $this->signedIn(self::SELLING);
+        $customerId = $this->customer();
+        $glue = $this->lotTracked();
+        $this->receivedInLot($glue, 'G1', '10', '+60 days');
+        $named = static fn (?string $first, ?string $second): array => [['productId' => $glue, 'quantity' => '2', 'lotCode' => $first], ['productId' => $glue, 'quantity' => '1', 'lotCode' => $second]];
+
+        $this->postJson($this->path('invoices', $this->draftInvoice($customerId, '3', $named('G1', null))).'/issue', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['G1' => '7.000'], $this->lotLevels($glue), 'the invoice took both its lines');
+
+        $this->postJson($this->path('delivery-notes', $this->draftNote($customerId, '3', $named('G1', 'g1'))).'/validate', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['G1' => '4.000'], $this->lotLevels($glue), 'the note too');
+
+        $this->set(static fn (Company $c): SettingAddress => SettingAddress::company($c), 'refuse');
+        $this->postJson($this->path('invoices', $this->draftInvoice($customerId, '3', $named(null, 'G1'))).'/issue', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['G1' => '1.000'], $this->lotLevels($glue), 'and a sale taken inside its own transaction');
+        self::assertSame(['-3.000', '-3.000', '-3.000'], $this->em()->getConnection()->fetchFirstColumn("SELECT quantity FROM stock_movement WHERE kind = 'out' AND product_id = ?", [$glue]), 'one movement a document');
+    }
+
     /**
      * Where the company refuses it (stock.named_lot_unavailable), a sale whose line names a lot that cannot hand over what
      * it says is refused when made, read under the stock's locks, even where any sale beyond the stock is allowed: each

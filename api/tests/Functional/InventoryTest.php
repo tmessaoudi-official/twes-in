@@ -774,6 +774,148 @@ final class InventoryTest extends ApiTestCase
         );
     }
 
+    /** A return made in two parts, the second once the rest of the sale has moved: the goods all come back, once. */
+    public function testACreditNoteReturningBeforeOneOfItsNotesMovedBringsTheRestBackOnceItMoves(): void
+    {
+        [$late, $credit] = $this->creditNoteOverANoteThatHasNotMoved();
+
+        $validated = static::getContainer()->get(DeliveryNoteRepository::class)->ofIdInCompany(Uuid::fromString($late), $this->company()->getId());
+        self::assertNotNull($validated);
+        $number = $validated->getNumber();
+        $day = $validated->getIssueDate();
+        self::assertNotNull($number);
+        self::assertNotNull($day);
+        $event = new DeliveryNoteValidated($validated->getId(), $this->company()->getId(), $validated->getEstablishment()->getId(), $number, $day, $validated->deliveredQuantities());
+        foreach (['the late note\'s two leave and come back', 'and never twice'] as $said) {
+            static::getContainer()->get(MoveStockOnDeliveryNotes::class)->onValidated($event);
+            self::assertSame(['10.000'], array_column($this->levels(), 'quantity'), $said);
+            self::assertSame(['1.000', '2.000'], $this->returnedBy($credit), $said);
+        }
+        self::assertSame([], $this->em()->getConnection()->fetchFirstColumn('SELECT number FROM stock_move_failure'));
+    }
+
+    /** A credit note some of whose goods came back is not done while the rest still can. */
+    public function testMovingAgainACreditNoteHalfReturnedBringsTheRestBack(): void
+    {
+        [$late, $credit] = $this->creditNoteOverANoteThatHasNotMoved();
+        $validated = static::getContainer()->get(DeliveryNoteRepository::class)->ofIdInCompany(Uuid::fromString($late), $this->company()->getId());
+        self::assertNotNull($validated);
+        // The note's goods leave, and the return that follows them is what failed.
+        static::getContainer()->get(MoveStockForDeliveryNotes::class)->validated($validated->getId(), $this->company()->getId(), $validated->getEstablishment()->getId(), $validated->deliveredQuantities());
+        self::assertSame(['8.000'], array_column($this->levels(), 'quantity'));
+        $failure = $this->failedMove($credit, 'credit_note');
+
+        $this->postJson($this->path('stock-move-failures', $failure).'/replay', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['10.000'], array_column($this->levels(), 'quantity'));
+        self::assertSame(['1.000', '2.000'], $this->returnedBy($credit));
+
+        $this->em()->getConnection()->executeStatement("DELETE FROM stock_movement WHERE source_type = 'credit_note' AND quantity = 2");
+        $moved = $this->replayInvoice($this->company->getId()->toRfc4122(), $credit);
+        self::assertStringContainsString('1 movement', $moved->getDisplay());
+        self::assertSame(['10.000'], array_column($this->levels(), 'quantity'), 'the command brings it back as the screen does');
+        self::assertStringContainsString('already moved', $this->replayInvoice($this->company->getId()->toRfc4122(), $credit)->getDisplay());
+    }
+
+    /** Goods sold through a delivery note and credited since were not sold: a cost entered late books none of it to sales. */
+    public function testALateCostBooksNothingToSalesForGoodsACreditNoteBroughtBack(): void
+    {
+        $this->signedIn(['company.read', 'stock.read', 'stock.write', 'product.cost.read', 'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit', 'delivery_note.read', 'delivery_note.write', 'delivery_note.validate']);
+        $this->em()->getConnection()->executeStatement('UPDATE product SET cost_price = 5 WHERE id = ?', [$this->laptopId]);
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->laptopId, 'locationId' => $this->defaultLocationId(), 'quantity' => '10']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $receipt = $this->stringAt($this->json(), 'id');
+        // Received by someone who could not read costs.
+        $this->em()->getConnection()->executeStatement('UPDATE stock_movement SET cost_to_complete = true WHERE id = ?', [$receipt]);
+        $customerId = $this->customer();
+        $note = $this->validatedNote($customerId, '4');
+        $this->postJson($this->path('invoices/from-delivery-notes'), ['deliveryNoteIds' => [$note]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $invoice = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path('invoices', $invoice).'/issue', null);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->path('invoices', $invoice).'/credit-notes', ['creditNoteReason' => 'Retour']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $credit = $this->stringAt($this->json(), 'id');
+        $this->sendJson('PUT', $this->path('invoices', $credit), ['version' => $this->storedVersion('invoice', $credit), 'customerId' => $customerId, 'establishmentId' => null, 'supplyDate' => null, 'paymentTermsDays' => null, 'customerReference' => null, 'notesPrinted' => null, 'notesInternal' => null, 'discountAmount' => null, 'documentTaxComponentIds' => null, 'lines' => [['productId' => $this->laptopId, 'quantity' => '4', 'returned' => true]]]);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->path('invoices', $credit).'/issue', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['10.000'], array_column($this->levels(), 'quantity'));
+
+        $this->postJson($this->path('stock-movements', $receipt).'/cost', ['unitCost' => '8']);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->em()->getConnection()->fetchFirstColumn("SELECT revaluation FROM stock_movement WHERE source_type = 'cost_correction'"));
+        self::assertSame('80.0000', $this->em()->getConnection()->fetchOne('SELECT round(sum(quantity * unit_cost + COALESCE(revaluation, 0)), 4)::text FROM stock_movement WHERE product_id = ?', [$this->laptopId]));
+    }
+
+    /**
+     * Two notes of one and two laptops invoiced together, the second's goods not moved yet when the credit note returning
+     * all three is issued: one came back. The late note's id and the credit note's.
+     *
+     * @return array{string, string}
+     */
+    private function creditNoteOverANoteThatHasNotMoved(): array
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit', 'delivery_note.read', 'delivery_note.write', 'delivery_note.validate']);
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->laptopId, 'locationId' => $this->defaultLocationId(), 'quantity' => '10']);
+        $customerId = $this->customer();
+        $moved = $this->validatedNote($customerId, '1');
+        $this->em()->persist(ModuleState::of($this->company(), 'inventory', false, self::heldNow()));
+        $this->em()->flush();
+        $late = $this->validatedNote($customerId, '2');
+        $state = $this->em()->getRepository(ModuleState::class)->findOneBy(['company' => $this->company(), 'key' => 'inventory']);
+        self::assertNotNull($state);
+        $this->em()->remove($state);
+        $this->em()->flush();
+        $this->postJson($this->path('invoices/from-delivery-notes'), ['deliveryNoteIds' => [$moved, $late]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $invoice = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path('invoices', $invoice).'/issue', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        $this->postJson($this->path('invoices', $invoice).'/credit-notes', ['creditNoteReason' => 'Retour']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $credit = $this->stringAt($this->json(), 'id');
+        $this->sendJson('PUT', $this->path('invoices', $credit), ['version' => $this->storedVersion('invoice', $credit), 'customerId' => $customerId, 'establishmentId' => null, 'supplyDate' => null, 'paymentTermsDays' => null, 'customerReference' => null, 'notesPrinted' => null, 'notesInternal' => null, 'discountAmount' => null, 'documentTaxComponentIds' => null, 'lines' => [['productId' => $this->laptopId, 'quantity' => '3', 'returned' => true]]]);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->path('invoices', $credit).'/issue', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        self::assertSame(['10.000'], array_column($this->levels(), 'quantity'), 'the one that had left is back');
+
+        return [$late, $credit];
+    }
+
+    /** @return list<mixed> what a credit note brought back, movement by movement */
+    private function returnedBy(string $creditNoteId): array
+    {
+        return $this->em()->getConnection()->fetchFirstColumn("SELECT quantity FROM stock_movement WHERE source_type = 'credit_note' AND source_id = ? ORDER BY quantity", [$creditNoteId]);
+    }
+
+    /** A move the database refuses is recorded and told like any other, though the refusal ended the unit of work. */
+    public function testAMoveTheDatabaseRefusesIsRecordedSoItCanBeMadeAgain(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'delivery_note.read', 'delivery_note.write', 'delivery_note.validate']);
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->laptopId, 'locationId' => $this->defaultLocationId(), 'quantity' => '10']);
+        $noteId = $this->draftNote($this->customer(), '3');
+        // A row of another company under the note's key: the move cannot read it, and the database refuses the note's own.
+        $other = $this->createCompany('Globex')->getId()->toRfc4122();
+        $taken = Uuid::v7()->toRfc4122();
+        $this->em()->getConnection()->executeStatement(
+            "INSERT INTO stock_movement (id, company_id, product_id, location_id, kind, quantity, source_type, source_id, at) SELECT ?, ?, product_id, location_id, 'out', -1, 'delivery_note', ?, at FROM stock_movement LIMIT 1",
+            [$taken, $other, $noteId],
+        );
+
+        $this->postJson($this->path('delivery-notes', $noteId).'/validate', null);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['delivery_note'], $this->em()->getConnection()->fetchFirstColumn('SELECT move FROM stock_move_failure WHERE document_id = ?', [$noteId]));
+
+        $this->em()->getConnection()->executeStatement('DELETE FROM stock_movement WHERE id = ?', [$taken]);
+        self::assertSame(0, $this->replay([$this->company->getId()->toRfc4122(), $noteId])->getStatusCode());
+        self::assertSame(['7.000'], array_column($this->levels(), 'quantity'));
+        self::assertSame([], $this->em()->getConnection()->fetchFirstColumn('SELECT id FROM stock_move_failure'));
+    }
+
     /**
      * A delivery note validated while its stock could not move, the invoice built from it issued, then a credit note of
      * that invoice returning two of the note's three laptops: the return found no sale. The note's id, the invoice's, the

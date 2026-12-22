@@ -12,6 +12,7 @@ namespace App\Tests\Unit\Module\Inventory\Application;
 use App\Fiscal\Domain\Model\Unit;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Application\Location\ManageStockLocations;
+use App\Module\Inventory\Application\ReceiptCost\GoodsGoneSince;
 use App\Module\Inventory\Domain\Exception\InvalidStockMovement;
 use App\Module\Inventory\Domain\Model\StockLocation;
 use App\Module\Inventory\Domain\Model\StockLot;
@@ -49,6 +50,8 @@ use App\Tests\Support\InMemorySettings;
 use App\Tests\Support\InMemoryStockLocations;
 use App\Tests\Support\InMemoryStockLots;
 use App\Tests\Support\InMemoryStockMovements;
+use App\Tests\Support\NoIssuedInvoices;
+use App\Tests\Support\NoSourceDeliveryNotes;
 use App\Tests\Support\RecordingLiveChanges;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -101,7 +104,7 @@ final class KeepStockTest extends TestCase
         }
         $read = new ReadSetting(new ResolveSettings(new SettingCatalog([new BusinessDefaultSettings(\App\Tests\Support\ShippedLanguages::catalogue())]), $this->settings));
         $this->liveChanges = new RecordingLiveChanges($this->transactions);
-        $this->keep = new KeepStock($this->movements, $this->lots, $locations, $this->products, $read, $this->transactions, $this->clock, $this->liveChanges);
+        $this->keep = new KeepStock($this->movements, $this->lots, $locations, $this->products, $read, $this->transactions, $this->clock, $this->liveChanges, new GoodsGoneSince($this->movements, new NoIssuedInvoices(), new NoSourceDeliveryNotes()));
     }
 
     public function testOnlyGoodsWhoseStockTrackingResolvesOnAreTracked(): void

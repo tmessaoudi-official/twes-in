@@ -13,6 +13,7 @@ use App\Shared\Application\RecordChanged;
 use App\Shared\Application\Transactions;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\OptimisticLockException;
+use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
@@ -20,7 +21,9 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
  * when the work throws: a refused request still answers its error through that same entity manager. What the work
  * changed is said once the outermost unit has committed, and never after a rollback (`StagedUntilCommit`: to open
  * screens, and in the answer to whoever made the request). A versioned record someone else saved after it was checked
- * fails its `UPDATE … WHERE version`, and answers as RecordVersions does.
+ * fails its `UPDATE … WHERE version`, and answers as RecordVersions does. A write the database refused closes the entity
+ * manager: once the outermost unit is rolled back it is opened again, in place, so what is written next, such as the
+ * record of the failure itself, is not refused for it.
  */
 final readonly class DoctrineTransactions implements Transactions
 {
@@ -28,7 +31,7 @@ final readonly class DoctrineTransactions implements Transactions
     private array $staged;
 
     /** @param iterable<StagedUntilCommit> $staged */
-    public function __construct(private EntityManagerInterface $entityManager, #[AutowireIterator(StagedUntilCommit::TAG)] iterable $staged)
+    public function __construct(private EntityManagerInterface $entityManager, private ManagerRegistry $registry, #[AutowireIterator(StagedUntilCommit::TAG)] iterable $staged)
     {
         $this->staged = array_values([...$staged]);
     }
@@ -54,6 +57,9 @@ final readonly class DoctrineTransactions implements Transactions
             }
             if ($connection->isTransactionActive()) {
                 $connection->rollBack();
+            }
+            if (!$this->entityManager->isOpen() && !$connection->isTransactionActive()) {
+                $this->registry->resetManager();
             }
             throw $failure instanceof OptimisticLockException ? new RecordChanged($failure) : $failure;
         }

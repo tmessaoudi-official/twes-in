@@ -512,6 +512,29 @@ final class ProductMergeTest extends ApiTestCase
         self::assertSame(['5.000', '0.000'], [$this->onHand($kept), $this->onHand($merged)]);
     }
 
+    /** A note that handed over both products, cancelled after the merge: the product kept gets the sum, at what it left at. */
+    public function testANoteOfBothProductsCancelledAfterTheMergeBringsTheirSumBack(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->products['VIS-6'], $this->products['VIS-6B']];
+        $this->received($kept, '5', '2.000');
+        $this->received($merged, '5', '4.000');
+        $this->postJson($this->path('delivery-notes'), ['customerId' => $this->customerId, 'establishmentId' => null, 'deliveryDate' => null, 'deliveryAddressLine1' => null, 'deliveryAddressLine2' => null, 'deliveryPostalCode' => null, 'deliveryCity' => null, 'deliveryCountryCode' => null, 'customerReference' => null, 'remarksPrinted' => null, 'notesInternal' => null, 'lines' => [['productId' => $merged, 'quantity' => '1'], ['productId' => $kept, 'quantity' => '3']]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $note = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path("delivery-notes/$note/validate"), null);
+        self::assertResponseIsSuccessful();
+        $this->merged($kept, [$merged]);
+        self::assertSame(['6.000', '0.000'], [$this->onHand($kept), $this->onHand($merged)]);
+
+        $this->postJson($this->path("delivery-notes/$note/cancel"), null);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['10.000', '0.000'], [$this->onHand($kept), $this->onHand($merged)]);
+        self::assertSame([['quantity' => '4.000', 'unit_cost' => '2.5000']], $this->em()->getConnection()->fetchAllAssociative("SELECT quantity, unit_cost FROM stock_movement WHERE source_type = 'delivery_note' AND source_id = ? AND kind = 'in'", [$note]), 'one return, at 1 × 4 and 3 × 2 over 4');
+        self::assertSame('3.0000', $this->worthOf($kept), 'the stock is worth what it was before the note');
+    }
+
     /**
      * Whatever writes stock, the store refuses a movement of a product merged away, read under the stock's locks: a
      * writer that read the product before the merge cannot put goods back on it once the merge carried them away.

@@ -47,7 +47,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(name: 'idx_stock_movement_vendor', columns: ['vendor_id'])]
 #[ORM\Index(name: 'idx_stock_movement_import_run', columns: ['import_run_id'], options: ['where' => '(import_run_id IS NOT NULL)'])]
 #[ORM\UniqueConstraint(name: 'uniq_stock_movement_reverses_movement', columns: ['reverses_movement_id'], options: ['where' => '(reverses_movement_id IS NOT NULL)'])]
-#[ORM\UniqueConstraint(name: 'uniq_stock_movement_source', columns: ['source_type', 'source_id', 'product_id', 'location_id', 'kind', 'lot_id'], options: ['where' => '(source_id IS NOT NULL)'])]
+#[ORM\UniqueConstraint(name: 'uniq_stock_movement_source', columns: ['source_type', 'source_id', 'product_id', 'location_id', 'kind', 'lot_id', 'source_part'], options: ['where' => '(source_id IS NOT NULL)'])]
 class StockMovement implements CompanyOwned
 {
     public const string SOURCE_RECEIPT = 'receipt';
@@ -104,6 +104,13 @@ class StockMovement implements CompanyOwned
 
     #[ORM\Column(type: 'uuid', nullable: true)]
     private ?Uuid $sourceId;
+
+    /**
+     * Which of its document's movements of one product, place and lot it is, from 0: a credit note whose goods come back
+     * in several times, as the sales it corrects are moved, writes one a time, and the unique key still holds each once.
+     */
+    #[ORM\Column(type: Types::SMALLINT, options: ['default' => 0])]
+    private int $sourcePart = 0;
 
     #[ORM\Column(type: 'uuid', nullable: true)]
     private ?Uuid $recordedBy;
@@ -435,59 +442,83 @@ class StockMovement implements CompanyOwned
     }
 
     /**
-     * The goods a delivery took out, back where they were: its note was cancelled. A product merged away since holds
-     * nothing any more: they come back to the product kept, in its lot of the same code.
+     * The goods a delivery note took out of one place and lot, back where they were: the note was cancelled. A product
+     * merged away since holds nothing any more: they come back to the product kept, in its lot of the same code, with
+     * what the note took of the product kept itself.
+     *
+     * @param non-empty-list<self> $deliveries what one note took out of one product, or of those merged into it since, at one place and lot
      *
      * @throws InvalidStockMovement
      */
-    public static function returnOf(self $delivery, \DateTimeImmutable $now, ?StockLot $lotKept = null): self
+    public static function returnOfNote(array $deliveries, \DateTimeImmutable $now, ?StockLot $lotKept = null): self
     {
-        if (StockMovementKind::Out !== $delivery->kind || self::SOURCE_DELIVERY_NOTE !== $delivery->sourceType || null === $delivery->sourceId) {
-            throw new \LogicException('Only what a delivery note took out is returned.');
+        $first = $deliveries[0];
+        foreach ($deliveries as $delivery) {
+            if (StockMovementKind::Out !== $delivery->kind || self::SOURCE_DELIVERY_NOTE !== $delivery->sourceType || null === $delivery->sourceId || true !== $first->sourceId?->equals($delivery->sourceId)) {
+                throw new \LogicException('Only what one delivery note took out is returned.');
+            }
         }
+        [$taken, $unitCost] = self::takenOut($deliveries);
+        [$product, $lot] = self::standing($first->product, $first->lot, $lotKept);
 
-        $back = new Number($delivery->quantity)->mul(-1)->value;
-        [$product, $lot] = self::standing($delivery->product, $delivery->lot, $lotKept);
-
-        $return = new self($product, $delivery->location, $lot, StockMovementKind::In, $back, self::SOURCE_DELIVERY_NOTE, $delivery->sourceId, null, $now);
+        $return = new self($product, $first->location, $lot, StockMovementKind::In, $taken->value, self::SOURCE_DELIVERY_NOTE, $first->sourceId, null, $now);
         // The goods come back worth what they left at, whatever the average has become since.
-        $return->unitCost = $delivery->unitCost;
+        $return->unitCost = $unitCost;
 
         return $return;
+    }
+
+    /**
+     * How much movements out of one product at one place and lot took, and what a unit of it left at, weighed by quantity;
+     * null when none of them carries a cost.
+     *
+     * @param non-empty-list<self> $out
+     *
+     * @return array{Number, numeric-string|null}
+     */
+    private static function takenOut(array $out): array
+    {
+        $first = $out[0];
+        $taken = new Number('0.000');
+        $valued = new Number(0);
+        $amount = new Number(0);
+        foreach ($out as $each) {
+            if ($each->product->standingFor() !== $first->product->standingFor() || $each->location !== $first->location || $each->lot?->getCode() !== $first->lot?->getCode()) {
+                throw new \LogicException('A return comes back to one product at one place and lot.');
+            }
+            $quantity = new Number($each->quantity)->mul(-1);
+            $taken = $taken->add($quantity);
+            if (null !== $each->unitCost) {
+                $valued = $valued->add($quantity);
+                $amount = $amount->add($quantity->mul($each->unitCost));
+            }
+        }
+
+        return [$taken, 1 === $valued->compare(0) ? new Number('0.0000')->add($amount->div($valued, 10)->round(4))->value : null];
     }
 
     /**
      * Part of what an invoice sold, back where it left from: a credit note returned it. What it sold left through the
      * invoice itself or through the delivery notes it was built from (docs/SPEC.md § 7, audit 2026-10-06 E-5), so the
      * goods come back from every such sale of one product at one place and lot, worth what they left at weighed by
-     * quantity, and name the invoice so what was already returned is counted against it. A credit note returns a product
-     * at most once per location and lot, which the unique source key holds.
+     * quantity, and name the invoice so what was already returned is counted against it. A credit note's returns of a
+     * product at one place and lot are numbered from 0, which the unique source key holds: a second one is written only
+     * for what had not left yet when the first was.
      *
      * @param non-empty-list<self> $sales what the invoice, or a delivery note it was built from, took out of one product at one place and lot,
      *                                    the product merged away since or the one kept: the goods come back to the product kept, in its lot of the code
      *
      * @throws InvalidStockMovement when the quantity is not a positive number the unit counts, or is more than the sales took
      */
-    public static function returnOfSales(array $sales, string $quantity, Uuid $creditNoteId, Uuid $invoiceId, \DateTimeImmutable $now, ?StockLot $lotKept = null): self
+    public static function returnOfSales(array $sales, string $quantity, Uuid $creditNoteId, Uuid $invoiceId, \DateTimeImmutable $now, ?StockLot $lotKept = null, int $part = 0): self
     {
         $first = $sales[0];
-        $taken = new Number(0);
-        $valued = new Number(0);
-        $amount = new Number(0);
         foreach ($sales as $sale) {
             if (StockMovementKind::Out !== $sale->kind || !\in_array($sale->sourceType, [self::SOURCE_INVOICE, self::SOURCE_DELIVERY_NOTE], true) || null === $sale->sourceId) {
                 throw new \LogicException('Only what an invoice or its delivery notes took out is returned by a credit note.');
             }
-            if ($sale->product->standingFor() !== $first->product->standingFor() || $sale->location !== $first->location || $sale->lot?->getCode() !== $first->lot?->getCode()) {
-                throw new \LogicException('A return comes back to one product at one place and lot.');
-            }
-            $out = new Number($sale->quantity)->mul(-1);
-            $taken = $taken->add($out);
-            if (null !== $sale->unitCost) {
-                $valued = $valued->add($out);
-                $amount = $amount->add($out->mul($sale->unitCost));
-            }
         }
+        [$taken, $unitCost] = self::takenOut($sales);
         $back = self::quantity($quantity, $first->product, false);
         if (1 === new Number($back)->compare($taken)) {
             throw new InvalidStockMovement('quantity', 'A sale is returned for no more than it took out.', reason: 'above_sold', params: ['quantity' => $taken->round($first->product->getUnit()->getDecimals())->value]);
@@ -495,8 +526,9 @@ class StockMovement implements CompanyOwned
 
         [$product, $lot] = self::standing($first->product, $first->lot, $lotKept);
         $return = new self($product, $first->location, $lot, StockMovementKind::In, $back, self::SOURCE_CREDIT_NOTE, $creditNoteId, null, $now);
-        $return->unitCost = 1 === $valued->compare(0) ? $amount->div($valued, 10)->round(4)->value : null;
+        $return->unitCost = $unitCost;
         $return->reversesSourceId = $invoiceId;
+        $return->sourcePart = $part;
 
         return $return;
     }
@@ -676,6 +708,12 @@ class StockMovement implements CompanyOwned
     public function getImportRunId(): ?Uuid
     {
         return $this->importRunId;
+    }
+
+    /** Which of its document's movements of one product, place and lot it is, from 0. */
+    public function getSourcePart(): int
+    {
+        return $this->sourcePart;
     }
 
     public function getReversesSourceId(): ?Uuid

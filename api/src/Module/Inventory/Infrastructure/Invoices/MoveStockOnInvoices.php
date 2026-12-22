@@ -88,10 +88,11 @@ final readonly class MoveStockOnInvoices
         }
     }
 
-    private function returned(InvoiceIssued $event, bool $sayLeftOut = true): void
+    /** Brings back what a credit note's returned lines name and has not brought back yet; false when it failed again. */
+    public function returned(InvoiceIssued $event, bool $sayLeftOut = true): bool
     {
         if (null === $event->correctsInvoiceId || [] === $event->returnedLines) {
-            return;
+            return true;
         }
         $lines = array_map(static fn (InvoicedQuantity $line): DeliveredQuantity => new DeliveredQuantity($line->productId, $line->quantity, $line->unitId, $line->lotCode), $event->returnedLines);
         try {
@@ -101,7 +102,7 @@ final readonly class MoveStockOnInvoices
             $this->failures->record($event->companyId, FailedMove::CreditNote, $event->invoiceId, $event->number);
             $this->told(fn () => $this->tell->creditMovedNoStock($event->companyId, $event->invoiceId, $event->number, $event->actorId));
 
-            return;
+            return false;
         }
         foreach ($reasons as $reason) {
             $this->logger->warning('Credit note {number} was issued, but {reason}.', ['number' => $event->number, 'reason' => $reason]);
@@ -109,6 +110,8 @@ final readonly class MoveStockOnInvoices
         if ([] !== $reasons && $sayLeftOut) {
             $this->told(fn () => $this->tell->creditLinesNotReturned($event->companyId, $event->invoiceId, $event->number, $event->actorId));
         }
+
+        return true;
     }
 
     /** Telling is best effort: the failure is recorded already, and « À surveiller » shows it. */

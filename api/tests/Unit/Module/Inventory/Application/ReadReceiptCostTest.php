@@ -12,6 +12,7 @@ namespace App\Tests\Unit\Module\Inventory\Application;
 use App\Fiscal\Domain\Model\Unit;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Application\Location\ManageStockLocations;
+use App\Module\Inventory\Application\ReceiptCost\GoodsGoneSince;
 use App\Module\Inventory\Application\ReceiptCost\ReadReceiptCost;
 use App\Module\Inventory\Application\ReceiptCost\StockCostSettings;
 use App\Module\Inventory\Domain\Model\StockLocation;
@@ -37,6 +38,8 @@ use App\Tests\Support\InMemorySettings;
 use App\Tests\Support\InMemoryStockLocations;
 use App\Tests\Support\InMemoryStockLots;
 use App\Tests\Support\InMemoryStockMovements;
+use App\Tests\Support\NoIssuedInvoices;
+use App\Tests\Support\NoSourceDeliveryNotes;
 use App\Tests\Support\RecordingLiveChanges;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -120,7 +123,7 @@ final class ReadReceiptCostTest extends TestCase
         $products->save($this->laptop);
         $this->settings->save(new Setting(SettingAddress::company($this->company), 'article.stock_tracking', true, $now));
         $read = new ReadSetting(new ResolveSettings(new SettingCatalog([new BusinessDefaultSettings(\App\Tests\Support\ShippedLanguages::catalogue()), new StockCostSettings()]), $this->settings));
-        $this->keep = new KeepStock($movements, $lots, $locations, $products, $read, $transactions, $this->clock, new RecordingLiveChanges($transactions));
+        $this->keep = new KeepStock($movements, $lots, $locations, $products, $read, $transactions, $this->clock, new RecordingLiveChanges($transactions), new GoodsGoneSince($movements, new NoIssuedInvoices(), new NoSourceDeliveryNotes()));
         $this->read = new ReadReceiptCost($movements, $read);
     }
 }

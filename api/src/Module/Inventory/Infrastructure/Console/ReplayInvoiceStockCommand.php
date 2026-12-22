@@ -63,8 +63,21 @@ final class ReplayInvoiceStockCommand extends Command
 
             return Command::FAILURE;
         }
-        $source = InvoiceType::CreditNote === $issued->type ? StockMovement::SOURCE_CREDIT_NOTE : StockMovement::SOURCE_INVOICE;
-        if ($this->written($source, $issued->invoiceId, $company) > 0) {
+        $credit = InvoiceType::CreditNote === $issued->type;
+        $source = $credit ? StockMovement::SOURCE_CREDIT_NOTE : StockMovement::SOURCE_INVOICE;
+        $before = $this->written($source, $issued->invoiceId, $company);
+        // The listener the issue ran: what it cannot move it logs and tells the stock keepers again, as then. A credit
+        // note some of whose goods are back runs again too, and brings only what is still to come.
+        if ($credit) {
+            $ran = $this->move->returned($issued);
+        } else {
+            $ran = true;
+            if (0 === $before) {
+                ($this->move)($issued);
+            }
+        }
+        $moved = $this->written($source, $issued->invoiceId, $company) - $before;
+        if ($ran && 0 === $moved && $before > 0) {
             $io->success(\sprintf('The stock of %s already moved: nothing to do.', $issued->number));
 
             $this->failures->replayAllOf($company, $issued->invoiceId);
@@ -72,10 +85,6 @@ final class ReplayInvoiceStockCommand extends Command
             return Command::SUCCESS;
         }
 
-        // The listener the issue ran: what it cannot move it logs and tells the stock keepers again, as then.
-        ($this->move)($issued);
-
-        $moved = $this->written($source, $issued->invoiceId, $company);
         if (0 === $moved) {
             $io->warning(\sprintf('%s moved no stock: its lines keep none, or the move failed again (see the log and the stock keepers\' notifications).', $issued->number));
 

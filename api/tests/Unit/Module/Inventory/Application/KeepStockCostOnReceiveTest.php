@@ -12,12 +12,14 @@ namespace App\Tests\Unit\Module\Inventory\Application;
 use App\Fiscal\Domain\Model\Unit;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Application\Location\ManageStockLocations;
+use App\Module\Inventory\Application\ReceiptCost\GoodsGoneSince;
 use App\Module\Inventory\Application\ReceiptCost\StockCostSettings;
 use App\Module\Inventory\Domain\Exception\StockMovementCostKnown;
 use App\Module\Inventory\Domain\Model\StockLocation;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\ValueObject\CostBasis;
 use App\Module\Inventory\Domain\ValueObject\StockLocationKind;
+use App\Module\Inventory\Domain\ValueObject\StockLossReason;
 use App\Module\Products\Application\ChangeProductCost;
 use App\Module\Products\Application\PriceOnCostMove;
 use App\Module\Products\Application\ProductPriceSettings;
@@ -45,8 +47,11 @@ use App\Tests\Support\InMemorySettings;
 use App\Tests\Support\InMemoryStockLocations;
 use App\Tests\Support\InMemoryStockLots;
 use App\Tests\Support\InMemoryStockMovements;
+use App\Tests\Support\NoIssuedInvoices;
+use App\Tests\Support\NoSourceDeliveryNotes;
 use App\Tests\Support\RecordingLiveChanges;
 use App\Tests\Support\ShippedFiscalPresets;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Uid\Uuid;
@@ -158,6 +163,96 @@ final class KeepStockCostOnReceiveTest extends TestCase
         $this->keep->enterCost($this->company, $receipt->getId(), '70', null, null);
     }
 
+    /**
+     * Ten received at a provisional 5, their real cost of 8 entered after something left and came back: what came back was
+     * never sold, so nothing of the difference goes to the cost of sales and each of the ten is worth 8.
+     *
+     * @param \Closure(Product, StockLocation, StockLocation, \DateTimeImmutable): list<StockMovement> $since
+     * @param numeric-string|null                                                                      $booked
+     */
+    #[DataProvider('whatLeftAndCameBack')]
+    public function testGoodsThatLeftAndCameBackAreNotSoldWhenALateCostIsSplit(\Closure $since, ?string $booked): void
+    {
+        $this->mode('average');
+        $vice = $this->product('ART-003', '5');
+        $receipt = $this->keep->receive($this->company, $vice->getId(), $this->site->getId(), '10', null, costToComplete: true);
+        $rack = StockLocation::create($this->site->getEstablishment(), $this->site, StockLocationKind::Rack, 'R1', 'Rack 1', new \DateTimeImmutable('2026-09-15 08:00:00'));
+        foreach ($since($vice, $this->site, $rack, new \DateTimeImmutable('2026-09-15 10:00:00')) as $movement) {
+            $this->movements->save($movement);
+        }
+
+        $this->keep->enterCost($this->company, $receipt->getId(), '8', null, null);
+
+        $corrections = array_filter($this->movements->movements, static fn (StockMovement $m): bool => StockMovement::SOURCE_COST_CORRECTION === $m->getSourceType());
+        self::assertSame(null === $booked ? [] : [$booked], array_values(array_map(static fn (StockMovement $m): ?string => $m->getRevaluation(), $corrections)));
+        self::assertSame('8.0000', $this->movements->averageCostOf($vice));
+        self::assertSame('8.0000', $vice->getDetails()->costPrice);
+    }
+
+    /** @return iterable<string, array{\Closure(Product, StockLocation, StockLocation, \DateTimeImmutable): list<StockMovement>, numeric-string|null}> */
+    public static function whatLeftAndCameBack(): iterable
+    {
+        yield 'a loss taken back' => [static function (Product $p, StockLocation $site, StockLocation $rack, \DateTimeImmutable $at): array {
+            $loss = StockMovement::loss($p, $site, '4', StockLossReason::Broken, null, null, $at);
+
+            return [$loss, StockMovement::takenBack($loss, null, $at)];
+        }, null];
+        yield 'a move taken back' => [static function (Product $p, StockLocation $site, StockLocation $rack, \DateTimeImmutable $at): array {
+            $move = StockMovement::move($p, $site, $rack, '10', null, $at);
+
+            return [...$move, ...array_map(static fn (StockMovement $half): StockMovement => StockMovement::takenBack($half, null, $at), $move)];
+        }, null];
+        yield 'a later receipt taken back' => [static function (Product $p, StockLocation $site, StockLocation $rack, \DateTimeImmutable $at): array {
+            $later = StockMovement::receipt($p, $site, '5', null, $at, null, '20');
+
+            return [$later, StockMovement::takenBack($later, null, $at)];
+        }, null];
+        yield 'a cancelled delivery note' => [static function (Product $p, StockLocation $site, StockLocation $rack, \DateTimeImmutable $at): array {
+            $out = StockMovement::delivery($p, $site, '4', Uuid::v7(), $at);
+
+            return [$out, StockMovement::returnOfNote([$out], $at)];
+        }, null];
+        yield 'an invoice credited whole' => [static function (Product $p, StockLocation $site, StockLocation $rack, \DateTimeImmutable $at): array {
+            $invoice = Uuid::v7();
+            $sale = StockMovement::sale($p, $site, '4', $invoice, $at);
+
+            return [$sale, StockMovement::returnOfSales([$sale], '4', Uuid::v7(), $invoice, $at)];
+        }, null];
+        yield 'an invoice credited in part keeps the share of what stayed sold' => [static function (Product $p, StockLocation $site, StockLocation $rack, \DateTimeImmutable $at): array {
+            $invoice = Uuid::v7();
+            $sale = StockMovement::sale($p, $site, '4', $invoice, $at);
+
+            return [$sale, StockMovement::returnOfSales([$sale], '1', Uuid::v7(), $invoice, $at)];
+        }, '-9.0000000'];
+        yield 'an import undone' => [static function (Product $p, StockLocation $site, StockLocation $rack, \DateTimeImmutable $at): array {
+            $imported = StockMovement::receipt($p, $site, '5', null, $at, null, '20');
+            $imported->importedBy(Uuid::v7());
+
+            return [$imported, StockMovement::reversal($imported, StockMovement::SOURCE_IMPORT_UNDO, Uuid::v7(), null, $at)];
+        }, null];
+        yield 'an imported count below what was there, undone' => [static function (Product $p, StockLocation $site, StockLocation $rack, \DateTimeImmutable $at): array {
+            $counted = StockMovement::count($p, $site, '6', '10', null, $at);
+            $counted->importedBy(Uuid::v7());
+
+            return [$counted, StockMovement::reversal($counted, StockMovement::SOURCE_IMPORT_UNDO, Uuid::v7(), null, $at)];
+        }, null];
+        yield 'a loss that stands' => [static fn (Product $p, StockLocation $site, StockLocation $rack, \DateTimeImmutable $at): array => [StockMovement::loss($p, $site, '4', StockLossReason::Broken, null, null, $at)], '-12.0000000'];
+    }
+
+    /** A receipt from before, taken back since: its own goods left at their own cost, none of this one's were sold. */
+    public function testAnEarlierReceiptTakenBackSinceIsNoSaleWhenALateCostIsSplit(): void
+    {
+        $this->mode('average');
+        $vice = $this->product('ART-003', '5');
+        $earlier = $this->keep->receive($this->company, $vice->getId(), $this->site->getId(), '10', null, null, '5');
+        $receipt = $this->keep->receive($this->company, $vice->getId(), $this->site->getId(), '10', null, costToComplete: true);
+        $this->movements->save(StockMovement::takenBack($earlier, null, new \DateTimeImmutable('2026-09-15 10:00:00')));
+
+        $this->keep->enterCost($this->company, $receipt->getId(), '8', null, null);
+
+        self::assertSame('8.0000', $this->movements->averageCostOf($vice));
+    }
+
     public function testAReceiptSplitOverSeveralPlacesMovesTheCostOnceFromTheWholeOfIt(): void
     {
         // One receipt put away on two shelves is one arrival of goods: the cost moves once, to the average with all of
@@ -204,7 +299,7 @@ final class KeepStockCostOnReceiveTest extends TestCase
         $this->settings->save(new Setting(SettingAddress::company($this->company), 'article.stock_tracking', true, $now));
         $read = new ReadSetting(new ResolveSettings(new SettingCatalog([new BusinessDefaultSettings(\App\Tests\Support\ShippedLanguages::catalogue()), new StockCostSettings(), new ProductPriceSettings()]), $this->settings));
         $this->history = new InMemoryProductCostChanges();
-        $this->keep = new KeepStock($movements, $lots, $locations, $products, $read, $transactions, $clock, new RecordingLiveChanges($transactions), null, new ProductCostOnReceipt(new ChangeProductCost($products, $this->history, $audit, $clock, $transactions, new PriceOnCostMove($read, ShippedFiscalPresets::scales(), new InMemoryEffects())), $this->history));
+        $this->keep = new KeepStock($movements, $lots, $locations, $products, $read, $transactions, $clock, new RecordingLiveChanges($transactions), new GoodsGoneSince($movements, new NoIssuedInvoices(), new NoSourceDeliveryNotes()), null, new ProductCostOnReceipt(new ChangeProductCost($products, $this->history, $audit, $clock, $transactions, new PriceOnCostMove($read, ShippedFiscalPresets::scales(), new InMemoryEffects())), $this->history));
     }
 
     private function product(string $reference, string $costPrice): Product

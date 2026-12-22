@@ -197,7 +197,12 @@ final readonly class MoveStockForDeliveryNotes
             if (null !== $underLocks) {
                 $underLocks();
             }
-            $written = [];
+            // One movement a product, place and lot, however many lines end there: the unique source key holds each once.
+            $leaving = [];
+            $leave = static function (Product $product, StockLocation $place, Number $quantity, ?StockLot $lot) use (&$leaving): void {
+                $key = $product->getId()->toRfc4122().' '.$place->getId()->toRfc4122().' '.($lot?->getId()->toRfc4122() ?? '-');
+                $leaving[$key] = [$product, $place, ($leaving[$key][2] ?? new Number('0.000'))->add($quantity), $lot];
+            };
             $taking = [];
             $refused = [];
             foreach ($out as [$product, $quantity, $named, $index]) {
@@ -205,7 +210,7 @@ final readonly class MoveStockForDeliveryNotes
                 $counted = $shortAt[$product->getId()->toRfc4122()]->getCode();
                 if (ProductTracking::None === $product->getTracking()) {
                     foreach (self::shared($this->movements, $product, $list, $quantity, $shortAt[$product->getId()->toRfc4122()]) as [$place, $leaves]) {
-                        $written[] = self::leaving($sourceType, $product, $place, $leaves->value, $sourceId, $now);
+                        $leave($product, $place, $leaves, null);
                     }
                     continue;
                 }
@@ -224,7 +229,7 @@ final readonly class MoveStockForDeliveryNotes
                         ? LotPicking::firstExpiring($onHand, $short, $today)
                         : LotPicking::named($onHand, $named, $short, $today);
                     foreach ($picked->taken as [$lot, $taken]) {
-                        $written[] = self::leaving($sourceType, $product, $place, $taken, $sourceId, $now, $lot);
+                        $leave($product, $place, new Number($taken), $lot);
                         $key = $lot->getId()->toRfc4122().' '.$place->getId()->toRfc4122();
                         $taking[$key] = ($taking[$key] ?? new Number(0))->add($taken);
                     }
@@ -242,7 +247,8 @@ final readonly class MoveStockForDeliveryNotes
             if ([] !== $refused) {
                 throw new LinesRefused($refused);
             }
-            if ([] !== $written) {
+            if ([] !== $leaving) {
+                $written = array_values(array_map(static fn (array $out): StockMovement => self::leaving($sourceType, $out[0], $out[1], $out[2]->value, $sourceId, $now, $out[3]), $leaving));
                 $this->movements->save(...$written);
                 $this->told('stock.sold', $companyId, ...$written);
                 $this->alerts?->raise($written);
@@ -483,9 +489,11 @@ final readonly class MoveStockForDeliveryNotes
      * What a credit note returns of an invoice's sale goes back to the lots and the location the sale took it from,
      * worth what it left at, once per credit note, and never more than the sale took out less what earlier credit notes
      * of the same invoice already brought back. Run again, a credit note brings back only what it has not yet: handled
-     * while only its delivery notes' share had left, it brings back the invoice's own once that sale is moved. An invoice built from delivery notes sold what those notes took out, so
-     * their movements count as its sale (docs/SPEC.md § 7, audit 2026-10-06 E-5). Like a cancelled note's return, it does
-     * not ask whether the module or the product's tracking are still on: the sale is the proof that stock was kept.
+     * while only its delivery notes' share had left, it brings back the invoice's own once that sale is moved, as a
+     * return of its own (StockMovement::getSourcePart). An invoice built from delivery notes sold what those notes took
+     * out, so their movements count as its sale (docs/SPEC.md § 7, audit 2026-10-06 E-5). Like a cancelled note's
+     * return, it does not ask whether the module or the product's tracking are still on: the sale is the proof that
+     * stock was kept.
      *
      * @param list<DeliveredQuantity> $lines           the product lines the person marked as returned
      * @param list<Uuid>              $deliveryNoteIds the delivery notes the corrected invoice was built from
@@ -548,13 +556,15 @@ final readonly class MoveStockForDeliveryNotes
                 $this->movements->lockStockOf($productId, $locationId);
             }
             // Read again under the locks: another run of this credit note may have brought some back meanwhile.
-            $asked = self::stillToReturn($lined, $this->movements->ofSource(StockMovement::SOURCE_CREDIT_NOTE, $creditNoteId, $companyId));
+            $given = $this->movements->ofSource(StockMovement::SOURCE_CREDIT_NOTE, $creditNoteId, $companyId);
+            $asked = self::stillToReturn($lined, $given);
             if ([] === $asked) {
                 return [];
             }
+            $parts = array_count_values(array_map(self::stockKey(...), $given));
 
-            // One product at one place and lot may have left through the invoice and several of its notes: a return
-            // comes back once per place and lot, so what is left to return is counted over all of them.
+            // One product at one place and lot may have left through the invoice and several of its notes: one return
+            // brings back what they all took there, so what is left to return is counted over all of them.
             $soldAt = [];
             $left = [];
             foreach ($sales as $sale) {
@@ -592,7 +602,7 @@ final readonly class MoveStockForDeliveryNotes
 
             if ([] !== $give) {
                 $returns = array_map(
-                    fn (string $key): StockMovement => StockMovement::returnOfSales($soldAt[$key], new Number('0.000')->add($give[$key])->value, $creditNoteId, $invoiceId, $now, $this->lotKept($soldAt[$key][0])),
+                    fn (string $key): StockMovement => StockMovement::returnOfSales($soldAt[$key], new Number('0.000')->add($give[$key])->value, $creditNoteId, $invoiceId, $now, $this->lotKept($soldAt[$key][0]), $parts[$key] ?? 0),
                     array_keys($give),
                 );
                 $this->movements->save(...$returns);
@@ -693,8 +703,12 @@ final readonly class MoveStockForDeliveryNotes
             // Every place the goods come back to is locked, in one fixed order, then the note's movements are read again:
             // another run of the same cancellation that held the locks first (a retry, a second worker) has returned them.
             $locks = [];
+            $takenAt = [];
             foreach ($taken as $delivery) {
-                $locks[$delivery->getProduct()->getId()->toRfc4122().' '.$delivery->getLocation()->getId()->toRfc4122()] = [$delivery->getProduct()->getId(), $delivery->getLocation()->getId()];
+                // A product merged away since: the goods come back to the product kept, with those the note took of it.
+                $standing = $delivery->getProduct()->standingFor();
+                $locks[$standing->getId()->toRfc4122().' '.$delivery->getLocation()->getId()->toRfc4122()] = [$standing->getId(), $delivery->getLocation()->getId()];
+                $takenAt[self::stockKey($delivery)][] = $delivery;
             }
             ksort($locks);
             foreach ($locks as [$lockedProduct, $lockedPlace]) {
@@ -704,7 +718,7 @@ final readonly class MoveStockForDeliveryNotes
             if (array_any($written, static fn (StockMovement $movement): bool => StockMovementKind::In === $movement->getKind())) {
                 return;
             }
-            $returns = array_map(fn (StockMovement $delivery): StockMovement => StockMovement::returnOf($delivery, $now, $this->lotKept($delivery)), $taken);
+            $returns = array_values(array_map(fn (array $deliveries): StockMovement => StockMovement::returnOfNote($deliveries, $now, $this->lotKept($deliveries[0])), $takenAt));
             $this->movements->save(...$returns);
             $this->told('stock.cancelled', $companyId, ...$returns);
         });

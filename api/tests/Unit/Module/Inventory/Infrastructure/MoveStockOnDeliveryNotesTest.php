@@ -17,6 +17,7 @@ use App\Module\DeliveryNotes\Domain\ValueObject\DeliveredQuantity;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Application\Location\ManageStockLocations;
 use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
+use App\Module\Inventory\Application\ReceiptCost\GoodsGoneSince;
 use App\Module\Inventory\Application\Replay\StockMoveFailures;
 use App\Module\Inventory\Application\TellStockKeepers;
 use App\Module\Inventory\Domain\ValueObject\FailedMove;
@@ -154,7 +155,7 @@ final class MoveStockOnDeliveryNotesTest extends TestCase
         $read = new ReadSetting(new ResolveSettings(new SettingCatalog([new BusinessDefaultSettings(\App\Tests\Support\ShippedLanguages::catalogue()), new \App\Module\Inventory\Application\StockSettings\StockPlaceSettings()]), $settings));
         $locations = new InMemoryStockLocations();
         $manage = new ManageStockLocations($locations, $this->movements, $establishments, new InMemoryAuditTrail($transactions), $clock, $transactions, new InMemoryRecordVersions());
-        $keep = new KeepStock($this->movements, new InMemoryStockLots(), $locations, $products, $read, $transactions, $clock, new RecordingLiveChanges());
+        $keep = new KeepStock($this->movements, new InMemoryStockLots(), $locations, $products, $read, $transactions, $clock, new RecordingLiveChanges(), new GoodsGoneSince($this->movements, new NoIssuedInvoices(), new NoSourceDeliveryNotes()));
         $modules = new ModuleStates(new ModuleCatalog([new ProductsModule(), new InventoryModule()]), new InMemoryModuleStates());
         $move = new MoveStockForDeliveryNotes($this->movements, $manage, $establishments, $products, $keep, $modules, $transactions, $clock, new InMemoryProductHomeLocations(), new InMemoryStockLots(), new RecordingLiveChanges(), new \App\Tests\Support\FixedCancelledDeliveryNotes(), $read);
         $memberships = new InMemoryMemberships();

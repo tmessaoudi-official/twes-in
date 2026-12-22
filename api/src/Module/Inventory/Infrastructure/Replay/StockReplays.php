@@ -87,14 +87,17 @@ final readonly class StockReplays implements StockMoveReplays
         if (null === $issued) {
             return false;
         }
-        $source = FailedMove::CreditNote === $failure->getMove() ? StockMovement::SOURCE_CREDIT_NOTE : StockMovement::SOURCE_INVOICE;
-        if ([] !== $this->written($source, $issued->invoiceId, $company)) {
+        if (FailedMove::CreditNote === $failure->getMove()) {
+            // Some of its goods back is not all of them: the return runs again and brings only what is still to come.
+            return $this->moveInvoice->returned($issued) && [] !== $this->written(StockMovement::SOURCE_CREDIT_NOTE, $issued->invoiceId, $company);
+        }
+        if ([] !== $this->written(StockMovement::SOURCE_INVOICE, $issued->invoiceId, $company)) {
             return true;
         }
         // The listener the issue ran: what it cannot move it logs and records again, as then.
         ($this->moveInvoice)($issued);
 
-        return [] !== $this->written($source, $issued->invoiceId, $company);
+        return [] !== $this->written(StockMovement::SOURCE_INVOICE, $issued->invoiceId, $company);
     }
 
     /**

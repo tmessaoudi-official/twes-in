@@ -46,10 +46,23 @@ final class InMemoryStockMovements implements StockMovementRepository
         }
         foreach ($movements as $movement) {
             if (!\in_array($movement, $this->movements, true)) {
+                $this->holdKeys($movement);
                 RunningValue::of($this->valuedTotalsOf($movement->getProduct()))->take($movement);
             }
             if (!\in_array($movement, $this->movements, true)) {
                 $this->movements[] = $movement;
+            }
+        }
+    }
+
+    /** The table's two unique keys, whose nulls are equal: a movement the database would refuse is refused here. */
+    private function holdKeys(StockMovement $movement): void
+    {
+        foreach ($this->movements as $each) {
+            $sameSource = null !== $movement->getSourceId() && true === $each->getSourceId()?->equals($movement->getSourceId())
+                && [$each->getSourceType(), $each->getProduct(), $each->getLocation(), $each->getKind(), $each->getLot(), $each->getSourcePart()] === [$movement->getSourceType(), $movement->getProduct(), $movement->getLocation(), $movement->getKind(), $movement->getLot(), $movement->getSourcePart()];
+            if ($sameSource || (null !== $movement->getReverses() && $each->getReverses() === $movement->getReverses())) {
+                throw new \RuntimeException(\sprintf('The database refuses it: %s holds a movement of %s from %s already.', $sameSource ? 'uniq_stock_movement_source' : 'uniq_stock_movement_reverses_movement', $movement->getProduct()->getReference(), $movement->getSourceType()));
             }
         }
     }
@@ -101,6 +114,10 @@ final class InMemoryStockMovements implements StockMovementRepository
 
     public function saveValued(StockMovement $movement): void
     {
+        if (!\in_array($movement, $this->movements, true)) {
+            $this->holdKeys($movement);
+            $this->movements[] = $movement;
+        }
     }
 
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?StockMovement

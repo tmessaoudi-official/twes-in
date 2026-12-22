@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Module\Inventory\Application;
 
+use App\Module\Inventory\Application\ReceiptCost\GoodsGoneSince;
 use App\Module\Inventory\Application\ReceiptCost\ReceiptCosts;
 use App\Module\Inventory\Application\ReceiptCost\StockCostSettings;
 use App\Module\Inventory\Domain\Exception\InvalidStockMovement;
@@ -73,6 +74,7 @@ final readonly class KeepStock
         private Transactions $transactions,
         private ClockInterface $clock,
         private LiveChanges $liveChanges,
+        private GoodsGoneSince $goneSince,
         private ?RaiseStockAlerts $alerts = null,
         private ?ReceiptCosts $receiptCosts = null,
         private ?ProductCategoryRepository $productCategories = null,
@@ -304,12 +306,8 @@ final readonly class KeepStock
      */
     private function costOfSalesShare(StockMovement $receipt, string $provisional, RunningValue $before, ?Uuid $actorUserId): ?string
     {
-        $since = array_values(array_map(
-            static fn (StockMovement $later): string => $later->getQuantity(),
-            array_filter($this->movements->valuedAfter($receipt), static fn (StockMovement $later): bool => StockMovement::SOURCE_MOVE !== $later->getSourceType()),
-        ));
         $difference = new Number($receipt->value())->sub($provisional)->value;
-        $sold = LateCost::soldShare($difference, new Number($before->quantity)->add($receipt->getQuantity())->value, $since);
+        $sold = LateCost::soldShare($difference, new Number($before->quantity)->add($receipt->getQuantity())->value, $this->goneSince->receipt($receipt));
         if (null !== $sold) {
             $this->movements->saveValued(StockMovement::costOfSalesCorrection($receipt, $sold, $actorUserId, $this->clock->now()));
         }

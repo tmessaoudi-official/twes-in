@@ -81,7 +81,7 @@ final class StockReportsTest extends KernelTestCase
         $this->save(StockMovement::receipt($drill, $this->shelf, '4', null, $this->at('2026-08-31 23:30')));
         $sale = $this->save(StockMovement::sale($drill, $this->shelf, '3', Uuid::v7(), $this->at('2026-09-05 10:00')));
         $delivery = $this->save(StockMovement::delivery($drill, $this->shelf, '2', Uuid::v7(), $this->at('2026-09-06 10:00')));
-        $this->save(StockMovement::returnOf($delivery, $this->at('2026-09-07 10:00')));
+        $this->save(StockMovement::returnOfNote([$delivery], $this->at('2026-09-07 10:00')));
         $this->save(StockMovement::delivery($drill, $this->shelf, '1', Uuid::v7(), $this->at('2026-09-07 11:00')));
         $this->save(StockMovement::loss($drill, $this->shelf, '1', StockLossReason::Broken, null, null, $this->at('2026-09-08 10:00')));
         $this->save(StockMovement::count($drill, $this->shelf, '10', '9', null, $this->at('2026-09-09 10:00')));
@@ -134,7 +134,7 @@ final class StockReportsTest extends KernelTestCase
         // Its only delivery note was cancelled: never sold, so its days run from the day it came in.
         $this->save(StockMovement::receipt($hammers, $this->shelf, '4', null, $this->at('2026-08-01 10:00'), unitCost: '3'));
         $cancelled = $this->save(StockMovement::delivery($hammers, $this->shelf, '1', Uuid::v7(), $this->at('2026-12-20 10:00')));
-        $this->save(StockMovement::returnOf($cancelled, $this->at('2026-12-21 10:00')));
+        $this->save(StockMovement::returnOfNote([$cancelled], $this->at('2026-12-21 10:00')));
         // Nothing left: not dead stock, whatever its days.
         $this->save(StockMovement::receipt($gone, $this->shelf, '1', null, $this->at('2026-01-01 10:00'), unitCost: '1'));
         $this->save(StockMovement::sale($gone, $this->shelf, '1', Uuid::v7(), $this->at('2026-01-02 10:00')));
