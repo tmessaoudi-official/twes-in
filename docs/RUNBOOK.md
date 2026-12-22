@@ -219,7 +219,9 @@ The commands are in `docs/START.md` § 13. On the machine that lost its database
    volume with your provider's snapshot. pgBackRest fills only an empty volume.
 3. Empty the database volume (`docker volume rm <project>_postgres-data`), then the two `restore` commands of § 13, with
    the same files as above and `--env-file`.
-4. Start: `deploy.sh --release` at the tag that ran.
+4. Start: `deploy.sh --release` at the tag that ran. The migrate service waits while the server fetches and replays the
+   changes written after its base backup, up to a day of them, and says how far it is (`… logs -f migrate`). It gives up
+   only when that stands still for 300 tries; read `… logs postgres`, then run the start again.
 5. `docker compose … exec api bin/console app:data:check` must find nothing, and `app:invoices:verify-chain` must answer
    every series intact. Tell the companies the window between the restore point and the incident; issued numbers in it
    are gone, and a gap in a series is a fiscal incident to explain to their accountant.
@@ -352,7 +354,8 @@ It needs the off-site copy (`twes offsite on`, docs/START.md § 16): without it,
    restores the page as stored and lists it, and read `app:data:check` and `app:invoices:verify-chain` before the shop works.
 7. The files: `… run --rm --no-deps restore restic restore latest --host twes --include /files --target / < /dev/null`.
 8. `bash scripts/onprem/twes hold off`, then `bash scripts/onprem/twes start`: the folder is named again from its own
-   `twes-in-backups.id`, the release started.
+   `twes-in-backups.id`, the release started once the day's changes are replayed, which the migrate service waits for
+   and says (`… logs -f migrate`).
    `twes status` must read health ok, then `… exec -T api bin/console app:invoices:verify-chain` and `app:data:check`.
 9. Tell the shop the window: what was written after the last off-site copy (an hour of the computer being on at most)
    is gone, and an invoice issued in it leaves a gap in its series to explain to their accountant.

@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # The migrate service's script (infra/api/migrate.sh) against a stand-in console standing for a database just restored
 # from a backup: it answers reads at once, as a server replaying its WAL in hot standby does, and refuses anything that
-# writes until it is promoted, a few tries later. The migrations and the application role's grants both write.
+# writes until it is promoted, a few tries later. The migrations and the application role's grants both write. Asked how
+# far its replay has got, it is one segment further each time (REPLAYS=moves), at the same place (stuck), or says nothing,
+# as a server that does not answer (absent).
 set -uo pipefail
 TMPDIR=$(mktemp -d) || exit 1; export TMPDIR; trap 'rm -rf "$TMPDIR"' EXIT  # every case's fixture is made here and goes with it
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -21,6 +23,14 @@ promoted() { [[ "$PROMOTED_AFTER" != never ]] && ((tries >= PROMOTED_AFTER)); }
 case "$*" in
   dbal:run-sql*)
     statement=${*: -1}
+    if [[ "$statement" == *pg_last_wal_replay_lsn* ]]; then
+      case "${REPLAYS:-moves}" in
+        moves) printf ' ----------------------- \n  position \n ----------------------- \n  replayed to 0/%X000148 \n' "$tries" ;;
+        stuck) printf '  replayed to 0/3000148 \n' ;;
+        absent) echo "SQLSTATE[08006] connection refused" >&2; exit 1 ;;
+      esac
+      exit 0
+    fi
     echo "$statement" >> "$TMPDIR/probes"
     tries=$((tries + 1)); echo "$tries" > "$TMPDIR/tries"
     if [[ "$statement" == *"SELECT 1"* && "$statement" != *pg_current_xact_id* ]]; then exit 0; fi
@@ -44,7 +54,16 @@ check "  each try a statement only a writable server answers" 0 0 "$(sort -u "$T
 check "  then the wordings of texts a release moved, last" 0 0 "$(tail -n 1 "$TMPDIR/ran" 2>/dev/null)" "app:texts:follow-moved"
 check "  three tries" 0 0 "$(wc -l < "$TMPDIR/probes" | tr -d ' ')" "3"
 out=$(migrate 1); check "a server that takes writes at once is not waited for" $? 0 "$(wc -l < "$TMPDIR/probes" | tr -d ' ')" "1"
-out=$(migrate never); check "a server that never takes writes: refused after a minute's tries, saying why" $? 1 "$out" "cannot assign TransactionIds during recovery"
+# A server lost at night replays the day's changes after it first answers, longer than a minute: waited for as long as the
+# replay goes on, since nothing runs this service again.
+out=$(migrate 400); check "a replay longer than a minute, still going on: waited for" $? 0 "$(cat "$TMPDIR/ran" 2>/dev/null)" "doctrine:migrations:migrate"
+check "  saying what it waits for and how far it is" 0 0 "$out" "replaying the changes written after its backup, at 0/18F000148"
+out=$(REPLAYS=stuck migrate never); check "a replay that no longer moves: refused, saying where it stands" $? 1 "$out" "its replay has not moved from 0/3000148 in 300 tries"
+check "  and what to do" 0 0 "$out" "run the start again"
+[[ "$out" != *"not reachable"* && ! -e "$TMPDIR/ran" ]]; check "  never as a database out of reach, and nothing run" $? 0 "$out" ""
+out=$(REPLAYS=absent migrate never); check "a server that does not answer: refused after a minute's tries, saying why" $? 1 "$out" "not up or not reachable"
+check "  in its own words" 0 0 "$out" "cannot assign TransactionIds during recovery"
+check "  sixty of them" 0 0 "$(wc -l < "$TMPDIR/probes" | tr -d ' ')" "60"
 [[ ! -e "$TMPDIR/ran" ]]; check "  and nothing run" $? 0 "" ""
 
 # A failing start step only warns: the shop's application starts, its texts' wording read where it was.
