@@ -182,7 +182,7 @@ final readonly class ManageCustomers implements DeclaresAuditActions
     public function markToCheck(Company $company, Uuid $id, string $note): bool
     {
         return $this->transactions->run(function () use ($company, $id, $note): bool {
-            $customer = $this->get($company, $id);
+            $customer = $this->customers->lockedOfIdInCompany($id, $company->getId()) ?? throw new CustomerNotFound();
             if ($customer->getCheckMark()->marked || $customer->isMergedAway()) {
                 return false;
             }

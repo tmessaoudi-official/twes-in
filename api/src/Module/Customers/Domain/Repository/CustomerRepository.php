@@ -53,6 +53,9 @@ interface CustomerRepository
 
     public function ofNumberInCompany(string $number, Uuid $companyId): ?Customer;
 
+    /** The same, held as `lockedOfIdInCompany` holds one: what a file's row changes is read once nobody else changes it. */
+    public function lockedOfNumberInCompany(string $number, Uuid $companyId): ?Customer;
+
     /** How many customers, active or not, belong to the group, those merged into another left out as the list leaves them. */
     public function countInGroup(Uuid $groupId): int;
 

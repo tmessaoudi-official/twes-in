@@ -19,8 +19,11 @@ use App\Shared\Infrastructure\Doctrine\Intervals;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
 use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Shared\Infrastructure\Doctrine\SearchText;
+use Doctrine\DBAL\LockMode;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Query;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Symfony\Component\Uid\Uuid;
 
@@ -139,6 +142,34 @@ final readonly class DoctrineVendorRepository implements VendorRepository
     public function ofNumberInCompany(string $number, Uuid $companyId): ?Vendor
     {
         return $this->entityManager->getRepository(Vendor::class)->findOneBy(['company' => $companyId, 'number' => $number]);
+    }
+
+    public function lockedOfIdInCompany(Uuid $id, Uuid $companyId): ?Vendor
+    {
+        return $this->held($this->entityManager->createQueryBuilder()
+            ->select('v')->from(Vendor::class, 'v')
+            ->where('v.id = :id')->setParameter('id', $id, 'uuid')
+            ->andWhere('v.company = :company')->setParameter('company', $companyId, 'uuid'));
+    }
+
+    public function lockedOfNumberInCompany(string $number, Uuid $companyId): ?Vendor
+    {
+        return $this->held($this->entityManager->createQueryBuilder()
+            ->select('v')->from(Vendor::class, 'v')
+            ->where('v.number = :number')->setParameter('number', $number)
+            ->andWhere('v.company = :company')->setParameter('company', $companyId, 'uuid'));
+    }
+
+    private function held(QueryBuilder $one): ?Vendor
+    {
+        $vendor = $one->getQuery()
+            // SELECT … FOR UPDATE, which Doctrine refuses outside a transaction; the refresh hint replaces whatever an
+            // earlier read of the row in this request left in memory with what the lock just read.
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->setHint(Query::HINT_REFRESH, true)
+            ->getOneOrNullResult();
+
+        return $vendor instanceof Vendor ? $vendor : null;
     }
 
     public function save(Vendor $vendor): void

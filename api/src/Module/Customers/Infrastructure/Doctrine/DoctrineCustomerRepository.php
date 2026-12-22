@@ -128,14 +128,29 @@ final readonly class DoctrineCustomerRepository implements CustomerRepository
 
     public function lockedOfIdInCompany(Uuid $id, Uuid $companyId): ?Customer
     {
-        $customer = $this->entityManager->createQueryBuilder()
+        return $this->held($this->entityManager->createQueryBuilder()
             ->select('c')
             ->from(Customer::class, 'c')
             ->where('c.id = :id')
             ->andWhere('c.company = :company')
             ->setParameter('id', $id, 'uuid')
-            ->setParameter('company', $companyId, 'uuid')
-            ->getQuery()
+            ->setParameter('company', $companyId, 'uuid'));
+    }
+
+    public function lockedOfNumberInCompany(string $number, Uuid $companyId): ?Customer
+    {
+        return $this->held($this->entityManager->createQueryBuilder()
+            ->select('c')
+            ->from(Customer::class, 'c')
+            ->where('c.number = :number')
+            ->andWhere('c.company = :company')
+            ->setParameter('number', $number)
+            ->setParameter('company', $companyId, 'uuid'));
+    }
+
+    private function held(QueryBuilder $one): ?Customer
+    {
+        $customer = $one->getQuery()
             // SELECT … FOR UPDATE, which Doctrine refuses outside a transaction; the refresh hint replaces whatever an
             // earlier read of the row in this request left in memory with what the lock just read.
             ->setLockMode(LockMode::PESSIMISTIC_WRITE)

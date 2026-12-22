@@ -65,5 +65,14 @@ interface VendorRepository
 
     public function ofNumberInCompany(string $number, Uuid $companyId): ?Vendor;
 
+    /**
+     * The vendor read again under a row lock held until the transaction ends, as a write no form made must read it: it
+     * waits for another write of the vendor instead of being refused for it. Outside a transaction it refuses.
+     */
+    public function lockedOfIdInCompany(Uuid $id, Uuid $companyId): ?Vendor;
+
+    /** The same, by the vendor's number. */
+    public function lockedOfNumberInCompany(string $number, Uuid $companyId): ?Vendor;
+
     public function save(Vendor $vendor): void;
 }

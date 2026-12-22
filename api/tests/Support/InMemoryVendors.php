@@ -106,6 +106,16 @@ final class InMemoryVendors implements VendorRepository
         return null;
     }
 
+    public function lockedOfIdInCompany(Uuid $id, Uuid $companyId): ?Vendor
+    {
+        return $this->ofIdInCompany($id, $companyId);
+    }
+
+    public function lockedOfNumberInCompany(string $number, Uuid $companyId): ?Vendor
+    {
+        return $this->ofNumberInCompany($number, $companyId);
+    }
+
     public function save(Vendor $vendor): void
     {
         if (!\in_array($vendor, $this->vendors, true)) {

@@ -211,7 +211,8 @@ final readonly class CustomerImport implements DeclaresImport, ReadsImportedCell
     private function importRow(Company $company, ImportRecord $record, SetAside $aside, ImportMode $mode, ?Uuid $actorUserId, RowNotes $notes, ImportContext $context): RowImported
     {
         $number = $record->value('number') ?? throw new RowRejected('number', 'A customer is found again by its number, so every row needs one.', 'value_required');
-        $existing = $this->customers->ofNumberInCompany($number, $company->getId());
+        // Held from here: a cell the row leaves blank keeps what the customer has now, not what it had before a save made meanwhile.
+        $existing = $this->customers->lockedOfNumberInCompany($number, $company->getId());
         if (null !== $existing && ImportMode::Create === $mode) {
             throw new RowRejected('number', 'A customer already has this number. Import in "create and update" mode to update it.', 'already_exists');
         }

@@ -1,0 +1,35 @@
+<?php
+
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * SPDX-FileCopyrightText: Takieddine MESSAOUDI
+ */
+
+declare(strict_types=1);
+
+namespace App\Shared\Infrastructure\Doctrine;
+
+use Doctrine\DBAL\Exception\DeadlockException;
+use Doctrine\DBAL\Exception\LockWaitTimeoutException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+
+/**
+ * Whether a failure is two writes meeting in the database, a moment rather than an error: a value both took that a unique
+ * index holds once, a deadlock PostgreSQL broke by rolling one back, a lock waited on past the timeout, a record merged
+ * away as another write was naming it. The one rolled back succeeds when done again: a request answers so to be sent
+ * again (`BusyListener`), a job nobody sends again is run again by its worker (`RunImportJob`).
+ */
+final class TwoWritesMet
+{
+    /** What met, found under whatever a use case wrapped it in; null when the failure is anything else. */
+    public static function under(\Throwable $failure): ?\Throwable
+    {
+        for ($seen = $failure; null !== $seen; $seen = $seen->getPrevious()) {
+            if ($seen instanceof UniqueConstraintViolationException || $seen instanceof DeadlockException || $seen instanceof LockWaitTimeoutException || $seen instanceof MergedMeanwhile) {
+                return $seen;
+            }
+        }
+
+        return null;
+    }
+}

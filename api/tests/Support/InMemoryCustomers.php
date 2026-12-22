@@ -95,6 +95,11 @@ final class InMemoryCustomers implements CustomerRepository
         return null;
     }
 
+    public function lockedOfNumberInCompany(string $number, Uuid $companyId): ?Customer
+    {
+        return $this->ofNumberInCompany($number, $companyId);
+    }
+
     public function countInGroup(Uuid $groupId): int
     {
         return \count(array_filter($this->customers, static fn (Customer $c) => !$c->isMergedAway() && true === $c->getGroup()?->getId()->equals($groupId)));

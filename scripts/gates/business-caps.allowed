@@ -105,6 +105,7 @@ LetGo::COLLECTED_PAST_ROOTS kept when the worker collects memory
 StagedLevel::ONE_BY_ONE kept when live changes are told as one
 StockProductPickProvider::SCANNED kept the goods a search walks before it cuts its answer
 SubmissionClaims::TURNS kept the tries to claim a submission
+RunImportJob::RUNS kept the times a job another write stopped is run
 FormatterCountedForms::STRETCH kept the counts a plural rule is tried over
 OpenSpoutReader::SCAN_CHUNK kept the bytes a workbook is scanned in
 ClientErrorController::MAX_FIELD kept a reported browser error's field, cut for the log

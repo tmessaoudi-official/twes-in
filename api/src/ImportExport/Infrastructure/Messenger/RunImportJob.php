@@ -40,6 +40,7 @@ use App\Records\Infrastructure\Http\RemovalAnswers;
 use App\Shared\Application\LiveChange;
 use App\Shared\Application\LiveChanges;
 use App\Shared\Application\PdfRenderingFailed;
+use App\Shared\Application\RecordChanged;
 use App\Shared\Application\Spreadsheet\SpreadsheetFormat;
 use App\Shared\Application\Spreadsheet\SpreadsheetReader;
 use App\Shared\Application\Spreadsheet\UnreadableSpreadsheet;
@@ -49,6 +50,7 @@ use App\Shared\Application\Transactions;
 use App\Shared\Domain\Exception\InvalidFilter;
 use App\Shared\Infrastructure\ApiPlatform\Output\Unavailable;
 use App\Shared\Infrastructure\Doctrine\OneMoment;
+use App\Shared\Infrastructure\Doctrine\TwoWritesMet;
 use App\Shared\Infrastructure\Effects\EffectsAnswer;
 use App\Shared\Infrastructure\Effects\StagedEffects;
 use App\Shared\Infrastructure\Storage\ScratchFiles;
@@ -81,8 +83,9 @@ use Symfony\Component\Uid\Uuid;
  *
  * A job is marked running, committed, before its run: one found running when its message comes again is a job whose
  * worker stopped holding it (killed, its machine switched off), ended as such rather than run again, since a file that
- * stops its worker would otherwise come back for ever. Anything the run did not expect ends it as failed, so a person
- * never waits on a job nothing runs any more.
+ * stops its worker would otherwise come back for ever. A run stopped by another write it met, rolled back whole, is made
+ * again a few times. Anything else the run did not expect ends it as failed, so a person never waits on a job nothing
+ * runs any more.
  */
 #[AsMessageHandler]
 final readonly class RunImportJob
@@ -111,6 +114,9 @@ final readonly class RunImportJob
     /** The live change a job's end is said as, to whoever sent it: the screen waiting on it reads it again. */
     public const string KIND = 'import_job';
     public const string ENDED = 'import_job.ended';
+
+    /** How many times in all a run stopped by another write is made: past them what stops it is no passing moment. */
+    private const int RUNS = 3;
 
     public function __construct(
         private ImportJobRepository $jobs,
@@ -152,22 +158,46 @@ final readonly class RunImportJob
             return;
         }
 
-        try {
-            $this->texts->for($job->getCompany()->getId(), fn () => $this->locale->runWithLocale(self::language($job), fn () => $this->run($job)));
-        } catch (NoLongerActing $refused) {
-            $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Refused, $refused->reason, null, null);
-        } catch (\Throwable $failure) {
-            $this->logger->error('The import job {job} failed: {message}', ['job' => $job->getId()->toRfc4122(), 'message' => $failure->getMessage(), 'exception' => $failure]);
-            // A flush that failed closed the entity manager, through which the end is written: it is opened again,
-            // in place, so every service holding it writes through the new one. One refused before writing leaves it
-            // open with the failed work still in it, which the end's flush would try again: that work is let go.
-            if (!$this->entityManager->isOpen()) {
-                $this->registry->resetManager();
-            } else {
-                $this->entityManager->clear();
+        for ($run = 1; null !== $job && !$job->getStatus()->ended(); ++$run) {
+            try {
+                $this->texts->for($job->getCompany()->getId(), fn () => $this->locale->runWithLocale(self::language($job), fn () => $this->run($job)));
+
+                return;
+            } catch (NoLongerActing $refused) {
+                $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Refused, $refused->reason, null, null);
+
+                return;
+            } catch (\Throwable $failure) {
+                // A flush that failed closed the entity manager, through which the end is written: it is opened again,
+                // in place, so every service holding it writes through the new one. One refused before writing leaves it
+                // open with the failed work still in it, which the end's flush would try again: that work is let go.
+                if (!$this->entityManager->isOpen()) {
+                    $this->registry->resetManager();
+                } else {
+                    $this->entityManager->clear();
+                }
+                $met = self::met($failure);
+                if (null === $met || self::RUNS === $run) {
+                    $this->logger->error('The import job {job} failed: {message}', ['job' => $job->getId()->toRfc4122(), 'message' => $failure->getMessage(), 'exception' => $failure]);
+                    $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Failed, self::FAILED, null, null);
+
+                    return;
+                }
+                $this->logger->warning('The import job {job} met another write, {kind}: it is run again.', ['job' => $job->getId()->toRfc4122(), 'kind' => (new \ReflectionClass($met))->getShortName()]);
+                // Read again with everything the run read, all of it let go: one whose unit was kept is found ended.
+                $job = $this->jobs->ofId($message->jobId);
             }
-            $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Failed, self::FAILED, null, null);
         }
+    }
+
+    /**
+     * What stopped the run when it was another write it met, which a second run gets past: the request of a person stopped
+     * so is sent again, and nobody sends a job again. No form's version reaches a job, so a record changed since was read
+     * by the job itself.
+     */
+    private static function met(\Throwable $failure): ?\Throwable
+    {
+        return $failure instanceof RecordChanged ? $failure : TwoWritesMet::under($failure);
     }
 
     /** The language the job was asked in, else the company's for a job kept before jobs kept theirs. */

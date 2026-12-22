@@ -214,7 +214,7 @@ final readonly class ManageVendors implements DeclaresAuditActions
     public function markToCheck(Company $company, Uuid $id, string $note): bool
     {
         return $this->transactions->run(function () use ($company, $id, $note): bool {
-            $vendor = $this->get($company, $id);
+            $vendor = $this->vendors->lockedOfIdInCompany($id, $company->getId()) ?? throw new VendorNotFound();
             if ($vendor->getCheckMark()->marked || $vendor->isMergedAway()) {
                 return false;
             }

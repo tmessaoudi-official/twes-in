@@ -11,19 +11,14 @@ namespace App\Shared\Infrastructure\Http;
 
 use App\Shared\Infrastructure\ApiPlatform\Output\BusyProblem;
 use App\Shared\Infrastructure\Doctrine\CommittedWork;
-use App\Shared\Infrastructure\Doctrine\MergedMeanwhile;
-use Doctrine\DBAL\Exception\DeadlockException;
-use Doctrine\DBAL\Exception\LockWaitTimeoutException;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use App\Shared\Infrastructure\Doctrine\TwoWritesMet;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * Two writes meeting in the database are a moment, not an error: a value both took that a unique index holds once, a
- * deadlock PostgreSQL broke by rolling one back, a lock waited on past the timeout, a record merged away as another
- * write was naming it. Whatever use case met it, the
+ * Two writes meeting in the database are a moment, not an error (`TwoWritesMet`). Whatever use case met it, the
  * transaction was rolled back, so the request answers 409 `/problems/busy` to be sent again, and never carries the SQL
  * that clashed (it names tables and values). A use case that can say what clashed in its own words (a customer number
  * taken) catches it first; this is what reaches the kernel unsaid. Logged as a warning: a route with no check of its
@@ -44,16 +39,14 @@ final readonly class BusyListener
         if ($this->committed->any()) {
             return;
         }
-        for ($seen = $event->getThrowable(); null !== $seen; $seen = $seen->getPrevious()) {
-            if ($seen instanceof UniqueConstraintViolationException || $seen instanceof DeadlockException || $seen instanceof LockWaitTimeoutException || $seen instanceof MergedMeanwhile) {
-                $this->logger->warning('Two writes met in the database; answered busy: {kind} on {path}', [
-                    'kind' => (new \ReflectionClass($seen))->getShortName(),
-                    'path' => RoutedPath::of($event->getRequest()),
-                ]);
-                $event->setThrowable(new BusyProblem($seen));
-
-                return;
-            }
+        $met = TwoWritesMet::under($event->getThrowable());
+        if (null === $met) {
+            return;
         }
+        $this->logger->warning('Two writes met in the database; answered busy: {kind} on {path}', [
+            'kind' => (new \ReflectionClass($met))->getShortName(),
+            'path' => RoutedPath::of($event->getRequest()),
+        ]);
+        $event->setThrowable(new BusyProblem($met));
     }
 }

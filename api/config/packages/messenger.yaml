@@ -55,10 +55,10 @@ framework:
             # A job for the import worker (ImportToRun: a file to import, an import's undo, the restore of what one took, or
             # a file to write), on a transport of its own read by a container of its own (compose.yaml, import-worker): one
             # runs for minutes, which a mail or an outbox listener must not wait behind.
-            # Never retried: a job ends with what came of it, failed included (RunImportJob), and its message handed out
-            # again after a killed consumer finds it running and ends it as such. The consumer tells the database every 30
-            # seconds that it still holds its message, while the file runs too, so one a killed consumer held comes back
-            # after two minutes.
+            # Never retried here: a job ends with what came of it, failed included (RunImportJob, which itself runs again one
+            # another write stopped), and its message handed out again after a killed consumer finds it running and ends it
+            # as such. The consumer tells the database every 30 seconds that it still holds its message, while the file runs
+            # too, so one a killed consumer held comes back after two minutes.
             imports:
                 dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
                 options:

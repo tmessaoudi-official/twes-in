@@ -308,7 +308,7 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
     {
         // Found again by the reference written in the row, else by the unit code written in it, never by its name.
         $reference = $record->value('reference');
-        $existing = null === $reference ? $this->ofUnitCode($company, $record->value('barcode')) : $this->products->ofReferenceInCompany($reference, $company->getId());
+        $existing = $this->held($company, null === $reference ? $this->ofUnitCode($company, $record->value('barcode')) : $this->products->ofReferenceInCompany($reference, $company->getId()));
         if (null !== $existing && ImportMode::Create === $mode) {
             throw null === $reference ? new RowRejected('barcode', 'A product already answers to this code. Import in "create and update" mode to update it.', 'already_exists', ['reference' => $existing->getReference()]) : new RowRejected('reference', 'A product already has this reference. Import in "create and update" mode to update it.', 'already_exists');
         }
@@ -447,7 +447,16 @@ final readonly class ProductImport implements DeclaresImport, ReadsImportedCells
         }
     }
 
-    /** The product whose UNIT code the cell writes: a pack's or a supplier's, which a file names in columns of their own, is not it. */
+    /**
+     * The product found, held before anything of it is read: a cell the row leaves blank keeps what the product has now,
+     * not what it had before a save made meanwhile, which the row would otherwise write back over it.
+     */
+    private function held(Company $company, ?Product $found): ?Product
+    {
+        return null === $found ? null : $this->products->lockedOfIdInCompany($found->getId(), $company->getId());
+    }
+
+    /** The product whose UNIT code the cell writes,the one code a file carries; a pack's or a supplier's is not it. */
     private function ofUnitCode(Company $company, ?string $code): ?Product
     {
         if (null === $code) {
