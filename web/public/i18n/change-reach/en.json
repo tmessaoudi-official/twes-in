@@ -28,7 +28,7 @@
     "vat_regime": {
       "title": "Change the company's VAT regime",
       "uses": "This regime leaves out taxes still carried by:",
-      "uses_then": "They will be refused at issue while those taxes stay on them; “To watch” lists the drafts concerned.",
+      "uses_then": "They will be refused at issue while those taxes stay on them; “To watch” lists the drafts concerned, as your rights allow.",
       "lacking": "These documents carry none of the taxes this regime now allows:",
       "lacking_then": "They will be issued as they stand, without those taxes, unless you change them.",
       "corrected": "A regime is corrected by changing it again; what is already issued is not touched."
@@ -36,7 +36,7 @@
     "customer_regime": {
       "title": "Change the customer's tax regime",
       "uses": "For this customer, this regime leaves out taxes still carried by:",
-      "uses_then": "They will be refused at issue while those taxes stay on them; “To watch” lists the drafts concerned.",
+      "uses_then": "They will be refused at issue while those taxes stay on them; “To watch” lists the drafts concerned, as your rights allow.",
       "lacking": "For this customer, these documents carry none of the taxes this regime now allows:",
       "lacking_then": "They will be issued as they stand, without those taxes, unless you change them.",
       "corrected": "A regime is corrected by changing it again; what is already issued is not touched."

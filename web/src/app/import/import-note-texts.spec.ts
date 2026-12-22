@@ -58,4 +58,61 @@ describe('the notes of a regime a customers’ file changes', () => {
     expect(text).toContain('exempt');
     expect(text).not.toContain('{');
   });
+
+  // What follows the count agrees with it too: one draft « sera refusé », and two in Arabic take the dual.
+  it.each([
+    ['fr', 'regime_refuses_drafts', 1, 'Il sera refusé à l’émission'],
+    ['fr', 'regime_refuses_drafts', 1, 'le liste, selon vos droits.'],
+    ['fr', 'regime_refuses_drafts', 3, 'Ils seront refusés à l’émission'],
+    ['fr', 'regime_refuses_drafts', 3, 'les liste, selon vos droits.'],
+    [
+      'fr',
+      'regime_leaves_drafts_bare',
+      1,
+      'Il sera émis tel quel, sans elles, tant que vous ne le',
+    ],
+    [
+      'fr',
+      'regime_leaves_drafts_bare',
+      3,
+      'Ils seront émis tels quels, sans elles, tant que vous ne les',
+    ],
+    ['en', 'regime_refuses_drafts', 1, 'It will be refused at issue while the tax stays on it'],
+    ['en', 'regime_refuses_drafts', 3, 'They will be refused at issue while the tax stays on them'],
+    ['en', 'regime_leaves_drafts_bare', 1, 'It will be issued as it stands'],
+    ['en', 'regime_leaves_drafts_bare', 3, 'They will be issued as they stand'],
+    ['ar', 'regime_refuses_drafts', 1, 'سيُرفض إصدارها ما دام عليها'],
+    ['ar', 'regime_refuses_drafts', 2, 'سيُرفض إصدارهما ما دام عليهما'],
+    ['ar', 'regime_leaves_drafts_bare', 1, 'وثيقة جارية واحدة لا تحمل أيًّا'],
+    ['ar', 'regime_leaves_drafts_bare', 2, 'وثيقتان جاريتان لا تحملان أيًّا'],
+    ['ar', 'regime_leaves_drafts_bare', 2, 'ستصدران كما هما، دونها، ما لم تعدّلهما'],
+    ['ar', 'regime_leaves_drafts_bare', 3, 'ستصدر كما هي، دونها، ما لم تعدّلها'],
+  ])('%s, %s, %i: the sentence after it agrees', async (lang, code, count, words) => {
+    expect(await said(lang, code, count)).toContain(words);
+  });
+
+  // A recurring invoice is no draft: « À surveiller » never lists it, only the copies made of it.
+  it.each([
+    ['fr', 'regime_refuses_models', 1, '1 facture récurrente porte une taxe qu’il exclut'],
+    ['fr', 'regime_refuses_models', 3, '3 factures récurrentes portent une taxe qu’il exclut'],
+    ['fr', 'regime_refuses_models', 3, 'liste chaque copie une fois faite'],
+    ['fr', 'regime_leaves_models_bare', 1, '1 facture récurrente ne porte aucune des taxes'],
+    ['fr', 'regime_leaves_models_bare', 3, '3 factures récurrentes ne portent aucune des taxes'],
+    ['en', 'regime_refuses_models', 1, '1 recurring invoice carries a tax it excludes'],
+    ['en', 'regime_refuses_models', 3, 'lists each copy once it is made'],
+    ['en', 'regime_leaves_models_bare', 3, '3 recurring invoices carry none of the taxes'],
+    ['ar', 'regime_refuses_models', 2, 'فاتورتان دوريتان تحملان'],
+    ['ar', 'regime_refuses_models', 3, 'تعرض كل نسخة بعد إعدادها'],
+    ['ar', 'regime_leaves_models_bare', 1, 'فاتورة دورية واحدة لا تحمل أيًّا'],
+    ['ar', 'regime_leaves_models_bare', 2, 'فاتورتان دوريتان لا تحملان أيًّا'],
+  ])(
+    '%s, %s, %i: the copies to come, told apart from the drafts',
+    async (lang, code, count, words) => {
+      const text = await said(lang, code, count);
+
+      expect(text).toContain(words);
+      expect(text).toContain('exempt');
+      expect(text).not.toContain('{');
+    },
+  );
 });

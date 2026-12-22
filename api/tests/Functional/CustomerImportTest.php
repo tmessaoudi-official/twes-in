@@ -395,9 +395,12 @@ final class CustomerImportTest extends ApiTestCase
 
         self::assertSame([2, 3], $this->arrayAt($this->json(), 'updated'));
         self::assertSame(
-            [['line' => 2, 'column' => 'tax_regime_code', 'code' => 'regime_refuses_drafts', 'params' => ['regime' => 'exempt', 'count' => 2]]],
+            [
+                ['line' => 2, 'column' => 'tax_regime_code', 'code' => 'regime_refuses_drafts', 'params' => ['regime' => 'exempt', 'count' => 1]],
+                ['line' => 2, 'column' => 'tax_regime_code', 'code' => 'regime_refuses_models', 'params' => ['regime' => 'exempt', 'count' => 1]],
+            ],
             $this->json()['notes'],
-            'the draft and the copies made of it',
+            'the draft, and apart from it the copies to come',
         );
         self::assertSame(['exempt', 'exempt'], [$this->customer('CLI-0060')->getTaxRegime()->getCode(), $this->customer('CLI-0061')->getTaxRegime()->getCode()]);
     }

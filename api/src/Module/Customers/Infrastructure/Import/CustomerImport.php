@@ -369,7 +369,10 @@ final readonly class CustomerImport implements DeclaresImport, ReadsImportedCell
      * asks: those carrying a tax it refuses, and those carrying none of the taxes it now allows. Only what the importer
      * may read is counted, as on the screen; a new customer has no drafts, and an unknown regime is the write's refusal.
      *
-     * @return array{refused: int, lacking: int}|null
+     * A model (`<subject>.model`), copied on a schedule, is counted apart: it is no draft, and « À surveiller » lists the
+     * copies made of it, never the model itself.
+     *
+     * @return array{refused: array{drafts: int, models: int}, lacking: array{drafts: int, models: int}}|null
      */
     private function regimeReach(Company $company, ?Customer $current, string $code, ImportContext $context): ?array
     {
@@ -381,24 +384,40 @@ final readonly class CustomerImport implements DeclaresImport, ReadsImportedCell
             return null;
         }
         $may = fn (string $permission): bool => $context->once('may '.$permission, fn (): bool => $this->guard->may($company, $permission));
-        $total = fn (TaxUses $uses): int => array_sum(array_column($this->taxUses->counts($company, $uses, $may), 'count'));
+        /** @return array{drafts: int, models: int} */
+        $reached = function (TaxUses $uses) use ($company, $may): array {
+            $counted = ['drafts' => 0, 'models' => 0];
+            foreach ($this->taxUses->counts($company, $uses, $may) as ['kind' => $kind, 'count' => $count]) {
+                $counted[str_ends_with($kind, '.model') ? 'models' : 'drafts'] += $count;
+            }
 
-        return ['refused' => $total($change->refused), 'lacking' => $total($change->lacking)];
+            return $counted;
+        };
+
+        return ['refused' => $reached($change->refused), 'lacking' => $reached($change->lacking)];
     }
 
     /**
      * What a row's regime change reaches is said on its cell, as the customer's screen says it before the change: the
      * import refuses nothing for it, since the regime is the customer's and the drafts are corrected after.
      *
-     * @param array{refused: int, lacking: int}|null $reach
+     * @param array{refused: array{drafts: int, models: int}, lacking: array{drafts: int, models: int}}|null $reach
      */
     private static function noteRegimeReach(?array $reach, string $code, RowNotes $notes): void
     {
-        if (null !== $reach && $reach['refused'] > 0) {
-            $notes->note('tax_regime_code', 'regime_refuses_drafts', ['regime' => $code, 'count' => $reach['refused']]);
+        if (null === $reach) {
+            return;
         }
-        if (null !== $reach && $reach['lacking'] > 0) {
-            $notes->note('tax_regime_code', 'regime_leaves_drafts_bare', ['regime' => $code, 'count' => $reach['lacking']]);
+        $said = [
+            'regime_refuses_drafts' => $reach['refused']['drafts'],
+            'regime_refuses_models' => $reach['refused']['models'],
+            'regime_leaves_drafts_bare' => $reach['lacking']['drafts'],
+            'regime_leaves_models_bare' => $reach['lacking']['models'],
+        ];
+        foreach ($said as $note => $count) {
+            if ($count > 0) {
+                $notes->note('tax_regime_code', $note, ['regime' => $code, 'count' => $count]);
+            }
         }
     }
 
