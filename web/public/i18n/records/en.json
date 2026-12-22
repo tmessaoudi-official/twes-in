@@ -139,7 +139,7 @@
         "price_list": "{{count}} {count, plural, one {price list} other {price lists}}",
         "customer_group": "{{count}} {count, plural, one {customer group} other {customer groups}}",
         "stock_location": "{{count}} {count, plural, one {location} other {locations}}",
-        "venue_area": "{{count}} {count, plural, one {floor of the stock map} other {floors of the stock map}}"
+        "venue_area": "{{count}} {count, plural, one {floor of the stock plan} other {floors of the stock plan}}"
       },
       "files": {
         "expense_attachment": "An expense’s file",

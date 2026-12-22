@@ -4,7 +4,7 @@ These terms govern the use of the service by anyone who holds an account in it, 
 
 ## Your account
 
-- You give an accurate e-mail address that only you use.
+- You give an accurate email address that only you use.
 - You keep your password, your second factors and your recovery codes secret.
 - You report to {{security.email}} without delay any use of your account that was not yours.
 

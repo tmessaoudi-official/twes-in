@@ -104,8 +104,8 @@
       "stock_quantity": "18 units",
       "stock_threshold": "Below the threshold of 25 units"
     },
-    "demo_banner": "Demo: a made-up company. No mail leaves, no document has fiscal value, and it all goes when you sign out.",
-    "demo_banner_mails": "See the mail"
+    "demo_banner": "Demo: a made-up company. No email leaves, no document has fiscal value, and it all goes when you sign out.",
+    "demo_banner_mails": "See the emails"
   },
   "hello": {
     "greeting": "Hello, {{name}}",
@@ -168,7 +168,7 @@
       "write": "Create and edit products",
       "remove": "Delete and merge products, their categories and price lists",
       "cost": {
-        "read": "See product costs and suppliers' codes"
+        "read": "See product costs and vendors' codes"
       }
     },
     "stock": {
@@ -668,7 +668,7 @@
       "stock_imported": "A stock import found {{differences}} {differences, plural, one {difference} other {differences}} in {{counted}} {counted, plural, one {counted row} other {counted rows}}.",
       "installation_update_available": "Version {{version}} is out; this computer runs {{previous}}. Ask whoever runs the installation to update it.",
       "installation_rolled_back": "The update to {{version}} did not answer: {{previous}} is back. Backup taken before: {{label}}.",
-      "installation_update_failed": "The update to {{version}} failed and {{previous}} does not answer: restore the backup {{label}} (commands in the mail).",
+      "installation_update_failed": "The update to {{version}} failed and {{previous}} does not answer: restore the backup {{label}} (commands in the email).",
       "installation_update_refused": "The update to {{version}} was refused: it is not signed by this installation’s release key. Nothing changed.",
       "installation_update_behind": "The update to {{version}} was refused: it does not hold {{running}}, which runs here, and taking it would go back to older code. Nothing changed.",
       "installation_unhealthy": "The installation’s health check fails: {{check}}.",
@@ -912,7 +912,7 @@
       "is_active": "Active",
       "is_active_hint": "An inactive tax stays on the documents that carry it.",
       "exemption_mention": "Exemption mention",
-      "exemption_mention_hint": "Printed at the foot of the invoices and credit notes carrying this tax at 0 %.",
+      "exemption_mention_hint": "Printed at the foot of the invoices and credit notes carrying this tax at 0%.",
       "sort_order": "Order",
       "section_accounts": "Accounts",
       "sales_account": "Sales account",
@@ -1288,10 +1288,10 @@
       "subtotal": "Total before tax",
       "discount": "Discount",
       "total_net": "Total before tax after discount",
-      "tax": "{{code}} {{rate}} % · base {{base}}",
+      "tax": "{{code}} {{rate}}% · base {{base}}",
       "tax_named": "{{name}} · base {{base}}",
       "total": "Total incl. tax",
-      "withholding": "Withholding {{code}} {{rate}} %",
+      "withholding": "Withholding {{code}} {{rate}}%",
       "net_due": "Net payable",
       "paid": "Paid so far",
       "credited": "Credit notes",
@@ -1874,7 +1874,7 @@
       "reference_taken": "Another product already has this reference.",
       "name_taken": "Another category already has this name.",
       "invalid": "The change was refused. Check the unit, the prices and the taxes.",
-      "barcode_taken": "This code already belongs to another article.",
+      "barcode_taken": "This code already belongs to another product.",
       "settled": "This product’s margin was already settled.",
       "not_restorable": "This product’s price has changed since: it was not put back."
     },
@@ -1946,7 +1946,7 @@
       "put_back": "The reorder point was put back."
     },
     "barcodes": {
-      "intro": "The codes a scanner reads for this article: its unit code, packs that count several at once, its supplier’s carton code, a code you printed. A code belongs to one article of the company only.",
+      "intro": "The codes a scanner reads for this product: its unit code, packs that count several at once, its vendor’s carton code, a code you printed. A code belongs to one product of the company only.",
       "none": "No code yet.",
       "scan": "Scan or type a code",
       "scan_hint": "Enter or “Add” puts it in the list, then “Save”. A scanner types the code and Enter by itself.",
@@ -1954,16 +1954,16 @@
       "code": "Code",
       "role": "Role",
       "quantity": "Quantity per scan",
-      "supplier": "Supplier",
+      "supplier": "Vendor",
       "remove": "Remove this code",
       "roles": {
         "unit": "Unit",
         "pack": "Pack",
-        "supplier": "Supplier code",
+        "supplier": "Vendor code",
         "internal": "Internal code"
       },
       "duplicate": "This code is already in the list, row {{row}}.",
-      "taken": "This code already belongs to article {{reference}}.",
+      "taken": "This code already belongs to product {{reference}}.",
       "refused": "This code was refused.",
       "saved": "Codes saved.",
       "changed_since": "The codes were changed in the saved version too.",
@@ -1973,7 +1973,7 @@
         "check_digit": "The check digit does not match: check the code (EAN, UPC or GTIN-14).",
         "quantity_range": "One scan counts 1 to 1,000,000 pieces.",
         "pack_many": "A pack counts more than one piece; for one piece, choose Unit.",
-        "supplier_required": "Choose the supplier who prints this code."
+        "supplier_required": "Choose the vendor who prints this code."
       }
     },
     "scan": {
@@ -2009,7 +2009,7 @@
     },
     "calculator": {
       "title": "Price calculator",
-      "intro": "Before tax, margin and markup say the same thing two ways: both start from the profit (price − cost), but margin compares it with the selling price and markup with the cost. That is why a 30 % margin gives a higher price than adding 30 % to the cost.",
+      "intro": "Before tax, margin and markup say the same thing two ways: both start from the profit (price − cost), but margin compares it with the selling price and markup with the cost. That is why a 30% margin gives a higher price than adding 30% to the cost.",
       "missing": "Enter the cost and the net price to see what a unit earns.",
       "profit": "Profit per unit",
       "margin": "Margin (on the price)",
@@ -2018,13 +2018,13 @@
       "wanted": "Percentage wanted",
       "price_to_ask": "Net price to ask",
       "apply": "Use this price",
-      "other_margin": "Adding {{percent}} % to the cost (markup) would make the price {{price}} {{currency}}.",
-      "other_markup": "A margin of {{percent}} % on the price would make the price {{price}} {{currency}}.",
+      "other_margin": "Adding {{percent}}% to the cost (markup) would make the price {{price}} {{currency}}.",
+      "other_markup": "A margin of {{percent}}% on the price would make the price {{price}} {{currency}}.",
       "margin_how": "Profit {{profit}} ÷ selling price {{price}}",
       "markup_how": "Profit {{profit}} ÷ cost {{cost}}",
-      "target_margin": "Cost {{cost}} ÷ (1 − {{percent}} %) = {{price}}: the profit is {{percent}} % of this price.",
-      "target_markup": "Cost {{cost}} × (1 + {{percent}} %) = {{price}}: the profit is {{percent}} % of the cost.",
-      "no_price": "No price gives that percentage: a margin stays under 100 %.",
+      "target_margin": "Cost {{cost}} ÷ (1 − {{percent}}%) = {{price}}: the profit is {{percent}}% of this price.",
+      "target_markup": "Cost {{cost}} × (1 + {{percent}}%) = {{price}}: the profit is {{percent}}% of the cost.",
+      "no_price": "No price gives that percentage: a margin stays under 100%.",
       "with_tax": "With taxes",
       "with_tax_unavailable": "The taxes on this price cannot be counted right now.",
       "quantity": "Quantity",
@@ -2179,7 +2179,7 @@
         "unitCost": "Unit cost",
         "applyCost": "Cost price",
         "vendor": "Vendor",
-        "supplierReference": "Supplier reference",
+        "supplierReference": "Vendor reference",
         "receivedOn": "Arrived on",
         "establishment": "Establishment"
       },
@@ -2317,7 +2317,7 @@
       }
     },
     "scan": {
-      "filled": "{{name}}: article, lot and quantity filled in.",
+      "filled": "{{name}}: product, lot and quantity filled in.",
       "location_set": "{{name}}: location filled in.",
       "location_ambiguous": "The code “{{code}}” names a location in several establishments: scan the location’s label."
     },
@@ -2332,7 +2332,7 @@
       "counted_invalid": "A number, zero included, with three decimals at most, such as 12 or 2.5.",
       "remove": "Remove the line",
       "record": "Record the count",
-      "incomplete": "Every line needs a quantity, and a tracked article its lot.",
+      "incomplete": "Every line needs a quantity, and a tracked product its lot.",
       "recorded": "Count recorded: {{count}} {count, plural, one {line} other {lines}}.",
       "at_location": "Counting at: {{name}}.",
       "tallied": "{{name}}: {{quantity}} counted.",
@@ -2536,7 +2536,7 @@
     "payment_methods": {
       "transfer": "Bank transfer",
       "cash": "Cash",
-      "check": "Check",
+      "check": "Cheque",
       "card": "Card",
       "other": "Other"
     },
@@ -2608,14 +2608,14 @@
         "incomplete_expenses": "{{count}} {count, plural, one {payment} other {payments}} to complete before the file can be written:"
       },
       "problems": {
-        "vendor_missing": "no supplier",
-        "vendor_matricule_missing": "supplier's tax number missing",
-        "vendor_matricule_unreadable": "supplier's tax number unreadable",
-        "vendor_category_unknown": "supplier's tax number category unknown",
-        "vendor_address_missing": "supplier's address missing",
-        "vendor_email_missing": "supplier's email missing",
-        "vendor_email_unaccepted": "supplier's email refused by the platform",
-        "vendor_phone_missing": "supplier's phone missing",
+        "vendor_missing": "no vendor",
+        "vendor_matricule_missing": "vendor's tax number missing",
+        "vendor_matricule_unreadable": "vendor's tax number unreadable",
+        "vendor_category_unknown": "vendor's tax number category unknown",
+        "vendor_address_missing": "vendor's address missing",
+        "vendor_email_missing": "vendor's email missing",
+        "vendor_email_unaccepted": "vendor's email refused by the platform",
+        "vendor_phone_missing": "vendor's phone missing",
         "operation_code_missing": "TEJ operation not given",
         "withholding_rate_too_precise": "withholding rate with more than two decimals",
         "tax_rate_too_precise": "VAT rate with more than two decimals"
@@ -2811,7 +2811,7 @@
       "whole_number_between": "Expected: a whole number from {{min}} to {{max}}.",
       "first_day_past": "This first day is already past: choose today or a later day.",
       "last_day_before_first": "The last day comes on or after the first: choose a later end date.",
-      "not_copiable": "A credit note, a deposit invoice or a cancelled invoice does not recur: choose another model invoice.",
+      "not_copiable": "A credit note, a deposit invoice or an abandoned invoice does not recur: choose another model invoice.",
       "unknown_group": "The company has no group named “{{name}}”. Create it first.",
       "unknown_tax_code": "The company has no tax coded “{{code}}”. Write the code of one of its taxes, or create it first under Taxes.",
       "unknown_unit": "Unknown unit: “{{code}}”. Write the code of one of the company's units, or create it first under Units.",
@@ -2893,8 +2893,8 @@
       "percent_sign": "Write 5 for 5%.",
       "decimal_mark": "The company’s CSV files write decimals with “{{mark}}”: write 12{{mark}}5, or 12500 with no separator. Another mark is chosen in the import settings.",
       "replace_needs_upsert": "A file replacing the list names the vendors it keeps: import it in “Create and update” mode.",
-      "unknown_vendor": "The company has no supplier numbered “{{number}}”.",
-      "vendor_merged": "Supplier “{{number}}” was merged into “{{kept}}”: change “{{kept}}” instead.",
+      "unknown_vendor": "The company has no vendor numbered “{{number}}”.",
+      "vendor_merged": "Vendor “{{number}}” was merged into “{{kept}}”: change “{{kept}}” instead.",
       "vendor_merged_draft": "Vendor “{{number}}” was merged into “{{kept}}”: choose “{{kept}}” on the draft.",
       "product_merged": "Product “{{reference}}” was merged into “{{kept}}”: change “{{kept}}” instead.",
       "customer_merged": "Customer “{{number}}” was merged into “{{kept}}”: change “{{kept}}” instead.",
@@ -3459,7 +3459,7 @@
       "title": "Totals",
       "subtotal": "Total before tax",
       "discount": "Discount",
-      "tax": "{{code}} {{rate}} % · base {{base}}",
+      "tax": "{{code}} {{rate}}% · base {{base}}",
       "tax_named": "{{name}} · base {{base}}",
       "total": "Total incl. tax",
       "as_saved": "In {{currency}}, as last saved. The stamp and the withholding are the invoice's.",
@@ -3495,7 +3495,7 @@
       "answered_on_hint": "Left empty, today. No earlier than the day the quote was sent.",
       "signed": "Attach the signed agreement (optional)",
       "reason": "Reason for refusal (optional)",
-      "reason_hint": "Kept with the quote, never in the audit trail."
+      "reason_hint": "Kept with the quote, never in the activity journal."
     },
     "attachments": {
       "title": "Attachments",
@@ -3649,7 +3649,7 @@
     "expense": "Expense",
     "legal_texts": "Legal texts",
     "legal": "Legal information",
-    "notification_stop": "Stop receiving this e-mail"
+    "notification_stop": "Stop receiving this email"
   },
   "tour": {
     "next": "Next",
@@ -3696,7 +3696,7 @@
     },
     "withholding": {
       "term": "Withholding tax",
-      "definition": "The part of a payment the customer keeps and pays to the State itself on behalf of its supplier, who deducts it from its own tax."
+      "definition": "The part of a payment the customer keeps and pays to the State itself on behalf of its vendor, who deducts it from its own tax."
     },
     "vat_franchise": {
       "term": "VAT franchise",
@@ -3786,8 +3786,8 @@
     "undone": "Erasure undone: everything is back.",
     "parts": {
       "stock_map": {
-        "title": "Stock map",
-        "inline": "stock map",
+        "title": "Stock plan",
+        "inline": "stock plan",
         "count": "{{floors}} {floors, plural, one {floor} other {floors}}, {{places}} {places, plural, one {rectangle} other {rectangles}}, {{structures}} {structures, plural, one {building element} other {building elements}}",
         "short": "{{floors}} {floors, plural, one {floor} other {floors}}, {{places}} {places, plural, one {rectangle} other {rectangles}}, {{structures}} {structures, plural, one {element} other {elements}}",
         "effect": "The map is empty again; the stock locations themselves stay."
@@ -3870,7 +3870,7 @@
     "leave": "Leave"
   },
   "demo_mails": {
-    "title": "Demo mail"
+    "title": "Demo emails"
   },
   "receivers": {
     "received_by": "Received by",

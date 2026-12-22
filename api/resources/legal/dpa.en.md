@@ -8,7 +8,7 @@ The processing consists of hosting, storing and processing that data to provide 
 
 ## Data and data subjects
 
-- The company's customers and vendors, and their contacts: names, addresses, e-mail addresses, telephone numbers, tax identifiers.
+- The company's customers and vendors, and their contacts: names, addresses, email addresses, telephone numbers, tax identifiers.
 - The company's members: their account and what they do in the service.
 - The people named in the company's documents: invoices, delivery notes, expenses and attachments.
 
@@ -34,7 +34,7 @@ The processing consists of hosting, storing and processing that data to provide 
 ## Sub-processors
 
 - Hosting: {{host.name}}, {{host.address}}.
-- E-mail sending: {{mail.provider}}.
+- Email sending: {{mail.provider}}.
 - Backup copies: {{backup.provider}}.
 - Service monitoring and error reports, without personal data: {{monitor.provider}}.
 

@@ -5,7 +5,7 @@
     "invoice": "invoice {{number}}",
     "quantity": "quantity {{quantity}}",
     "tab": "Purchases",
-    "none": "No purchase imported for this supplier.",
+    "none": "No purchase imported for this vendor.",
     "more": "Show more",
     "count": "{{count}} {count, plural, one {purchase line} other {purchase lines}}",
     "cost_moved": "{{before}} → {{after}}"

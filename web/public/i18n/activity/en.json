@@ -247,7 +247,7 @@
         "erasure_undone": "undid an erasure"
       },
       "demo": {
-        "mail_captured": "kept a demo mail",
+        "mail_captured": "kept a demo email",
         "sandbox_claimed": "opened the demo"
       },
       "import": {
@@ -265,8 +265,8 @@
         "breach_check_skipped": "chose a password the breach check could not verify"
       },
       "product_home_location": {
-        "cleared": "cleared the product’s usual location",
-        "set": "set the product’s usual location"
+        "cleared": "cleared the product’s home location",
+        "set": "set the product’s home location"
       },
       "product_reorder_point": {
         "cleared": "cleared the product’s reorder point",
@@ -346,10 +346,10 @@
       "recurring_invoice": "Recurring invoice",
       "recurring_expense": "Recurring expense",
       "data_erasure": "Data erasure",
-      "demo_mail": "Demo mail",
+      "demo_mail": "Demo email",
       "import_run": "Import",
       "payment_declaration": "Declared payment",
-      "product_home_location": "Usual location",
+      "product_home_location": "Home location",
       "product_reorder_point": "Reorder point",
       "signup": "Sign-up",
       "stock": "Stock",

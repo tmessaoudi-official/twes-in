@@ -98,7 +98,7 @@ class StaticLoader implements TranslateLoader {
             undrawn: '{{quantity}} {{unit}} dans des emplacements non dessinés : {{codes}}',
             floor_total: 'Total sur cet étage : {{quantity}} {{unit}}',
             line: '{{code}} : {{quantity}}',
-            nowhere_drawn: 'Cet article n’est sur aucun emplacement dessiné.',
+            nowhere_drawn: 'Ce produit n’est sur aucun emplacement dessiné.',
             note_title: 'Bon de livraison {{note}}',
             lines_badge: '{{count}} lignes',
           },

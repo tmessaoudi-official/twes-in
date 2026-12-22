@@ -11,6 +11,7 @@ namespace App\Tests\Unit\Translations;
 
 use App\Tests\Support\ArabicSignInNames;
 use App\Tests\Support\ShippedLanguages;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
 
@@ -162,6 +163,53 @@ final class ApiTranslationParityTest extends TestCase
         }
 
         self::assertSame([], $renamed);
+    }
+
+    /**
+     * A mail, a printed document or a legal page names a thing as the screens do: somebody told by mail that « la limite
+     * de crédit » is passed looks for that field on the customer, where it is called « Plafond de crédit ». The web's
+     * i18n-parity.spec.ts holds the screens to the same words; the Arabic ones follow docs/i18n/ar-glossary.md and are
+     * read without their vowel signs.
+     *
+     * @param list<string> $kept the texts whose words a register or a licence fixes
+     */
+    #[DataProvider('spellingsTheScreensDropped')]
+    public function testAMailADocumentAndALegalPageNameAThingAsTheScreensDo(string $language, string $other, array $kept): void
+    {
+        $texts = [];
+        foreach (glob(self::DIRECTORY."/*.$language.yaml") ?: [] as $path) {
+            $node = Yaml::parseFile($path);
+            self::assertIsArray($node, $path);
+            array_walk_recursive($node, static function (mixed $text) use (&$texts): void {
+                if (\is_string($text)) {
+                    $texts[] = $text;
+                }
+            });
+        }
+        foreach (glob(self::DIRECTORY."/../resources/legal/*.$language.md") ?: [] as $path) {
+            $texts = [...$texts, ...explode("\n", (string) file_get_contents($path))];
+        }
+        self::assertGreaterThan(300, \count($texts), 'the texts are read, so an empty set cannot pass');
+
+        $said = array_values(array_filter($texts, static fn (string $text): bool => 1 === preg_match($other, 'ar' === $language ? (string) preg_replace('/\p{Mn}/u', '', $text) : $text)));
+
+        self::assertSame([], array_values(array_filter($said, static fn (string $text): bool => [] === array_filter($kept, static fn (string $word): bool => str_contains($text, $word)))));
+    }
+
+    /** @return iterable<string, array{string, string, list<string>}> */
+    public static function spellingsTheScreensDropped(): iterable
+    {
+        yield 'Plafond de crédit' => ['fr', '/limites? de crédit/iu', []];
+        yield 'Prix de revient' => ['fr', '/coûts? de revient/iu', []];
+        yield 'E-mail, in French' => ['fr', '/(?<!\p{L})courri(?:er|el)s?(?!\p{L})|(?<![-\p{L}])mails?(?!\p{L}|\.)/iu', []];
+        yield 'Email, in English' => ['en', '/\be-mail|(?<![-\w.])mail(?:s|ed)?\b(?!\.\w)/i', []];
+        yield 'Vendor' => ['en', '/\bsuppliers?\b/i', []];
+        yield 'سقف الائتمان' => ['ar', '/حد (?:ال)?ائتمان/u', []];
+        yield 'وثيقة' => ['ar', '/مستند/u', []];
+        yield 'أداء' => ['ar', '/ضريبة/u', ['مجلة الضريبة']];
+        yield 'وصولات التسليم' => ['ar', '/وصول (?:ال)?تسليم/u', []];
+        yield 'خطايا التأخير' => ['ar', '/غرام(?:ة|ات)/u', []];
+        yield 'شركة' => ['ar', '/مؤسس/u', ['SIREN', 'مؤسسة البرمجيات الحرة']];
     }
 
     /** @return list<string> */

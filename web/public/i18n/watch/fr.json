@@ -54,7 +54,7 @@
       "members": {
         "invitation_unsent": {
           "title": "Invitations non envoyées",
-          "hint": "Des invitations dont le mail n’est pas parti, même après plusieurs essais : la personne n’a reçu aucun lien. Invitez-la de nouveau depuis Membres."
+          "hint": "Des invitations dont l’e-mail n’est pas parti, même après plusieurs essais : la personne n’a reçu aucun lien. Invitez-la de nouveau depuis Membres."
         }
       },
       "expenses": {
@@ -69,8 +69,8 @@
           "hint": "Une réception a changé le prix de revient sous un prix de vente resté le même : ajustez le prix ou gardez-le."
         },
         "to_check": {
-          "title": "Articles à vérifier",
-          "hint": "Un article marqué « À vérifier », ou auquel il manque ce qu’un article demande ici : complétez sa fiche."
+          "title": "Produits à vérifier",
+          "hint": "Un produit marqué « À vérifier », ou auquel il manque ce qu’un produit demande ici : complétez sa fiche."
         }
       },
       "vendor": {
@@ -105,7 +105,7 @@
       "company": {
         "contacts_to_check": {
           "title": "Coordonnées à vérifier",
-          "hint": "Le profil de la société ou des établissements gardent une adresse ou un téléphone que les règles d’aujourd’hui refusent, un téléphone que son pays n’attribue pas, ou un numéro d’identification avec une lettre hors des valeurs connues. Corrigez-les sur leur page."
+          "hint": "Le profil de la société ou des établissements gardent une adresse ou un téléphone que les règles d’aujourd’hui refusent, un téléphone que son pays n’attribue pas, ou un numéro d’immatriculation avec une lettre hors des valeurs connues. Corrigez-les sur leur page."
         }
       },
       "quote": {

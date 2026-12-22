@@ -7,7 +7,7 @@
     "also": "Also:",
     "at_place": "{{quantity}} at {{place}}",
     "separator": ", ",
-    "stray": "Nothing of this article is recorded at this location, which is not its place: recording adds what is counted here and takes nothing away elsewhere.",
+    "stray": "Nothing of this product is recorded at this location, which is not its place: recording adds what is counted here and takes nothing away elsewhere.",
     "home": "Its place:",
     "new_lot": "New lot: {{lot}} will be opened when recorded."
   },

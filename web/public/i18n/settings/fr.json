@@ -81,22 +81,22 @@
       "default_unit_hint": "L’unité qu’un nouveau produit reçoit dans son formulaire, et dans un import de produits quand la ligne n’en donne pas. Un produit déjà créé garde la sienne.",
       "stock_tracking": "Suivre le stock",
       "stock_tracking_hint": "Activé, les marchandises ont un stock que les réceptions, les comptages et les ventes font bouger ; une prestation n’en a jamais. Une catégorie ou un produit peut en décider autrement.",
-      "traceability": "Traçabilité d’un nouvel article",
+      "traceability": "Traçabilité d’un nouveau produit",
       "traceability_hint": "Ce que suit une nouvelle marchandise qui ne le précise pas : rien, le lot de chaque entrée, ou le numéro de série de chaque pièce. Une catégorie peut avoir le sien ; chaque produit garde ensuite le sien.",
       "show_price_excl_tax": "Afficher aussi le prix HT à ce qui fait face au client",
       "show_price_excl_tax_hint": "L’écran client montre toujours le prix TTC ; activé, il montre aussi le prix HT à côté, jamais à sa place.",
       "reference_format": "Format des références générées",
       "reference_format_hint": "Lettres, chiffres et . _ / - autour d’un seul {SEQ} ou {SEQ:n} (n chiffres) : ART-{SEQ:5} donne ART-00042. Une catégorie peut avoir le sien ; le numéro vient d’un seul compteur de l’entreprise.",
       "reference_reserved_on_open": "Prendre la référence à l’ouverture",
-      "reference_reserved_on_open_hint": "La référence est prise dès que la fiche d’un nouvel article s’ouvre, et celle affichée est celle gardée. Une fiche quittée sans être enregistrée laisse son numéro sauté. Un article saisi ou importé entre-temps avec exactement cette référence fait refuser l’enregistrement.",
+      "reference_reserved_on_open_hint": "La référence est prise dès que la fiche d’un nouveau produit s’ouvre, et celle affichée est celle gardée. Une fiche quittée sans être enregistrée laisse son numéro sauté. Un produit saisi ou importé entre-temps avec exactement cette référence fait refuser l’enregistrement.",
       "price_on_cost_change": "Prix après un nouveau coût",
-      "price_on_cost_change_hint": "Quand une réception change le prix de revient d’un article sous son prix de vente : proposer d’ajuster le prix (la marge s’affiche jusqu’à ce que quelqu’un décide), garder le prix, ou suivre la marge.",
+      "price_on_cost_change_hint": "Quand une réception change le prix de revient d’un produit sous son prix de vente : proposer d’ajuster le prix (la marge s’affiche jusqu’à ce que quelqu’un décide), garder le prix, ou suivre la marge.",
       "after_price_restore": "Après « Annuler » d’un prix qui a suivi son coût",
       "after_price_restore_hint": "Quand on remet le prix qu’un nouveau coût avait fait suivre : garder ce prix et clore la revue, comme « Garder le prix », ou rouvrir la revue face au coût contre lequel ce prix avait été fixé, pour décider plus tard.",
       "price_follow_keeps": "Ce que garde un prix qui suit son coût",
       "price_follow_keeps_hint": "Quand un prix est ajusté à un nouveau coût, ou le suit tout seul : garder le taux de marge, le prix étant multiplié comme le coût, ou garder le montant de marge, le prix bougeant d’autant que le coût. Un prix ne descend jamais sous zéro : là où garder le montant l’y mènerait, le taux est gardé.",
       "check_left_out": "Raisons non signalées",
-      "check_left_out_hint": "Ce qu’un article ne signale pas dans « À vérifier » : rien n’est coché par défaut. Une unité, un prix ou un stock qu’un import n’a pas pu confirmer reste toujours signalé.",
+      "check_left_out_hint": "Ce qu’un produit ne signale pas dans « À vérifier » : rien n’est coché par défaut. Une unité, un prix ou un stock qu’un import n’a pas pu confirmer reste toujours signalé.",
       "photo_strip_metadata": "Photos sans leurs métadonnées",
       "photo_strip_metadata_hint": "Retire d’une photo ajoutée ce que l’appareil y a écrit : le lieu de la prise de vue, la date, l’appareil, un commentaire. L’image reste la même. Les photos déjà ajoutées ne changent pas ; les copies affichées n’en portent jamais."
     },
@@ -106,13 +106,13 @@
       "sale_without_stock": "Sortie sans stock enregistré",
       "sale_without_stock_hint": "Quand une facture émise ou un bon de livraison validé dépasse le stock : le laisser passer sous zéro et le signaler, le faire confirmer par qui le peut, ou le refuser. Un établissement ou un rôle peut avoir le sien.",
       "line_in_other_unit": "Ligne dans une autre unité",
-      "line_in_other_unit_hint": "Une ligne d’un article dont le stock est suivi, comptée dans une autre unité que ce stock, ne le fait pas bouger : aucune unité ne se convertit en une autre. La laisser passer et le signaler, ou la refuser à la validation d’un bon de livraison et à l’émission d’une facture.",
+      "line_in_other_unit_hint": "Une ligne d’un produit dont le stock est suivi, comptée dans une autre unité que ce stock, ne le fait pas bouger : aucune unité ne se convertit en une autre. La laisser passer et le signaler, ou la refuser à la validation d’un bon de livraison et à l’émission d’une facture.",
       "named_lot_unavailable": "Lot nommé indisponible",
       "named_lot_unavailable_hint": "Une ligne qui nomme son lot prend ce lot et aucun autre : ce qu’il ne contient pas là d’où partent les marchandises, ou tout s’il est périmé sans avoir été libéré, ne bouge pas. La laisser passer et le signaler, ou refuser la vente à la validation d’un bon de livraison et à l’émission d’une facture.",
       "exit_order": "Ordre de sortie du stock",
-      "exit_order_hint": "D’où une vente prend ses marchandises dans un établissement : les emplacements de l’article dans leur ordre puis l’emplacement par défaut, ou l’emplacement par défaut d’abord, là où arrivent les réceptions.",
+      "exit_order_hint": "D’où une vente prend ses marchandises dans un établissement : les emplacements du produit dans leur ordre puis l’emplacement par défaut, ou l’emplacement par défaut d’abord, là où arrivent les réceptions.",
       "shortage_place": "Manque compté sur",
-      "shortage_place_hint": "Ce qu’aucun emplacement ne contient sort quand même et laisse un stock négatif : sur l’emplacement principal de l’article, là où il vit, ou sur l’emplacement par défaut de l’établissement.",
+      "shortage_place_hint": "Ce qu’aucun emplacement ne contient sort quand même et laisse un stock négatif : sur l’emplacement principal du produit, là où il vit, ou sur l’emplacement par défaut de l’établissement.",
       "quarantine_on_hand": "Quarantaine dans le stock disponible",
       "quarantine_on_hand_hint": "Les marchandises en quarantaine attendent une décision : les laisser hors du stock qui déclenche le point de commande et les jours restants de « À surveiller », et de celui qu’annoncent les documents, les produits de remplacement et l’écran client, ou les compter, là où elles reviennent presque toujours. Une livraison ne les prend jamais."
     },
@@ -232,7 +232,7 @@
           "refuse": "Refuser"
         },
         "exit_order": {
-          "homes_first": "Emplacements de l’article d’abord",
+          "homes_first": "Emplacements du produit d’abord",
           "default_first": "Emplacement par défaut d’abord"
         },
         "shortage_place": {
@@ -717,7 +717,7 @@
       "products_unpriced_inactive": "Importer désactivés les produits sans prix",
       "products_unpriced_inactive_hint": "Activé, un nouveau produit importé sans prix de vente est créé à 0 et désactivé : aucun document ne le vend avant que son prix soit saisi. L’écran d’import part de ce choix ; chaque import peut le changer.",
       "products_below_cost": "Prix importé sous le coût",
-      "products_below_cost_hint": "Quand un import de produits donne un prix de vente sous le coût de revient : importer la ligne en la signalant, ou la refuser. Seul qui voit les coûts est concerné ; chaque import peut changer ce choix.",
+      "products_below_cost_hint": "Quand un import de produits donne un prix de vente sous le prix de revient : importer la ligne en la signalant, ou la refuser. Seul qui voit les coûts est concerné ; chaque import peut changer ce choix.",
       "products_excess_decimals": "Prix importé à plus de quatre décimales",
       "products_excess_decimals_hint": "Un prix ou un coût garde quatre décimales : la ligne d’import qui en écrit plus est refusée, ou arrondie en disant le montant retenu. Chaque import peut changer ce choix.",
       "repeat_file": "Même fichier importé deux fois",
@@ -773,7 +773,7 @@
     },
     "price_list": {
       "same_kind_tie": "Deux listes de prix du même type",
-      "same_kind_tie_hint": "Quand deux listes du même type (pour le client, pour son groupe ou pour tous) donnent un prix au même article : le prix le plus bas l’emporte, ou le plus haut, pour une entreprise dont les listes ajoutent un supplément. L’ordre de création des listes ne compte jamais."
+      "same_kind_tie_hint": "Quand deux listes du même type (pour le client, pour son groupe ou pour tous) donnent un prix au même produit : le prix le plus bas l’emporte, ou le plus haut, pour une entreprise dont les listes ajoutent un supplément. L’ordre de création des listes ne compte jamais."
     },
     "accounting_export": {
       "account_codes": "Comptes dans les fichiers comptables",

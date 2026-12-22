@@ -112,7 +112,7 @@ test('a scan waits for a fade in the page itself, as a field error arrives', asy
   await page.evaluate(() => {
     const said = document.createElement('p');
     said.dataset['testid'] = 'staged-fade';
-    said.textContent = 'Ce code est déjà celui d’un autre article.';
+    said.textContent = 'Ce code est déjà celui d’un autre produit.';
     document.querySelector('main')?.append(said);
     said.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 3000 });
   });

@@ -39,7 +39,7 @@ const FR = {
     recent: {
       subjects: {
         product_category:
-          '{{count}} {count, plural, one {catégorie d’articles} other {catégories d’articles}}',
+          '{{count}} {count, plural, one {catégorie de produits} other {catégories de produits}}',
       },
     },
   },
@@ -101,7 +101,7 @@ describe('RecordMergeDialog', () => {
 
   it('names the records in its title and keeps the first ticked unless told otherwise', () => {
     expect(root.querySelector('[data-testid="record-merge-title"]')?.textContent).toContain(
-      'Fusionner 3 catégories d’articles',
+      'Fusionner 3 catégories de produits',
     );
     expect(root.querySelector('[data-testid="record-merge-keep-c1"] input')).toHaveProperty(
       'checked',

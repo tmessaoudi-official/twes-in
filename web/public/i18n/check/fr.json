@@ -11,11 +11,11 @@
       "unit_to_confirm": "Unité à confirmer",
       "to_count": "À compter",
       "name_doubtful": "Nom douteux",
-      "identifier_missing": "Numéro d’identification manquant",
+      "identifier_missing": "Numéro d’immatriculation manquant",
       "kept_email": "E-mail que les règles d’aujourd’hui refusent",
       "kept_phone": "Téléphone que les règles d’aujourd’hui refusent",
       "kept_phone_outside_ranges": "Téléphone que son pays n’attribue pas, gardé par la plateforme",
-      "kept_identifiers": "Numéro d’identification gardé avec une lettre hors des valeurs connues"
+      "kept_identifiers": "Numéro d’immatriculation gardé avec une lettre hors des valeurs connues"
     },
     "marked": "Marqué à la main",
     "filter": {
@@ -26,7 +26,7 @@
     },
     "form": {
       "section": "À vérifier",
-      "to_check_hint": "Marque l’article pour y revenir ; la note dit pourquoi.",
+      "to_check_hint": "Marque le produit pour y revenir ; la note dit pourquoi.",
       "zero_price_hint": "Un prix de 0 voulu (cadeau, échantillon) n’est plus signalé, jusqu’à ce que le prix change.",
       "to_check_hint_vendor": "Marque le fournisseur pour y revenir ; la note dit pourquoi.",
       "to_check_hint_customer": "Marque le client pour y revenir ; la note dit pourquoi.",
@@ -34,7 +34,7 @@
     },
     "panel": {
       "title": "À vérifier",
-      "missing": "Il manque à cet article :",
+      "missing": "Il manque à ce produit :",
       "missing_vendor": "À revoir sur ce fournisseur :",
       "missing_customer": "Il manque à ce client :",
       "kept_company": "À revoir sur cette entreprise :",

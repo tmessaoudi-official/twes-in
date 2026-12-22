@@ -11,11 +11,11 @@
       "unit_to_confirm": "وحدة القيس للتأكيد",
       "to_count": "للعدّ",
       "name_doubtful": "اسم مشكوك فيه",
-      "identifier_missing": "رقم التعريف ناقص",
+      "identifier_missing": "رقم التسجيل ناقص",
       "kept_email": "بريد إلكتروني ترفضه قواعد اليوم",
       "kept_phone": "هاتف ترفضه قواعد اليوم",
       "kept_phone_outside_ranges": "هاتف لا يمنحه بلده، احتفظت به المنصة",
-      "kept_identifiers": "رقم تعريف محفوظ بحرف خارج القيم المعروفة"
+      "kept_identifiers": "رقم تسجيل محفوظ بحرف خارج القيم المعروفة"
     },
     "marked": "عليه علامة يدوية",
     "filter": {
@@ -38,8 +38,8 @@
       "missing_vendor": "ما يجب مراجعته لدى هذا المزوّد:",
       "missing_customer": "ينقص هذا الحريف:",
       "kept_company": "للمراجعة في هذه الشركة:",
-      "kept_establishment": "للمراجعة في هذه المؤسسة:",
-      "kept_establishments": "للمراجعة في هذه المؤسسات:"
+      "kept_establishment": "للمراجعة في هذا الفرع:",
+      "kept_establishments": "للمراجعة في هذه الفروع:"
     },
     "identifier_named": "ينقص: {{identifier}}",
     "establishment_kept_email": "{{establishment}}: بريد إلكتروني ترفضه قواعد اليوم",

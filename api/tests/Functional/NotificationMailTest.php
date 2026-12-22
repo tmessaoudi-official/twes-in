@@ -142,7 +142,7 @@ final class NotificationMailTest extends ApiTestCase
         self::assertStringNotContainsString('line_date_order', $bodies['lea@twes.local'], 'a refusal is said in words');
         self::assertStringContainsString("n’ont pas pu être préparés\u{a0}: les règles des factures ont refusé le brouillon.", $bodies['lea@twes.local']);
         self::assertStringContainsString('could not be drafted: the unit UN is missing from your units.', $bodies['sam@twes.local']);
-        self::assertStringContainsString('الضريبة TVA19 مسحوبة', $bodies['sami@twes.local']);
+        self::assertStringContainsString('الأداء TVA19 مسحوب', $bodies['sami@twes.local']);
     }
 
     public function testAnOlderNoticeWithoutItsDecimalsKeepsItsAmountsAsSent(): void

@@ -1,12 +1,12 @@
 {
   "notification_stop": {
-    "title": "Stop receiving this e-mail",
-    "intro": "This link stops one kind of notification from being e-mailed to you, in one company only. The app’s bell still counts it.",
-    "submit": "Stop receiving this e-mail",
-    "done": "Done: this kind of notification will no longer be e-mailed to you. You can turn it back on in My account › Notifications.",
+    "title": "Stop receiving this email",
+    "intro": "This link stops one kind of notification from being emailed to you, in one company only. The app’s bell still counts it.",
+    "submit": "Stop receiving this email",
+    "done": "Done: this kind of notification will no longer be emailed to you. You can turn it back on in My account › Notifications.",
     "account": "Open My account › Notifications",
     "errors": {
-      "link_not_usable": "This link can no longer be used: this kind of notification is no longer told to you there. Choose your e-mails in My account › Notifications.",
+      "link_not_usable": "This link can no longer be used: this kind of notification is no longer told to you there. Choose your emails in My account › Notifications.",
       "too_many_attempts": "Too many attempts. {{retry}}",
       "network": "The server is not answering. Try again."
     }

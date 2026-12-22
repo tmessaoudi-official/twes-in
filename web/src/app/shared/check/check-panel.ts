@@ -26,7 +26,7 @@ export class CheckPanel {
   readonly items = input.required<readonly CheckItem[]>();
   readonly marked = input(false);
   readonly note = input<string | null>(null);
-  /** The line above the reasons, which names the record: « Il manque à cet article : ». */
+  /** The line above the reasons, which names the record: « Il manque à ce produit : ». */
   readonly heading = input.required<string>();
   /** The prefix of the panel's test ids, the subject's own. */
   readonly testId = input.required<string>();

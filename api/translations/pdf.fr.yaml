@@ -8,7 +8,7 @@ format:
     list_separator: ', '
 company:
     phone: 'Tél.'
-    email: 'Courriel'
+    email: 'E-mail'
 delivery_note:
     title: 'Bon de livraison'
     customer: 'Client'

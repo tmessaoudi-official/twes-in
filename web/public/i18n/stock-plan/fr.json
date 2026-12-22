@@ -3,7 +3,7 @@
     "plan": {
       "title": "Plan du stock",
       "floors": "Étages",
-      "no_floor": "Le plan montre où chaque article est rangé, étage par étage. Il se dessine en trois temps :",
+      "no_floor": "Le plan montre où chaque produit est rangé, étage par étage. Il se dessine en trois temps :",
       "drawn": "Dessiné sur cet étage",
       "chosen": "{{count}} {count, plural, one {rectangle choisi} other {rectangles choisis}}",
       "let_go": "Tout désélectionner",
@@ -152,7 +152,7 @@
       "arrange_hint": "Glissez une forme pour la déplacer, ses poignées pour la redimensionner ; rien n’est enregistré avant Enregistrer.",
       "read_note": "Lecture : rien ne bouge en touchant le plan",
       "press_hint": "Appuyez sur un emplacement pour voir ce qu’il contient.",
-      "holds": "{{count}} {count, plural, one {article} other {articles}}",
+      "holds": "{{count}} {count, plural, one {produit} other {produits}}",
       "keys_hint": "Molette ou + / − pour approcher, flèches pour se déplacer",
       "board": "Plan de l’étage. + et − pour approcher, flèches pour se déplacer.",
       "pan": {
@@ -178,10 +178,10 @@
         "close": "Fermer"
       },
       "search": {
-        "label": "Chercher un article",
+        "label": "Chercher un produit",
         "hint": "Référence, nom ou code-barres, ou scannez",
-        "none_found": "Aucun article suivi en stock",
-        "nowhere": "Aucun stock n’est enregistré pour cet article.",
+        "none_found": "Aucun produit suivi en stock",
+        "nowhere": "Aucun stock n’est enregistré pour ce produit.",
         "places_here": "{{count}} {count, plural, one {endroit} other {endroits}} sur cet étage",
         "places_elsewhere": "{{count}} {count, plural, one {autre} other {autres}} sur d’autres étages",
         "undrawn": "{{quantity}} {{unit}} dans des emplacements non dessinés : {{codes}}",
@@ -189,18 +189,18 @@
         "where": "Où elle se trouve",
         "line": "{{code}} : {{quantity}}",
         "floor_total": "Total sur cet étage : {{quantity}} {{unit}}",
-        "open_product": "Fiche article",
+        "open_product": "Fiche produit",
         "clear": "Effacer la recherche",
         "scanned": "Cherché sur le plan : {{name}}.",
         "note_title": "Bon de livraison {{note}}",
-        "lines_title": "{{count}} {count, plural, one {article} other {articles}} à trouver",
+        "lines_title": "{{count}} {count, plural, one {produit} other {produits}} à trouver",
         "note_lines": "{{count}} {count, plural, one {ligne} other {lignes}}",
         "note_nowhere": "{{count}} {count, plural, one {ligne introuvable} other {lignes introuvables}} sur le plan",
         "where_lines": "Où prendre chaque ligne",
-        "line_nowhere": "Aucun stock n’est enregistré pour cet article.",
+        "line_nowhere": "Aucun stock n’est enregistré pour ce produit.",
         "lines_badge": "{{count}} {count, plural, one {ligne} other {lignes}}",
-        "unknown_product": "Article introuvable",
-        "nowhere_drawn": "Cet article n’est sur aucun emplacement dessiné.",
+        "unknown_product": "Produit introuvable",
+        "nowhere_drawn": "Ce produit n’est sur aucun emplacement dessiné.",
         "open_stock": "Voir son stock"
       },
       "volume": {
@@ -245,7 +245,7 @@
       "new_location_hint": "Proposé après le dernier de cette nature ; il est placé dans la zone où il est dessiné.",
       "line": {
         "actions": "Actions pour {{name}}",
-        "open": "Ouvrir l’article",
+        "open": "Ouvrir le produit",
         "move": "Déplacer vers…",
         "count": "Compter ici…",
         "receive": "Recevoir ici…"

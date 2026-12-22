@@ -50,15 +50,21 @@ the IRPP/IS code, published in the Journal officiel, was not read). A term marke
 | facture d'avoir, avoir | فاتورة تعديلية | `[Unverified]` alternative « إشعار دائن » |
 | devis | عرض سعر | `[Unverified]` |
 | bon de livraison | وصل تسليم | `[Unverified]` |
+| bons de livraison | وصولات التسليم, never « وصول التسليم », which reads as an access (« وصول الدعم ») | `[Unverified]` |
 | commande fournisseur | طلبية لدى مزوّد; the list « طلبيات المزوّدين » | `[Unverified]` |
 | réception (of goods) | استلام | |
 | Reçu par (who received a document's goods) | المستلم; « مستلم البضاعة » in a sentence | `[Unverified]` |
 | franchise en base | الإعفاء الأساسي | `[Unverified]` French regime, rarely seen in Arabic |
 | autoliquidation | التصفية الذاتية للأداء | `[Unverified]` |
 | échéance | أجل الاستحقاق | |
+| clôture (of the accounts) | ختم الحسابات, « مختومة »; « إقفال » is for an order the rest of which will not come | `[Unverified]` |
 | paiement | دفع | |
+| plafond de crédit | سقف الائتمان | `[Unverified]` |
+| pénalités de retard, frais de retard | خطايا التأخير، مصاريف التأخير | `[Unverified]` the first a rate the invoice states, the second an amount a reminder adds |
+| chèque, traite | صك، كمبيالة; never « شيك » | `[Unverified]` |
+| taxe | أداء، أداءات; « ضريبة » only for the income tax and in a law's own title | `[Unverified]` |
 | remise | تخفيض | |
-| prix de revient | سعر الكلفة | |
+| prix de revient, coût | سعر الكلفة، كلفة; never « تكلفة » | |
 | marge | الهامش | |
 | liste de prix | قائمة أسعار | |
 | numérotation, série | الترقيم، سلسلة الترقيم | |
@@ -72,19 +78,26 @@ the IRPP/IS code, published in the Journal officiel, was not read). A term marke
 |---|---|
 | client, clients | حريف، حرفاء |
 | fournisseur | مزوّد، مزوّدون |
-| société, entreprise | شركة |
-| établissement | فرع |
+| société, entreprise | شركة, never « مؤسسة » |
+| établissement | فرع, never « مؤسسة » but in a registration number’s own part (« رقم المؤسسة ») |
+| raison sociale | الاسم الاجتماعي; « الاسم التجاري » is a trade name |
+| numéro d'immatriculation | رقم التسجيل |
 | membre, rôle, permission | عضو، دور، صلاحية |
 | propriétaire (of a company) | المالك |
 | opérateur (of the platform) | مشغّل المنصّة |
 | produit, référence | منتج، مرجع |
-| stock, emplacement, dépôt | مخزون، موقع، مخزن |
+| stock, emplacement, dépôt | مخزون، موقع، مخزن; « موضع » is a place drawn on the plan |
+| seuil de réapprovisionnement | عتبة إعادة التزوّد |
 | inventaire | جرد |
 | lot, numéro de série | دفعة، رقم تسلسلي |
 | code-barres | رمز شريطي |
 | unité | وحدة قيس |
 | dépense, catégorie | مصروف، صنف |
 | rapport | تقرير |
+| document | وثيقة, never « مستند » |
+| filtre | عوامل التصفية |
+| journal d'activité | سجلّ النشاط |
+| application | التطبيق, never « التطبيقة » |
 | module | وحدة (module) — « الوحدات » in the menu |
 | Accueil | الرئيسية |
 | Paramètres | الإعدادات |
@@ -93,7 +106,7 @@ the IRPP/IS code, published in the Journal officiel, was not read). A term marke
 | Premiers pas | الخطوات الأولى |
 | Se connecter, Se déconnecter | تسجيل الدخول، تسجيل الخروج |
 | mot de passe, clé d'accès (passkey) | كلمة المرور، مفتاح المرور |
-| double authentification | التحقق بخطوتين |
+| vérification en deux étapes | التحقق بخطوتين |
 | code de secours | رمز النجدة، رموز النجدة — never « رمز الاسترداد » nor « رمز احتياطي » |
 | Enregistrer, Supprimer, Modifier | حفظ، حذف، تعديل |
 | Importer, Exporter | استيراد، تصدير |

@@ -19,7 +19,7 @@
         "reopened": "أعاد فتح الشركة",
         "approved": "وافق على الشركة",
         "created": "أنشأ الشركة",
-        "period_closed": "أقفل فترة",
+        "period_closed": "ختم فترة",
         "rejected": "رفض الشركة",
         "restored": "أعاد الوصول إلى الشركة",
         "suspended": "علّق الشركة",
@@ -269,8 +269,8 @@
         "set": "حدّد الموقع المعتاد للمنتج"
       },
       "product_reorder_point": {
-        "cleared": "أزال حدّ إعادة التزويد للمنتج",
-        "set": "حدّد حدّ إعادة التزويد للمنتج"
+        "cleared": "أزال عتبة إعادة التزوّد للمنتج",
+        "set": "حدّد عتبة إعادة التزوّد للمنتج"
       },
       "signup": {
         "completed": "أنهى تسجيله"
@@ -350,7 +350,7 @@
       "import_run": "استيراد",
       "payment_declaration": "دفعة مصرّح بها",
       "product_home_location": "الموقع المعتاد",
-      "product_reorder_point": "حدّ إعادة التزويد",
+      "product_reorder_point": "عتبة إعادة التزوّد",
       "signup": "تسجيل",
       "stock": "مخزون",
       "stock_movement": "حركة مخزون",

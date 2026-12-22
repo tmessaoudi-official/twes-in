@@ -71,7 +71,7 @@
       "make": {
         "action": "Rendre récurrente",
         "title": "Quand préparer la copie",
-        "intro": "Chaque échéance prépare un brouillon copié de cette dépense, daté du jour, sans sa référence, ses pièces jointes ni son règlement. Rien n’est enregistré sans vous.",
+        "intro": "Chaque échéance prépare un brouillon copié de cette dépense, daté du jour, sans sa référence, ses pièces jointes ni son paiement. Rien n’est enregistré sans vous.",
         "confirm": "Rendre récurrente"
       },
       "revise": {

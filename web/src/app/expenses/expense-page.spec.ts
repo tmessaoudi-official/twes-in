@@ -65,7 +65,7 @@ class StaticLoader implements TranslateLoader {
           one_vat_rate:
             'Une ligne porte un seul taux de TVA\u00a0: pour deux taux, faites deux lignes.',
           printed_tax_off: 'Ce montant s’écarte de plus de {{tolerance}} de ce que donne le taux.',
-          paid_before_expense: 'Date de règlement refusée : le jour de la dépense au plus tôt.',
+          paid_before_expense: 'Date de paiement refusée : le jour de la dépense au plus tôt.',
           invalid_withholding_rate:
             'Retenue refusée : un pourcentage de 0 à 100, trois décimales au plus.',
           expense_paid_already: 'Cette dépense est déjà payée.',
@@ -603,7 +603,7 @@ describe('ExpensePage', () => {
     await settle();
 
     expect(q('field-error-paidOn')?.textContent?.trim()).toBe(
-      'Date de règlement refusée : le jour de la dépense au plus tôt.',
+      'Date de paiement refusée : le jour de la dépense au plus tôt.',
     );
     expect(q('field-error-withholdingRate')?.textContent?.trim()).toBe(
       'Retenue refusée : un pourcentage de 0 à 100, trois décimales au plus.',

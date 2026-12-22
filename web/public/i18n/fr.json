@@ -104,7 +104,7 @@
       "stock_quantity": "18 unités",
       "stock_threshold": "Sous le seuil de 25 unités"
     },
-    "demo_banner": "Démo : une entreprise fictive. Aucun courrier ne part, aucun document n’a de valeur fiscale, et tout disparaît à la déconnexion.",
+    "demo_banner": "Démo : une entreprise fictive. Aucun e-mail ne part, aucun document n’a de valeur fiscale, et tout disparaît à la déconnexion.",
     "demo_banner_mails": "Voir les courriers"
   },
   "hello": {
@@ -160,7 +160,7 @@
       "credit": "Créer et émettre un avoir"
     },
     "payment": {
-      "write": "Enregistrer et supprimer les règlements",
+      "write": "Enregistrer et supprimer les paiements",
       "remove": "Supprimer les chèques et traites en portefeuille"
     },
     "product": {
@@ -219,13 +219,13 @@
     "unread_elsewhere": "{{count}} {count, plural, one {notification non lue} other {notifications non lues}} dans vos autres entreprises",
     "profile": {
       "title": "Profil de la société",
-      "intro": "Ce que les documents de la société disent d’elle : identité, identifiants, adresse, coordonnées, banque et mentions imprimées.",
+      "intro": "Ce que les documents de la société disent d’elle : identité, numéros d’immatriculation, adresse, coordonnées, banque et mentions imprimées.",
       "saved": "Le profil a été enregistré.",
       "no_company": "Choisissez d’abord une société.",
       "forbidden": "Modifier le profil de la société demande la permission des paramètres.",
       "sections": {
         "identity": "Identité",
-        "identifiers": "Identifiants",
+        "identifiers": "Numéros d’immatriculation",
         "address": "Adresse",
         "contact": "Coordonnées",
         "banking": "Banque",
@@ -271,7 +271,7 @@
         "stampAuthorization": "Autorisation (numéro et date)"
       },
       "errors": {
-        "invalid": "Le profil a été refusé. Vérifiez les identifiants, l’IBAN et le BIC.",
+        "invalid": "Le profil a été refusé. Vérifiez les numéros d’immatriculation, l’IBAN et le BIC.",
         "not_found": "Société introuvable.",
         "network": "Le serveur est injoignable.",
         "forbidden": "Votre rôle dans cette entreprise ne le permet pas.",
@@ -654,7 +654,7 @@
       "company_removal_near": "{{company}}, fermée, sera supprimée définitivement avec toutes ses données après le {{retain_until}}. Téléchargez d’ici là ce que vous devez garder.",
       "stock_count_difference": "Le comptage de {{product}} ({{reference}}) à {{location}} a trouvé un écart de {{difference}}.",
       "stock_low": "{{product}} ({{reference}}) est tombé à {{on_hand}} à {{establishment}}, au niveau ou sous son seuil de réapprovisionnement de {{point}}.",
-      "invoice_credit_limit_passed": "{{customer}} dépasse sa limite de crédit : {{owed}} {{currency}} dus pour {{limit}} après la facture {{number}}.",
+      "invoice_credit_limit_passed": "{{customer}} dépasse son plafond de crédit : {{owed}} {{currency}} dus pour {{limit}} après la facture {{number}}.",
       "invoice_late_fee_drafted": "Relance {{stage}} à faire : la facture {{number}} de {{customer}}, {{amount_due}} {{currency}}, a {{days_late}} {days_late, plural, one {jour} other {jours}} de retard. Frais de retard de {{late_fee}} {{currency}} préparés en brouillon.",
       "invoice_late_fee_not_drafted": "Relance {{stage}} à faire : la facture {{number}} de {{customer}}, {{amount_due}} {{currency}}, a {{days_late}} {days_late, plural, one {jour} other {jours}} de retard. Les frais de retard de {{late_fee}} {{currency}} n’ont pas pu être préparés : préparez-les à la main, ou voyez les frais de retard dans les paramètres.",
       "invoice_late_fee_not_drafted_unit_missing": "Relance {{stage}} à faire : la facture {{number}} de {{customer}}, {{amount_due}} {{currency}}, a {{days_late}} {days_late, plural, one {jour} other {jours}} de retard. Les frais de retard de {{late_fee}} {{currency}} n’ont pas pu être préparés : l’unité {{code}} manque à vos unités. Préparez-les à la main, ou voyez les frais de retard dans les paramètres.",
@@ -668,7 +668,7 @@
       "stock_imported": "Un import de stock a trouvé {{differences}} {differences, plural, one {écart} other {écarts}} sur {{counted}} {counted, plural, one {ligne comptée} other {lignes comptées}}.",
       "installation_update_available": "La version {{version}} est disponible ; cet ordinateur tourne sur la {{previous}}. Demandez à qui gère l’installation de la mettre à jour.",
       "installation_rolled_back": "La mise à jour vers {{version}} ne répondait pas : {{previous}} a repris. Sauvegarde d’avant : {{label}}.",
-      "installation_update_failed": "La mise à jour vers {{version}} a échoué et {{previous}} ne répond pas : restaurez la sauvegarde {{label}} (commandes dans le courriel).",
+      "installation_update_failed": "La mise à jour vers {{version}} a échoué et {{previous}} ne répond pas : restaurez la sauvegarde {{label}} (commandes dans l’e-mail).",
       "installation_update_refused": "La mise à jour vers {{version}} a été refusée : elle n’est pas signée par la clé de publication de cette installation. Rien n’a changé.",
       "installation_update_behind": "La mise à jour vers {{version}} a été refusée : elle ne contient pas {{running}}, qui tourne ici, et la prendre ramènerait un code plus ancien. Rien n’a changé.",
       "installation_unhealthy": "Le contrôle de santé de l’installation échoue : {{check}}.",
@@ -692,7 +692,7 @@
       "stock_document_moved_no_stock": "Document : stock non mis à jour",
       "stock_count_difference": "Écart de comptage",
       "stock_low": "Stock sous le seuil de réapprovisionnement",
-      "invoice_credit_limit_passed": "Limite de crédit dépassée",
+      "invoice_credit_limit_passed": "Plafond de crédit dépassé",
       "invoice_reminder_due": "Relance à faire",
       "invoice_late_fee_drafted": "Frais de retard préparés",
       "invoice_late_fee_not_drafted": "Frais de retard non préparés",
@@ -1874,7 +1874,7 @@
       "reference_taken": "Un autre produit porte déjà cette référence.",
       "name_taken": "Une autre catégorie porte déjà ce nom.",
       "invalid": "La modification a été refusée. Vérifiez l’unité, les prix et les taxes.",
-      "barcode_taken": "Ce code est déjà celui d’un autre article.",
+      "barcode_taken": "Ce code est déjà celui d’un autre produit.",
       "settled": "La marge de ce produit a déjà été traitée.",
       "not_restorable": "Le prix de ce produit a changé depuis : il n’a pas été remis."
     },
@@ -1916,7 +1916,7 @@
       }
     },
     "homes": {
-      "intro": "L’emplacement que la réception proposera pour cet article, par établissement, dans l’ordre : le premier est le principal. Ce n’est qu’une proposition : le stock peut être mis ailleurs.",
+      "intro": "L’emplacement que la réception proposera pour ce produit, par établissement, dans l’ordre : le premier est le principal. Ce n’est qu’une proposition : le stock peut être mis ailleurs.",
       "none": "Aucun emplacement habituel pour l’instant.",
       "location": "Emplacement",
       "add": "Ajouter",
@@ -1934,7 +1934,7 @@
       "title": "Seuils de réapprovisionnement",
       "intro": "La quantité à laquelle, ou sous laquelle, le produit est à racheter, par établissement. Vide : aucune alerte.",
       "quantity": "Seuil",
-      "hint": "Dans l’unité de l’article.",
+      "hint": "Dans l’unité du produit.",
       "save": "Enregistrer",
       "clear": "Retirer le seuil",
       "none": "Aucun seuil",
@@ -1946,7 +1946,7 @@
       "put_back": "Le seuil a été remis."
     },
     "barcodes": {
-      "intro": "Les codes que la douchette lit pour cet article : son code à l’unité, les colis qui en comptent plusieurs d’un coup, le code du carton de son fournisseur, un code que vous avez imprimé. Un code n’appartient qu’à un seul article de l’entreprise.",
+      "intro": "Les codes que la douchette lit pour ce produit : son code à l’unité, les colis qui en comptent plusieurs d’un coup, le code du carton de son fournisseur, un code que vous avez imprimé. Un code n’appartient qu’à un seul produit de l’entreprise.",
       "none": "Aucun code pour l’instant.",
       "scan": "Scannez ou tapez un code",
       "scan_hint": "Entrée ou « Ajouter » le met dans la liste, puis « Enregistrer ». Une douchette tape le code et Entrée d’elle-même.",
@@ -1963,7 +1963,7 @@
         "internal": "Code interne"
       },
       "duplicate": "Ce code est déjà dans la liste, ligne {{row}}.",
-      "taken": "Ce code est déjà celui de l’article {{reference}}.",
+      "taken": "Ce code est déjà celui du produit {{reference}}.",
       "refused": "Ce code a été refusé.",
       "saved": "Codes enregistrés.",
       "changed_since": "Les codes ont aussi été modifiés dans la version enregistrée.",
@@ -1978,9 +1978,9 @@
     },
     "scan": {
       "title": "Code scanné",
-      "loading": "Recherche de l’article…",
-      "none": "Aucun article de l’entreprise ne répond à ce code.",
-      "retired": "Article retiré de la vente",
+      "loading": "Recherche du produit…",
+      "none": "Aucun produit de l’entreprise ne répond à ce code.",
+      "retired": "Produit retiré de la vente",
       "enters": "{{role}} : une lecture compte {{quantity}} {quantity, plural, one {pièce} other {pièces}}.",
       "lot": "Lot",
       "use_by": "À utiliser avant le",
@@ -1995,10 +1995,10 @@
         "invoice": "Nouvelle facture",
         "delivery_note": "Nouveau bon de livraison",
         "quote": "Nouveau devis",
-        "create": "Créer l’article",
-        "attach": "Ajouter à un article"
+        "create": "Créer le produit",
+        "attach": "Ajouter à un produit"
       },
-      "attach_label": "Article auquel ajouter ce code",
+      "attach_label": "Produit auquel ajouter ce code",
       "held_here": "Ce code est déjà celui de ce produit.",
       "held_elsewhere": "Ce code est déjà celui de {{reference}} : il ne peut pas aller aussi sur {{here}}."
     },
@@ -2055,7 +2055,7 @@
       }
     },
     "photos": {
-      "intro": "Jusqu’à {{max}} {max, plural, one {photo} other {photos}} ; la principale est celle qu’on voit partout où l’article est choisi ou montré, jamais sur un document imprimé. Glissez une photo, ou utilisez les flèches, pour changer l’ordre.",
+      "intro": "Jusqu’à {{max}} {max, plural, one {photo} other {photos}} ; la principale est celle qu’on voit partout où le produit est choisi ou montré, jamais sur un document imprimé. Glissez une photo, ou utilisez les flèches, pour changer l’ordre.",
       "none": "Aucune photo pour l’instant.",
       "column": "Photo",
       "add": "Ajouter une photo",
@@ -2067,7 +2067,7 @@
       "earlier": "Avancer la photo {{name}}",
       "later": "Reculer la photo {{name}}",
       "remove": "Retirer la photo {{name}}",
-      "full": "Cet article a déjà {{max}} {max, plural, one {photo} other {photos}} : retirez-en une pour en ajouter une autre.",
+      "full": "Ce produit a déjà {{max}} {max, plural, one {photo} other {photos}} : retirez-en une pour en ajouter une autre.",
       "added": "Photo ajoutée.",
       "main_set": "Photo principale changée.",
       "reordered": "Photos réordonnées.",
@@ -2077,7 +2077,7 @@
         "not_a_picture": "Une photo est une image JPEG, PNG ou WebP.",
         "too_large": "Une photo pèse au plus {{megabytes}} Mo.",
         "too_many_pixels": "Une photo compte au plus {{maxMegapixels}} mégapixels.",
-        "too_many_photos": "Un article a au plus {{max}} {max, plural, one {photo} other {photos}}.",
+        "too_many_photos": "Un produit a au plus {{max}} {max, plural, one {photo} other {photos}}.",
         "unreadable": "La photo ne se lit pas jusqu’au bout : enregistrez-la à nouveau, puis envoyez-la.",
         "changed": "Les photos ont changé entre-temps ; elles sont à jour maintenant.",
         "not_found": "Cette photo n’existe plus.",
@@ -2277,7 +2277,7 @@
       "invoice": "Facture",
       "credit_note": "Avoir",
       "cost_correction": "Correction du coût des ventes",
-      "merge": "Fusion d’articles",
+      "merge": "Fusion de produits",
       "import_undo": "Import annulé",
       "import_redo": "Import rétabli",
       "reversal": "Annulation d’un mouvement"
@@ -2317,7 +2317,7 @@
       }
     },
     "scan": {
-      "filled": "{{name}} : article, lot et quantité remplis.",
+      "filled": "{{name}} : produit, lot et quantité remplis.",
       "location_set": "{{name}} : emplacement rempli.",
       "location_ambiguous": "Le code « {{code}} » est celui d’un emplacement dans plusieurs établissements : scannez l’étiquette de l’emplacement."
     },
@@ -2332,7 +2332,7 @@
       "counted_invalid": "Un nombre, zéro compris, avec trois décimales au plus, par exemple 12 ou 2,5.",
       "remove": "Retirer la ligne",
       "record": "Enregistrer le comptage",
-      "incomplete": "Chaque ligne a besoin d’une quantité, et d’un lot pour un article suivi.",
+      "incomplete": "Chaque ligne a besoin d’une quantité, et d’un lot pour un produit suivi.",
       "recorded": "Comptage enregistré : {{count}} {count, plural, one {ligne} other {lignes}}.",
       "at_location": "Comptage à : {{name}}.",
       "tallied": "{{name}} : {{quantity}} {quantity, plural, one {compté} other {comptés}}.",
@@ -2811,12 +2811,12 @@
       "whole_number_between": "Attendu : un nombre entier de {{min}} à {{max}}.",
       "first_day_past": "Ce premier jour est déjà passé : choisissez aujourd’hui ou un jour suivant.",
       "last_day_before_first": "Le dernier jour vient le premier jour ou après : choisissez une date de fin plus tardive.",
-      "not_copiable": "Un avoir, une facture d’acompte ou une facture annulée ne se répète pas : choisissez une autre facture modèle.",
+      "not_copiable": "Un avoir, une facture d’acompte ou une facture abandonnée ne se répète pas : choisissez une autre facture modèle.",
       "unknown_group": "L’entreprise n’a aucun groupe nommé « {{name}} ». Créez-le d’abord.",
       "unknown_tax_code": "L’entreprise n’a aucune taxe codée « {{code}} ». Écrivez le code d’une de ses taxes, ou créez-la d’abord dans Taxes.",
       "unknown_unit": "Unité inconnue : « {{code}} ». Écrivez le code d’une unité de l’entreprise, ou créez-la d’abord dans Unités.",
       "unknown_category": "L’entreprise n’a aucune catégorie nommée « {{name}} ». Créez-la d’abord.",
-      "unknown_expense_category": "L’entreprise n’a aucune catégorie de dépense nommée « {{name}} ». Créez-la dans Dépenses › Catégories de dépenses, ou corrigez le nom.",
+      "unknown_expense_category": "L’entreprise n’a aucune catégorie de dépenses nommée « {{name}} ». Créez-la dans Dépenses › Catégories de dépenses, ou corrigez le nom.",
       "unknown_product": "L’entreprise n’a aucun produit référencé « {{reference}} ». Importez les produits d’abord.",
       "unknown_location": "L’entreprise n’a aucun emplacement codé « {{code}} ». Créez-le d’abord dans Stock.",
       "ambiguous_location": "Plusieurs établissements ont un emplacement codé « {{code}} » : renommez-en un, ou importez un établissement à la fois.",
@@ -2843,7 +2843,7 @@
       "invalid_price": "Prix refusé : un nombre à partir de 0, quatre décimales au plus (exemple : 12,5).",
       "price_net_and_gross": "Le prix est donné hors taxes et taxes comprises : gardez unit_price_net ou unit_price_gross.",
       "gross_unreachable": "Aucun prix HT n’arrive à {{gross}} TTC avec ces taxes ; les plus proches sont {{below}} et {{above}}.",
-      "below_cost": "Prix sous le coût de revient ({{cost}}) : corrigez le prix ou le coût.",
+      "below_cost": "Prix sous le prix de revient ({{cost}}) : corrigez le prix ou le coût.",
       "invalid_iban": "L’IBAN s’écrit avec le code du pays, 2 chiffres de contrôle puis le compte (exemple : TN59 1000 6035 1835 9847 8831). Recopiez-le depuis le RIB.",
       "invalid_bic": "Le BIC compte 8 ou 11 lettres et chiffres (exemple : BIATTNTT). Recopiez-le depuis le RIB.",
       "invalid_country": "Pays refusé : un code à deux lettres, comme TN ou FR.",
@@ -2884,8 +2884,8 @@
       "invalid_amount": "Montant refusé : un nombre au-dessus de 0, {{decimals}} décimales au plus (exemple : 12,5).",
       "one_vat_rate": "Une ligne porte un seul taux de TVA : pour deux taux, faites deux lignes.",
       "printed_tax_off": "Ce montant s’écarte de plus de {{tolerance}} de ce que donne le taux. Vérifiez le montant imprimé et le taux choisi.",
-      "paid_before_expense": "Date de règlement refusée : le jour de la dépense au plus tôt.",
-      "paid_after_today": "Date de règlement refusée : aujourd’hui au plus tard.",
+      "paid_before_expense": "Date de paiement refusée : le jour de la dépense au plus tôt.",
+      "paid_after_today": "Date de paiement refusée : aujourd’hui au plus tard.",
       "invalid_withholding_rate": "Retenue refusée : un pourcentage de 0 à 100, trois décimales au plus.",
       "tej_outside_tunisia": "Code TEJ refusé : il ne vaut que pour une entreprise sous le préréglage tunisien.",
       "too_many_decimals": "Trop de décimales : {max, plural, =0 {un nombre entier} one {une décimale au plus} other {{{max}} décimales au plus}}.",
@@ -2980,7 +2980,7 @@
       "retired": "{{name}} n’est plus vendu",
       "unknown": "Aucun produit ne porte le code {{code}}",
       "photo": {
-        "nowhere": "Ouvrez l’onglet Photos d’un article sur l’ordinateur, puis reprenez la photo.",
+        "nowhere": "Ouvrez l’onglet Photos d’un produit sur l’ordinateur, puis reprenez la photo.",
         "lost": "La photo n’est pas arrivée sur l’ordinateur. Reprenez-la."
       }
     },
@@ -3110,7 +3110,7 @@
     },
     "composites": {
       "heading": "Les produits composés sont en construction",
-      "does": "Un article fait d’autres articles : un kit, une recette ou un menu, avec ses quantités, son coût de revient et le stock de chaque composant."
+      "does": "Un produit fait d’autres produits : un kit, une recette ou un menu, avec ses quantités, son prix de revient et le stock de chaque composant."
     },
     "currencies": {
       "heading": "Les devises étrangères sont en construction",
@@ -3200,7 +3200,7 @@
         "first": "Créer un premier client"
       },
       "products": {
-        "first": "Créer un premier article"
+        "first": "Créer un premier produit"
       },
       "stock": {
         "map": "Dessiner votre dépôt"
@@ -3495,7 +3495,7 @@
       "answered_on_hint": "Laissée vide, aujourd’hui. Au plus tôt le jour d’envoi du devis.",
       "signed": "Joindre le bon pour accord signé (facultatif)",
       "reason": "Motif du refus (facultatif)",
-      "reason_hint": "Gardé avec le devis, jamais dans le journal d’audit."
+      "reason_hint": "Gardé avec le devis, jamais dans le journal d’activité."
     },
     "attachments": {
       "title": "Pièces jointes",
@@ -3598,7 +3598,7 @@
       "email": "Adresse e-mail",
       "expires_at": "Expiration",
       "password_set": "Mot de passe",
-      "paidOn": "Date de règlement",
+      "paidOn": "Date de paiement",
       "paymentMethod": "Réglée par",
       "withholdingRate": "Taux de retenue",
       "status": "Statut",
@@ -3620,7 +3620,7 @@
   "titles": {
     "not_allowed": "Page non autorisée",
     "sign_in": "Connexion",
-    "two_factor": "Double authentification",
+    "two_factor": "Vérification en deux étapes",
     "invitation": "Invitation",
     "phone_scanner": "Scanner du téléphone",
     "location_labels": "Étiquettes des emplacements",
@@ -3839,7 +3839,7 @@
     "vendors_contact_rules": "Coordonnées des fournisseurs",
     "tenancy_contact_rules": "Coordonnées de la société",
     "invoices_credit_notes": "Avoirs des factures",
-    "invoices_settlement": "Règlements des factures",
+    "invoices_settlement": "Paiements des factures",
     "invoices_credit_balance": "Crédit des clients",
     "invoices_journal": "Factures au journal",
     "delivery_notes_numbering": "Numérotation des bons de livraison",

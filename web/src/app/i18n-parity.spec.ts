@@ -945,3 +945,156 @@ describe('counted things', () => {
     }
   });
 });
+
+// One thing has one name on every screen: somebody told that « la limite de crédit » is passed looks for that field on
+// the customer, where it is called « Plafond de crédit ». Each row is the spelling a word lost to, in one language; a
+// key named beside it says another thing, or quotes somebody else's words. The Arabic ones follow
+// docs/i18n/ar-glossary.md and are read without their vowel signs.
+describe('one word for one thing', () => {
+  // Goods counted, moved or handed over, and what a customer scans at the counter: not the product's record.
+  const GOODS = [
+    'customer_screen.search',
+    'customer_screen.welcome',
+    'effects.late_cost.cost_of_sales',
+    'import.rejections.invoice_bills_no_goods',
+    'import.rejections.invoice_draft_not_delivered',
+    'import.rejections.invoice_not_issued',
+    'import.rejections.moved_since_count',
+    'import.rejections.note_of_issued_invoice',
+    'import.rejections.returned_credit_note_only',
+    'import.rejections.returned_needs_product',
+    'import.rejections.same_location',
+    'import.rejections.source_note_cancelled',
+    'import.stock.recount_note',
+    'import.undo.stock_kept.below_zero',
+    'inventory.errors.below_zero',
+    'scan.camera.hint',
+  ];
+  // The demo's page is named « Courriers de la démo », and what leads to it says its name.
+  const DEMO_MAILS = [
+    'activity.actions.demo.mail_captured',
+    'activity.kinds.demo_mail',
+    'auth.demo_banner_mails',
+    'demo_mails.title',
+  ];
+  // What the build and its health page show an operator, and the phone rules of what reads the API itself.
+  const API = ['build.hint', 'health.api', 'platform.phones.intro'];
+
+  it.each<[string, string, RegExp, string[]]>([
+    ['Vérification en deux étapes', 'fr', /double authentification/i, []],
+    ['Plafond de crédit', 'fr', /limites? de crédit/i, []],
+    [
+      'Catégorie de dépenses',
+      'fr',
+      /rubriques? (?:de dépense|active)|catégories? de dépense(?!s)/i,
+      [],
+    ],
+    ['Prix de revient', 'fr', /coûts? de revient/i, []],
+    [
+      'Numéro d’immatriculation',
+      'fr',
+      /(?<!\p{L})identifiants(?!\p{L})|numéros? d’identification/iu,
+      [],
+    ],
+    ['Journal d’activité', 'fr', /journal d’audit/i, []],
+    ['Le serveur est injoignable', 'fr', /(?<!\p{L})API(?!\p{L})/u, API],
+    ['Produit', 'fr', /(?<!\p{L})articles?(?!\p{L}| \d)/iu, GOODS],
+    [
+      'E-mail',
+      'fr',
+      /(?<!\p{L})courri(?:er|el)s?(?!\p{L})|(?<![-\p{L}])mails?(?!\p{L})/iu,
+      DEMO_MAILS,
+    ],
+    ['Vendor', 'en', /\bsuppliers?\b/i, []],
+    ['Home location', 'en', /\busual location/i, []],
+    ['Stock plan', 'en', /\bstock map/i, []],
+    ['Product', 'en', /\barticles?\b(?! \d)/i, []],
+    ['Activity journal', 'en', /\baudit trail|\bactivity log/i, []],
+    ['The server cannot be reached', 'en', /\bAPI\b/, API],
+    ['Email', 'en', /\be-mail|(?<![-\w])mail(?:s|ed)?\b/i, []],
+    [
+      'شركة, and فرع for an establishment',
+      'ar',
+      /مؤسس/,
+      [
+        // A registration number's own part, as the country's register names it.
+        'import.identifier_parts.establishment',
+        'import.identifier_rules.secondary_establishment',
+      ],
+    ],
+    ['الاسم الاجتماعي', 'ar', /اسم(?:ها|ه|ك)? (?:ال)?تجاري/, []],
+    ['صك', 'ar', /شيك/, []],
+    ['سقف الائتمان', 'ar', /حد (?:ال)?ائتمان/, []],
+    ['ختم الحسابات', 'ar', /الحسابات مقفلة|الإقفال|أقفل فترة/, []],
+    ['خطايا التأخير', 'ar', /غرام(?:ة|ات)/, []],
+    ['وثيقة', 'ar', /مستند/, []],
+    ['أداء', 'ar', /ضريبة|(?<!ل)ضرائب|الضرائب/, []],
+    ['عوامل التصفية', 'ar', /مرشح/, []],
+    ['كلفة', 'ar', /تكلف(?:ة|ت)|تكاليف/, []],
+    ['التطبيق', 'ar', /التطبيقة/, []],
+    ['وصولات التسليم', 'ar', /وصول (?:ال)?تسليم/, []],
+    ['سجلّ النشاط', 'ar', /سجل التدقيق/, []],
+    ['عتبة إعادة التزوّد', 'ar', /نقطة إعادة|حد إعادة|إعادة التزويد/, []],
+    [
+      'الفاتورة التعديلية',
+      'ar',
+      /(?:فاتورة|فواتير) (?:ال)?تعديل(?!ي)|إشعار(?:ات)? (?:ال)?دائن/,
+      [],
+    ],
+    ['حريف', 'ar', /زبون|زبائن/, []],
+    ['موقع', 'ar', /(?:ال)?مكان (?:ال)?(?:افتراضي|رئيسي|مشترك)|أماكن المنتج/, []],
+  ])('says « %s », never its other spelling, in %s', (_, lang, other, kept) => {
+    const read = (text: string): string =>
+      lang === 'ar' ? text.replace(/\p{Mn}/gu, '') : text.replace(/\{\{\s?\w+\s?\}\}/g, '');
+    const named = entriesOf(load(lang)).filter(([, text]) => other.test(read(text)));
+    expect(named.map(([key]) => key).filter((key) => !kept.includes(key))).toEqual([]);
+    // A key kept for what it said and since reworded leaves the list.
+    expect(kept.filter((key) => !named.some(([at]) => at === key))).toEqual([]);
+  });
+
+  // The one action that voids an invoice's draft is « Abandonner »: a refusal sending to « Annuler » sends to nothing.
+  it('sends to abandon an invoice’s draft, never to cancel it, in every refusal', () => {
+    // Each of these cancels a delivery note or an order, whose own word that is.
+    const CANCELS_ANOTHER = [
+      'import.rejections.invoice_delivered_whole',
+      'import.rejections.note_not_cancellable',
+      'import.rejections.note_on_invoice',
+      'import.rejections.note_validated_already',
+      'import.rejections.order_draft_not_closed',
+      'import.rejections.quote_delivered_by_notes',
+      'import.rejections.quote_deposit_after_notes',
+      'import.rejections.quote_invoiced_by_notes',
+      'import.rejections.receiver_named_as_drafted',
+      'import.rejections.source_note_cancelled',
+    ];
+    const cancels: Record<string, RegExp> = { fr: /annul/i, en: /cancel/i, ar: /(?<!ب)لغ/ };
+    const french = new Map(entriesOf(load('fr')));
+    for (const lang of WRITTEN) {
+      const said = entriesOf(load(lang)).filter(
+        ([key, text]) =>
+          key.startsWith('import.rejections.') &&
+          /facture|brouillon/.test(french.get(key) ?? '') &&
+          (cancels[lang] ?? /$^/).test(text.replace(/\p{Mn}/gu, '')),
+      );
+      expect(said.map(([key]) => key).sort(), lang).toEqual(CANCELS_ANOTHER);
+      expect(new Map(entriesOf(load(lang))).get('import.rejections.note_on_invoice'), lang).toMatch(
+        /abandon|متخلى|متخلّى/,
+      );
+    }
+  });
+
+  it('writes a percentage without a space before its sign, in English', () => {
+    // « %days% » is a printed text's own parameter, not a percentage.
+    const spaced = entriesOf(load('en')).filter(([, text]) => /[\d}]\s%(?!\w+%)/.test(text));
+    expect(spaced.map(([key]) => key)).toEqual([]);
+  });
+
+  it('writes « an » before a vowel, in English', () => {
+    const loose = entriesOf(load('en')).filter(([, text]) => /\ba (?=[aeio]\w)/.test(text));
+    expect(loose.map(([key]) => key)).toEqual([]);
+  });
+
+  it('names a cheque as the instruments’ page does, in English', () => {
+    expect(new Map(entriesOf(load('en'))).get('expenses.payment_methods.check')).toBe('Cheque');
+  });
+});

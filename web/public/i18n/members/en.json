@@ -11,7 +11,7 @@
     "none": "No members.",
     "errors": {
       "unknown_role": "That role no longer exists: choose another one.",
-      "invalid_email": "That e-mail address is refused: check it.",
+      "invalid_email": "That email address is refused: check it.",
       "already_member": "That person already belongs to the company.",
       "last_owner": "A company keeps at least one owner.",
       "own_membership": "You cannot remove yourself from the company.",
@@ -40,7 +40,7 @@
     "invited_until": "Invitation pending until {{day}}",
     "expired_on": "Invitation expired unused on {{day}}: send it again",
     "expired_role_gone": "Invitation expired on {{day}}, and its role no longer exists: choose another one",
-    "unsent": "Invitation not sent: the mail could not go out, send it again",
+    "unsent": "Invitation not sent: the email could not go out, send it again",
     "replaces": "An invitation is already waiting for {{email}}. Sending it again replaces it, at the role chosen.",
     "change_role_title": "Change {{name}}’s role",
     "change_role_hint": "What {{name}} may do in the company changes as soon as you confirm.",

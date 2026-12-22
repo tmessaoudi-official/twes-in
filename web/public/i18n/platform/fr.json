@@ -10,7 +10,7 @@
     },
     "demo": {
       "title": "Démo",
-      "intro": "Un visiteur essaie l’application dans une entreprise de démonstration à lui seul, sans compte, effacée quand il se déconnecte ou cesse de s’en servir. Aucun courrier ne part et aucun document n’a de valeur fiscale.",
+      "intro": "Un visiteur essaie l’application dans une entreprise de démonstration à lui seul, sans compte, effacée quand il se déconnecte ou cesse de s’en servir. Aucun e-mail ne part et aucun document n’a de valeur fiscale.",
       "bounds": "De {{min}} à {{max}} démos",
       "save": "Enregistrer",
       "saved": "Nombre de démos enregistré."
@@ -65,21 +65,21 @@
         "label": "Actions sur l’entreprise",
         "approve": "Approuver",
         "approve_title": "Approuver cette entreprise ?",
-        "approve_message": "{{name}} s’ouvre à ses membres, et ses propriétaires en sont prévenus par courrier. « Suspendre » la refermera.",
+        "approve_message": "{{name}} s’ouvre à ses membres, et ses propriétaires en sont prévenus par e-mail. « Suspendre » la refermera.",
         "restore": "Rétablir l’accès",
         "restore_title": "Rétablir l’accès à cette entreprise ?",
-        "restore_message": "{{name}} s’ouvre de nouveau à ses membres, et ses propriétaires en sont prévenus par courrier. « Suspendre » la refermera.",
+        "restore_message": "{{name}} s’ouvre de nouveau à ses membres, et ses propriétaires en sont prévenus par e-mail. « Suspendre » la refermera.",
         "reject": "Refuser",
         "reject_title": "Refuser cette entreprise ?",
-        "reject_message": "{{name}} reste fermée à ses membres, et ses propriétaires reçoivent un courrier avec le motif s’il est donné et le contact du support. « Approuver » l’ouvrira plus tard.",
+        "reject_message": "{{name}} reste fermée à ses membres, et ses propriétaires reçoivent un e-mail avec le motif s’il est donné et le contact du support. « Approuver » l’ouvrira plus tard.",
         "suspend": "Suspendre",
         "suspend_title": "Suspendre cette entreprise ?",
-        "suspend_message": "Les membres de {{name}} n’y ont plus accès, dès maintenant, et ses propriétaires reçoivent un courrier avec le motif s’il est donné et le contact du support. Ses données restent intactes, et « Rétablir l’accès » la rouvre.",
+        "suspend_message": "Les membres de {{name}} n’y ont plus accès, dès maintenant, et ses propriétaires reçoivent un e-mail avec le motif s’il est donné et le contact du support. Ses données restent intactes, et « Rétablir l’accès » la rouvre.",
         "change_reason": "Changer le motif",
         "change_reason_title": "Changer le motif ?",
-        "change_reason_message": "{{name}} reste fermée à ses membres, et ses propriétaires reçoivent un nouveau courrier avec ce motif, qui remplace le précédent sur leur page de connexion.",
+        "change_reason_message": "{{name}} reste fermée à ses membres, et ses propriétaires reçoivent un nouvel e-mail avec ce motif, qui remplace le précédent sur leur page de connexion.",
         "reason": "Motif (facultatif)",
-        "reason_hint": "Il figure dans le courrier aux propriétaires et sur leur page de connexion.",
+        "reason_hint": "Il figure dans l’e-mail aux propriétaires et sur leur page de connexion.",
         "keep": "Ne rien changer"
       },
       "done": {
@@ -369,7 +369,7 @@
     },
     "texts": {
       "title": "Textes de l’installation",
-      "intro": "Les mots de l’application, sur les écrans, dans les courriels et sur les documents imprimés, tels que toutes les sociétés les lisent. Chacune peut encore les remplacer par les siens.",
+      "intro": "Les mots de l’application, sur les écrans, dans les e-mails et sur les documents imprimés, tels que toutes les sociétés les lisent. Chacune peut encore les remplacer par les siens.",
       "link": "Gérer les textes"
     },
     "grants": {
@@ -381,7 +381,7 @@
     },
     "passkeys": {
       "title": "Clés d’accès",
-      "intro": "Une clé d’accès ne fonctionne qu’à l’adresse où elle a été faite. Celles de l’installation sont liées à son adresse sur l’ordinateur de la boutique ; liées à son adresse Tailscale, elles fonctionnent aussi sur un téléphone hors de la boutique. Changer de l’une à l’autre rend inutilisables toutes les clés déjà faites : chacun en ajoute une nouvelle, prévenu par courrier et dans l’application. Ce changement est refusé tant qu’un compte n’a qu’une clé d’accès comme second facteur."
+      "intro": "Une clé d’accès ne fonctionne qu’à l’adresse où elle a été faite. Celles de l’installation sont liées à son adresse sur l’ordinateur de la boutique ; liées à son adresse Tailscale, elles fonctionnent aussi sur un téléphone hors de la boutique. Changer de l’une à l’autre rend inutilisables toutes les clés déjà faites : chacun en ajoute une nouvelle, prévenu par e-mail et dans l’application. Ce changement est refusé tant qu’un compte n’a qu’une clé d’accès comme second facteur."
     },
     "overrides": {
       "title": "Valeurs changées sur cette installation",

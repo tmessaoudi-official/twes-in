@@ -4,7 +4,7 @@
 
 ## What is collected
 
-- Your e-mail address, your display name and the language you choose.
+- Your email address, your display name and the language you choose.
 - Your password, kept only in a hashed form from which it cannot be recovered.
 - Your second factors: an authenticator app's secret, your passkeys and your recovery codes.
 - The date you last signed in, and the number of failed sign-in attempts, which can lock the account for a while.
@@ -22,7 +22,7 @@
 ## Who can see it
 
 - The members of your company, each according to the rights their role gives them.
-- The publisher's sub-processors, named on the "Data processing (DPA)" page: the host {{host.name}}, the e-mail sending service {{mail.provider}}, the backup provider {{backup.provider}} and the monitoring provider {{monitor.provider}}.
+- The publisher's sub-processors, named on the "Data processing (DPA)" page: the host {{host.name}}, the email sending service {{mail.provider}}, the backup provider {{backup.provider}} and the monitoring provider {{monitor.provider}}.
 
 ## How long
 

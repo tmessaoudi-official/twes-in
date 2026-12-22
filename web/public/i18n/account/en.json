@@ -94,19 +94,19 @@
     "two_factor_off": "Off",
     "two_factor_manage": "Manage",
     "notifications": {
-      "title": "Bell and e-mails",
-      "intro": "For each company, and for what is about your account, choose what the bell counts and what is also sent to you by e-mail. A muted notification stays in the list without being counted.",
+      "title": "Bell and emails",
+      "intro": "For each company, and for what is about your account, choose what the bell counts and what is also sent to you by email. A muted notification stays in the list without being counted.",
       "account": "Your account",
       "kind": "Notification",
       "bell": "Bell",
       "bell_of": "Bell: {{kind}}",
-      "email": "E-mail",
-      "email_of": "E-mail: {{kind}}",
+      "email": "Email",
+      "email_of": "Email: {{kind}}",
       "mailed_apart": {
-        "own_mail": "Its own e-mail",
+        "own_mail": "Its own email",
         "alert_address": "By the installation, to its alert address",
         "alert_address_why": "It leaves even while the application is down, so that a failed backup is read: it cannot be stopped here.",
-        "none": "No e-mail"
+        "none": "No email"
       },
       "failed": "The choice could not be saved.",
       "unreachable": "The notifications could not be read."

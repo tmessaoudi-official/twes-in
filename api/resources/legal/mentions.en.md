@@ -3,7 +3,7 @@
 - Name or company name: {{publisher.name}}
 - Address: {{publisher.address}}
 - Registration: {{publisher.registration}}
-- E-mail address: {{publisher.email}}
+- Email address: {{publisher.email}}
 - Telephone: {{publisher.phone}}
 
 ## Director of publication

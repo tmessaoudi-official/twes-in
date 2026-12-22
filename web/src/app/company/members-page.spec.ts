@@ -47,7 +47,7 @@ class StaticLoader implements TranslateLoader {
         invited_row: 'Invitation en attente',
         invited_until: 'Invitation en attente jusqu’au {{day}}',
         expired_on: 'Invitation expirée le {{day}} sans avoir servi : renvoyez-la',
-        unsent: 'Invitation non envoyée : le courrier n’a pas pu partir, renvoyez-la',
+        unsent: 'Invitation non envoyée : l’e-mail n’a pas pu partir, renvoyez-la',
         replaces: 'Une invitation attend déjà {{email}}.',
         resend: 'Renvoyer l’invitation',
         password_locked_until: 'Mot de passe verrouillé jusqu’au {{moment}}',

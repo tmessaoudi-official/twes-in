@@ -208,7 +208,7 @@ class StaticLoader implements TranslateLoader {
             approve: 'Approuver',
             approve_title: 'Approuver cette entreprise ?',
             approve_message:
-              '{{name}} s’ouvre à ses membres, et ses propriétaires en sont prévenus par courrier.',
+              '{{name}} s’ouvre à ses membres, et ses propriétaires en sont prévenus par e-mail.',
             restore: 'Rétablir l’accès',
             reject: 'Refuser',
             reject_title: 'Refuser cette entreprise ?',

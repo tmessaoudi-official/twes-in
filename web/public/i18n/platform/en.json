@@ -10,7 +10,7 @@
     },
     "demo": {
       "title": "Demo",
-      "intro": "A visitor tries the app in a demonstration company of their own, with no account, erased when they sign out or stop using it. No mail leaves and no document has fiscal value.",
+      "intro": "A visitor tries the app in a demonstration company of their own, with no account, erased when they sign out or stop using it. No email leaves and no document has fiscal value.",
       "bounds": "From {{min}} to {{max}} demos",
       "save": "Save",
       "saved": "Number of demos saved."
@@ -65,21 +65,21 @@
         "label": "Company actions",
         "approve": "Approve",
         "approve_title": "Approve this company?",
-        "approve_message": "{{name}} opens to its members, and its owners are told by mail. “Suspend” closes it again.",
+        "approve_message": "{{name}} opens to its members, and its owners are told by email. “Suspend” closes it again.",
         "restore": "Restore access",
         "restore_title": "Restore access to this company?",
-        "restore_message": "{{name}} opens to its members again, and its owners are told by mail. “Suspend” closes it again.",
+        "restore_message": "{{name}} opens to its members again, and its owners are told by email. “Suspend” closes it again.",
         "reject": "Reject",
         "reject_title": "Reject this company?",
-        "reject_message": "{{name}} stays closed to its members, and its owners receive a mail with the reason, if one is given, and the support contact. “Approve” opens it later.",
+        "reject_message": "{{name}} stays closed to its members, and its owners receive an email with the reason, if one is given, and the support contact. “Approve” opens it later.",
         "suspend": "Suspend",
         "suspend_title": "Suspend this company?",
-        "suspend_message": "{{name}}’s members lose access right away, and its owners receive a mail with the reason, if one is given, and the support contact. Its data stays intact, and “Restore access” opens it again.",
+        "suspend_message": "{{name}}’s members lose access right away, and its owners receive an email with the reason, if one is given, and the support contact. Its data stays intact, and “Restore access” opens it again.",
         "change_reason": "Change the reason",
         "change_reason_title": "Change the reason?",
-        "change_reason_message": "{{name}} stays closed to its members, and its owners receive a new mail with this reason, which replaces the previous one on their sign-in page.",
+        "change_reason_message": "{{name}} stays closed to its members, and its owners receive a new email with this reason, which replaces the previous one on their sign-in page.",
         "reason": "Reason (optional)",
-        "reason_hint": "It appears in the mail to the owners and on their sign-in page.",
+        "reason_hint": "It appears in the email to the owners and on their sign-in page.",
         "keep": "Change nothing"
       },
       "done": {
@@ -272,7 +272,7 @@
           "email": "Contact for the commercial licence"
         },
         "mail": {
-          "provider": "E-mail sending provider"
+          "provider": "Email sending provider"
         },
         "backup": {
           "provider": "Backup provider and country"
@@ -369,7 +369,7 @@
     },
     "texts": {
       "title": "Installation texts",
-      "intro": "The application's words, on the screens, in the mails and on the printed documents, as every company reads them. Each one can still replace them with its own.",
+      "intro": "The application's words, on the screens, in the emails and on the printed documents, as every company reads them. Each one can still replace them with its own.",
       "link": "Manage the texts"
     },
     "grants": {
@@ -381,7 +381,7 @@
     },
     "passkeys": {
       "title": "Passkeys",
-      "intro": "A passkey works only at the address it was made at. The installation’s are bound to its address on the shop’s computer; bound to its Tailscale address, they also work on a phone outside the shop. Moving from one to the other makes every passkey already made unusable: each person adds a new one, told by mail and in the app. The move is refused while an account’s only second factor is a passkey."
+      "intro": "A passkey works only at the address it was made at. The installation’s are bound to its address on the shop’s computer; bound to its Tailscale address, they also work on a phone outside the shop. Moving from one to the other makes every passkey already made unusable: each person adds a new one, told by email and in the app. The move is refused while an account’s only second factor is a passkey."
     },
     "overrides": {
       "title": "Values changed on this installation",

@@ -33,8 +33,8 @@
         "shown": "Montré"
       },
       "mergedProducts": {
-        "label": "Articles fusionnés",
-        "kept": "Sous l’article gardé",
+        "label": "Produits fusionnés",
+        "kept": "Sous le produit gardé",
         "apart": "Chacun à part"
       }
     },
@@ -74,12 +74,12 @@
         "description": "Le chiffre d’affaires de la période, client par client, avoirs déduits."
       },
       "sales-by-product": {
-        "title": "Ventes par article",
-        "description": "Les quantités vendues et le chiffre d’affaires de chaque article."
+        "title": "Ventes par produit",
+        "description": "Les quantités vendues et le chiffre d’affaires de chaque produit."
       },
       "sales-by-family": {
         "title": "Ventes par famille",
-        "description": "Le chiffre d’affaires de chaque famille d’articles, avoirs déduits."
+        "description": "Le chiffre d’affaires de chaque famille de produits, avoirs déduits."
       },
       "vat-by-rate": {
         "title": "TVA collectée par taux",
@@ -99,11 +99,11 @@
       },
       "stock-movements": {
         "title": "Mouvements de stock",
-        "description": "Pour chaque article, le stock au début, ce qui est entré et sorti, et le stock à la fin."
+        "description": "Pour chaque produit, le stock au début, ce qui est entré et sorti, et le stock à la fin."
       },
       "dead-stock": {
         "title": "Stock dormant",
-        "description": "Les articles en stock qui ne se vendent plus, les plus calmes d’abord."
+        "description": "Les produits en stock qui ne se vendent plus, les plus calmes d’abord."
       },
       "expenses-by-category": {
         "title": "Dépenses par catégorie",
@@ -156,7 +156,7 @@
       "other": "Autre",
       "overpaid": "Trop-perçu",
       "payments": "Paiements",
-      "product": "Article",
+      "product": "Produit",
       "quantity": "Quantité",
       "quiet_days": "Jours sans vente",
       "rate": "Taux",

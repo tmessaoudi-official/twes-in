@@ -34,7 +34,7 @@ Le traitement consiste à héberger, conserver et traiter ces données pour four
 ## Sous-traitants ultérieurs
 
 - Hébergement : {{host.name}}, {{host.address}}.
-- Envoi des courriels : {{mail.provider}}.
+- Envoi des e-mails : {{mail.provider}}.
 - Copies de sauvegarde : {{backup.provider}}.
 - Surveillance du service et rapports d’erreur, sans données personnelles : {{monitor.provider}}.
 

@@ -110,8 +110,8 @@
         "description": "The expenses booked in the period, category by category."
       },
       "expenses-by-supplier": {
-        "title": "Expenses by supplier",
-        "description": "The expenses booked in the period, supplier by supplier."
+        "title": "Expenses by vendor",
+        "description": "The expenses booked in the period, vendor by vendor."
       },
       "activity-by-member": {
         "title": "Activity by member",
@@ -166,7 +166,7 @@
       "returned": "Returns",
       "sign_ins": "Sign-ins",
       "sold": "Sales",
-      "supplier": "Supplier",
+      "supplier": "Vendor",
       "tax": "Tax",
       "taxes": "Taxes",
       "total": "Total",

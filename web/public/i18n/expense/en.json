@@ -1,7 +1,7 @@
 {
   "expenses": {
     "bill": {
-      "title": "Supplier’s bill",
+      "title": "Vendor’s bill",
       "hint": "Copy the bill as it is printed: one line for each VAT rate, with its amount before tax and the taxes on it.",
       "hint_gross": "Copy the bill as it is printed: one line for each VAT rate, with what it costs taxes included and the taxes on it. A bill of one line is entered by its total, fixed amounts included.",
       "mode": "Amounts entered",
@@ -23,7 +23,7 @@
       "charges_hint": "Tick those the bill carries, such as the revenue stamp.",
       "charge_retired": "Fixed amount no longer offered",
       "printed": "Tax amounts as printed",
-      "printed_hint": "Leave empty when the bill prints the amount worked out. A supplier’s rounding is accepted up to the currency’s smallest unit a line.",
+      "printed_hint": "Leave empty when the bill prints the amount worked out. A vendor’s rounding is accepted up to the currency’s smallest unit a line.",
       "printed_later": "Once the expense is saved, you can enter the tax amounts as the bill prints them.",
       "worked_out": "Worked out: {{amount}}",
       "net_required": "Give the amount before tax.",
@@ -99,9 +99,9 @@
       }
     },
     "form": {
-      "withholding_hint_from": "Proposed at {{rate}}% from {{threshold}} including taxes, without fixed amounts such as the stamp; enter 0 for an excluded purchase or an exempt supplier, or the rate that applies to the supplier.",
-      "withholding_hint_always": "Proposed at {{rate}}%; enter 0 for an excluded purchase or an exempt supplier, or the rate that applies to the supplier.",
-      "withholding_hint_several": "Enter the rate that applies to the supplier, or 0 for an excluded purchase or an exempt supplier."
+      "withholding_hint_from": "Proposed at {{rate}}% from {{threshold}} including taxes, without fixed amounts such as the stamp; enter 0 for an excluded purchase or an exempt vendor, or the rate that applies to the vendor.",
+      "withholding_hint_always": "Proposed at {{rate}}%; enter 0 for an excluded purchase or an exempt vendor, or the rate that applies to the vendor.",
+      "withholding_hint_several": "Enter the rate that applies to the vendor, or 0 for an excluded purchase or an exempt vendor."
     }
   }
 }

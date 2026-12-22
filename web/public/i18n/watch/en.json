@@ -54,7 +54,7 @@
       "members": {
         "invitation_unsent": {
           "title": "Invitations not sent",
-          "hint": "Invitations whose mail did not go out, even after several tries: the person received no link. Invite them again from Members."
+          "hint": "Invitations whose email did not go out, even after several tries: the person received no link. Invite them again from Members."
         }
       },
       "expenses": {
