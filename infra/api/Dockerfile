@@ -2,7 +2,7 @@
 # twes-in API on FrankenPHP (Caddy + PHP 8.6). Two targets over one base, as the official Symfony Docker image
 # lays them out: dev (compose.yaml, CI's e2e) and prod (compose.prod.yaml, a deployment). The last stage, prod, is
 # what a build that names no target gets.
-FROM dunglas/frankenphp:1.14.1-php8.6-trixie AS base
+FROM dunglas/frankenphp:1.14.2-php8.6-trixie AS base
 
 # Worker mode (https://frankenphp.dev/docs/worker/): the kernel boots once per worker and serves request after request;
 # symfony/runtime's FrankenPhpWorkerRunner resets the services between them and starts a fresh worker every 500. In
@@ -32,7 +32,7 @@ RUN --mount=type=secret,id=extra_ca --mount=type=tmpfs,target=/run/extra-ca \
  && install-php-extensions pdo_pgsql intl zip opcache bcmath gd exif pcntl mbstring
 COPY infra/api/conf.d/10-app.ini "$PHP_INI_DIR/conf.d/"
 
-COPY --from=composer:2.11.2 /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2.11.4 /usr/bin/composer /usr/bin/composer
 
 # The rows a release expects are brought up to date at container start, once the database answers
 # (infra/api/docker-entrypoint.sh), as the official Symfony Docker image does. The schema is migrated before that by the
@@ -90,8 +90,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends bash ca-certificates git gnupg jq logrotate make perl python3 \
  && rm -rf /var/lib/apt/lists/*
 # The Docker CLI and Compose, for the gates that drive containers through the host's socket.
-COPY --from=docker:29.9.3-cli /usr/local/bin/docker /usr/local/bin/docker
-COPY --from=docker:29.9.3-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+COPY --from=docker:29.10.2-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker:29.10.2-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 # A one-off command, not a server: no migrations, no worker, no health check.
 ENTRYPOINT []
 CMD ["bash"]
