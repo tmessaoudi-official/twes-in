@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace App\Licensing\Domain\ValueObject;
 
+use App\Tenancy\Domain\ValueObject\Permission;
+
 /**
  * What a company's subscription lets its members do, on top of what their role grants. It judges the permission a
  * request asks for, never the role's grants: an owner's role grants "*", which would otherwise pass every check.
@@ -26,7 +28,7 @@ enum Access: string
     {
         return match ($this) {
             self::Full => true,
-            self::ReadOnly => str_ends_with($permission, '.read') || \in_array($permission, self::ALWAYS, true),
+            self::ReadOnly => Permission::reads($permission) || \in_array($permission, self::ALWAYS, true),
             self::Locked => \in_array($permission, self::ALWAYS, true),
         };
     }

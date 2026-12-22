@@ -167,6 +167,8 @@ final class SubscriptionStandingTest extends TestCase
         self::assertTrue(Access::ReadOnly->permits('invoice.read'));
         self::assertTrue(Access::ReadOnly->permits('subscription.read'));
         self::assertTrue(Access::ReadOnly->permits('subscription.pay'));
+        // The accountant's files read the books and write nothing: a company that cannot work still files its taxes.
+        self::assertTrue(Access::ReadOnly->permits('accounting.export'));
         self::assertFalse(Access::ReadOnly->permits('invoice.write'));
         self::assertFalse(Access::ReadOnly->permits('invoice.issue'));
         self::assertFalse(Access::ReadOnly->permits('company.settings'));
@@ -178,6 +180,7 @@ final class SubscriptionStandingTest extends TestCase
     public function testLockedPermitsOnlyWhatLeadsOutOfTheLock(): void
     {
         self::assertTrue(Access::Locked->permits('subscription.read'));
+        self::assertFalse(Access::Locked->permits('accounting.export'));
         self::assertTrue(Access::Locked->permits('subscription.pay'));
         self::assertFalse(Access::Locked->permits('invoice.read'));
         self::assertFalse(Access::Locked->permits('company.read'));

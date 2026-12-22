@@ -14,7 +14,7 @@ import {
   type EntryOutcome,
 } from '../shared/company-proof/company-entry-proof';
 import { AuthApi, AuthRefused } from './auth-api';
-import { ALWAYS_PERMITTED } from './auth-types';
+import { ALWAYS_PERMITTED, onlyReads } from './auth-types';
 import type {
   AuthenticatorRemoved,
   AuthStatus,
@@ -678,10 +678,10 @@ function shownOf(error: unknown): LoginError | UnknownRefusal | null {
   return saidAlready(error) ? null : codeOf(error);
 }
 
-/** The rule App\Licensing\Domain\Access enforces, mirrored so a screen offers only what the API would accept. */
+/** The rule App\Licensing\Domain\ValueObject\Access enforces, mirrored so a screen offers only what the API would accept. */
 function permittedBy(access: CompanyAccess, permission: string): boolean {
   if ('full' === access) return true;
   if (ALWAYS_PERMITTED.includes(permission)) return true;
 
-  return 'read_only' === access && permission.endsWith('.read');
+  return 'read_only' === access && onlyReads(permission);
 }

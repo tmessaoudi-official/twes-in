@@ -322,6 +322,21 @@ final class SubscriptionsTest extends ApiTestCase
         self::assertSame(1, $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM audit_log WHERE action = 'export.downloaded'"));
     }
 
+    public function testAnUnpaidReadOnlyCompanysAccountantStillTakesItsJournals(): void
+    {
+        $company = $this->createCompany('Acme');
+        $this->createUser('accountant@twes.local', 'password-1234', $company, ['invoice.read', 'accounting.export'], 'accountant');
+        $this->subscribe($company, ['paidThrough' => $this->daysFromToday(-30), 'graceDays' => 7, 'unpaidMode' => 'read_only']);
+        $this->login('accountant@twes.local', 'password-1234');
+        $this->stepUp('password-1234');
+
+        $this->exportFile('/api/companies/'.$company->getId()->toRfc4122().'/exports/sales-journal.csv?from='.$this->daysFromToday(-40).'&to='.$this->daysFromToday(-20));
+
+        self::assertResponseIsSuccessful();
+        $this->getJson('/api/auth/me');
+        self::assertContains('accounting.export', $this->arrayAt($this->json(), 'permissions'));
+    }
+
     public function testAnUnpaidLockedCompanyAnswersItsMembersWhyAndStrangersNothing(): void
     {
         $company = $this->createCompany('Acme');

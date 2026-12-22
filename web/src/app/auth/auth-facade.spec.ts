@@ -932,6 +932,8 @@ describe('AuthFacade', () => {
     expect(facade.hasPermission('invoice.read')).toBe(true);
     expect(facade.hasPermission('invoice.write')).toBe(false);
     expect(facade.hasPermission('subscription.pay')).toBe(true);
+    // The accountant's files read the books: an unpaid company still files its taxes.
+    expect(facade.hasPermission('accounting.export')).toBe(true);
 
     api.me.mockResolvedValue({
       ...owner,

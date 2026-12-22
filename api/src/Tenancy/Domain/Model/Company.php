@@ -13,6 +13,7 @@ use App\Tenancy\Domain\Exception\CompanyClosedDown;
 use App\Tenancy\Domain\Exception\InvalidClosing;
 use App\Tenancy\Domain\Exception\PeriodClosed;
 use App\Tenancy\Domain\ValueObject\CompanyProfile;
+use App\Tenancy\Domain\ValueObject\Permission;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
@@ -33,9 +34,6 @@ class Company
 
     /** The longest reason an operator may give for a refusal or a suspension, its column's length. */
     public const int SUSPENSION_REASON_MAX = 500;
-
-    /** What a closed company's members may still do: read it, and take its books with them. */
-    public const array OPEN_WHILE_CLOSED = ['accounting.export'];
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
@@ -304,7 +302,7 @@ class Company
     /** Whether a member of this company, closed down, may still be granted the permission; a working company grants by role. */
     public function permitsWhileClosedDown(string $permission): bool
     {
-        return str_ends_with($permission, '.read') || \in_array($permission, self::OPEN_WHILE_CLOSED, true);
+        return Permission::reads($permission);
     }
 
     public function getClosedDownAt(): ?\DateTimeImmutable

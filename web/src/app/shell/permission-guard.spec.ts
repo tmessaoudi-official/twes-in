@@ -4,6 +4,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, type UrlTree } from '@angular/router';
 import { AuthFacade } from '../auth/auth-facade';
+import { onlyReads } from '../auth/auth-types';
 import { NOT_ALLOWED_ROUTE, gatedPage, permissionGuard, RouteGates } from './permission-guard';
 
 @Component({ template: '' })
@@ -43,7 +44,7 @@ describe('permissionGuard', () => {
       (state()?.permissions ?? []).some((held) => held === '*' || held === permission),
     hasPermission: (permission: string) =>
       auth.grantedByRole(permission) &&
-      (state()?.company?.access !== 'read_only' || permission.endsWith('.read')),
+      (state()?.company?.access !== 'read_only' || onlyReads(permission)),
   };
   const company = (role: string, access = 'full') => ({ id: 'c1', name: 'Acme', role, access });
   const vendorsGuard = permissionGuard(VENDORS, '/vendors');

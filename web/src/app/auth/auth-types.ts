@@ -103,6 +103,17 @@ export type CompanyAccess = 'full' | 'read_only' | 'locked';
 /** What stays open whatever the subscription says: the way out of an unpaid company. */
 export const ALWAYS_PERMITTED: readonly string[] = ['subscription.read', 'subscription.pay'];
 
+/** What reads a company's records without being named a read: the accountant's files, which write nothing. */
+const READS_BY_ANOTHER_NAME: readonly string[] = ['accounting.export'];
+
+/**
+ * Whether a permission only reads a company's records, what an unpaid read-only company keeps: the rule
+ * `App\Tenancy\Domain\ValueObject\Permission::reads`, mirrored.
+ */
+export function onlyReads(permission: string): boolean {
+  return permission.endsWith('.read') || READS_BY_ANOTHER_NAME.includes(permission);
+}
+
 /** Where the working company stands in its subscription, so the application can warn before anything closes. */
 export interface CompanySubscription {
   readonly stage: 'trial' | 'paid' | 'grace' | 'held' | 'unpaid';

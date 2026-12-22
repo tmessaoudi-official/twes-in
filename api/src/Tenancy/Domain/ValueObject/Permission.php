@@ -18,6 +18,8 @@ final readonly class Permission implements \Stringable
 {
     public const string WILDCARD = '*';
     private const string PLATFORM_PREFIX = 'platform.';
+    /** What reads a company's records without being named a read: the accountant's files, which write nothing. */
+    private const array READS_BY_ANOTHER_NAME = ['accounting.export'];
 
     private function __construct(public string $value)
     {
@@ -36,6 +38,15 @@ final readonly class Permission implements \Stringable
     public static function isWellFormed(string $value): bool
     {
         return 1 === preg_match("/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/", $value);
+    }
+
+    /**
+     * Whether a permission reads a company's records and changes none of them: what stays open wherever a company is
+     * read and not worked in, closed down or unpaid, since its taxes are still filed from its books.
+     */
+    public static function reads(string $permission): bool
+    {
+        return str_ends_with($permission, '.read') || \in_array($permission, self::READS_BY_ANOTHER_NAME, true);
     }
 
     public function isPlatformScoped(): bool

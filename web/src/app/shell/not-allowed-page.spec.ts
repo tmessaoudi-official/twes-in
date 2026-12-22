@@ -10,6 +10,7 @@ import {
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
+import { onlyReads } from '../auth/auth-types';
 import { NotAllowedPage } from './not-allowed-page';
 import { permissionGuard } from './permission-guard';
 
@@ -65,7 +66,7 @@ describe('NotAllowedPage', () => {
       state().permissions.some((held) => held === '*' || held === permission),
     hasPermission: (permission: string) =>
       auth.grantedByRole(permission) &&
-      (state().company.access !== 'read_only' || permission.endsWith('.read')),
+      (state().company.access !== 'read_only' || onlyReads(permission)),
   };
   let fixture: ComponentFixture<NotAllowedPage>;
 
