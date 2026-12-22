@@ -178,7 +178,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | webmozart/assert | 2.6.0 | MIT | runtime |
 | willdurand/negotiation | 3.1.0 | MIT | runtime |
 
-## web (npm) — 41 runtime, 587 dev
+## web (npm) — 41 runtime, 588 dev
 
 | Package | Version | Licence | Role |
 |---|---|---|---|
@@ -467,8 +467,8 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | @typescript-eslint/utils | 8.77.0 | MIT | dev |
 | @typescript-eslint/visitor-keys | 8.77.0 | MIT | dev |
 | @vitejs/plugin-basic-ssl | 2.3.0 | MIT | dev |
-| @vitest/mocker | 5.1.1 | MIT | dev |
-| @vitest/spy | 5.1.1 | MIT | dev |
+| @vitest/mocker | 5.1.2 | MIT | dev |
+| @vitest/spy | 5.1.2 | MIT | dev |
 | @yuku-toolchain/darwin-arm64 | 0.27.0 | MIT | dev |
 | @yuku-toolchain/darwin-x64 | 0.27.0 | MIT | dev |
 | @yuku-toolchain/linux-arm64 | 0.27.0 | MIT | dev |
@@ -494,8 +494,8 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | axobject-query | 4.1.0 | Apache-2.0 | dev |
 | balanced-match | 4.0.4 | MIT | dev |
 | baseline-browser-mapping | 2.11.35 | Apache-2.0 | dev |
-| bcp-47 | 2.1.2 | MIT | dev |
-| bcp-47-match | 2.0.3 | MIT | dev |
+| bcp-47 | 3.0.1 | MIT | dev |
+| bcp-47-match | 3.0.0 | MIT | dev |
 | beasties | 0.5.5 | Apache-2.0 | dev |
 | boolbase | 2.0.0 | ISC | dev |
 | brace-expansion | 5.0.13 | MIT | dev |
@@ -508,6 +508,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | centrifuge | 5.8.0 | MIT | runtime |
 | chai | 6.3.0 | MIT | dev |
 | chalk | 6.0.1 | MIT | dev |
+| character-entities | 2.0.2 | MIT | dev |
 | chardet | 2.2.0 | MIT | dev |
 | chokidar | 5.0.0 | MIT | dev |
 | chokidar | 6.0.0 | MIT | dev |
@@ -623,7 +624,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | jiti | 2.7.0 | MIT | dev |
 | js-tokens | 10.0.0 | MIT | dev |
 | js-yaml | 4.3.2 | MIT | dev |
-| jsdom | 31.0.1 | MIT | dev |
+| jsdom | 31.3.0 | MIT | dev |
 | jsesc | 3.1.0 | MIT | dev |
 | json-schema-traverse | 0.4.1 | MIT | dev |
 | json-schema-traverse | 1.0.0 | MIT | dev |
@@ -633,7 +634,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | keyv | 5.6.0 | MIT | dev |
 | lean-qr | 2.7.4 | MIT | runtime |
 | levn | 0.4.1 | MIT | dev |
-| libphonenumber-js | 1.13.17 | MIT AND Apache-2.0 | runtime |
+| libphonenumber-js | 1.13.19 | MIT AND Apache-2.0 | runtime |
 | lightningcss | 1.33.0 | MPL-2.0 | dev |
 | lightningcss-android-arm64 | 1.33.0 | MPL-2.0 | dev |
 | lightningcss-darwin-arm64 | 1.33.0 | MPL-2.0 | dev |
@@ -652,9 +653,9 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | log-symbols | 7.0.1 | MIT | dev |
 | log-update | 8.0.0 | MIT | dev |
 | long | 5.3.2 | Apache-2.0 | runtime |
-| lru-cache | 11.5.3 | BlueOak-1.0.0 | dev |
+| lru-cache | 11.6.4 | BlueOak-1.0.0 | dev |
 | magic-string | 1.4.5 | MIT | dev |
-| marked | 18.2.1 | MIT | runtime |
+| marked | 18.4.2 | MIT | runtime |
 | material-symbols | 0.51.0 | Apache-2.0 | runtime |
 | meshoptimizer | 1.1.1 | MIT | dev |
 | mimic-function | 5.0.1 | MIT | dev |
@@ -696,7 +697,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | pkg-types | 2.4.0 | MIT | dev |
 | playwright | 1.66.1 | Apache-2.0 | dev |
 | playwright-core | 1.66.1 | Apache-2.0 | dev |
-| postcss | 8.5.33 | MIT | dev |
+| postcss | 8.5.35 | MIT | dev |
 | postcss-media-query-parser | 0.2.3 | MIT | dev |
 | postcss-safe-parser | 7.1.0 | MIT | dev |
 | powershell-utils | 0.1.0 | MIT | dev |
@@ -749,7 +750,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | slice-ansi | 9.0.1 | MIT | dev |
 | source-map | 0.6.1 | BSD-3-Clause | dev |
 | source-map | 0.8.0 | BSD-3-Clause | dev |
-| source-map-js | 1.2.2 | BSD-3-Clause | dev |
+| source-map-js | 1.3.0 | BSD-3-Clause | dev |
 | source-map-support | 0.5.21 | MIT | dev |
 | std-env | 4.3.0 | MIT | dev |
 | stdin-discarder | 0.3.2 | MIT | dev |
@@ -767,9 +768,9 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | tinybench | 6.2.3 | MIT | dev |
 | tinyexec | 1.3.1 | MIT | dev |
 | tinyglobby | 0.2.17 | MIT | dev |
-| tldts | 7.4.22 | MIT | dev |
-| tldts-core | 7.4.22 | MIT | dev |
-| tough-cookie | 6.1.0 | BSD-3-Clause | dev |
+| tldts | 7.6.10 | MIT | dev |
+| tldts-core | 7.6.10 | MIT | dev |
+| tough-cookie | 6.1.1 | BSD-3-Clause | dev |
 | tr46 | 7.0.0 | MIT | dev |
 | ts-api-utils | 2.5.0 | MIT | dev |
 | tslib | 2.8.1 | 0BSD | dev |
@@ -778,7 +779,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | type-fest | 5.10.0 | (MIT OR CC0-1.0) | runtime |
 | typescript | 6.0.3 | Apache-2.0 | dev |
 | typescript-eslint | 8.77.0 | MIT | dev |
-| undici | 8.12.4 | MIT | dev |
+| undici | 8.14.1 | MIT | dev |
 | undici-types | 8.9.0 | MIT | runtime |
 | update-browserslist-db | 1.3.4 | MIT | dev |
 | uri-js | 4.4.1 | BSD-2-Clause | dev |
@@ -786,13 +787,13 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | varint | 6.0.0 | MIT | dev |
 | verkit | 0.5.0 | MIT | dev |
 | vite | 8.3.3 | MIT | dev |
-| vitest | 5.1.1 | MIT | dev |
+| vitest | 5.1.2 | MIT | dev |
 | w3c-xmlserializer | 6.0.0 | MIT | dev |
 | wawoff2 | 2.0.1 | MIT | dev |
 | weak-lru-cache | 1.2.3 | MIT | dev |
 | webidl-conversions | 8.0.1 | BSD-2-Clause | dev |
 | whatwg-mimetype | 5.0.0 | MIT | dev |
-| whatwg-url | 17.3.0 | MIT | dev |
+| whatwg-url | 17.3.2 | MIT | dev |
 | which | 2.0.2 | ISC | dev |
 | why-is-node-running | 3.2.1 | MIT | dev |
 | word-wrap | 1.2.5 | MIT | dev |
