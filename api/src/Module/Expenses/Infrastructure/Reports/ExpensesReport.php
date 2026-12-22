@@ -16,10 +16,14 @@ use App\Module\Reports\Application\DeclaresReport;
 use App\Module\Reports\Application\ReportColumn;
 use App\Module\Reports\Application\ReportColumnKind;
 use App\Module\Reports\Application\ReportContext;
+use App\Module\Reports\Application\ReportDocument;
 use App\Module\Reports\Application\ReportDrill;
 use App\Module\Reports\Application\ReportPeriod;
 use App\Module\Reports\Application\ReportRow;
+use App\Shared\Infrastructure\Doctrine\KeptRecords;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * What the company spent over the period, by category: every expense recorded in the books, paid or not, on the day the
@@ -82,6 +86,7 @@ final readonly class ExpensesReport implements DeclaresReport
         // A sub-category is named under its parent, as the category picker shows it.
         $rows = $this->connection->fetchAllAssociative(
             'SELECT e.category_id, CASE WHEN p.id IS NULL THEN c.name ELSE p.name || \' › \' || c.name END AS name,
+                    EXISTS (SELECT 1 FROM expense_category below WHERE below.parent_id = e.category_id) AS has_below,
                     SUM(e.amount_net) AS net, SUM(e.tax_amount + e.fixed_amount) AS taxes, SUM(e.amount_gross) AS gross, COUNT(*) AS expenses
                FROM expense e
                JOIN expense_category c ON c.id = e.category_id
@@ -103,19 +108,42 @@ final readonly class ExpensesReport implements DeclaresReport
                 'taxes' => self::text($row['taxes']),
                 'gross' => self::text($row['gross']),
                 'expenses' => (int) self::text($row['expenses']),
-            ], new ReportDrill('expenses', [
-                'category' => $category,
-                'status' => ExpenseStatus::Recorded->value.','.ExpenseStatus::Paid->value,
-                'date.from' => $from,
-                'date.to' => $to,
-            ]));
+            ], true === $row['has_below']
+                // The expenses list counts a category with every one under it, each a row of its own here: this one
+                // lists its own expenses.
+                ? new ReportDrill()
+                : new ReportDrill('expenses', [
+                    'category' => $category,
+                    'status' => ExpenseStatus::Recorded->value.','.ExpenseStatus::Paid->value,
+                    'date.from' => $from,
+                    'date.to' => $to,
+                ]));
         }, $rows);
     }
 
     public function documents(ReportContext $context, ReportPeriod $period, string $rowKey, int $shown): array
     {
-        // Every row opens the expenses list instead.
-        return [];
+        if (!Uuid::isValid($rowKey)) {
+            return [];
+        }
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT e.id, e.reference, COALESCE(v.name, e.payee) AS party, e.expense_date, e.amount_gross
+               FROM expense e '.KeptRecords::join('vendor', 'e.vendor_id', 'v').'
+              WHERE '.self::RECORDED.' AND e.category_id = :category
+              ORDER BY e.expense_date, e.reference, e.id
+              LIMIT :limit',
+            $this->params($context, $period) + ['category' => $rowKey, 'limit' => $shown + 1],
+            ['limit' => ParameterType::INTEGER],
+        );
+
+        return array_map(static fn (array $row): ReportDocument => new ReportDocument(
+            'expense',
+            self::text($row['id']),
+            null === $row['reference'] ? null : self::text($row['reference']),
+            null === $row['party'] ? null : self::text($row['party']),
+            self::text($row['expense_date']),
+            self::text($row['amount_gross']),
+        ), $rows);
     }
 
     /** @return array<string, string> */

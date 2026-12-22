@@ -12,11 +12,13 @@ namespace App\Tests\Integration\Expenses;
 use App\Fiscal\Application\Company\ProvisionCompany;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
 use App\Fiscal\Domain\Repository\TaxComponentRepository;
+use App\Module\Expenses\Application\ManageExpenses;
 use App\Module\Expenses\Domain\Model\Expense;
 use App\Module\Expenses\Domain\Model\ExpenseCategory;
 use App\Module\Expenses\Domain\Repository\ExpenseRepository;
 use App\Module\Expenses\Domain\ValueObject\ExpenseAmounts;
 use App\Module\Expenses\Domain\ValueObject\ExpenseDetails;
+use App\Module\Expenses\Infrastructure\ApiPlatform\Payload\ExpenseSearchReader;
 use App\Module\Expenses\Infrastructure\Reports\ExpensesBySupplierReport;
 use App\Module\Expenses\Infrastructure\Reports\ExpensesReport;
 use App\Module\Reports\Application\DeclaresReport;
@@ -28,6 +30,7 @@ use App\Module\Reports\Application\ReportResult;
 use App\Module\Reports\Application\RunReport;
 use App\Module\Vendors\Domain\Model\Vendor;
 use App\Module\Vendors\Domain\ValueObject\VendorProfile;
+use App\Shared\Domain\ValueObject\PageRequest;
 use App\Shared\Domain\ValueObject\PaymentMethod;
 use App\Tenancy\Domain\Model\Company;
 use Doctrine\ORM\EntityManagerInterface;
@@ -92,6 +95,31 @@ final class ExpenseReportsTest extends KernelTestCase
         self::assertSame('expenses', $result->rows[0]['row']->drill?->list);
         self::assertSame(['category' => $this->energy->getId()->toRfc4122(), 'status' => 'recorded,paid', 'date.from' => '2026-09-01', 'date.to' => '2026-09-30'], $result->rows[0]['row']->drill->filters);
         self::assertSame('229.000', $result->totals['gross']);
+    }
+
+    /** What a figure opens holds as many expenses as the row counts, a category with others under it included. */
+    public function testEachCategorysFiguresOpenTheExpensesTheyCount(): void
+    {
+        $manage = static::getContainer()->get(ManageExpenses::class);
+        $opened = [];
+        foreach ($this->report(ExpensesReport::class)->rows as ['row' => $row]) {
+            $drill = $row->drill;
+            self::assertNotNull($drill);
+            $filters = $drill->filters;
+            if ('expenses' === $drill->list) {
+                $search = ExpenseSearchReader::read(['categoryId' => $filters['category'], 'status' => explode(',', \is_string($filters['status']) ? $filters['status'] : ''), 'date' => ['from' => $filters['date.from'], 'to' => $filters['date.to']]], null, []);
+                $count = $manage->search($this->context()->company, $search, new PageRequest(1, 50))->total;
+            } else {
+                $count = \count($this->documents(ExpensesReport::class, $row->key));
+            }
+            $opened[] = [$row->cells['category'], $count];
+            self::assertSame($row->cells['expenses'], $count, \is_string($row->cells['category']) ? $row->cells['category'] : '');
+        }
+
+        self::assertSame([['Énergie', 2], ['Fournitures › Bureau', 2], ['Fournitures', 1]], $opened);
+        self::assertSame([[null, '10.000']], $this->documents(ExpensesReport::class, $this->supplies->getId()->toRfc4122()), 'its own, not those of the category under it');
+        self::assertSame([['Société  X', '20.000'], ['société x', '30.000']], $this->documents(ExpensesReport::class, $this->office->getId()->toRfc4122()));
+        self::assertSame([], $this->documents(ExpensesReport::class, 'not-a-category'));
     }
 
     public function testEachSupplierIsAVendorOnRecordOrAPayeeHoweverItWasWrittenOrNoneLast(): void
