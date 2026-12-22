@@ -61,3 +61,7 @@ the end of § Lessons here.
 - A reader inside `< <(…)` whose exit nobody asks for turns a crash into « nothing found », an OK: a file Python could not
   open, a warning Docker printed into the configuration. Capture its output and status (`found=$(python3 …)`, then `$?`), or
   ask `wait "$!"` right after the loop, and test it with a broken link or a command on `PATH` that stops.
+- A gate reading code by pattern needs a third answer beside « fine » and « refused »: « cannot be read », refused too. Five
+  gates skipped in silence what their pattern missed (a label built by `sprintf`, an order in a variable, a cookie function
+  kept for later), and `order-ties.sh` read the PHP after a heredoc as its last key, hiding a real tie. Match the call first,
+  whatever its arguments, then judge what they say; print what the gate read on the real tree once and look at the odd ones.
