@@ -14,7 +14,7 @@ use App\Erasure\Application\ErasureCatalogue;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
- * A screen reads again when a kind of record changes (`reloadOn`, `liveRecord`, `listRecord`, `LiveChanges.on`), and
+ * A screen reads again when a kind of record changes (`reloadOn`, `liveRecord`, `listRecord`, `followPickedNames`, `LiveChanges.on`), and
  * hears only the kinds the API stages: every heard audit action stages its entry's kind (`DoctrineAuditTrail`), and a
  * use case whose change is not audited stages its own `LiveChange`. A kind a screen listens to that nothing stages
  * leaves that screen silently stale, with no error anywhere (`ManageRoles` once recorded nothing). The writer's half,
@@ -27,6 +27,7 @@ final class ListenedKindsStagedTest extends KernelTestCase
     private const array LISTENED_HANDED = [
         'web/src/app/shared/form/live-record.ts' => 'liveRecord, which hands its kind to on(); every call names its own, read here',
         'web/src/app/shared/form/list-record.ts' => 'listRecord, which hands its kind to liveRecord; every call names its own, read here',
+        'web/src/app/shared/realtime/picked-names.ts' => 'followPickedNames, which hands its kind to reloadOn(); every call names its own, read here',
         'web/src/app/activity/record-history.ts' => "a record's history, listening to the kind its page names, one ACTIVITY_KINDS lists (AuditActionWordsTest)",
     ];
 
@@ -163,7 +164,7 @@ final class ListenedKindsStagedTest extends KernelTestCase
             // A listener's first argument; a declaration's typed parameter (`kinds: readonly string[]`) is none.
             preg_match_all('/(?:reloadOn|withSessionKinds|LiveChanges\)\.on|live\.on)\(\s*'.self::ARGUMENT.'(?!\s*:)/', $source, $calls);
             array_push($arguments, ...$calls[1]);
-            preg_match_all('/(?:liveRecord|listRecord)\(\{.{0,1500}?\bkind:\s*'.self::ARGUMENT.'/s', $source, $records);
+            preg_match_all('/(?:liveRecord|listRecord|followPickedNames)\(\{.{0,1500}?\bkind:\s*'.self::ARGUMENT.'/s', $source, $records);
             array_push($arguments, ...$records[1]);
             if (str_contains($source, 'withSessionKinds(')) {
                 $arguments[] = 'SESSION_KINDS';
