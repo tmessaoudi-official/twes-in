@@ -34,8 +34,8 @@ proven() {
 # imagetools, as the real one does, and answers nothing else: a pull would fail the case.
 fixture() {
   local d; d=$(mktemp -d)
-  mkdir -p "$d/repo/scripts/release" "$d/repo/infra/onprem" "$d/repo/api" "$d/bin"
-  cp "$SCRIPT" "$d/repo/scripts/release/"
+  mkdir -p "$d/repo/scripts/release" "$d/repo/scripts/lib" "$d/repo/infra/onprem" "$d/repo/api" "$d/bin"
+  cp "$SCRIPT" "$d/repo/scripts/release/"; cp "${SCRIPT%/release/*}/lib/host-needs.sh" "$d/repo/scripts/lib/"
   echo '{"require": {"php": ">=8.5"}}' > "$d/repo/api/composer.json"
   echo '{"packages": [{"name": "symfony/console", "version": "v8.1.11"}], "packages-dev": []}' > "$d/repo/api/composer.lock"
   gpg --batch --armor --export "$KEY" > "$d/repo/infra/onprem/release-key.asc"

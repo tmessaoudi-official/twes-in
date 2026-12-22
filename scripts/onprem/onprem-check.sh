@@ -33,6 +33,7 @@ REGISTRY_IMAGE=registry:3.1.4
 A=v2026.10.20.1 B=v2026.10.21.1
 OPERATOR=operator@onprem-check.twes.test
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+bash "$root/scripts/lib/host-needs.sh" onprem-check curl flock gpg jq python3
 [[ "${COMPOSE_PROJECT_NAME:-$PROJECT}" == "$PROJECT" ]] || { echo "onprem-check: refuses COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME, it runs as $PROJECT only" >&2; exit 2; }
 # The project's name overrides the one compose.yaml gives, which is the development stack's; no profile of the
 # Makefile's (its LAN door) reaches the shop's compose.

@@ -19,6 +19,7 @@ on:
       - compose.backup-bucket.yaml
       - compose.deploy.yaml
       - compose.release.yaml
+      - scripts/lib/host-needs.sh
       - scripts/release/**
       - scripts/deploy/**
       - scripts/staging/**

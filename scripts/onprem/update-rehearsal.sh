@@ -24,6 +24,7 @@ REGISTRY_NAME=$PROJECT-registry
 REGISTRY_IMAGE=registry:3.1.4
 OPERATOR=operator@update-rehearsal.twes.test
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+bash "$root/scripts/lib/host-needs.sh" update-rehearsal curl flock gpg jq python3
 FILES=${1:?usage: update-rehearsal.sh <files directory> [FROM tag] [TO commit]}
 FILES=$(cd "$FILES" && pwd)
 A=${2:-$(git -C "$root" tag --list 'v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].[0-9]*' --sort=-v:refname | sed -n 1p)}

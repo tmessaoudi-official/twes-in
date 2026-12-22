@@ -25,6 +25,7 @@ on:
       - infra/monitor/compose.yaml
       - infra/postgres/Dockerfile
       - infra/web/Dockerfile
+      - scripts/lib/host-needs.sh
       - scripts/security/advisory-feeds.sh
       - scripts/security/runtime-advisories.sh
       - scripts/security/lib/**

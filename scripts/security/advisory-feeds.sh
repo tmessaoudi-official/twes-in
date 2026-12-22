@@ -15,6 +15,7 @@
 # Usage: advisory-feeds.sh [composer.lock] [.advisoryignore]     (gh reads GitHub: GH_TOKEN in CI, gh auth on a machine)
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+bash "$root/scripts/lib/host-needs.sh" advisory-feeds gh jq || exit 2
 # shellcheck source=lib/versions.sh
 source "$root/scripts/security/lib/versions.sh"  # compare, within, read_triage, published_advisories, unreadable: shared with runtime-advisories.sh
 lock=${1:-$root/api/composer.lock} ignore=${2:-$root/.advisoryignore}

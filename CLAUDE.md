@@ -154,7 +154,7 @@ tables, essay gotchas) was retired with the reset. What applies here:
   - `dependency-licences.php` (five lists, each a maximum, `--dump-rules`; it also checks each `web/src/third-party/<name>/COMPONENTS.json`, what a shipped wasm compiles in, against the lock)
   - `spdx-headers.sh`
   - `executable-bits.sh`
-  - `test-tmpdir.sh` (every shell test, and the runner they go through, stops when its temporary folder cannot be made: `TMPDIR=$(mktemp -d) || exit 1`; an empty one turned every fixture path and cleanup into one under `/`; every shell test of the tree is also named `<subject>.test.sh` and run by a line of `scripts/gate/licences.list`; a floor of 124 tests)
+  - `test-tmpdir.sh` (every shell test, and the runner they go through, stops when its temporary folder cannot be made: `TMPDIR=$(mktemp -d) || exit 1`; an empty one turned every fixture path and cleanup into one under `/`; every shell test of the tree is also named `<subject>.test.sh` and run by a line of `scripts/gate/licences.list`; a floor of 126 tests)
   - `decision-stamps.sh` (no Decisions Log stamp later than the commit `git blame` names for it, or than now while uncommitted; a late one found afterwards gains « (stamp corrected: written at HH:MM, commit <sha>) »; CI's licence job checks out the whole history for it)
   - `signed-commits.sh` (every commit since the newest release tag carries a good signature by `infra/onprem/release-key.asc`, read into a keyring of its own, as CI holds no other; a shallow clone is refused, as `decision-stamps.sh` and `additive-migrations.sh` refuse it, since it holds neither the tag nor the commits since; in the snapshot gate's worktree alone, `.claude/worktrees/gate`, its own unsigned snapshot commit is read as its parent; on a cloud branch or in a cloud session, never on master or `release/*`, the unsigned commits are listed as pending land.sh's re-signing, compose handing the tools container `GITHUB_REF_NAME` and `CLAUDE_CODE_REMOTE`)
   - `deferrals-rowed.sh` (a « not scheduled », « until the release », « after the release », « not yet done », « not yet built » or « is not built » in `docs/SPEC.md` § 8's prose, `.claude/rules/*.md` or a gate's `*.allowed` names the row bringing it back, an open plan row `S5.72a` or the spec's `row 338`, or says `deferral-kept: <why>`; a plan row must not be done, a spec row only exist; a floor of 9 files)
@@ -199,7 +199,7 @@ tables, essay gotchas) was retired with the reset. What applies here:
   These are exactly CI's jobs; run the gate chain AFTER `git add -A`, because the SPDX gate and
   `git ls-files` see staged files and a cached-only enumeration misses a brand-new one.
 - **No PHP, Composer or Node runs on the host** (developer ruling, 2026-10-02: every project but `/stack` runs its
-  stages in Docker). The host needs Docker, `make`, `bash` and `git`. Use the table below; never `composer …`, `php …`,
+  stages in Docker). The host needs Docker, `make`, `bash` and `git`, and for the checks that run on it (below) what docs/START.md § 1 lists. Use the table below; never `composer …`, `php …`,
   `npm …`, `npx …` or `node …` on the host, and never prepend a phpbrew or nvm directory to `PATH`.
 
 ## Run everything in Docker
@@ -235,7 +235,9 @@ those three is needed. Run them through `make`, which hands compose the uid, the
 | CI jobs `licences`, `api`, `web`, `e2e` | the same | `setup-php`, `setup-node`, a postgres service container, `apt-get install logrotate` |
 
 Still on the host, by design: `make`, `bash`, `git`, `docker`, and what the Makefile and the hook call on their own
-(`id`, `stat`, `mkdir`, `rm`, `ip`, `sed`, `jq`, and `curl` for `make cloud-doctor`'s pulls left at Docker Hub). The `prod-image` CI job and `make up` already ran in Docker.
+(`id`, `stat`, `mkdir`, `rm`, `ip`, `sed`, `jq`, and `curl` for `make cloud-doctor`'s pulls left at Docker Hub), and the checks that drive
+the host's Docker, sign or read GitHub (`onprem-check`, `move-check`, `update-rehearsal`, `monitor-check`, `staging-check`, `chaos`, `advisories`, `runtime-advisories`,
+`release-tag`), each naming through `scripts/lib/host-needs.sh` what it needs (`curl`, `flock`, `gh`, `gpg`, `jq`, `python3`) before it starts anything. The `prod-image` CI job and `make up` already ran in Docker.
 
 ## Lessons
 

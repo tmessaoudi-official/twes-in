@@ -15,6 +15,7 @@ on:
     branches: [master, 'claude/**', 'ccr-*', 'cloud/**', 'release/**']
     paths:
       - infra/monitor/**
+      - scripts/lib/host-needs.sh
       - scripts/monitor/**
       - infra/postgres/backup/**
       - compose.yaml

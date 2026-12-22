@@ -304,8 +304,8 @@ rm -f "$TMPDIR/pulled"
 printf '%s\t%s\n' "nginx ghcr.io/o/twes-in-web:master" "nginx version: nginx/1.31.9" >> "$TMPDIR/feeds/docker.tsv"
 sed -i '/^frankenphp /d' "$TMPDIR/feeds/docker.tsv"
 printf '%s\t%s\n' "frankenphp ghcr.io/o/twes-in-api:master" "FrankenPHP v1.14.0 PHP 8.6.0 Caddy v2.11.9 h1:abc" >> "$TMPDIR/feeds/docker.tsv"
-tree=$TMPDIR/tree; mkdir -p "$tree/scripts/security/lib" "$tree/infra/web" "$tree/infra/postgres" "$tree/infra/monitor"
-cp "$SCRIPT" "$tree/scripts/security/"; cp "$ROOT/scripts/security/lib/versions.sh" "$tree/scripts/security/lib/"
+tree=$TMPDIR/tree; mkdir -p "$tree/scripts/security/lib" "$tree/scripts/lib" "$tree/infra/web" "$tree/infra/postgres" "$tree/infra/monitor"
+cp "$SCRIPT" "$tree/scripts/security/"; cp "$ROOT/scripts/security/lib/versions.sh" "$tree/scripts/security/lib/"; cp "$ROOT/scripts/lib/host-needs.sh" "$tree/scripts/lib/"
 for f in compose.deploy.yaml compose.onprem.yaml infra/monitor/compose.yaml infra/web/Dockerfile infra/postgres/Dockerfile; do cp "$ROOT/$f" "$tree/$f"; done
 grep -v 'image: centrifugo/centrifugo:' "$ROOT/compose.yaml" > "$tree/compose.yaml"
 out=$(env PATH="$TMPDIR/bin:$PATH" bash "$tree/scripts/security/runtime-advisories.sh" --images ghcr.io/o "$TMPDIR/ignore" 2>&1)

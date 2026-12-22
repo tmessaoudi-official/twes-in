@@ -29,6 +29,7 @@
 #        runtime-advisories.sh <versions file> [.advisoryignore]              lines « <runtime> <version> <where> »
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+bash "$root/scripts/lib/host-needs.sh" runtime-advisories curl gh jq || exit 2
 # shellcheck source=lib/versions.sh
 source "$root/scripts/security/lib/versions.sh"
 usage() { echo "Usage: runtime-advisories.sh (--images <registry prefix> | <versions file>) [.advisoryignore]" >&2; exit 2; }

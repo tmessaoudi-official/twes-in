@@ -30,6 +30,7 @@ REGISTRY_NAME=$PROJECT-registry
 REGISTRY_IMAGE=registry:3.1.4
 HOST=staging-check.twes.test
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+bash "$root/scripts/lib/host-needs.sh" staging-check jq
 [[ "${COMPOSE_PROJECT_NAME:-$PROJECT}" == "$PROJECT" ]] || { echo "staging-check: refuses COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME, it runs as $PROJECT only" >&2; exit 2; }
 export COMPOSE_PROJECT_NAME=$PROJECT COMPOSE_PROFILES=
 WORK=$(mktemp -d)

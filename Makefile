@@ -29,7 +29,8 @@ COMPOSE_SET := $(filter-out compose.extra-ca.yaml compose.live-extra-ca.yaml,$(s
 EXTRA_CA_FILES := $(if $(EXTRA_CA),compose.extra-ca.yaml $(if $(filter compose.live.yaml,$(COMPOSE_SET)),compose.live-extra-ca.yaml))
 override COMPOSE_FILE := $(subst $(space),:,$(strip $(COMPOSE_SET) $(EXTRA_CA_FILES)))
 # Everything that parses, tests or builds the project runs in a container, never on the host's PHP, Composer or Node
-# (docs/SPEC.md § 7): the host needs Docker, make, bash and git, nothing else. The services are `tools` (PHP, the gates'
+# (docs/SPEC.md § 7): the host needs Docker, make, bash and git, and a few tools more for the checks that run on
+# the host itself (docs/START.md § 1, scripts/lib/host-needs.sh). The services are `tools` (PHP, the gates'
 # own tools, the Docker CLI) and `web-tools` (Node, Playwright's Chromium), compose.yaml, profile `tools`. They run as
 # the host user, with the working tree mounted at its own path (see compose.yaml for why); these are what they read.
 HOST_REPO := $(CURDIR)

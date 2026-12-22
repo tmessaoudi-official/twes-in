@@ -29,6 +29,7 @@ done
 [[ $# -eq 2 || $# -eq 3 ]] || usage
 prefix=${1%/} tag=$2 commit=${3:-HEAD}
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+bash "$root/scripts/lib/host-needs.sh" tag-release gpg jq
 refuse() { echo "tag-release: refused — $*" >&2; exit 1; }
 freeze=${TWES_RELEASE_FREEZE:-2026.12.20-2027.01.10}
 # Each why is one line of the tag's message, whose lines are read as its values: a second line would be another value,

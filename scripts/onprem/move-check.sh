@@ -38,6 +38,7 @@ REGISTRY_IMAGE=registry:3.1.4
 A=v2026.10.20.1
 OPERATOR=operator@move-check.twes.test
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+bash "$root/scripts/lib/host-needs.sh" move-check curl flock gpg jq python3
 case "${COMPOSE_PROJECT_NAME:-$FROM_PROJECT}" in
   "$FROM_PROJECT" | "$TO_PROJECT") ;;
   *) echo "move-check: refuses COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME, it runs as $FROM_PROJECT and $TO_PROJECT only" >&2; exit 2 ;;

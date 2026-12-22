@@ -17,6 +17,7 @@ set -euo pipefail
 
 PROJECT=twes-stress
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+bash "$root/scripts/lib/host-needs.sh" chaos jq
 [[ "${COMPOSE_PROJECT_NAME:-$PROJECT}" == "$PROJECT" ]] || { echo "chaos: refuses COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME, it runs as $PROJECT only" >&2; exit 2; }
 export COMPOSE_PROJECT_NAME=$PROJECT
 export COMPOSE_FILE="$root/compose.yaml:$root/scripts/stress/chaos.compose.yaml"

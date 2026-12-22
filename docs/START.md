@@ -48,8 +48,9 @@ the links in the mails point to `localhost`.
 
 ## 1. What to install
 
-**On the host: Docker with Compose v2, `make`, `bash` and `git`.** Nothing else. No PHP, Composer or Node is installed
-on the host and none is used: every test, gate, console command and the browser tests run in containers, as your own
+**On the host: Docker with Compose v2, `make`, `bash` and `git`.** Nothing else to work on the code; the checks of a
+whole installation, a release and the advisories, at the end of this section, need a few more. No PHP, Composer or Node
+is installed on the host and none is used: every test, gate, console command and the browser tests run in containers, as your own
 uid, with the working tree mounted at its own path (`compose.yaml`, services `tools` and `web-tools`, profile `tools`).
 The Makefile is the one entry point:
 
@@ -70,6 +71,19 @@ gitignored; Chromium and WebKit (Safari's engine, for the scenarios tagged `@pho
 checkout's path, the Docker socket's group and a temporary directory outside the tree (`/tmp/twes-in-tools-<uid>`:
 a gate that builds a fixture in a directory git ignores would see nothing in it). A bare `docker compose --profile tools run …` falls back to <!-- run-input: a shape named in prose, its arguments elided; nobody pastes it -->
 uid 1000 and the current directory but not to a temporary directory the Makefile made: use `make`.
+
+**What runs on the host itself needs its tools there**, since it drives the host's Docker, signs with your key or reads
+GitHub as you. Each says what is missing before it starts anything (`scripts/lib/host-needs.sh`):
+
+| Run | Needs, beyond the four above |
+|---|---|
+| `make onprem-check`, `make move-check`, `make update-rehearsal` | `curl`, `flock`, `gpg`, `jq`, `python3` |
+| `make monitor-check`, `make staging-check`, `make chaos` | `jq` |
+| `make advisories` | `gh` (signed in), `jq` |
+| `make runtime-advisories` | `curl`, `gh` (signed in), `jq` |
+| `make release-tag` | `gpg` (holding the release key), `jq` |
+
+`make deploy-check` and `make backup-drill` need Docker alone.
 
 The Docker-driving gates (`compose-log-rotation`, `forwarded-proto`, `access-log`, `live-proxy`) start containers through the host's
 socket, which is why the tree is mounted at its own path: a path the gate gives the daemon is one the daemon sees.

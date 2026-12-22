@@ -20,6 +20,7 @@ set -euo pipefail
 
 APP=twes-monitor-check-app MON=twes-monitor-check NETWORK=twes-monitor-check
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+bash "$root/scripts/lib/host-needs.sh" monitor-check jq
 CHECK_DIR=$(mktemp -d); chmod 755 "$CHECK_DIR"; export CHECK_DIR
 # The stand-in bucket (scripts/backup/stand-in-bucket.sh) keeps its keys and certificates here too.
 export DRILL_DIR=$CHECK_DIR DRILL_PG_DATA=twes-monitor-check-pg
