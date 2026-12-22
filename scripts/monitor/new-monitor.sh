@@ -15,7 +15,11 @@ word() { local out=''; while ((${#out} < $1)); do out+=$(head -c 256 /dev/urando
 
 umask 077
 mkdir -p "$(dirname "$file")"
-cat > "$file" <<EOF
+# Written beside it, then moved there whole: a file a full disk cut short would hold some of the keys and refuse the next
+# run, which never writes over one.
+written=$file.new.$$
+trap 'rm -f "$written"' EXIT
+cat > "$written" <<EOF
 # This monitor's values (docs/START.md § 15). Passed to compose with --env-file, never committed.
 
 # The facts, the operator's to give.
@@ -44,6 +48,8 @@ TELEGRAM_CHAT_ID=
 GLITCHTIP_SECRET_KEY=$(word 50)
 GLITCHTIP_DB_PASSWORD=$(word 40)
 EOF
-chmod 600 "$file"
+chmod 600 "$written"
+sync "$written"
+mv "$written" "$file"
 
 echo "new-monitor: wrote $file (mode 600). Fill in its facts, the two tokens copied from the instance's values file."

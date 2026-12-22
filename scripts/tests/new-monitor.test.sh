@@ -34,6 +34,12 @@ before=$(cat "$f")
 out=$(bash "$SCRIPT" "$f" 2>&1); check "an existing file is refused" $? 1 "$out" "exists"
 [[ "$(cat "$f")" == "$before" ]]; check "and left as it was" $? 0 "" ""
 
+# Stopped half way (a full disk), it leaves no file: one cut short would hold some of the keys, and refuse the next run.
+w="$TMPDIR/full/monitor.env"
+out=$(trap '' XFSZ; ulimit -f 0; bash "$SCRIPT" "$w" 2>&1); [[ $? -ne 0 && "$out" != *"wrote"* && -z "$(ls -A "$TMPDIR/full")" ]]
+check "a file that could not be written whole is not there at all" $? 0 "$out $(ls -A "$TMPDIR/full" 2>&1)" ""
+bash "$SCRIPT" "$w" >/dev/null 2>&1; check "  and is written once there is room" $? 0 "$(cat "$w" 2>&1)" "GLITCHTIP_DB_PASSWORD="
+
 out=$(bash "$SCRIPT" 2>&1); check "a file must be named" $? 2 "$out" "Usage"
 
 echo "new-monitor: $pass passed, $fail failed"

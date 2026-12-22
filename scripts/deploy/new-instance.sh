@@ -26,8 +26,12 @@ word() { local out=''; while ((${#out} < $1)); do out+=$(head -c 256 /dev/urando
 
 umask 077
 mkdir -p "$(dirname "$file")"
+# Written beside it, then moved there whole: a file a full disk cut short would hold some of the keys and refuse the next
+# run, which never writes over one.
+written=$file.new.$$
+trap 'rm -f "$written"' EXIT
 if [[ "$kind" == onprem ]]; then
-  cat > "$file" <<'EOF'
+  cat > "$written" <<'EOF'
 # This shop's values (docs/START.md § 16). Read by scripts/onprem/twes and scripts/deploy/deploy.sh, never committed.
 TWES_INSTALL=onprem
 
@@ -72,7 +76,7 @@ PUBLIC_HTTPS_PORT=443
 PUBLIC_HTTP_PORT=
 EOF
 else
-  cat > "$file" <<'EOF'
+  cat > "$written" <<'EOF'
 # This instance's values (docs/START.md § 14). Passed to compose by scripts/deploy/deploy.sh, never committed.
 
 # The facts, the operator's to give.
@@ -97,7 +101,7 @@ MONITOR_URL=
 SENTRY_DSN=
 EOF
 fi
-cat >> "$file" <<EOF
+cat >> "$written" <<EOF
 
 # The secrets, made for this instance alone.
 APP_SECRET=$(word 48)
@@ -114,7 +118,7 @@ MONITOR_TOKEN=$(word 48)
 MONITOR_HEARTBEAT_TOKEN=$(word 48)
 EOF
 if [[ "$kind" == staging ]]; then
-  cat >> "$file" <<'EOF'
+  cat >> "$written" <<'EOF'
 
 # Staging: what its error reports and deploy.sh --staging read, and where in its bucket its backups go. The bucket above
 # is staging's own, at keys that reach nothing of production's.
@@ -122,7 +126,9 @@ DEPLOY_ENV=staging
 BACKUP_S3_PREFIX=staging/
 EOF
 fi
-chmod 600 "$file"
+chmod 600 "$written"
+sync "$written"
+mv "$written" "$file"
 
 cat <<EOF
 new-instance: wrote $file (mode 600). Fill in its facts, then keep a copy of these, apart from this machine and from
