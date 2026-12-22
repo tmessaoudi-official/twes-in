@@ -34,6 +34,7 @@ cat > "$TMPDIR/bin/gh" <<EOF
 repo=\$(printf '%s\n' "\$@" | sed -n 's|^repos/\([^/]*/[^/]*\)/security-advisories.*|\1|p')
 f="$TMPDIR/feeds/\${repo/\//__}.json"
 [[ -f "\$f" ]] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+[[ -z "\${NOTICE:-}" ]] || echo "\$NOTICE" >&2
 cat "\$f"
 EOF
 # As on a runner, no image is there before it is pulled: « pull -q » fetches one the registry holds (any docker.tsv
@@ -197,6 +198,16 @@ out=$(run); check "an advisory naming no range is said, never skipped" $? 1 "$ou
 rm -f "$TMPDIR/feeds/php__frankenphp.json"
 out=$(run); check "a repository that cannot be read fails the run" $? 1 "$out" "php/frankenphp: could not be read"
 lacks "  and is never told as read" "$out" "runtime-advisories: OK"
+quiet
+echo '<html>blocked</html>' > "$TMPDIR/feeds/php__frankenphp.json"
+out=$(run); check "  as does one answering a page in its list's place" $? 1 "$out" "php/frankenphp: could not be read"
+gh_feed php/frankenphp "GHSA-dddd-dddd-dddd|<= 1.14.0"
+out=$(NOTICE="A new release of gh is available" run); check "a notice beside a list hides nothing of it" $? 3 "$out" "frankenphp 1.14.0 (api): GHSA-dddd-dddd-dddd"
+printf '[{"ghsa_id":"GHSA-pppp-pppp-pppp","severity":null,"summary":null,"withdrawn_at":null,"vulnerabilities":[{"package":{"ecosystem":"go","name":"github.com/php/frankenphp/v9"},"vulnerable_version_range":"> 0.1"}]}]\n' > "$TMPDIR/feeds/php__frankenphp.json"
+out=$(run); check "  nor does a blank summary shift what follows it" $? 0 "$out" "runtime-advisories: OK"
+quiet
+printf '{"8.6.0":{"tags":[]},"8.5.13":{"tags":7},"8.6.1":{"tags":["security"]}}\n' > "$TMPDIR/feeds/php.json"
+out=$(run); check "a PHP list read only in part is said, never read as quiet" $? 1 "$out" "php.net: its release list is not in the shape known"
 quiet
 
 # The binaries shipped beside the runtimes publish their own advisories, which Trivy's read of their dependencies misses:

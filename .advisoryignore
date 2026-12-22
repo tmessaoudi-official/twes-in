@@ -6,8 +6,10 @@
 # .trivyignore does for the images: the id (a GHSA, a CVE, or php-<release> and node-<release> for a security release)
 # with the date it is read again (exp:), then one comment line per package or runtime holding the verdict and the reason.
 # Review every entry by its date: the run fails again on it once the date has passed. A REACHABLE entry, or one whose
-# reach is not shown, is here only while no fixed release exists: take the release when it is out. An advisory whose range is written in words (« v2.4.0 and later »,
-# « all ») is read by a person, and its verdict here is kept by the run: « read by hand » with the release that fixed it.
+# reach is not shown, is here only while no fixed release exists, or while docs/UPDATE.md's rule 5 holds an x.y.0 until
+# its .1: take the release when it can be taken. An advisory whose range is written in words (« v2.4.0 and later »,
+# « all ») or that names no package or no range is read by a person, and its verdict here is kept by the run: « read by
+# hand » with the release that fixed it.
 
 GHSA-875x-g8p7-5w27 exp:2027-01-22
 #   MEDIUM web-auth/webauthn-lib (>4.5.0 as written, patched 4.9.0 by its own record): usernames told apart by an empty allowCredentials from ProfileBasedRequestOptionsBuilder — NOT AFFECTED: fixed in 4.9.0, the range was left open-ended; the builder belongs to the Symfony bundle, not installed, and WebauthnPasskeyCeremonies builds its own request options

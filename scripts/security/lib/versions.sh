@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Sourced by the weekly advisory reads (advisory-feeds.sh for the Composer packages, runtime-advisories.sh for the
-# runtimes the images carry): one reading of a version, of a range and of the triage file, so the two never disagree on
-# whether a version is reached or an entry still holds.
+# runtimes the images carry): one reading of a version, of a range, of a repository's published advisories and of the
+# triage file, so the two never disagree on whether a version is reached, a repository was read or an entry still holds.
 
 # -1, 0 or 1 as $1 is below, equal to or above $2, both read as dotted numbers (a leading v dropped), the shorter padded
 # with zeros: a bound of « <= 8.1 » holds 8.1.0, which sort -V alone puts above it.
@@ -59,4 +59,25 @@ read_triage() {
     [[ "$id" == \#* || -z "$id" ]] && continue
     [[ "$exp" =~ ^exp:([0-9]{4}-[0-9]{2}-[0-9]{2})$ ]] && [[ ! "${BASH_REMATCH[1]}" < "$today" ]] && triaged[$id]=1
   done < "$1"
+}
+
+# The advisories repository $1 publishes and has not withdrawn, as one JSON list; or status 1 with why they could not be
+# read. gh's exit alone does not say they were: a page answered in the list's place, or nothing, says nothing of the
+# repository, and what gh tells on the side is no part of the list.
+published_advisories() {
+  local err out why
+  err=$(mktemp) || { echo "no temporary file"; return 1; }
+  if ! out=$(gh api --paginate "repos/$1/security-advisories?state=published&per_page=100" 2>"$err"); then
+    why=$(sed -n 1p "$err"); rm -f "$err"; echo "${why:-gh said nothing}"; return 1
+  fi
+  rm -f "$err"
+  jq -cs 'if length == 0 or any(.[]; type != "array") then error("no list") else add | map(select(.withdrawn_at == null)) end' <<<"$out" 2>/dev/null \
+    || { echo "GitHub answered no list of advisories: « $(sed -n 1p <<<"$out" | cut -c1-80) »"; return 1; }
+}
+
+# An advisory $1 that a person must read ($2 says why): said once a run in the caller's `problems`, or counted in its
+# `kept` when `triaged` holds a person's verdict on it, what an advisory leaves out never changing once published.
+unreadable() {
+  [[ -n "${seen[unread|$1]:-}" ]] && return; seen[unread|$1]=1
+  if [[ -n "${triaged[$1]:-}" ]]; then kept=$((kept + 1)); else problems+=("$2"); fi
 }

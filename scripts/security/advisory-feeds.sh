@@ -9,13 +9,14 @@
 # date not yet passed (exp:YYYY-MM-DD, after which it fails again), as .trivyignore does for the images.
 #   exit 0  nothing reaches a locked version outside .advisoryignore
 #   exit 3  an advisory reaches one: take the fixed release, or triage it with its verdict
-#   exit 1  a repository could not be read, or an advisory's range could not: the run says nothing of those
+#   exit 1  a repository could not be read, or an advisory could not: one naming no package, or a range in words, is read
+#           by a person, whose verdict in .advisoryignore the run then keeps
 #   exit 2  usage, or a lock naming no package from GitHub
 # Usage: advisory-feeds.sh [composer.lock] [.advisoryignore]     (gh reads GitHub: GH_TOKEN in CI, gh auth on a machine)
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 # shellcheck source=lib/versions.sh
-source "$root/scripts/security/lib/versions.sh"  # compare, within, read_triage: shared with runtime-advisories.sh
+source "$root/scripts/security/lib/versions.sh"  # compare, within, read_triage, published_advisories, unreadable: shared with runtime-advisories.sh
 lock=${1:-$root/api/composer.lock} ignore=${2:-$root/.advisoryignore}
 [[ -f "$lock" ]] || { echo "advisory-feeds: found no lock at $lock" >&2; exit 2; }
 # A split package comes from a read-only repository of its own, and its advisories are published on the monorepo it is
@@ -26,12 +27,16 @@ lock=${1:-$root/api/composer.lock} ignore=${2:-$root/.advisoryignore}
 # (docs/UPDATE.md).
 extra=${ADVISORY_EXTRA_REPOS-symfony/symfony symfony/polyfill web-auth/webauthn-framework async-aws/aws}
 
+# Composer writes a package's name in small letters in the lock; an advisory's is typed by hand.
 declare -A version=() wanted=()
+packages=$(jq -r '(.packages + (."packages-dev" // []))[] | [(.name | ascii_downcase), .version, (.source.url // "")] | @tsv' "$lock") \
+  || { echo "advisory-feeds: $lock could not be read whole: the run would say nothing of the packages left out" >&2; exit 2; }
 while IFS=$'\t' read -r name ver url; do
+  [[ -n "$name" ]] || continue
   version[$name]=$ver
   repo=$(sed -nE 's|^https://github\.com/([^/]+/[^/]+)/?$|\1|p' <<<"$url"); repo=${repo%.git}
   [[ -n "$repo" ]] && wanted[$repo]=1
-done < <(jq -r '(.packages + (."packages-dev" // []))[] | [.name, .version, (.source.url // "")] | @tsv' "$lock")
+done <<<"$packages"
 ((${#wanted[@]})) || { echo "advisory-feeds: found no package from GitHub in $lock: the run would read nothing" >&2; exit 2; }
 for repo in $extra; do wanted[$repo]=1; done
 
@@ -41,25 +46,34 @@ read_triage "$ignore"
 found=() problems=() unread=() read=0 advisories=0 kept=0
 declare -A seen=()
 for repo in $(printf '%s\n' "${!wanted[@]}" | sort); do
-  if ! page=$(gh api --paginate "repos/$repo/security-advisories?state=published&per_page=100" 2>&1); then
-    unread+=("$repo: could not be read ($(head -n 1 <<<"$page"))"); continue
+  if ! page=$(published_advisories "$repo"); then unread+=("$repo: could not be read ($page)"); continue; fi
+  # Each Composer package an advisory names, its range beside it. One naming no package at all, or filed under no
+  # ecosystem or « other », may be about ours all the same, and goes out as « - »; npm's or Go's is another product's.
+  if ! rows=$(jq -r '.[] | .ghsa_id as $id | (.severity // "-") as $s
+      | (if (.summary // "") == "" then "-" else .summary | gsub("[\t\n]"; " ") end) as $t
+      | [$id, "-", "null", $s, $t] as $unnamed | (.vulnerabilities // []) as $v
+      | if ($v | type) != "array" then error("no list") elif ($v | length) == 0 then $unnamed
+        else $v[] | ((.package.ecosystem // "") | ascii_downcase) as $e | ((.package.name // "") | ascii_downcase | gsub("\\s"; "")) as $n
+          | if $e == "composer" and $n != "" then [$id, $n, (if (.vulnerable_version_range // "") == "" then "null" else .vulnerable_version_range end), $s, $t]
+            elif $e == "" or $e == "composer" or $e == "other" then $unnamed else empty end
+        end | @tsv' <<<"$page" 2>/dev/null); then
+    unread+=("$repo: could not be read (an advisory is not in the shape known)"); continue
   fi
-  read=$((read + 1))
+  read=$((read + 1)); advisories=$((advisories + $(jq length <<<"$page")))
   while IFS=$'\t' read -r id package range severity summary; do
-    advisories=$((advisories + 1))
+    [[ -n "$id" ]] || continue
+    if [[ "$package" == - ]]; then
+      unreadable "$id" "$id names no Composer package ($repo): read it, https://github.com/$repo/security/advisories/$id"; continue
+    fi
     [[ -n "${version[$package]:-}" && -z "${seen[$id|$package]:-}" ]] || continue
     seen[$id|$package]=1
-    if [[ -z "$range" || "$range" == null ]]; then
-      problems+=("$id names no version range for $package ($repo)"); continue
-    fi
+    if [[ "$range" == null ]]; then unreadable "$id" "$id names no version range for $package ($repo)"; continue; fi
     within "${version[$package]}" "$range"; status=$?
-    if ((status == 2)); then problems+=("$id: the range « $range » for $package could not be read ($repo)"); continue; fi
+    if ((status == 2)); then unreadable "$id" "$id: the range « $range » for $package could not be read ($repo)"; continue; fi
     ((status == 0)) || continue
     if [[ -n "${triaged[$id]:-}" ]]; then kept=$((kept + 1)); continue; fi
     found+=("$id $package ${version[$package]} ($range) $severity: $summary — https://github.com/$repo/security/advisories/$id")
-  done < <(jq -rs 'add // [] | .[] | select(.withdrawn_at == null) | .ghsa_id as $id | .severity as $s | .summary as $t
-      | .vulnerabilities[]? | select(.package.ecosystem == "composer")
-      | [$id, .package.name, (.vulnerable_version_range // "null"), $s, ($t | gsub("[\t\n]"; " "))] | @tsv' <<<"$page")
+  done <<<"$rows"
 done
 
 if ((${#found[@]})); then

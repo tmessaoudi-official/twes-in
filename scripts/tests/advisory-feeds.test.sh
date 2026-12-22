@@ -12,13 +12,14 @@ check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo 
 
 mkdir -p "$TMPDIR/bin" "$TMPDIR/feeds"
 # gh api repos/<owner>/<repo>/security-advisories?… answers feeds/<owner>__<repo>.json, or fails as GitHub does for a
-# repository it cannot read; every repository asked is written down.
+# repository it cannot read; every repository asked is written down. NOTICE is said on stderr beside whatever it answers.
 cat > "$TMPDIR/bin/gh" <<EOF
 #!/usr/bin/env bash
 repo=\$(printf '%s\n' "\$@" | sed -n 's|^repos/\([^/]*/[^/]*\)/security-advisories.*|\1|p')
 echo "\$repo" >> "$TMPDIR/asked"
 f="$TMPDIR/feeds/\${repo/\//__}.json"
 [[ -f "\$f" ]] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+[[ -z "\${NOTICE:-}" ]] || echo "\$NOTICE" >&2
 cat "\$f"
 EOF
 chmod +x "$TMPDIR/bin/gh"
@@ -95,6 +96,53 @@ done
 lock "acme/lib@2.0.0@acme/lib"
 feed acme/lib "GHSA-eeee-eeee-eeee|acme/lib|null"
 out=$(run); check "an advisory naming no range is said, never skipped" $? 1 "$out" "GHSA-eeee-eeee-eeee names no version range"
+printf 'GHSA-eeee-eeee-eeee exp:2099-01-01\n#   read by hand\n' > "$TMPDIR/ignore"
+out=$(run); check "  until a person's verdict on it is in .advisoryignore" $? 0 "$out" "1 triaged"
+: > "$TMPDIR/ignore"
+
+# One that names no package of Composer's may be about ours all the same: its maintainer left the product blank, or chose
+# « other ». A real other ecosystem is another product's.
+one() { # ghsa, its vulnerabilities as JSON
+  printf '[{"ghsa_id":"%s","severity":null,"summary":null,"withdrawn_at":null,"vulnerabilities":%s}]\n' "$1" "$2" > "$TMPDIR/feeds/acme__lib.json"
+}
+lock "acme/lib@2.3.4@acme/lib"
+one GHSA-nnnn-nnnn-nnnn '[]'
+out=$(run); check "an advisory naming no affected product is said, never skipped" $? 1 "$out" "GHSA-nnnn-nnnn-nnnn names no Composer package (acme/lib)"
+printf 'GHSA-nnnn-nnnn-nnnn exp:2099-01-01\n#   read by hand\n' > "$TMPDIR/ignore"
+out=$(run); check "  until a person's verdict on it is in .advisoryignore" $? 0 "$out" "1 triaged"
+: > "$TMPDIR/ignore"
+one GHSA-nnnn-nnnn-nnnn null
+out=$(run); check "  as is one with no list of them at all" $? 1 "$out" "GHSA-nnnn-nnnn-nnnn names no Composer package"
+one GHSA-nnnn-nnnn-nnnn '[{"package":{"ecosystem":"other","name":""},"vulnerable_version_range":"< 9"}]'
+out=$(run); check "  one filed under « other »" $? 1 "$out" "GHSA-nnnn-nnnn-nnnn names no Composer package"
+one GHSA-nnnn-nnnn-nnnn '[{"package":null,"vulnerable_version_range":"< 9"}]'
+out=$(run); check "  and one filed under nothing" $? 1 "$out" "GHSA-nnnn-nnnn-nnnn names no Composer package"
+one GHSA-nnnn-nnnn-nnnn '[{"package":{"ecosystem":"composer","name":" "},"vulnerable_version_range":"< 9"}]'
+out=$(run); check "  or whose Composer package is left blank" $? 1 "$out" "GHSA-nnnn-nnnn-nnnn names no Composer package"
+one GHSA-nnnn-nnnn-nnnn '[{"package":{"ecosystem":"npm","name":"acme-lib"},"vulnerable_version_range":"< 9"}]'
+out=$(run); check "one of another ecosystem leaves ours alone, counted among those read" $? 0 "$out" "OK — 1 repositories, 1 advisories read"
+one GHSA-nnnn-nnnn-nnnn '[{"package":{"ecosystem":"Composer","name":"Acme/Lib"},"vulnerable_version_range":"<= 2.3.4"}]'
+out=$(run); check "a package's name is matched whatever its capitals, a blank summary shifting nothing" $? 3 "$out" "GHSA-nnnn-nnnn-nnnn acme/lib 2.3.4 (<= 2.3.4) -: -"
+
+# An answer that is not GitHub's list says nothing of the repository, whatever gh's exit; its notices are no part of it.
+echo '<html>blocked</html>' > "$TMPDIR/feeds/acme__lib.json"
+out=$(run); check "a page answered in the list's place is a repository not read" $? 1 "$out" "acme/lib: could not be read"
+[[ "$out" != *"advisory-feeds: OK"* ]]; check "  never told as read" $? 0 "$out" ""
+echo '{"message":"moved"}' > "$TMPDIR/feeds/acme__lib.json"
+out=$(run); check "  nor is JSON that is no list" $? 1 "$out" "acme/lib: could not be read"
+: > "$TMPDIR/feeds/acme__lib.json"
+out=$(run); check "  nor an empty answer" $? 1 "$out" "acme/lib: could not be read"
+one GHSA-nnnn-nnnn-nnnn '"all of them"'
+out=$(run); check "  nor a list whose entries are not of the shape known" $? 1 "$out" "acme/lib: could not be read"
+feed acme/lib "GHSA-oooo-oooo-oooo|acme/lib|<= 2.3.4"
+out=$(NOTICE="A new release of gh is available" run); check "a notice beside a list hides nothing of it" $? 3 "$out" "GHSA-oooo-oooo-oooo"
+{ cat "$TMPDIR/feeds/acme__lib.json"; echo '[]'; } > "$TMPDIR/pages"; cat "$TMPDIR/pages" > "$TMPDIR/feeds/acme__lib.json"
+out=$(run); check "  nor does a second page" $? 3 "$out" "GHSA-oooo-oooo-oooo"
+
+printf '{"packages":[{"name":"acme/lib","version":"2.3.4","source":{"url":"https://github.com/acme/lib.git"}},"cut"],"packages-dev":[]}\n' > "$TMPDIR/composer.lock"
+feed acme/lib
+out=$(run); check "a lock read only in part reads nothing and fails" $? 2 "$out" "could not be read whole"
+
 lock "acme/lib@2.0.0@acme/lib" "gone/lib@1.0.0@gone/lib"
 feed acme/lib
 out=$(run); check "a repository that cannot be read fails the run" $? 1 "$out" "gone/lib: could not be read"
