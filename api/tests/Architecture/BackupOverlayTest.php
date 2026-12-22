@@ -143,6 +143,29 @@ final class BackupOverlayTest extends TestCase
     }
 
     /**
+     * On a server this file is all that starts a step: a line dropped or misspelt, and the step never runs again, which
+     * no test of the step itself shows. A shop's schedule has one line, whose steps `twes-backup due` names.
+     */
+    public function testAServersScheduleStartsEveryStep(): void
+    {
+        $lines = array_values(array_filter(
+            explode("\n", self::read('infra/postgres/backup/crontab')),
+            static fn (string $line): bool => '' !== trim($line) && !str_starts_with($line, '#'),
+        ));
+
+        self::assertSame([
+            '0 1 * * 0 twes-backup full',
+            '0 1 * * 1-6 twes-backup diff',
+            '45 * * * * twes-backup archive-check',
+            '30 1 * * * twes-backup copy',
+            '0 4 * * 0 twes-backup verify',
+            '30 2 * * * twes-backup offsite',
+            '0 3 * * * twes-backup offsite-check',
+        ], $lines);
+        self::assertStringContainsString("COPY backup/crontab /etc/twes-backup/crontab\n", self::read('infra/postgres/Dockerfile'));
+    }
+
+    /**
      * restic takes a lock a killed container left for a stale one at once only when it bears its own host name; under
      * Docker's, new with each container, it waits half an hour, and refuses every copy and every update until then. A
      * restore in its own container keeps another name, or its lock, in use, would read as a dead process's.
