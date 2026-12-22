@@ -586,24 +586,34 @@ schedule() {
 # twes install, which scheduled, which installed again, until bash fell over.
 as_root() { if [[ "$(id -u)" == 0 ]]; then command "$@"; else sudo "$@"; fi; }
 
+# What keeps the installation from starting. twes import holds it while it sets it up, and starts it itself (`importing`,
+# its local).
+start_allowed() {
+  [[ -n "$(running)" ]] || refuse "nothing is deployed here yet: twes update installs the newest release"
+  [[ -z "${importing:-}" ]] || return 0
+  [[ ! -f "$state/import-in-progress" ]] || refuse "$(import_cut_said)"
+  ! on_hold || refuse "$(held_why "once the restore is done, twes hold off, then twes start")"
+}
 start() {
   local address why
-  [[ -n "$(running)" ]] || refuse "nothing is deployed here yet: twes update installs the newest release"
-  # twes import holds the installation while it sets it up, and starts it itself (`importing`, its local).
-  [[ -n "${importing:-}" || ! -f "$state/import-in-progress" ]] || refuse "$(import_cut_said)"
-  ! on_hold || [[ -n "${importing:-}" ]] || refuse "$(hold_said): once the restore is done, twes hold off, then twes start"
+  start_allowed
   # The boot's start, tick's and a shortcut clicked twice would otherwise run compose over each other: one waits for the
   # other, which ends within Docker's tries and a compose up.
   exec 9> "$state/start.lock"
   flock -w "${TWES_START_WAIT:-900}" 9 || refuse "another twes start is running and has not ended: read $state/twes.log"
+  # Asked again: a hold taken while this one waited (flock serves its waiters in no order) was told nothing would start.
+  start_allowed
   docker_ready
   address=$(lan_address)
   [[ "$address" != 127.0.0.1 ]] || say "no network address found: only this computer opens https://localhost"
-  echo "$address" > "$state/lan-host"
+  note lan-host "$address"
   why=$(backup_folder_ready) || backup_folder_missing "$why"
   resume_cut_update
-  LAN_HOST=$address bash "$deploy" --again "$values"
-  now > "$state/started-at"
+  # Said by its status, never left to errexit: tick calls this in a condition, where a failing line is passed over.
+  LAN_HOST=$address bash "$deploy" --again "$values" || { exec 9>&-; return 1; }
+  note started-at "$(now)"
+  # Closed with the start, not with the script: tick, which starts and then may repair, would wait for itself.
+  exec 9>&-
   deliver_held
   say "running: https://localhost here, https://$address from the shop's network (a phone trusts http://$address/root.crt once)"
 }
@@ -635,12 +645,14 @@ hold() {
       exec 8> "$state/update.lock" 9> "$state/start.lock"
       flock -w "${TWES_HOLD_WAIT:-900}" 8 && flock -w "${TWES_HOLD_WAIT:-900}" 9 \
         || refuse "a start, tick or update is still running: read $state/twes.log, then twes hold on again"
-      now > "$state/hold"
+      # A mark an export left with an earlier hold would give this one back in the middle of the restore.
+      rm -f "$state/export-hold"
+      put hold "$(now)" || refuse "the hold could not be written (is the disk full?): nothing is held"
       exec 8>&- 9>&-
       say "held: tick and update act on nothing and twes start refuses until twes hold off" ;;
     off)
       [[ ! -f "$state/import-in-progress" ]] || refuse "$(import_cut_said)"
-      rm -f "$state/hold"; say "hold ended: tick and update act again; twes start starts the installation" ;;
+      rm -f "$state/hold" "$state/export-hold"; say "hold ended: tick and update act again; twes start starts the installation" ;;
     *) usage ;;
   esac
 }
@@ -671,10 +683,11 @@ restore_last() {
 }
 
 update() {
-  local auto=${1:-} newest current previous='' label='' failure address why
-  ! on_hold || refuse "$(held_why "no update until twes hold off")"
+  local auto=${1:-} newest current previous='' label='' failure address why code=0 kept
   exec 8> "$state/update.lock"
   flock -n 8 || { say "an update is already running"; return 0; }
+  # Asked under the lock, which twes hold on waits for: a hold taken since is never passed over.
+  ! on_hold || refuse "$(held_why "no update until twes hold off")"
   resume_cut_update held
   git -C "$root" fetch --quiet --tags origin || { say "the releases could not be read (no network?): nothing changed"; return 1; }
   # The whole list read, its first line kept: head leaving at the first line cut git off mid-write once the list passed
@@ -789,8 +802,7 @@ take_back() { # newest, previous commit, label, address, what happened to the up
     say "a checkout cut short left git's lock: removed"
     rm -f "$root/.git/index.lock"
   fi
-  git -C "$root" checkout --quiet --force --detach "$2"
-  LAN_HOST=$4 bash "$deploy" --again "$values" && started=1
+  git -C "$root" checkout --quiet --force --detach "$2" && LAN_HOST=$4 bash "$deploy" --again "$values" && started=1
   if [[ -n "$sql" ]]; then
     if ((started)) && [[ "$sql" != failed ]]; then after=$(end_named_grants "$sql"); else after=failed; fi
     # The first try counts only when it answered: the second is the one that decides.
@@ -1086,6 +1098,8 @@ tick() {
     # A phone saved the old address: the owners and the operators are told the new one, unless it is this computer
     # alone, which no phone reaches.
     [[ "$address" == 127.* ]] || tell installation.address_moved "from=$moved_from" "to=$address"
+    # Started just now: every check timed from a start waits for this one.
+    awake=$(awake_since)
   fi
   deliver_held
   send_held_mails

@@ -325,6 +325,16 @@ check "  and mailed for what it is, not as a drive unplugged" 0 0 "$(subject)" "
 out=$(VALUES_FULL=1 twes "$d" policy notify); check "  a policy that could not be written is not said to be" $? 1 "$out" "UPDATE_POLICY could not be written"
 rm -rf "$TMPDIR/second-disk"
 
+# A hold taken while a start waits for another is told nothing will start: the start asks again once its turn comes.
+d=$(installed)
+( exec 9> "$d/etc/state/start.lock"; flock 9; sleep 3 ) & sleeper=$!
+sleep 0.5
+twes "$d" start > "$TMPDIR/waited" & waiting=$!
+sleep 1; echo "$NOON" > "$d/etc/state/hold"
+wait "$waiting"; code=$?; wait "$sleeper"
+check "a hold taken while a start waited its turn: refused" "$code" 1 "$(cat "$TMPDIR/waited")" "held for a restore"
+[[ "$(deployed)" != *--again* ]]; check "  and nothing started" $? 0 "$(deployed)" ""
+
 # schedule
 unit() { cat "$1/units/$2"; }
 systemd_calls() { [[ -f "$TMPDIR/systemd.calls" ]] && tr '\n' '|' < "$TMPDIR/systemd.calls"; }
@@ -749,6 +759,9 @@ rm -f "$d/etc/state/hold"
 sleep 0.5
 out=$(TWES_HOLD_WAIT=1 twes "$d" hold on); check "  one still running after the wait: refused" $? 1 "$out" "still running"
 [[ ! -e "$d/etc/state/hold" ]]; check "  and nothing held" $? 0 "" ""
+# A mark left by an export killed earlier names a process long gone: a hold taken since is the restore's own.
+d=$(installed); echo "another-boot 1" > "$d/etc/state/export-hold"; twes "$d" hold on >/dev/null
+out=$(twes "$d" tick); check "a hold taken over an old export's mark: kept by the tick" $? 0 "[$( [[ -f "$d/etc/state/hold" ]] && echo held)]" "[held]"
 wait "$sleeper"
 
 # tick
@@ -758,6 +771,11 @@ check "  and the owners and operators told the address phones now open" 0 0 "$(t
 d=$(installed)
 out=$(NO_ROUTE=1 twes "$d" tick); check "no network at all: started again on this computer alone" $? 0 "$(deployed)" "LAN_HOST=127.0.0.1 --again"
 [[ "$(told)" != *address_moved* ]]; check "  and no phone told to open an address none can reach" $? 0 "$(told)" ""
+# The start a move asks for is a start: what is still settling after it is left its ten minutes, and the tick that made
+# it holds no lock of it any more.
+d=$(installed)
+out=$(ADDRESS=192.168.1.42 HEALTH_FAILS=1 TWES_START_WAIT=1 twes "$d" tick); check "unhealthy just after a move's own start: left to settle" $? 0 "$out" "within ten minutes of a start"
+[[ "$out" != *"another twes start is running"* && -z "$(mailed)" ]]; check "  no second start waited for, nobody mailed" $? 0 "$out$(mailed)" ""
 # Under WSL, Linux's clock may lag Windows' after a waking, and the application dates invoices and journals with it.
 wsl() { PLATFORM=wsl ADDRESS=192.168.1.20 twes "$@"; }
 d=$(installed)
@@ -795,6 +813,10 @@ out=$(AT=$((NOON + 900)) HEALTH_FAILS=1 twes "$d" tick); check "  a new episode:
 d=$(installed)
 out=$(ALL_BAD=1 twes "$d" tick); check "still unhealthy once started again: told, saying so" $? 0 "$(mailed)" "relancée"
 out=$(AT=$((NOON + 900)) ALL_BAD=1 twes "$d" tick); [[ "$(deployed)" != *--again* ]]; check "  started again once per episode, not every quarter hour" $? 0 "$(deployed)" ""
+d=$(installed)
+out=$(AGAIN_EXIT=1 ALL_BAD=1 twes "$d" tick); [[ "$out" != *"running: https://localhost"* ]]; check "a repair whose start fails is not said to run" $? 0 "$out" "starting the installation again"
+check "  nor written down as a start" 0 0 "$(cat "$d/etc/state/started-at")" "$((NOON - 7200))"
+check "  and told" 0 0 "$(told)" "installation.unhealthy check=queue"
 d=$(installed); echo $((NOON - 300)) > "$d/etc/state/started-at"
 out=$(ALL_BAD=1 twes "$d" tick); [[ "$(deployed)" != *--again* && "$(told)" != *installation.unhealthy* ]]
 check "  never within ten minutes of a start: it may still be settling" $? 0 "$(deployed)" ""
