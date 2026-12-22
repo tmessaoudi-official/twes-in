@@ -141,7 +141,11 @@ export class NumberingPage implements OnInit {
     const draft = this.draft();
     if (editing === null || draft === null) return null;
     const changes = seriesChanges(draft);
-    return renderNumber(changes.format, changes.nextNumber, new Date(), editing.establishmentCode);
+    // Once numbered, where the sequence resumes is the API's to say, for the reset chosen here, a new period included.
+    const next = editing.numbered
+      ? editing.nextByResetPeriod[changes.resetPeriod]
+      : changes.nextNumber;
+    return renderNumber(changes.format, next, new Date(), editing.establishmentCode);
   });
 
   constructor() {

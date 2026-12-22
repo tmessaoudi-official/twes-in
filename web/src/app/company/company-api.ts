@@ -33,6 +33,7 @@ import {
   type NumberingChanges,
   type RemovedLogo,
   type NumberingSeriesRow,
+  type ResetPeriod,
 } from './company-types';
 import { type FieldRefusal, refusalsIn } from '../shared/form/field-refusals';
 import { stepUpAsked } from '../shared/step-up/step-up-api';
@@ -482,6 +483,8 @@ function toEstablishment(row: EstablishmentEstablishmentRead): EstablishmentRow 
 }
 
 function toSeries(row: NumberingSeriesNumberingSeriesRead): NumberingSeriesRow {
+  const next = (period: ResetPeriod): number =>
+    row.nextByResetPeriod?.[period] ?? row.nextNumber ?? 1;
   return {
     id: row.id ?? '',
     establishmentId: row.establishmentId ?? '',
@@ -493,6 +496,11 @@ function toSeries(row: NumberingSeriesNumberingSeriesRead): NumberingSeriesRow {
     isDefault: row.isDefault ?? false,
     numbered: row.numbered ?? false,
     preview: row.preview ?? '',
+    nextByResetPeriod: {
+      yearly: next('yearly'),
+      monthly: next('monthly'),
+      never: next('never'),
+    },
     version: row.version ?? 0,
   };
 }

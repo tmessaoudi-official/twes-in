@@ -183,12 +183,15 @@ export interface NumberingSeriesRow {
   readonly establishmentCode: string;
   readonly documentType: string;
   readonly format: string;
+  /** Where the sequence stands today: at one again once a later period began. */
   readonly nextNumber: number;
   readonly resetPeriod: ResetPeriod;
   readonly isDefault: boolean;
   /** Whether documents carry numbers from this series; where it resumes then no longer changes. */
   readonly numbered: boolean;
   readonly preview: string;
+  /** Where the sequence stands today under each way of starting again, the one saved and those it could be given. */
+  readonly nextByResetPeriod: Readonly<Record<ResetPeriod, number>>;
   /** The version read, which a revision sends back (a later one saved elsewhere refuses it). */
   readonly version: number;
 }

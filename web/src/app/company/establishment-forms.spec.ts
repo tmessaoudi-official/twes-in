@@ -116,6 +116,7 @@ describe('the series list', () => {
       isDefault: true,
       numbered: false,
       preview: '00001',
+      nextByResetPeriod: { yearly: 1, monthly: 1, never: 1 },
       version: 1,
     });
     const rows = [

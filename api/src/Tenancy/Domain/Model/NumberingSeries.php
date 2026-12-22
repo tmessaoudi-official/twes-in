@@ -113,7 +113,8 @@ class NumberingSeries implements CompanyOwned
 
     /**
      * Until a document carries a number from it the sequence may resume anywhere from one, so a company moving from
-     * another tool continues where it stopped; afterwards it resumes where it stands.
+     * another tool continues where it stopped; afterwards it resumes where it stands, named as it was shown today: at one
+     * again in a later period, though the sequence itself moves only with the period's first number.
      *
      * @return bool whether anything changed
      *
@@ -125,8 +126,12 @@ class NumberingSeries implements CompanyOwned
             throw new InvalidNumbering('nextNumber', 'A sequence resumes at one or above.', 'sequence_from', ['next' => 1]);
         }
         self::assertPrintsItsPeriod($format, $resetPeriod);
-        if ($this->isNumbered() && $nextNumber !== $this->nextNumber) {
-            throw new InvalidNumbering('nextNumber', \sprintf('Documents already carry numbers from this series: it resumes at %d, so no number is skipped or issued twice.', $this->nextNumber), 'sequence_from', ['next' => $this->nextNumber]);
+        if ($this->isNumbered()) {
+            $shown = $this->nextOn($now->setTimezone(new \DateTimeZone($this->company->getTimezone())));
+            if ($nextNumber !== $shown && $nextNumber !== $this->nextNumber) {
+                throw new InvalidNumbering('nextNumber', \sprintf('Documents already carry numbers from this series: it resumes at %d, so no number is skipped or issued twice.', $shown), 'sequence_from', ['next' => $shown]);
+            }
+            $nextNumber = $this->nextNumber;
         }
         if ($format->pattern === $this->format && $resetPeriod === $this->resetPeriod && $nextNumber === $this->nextNumber) {
             return false;
@@ -240,13 +245,8 @@ class NumberingSeries implements CompanyOwned
         if (null !== $lastDay && $today < $lastDay && !$allowed) {
             throw new InvalidNumbering('issueDate', \sprintf('The last number was issued on %s and today reads %s: a document would be dated before the one numbered just before it. Check the computer\'s clock.', $lastDay, $today), 'before_last_day', ['last' => $lastDay, 'today' => $today]);
         }
-        $startsAgain = match ($this->resetPeriod) {
-            ResetPeriod::Yearly => $period[0] > $last[0],
-            ResetPeriod::Monthly => $period > $last,
-            ResetPeriod::Never => false,
-        };
 
-        return $startsAgain ? 1 : $this->nextNumber;
+        return $this->nextOn($issueDay);
     }
 
     /**
@@ -274,10 +274,31 @@ class NumberingSeries implements CompanyOwned
         return null !== $this->lastNumberedYear;
     }
 
+    /**
+     * Where the sequence stands on that day: at one again once a later year (yearly) or month (monthly) began, else
+     * after its last number. `$reset` asks it for another way of starting again than the series' own. Nothing is
+     * refused here, a clock set back included: the issue refuses it, and a page showing the series still opens.
+     */
+    public function nextOn(\DateTimeImmutable $day, ?ResetPeriod $reset = null): int
+    {
+        if (null === $this->lastNumberedYear) {
+            return $this->nextNumber;
+        }
+        $period = [(int) $day->format('Y'), (int) $day->format('n')];
+        $last = [$this->lastNumberedYear, $this->lastNumberedMonth ?? 1];
+        $startsAgain = match ($reset ?? $this->resetPeriod) {
+            ResetPeriod::Yearly => $period[0] > $last[0],
+            ResetPeriod::Monthly => $period > $last,
+            ResetPeriod::Never => false,
+        };
+
+        return $startsAgain ? 1 : $this->nextNumber;
+    }
+
     /** The number the next document would carry if it were issued on that day. */
     public function preview(\DateTimeImmutable $date): string
     {
-        return new NumberFormat($this->format)->render($this->nextNumber, $date, $this->establishment->getCode());
+        return new NumberFormat($this->format)->render($this->nextOn($date), $date, $this->establishment->getCode());
     }
 
     public function getVersion(): int

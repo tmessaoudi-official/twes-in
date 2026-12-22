@@ -91,6 +91,46 @@ final class NumberingSeriesTest extends TestCase
         $series->numberFor(new \DateTimeImmutable('2026-08-31'), new \DateTimeImmutable());
     }
 
+    public function testTheNumberShownInALaterPeriodIsTheOneItsFirstDocumentCarries(): void
+    {
+        $yearly = self::series();
+        $yearly->allocate(new \DateTimeImmutable('2026-12-30'), new \DateTimeImmutable());
+        self::assertSame('FAC-2026-00002', $yearly->preview(new \DateTimeImmutable('2026-12-31')));
+        self::assertSame(2, $yearly->nextOn(new \DateTimeImmutable('2026-12-31')));
+        self::assertSame('FAC-2027-00001', $yearly->preview(new \DateTimeImmutable('2027-01-02')));
+        self::assertSame(1, $yearly->nextOn(new \DateTimeImmutable('2027-01-02')));
+        self::assertSame(2, $yearly->nextOn(new \DateTimeImmutable('2027-01-02'), ResetPeriod::Never), 'as it would be, were it never to start again');
+        self::assertSame(2, $yearly->getNextNumber(), 'shown, not moved');
+        self::assertSame('FAC-2026-00002', $yearly->preview(new \DateTimeImmutable('2026-11-30')), 'a clock set back is refused at issue, never while looking');
+
+        $monthly = self::series();
+        $monthly->revise(new NumberFormat('F{YY}{MM}-{SEQ:3}'), ResetPeriod::Monthly, 1, new \DateTimeImmutable());
+        $monthly->allocate(new \DateTimeImmutable('2026-09-30'), new \DateTimeImmutable());
+        self::assertSame('F2609-002', $monthly->preview(new \DateTimeImmutable('2026-09-30')));
+        self::assertSame('F2610-001', $monthly->preview(new \DateTimeImmutable('2026-10-01')));
+        self::assertSame(2, $monthly->nextOn(new \DateTimeImmutable('2026-10-01'), ResetPeriod::Yearly));
+    }
+
+    public function testANumberedSeriesIsRevisedInALaterPeriodWithTheNumberShown(): void
+    {
+        $series = self::series();
+        $series->allocate(new \DateTimeImmutable('2026-12-30'), new \DateTimeImmutable());
+        $january = new \DateTimeImmutable('2027-01-02T09:00:00Z');
+
+        self::assertTrue($series->revise(new NumberFormat('F{YY}-{SEQ:4}'), ResetPeriod::Yearly, 1, $january));
+        self::assertSame('F27-0001', $series->numberFor($january, $january));
+        self::assertFalse($series->revise(new NumberFormat('F{YY}-{SEQ:4}'), ResetPeriod::Yearly, 1, $january), 'the number shown is no change');
+        self::assertTrue($series->revise(new NumberFormat('F{YY}-{SEQ:4}'), ResetPeriod::Never, 1, $january));
+        self::assertSame('F27-0002', $series->numberFor($january, $january), 'a series that no longer starts again goes on from its last number');
+
+        try {
+            self::series()->revise(new NumberFormat('F{YY}-{SEQ:4}'), ResetPeriod::Yearly, 0, $january);
+            self::fail('a sequence resumed below one');
+        } catch (InvalidNumbering $refused) {
+            self::assertSame('nextNumber', $refused->field);
+        }
+    }
+
     public function testAYearlySequenceStartsAgainAtOneInANewYear(): void
     {
         $series = self::series();

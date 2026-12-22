@@ -150,10 +150,16 @@ describe('CompanyApi establishments and numbering', () => {
       isDefault: true,
       numbered: true,
       preview: 'F-000-0012',
+      nextByResetPeriod: { yearly: 1, monthly: 1, never: 12 },
       version: 5,
     });
 
-    expect(await pending).toMatchObject({ preview: 'F-000-0012', numbered: true, version: 5 });
+    expect(await pending).toMatchObject({
+      preview: 'F-000-0012',
+      nextByResetPeriod: { yearly: 1, monthly: 1, never: 12 },
+      numbered: true,
+      version: 5,
+    });
   });
 
   it('says a series moved on since the form opened rather than writing its number back', async () => {

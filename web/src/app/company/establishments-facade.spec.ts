@@ -33,6 +33,7 @@ const invoices: NumberingSeriesRow = {
   isDefault: true,
   numbered: false,
   preview: 'FAC-2026-00001',
+  nextByResetPeriod: { yearly: 1, monthly: 1, never: 1 },
   version: 1,
 };
 

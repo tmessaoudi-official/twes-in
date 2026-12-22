@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { FormGroup } from '@angular/forms';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
 import {
@@ -61,6 +62,7 @@ const deliveryNotes: NumberingSeriesRow = {
   isDefault: true,
   numbered: false,
   preview: 'BL-2026-00001',
+  nextByResetPeriod: { yearly: 1, monthly: 1, never: 1 },
   version: 1,
 };
 
@@ -152,6 +154,30 @@ describe('NumberingPage', () => {
     await settle();
 
     expect(q('series-preview')?.textContent).toContain('Format invalide');
+  });
+
+  it('shows in a new period the number the choice of when to start again leads to', async () => {
+    // Eight numbers given last year: at one again this year, unless the series no longer starts again.
+    series.set([
+      {
+        ...deliveryNotes,
+        format: 'BL-{SEQ:5}',
+        numbered: true,
+        preview: 'BL-00001',
+        nextByResetPeriod: { yearly: 1, monthly: 1, never: 9 },
+      },
+    ]);
+    await settle();
+    q('row-action-edit-s1')!.click();
+    await settle();
+
+    expect(q('series-preview')?.textContent).toContain('Prochain numéro : BL-00001');
+
+    const page = fixture.componentInstance as unknown as { form: () => FormGroup };
+    page.form().get('resetPeriod')!.setValue('never');
+    await settle();
+
+    expect(q('series-preview')?.textContent).toContain('Prochain numéro : BL-00009');
   });
 
   it('keeps where the sequence resumes once documents carry its numbers', async () => {

@@ -221,12 +221,34 @@ final class NumberingSeriesTest extends ApiTestCase
         self::assertSame(['version'], array_column($this->arrayAt($this->json(), 'violations'), 'propertyPath'));
     }
 
-    /** What a first numbered document leaves behind: the period it was numbered in, and the sequence moved on. */
-    private function numberedOnce(string $documentType): void
+    /** In a new year the page says the number the first document of that year carries, before that document exists. */
+    public function testInANewYearTheListSaysTheNumberTheNextIssueGives(): void
     {
+        $this->signedIn(['company.read', 'company.settings']);
+        $this->numberedOnce('invoice', self::dayAsDate($this->company, '-1 year'));
+        $id = $this->idOf('invoice');
+
+        $this->getJson($this->path());
+        $row = array_find($this->jsonList(), static fn (array $row): bool => $id === $row['id']) ?? self::fail('no invoice series');
+        self::assertSame(1, $row['nextNumber']);
+        self::assertSame(['yearly' => 1, 'monthly' => 1, 'never' => 2], $row['nextByResetPeriod']);
+        $shown = $this->stringAt($row, 'preview');
+
+        // The row sent back as it was read is no change, and the first number of the year is the one it said.
+        $this->sendJson('PUT', $this->path().'/'.$id, ['version' => $row['version'], 'format' => $row['format'], 'nextNumber' => $row['nextNumber'], 'resetPeriod' => $row['resetPeriod']]);
+        self::assertResponseIsSuccessful();
+        self::assertSame($row['version'], $this->json()['version']);
+        $series = $this->em()->find(NumberingSeries::class, Uuid::fromString($id)) ?? self::fail('no series');
+        self::assertSame($series->allocate(self::dayAsDate($this->company), self::heldNow()), $shown);
+    }
+
+    /** What a first numbered document leaves behind: the period it was numbered in, and the sequence moved on. */
+    private function numberedOnce(string $documentType, ?\DateTimeImmutable $day = null): void
+    {
+        $day ??= self::dayAsDate($this->company);
         $this->em()->getConnection()->executeStatement(
-            'UPDATE numbering_series SET last_reset_year = 2026, last_reset_month = 9, next_number = 2 WHERE company_id = ? AND document_type = ?',
-            [$this->company->getId()->toRfc4122(), $documentType],
+            'UPDATE numbering_series SET last_reset_year = ?, last_reset_month = ?, next_number = 2 WHERE company_id = ? AND document_type = ?',
+            [(int) $day->format('Y'), (int) $day->format('n'), $this->company->getId()->toRfc4122(), $documentType],
         );
     }
 

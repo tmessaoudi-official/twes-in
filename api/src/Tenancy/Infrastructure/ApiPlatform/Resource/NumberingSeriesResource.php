@@ -17,6 +17,7 @@ use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
 use App\Tenancy\Application\Numbering\NumberingChanges;
 use App\Tenancy\Domain\Model\NumberingSeries;
 use App\Tenancy\Domain\ValueObject\NumberFormat;
+use App\Tenancy\Domain\ValueObject\ResetPeriod;
 use App\Tenancy\Infrastructure\ApiPlatform\State\Processor\ReviseNumberingSeriesProcessor;
 use App\Tenancy\Infrastructure\ApiPlatform\State\Provider\NumberingSeriesCollectionProvider;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -73,6 +74,7 @@ final class NumberingSeriesResource
     #[Groups([self::READ, self::WRITE])]
     public string $format = '';
 
+    /** Where the sequence stands today: at one again once a later period began, as the next document would be numbered. */
     #[Assert\Positive(groups: [self::WRITE], payload: ['reason' => 'sequence_from', 'params' => ['next' => 1]])]
     #[Groups([self::READ, self::WRITE])]
     public int $nextNumber = 1;
@@ -95,6 +97,16 @@ final class NumberingSeriesResource
     #[Groups([self::READ])]
     public string $preview = '';
 
+    /**
+     * Where the sequence would stand today under each way of starting again, so an editor choosing another one says the
+     * number it leads to.
+     *
+     * @var array<string, int>
+     */
+    #[ApiProperty(writable: false, schema: ['type' => 'object', 'required' => ['yearly', 'monthly', 'never'], 'properties' => ['yearly' => ['type' => 'integer'], 'monthly' => ['type' => 'integer'], 'never' => ['type' => 'integer']]])]
+    #[Groups([self::READ])]
+    public array $nextByResetPeriod = [];
+
     /** The version read; a revision sends back the one it was opened at, and one saved since answers 409. */
     #[Assert\NotNull(groups: [RecordVersion::REVISE], payload: ['reason' => 'value_required'])]
     #[Assert\Positive(groups: [RecordVersion::REVISE])]
@@ -110,11 +122,14 @@ final class NumberingSeriesResource
         $resource->establishmentCode = $series->getEstablishment()->getCode();
         $resource->documentType = $series->getDocumentType();
         $resource->format = $series->getFormat();
-        $resource->nextNumber = $series->getNextNumber();
+        $resource->nextNumber = $series->nextOn($today);
         $resource->resetPeriod = $series->getResetPeriod()->value;
         $resource->isDefault = $series->isDefault();
         $resource->numbered = $series->isNumbered();
         $resource->preview = $series->preview($today);
+        foreach (ResetPeriod::cases() as $period) {
+            $resource->nextByResetPeriod[$period->value] = $series->nextOn($today, $period);
+        }
 
         return $resource;
     }
