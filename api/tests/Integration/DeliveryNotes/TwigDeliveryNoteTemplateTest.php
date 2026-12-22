@@ -195,6 +195,6 @@ final class TwigDeliveryNoteTemplateTest extends KernelTestCase
         $seller = $this->note->getSellerSnapshot();
         self::assertInstanceOf(SellerSnapshot::class, $seller);
 
-        return $template->html(new DeliveryNotePage($this->note, $this->totals->of($this->note), $customer ?? $snapshot, $seller, $watermark, $showPrices, $language, $printedNotes, $receptionBlock, $dateFormat, $numberFormat, quantities: $quantities, exemptionReference: $exemptionReference, names: new PrintedNames(KeptNames::of($this->note, $language)->units, $taxNames)));
+        return $template->html(new DeliveryNotePage($this->note, $this->totals->of($this->note), $customer ?? $snapshot, $seller, $watermark, $showPrices, $language, $printedNotes, $receptionBlock, $dateFormat, $numberFormat, quantities: $quantities, exemptionReference: $exemptionReference, names: new PrintedNames(KeptNames::of($this->note, $language)->units, $taxNames), delivery: $this->note->getDelivery()));
     }
 }

@@ -14,6 +14,7 @@ use App\Fiscal\Domain\Calculation\QuantityTotal;
 use App\Fiscal\Domain\ValueObject\PrintedNames;
 use App\Module\Customers\Domain\ValueObject\CustomerSnapshot;
 use App\Module\DeliveryNotes\Domain\Model\DeliveryNote;
+use App\Module\DeliveryNotes\Domain\ValueObject\PrintedDelivery;
 use App\Shared\Domain\ValueObject\DocumentDesign;
 use App\Tenancy\Domain\ValueObject\SellerSnapshot;
 
@@ -62,6 +63,8 @@ final readonly class DeliveryNotePage
         public ?string $invoiceNumber = null,
         /** Who received the goods, in the reception block's « Nom » or on a line of its own; null for nobody named. */
         public ?string $receiverName = null,
+        /** When the goods came or are expected; an original says what validation knew of it. */
+        public PrintedDelivery $delivery = new PrintedDelivery(null, null),
         /** A delivered copy, which says when the goods arrived in the reception block and on its face. */
         public bool $deliveredCopy = false,
     ) {

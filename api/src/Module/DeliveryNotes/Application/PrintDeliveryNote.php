@@ -186,6 +186,7 @@ final readonly class PrintDeliveryNote
             $quote?->number,
             $invoice?->number,
             $receiver,
+            null === $watermark ? $note->getDeliveryAsIssued() : $note->getDelivery(),
             DeliveryNotePage::COPY === $watermark,
         )));
     }

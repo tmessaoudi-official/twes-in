@@ -325,6 +325,45 @@ final class DeliveryNotesTest extends ApiTestCase
     }
 
     /**
+     * The original says what validation knew, whenever it could be rendered: a note delivered while the renderer was down
+     * still says the day its goods were expected, and only « Valider et livrer », which knew it, says when they came.
+     */
+    public function testAnOriginalStoredAfterTheDeliverySaysWhatValidationKnewOfIt(): void
+    {
+        $this->signedIn(['delivery_note.read', 'delivery_note.write', 'delivery_note.validate']);
+        $this->client->disableReboot();
+        $renderer = static::getContainer()->get(FakePdfRenderer::class);
+        $expected = new \DateTimeImmutable(self::dayOf($this->company))->modify('+10 days');
+        $draft = function (?string $day): string {
+            $this->postJson($this->path(), $this->note(['deliveryDate' => $day, 'lines' => [['productId' => $this->productId, 'quantity' => '1']]]));
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+            return $this->stringAt($this->json(), 'id');
+        };
+        $cases = [
+            'expected a day' => [$draft($expected->format('Y-m-d')), ['/validate', '/deliver'], $expected->format('d/m/Y')],
+            'expected no day' => [$draft(null), ['/validate', '/deliver'], null],
+            'handed over as it was issued' => [$draft($expected->format('Y-m-d')), ['/validate-and-deliver'], self::heldNow()->setTimezone(new \DateTimeZone($this->company->getTimezone()))->format('d/m/Y H:i')],
+        ];
+        foreach ($cases as $case => [$id, $moves, $said]) {
+            $renderer->failing = true;
+            foreach ($moves as $move) {
+                $this->postJson($this->path($id).$move, '/deliver' === $move || '/validate-and-deliver' === $move ? [] : null);
+                self::assertResponseIsSuccessful($case);
+            }
+            $renderer->failing = false;
+            static::getContainer()->get(StoreMissingDeliveryNotePdfsEveryQuarterHour::class)();
+
+            self::assertNotNull($this->em()->getConnection()->fetchOne('SELECT pdf_file_id FROM delivery_note WHERE id = ?', [$id]), $case);
+            $html = (string) end($renderer->rendered);
+            preg_match('~<dt>Date de livraison</dt><dd>([^<]*)</dd>~', $html, $printed);
+            self::assertSame($said, $printed[1] ?? null, $case);
+            $this->client->request('GET', $this->path($id).'/pdf/delivered');
+            self::assertStringContainsString(self::heldNow()->setTimezone(new \DateTimeZone($this->company->getTimezone()))->format('d/m/Y H:i'), (string) end($renderer->rendered), $case.': the copy says when they came');
+        }
+    }
+
+    /**
      * A pass's batch is spent on notes still missing their PDF only: an older note keeping one is not counted against it.
      * One that cannot be stored is said by its number and does not hold back the notes after it.
      */

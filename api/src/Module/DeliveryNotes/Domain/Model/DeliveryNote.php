@@ -24,6 +24,7 @@ use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteHeader;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteLineDetails;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNotePrint;
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveryNoteStatus;
+use App\Module\DeliveryNotes\Domain\ValueObject\PrintedDelivery;
 use App\Module\Products\Domain\ValueObject\ProductTracking;
 use App\Shared\Domain\Event\DomainEvent;
 use App\Shared\Domain\Model\PostalAddress;
@@ -290,7 +291,7 @@ class DeliveryNote implements CompanyOwned
         }
         $this->customerSnapshot = CustomerSnapshot::of($this->customer)->toArray();
         $this->sellerSnapshot = SellerSnapshot::of($this->company, $this->establishment)->toArray();
-        $this->printSettings = [...$print->toArray(), KeptLogo::KEPT => true, KeptWording::KEPT => $wording->labels];
+        $this->printSettings = [...$print->toArray(), KeptLogo::KEPT => true, KeptWording::KEPT => $wording->labels, PrintedDelivery::EXPECTED => $this->getHeader()->deliveryDate?->format('Y-m-d')];
         $this->logoFile = $logo;
         $this->printedNames = $names->toArray();
         if (null !== $receiver || ReceiverRule::Off === $rule) {
@@ -338,10 +339,12 @@ class DeliveryNote implements CompanyOwned
      * received them is the one given, null for nobody, which the rule may require or refuse; whoever the draft named is
      * the caller's to pass on when the person said nothing of it.
      *
+     * @param bool $asIssued whether it is handed over as it is validated, so the print it is issued with says when
+     *
      * @throws DeliveryNoteTransitionRefused
      * @throws InvalidDeliveryNote
      */
-    public function deliver(\DateTimeImmutable $deliveredAt, \DateTimeImmutable $now, ReceiverRule $rule, ?Receiver $receiver = null): void
+    public function deliver(\DateTimeImmutable $deliveredAt, \DateTimeImmutable $now, ReceiverRule $rule, ?Receiver $receiver = null, bool $asIssued = false): void
     {
         // A note invoiced before its goods left records their delivery afterwards, and stays invoiced.
         $invoicedFirst = DeliveryNoteStatus::Invoiced === $this->status && !$this->delivered;
@@ -364,6 +367,9 @@ class DeliveryNote implements CompanyOwned
 
         $this->deliveryDate = $deliveredAt->setTimezone(new \DateTimeZone('UTC'));
         $this->delivered = true;
+        if ($asIssued && null !== $this->printSettings) {
+            $this->printSettings = array_diff_key($this->printSettings, [PrintedDelivery::EXPECTED => true]);
+        }
         if (!$invoicedFirst) {
             $this->status = DeliveryNoteStatus::Delivered;
         }
@@ -529,6 +535,26 @@ class DeliveryNote implements CompanyOwned
     public function getDeliveredAt(): ?\DateTimeImmutable
     {
         return $this->delivered ? $this->deliveryDate : null;
+    }
+
+    /** What the note says of its delivery today. */
+    public function getDelivery(): PrintedDelivery
+    {
+        return new PrintedDelivery($this->getDeliveredAt(), $this->getHeader()->deliveryDate);
+    }
+
+    /**
+     * What its issued print says of its delivery: what validation knew, however late that print is rendered. A note
+     * handed over as it was validated, or validated before this was kept, says what it says today.
+     */
+    public function getDeliveryAsIssued(): PrintedDelivery
+    {
+        if (!\array_key_exists(PrintedDelivery::EXPECTED, $this->printSettings ?? [])) {
+            return $this->getDelivery();
+        }
+        $expected = $this->printSettings[PrintedDelivery::EXPECTED];
+
+        return new PrintedDelivery(null, \is_string($expected) ? new \DateTimeImmutable($expected, new \DateTimeZone('UTC')) : null);
     }
 
     /** The header as a form holds it: the delivery as the company's day. */

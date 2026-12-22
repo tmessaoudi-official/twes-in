@@ -129,7 +129,7 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
             $receiver = null === $receivedBy ? null : $this->receiver($company, $note, $receivedBy, $actorUserId);
             $note = $this->numbered($company, $note, $actorUserId, $receiver, $consent);
 
-            return $this->told($this->delivered($company, $note, null, null, $actorUserId));
+            return $this->told($this->delivered($company, $note, null, null, $actorUserId, asIssued: true));
         });
 
         return $note;
@@ -245,7 +245,7 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
         return $note;
     }
 
-    private function delivered(Company $company, DeliveryNote $note, ?\DateTimeImmutable $deliveredAt, ?ReceiverChoice $receivedBy, ?Uuid $actorUserId): DeliveryNote
+    private function delivered(Company $company, DeliveryNote $note, ?\DateTimeImmutable $deliveredAt, ?ReceiverChoice $receivedBy, ?Uuid $actorUserId, bool $asIssued = false): DeliveryNote
     {
         $now = $this->clock->now();
         $rule = DeliveryNoteSettings::receiverRule($this->settings, $note);
@@ -254,7 +254,7 @@ final readonly class DeliveryNoteWorkflow implements DeclaresAuditActions
         $receiver = null === $receivedBy
             ? (ReceiverRule::Off === $rule ? null : $note->getHeader()->receivedBy)
             : $this->receiver($company, $note, $receivedBy, $actorUserId);
-        $note->deliver($deliveredAt ?? $now, $now, $rule, $receiver);
+        $note->deliver($deliveredAt ?? $now, $now, $rule, $receiver, $asIssued);
         $this->notes->save($note);
         $this->record($company, $note, self::DELIVERED, ['deliveryDate' => $note->getHeader()->deliveryDate?->format('Y-m-d')], $actorUserId);
 
