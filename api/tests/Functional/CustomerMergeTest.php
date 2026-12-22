@@ -258,6 +258,51 @@ final class CustomerMergeTest extends ApiTestCase
         self::assertSame(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM audit_log WHERE action = 'customer.merge_undone' AND entity_id = ?", [$merged]));
     }
 
+    /**
+     * A value the merge gave the customer kept and that was changed there since is that customer's own: the undo leaves it,
+     * says so, and gives the customer merged away the value it had. One taken off there since goes back the same way.
+     */
+    public function testAValueChangedOnTheCustomerKeptSinceStaysWithItAndTheOtherFindsItsOwnAgain(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->customerId('C-001'), $this->customerId('C-002')];
+        $this->aSetting($merged, 'credit.limit', '900');
+        $this->aSetting($merged, 'document.payment_terms_days', 45);
+        $merge = $this->stringAt($this->merged($kept, [$merged]), 'id');
+        $this->sendJson('PUT', $this->path('settings/credit.limit'), ['level' => 'customer', 'customerId' => $kept, 'value' => '5000']);
+        self::assertResponseIsSuccessful();
+        $this->sendJson('DELETE', $this->path('settings/document.payment_terms_days?level=customer&customerId='.$kept));
+        self::assertResponseIsSuccessful();
+        self::assertSame([['credit.limit', '5000']], $this->settingsOf($kept));
+
+        $this->postJson($this->path("record-removals/$merge/restore"), null);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([['credit.limit', '5000']], $this->settingsOf($kept));
+        self::assertSame([['credit.limit', '900'], ['document.payment_terms_days', '45']], $this->settingsOf($merged));
+        self::assertSame([['kind' => 'records.merge_values_kept', 'id' => $merge, 'params' => ['table' => 'setting', 'count' => 2]]], $this->effects('records.merge_values_kept'));
+    }
+
+    /** A value merged twice over goes back to the customer it came from, though it was changed under the last one kept. */
+    public function testAValueChangedAfterASecondMergeStillGoesBackToTheFirstCustomer(): void
+    {
+        $this->signedIn();
+        [$first, $second, $third] = [$this->customerId('C-002'), $this->customerId('C-001'), $this->customerId('C-003')];
+        $this->aSetting($first, 'credit.limit', '900');
+        $earlier = $this->stringAt($this->merged($second, [$first]), 'id');
+        $later = $this->stringAt($this->merged($third, [$second]), 'id');
+        $this->sendJson('PUT', $this->path('settings/credit.limit'), ['level' => 'customer', 'customerId' => $third, 'value' => '5000']);
+        self::assertResponseIsSuccessful();
+
+        foreach ([$later, $earlier] as $merge) {
+            $this->postJson($this->path("record-removals/$merge/restore"), null);
+            self::assertResponseIsSuccessful();
+        }
+
+        self::assertSame([[['credit.limit', '900']], [], [['credit.limit', '5000']]], [$this->settingsOf($first), $this->settingsOf($second), $this->settingsOf($third)]);
+        self::assertSame([], $this->effects('records.merge_values_kept'), 'nothing of the first merge was changed');
+    }
+
     /** Once the customer kept was invoiced since, the merge is part of what happened: it is no longer undone. */
     #[DataProvider('proofOrNone')]
     public function testTheMergeIsNotUndoneOnceTheCustomerKeptWasInvoicedSince(bool $proved): void

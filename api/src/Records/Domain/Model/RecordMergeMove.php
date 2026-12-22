@@ -11,6 +11,7 @@ namespace App\Records\Domain\Model;
 
 use App\Shared\Domain\Service\CompanyOwned;
 use App\Tenancy\Domain\Model\Company;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
@@ -54,7 +55,17 @@ class RecordMergeMove implements CompanyOwned
     #[ORM\Column(length: 255)]
     private string $toValue;
 
-    public function __construct(RecordRemoval $removal, string $tableName, string $columnName, Uuid $rowId, ?string $fromValue, string $toValue)
+    /**
+     * The row as the merge moved it, where it is moved whole with a value of its own (a setting, a reorder point): one
+     * changed since stays with the record kept, and the record merged away finds this one again.
+     *
+     * @var array<string, mixed>|null
+     */
+    #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
+    private ?array $snapshot;
+
+    /** @param array<string, mixed>|null $snapshot */
+    public function __construct(RecordRemoval $removal, string $tableName, string $columnName, Uuid $rowId, ?string $fromValue, string $toValue, ?array $snapshot = null)
     {
         $this->id = Uuid::v7();
         $this->removal = $removal;
@@ -64,6 +75,7 @@ class RecordMergeMove implements CompanyOwned
         $this->rowId = $rowId;
         $this->fromValue = $fromValue;
         $this->toValue = $toValue;
+        $this->snapshot = $snapshot;
     }
 
     public function getId(): Uuid
@@ -104,5 +116,11 @@ class RecordMergeMove implements CompanyOwned
     public function getToValue(): string
     {
         return $this->toValue;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function getSnapshot(): ?array
+    {
+        return $this->snapshot;
     }
 }

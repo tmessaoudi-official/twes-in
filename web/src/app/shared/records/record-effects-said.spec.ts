@@ -11,7 +11,12 @@ import type { SaidEffect } from '../effects/effects';
 import { Feedback } from '../feedback/feedback';
 import { TextsParts } from '../i18n/texts-part';
 import { provideQuietFeedback, type RecordedFeedback } from '../testing/feedback';
-import { IMPORT_CHANGES_KEPT, LINKS_CLEARED, LINKS_NOT_RESTORED } from './record-effects';
+import {
+  IMPORT_CHANGES_KEPT,
+  LINKS_CLEARED,
+  LINKS_NOT_RESTORED,
+  MERGE_VALUES_KEPT,
+} from './record-effects';
 import { RecordEffectsSaid } from './record-effects-said';
 import { RECORDS_TEXTS } from './records-texts';
 
@@ -22,6 +27,8 @@ class StaticLoader implements TranslateLoader {
         tables: {
           product_category: '{{count}} sous-catégorie(s)',
           vendor: '{{count}} fournisseur(s)',
+          setting: '{{count}} valeur(s)',
+          price_list_item: '{{count}} prix',
           other: '{{count}} autre(s) fiche(s)',
         },
       },
@@ -86,6 +93,21 @@ describe('RecordEffectsSaid', () => {
         kind: 'notice',
         key: 'records.links_not_restored',
         params: { links: '1 sous-catégorie(s)' },
+      },
+    ]);
+  });
+
+  it("says the values a merge's undo left on the record kept, each table in words", async () => {
+    await say([
+      { kind: MERGE_VALUES_KEPT, id: 'r1', params: { table: 'setting', count: 1 } },
+      { kind: MERGE_VALUES_KEPT, id: 'r1', params: { table: 'price_list_item', count: 2 } },
+    ]);
+
+    expect(said()).toEqual([
+      {
+        kind: 'notice',
+        key: 'records.merge_values_kept',
+        params: { links: '1 valeur(s) et 2 prix' },
       },
     ]);
   });

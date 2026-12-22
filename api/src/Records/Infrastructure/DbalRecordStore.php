@@ -23,6 +23,7 @@ use App\Records\Application\RemovalConflict;
 use App\Records\Domain\ValueObject\RemovalKind;
 use App\Records\Domain\ValueObject\RemovalState;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\ConstraintViolationException;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -295,7 +296,7 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
                     );
                 }
                 $this->connection->executeStatement(
-                    \sprintf('WITH moved AS (UPDATE %1$s SET %2$s = CAST(:kept AS %3$s)%4$s WHERE %5$s RETURNING id) INSERT INTO record_merge_move (id, removal_id, company_id, table_name, column_name, row_id, from_value, to_value) SELECT gen_random_uuid(), :merge, :company, :table, :column, id, :from, :kept FROM moved', $name, $column, $type, $this->versioned($reference->table, ''), $naming),
+                    \sprintf('WITH moved AS (UPDATE %1$s SET %2$s = CAST(:kept AS %3$s)%4$s WHERE %5$s RETURNING id, %6$s AS snapshot) INSERT INTO record_merge_move (id, removal_id, company_id, table_name, column_name, row_id, from_value, to_value, snapshot) SELECT gen_random_uuid(), :merge, :company, :table, :column, id, :from, :kept, snapshot FROM moved', $name, $column, $type, $this->versioned($reference->table, ''), $naming, RecordMerge::MovesOrDrops === $reference->onMerge ? \sprintf('to_jsonb(%s)', $name) : 'CAST(NULL AS jsonb)'),
                     [...$parameters, 'kept' => $kept, 'merge' => $mergeId->toRfc4122(), 'table' => $reference->table, 'column' => $reference->column, 'from' => $this->value($reference, $companyId, $mergedId)],
                 );
                 $this->documentsChanged($companyId, $mergeId, $reference->table, $reference->column, $reference, $this->value($reference, $companyId, $mergedId));
@@ -492,7 +493,7 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
             $parameters = [...$scope, 'table' => $table, 'column' => $column];
             $noted = 'm.removal_id = CAST(:merge AS uuid) AND m.company_id = :company AND m.table_name = :table AND m.column_name = :column';
             // A copy still holding what the merge wrote: one changed between the merge and its delete stays as it was set.
-            $copied = "r.company_id = :company AND r.table_name = :table AND r.cleared_column IS NULL AND r.snapshot->>'id' = m.row_id::text AND r.snapshot->>:column = m.to_value";
+            $copied = "r.company_id = :company AND r.table_name = :table AND r.cleared_column IS NULL AND r.snapshot->>'id' = m.row_id::text AND r.snapshot->>:column = m.to_value AND (m.snapshot IS NULL OR NOT ".self::changed('m.snapshot', 'r.snapshot').')';
             $links = array_values(array_filter($naming, static fn (RecordReference $reference): bool => $reference->table === $table && $reference->column === $column));
             if ([] === $links) {
                 $this->connection->executeStatement(\sprintf('UPDATE record_merge_move m SET removal_id = r.removal_id FROM record_removal_row r WHERE %s AND %s', $noted, $copied), $parameters);
@@ -526,10 +527,71 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
         return \sprintf('CASE WHEN (%1$s)->>\'version\' IS NULL THEN %1$s ELSE jsonb_set(%1$s, \'{version}\', to_jsonb(CAST((%1$s)->>\'version\' AS int) + 1)) END', $snapshot);
     }
 
-    public function moveBack(Uuid $companyId, Uuid $mergeId, array $naming): void
+    /** Whether a row holds another value than when it was copied, what the merge itself writes of it aside. */
+    private static function changed(string $copied, string $now): string
+    {
+        return \sprintf("EXISTS (SELECT 1 FROM jsonb_each(%1\$s) AS was(name, held) WHERE was.name <> ALL(ARRAY[CAST(:column AS text), 'version', 'updated_at']) AND (%2\$s)->was.name IS NOT NULL AND (%2\$s)->was.name <> was.held)", $copied, $now);
+    }
+
+    /**
+     * Gives the record merged away its own value again where the one the merge moved was changed since, or taken off the
+     * record kept, which keeps its own under a new id: the row the merge moved keeps its id, which an earlier merge may
+     * have noted too. A row that only uses the record and was taken away since stays away, and one whose other record is
+     * gone has nothing to go back to.
+     *
+     * @return int how many values the record kept keeps as they were changed
+     */
+    private function leaveChanged(Uuid $companyId, Uuid $mergeId, string $table, string $column, bool $owned): int
+    {
+        $parameters = ['company' => $companyId->toRfc4122(), 'merge' => $mergeId->toRfc4122(), 'table' => $table, 'column' => $column];
+        $noted = 'm.removal_id = CAST(:merge AS uuid) AND m.company_id = :company AND m.table_name = :table AND m.column_name = :column AND m.snapshot IS NOT NULL';
+        // A copy in the bin still naming the record kept is one changed since: every other was taken back.
+        $renamed = array_map(self::text(...), $this->connection->fetchFirstColumn(
+            \sprintf("UPDATE record_removal_row r SET snapshot = jsonb_set(r.snapshot, '{id}', to_jsonb(gen_random_uuid())) FROM record_merge_move m WHERE %s AND r.company_id = :company AND r.table_name = :table AND r.cleared_column IS NULL AND r.snapshot->>'id' = m.row_id::text AND r.snapshot->>:column = m.to_value RETURNING m.row_id::text", $noted),
+            $parameters,
+        ));
+        $back = \sprintf('jsonb_set(m.snapshot, ARRAY[CAST(:column AS text)], to_jsonb(CAST(m.from_value AS %s)))', $this->columnType($table, $column));
+        $rows = $this->connection->fetchAllAssociative(
+            \sprintf("SELECT m.row_id::text AS id, (%1\$s)::text AS back, CASE WHEN t.id IS NOT NULL THEN jsonb_set(to_jsonb(t), '{id}', to_jsonb(gen_random_uuid()))::text END AS stays FROM record_merge_move m LEFT JOIN %2\$s t ON t.id = m.row_id AND t.company_id = :company WHERE %3\$s AND CASE WHEN t.id IS NOT NULL THEN t.%4\$s::text = m.to_value AND %5\$s ELSE (CAST(:owned AS boolean) OR m.row_id::text = ANY(CAST(:renamed AS text[]))) AND NOT EXISTS (SELECT 1 FROM record_removal_row r WHERE r.company_id = :company AND r.table_name = :table AND r.cleared_column IS NULL AND r.snapshot->>'id' = m.row_id::text) END ORDER BY m.row_id", $this->isVersioned($table) ? self::copyAsAnotherVersion($back) : $back, $this->name($table), $noted, $this->name($column), self::changed('m.snapshot', 'to_jsonb(t)')),
+            [...$parameters, 'owned' => $owned ? 'true' : 'false', 'renamed' => self::texts($renamed)],
+        );
+        $kept = 0;
+        foreach ($rows as $row) {
+            $this->connection->beginTransaction();
+            try {
+                if (null !== $row['stays']) {
+                    $this->connection->executeStatement(\sprintf('DELETE FROM %s WHERE id = :id AND company_id = :company', $this->name($table)), ['id' => self::text($row['id']), 'company' => $companyId->toRfc4122()]);
+                    $this->write($table, self::text($row['stays']));
+                }
+                $this->write($table, self::text($row['back']));
+                $this->connection->commit();
+                ++$kept;
+            } catch (ConstraintViolationException) {
+                $this->connection->rollBack();
+            }
+        }
+
+        return $kept;
+    }
+
+    /** Writes one row from its copy, with the columns the copy holds that the table still has. */
+    private function write(string $table, string $copy): void
+    {
+        $columns = array_map(fn (mixed $column): string => $this->name(self::text($column)), $this->connection->fetchFirstColumn(
+            "SELECT c.column_name FROM information_schema.columns c WHERE c.table_schema = current_schema() AND c.table_name = :table AND c.is_generated = 'NEVER' AND c.column_name IN (SELECT jsonb_object_keys(CAST(:copy AS jsonb))) ORDER BY c.ordinal_position",
+            ['table' => $table, 'copy' => $copy],
+        ));
+        $this->connection->executeStatement(
+            \sprintf('INSERT INTO %1$s (%2$s) SELECT %3$s FROM jsonb_populate_record(NULL::%1$s, CAST(:copy AS jsonb)) AS r', $this->name($table), implode(', ', $columns), implode(', ', array_map(static fn (string $column): string => 'r.'.$column, $columns))),
+            ['copy' => $copy],
+        );
+    }
+
+    public function moveBack(Uuid $companyId, Uuid $mergeId, array $naming): array
     {
         $parameters = ['company' => $companyId->toRfc4122(), 'merge' => $mergeId->toRfc4122()];
         $table = null;
+        $kept = [];
         $this->connection->beginTransaction();
         try {
             $links = $noted = [];
@@ -548,6 +610,12 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
                 foreach ($references as $reference) {
                     $this->documentsChanged($companyId, $mergeId, $table, $column, $reference, null);
                 }
+                if ([] !== $references) {
+                    $changed = $this->leaveChanged($companyId, $mergeId, $table, $column, [] !== array_filter($references, static fn (RecordReference $reference): bool => RecordUse::Owned === $reference->onDelete));
+                    if ($changed > 0) {
+                        $kept[$table] = ($kept[$table] ?? 0) + $changed;
+                    }
+                }
                 // Only a row that still names the record kept: one someone filed elsewhere since stays as they set it.
                 $this->connection->executeStatement(
                     \sprintf('UPDATE %1$s AS t SET %2$s = CAST(m.from_value AS %3$s)%4$s FROM record_merge_move m WHERE m.removal_id = :merge AND m.company_id = :company AND m.table_name = :table AND m.column_name = :column AND t.id = m.row_id AND t.company_id = :company AND t.%2$s::text = m.to_value', $this->name($table), $this->name($column), $this->columnType($table, $column), $this->versioned($table, 't.')),
@@ -556,6 +624,8 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
             }
             $this->connection->executeStatement('DELETE FROM record_merge_move WHERE removal_id = :merge AND company_id = :company', $parameters);
             $this->connection->commit();
+
+            return self::byTable($kept);
         } catch (UniqueConstraintViolationException|ForeignKeyConstraintViolationException|NotNullConstraintViolationException $inTheWay) {
             $this->connection->rollBack();
             throw new RemovalConflict($table ?? 'record_merge_move', $inTheWay);

@@ -135,6 +135,38 @@ final class ProductMergeTest extends ApiTestCase
         self::assertSame($orderVersion + 2, $this->versionOf('purchase_order', $draftOrder));
     }
 
+    /**
+     * Every row the merge moved whole keeps what was changed on it since beside the product kept, and the product merged
+     * away finds its own as it was: a reorder point, a price of a list. A price taken off the list since stays off.
+     */
+    public function testWhatWasChangedOnTheProductKeptSinceStaysWithItAndTheOtherFindsItsOwnAgain(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->products['VIS-6'], $this->products['VIS-6B']];
+        $connection = $this->em()->getConnection();
+        $establishment = $connection->fetchOne('SELECT id::text FROM establishment WHERE company_id = ?', [$this->companyId()]);
+        $connection->insert('product_reorder_point', ['id' => Uuid::v7()->toRfc4122(), 'company_id' => $this->companyId(), 'product_id' => $merged, 'establishment_id' => $establishment, 'quantity' => '4', 'created_at' => '2026-10-20 08:00:00', 'updated_at' => '2026-10-20 08:00:00']);
+        $list = Uuid::v7()->toRfc4122();
+        $connection->insert('price_list', ['id' => $list, 'company_id' => $this->companyId(), 'name' => 'Pros', 'is_active' => 'true', 'created_at' => '2026-10-20 08:00:00', 'updated_at' => '2026-10-20 08:00:00']);
+        foreach (['1' => '10.0000', '10' => '9.0000', '100' => '8.0000'] as $from => $price) {
+            $connection->insert('price_list_item', ['id' => Uuid::v7()->toRfc4122(), 'company_id' => $this->companyId(), 'price_list_id' => $list, 'product_id' => $merged, 'min_quantity' => $from, 'unit_price_net' => $price]);
+        }
+        $merge = $this->merged($kept, [$merged]);
+
+        $connection = $this->em()->getConnection();
+        $connection->executeStatement("UPDATE product_reorder_point SET quantity = 12, updated_at = '2026-10-21 08:00:00' WHERE product_id = ?", [$kept]);
+        $connection->executeStatement('UPDATE price_list_item SET unit_price_net = 7.5 WHERE product_id = ? AND min_quantity = 10', [$kept]);
+        $connection->executeStatement('DELETE FROM price_list_item WHERE product_id = ? AND min_quantity = 100', [$kept]);
+        $this->undone($merge);
+
+        $said = $this->effects('records.merge_values_kept');
+        $points = fn (string $product): array => $this->em()->getConnection()->fetchFirstColumn('SELECT quantity::text FROM product_reorder_point WHERE product_id = ?', [$product]);
+        self::assertSame([['12.000'], ['4.000']], [$points($kept), $points($merged)]);
+        $prices = fn (string $product): array => $this->em()->getConnection()->fetchAllKeyValue('SELECT min_quantity::text, unit_price_net::text FROM price_list_item WHERE product_id = ? ORDER BY min_quantity', [$product]);
+        self::assertSame([['10.000' => '7.5000'], ['1.000' => '10.0000', '10.000' => '9.0000']], [$prices($kept), $prices($merged)]);
+        self::assertSame([['table' => 'price_list_item', 'count' => 1], ['table' => 'product_reorder_point', 'count' => 1]], array_column($said, 'params'));
+    }
+
     /** A draft deleted after the merge comes back selling the product its line named before, once the merge is undone. */
     #[DataProvider('draftsOfAProduct')]
     public function testADraftDeletedAfterTheMergeComesBackNamingItsOwnProductOnceTheMergeIsUndone(string $subject): void

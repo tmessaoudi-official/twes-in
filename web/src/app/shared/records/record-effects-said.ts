@@ -9,6 +9,7 @@ import {
   IMPORT_CHANGES_KEPT,
   LINKS_CLEARED,
   LINKS_NOT_RESTORED,
+  MERGE_VALUES_KEPT,
   PLACED_NOT_RESTORED,
 } from './record-effects';
 import type { TableCount } from './record-removals-api';
@@ -17,8 +18,9 @@ import { RECORDS_TEXTS } from './records-texts';
 
 /**
  * Says the links a delete emptied, and those its restore left, once the delete's own toast has closed (docs/SPEC.md
- * § 7: never silent), and an import's changes its restore left: one sentence per kind, each table counted in words. Past what a header carries the API folds a
- * kind to its count, said as other records.
+ * § 7: never silent), the values a merge's undo left on the record kept, and an import's changes its restore left: one
+ * sentence per kind, each table counted in words. Past what a header carries the API folds a kind to its count, said as
+ * other records.
  */
 @Injectable({ providedIn: 'root' })
 export class RecordEffectsSaid {
@@ -28,7 +30,12 @@ export class RecordEffectsSaid {
 
   async said(effects: readonly SaidEffect[]): Promise<void> {
     await this.texts.open(RECORDS_TEXTS);
-    for (const kind of [LINKS_CLEARED, LINKS_NOT_RESTORED, PLACED_NOT_RESTORED]) {
+    for (const kind of [
+      LINKS_CLEARED,
+      LINKS_NOT_RESTORED,
+      PLACED_NOT_RESTORED,
+      MERGE_VALUES_KEPT,
+    ]) {
       const own = effects.filter((effect) => effect.kind === kind);
       if (own.length === 0) continue;
       await this.feedback.idle();

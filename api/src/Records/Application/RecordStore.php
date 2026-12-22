@@ -97,14 +97,17 @@ interface RecordStore
     public function takeCopiesBack(Uuid $companyId, Uuid $mergeId, string $subject, Uuid $keptId, array $naming): void;
 
     /**
-     * Points back at the record merged away every row the merge moved that still names the record kept; one changed
-     * since stays as it was set.
+     * Points back at the record merged away every row the merge moved that still names the record kept; one filed
+     * elsewhere since stays as it was set. A row moved whole whose value was changed since stays with the record kept, or
+     * stays gone from it, and the record merged away finds its own again as the merge took it.
      *
      * @param list<RecordReference> $naming what names the subject, which says the documents whose lines move back
      *
+     * @return list<array{table: string, count: int}> the rows whose value changed since stays with the record kept
+     *
      * @throws RemovalConflict when something made since stands in a row's way
      */
-    public function moveBack(Uuid $companyId, Uuid $mergeId, array $naming): void;
+    public function moveBack(Uuid $companyId, Uuid $mergeId, array $naming): array;
 
     /**
      * Puts every copied row back, all or nothing, then writes back each link the delete emptied where it is still empty,

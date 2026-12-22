@@ -39,7 +39,8 @@ use Symfony\Component\Uid\Uuid;
 /**
  * Puts back every record a delete took, as they were, until its day ends; all of them or none, with what the context
  * that made the removal puts back beside them (an import's undo, the stock it took back). A merge is undone the
- * same way, and every row it pointed at the record kept that still names it is pointed back; undoing one takes the
+ * same way, and every row it pointed at the record kept that still names it is pointed back, a value changed there since
+ * staying with it, which the answer says; undoing one takes the
  * proof merging took, and is refused once the record kept traded since (goods received, an expense in the books). A
  * delete's or an import's restore asks none, since it only puts back what the person's own action took, unless the
  * operator makes every restore ask one (app.step_up.on_restore). A link the delete emptied is written back where it is
@@ -51,6 +52,8 @@ final readonly class RestoreRecords implements DeclaresAuditActions
     public const string LINKS_NOT_RESTORED = 'records.links_not_restored';
     /** The rows only placed on the record that its restore did not place again, placed elsewhere since: they stay there. */
     public const string PLACED_NOT_RESTORED = 'records.placed_not_restored';
+    /** The values changed on the record kept since a merge, which its undo leaves there, one table each, with how many. */
+    public const string MERGE_VALUES_KEPT = 'records.merge_values_kept';
 
     public function __construct(
         private RecordStore $store,
@@ -113,7 +116,9 @@ final readonly class RestoreRecords implements DeclaresAuditActions
             // once the records it names stand again.
             $left = $this->store->restore($company->getId(), $removal->getId());
             if ($merge) {
-                $this->store->moveBack($company->getId(), $removal->getId(), $naming);
+                foreach ($this->store->moveBack($company->getId(), $removal->getId(), $naming) as $changed) {
+                    $this->saying->said(new Effect(self::MERGE_VALUES_KEPT, $removal->getId(), $changed));
+                }
                 $merged = $removal->recordIds();
                 if (null !== $kept && [] !== $merged) {
                     foreach ($this->effects as $effects) {

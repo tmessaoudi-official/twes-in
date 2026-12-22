@@ -135,6 +135,31 @@ final class CategoryMergeTest extends ApiTestCase
     }
 
     /**
+     * A setting changed on the category kept, which was then deleted, is in the bin as changed and comes back with that
+     * category; the one merged away finds its own at once.
+     */
+    public function testAValueChangedBeforeTheCategoryKeptWasDeletedComesBackWithIt(): void
+    {
+        $this->signedIn();
+        $kept = $this->aCategory('Visserie');
+        $screws = $this->aCategory('Vis');
+        $this->aSetting($screws, 'article.stock_tracking', 'false');
+        $merge = $this->stringAt($this->merged($kept, [$screws]), 'id');
+        $this->em()->getConnection()->executeStatement("UPDATE setting SET value = 'true' WHERE level_id = ?", [$this->level($kept)]);
+        $this->postJson($this->path('record-removals'), ['subject' => 'product_category', 'ids' => [$kept]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $removal = $this->stringAt($this->json(), 'id');
+
+        $this->postJson($this->path("record-removals/$merge/restore"), null);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['article.stock_tracking' => 'false'], $this->settingsOf($screws));
+        $this->postJson($this->path("record-removals/$removal/restore"), null);
+        self::assertResponseIsSuccessful();
+
+        self::assertSame([['article.stock_tracking' => 'false'], ['article.stock_tracking' => 'true']], [$this->settingsOf($screws), $this->settingsOf($kept)]);
+    }
+
+    /**
      * What the first merge moved went on with the category kept into the next one: undone first, it would find nothing
      * naming the one it kept, and forget where each product came from. It waits for the later merge's undo, as every
      * merge does.
