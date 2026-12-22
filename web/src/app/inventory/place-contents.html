@@ -58,9 +58,9 @@
           >
           <span class="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
             <span class="text-on-surface-variant">
-              {{ line.productReference }}
+              <bdi>{{ line.productReference }}</bdi>
               @if (line.locationId !== now.locationId) {
-                · {{ line.locationCode }}
+                · <bdi>{{ line.locationCode }}</bdi>
               }
               @if (line.lotCode) {
                 · {{ 'inventory.plan.here.lot' | translate: { lot: line.lotCode } }}

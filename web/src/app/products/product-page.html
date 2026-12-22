@@ -22,7 +22,7 @@
         [attr.aria-hidden]="!current() && id() !== null ? true : null"
       >
         @if (current(); as product) {
-          {{ product.reference }} · {{ product.name }}
+          <bdi>{{ product.reference }}</bdi> · <bdi>{{ product.name }}</bdi>
         } @else if (id() === null) {
           {{ 'products.new_title' | translate }}
         }

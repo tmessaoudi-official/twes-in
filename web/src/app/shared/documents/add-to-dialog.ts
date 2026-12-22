@@ -154,7 +154,7 @@ export interface AddToChoice {
                             }
                     }}
                     @if (draft.customerReference) {
-                      · {{ draft.customerReference }}
+                      · <bdi>{{ draft.customerReference }}</bdi>
                     }
                   </button>
                 </li>

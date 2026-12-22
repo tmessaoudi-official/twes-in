@@ -160,9 +160,11 @@ function fromThousandths(value: bigint): string {
                     class="flex flex-col"
                     [attr.data-testid]="'invoice-bulk-pay-skipped-' + row.id"
                   >
-                    <span class="font-medium">{{
-                      row.number ?? row.customerName ?? ('invoices.bulk.unknown' | translate)
-                    }}</span>
+                    <span class="font-medium"
+                      ><bdi>{{
+                        row.number ?? row.customerName ?? ('invoices.bulk.unknown' | translate)
+                      }}</bdi></span
+                    >
                     <span class="text-sm text-on-surface-variant">{{
                       'invoices.bulk.reasons.' + row.reason | translate
                     }}</span>

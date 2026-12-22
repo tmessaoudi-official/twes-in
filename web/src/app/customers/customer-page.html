@@ -11,7 +11,7 @@
       [attr.aria-hidden]="!current() && id() !== null ? true : null"
     >
       @if (current(); as customer) {
-        {{ customer.number }} · {{ customer.name }}
+        <bdi>{{ customer.number }}</bdi> · <bdi>{{ customer.name }}</bdi>
       } @else if (id() === null) {
         {{ 'customers.new_title' | translate }}
       }

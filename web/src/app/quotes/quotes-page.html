@@ -41,7 +41,7 @@
     emptyTestId="quotes-empty"
   >
     <ng-template appDataListCell="number" let-row>
-      {{ row.number ?? ('quotes.draft' | translate) }}
+      <bdi>{{ row.number ?? ('quotes.draft' | translate) }}</bdi>
     </ng-template>
     <ng-template appDataListCell="status" let-row>
       <app-status-badge [tone]="toneOf(row.shown)" [struck]="struckOf(row.shown)">

@@ -383,6 +383,7 @@
                     }
                     @if (errorFor(field); as error) {
                       <mat-error [attr.data-testid]="'field-error-' + field.id">
+                        <!-- value-direction: a refusal and its hint, both in the screen's language -->
                         {{
                           (error.key | translate: error.params) +
                             (error.hint ? ' ' + (error.hint | translate) : '')

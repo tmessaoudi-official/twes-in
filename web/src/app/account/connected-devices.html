@@ -17,7 +17,7 @@
         >
           <div class="flex min-w-0 flex-col">
             <span class="font-medium" [attr.data-testid]="'device-' + i + '-label'">
-              {{ labelOf(device) || ('account.devices.unknown' | translate) }}
+              <bdi>{{ labelOf(device) || ('account.devices.unknown' | translate) }}</bdi>
               @if (device.current) {
                 <span
                   class="text-sm text-accent-text"

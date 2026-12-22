@@ -15,7 +15,9 @@
           class="flex flex-wrap items-baseline justify-between gap-x-4"
           [attr.data-testid]="'bill-line-' + i"
         >
-          <span>{{ line.taxes || ('expenses.bill.untaxed' | translate) }}</span>
+          <span
+            ><bdi>{{ line.taxes || ('expenses.bill.untaxed' | translate) }}</bdi></span
+          >
           <span class="tabular-nums">
             {{ line.amountNet | amount: options().currencyScale }}
             <bdi>{{ options().currency }}</bdi>

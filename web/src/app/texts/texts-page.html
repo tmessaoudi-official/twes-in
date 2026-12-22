@@ -43,7 +43,7 @@
   >
     <!-- The writer's own wording, marked where some count finds no form in it: what prints it fails at that count. -->
     <ng-template appDataListCell="installation" let-view>
-      {{ view.installation }}
+      <bdi>{{ view.installation }}</bdi>
       @if (installation() && view.row.formsMissing) {
         <span
           class="block text-sm text-error"
@@ -53,7 +53,7 @@
       }
     </ng-template>
     <ng-template appDataListCell="company" let-view>
-      {{ view.company }}
+      <bdi>{{ view.company }}</bdi>
       @if (view.row.formsMissing) {
         <span
           class="block text-sm text-error"

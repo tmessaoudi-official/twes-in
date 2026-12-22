@@ -57,9 +57,11 @@ export interface BulkSkippedChoice {
         <ul class="flex flex-col gap-2" data-testid="invoice-bulk-skipped">
           @for (row of skipped(); track row.id) {
             <li class="flex flex-col" [attr.data-testid]="'invoice-bulk-skipped-' + row.id">
-              <span class="font-medium">{{
-                row.number ?? row.customerName ?? ('invoices.bulk.unknown' | translate)
-              }}</span>
+              <span class="font-medium"
+                ><bdi>{{
+                  row.number ?? row.customerName ?? ('invoices.bulk.unknown' | translate)
+                }}</bdi></span
+              >
               <span class="text-sm text-on-surface-variant">{{
                 'invoices.bulk.reasons.' + row.reason | translate
               }}</span>

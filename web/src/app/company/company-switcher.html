@@ -20,7 +20,7 @@
           @if (logoOf(current); as url) {
             <img class="twes-rail-company-logo" [src]="url" alt="" data-testid="company-logo" />
           } @else {
-            {{ initial() }}
+            <bdi>{{ initial() }}</bdi>
           }
         </span>
         <!-- What waits in the other companies goes on the line under the name, or on the mark's corner when folded:
@@ -30,6 +30,7 @@
             current.name
           }}</span>
           <!-- The space Angular would drop between the lines: they name the button, and must not read as one word. -->
+          <!-- value-direction: the country in the screen's language, which reads in the screen's direction, and its currency -->
           &ngsp;<span class="twes-rail-company-sub"
             >{{ where() }}
             @if (elsewhere() > 0 && !folded()) {
@@ -105,7 +106,7 @@
         @if (logoOf(current); as url) {
           <img class="twes-rail-company-logo" [src]="url" alt="" data-testid="company-logo" />
         } @else {
-          {{ initial() }}
+          <bdi>{{ initial() }}</bdi>
         }
       </span>
       <span class="twes-rail-company-text" [class.sr-only]="folded()">

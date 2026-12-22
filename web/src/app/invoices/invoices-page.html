@@ -86,7 +86,9 @@
         </ng-template>
         <ng-template appDataListCell="number" let-row>
           <span class="flex flex-col">
-            <span class="tabular-nums">{{ row.number ?? ('invoices.draft' | translate) }}</span>
+            <span class="tabular-nums"
+              ><bdi>{{ row.number ?? ('invoices.draft' | translate) }}</bdi></span
+            >
             @if (row.kind !== 'invoice') {
               <span
                 class="text-xs text-on-surface-variant"

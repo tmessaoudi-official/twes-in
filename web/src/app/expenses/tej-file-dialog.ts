@@ -73,7 +73,7 @@ export interface TejFileDialogData {
                     </a>
                     · {{ expense.paidOn | day }}
                     @if (expense.vendorName) {
-                      · {{ expense.vendorName }}
+                      · <bdi>{{ expense.vendorName }}</bdi>
                     }
                     <span class="block text-on-surface-variant">
                       @for (problem of expense.problems; track problem; let last = $last) {

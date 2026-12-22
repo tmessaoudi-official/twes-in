@@ -126,7 +126,7 @@ export const PICK_PAUSE_MS = 300;
                 }
               </span>
             }
-            {{ option.code }} · {{ option.name }}
+            <bdi>{{ option.code }}</bdi> · <bdi>{{ option.name }}</bdi>
           </mat-option>
         }
         @if (clearable() && !scanning()) {

@@ -43,7 +43,7 @@
             : ('members.invited_row' | translate)
         }}</span>
       } @else {
-        {{ row.displayName }}
+        <bdi>{{ row.displayName }}</bdi>
         @if (row.passwordLockedUntil) {
           <!-- Wrong guesses locked it: the API says it to the owner alone, who lifts it from « ⋮ ». -->
           <span class="block text-sm opacity-70" [attr.data-testid]="'member-lock-' + row.userId">{{
@@ -59,7 +59,7 @@
       @if (shippedRoles().has(row.role)) {
         {{ row.role | roleKey | translate | capitalize }}
       } @else {
-        {{ row.role }}
+        <bdi>{{ row.role }}</bdi>
       }
     </ng-template>
   </app-data-list>

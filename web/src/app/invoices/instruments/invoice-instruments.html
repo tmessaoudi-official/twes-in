@@ -18,7 +18,7 @@
                   <span>
                     {{ 'invoices.instruments.kinds.' + row.kind | translate }}
                     @if (row.number) {
-                      · {{ row.number }}
+                      · <bdi>{{ row.number }}</bdi>
                     }
                   </span>
                   <app-status-badge
@@ -42,7 +42,7 @@
                     {{ 'invoices.instruments.due' | translate: { day: (row.dueOn | day) } }}
                   }
                   @if (row.bank) {
-                    · {{ row.bank }}
+                    · <bdi>{{ row.bank }}</bdi>
                   }
                 </span>
               </span>

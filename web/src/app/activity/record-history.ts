@@ -53,9 +53,9 @@ export const HISTORY_SIZE = 20;
         @for (row of rows(); track row.id) {
           <li class="flex flex-wrap gap-x-2" data-testid="record-history-entry">
             <span class="text-on-surface-variant tabular-nums">{{ row.at | moment }}</span>
-            <span class="font-medium">{{
-              row.actorName ?? (unnamedActorKey(row) | translate)
-            }}</span>
+            <span class="font-medium"
+              ><bdi>{{ row.actorName ?? (unnamedActorKey(row) | translate) }}</bdi></span
+            >
             @if (actionKey(row.action); as key) {
               <span>{{ key | translate }}</span>
             } @else {

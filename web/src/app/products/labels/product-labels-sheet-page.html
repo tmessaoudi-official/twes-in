@@ -48,9 +48,9 @@
             class="flex list-none flex-col"
             [attr.data-testid]="'product-labels-left-out-' + product.id"
           >
-            <span class="font-medium">{{
-              product.name ?? ('products.labels.unknown' | translate)
-            }}</span>
+            <span class="font-medium"
+              ><bdi>{{ product.name ?? ('products.labels.unknown' | translate) }}</bdi></span
+            >
             <span class="text-sm text-on-surface-variant">{{
               'products.labels.reasons.' + product.reason | translate
             }}</span>

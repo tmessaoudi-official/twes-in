@@ -28,7 +28,7 @@
       emptyTestId="recurring-expenses-empty"
     >
       <ng-template appDataListCell="description" let-row>
-        {{ row.description || ('expenses.recurring.model_gone' | translate) }}
+        <bdi>{{ row.description || ('expenses.recurring.model_gone' | translate) }}</bdi>
         @if (row.payee; as payee) {
           <span class="block text-sm text-on-surface-variant"
             ><bdi>{{ payee }}</bdi></span
@@ -39,7 +39,7 @@
       <ng-template appDataListCell="schedule" let-row>{{ sentence(row) }}</ng-template>
       <ng-template appDataListCell="amount" let-row>
         @if (row.amountGross; as amount) {
-          {{ amount | amount: null }} {{ row.currency }}
+          {{ amount | amount: null }} <bdi>{{ row.currency }}</bdi>
         }
         @if (row.variableAmount) {
           <span class="block text-sm text-on-surface-variant">

@@ -72,7 +72,7 @@
         class="px-6 pb-1 pt-4 text-xs font-medium uppercase tracking-wider text-on-surface-variant"
         data-testid="notifications-day"
       >
-        {{ group.labelKey === null ? group.day : (group.labelKey | translate) }}
+        <bdi>{{ group.labelKey === null ? group.day : (group.labelKey | translate) }}</bdi>
       </h3>
       <ul class="m-0 list-none p-0">
         @for (row of group.rows; track row.entry.id) {

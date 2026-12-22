@@ -112,9 +112,10 @@
                           {{ 'customer_screen.taxes_included' | translate }}
                         </p>
                         <p class="m-0 opacity-80" data-testid="customer-screen-codes">
-                          {{ 'customer_screen.reference' | translate }} {{ product.reference }}
+                          {{ 'customer_screen.reference' | translate }}
+                          <bdi>{{ product.reference }}</bdi>
                           @if (product.barcode; as barcode) {
-                            · {{ 'customer_screen.barcode' | translate }} {{ barcode }}
+                            · {{ 'customer_screen.barcode' | translate }} <bdi>{{ barcode }}</bdi>
                           }
                         </p>
                         @if (product.inStock !== null) {

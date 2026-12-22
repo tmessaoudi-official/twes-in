@@ -185,7 +185,7 @@
                           @if (failedKind(row.kind); as key) {
                             {{ key | translate }}
                           } @else {
-                            {{ row.kind }}
+                            <bdi>{{ row.kind }}</bdi>&ngsp;
                           }
                         </span>
                         <span class="font-semibold"

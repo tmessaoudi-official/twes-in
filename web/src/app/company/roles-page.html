@@ -42,7 +42,7 @@
             @if (row.builtIn) {
               {{ row.name | roleKey | translate | capitalize }}
             } @else {
-              {{ row.name }}
+              <bdi>{{ row.name }}</bdi>
             }
           </span>
           <span class="text-sm">

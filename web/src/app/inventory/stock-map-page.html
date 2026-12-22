@@ -111,7 +111,7 @@
               [attr.data-testid]="'stock-map-full-floor-' + one.id"
             >
               <mat-icon aria-hidden="true">layers</mat-icon>
-              {{ one.name }}
+              <bdi>{{ one.name }}</bdi>
             </button>
           }
         </ng-template>
@@ -1974,7 +1974,7 @@
               <h2 class="text-heading">
                 {{ 'inventory.plan.structure_kinds.' + piece.kind | translate }}
                 @if (piece.name !== '') {
-                  · {{ piece.name }}
+                  · <bdi>{{ piece.name }}</bdi>
                 }
               </h2>
               <p class="text-sm text-on-surface-variant">
@@ -2084,7 +2084,8 @@
                 >
                   <h3 class="font-medium">
                     @if (group.product.productReference !== '') {
-                      {{ group.product.productReference }} · {{ group.product.productName }}
+                      <bdi>{{ group.product.productReference }}</bdi> ·
+                      <bdi>{{ group.product.productName }}</bdi>
                     } @else {
                       {{ 'inventory.plan.search.unknown_product' | translate }}
                     }

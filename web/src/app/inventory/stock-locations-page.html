@@ -86,7 +86,7 @@
     >
       <ng-template appDataListCell="path" let-row>
         <span class="inline-flex flex-wrap items-center gap-2">
-          {{ row.path }}
+          <bdi>{{ row.path }}</bdi>
           @if (row.isDefault) {
             <app-status-badge tone="neutral">
               {{ 'inventory.locations.default' | translate }}

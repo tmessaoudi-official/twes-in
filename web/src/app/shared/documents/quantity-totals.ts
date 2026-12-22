@@ -89,7 +89,8 @@ export function quantityTotals(
         {{ 'document_figures.quantities' | translate }}
         @for (total of totals(); track total.unitName; let last = $last) {
           <span class="tabular-nums">{{ total.quantity | amount: total.decimals }}</span>
-          {{ total.unitName }}
+          <!-- The space Angular would drop between two tags, so the figure and its unit are two words. -->
+          &ngsp;<bdi>{{ total.unitName }}</bdi>
           @if (!last) {
             ·
           }

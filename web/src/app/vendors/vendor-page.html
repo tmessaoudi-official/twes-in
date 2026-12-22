@@ -11,7 +11,7 @@
       [attr.aria-hidden]="!current() && id() !== null ? true : null"
     >
       @if (current(); as vendor) {
-        {{ vendor.number }} · {{ vendor.name }}
+        <bdi>{{ vendor.number }}</bdi> · <bdi>{{ vendor.name }}</bdi>
       } @else if (id() === null) {
         {{ 'vendors.new_title' | translate }}
       }

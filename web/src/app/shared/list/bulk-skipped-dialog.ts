@@ -43,9 +43,11 @@ export interface BulkSkippedDialogData {
       <ul class="flex flex-col gap-2" [attr.data-testid]="data.testId + '-skipped'">
         @for (row of skipped(); track row.id) {
           <li class="flex flex-col" [attr.data-testid]="data.testId + '-skipped-' + row.id">
-            <span class="font-medium">{{
-              row.number ?? row.customerName ?? (data.texts + '.unknown' | translate)
-            }}</span>
+            <span class="font-medium"
+              ><bdi>{{
+                row.number ?? row.customerName ?? (data.texts + '.unknown' | translate)
+              }}</bdi></span
+            >
             <span class="text-sm text-on-surface-variant">{{
               data.texts + '.reasons.' + row.reason | translate
             }}</span>

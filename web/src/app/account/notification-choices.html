@@ -16,7 +16,7 @@
       [attr.data-testid]="'notification-group-' + (group.companyId ?? 'account')"
     >
       <h3 class="text-base font-medium">
-        {{ group.companyName ?? ('account.notifications.account' | translate) }}
+        <bdi>{{ group.companyName ?? ('account.notifications.account' | translate) }}</bdi>
       </h3>
       <table class="w-full border-collapse text-sm">
         <thead>

@@ -98,7 +98,7 @@ export type HelpChoice = { readonly tour: Tour } | 'shortcuts' | undefined;
                     [attr.data-testid]="'help-contact-' + channel.key"
                   >
                     <mat-icon aria-hidden="true">{{ channel.icon }}</mat-icon>
-                    {{ 'help.contact.' + channel.key | translate }} {{ channel.shown }}
+                    {{ 'help.contact.' + channel.key | translate }} <bdi>{{ channel.shown }}</bdi>
                   </a>
                 </li>
               }

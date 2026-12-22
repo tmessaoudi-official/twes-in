@@ -636,7 +636,9 @@
           @for (column of guide.columns; track column.key) {
             <li class="flex flex-col gap-0.5 border-t border-outline-variant py-3">
               <span class="font-medium">
-                {{ column.headingKey ? (column.headingKey | translate) : column.label }}
+                <bdi>{{
+                  column.headingKey ? (column.headingKey | translate) : column.label
+                }}</bdi>&ngsp;
                 @if (column.required) {
                   <span class="text-error" [attr.title]="'import.required' | translate">*</span>
                 }
@@ -678,13 +680,15 @@
               @for (column of guide.columns; track column.key) {
                 <tr class="border-t border-outline-variant align-top">
                   <th scope="row" class="py-2 pe-4 text-start font-mono font-normal">
-                    {{ column.key }}
+                    <bdi>{{ column.key }}</bdi>&ngsp;
                     @if (column.required) {
                       <span class="text-error" [attr.title]="'import.required' | translate">*</span>
                     }
                   </th>
                   <td class="py-2 pe-4">
-                    {{ column.headingKey ? (column.headingKey | translate) : column.label }}
+                    <bdi>{{
+                      column.headingKey ? (column.headingKey | translate) : column.label
+                    }}</bdi>
                   </td>
                   <td class="py-2 pe-4 font-mono text-on-surface-variant">
                     <bdi>{{ column.example }}</bdi>

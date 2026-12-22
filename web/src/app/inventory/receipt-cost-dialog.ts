@@ -60,9 +60,9 @@ export interface ReceiptCostDialogData {
         @if (receipt.vendorName; as vendor) {
           <dt>{{ 'inventory.stock.fields.vendor' | translate }}</dt>
           <dd data-testid="receipt-cost-vendor">
-            {{ vendor }}
+            <bdi>{{ vendor }}</bdi>
             @if (receipt.supplierReference; as reference) {
-              — {{ reference }}
+              — <bdi>{{ reference }}</bdi>
             }
           </dd>
         }

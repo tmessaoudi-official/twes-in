@@ -80,7 +80,7 @@ export interface MemberDevicesOf {
                 >
                   <div class="flex min-w-0 flex-col">
                     <span class="font-medium" [attr.data-testid]="'member-device-' + i + '-label'">
-                      {{ labelOf(device) || ('members.devices.unknown' | translate) }}
+                      <bdi>{{ labelOf(device) || ('members.devices.unknown' | translate) }}</bdi>
                     </span>
                     <span class="text-sm text-on-surface-variant">
                       {{

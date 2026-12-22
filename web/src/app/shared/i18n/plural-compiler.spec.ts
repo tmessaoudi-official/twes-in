@@ -44,6 +44,25 @@ describe('PluralCompiler', () => {
     );
   });
 
+  it('sets a typed value apart in a sentence read right to left, so its closing sign stays at its own end', () => {
+    const name = 'Atelier Ben Salah (Sfax)';
+    expect(say('دعوة من {{company}}.', 'ar', { company: name })).toBe(
+      `دعوة من \u2068${name}\u2069.`,
+    );
+    // Beside a choice as well, and in one of its forms.
+    const both = '{{name}}: {count, plural, one {سطر {{name}}} other {{{count}} أسطر}}';
+    expect(say(both, 'ar', { name, count: 1 })).toBe(
+      `\u2068${name}\u2069: سطر \u2068${name}\u2069`,
+    );
+  });
+
+  it('leaves a count, a missing value and a sentence read left to right without any mark', () => {
+    expect(say('{{count}} أيام', 'ar', { count: 5 })).toBe('5 أيام');
+    expect(say('دعوة من {{company}}', 'ar', {})).toBe('دعوة من {{company}}');
+    expect(say('دعوة من {{company}}', 'ar', { company: '' })).toBe('دعوة من ');
+    expect(say('Invité par {{company}}.', 'fr', { company: 'A (B)' })).toBe('Invité par A (B).');
+  });
+
   it('leaves a text without a choice as it is, and compiles every text of a file', () => {
     expect(compiler.compile('{{count}} Mo', 'fr')).toBe('{{count}} Mo');
     const compiled = compiler.compileTranslations(

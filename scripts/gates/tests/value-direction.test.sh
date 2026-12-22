@@ -71,4 +71,21 @@ d=$(repo); printf '<!-- value-direction: a calling code, which a phone number wr
 out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "a hand-built sign whose line says why, and only that one, is left alone" $? 1 "$out" "a.html:3 +{{"
 d=$(repo); printf '<span class="twes-value" dir="auto">{{ a }}</span>\n' > "$d/web/src/app/x/a.html"; git -C "$d" add -A
 out=$(bash "$GATE" --root "$d" --min 1 --min-isolated 0 --min-read 2 2>&1); check "fewer interpolations read than the floor is a failure" $? 1 "$out" "1 interpolation read, fewer than the 2 expected"
+d=$(repo); printf '<h1>\n  @if (order.number) {\n    {{ order.number }}\n  } @else {\n    {{ %s | translate }}\n  }\n</h1>\n' "'a.draft'" > "$d/web/src/app/x/a.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "a value alone in a branch of its box is caught, at the value's own line" $? 1 "$out" "a.html:3 <h1> {{ order.number }}"
+d=$(repo); printf '<p>\n  <span>{{ %s | translate }}</span>\n  {{ vendor }}\n</p>\n' "'a.b'" > "$d/web/src/app/x/a.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "a value after a closing tag is caught" $? 1 "$out" "a.html:3 <p> {{ vendor }}"
+d=$(repo); printf '<td>{{ row.number ?? (%s | translate) }}</td>\n<td>{{ taxes || (%s | translate) }}</td>\n' "'a.draft'" "'a.none'" > "$d/web/src/app/x/a.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "a value that falls back on a screen text is caught, whichever way it is written" $? 1 "$out" "a.html:2 <td>"
+d=$(repo); printf '<bdi>\n  @if (x) {\n    <b>{{ row.name }}</b>\n  } @else {\n    {{ row.code }}\n  }\n</bdi>\n<p>{{ n | quantity }} · {{ r | rate }} · {{ s | fileSize }}</p>\n<li>{{ last ? %s : %s }}</li>\n' "''" "', '" > "$d/web/src/app/x/a.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "a value under a bdi however deep, a figure of any kind and a separator are left alone" $? 0 "$out" "OK"
+d=$(repo); printf '<ng-template let-row>{{ row.description }}</ng-template>\n' > "$d/web/src/app/x/a.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "a value written straight into a cell is caught" $? 1 "$out" "a.html:1 <ng-template> {{ row.description }}"
+d=$(repo); printf '<div>\n  <img src="a.png" alt="">\n  <!-- <b> {{ gone }} -->\n  <p>{{ count }} jours</p>\n  <!-- value-direction: a text of the screen -->\n  {{ label }}\n</div>\n' > "$d/web/src/app/x/a.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "a tag that never closes, a comment, a sentence and a value whose line says why are left alone" $? 0 "$out" "OK"
+d=$(repo); printf '<dt>{{ taxName(tax.code) ?? tax.code + %s + (tax.rate | rate) }}</dt>\n<td>{{ row.gone ? (%s | translate) : row.name }}</td>\n' "' '" "'a.gone'" > "$d/web/src/app/x/a.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); rc=$?; check "a name chosen beside a figure is caught" $rc 1 "$out" "a.html:1 <dt>"
+check "  ... and one chosen beside a screen text" $rc 1 "$out" "a.html:2 <td>"
+d=$(repo); printf '<td>{{ row.left === null ? (%s | translate) : (row.left | quantity) }}</td>\n<td>{{ (open() ? %s : %s) | translate }}</td>\n<td>{{ a() ? (%s | translate) : b?.c ? (row.on | day) : %s }}</td>\n' "'a.none'" "'a.close'" "'a.open'" "'a.b'" "'—'" > "$d/web/src/app/x/a.html"; git -C "$d" add -A
+out=$(bash "$GATE" --root "$d" --min 0 --min-isolated 0 --min-read 0 2>&1); check "a choice between screen texts, figures and signs of the template is left alone" $? 0 "$out" "OK"
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]
