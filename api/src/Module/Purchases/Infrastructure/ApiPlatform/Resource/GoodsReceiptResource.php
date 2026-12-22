@@ -21,6 +21,7 @@ use App\Shared\Application\ListLimits;
 use App\Shared\Application\Receivers\ReceiverChoice;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Infrastructure\Submissions\Submissions;
+use App\Shared\Infrastructure\Validation\Day;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -123,7 +124,7 @@ final class GoodsReceiptResource
         'locationId' => new Assert\Required([new Assert\NotBlank(groups: [self::WRITE]), new Assert\Type('string', groups: [self::WRITE]), new Assert\Uuid(groups: [self::WRITE])], groups: [self::WRITE]),
         'quantity' => new Assert\Required([new Assert\NotBlank(groups: [self::WRITE]), new Assert\Type('string', groups: [self::WRITE])], groups: [self::WRITE]),
         'lotCode' => new Assert\Optional([new Assert\Type(['string', 'null'], groups: [self::WRITE])], groups: [self::WRITE]),
-        'lotExpiresOn' => new Assert\Optional([new Assert\Type(['string', 'null'], groups: [self::WRITE]), new Assert\Date(groups: [self::WRITE])], groups: [self::WRITE]),
+        'lotExpiresOn' => new Assert\Optional([new Assert\Type(['string', 'null'], groups: [self::WRITE]), new Day(groups: [self::WRITE])], groups: [self::WRITE]),
         'unitCost' => new Assert\Optional([new Assert\Type(['string', 'null'], groups: [self::WRITE])], groups: [self::WRITE]),
     ], allowExtraFields: false, groups: [self::WRITE])], groups: [self::WRITE])]
     #[ListLimit(ListLimits::DOCUMENT_LINES, groups: [self::WRITE])]

@@ -7,8 +7,10 @@
 # `date_create[_immutable]_from_format` in api/src is refused, unless its line or the one above says why it needs none:
 # `// day-parse: <why>` (a moment the application wrote itself). The helper must still compare what it read back with
 # what was written, and the days read through it must not fall under the floor. The constructor,
-# `new \DateTimeImmutable($day)`, is left to the `Assert\Date` on the property it reads (Symfony's DateValidator refuses
-# a day `checkdate` does not have).
+# `new \DateTimeImmutable($day)`, is left to the constraint on the property it reads: `Assert\Date` on a day a request must
+# give (Symfony's DateValidator refuses a day `checkdate` does not have, and reads an empty text as nothing to check, which
+# its `NotBlank` refuses), `Shared/Infrastructure/Validation/Day` on one it may leave out, where the empty text is refused
+# too: the constructor would read it as today (`OptionalDaysTest`).
 # Usage: day-parsing.sh [--root DIR] [--floor N]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)

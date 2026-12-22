@@ -17,6 +17,7 @@ use App\Module\Inventory\Domain\ValueObject\ReceiptDocument;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\RecordStockReceiptProcessor;
 use App\Shared\Application\ListLimits;
 use App\Shared\Infrastructure\Submissions\Submissions;
+use App\Shared\Infrastructure\Validation\Day;
 use App\Shared\Infrastructure\Validation\Identifier;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -84,7 +85,7 @@ final class StockReceiptResource
     public ?string $lotCode = null;
 
     #[ApiProperty(schema: ['type' => ['string', 'null'], 'format' => 'date'])]
-    #[Assert\Date(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
+    #[Day(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
     #[Groups([self::WRITE])]
     public ?string $lotExpiresOn = null;
 
@@ -100,7 +101,7 @@ final class StockReceiptResource
     public ?string $supplierReference = null;
 
     #[ApiProperty(schema: ['type' => ['string', 'null'], 'format' => 'date'])]
-    #[Assert\Date(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
+    #[Day(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $receivedOn = null;
 

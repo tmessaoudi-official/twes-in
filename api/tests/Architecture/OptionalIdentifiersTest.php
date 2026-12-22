@@ -44,8 +44,7 @@ final class OptionalIdentifiersTest extends TestCase
                 if (null !== $read && str_contains(implode("\n", \array_slice($lines, $at, 3)), 'public string $'.$read.' = \'\';')) {
                     continue;
                 }
-                // A constraint nested in a list of others names them on its own line; an attribute sits among its property's.
-                $beside = str_contains($line, '#[Assert\Uuid') ? self::attributesAround($lines, $at) : $line;
+                $beside = AttributesOfAProperty::around($lines, $at);
                 if (!str_contains($beside, 'Assert\NotBlank') || str_contains($line, 'strict: false')) {
                     $loose[] = $file->getBasename().':'.($at + 1);
                 }
@@ -54,21 +53,5 @@ final class OptionalIdentifiersTest extends TestCase
 
         self::assertGreaterThanOrEqual(60, $found, 'the ids of the API are found, so an empty set cannot pass');
         self::assertSame([], $loose);
-    }
-
-    /** @param list<string> $lines */
-    private static function attributesAround(array $lines, int $at): string
-    {
-        $is = static fn (int $i): bool => str_starts_with(trim($lines[$i] ?? ''), '#[');
-        $from = $at;
-        while ($is($from - 1)) {
-            --$from;
-        }
-        $to = $at;
-        while ($is($to + 1)) {
-            ++$to;
-        }
-
-        return implode("\n", \array_slice($lines, $from, $to - $from + 1));
     }
 }

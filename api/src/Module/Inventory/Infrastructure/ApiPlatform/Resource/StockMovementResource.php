@@ -23,6 +23,7 @@ use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\RecordStockM
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\TakeBackStockMovementProcessor;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Provider\StockMovementCollectionProvider;
 use App\Shared\Infrastructure\Submissions\Submissions;
+use App\Shared\Infrastructure\Validation\Day;
 use App\Shared\Infrastructure\Validation\Identifier;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -140,7 +141,7 @@ final class StockMovementResource
 
     /** The date the lot's goods are used by, as its label says; given once, and filled in if the lot had none. */
     #[ApiProperty(schema: ['type' => ['string', 'null'], 'format' => 'date'])]
-    #[Assert\Date(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
+    #[Day(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $lotExpiresOn = null;
 
@@ -180,7 +181,7 @@ final class StockMovementResource
     public ?string $supplierReference = null;
 
     #[ApiProperty(schema: ['type' => ['string', 'null'], 'format' => 'date'])]
-    #[Assert\Date(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
+    #[Day(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
     #[Assert\When(expression: 'this.operation !== "'.self::RECEIVE.'"', constraints: [new Assert\IsNull(message: 'Only a receipt has a day of arrival.', payload: ['reason' => 'invalid_value'])], groups: [self::WRITE])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $receivedOn = null;

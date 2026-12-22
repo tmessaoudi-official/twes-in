@@ -33,6 +33,8 @@ final class WrittenDayTest extends TestCase
         yield 'a day of one digit' => ['2026-02-3'];
         yield 'another format' => ['28/02/2026'];
         yield 'nothing' => [''];
+        yield 'a year no calendar has' => ['0000-01-01'];
+        yield 'a day beginning, in a zone east of Greenwich, in that year' => ['0001-01-01'];
         yield 'a byte no text holds, at its end' => ["2026-02-28\0"];
         yield 'a byte no text holds, inside it' => ["2026-\x0002-28"];
         yield 'a moment' => ['2026-02-28 10:00'];

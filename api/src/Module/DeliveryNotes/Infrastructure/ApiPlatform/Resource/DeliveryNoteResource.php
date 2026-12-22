@@ -48,6 +48,7 @@ use App\Shared\Domain\Model\PostalAddress;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Domain\ValueObject\ReceiverRule;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
+use App\Shared\Infrastructure\Validation\Day;
 use App\Shared\Infrastructure\Validation\Identifier;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\ShortSaleConsents;
@@ -384,7 +385,7 @@ final class DeliveryNoteResource
 
     /** The day the goods are expected, YYYY-MM-DD; once delivered, the company's day they arrived. */
     #[ApiProperty(schema: ['type' => ['string', 'null'], 'format' => 'date'])]
-    #[Assert\Date(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
+    #[Day(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $deliveryDate = null;
 

@@ -36,6 +36,7 @@ use App\Module\Purchases\Infrastructure\ApiPlatform\State\Provider\PurchaseOrder
 use App\Shared\Application\ListLimits;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
 use App\Shared\Infrastructure\Intl\GroupedPhones;
+use App\Shared\Infrastructure\Validation\Day;
 use App\Shared\Infrastructure\Validation\Identifier;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -218,7 +219,7 @@ final class PurchaseOrderResource
 
     /** The day the goods are expected, YYYY-MM-DD. */
     #[ApiProperty(schema: self::DAY_OR_NULL)]
-    #[Assert\Date(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
+    #[Day(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $expectedOn = null;
 

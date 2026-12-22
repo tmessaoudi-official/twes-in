@@ -15,6 +15,7 @@ use ApiPlatform\Metadata\Post;
 use App\Module\Inventory\Domain\Model\StockLot;
 use App\Module\Inventory\Infrastructure\ApiPlatform\State\Processor\RecordStockCountProcessor;
 use App\Shared\Application\ListLimits;
+use App\Shared\Infrastructure\Validation\Day;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -80,7 +81,7 @@ final class StockCountResource
     public ?string $lotCode = null;
 
     #[ApiProperty(schema: ['type' => ['string', 'null'], 'format' => 'date'])]
-    #[Assert\Date(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
+    #[Day(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
     #[Groups([self::WRITE])]
     public ?string $lotExpiresOn = null;
 

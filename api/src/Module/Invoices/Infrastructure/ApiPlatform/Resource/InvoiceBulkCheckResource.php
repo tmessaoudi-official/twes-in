@@ -15,6 +15,7 @@ use ApiPlatform\Metadata\Post;
 use App\Module\Invoices\Application\Bulk\BulkAction;
 use App\Module\Invoices\Infrastructure\ApiPlatform\State\Processor\InvoiceBulkCheckProcessor;
 use App\Shared\Application\ListLimits;
+use App\Shared\Infrastructure\Validation\Day;
 use App\Shared\Infrastructure\Validation\Identifier;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -77,7 +78,7 @@ final class InvoiceBulkCheckResource
 
     /** To pay: the day the payments would be dated, today at the latest. */
     #[ApiProperty(schema: ['type' => ['string', 'null'], 'format' => 'date'])]
-    #[Assert\Date(groups: [self::WRITE])]
+    #[Day(groups: [self::WRITE])]
     #[Groups([self::WRITE])]
     public ?string $date = null;
 

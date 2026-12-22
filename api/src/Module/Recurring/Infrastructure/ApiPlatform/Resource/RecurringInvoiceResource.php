@@ -24,6 +24,7 @@ use App\Module\Recurring\Infrastructure\ApiPlatform\State\Provider\RecurringInvo
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RequestedSchedule;
 use App\Shared\Infrastructure\ApiPlatform\Payload\ScheduleRequest;
+use App\Shared\Infrastructure\Validation\Day;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -127,7 +128,7 @@ final class RecurringInvoiceResource implements ScheduleRequest
     public string $startsOn = '';
 
     /** The last day an occurrence may fall on; null when it goes on. */
-    #[Assert\Date(groups: [self::CREATE, self::REVISE], payload: ['reason' => 'not_a_date'])]
+    #[Day(groups: [self::CREATE, self::REVISE], payload: ['reason' => 'not_a_date'])]
     #[Groups([self::READ, self::CREATE, self::REVISE])]
     public ?string $endsOn = null;
 

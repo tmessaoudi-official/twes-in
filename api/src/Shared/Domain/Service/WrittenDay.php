@@ -21,6 +21,8 @@ final class WrittenDay
      * The day written, at the start of its first unit not in the format (midnight for a day), in the zone given or the
      * default one; null when the text is not that format or names a day or a time the calendar lacks. A NUL byte, which
      * a request may send and no written day holds, makes PHP throw rather than answer false, so it is looked for first.
+     * PHP writes a year 0 back as it was written and the database has none, so a day in it is none; nor is the first day
+     * of year 1, whose midnight east of Greenwich is still in year 0 once kept in UTC.
      */
     public static function parsed(string $written, string $format = 'Y-m-d', ?\DateTimeZone $zone = null): ?\DateTimeImmutable
     {
@@ -29,6 +31,6 @@ final class WrittenDay
         }
         $day = \DateTimeImmutable::createFromFormat('!'.$format, $written, $zone);
 
-        return false === $day || $day->format($format) !== $written ? null : $day;
+        return false === $day || $day->format($format) !== $written || (int) $day->modify('-1 day')->format('Y') < 1 ? null : $day;
     }
 }

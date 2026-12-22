@@ -33,7 +33,7 @@ final readonly class InvoiceBulkCheckProcessor implements ProcessorInterface
         $company = $this->guard->companyForActing(CompanyPath::identifier($uriVariables, 'companyId'), InvoicePermission::READ);
         $ids = array_map(static fn (string $id): Uuid => Uuid::fromString($id), $data->ids);
 
-        $day = null === $data->date || '' === $data->date ? null : new \DateTimeImmutable($data->date, new \DateTimeZone('UTC'));
+        $day = null === $data->date ? null : new \DateTimeImmutable($data->date, new \DateTimeZone('UTC'));
 
         try {
             $rows = $this->check->check($company, BulkAction::from($data->action), $ids, day: $day);

@@ -24,6 +24,7 @@ use App\Module\PriceLists\Infrastructure\ApiPlatform\State\Provider\PriceListCol
 use App\Module\PriceLists\Infrastructure\ApiPlatform\State\Provider\PriceListItemProvider;
 use App\Shared\Application\ListLimits;
 use App\Shared\Infrastructure\ApiPlatform\Payload\RecordVersion;
+use App\Shared\Infrastructure\Validation\Day;
 use App\Shared\Infrastructure\Validation\Identifier;
 use App\Shared\Infrastructure\Validation\ListLimit;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -97,12 +98,12 @@ final class PriceListResource
     public ?string $customerId = null;
 
     /** The first day it applies, as `YYYY-MM-DD`; null from the start. */
-    #[Assert\Date(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
+    #[Day(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $validFrom = null;
 
     /** The last day it applies, inclusive; null without end. */
-    #[Assert\Date(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
+    #[Day(groups: [self::WRITE], payload: ['reason' => 'not_a_date'])]
     #[Groups([self::READ, self::WRITE])]
     public ?string $validTo = null;
 
