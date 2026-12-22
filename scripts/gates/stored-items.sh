@@ -6,8 +6,9 @@
 # consent decision instead of slipping in. Checked:
 #   - the cookies the API sets (framework.yaml's session name; in api/src every Symfony Cookie built, however its class is
 #     written, and every setcookie or setrawcookie, read across lines) against the declared cookies, both ways; one whose
-#     name is no literal, one read from a header's text and a Set-Cookie header written by hand, there or in infra/, are
-#     refused, since the gate could not name them;
+#     name is no literal, one of those functions kept to be called later (`setcookie(...)`, its name in a string), one
+#     read from a header's text and a Set-Cookie header written by hand, there or in infra/, are refused, since the gate
+#     could not name them;
 #   - the twes.* keys in every web file that reaches browser storage (one naming a *_STORAGE token) against the
 #     declared keys, both ways; a `<placeholder>` in a declared name matches a `${…}` in a built one;
 #   - browser storage itself reached only inside a *_STORAGE token's factory, or by index.html's boot script, which
@@ -46,7 +47,7 @@ if ((${#php[@]})); then
   api_cookies=$(cd "$root" && perl -0777 -ne '
     s{(\x27(?:[^\x27\\]|\\.)*\x27|"(?:[^"\\]|\\.)*")|/\*.*?\*/|//[^\n]*|\#(?!\[)[^\n]*}{ my $kept = $1; $kept // ("\n" x ($& =~ tr/\n//)) }gse;
     my $class = join "|", "Cookie", /\buse\s+[\w\\]+\\Cookie\s+as\s+(\w+)/g;
-    while (/(?:\bnew\s+\\?(?:\w+\\)*(?:$class)\s*\(|(?<![\w\\])\\?(?:\w+\\)*(?:$class)::(create|fromString)\s*\(|(?<![\w\\>:\$])\\?set(?:raw)?cookie\s*\()(?!\s*\.\.\.\s*\))|[\x27"]\s*set-cookie\b/gi) {
+    while (/(?:\bnew\s+\\?(?:\w+\\)*(?:$class)\s*\(|(?<![\w\\])\\?(?:\w+\\)*(?:$class)::(create|fromString)\s*\(|(?<![\w\\>:\$])\\?set(?:raw)?cookie\s*\()|[\x27"]\\*set(?:raw)?cookie[\x27"]|[\x27"]\s*set-cookie\b/gi) {
       my ($made, $call, $before, $after) = ($1 // "", $&, substr($_, 0, $-[0]), substr($_, $+[0]));
       next if $before =~ /\bfunction\s+$/;
       if (lc $made ne "fromstring" && $call =~ /\($/ && $after =~ /^\s*(?:name\s*:\s*)?(?:\x27([^\x27\\]+)\x27|"([^"\\\$]+)")\s*[,)]/) {

@@ -72,6 +72,10 @@ cookie "a cookie built by its class's full name is named" "\$c = new \\\\Symfony
 cookie "  and under another name the file gives the class" "use Symfony\\\\Component\\\\HttpFoundation\\\\Cookie as Biscuit;\n\$c = Biscuit::create('_ga');" "_ga"
 cookie "a cookie read from a header's text is refused, its name being no argument" "\$c = Cookie::fromString('_ga=x');" "Track.php:2"
 cookie "a Set-Cookie header written by hand is refused" "header('Set-Cookie: _ga=x');" "Track.php:2"
+cookie "a function setting cookies kept for later is refused, the cookie it will set having no name here" "\$set = setcookie(...);\n\$set('_ga', 'x');" "Track.php:2"
+cookie "  whichever of PHP's and Symfony's it is" "\$set = \\\\setrawcookie( ... );" "Track.php:2"
+cookie "  its class's own maker included" "\$make = Cookie::create(...);" "Track.php:2"
+cookie "  and called by its name in a string" "\n\ncall_user_func('setcookie', \$name, 'x');" "Track.php:4"
 cookie "a name put together at run time is refused, not read by half" "\n\nsetcookie('_g' . \$x, 'x');" "Track.php:4"
 d=$(repo); printf "<?php\n// never setcookie('_ga', 'x') here\n/* new Cookie(\$name) */\n\$s->setcookie(\$name); \$u = 'https://x.tn';\n" > "$d/api/src/X/Quiet.php"; out=$(run "$d")
 check "a comment, and a method of another object, set no cookie" $? 0 "$out" "OK — 4 stored items"
