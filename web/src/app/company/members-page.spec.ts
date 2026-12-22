@@ -62,7 +62,7 @@ class StaticLoader implements TranslateLoader {
         remove: 'Retirer',
         remove_message: "{{name}} n'aura plus accès à cette entreprise.",
         none: 'Aucun membre.',
-        errors: { unknown_user: 'Aucun compte', last_owner: 'Au moins un propriétaire' },
+        errors: { last_owner: 'Au moins un propriétaire' },
       },
     });
   }
@@ -362,6 +362,27 @@ describe('MembersPage', () => {
     error.set(null);
   });
 
+  it('says an address the API refuses under the address, not on the page’s line', async () => {
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue: (v: { email: string; role: string }) => void };
+      add: () => Promise<void>;
+    };
+    members.add.mockImplementationOnce(async () => {
+      error.set('invalid_email');
+      return null;
+    });
+    component.form.setValue({ email: 'joiner@example.test', role: 'admin' });
+
+    await component.add();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(text('member-email-error')).toBe('E-mail invalide');
+    expect(text('members-error')).toBeNull();
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('member-email');
+    error.set(null);
+  });
+
   // An address pasted with an invisible mark at an end is the address, as the API reads it.
   it('sends an address pasted with invisible marks at its ends without them', async () => {
     const component = fixture.componentInstance as unknown as {
@@ -462,6 +483,42 @@ describe('MembersPage', () => {
     expect(said?.classList.contains('text-error')).toBe(true);
     expect(text('member-invited@example.test')).not.toContain('en attente');
     expect(await menuEntry('invited:invited@example.test', 'resend')).not.toBeNull();
+  });
+
+  it('offers another role, not the same link again, for an invitation whose role was deleted since', async () => {
+    // Sent again it could only be refused: only an open invitation keeps its role from being deleted.
+    const gone: MemberRow = { ...invited, status: 'expired', role: 'Plongeur' };
+    rows.set([owner, gone]);
+    fixture.detectChanges();
+
+    expect(await menuEntry('invited:invited@example.test', 'resend')).toBeNull();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27 }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    (await menuEntry('invited:invited@example.test', 'change-role'))!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    // The form starts on a role that exists, as a first invitation does: a role gone would show nothing chosen.
+    const { form } = fixture.componentInstance as unknown as {
+      form: { getRawValue: () => { email: string; role: string } };
+    };
+    expect(form.getRawValue()).toEqual({ email: 'invited@example.test', role: 'member' });
+  });
+
+  it('withdraws an invitation whose role was deleted since, offering no way back that would be refused', async () => {
+    rows.set([owner, { ...invited, status: 'expired', role: 'Plongeur' }]);
+    fixture.detectChanges();
+
+    (await menuEntry('invited:invited@example.test', 'withdraw'))!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const said = (TestBed.inject(Feedback) as RecordedFeedback).said;
+    await vi.waitFor(() =>
+      expect(said).toEqual([expect.objectContaining({ key: 'members.withdrawn' })]),
+    );
+    expect(said[0].action).toBeUndefined();
   });
 
   it('withdraws an invitation without a question, and its toast sends it again', async () => {

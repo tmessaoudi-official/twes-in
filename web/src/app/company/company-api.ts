@@ -552,8 +552,12 @@ function codeOf(error: unknown): CompanyError | UnknownRefusal {
               reason === 'last_owner' || reason === 'own_membership',
           ) ?? 'already_member'
       );
-    case 422:
-      return 'unknown_user';
+    case 422: {
+      // Told apart by the field refused: one word for both sent a person choosing a role to look for an account.
+      const fields = refusalsIn(error.error).map((refusal) => refusal.field);
+      if (fields.includes('role')) return 'unknown_role';
+      return fields.includes('email') ? 'invalid_email' : 'invalid';
+    }
     default:
       return unnamedRefusal(error);
   }

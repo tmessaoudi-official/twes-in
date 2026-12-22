@@ -169,7 +169,13 @@ function refusalOf(error: unknown): RolesRefused {
       if (detail.startsWith('role_built_in:')) {
         return refusedFor(error, new RolesRefused('built_in', detail));
       }
-      return refusedFor(error, new RolesRefused('unknown_permission', detail));
+      return refusedFor(
+        error,
+        new RolesRefused(
+          detail.startsWith('role_unknown_permission:') ? 'unknown_permission' : 'invalid',
+          detail,
+        ),
+      );
     default:
       return refusedFor(error, new RolesRefused(unnamedRefusal(error), detail));
   }

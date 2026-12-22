@@ -29,7 +29,8 @@
       @if (row.status === 'expired') {
         <!-- Ran out unused: said, so the person who sent it sends it again rather than wait. -->
         <span class="opacity-70" data-testid="member-expired">{{
-          'members.expired_on' | translate: { day: (row.expiresAt | day) }
+          (roleGone(row) ? 'members.expired_role_gone' : 'members.expired_on')
+            | translate: { day: (row.expiresAt | day) }
         }}</span>
       } @else if (row.mailFailed) {
         <!-- The worker gave up mailing it: nobody was told, so it is said in red, its resend in « ⋮ ». -->

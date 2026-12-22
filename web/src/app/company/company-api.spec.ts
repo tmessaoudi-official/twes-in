@@ -177,6 +177,24 @@ describe('CompanyApi, the members', () => {
 
   afterEach(() => http.verify());
 
+  it.each([
+    ['role', 'invalid_value', 'unknown_role'],
+    ['email', 'invalid_email', 'invalid_email'],
+    ['email', 'too_long', 'invalid_email'],
+    ['somewhere', 'invalid_value', 'invalid'],
+  ])('says what a refused invitation was refused on: %s, %s', async (field, reason, code) => {
+    // One word for every 422 told somebody choosing a role deleted since that no account holds the address.
+    const inviting = api.addMember('c1', 'joiner@example.test', 'Barista');
+    http
+      .expectOne({ method: 'POST', url: '/api/companies/c1/members' })
+      .flush(
+        { violations: [{ propertyPath: field, message: 'x', payload: { reason } }] },
+        { status: 422, statusText: 'Unprocessable Content' },
+      );
+
+    await expect(inviting).rejects.toMatchObject({ code });
+  });
+
   it('reads whether an invitation’s mail went out, a member’s row never failed', async () => {
     const reading = api.members('c1');
     http.expectOne({ method: 'GET', url: '/api/companies/c1/members' }).flush([

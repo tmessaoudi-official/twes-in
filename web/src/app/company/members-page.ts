@@ -7,6 +7,7 @@ import {
   DestroyRef,
   DOCUMENT,
   inject,
+  linkedSignal,
   OnInit,
   signal,
 } from '@angular/core';
@@ -228,7 +229,11 @@ export class MembersPage implements OnInit {
         icon: 'forward_to_inbox',
         run: (row) => void this.resend(row),
         disabled: () => this.busy(),
-        shown: (row) => this.mayManage() && row.status !== 'joined' && this.mayGive(row.role),
+        shown: (row) =>
+          this.mayManage() &&
+          row.status !== 'joined' &&
+          this.mayGive(row.role) &&
+          !this.roleGone(row),
       },
       {
         // An invitation's in the form, which sends it again; a member's from a dialog, its toast putting it back.
@@ -264,10 +269,12 @@ export class MembersPage implements OnInit {
   protected readonly rows = this.members.members;
   protected readonly busy = this.members.busy;
   protected readonly error = this.members.error;
-  /** What the line above says: an address already a member is said under the address alone. */
-  protected readonly lineError = computed(() => {
-    const code = this.error();
-    return code === 'already_member' ? null : code;
+  /** What the line above says: an address refused in the form is said under the address alone. */
+  protected readonly lineError = computed(() => (this.saidUnderAddress() ? null : this.error()));
+  /** Whether the form said the last refusal under its address; the next one is the page's again until placed too. */
+  private readonly saidUnderAddress = linkedSignal({
+    source: this.members.error,
+    computation: () => false,
   });
   protected readonly company = computed(() => this.auth.me()?.company ?? null);
 
@@ -302,6 +309,15 @@ export class MembersPage implements OnInit {
   private mayGive(roleName: string): boolean {
     const role = this.roles().find((each) => each.name === roleName);
     return role === undefined || role.grantable;
+  }
+
+  /**
+   * Whether an invitation names a role the company no longer has: only an open one keeps its role from being deleted.
+   * Sent again as it was it could only be refused, so another role is offered instead.
+   */
+  protected roleGone(row: MemberRow): boolean {
+    const roles = this.roles();
+    return roles.length > 0 && !roles.some((each) => each.name === row.role);
   }
 
   protected readonly form = new FormGroup({
@@ -362,9 +378,13 @@ export class MembersPage implements OnInit {
       this.form.reset({ email: '', role: 'member' });
       // Every address is invited, one with an account included: nobody is a member until they accept.
       this.feedback.success('members.invited');
-    } else if (this.error() === 'already_member') {
+      return;
+    }
+    const code = this.error();
+    if (code === 'already_member' || code === 'invalid_email') {
       // Said under the address, where the cursor goes; the next address typed runs the field's checks again.
-      this.form.controls.email.setErrors({ already_member: true });
+      this.saidUnderAddress.set(true);
+      this.form.controls.email.setErrors({ [code]: true });
       this.form.controls.email.markAsTouched();
       this.document.getElementById('member-email-input')?.focus();
     }
@@ -391,7 +411,8 @@ export class MembersPage implements OnInit {
    */
   protected changeRole(row: MemberRow): void {
     if (row.status !== 'joined') {
-      this.form.setValue({ email: row.email, role: row.role });
+      // A role gone starts on the one a first invitation does: the form would otherwise show none chosen.
+      this.form.setValue({ email: row.email, role: this.roleGone(row) ? 'member' : row.role });
       this.document.getElementById('member-role-input')?.focus();
       return;
     }
@@ -456,7 +477,12 @@ export class MembersPage implements OnInit {
     const companyId = this.company()?.id;
     if (!companyId || row.invitationId === null) return;
     if (await this.members.withdraw(companyId, row.invitationId)) {
-      this.feedback.effect('members.withdrawn', { email: row.email }, 'corrigeable', {
+      const said = { email: row.email };
+      if (this.roleGone(row)) {
+        this.feedback.effect('members.withdrawn', said, 'corrigeable');
+        return;
+      }
+      this.feedback.effect('members.withdrawn', said, 'corrigeable', {
         key: 'members.undo',
         run: () => void this.resend(row),
       });

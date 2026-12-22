@@ -182,4 +182,16 @@ describe('RolesApi refusals', () => {
       'name_taken',
     );
   });
+
+  it.each([
+    ['role_unknown_permission: No such permission.', 'unknown_permission'],
+    ['permissions: This collection should contain 500 elements or less.', 'invalid'],
+  ])('says a right unknown only when the API says so: « %s »', async (detail, code) => {
+    const revised = api.revise('c1', 'r1', 'payer', ['x'], 1);
+    http
+      .expectOne({ method: 'PUT', url: '/api/companies/c1/roles/r1' })
+      .flush({ detail }, { status: 422, statusText: 'Unprocessable' });
+
+    await expect(revised).rejects.toMatchObject({ code });
+  });
 });

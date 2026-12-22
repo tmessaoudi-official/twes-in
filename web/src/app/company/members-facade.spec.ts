@@ -110,13 +110,13 @@ describe('MembersFacade', () => {
     expect(facade.members()).toEqual([owner]);
   });
 
-  it('reports an address with no account rather than pretending it worked', async () => {
-    api.addMember.mockRejectedValue(new CompanyRefused('unknown_user'));
+  it('reports an invitation refused rather than pretending it worked', async () => {
+    api.addMember.mockRejectedValue(new CompanyRefused('unknown_role'));
 
     const added = await facade.add('c1', 'stranger@example.test', 'member');
 
     expect(added).toBeNull();
-    expect(facade.error()).toBe('unknown_user');
+    expect(facade.error()).toBe('unknown_role');
   });
 
   it('does not re-read the list when adding failed', async () => {

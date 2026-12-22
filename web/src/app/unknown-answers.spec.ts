@@ -172,9 +172,8 @@ const NETWORK_READERS: readonly NetworkReader[] = [
   {
     name: "the company's members",
     call: () => TestBed.inject(CompanyApi).members('c1'),
-    // A 403 is the step-up asked or a role refused; a 422 an address no account answers to.
+    // A 403 is the step-up asked or a role refused.
     names403: true,
-    word: 'unknown_user',
   },
   { name: "the company's profile", call: () => TestBed.inject(CompanyApi).profile('c1') },
   {
@@ -190,11 +189,7 @@ const NETWORK_READERS: readonly NetworkReader[] = [
     names403: true,
   },
   { name: 'the modules', call: () => TestBed.inject(ModulesApi).list('c1') },
-  {
-    name: 'the roles',
-    call: () => TestBed.inject(RolesApi).list('c1'),
-    word: 'unknown_permission',
-  },
+  { name: 'the roles', call: () => TestBed.inject(RolesApi).list('c1') },
   { name: 'the customers', call: () => TestBed.inject(CustomersApi).customer('c1', 'x1') },
   { name: 'the delivery notes', call: () => TestBed.inject(DeliveryNotesApi).options('c1') },
   { name: 'the expenses', call: () => TestBed.inject(ExpensesApi).options('c1') },

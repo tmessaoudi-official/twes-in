@@ -129,7 +129,10 @@ export const KEPT_CONTACTS: readonly KeptContact[] = [
  * to do with: the API answers those identically on purpose, and the UI must not pretend to tell them apart.
  */
 export type CompanyError =
-  | 'unknown_user'
+  /** The role asked for is not one of the company's, most often deleted since the screen read them. */
+  | 'unknown_role'
+  /** The address an invitation was asked for, refused as an address. */
+  | 'invalid_email'
   | 'already_member'
   | 'last_owner'
   | 'own_membership'

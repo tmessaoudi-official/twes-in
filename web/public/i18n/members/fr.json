@@ -11,7 +11,8 @@
     "remove": "Retirer",
     "none": "Aucun membre.",
     "errors": {
-      "unknown_user": "Aucun compte ne porte cette adresse. L’invitation arrive bientôt.",
+      "unknown_role": "Ce rôle n’existe plus : choisissez-en un autre.",
+      "invalid_email": "Cette adresse e-mail est refusée : vérifiez-la.",
       "already_member": "Cette personne fait déjà partie de l’entreprise.",
       "last_owner": "Une entreprise garde au moins un propriétaire.",
       "own_membership": "Vous ne pouvez pas vous retirer vous-même de l’entreprise.",
@@ -39,6 +40,7 @@
     "undo": "Annuler",
     "invited_until": "Invitation en attente jusqu’au {{day}}",
     "expired_on": "Invitation expirée le {{day}} sans avoir servi : renvoyez-la",
+    "expired_role_gone": "Invitation expirée le {{day}}, et son rôle n’existe plus : choisissez-en un autre",
     "unsent": "Invitation non envoyée : le courrier n’a pas pu partir, renvoyez-la",
     "replaces": "Une invitation attend déjà {{email}}. L’envoyer à nouveau la remplace, au rôle choisi.",
     "change_role_title": "Changer le rôle de {{name}}",
