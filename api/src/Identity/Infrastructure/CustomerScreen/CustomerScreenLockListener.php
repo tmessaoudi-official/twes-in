@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Identity\Infrastructure\CustomerScreen;
 
 use App\Identity\Application\CustomerScreen\CustomerScreenLock;
+use App\Identity\Infrastructure\Security\PublicPaths;
 use App\Identity\Infrastructure\Security\SecurityUser;
 use App\Shared\Infrastructure\Http\RoutedPath;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -23,7 +24,8 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
  * While the customer screen holds a sign-in, the sign-in reaches what the screen reads and the way out, nothing else
  * (docs/SPEC.md § 7, 2026-10-06 19:44): another tab, a new one or a typed call gets the clerk's app no more than the
  * screen does. The refusal names itself, so a tab that meets it goes to the screen. The screen also reads its company's
- * logo, the one printed on every document a customer already holds, to stand under its name.
+ * logo, the one printed on every document a customer already holds, to stand under its name, and its company's own
+ * wording of the screens. What anyone may ask signed out (`PublicPaths`) is not held either.
  *
  * After the firewall (8), so the account is known, and before API Platform reads anything (4). Matched on paths, as
  * `MfaEnrolmentListener` is, and on methods: the screen only reads, so locking again onto another company is refused.
@@ -36,7 +38,7 @@ final readonly class CustomerScreenLockListener
     /** Who is signed in, the way out (signing out, proving it again), and the realtime token the screen's live reload needs. */
     private const array ANY_METHOD = ['/api/auth/me', '/api/auth/logout', '/api/auth/step-up', '/api/auth/step-up/passkey', '/api/auth/step-up/passkey/options', '/api/me/realtime-token'];
 
-    public function __construct(private Security $security, private CustomerScreenLock $lock)
+    public function __construct(private Security $security, private CustomerScreenLock $lock, private PublicPaths $public)
     {
     }
 
@@ -49,7 +51,7 @@ final readonly class CustomerScreenLockListener
         $path = rtrim(RoutedPath::of($request), '/');
         // The hold lives in the session: a request bringing none cannot be held, and asking who is signed in would make
         // the lazy firewall read a session for it, which turns a public answer's cache header private.
-        if (!str_starts_with($path, '/api') || !$request->hasPreviousSession()) {
+        if (!str_starts_with($path, '/api') || !$request->hasPreviousSession() || $this->public->holds($request)) {
             return;
         }
         $account = $this->security->getUser();
@@ -77,6 +79,7 @@ final readonly class CustomerScreenLockListener
         return str_starts_with($path, $base.'/customer-screen/')
             || $base.'/establishments' === $path
             || $base.'/logo' === $path
+            || 1 === preg_match('#\A'.preg_quote($base, '#').'/texts/[^/]+\z#', $path)
             || ($base.'/settings' === $path && 'presentation' === $request->query->get('chain'));
     }
 }

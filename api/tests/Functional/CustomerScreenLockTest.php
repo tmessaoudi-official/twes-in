@@ -66,6 +66,26 @@ final class CustomerScreenLockTest extends ApiTestCase
         }
     }
 
+    /** The screen shows its company's own words after a reload, and a held browser keeps what a signed-out one may ask. */
+    public function testWhileLockedTheCompanysWordsAndWhatAnyoneMayAskStillAnswer(): void
+    {
+        $this->postJson($this->companyPath().'/customer-screen/lock', null);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        $this->getJson($this->companyPath().'/texts/fr');
+        self::assertResponseIsSuccessful();
+        $this->assertWhatAnyoneMayAskAnswers();
+
+        foreach (['GET' => '/texts/fr/catalogue', 'PUT' => '/texts/fr/screens/app.title'] as $method => $path) {
+            $this->sendJson($method, $this->companyPath().$path);
+            self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN, $path);
+            self::assertSame('customer_screen_locked', $this->json()['error'] ?? null, $path);
+        }
+        $other = $this->createCompany('Other');
+        $this->getJson('/api/companies/'.$other->getId()->toRfc4122().'/texts/fr');
+        self::assertSame('customer_screen_locked', $this->json()['error'] ?? null, 'the words of the company it shows alone');
+    }
+
     public function testAPathSpelledWithPercentEscapesIsHeldToo(): void
     {
         $this->postJson($this->companyPath().'/customer-screen/lock', null);

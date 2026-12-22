@@ -45,6 +45,17 @@ final class MfaEnrolmentTest extends ApiTestCase
         self::assertTrue($this->boolAt($this->section($this->json(), 'mfa'), 'required'));
     }
 
+    /** The footer's legal pages, the reworded texts and an error report are open to a signed-out browser, so to a held one. */
+    public function testWhatAnyoneMayAskAnswersWhileHeld(): void
+    {
+        $this->createUser('operator@twes.local', self::PASSWORD, operator: true, authenticator: false);
+        $this->login('operator@twes.local', self::PASSWORD);
+        $this->getJson('/api/platform/companies');
+        self::assertSame('mfa_enrolment_required', $this->stringAt($this->json(), 'error'));
+
+        $this->assertWhatAnyoneMayAskAnswers();
+    }
+
     public function testThePathSpelledWithPercentEscapesIsHeldToo(): void
     {
         $this->createUser('op@twes.local', self::PASSWORD, operator: true, authenticator: false);

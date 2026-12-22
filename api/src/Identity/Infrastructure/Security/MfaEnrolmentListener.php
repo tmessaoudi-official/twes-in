@@ -31,13 +31,14 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
 final readonly class MfaEnrolmentListener
 {
     /**
-     * The way out: read who you are, prove it again (adding a factor asks for that), enrol, and leave. Everything else waits.
+     * The way out: read who you are, prove it again (adding a factor asks for that), enrol, and leave. Everything else
+     * waits, but what anyone may ask signed out (`PublicPaths`).
      *
      * Matched on paths, not route names: API Platform generates its own names (`/api/auth/me` is
      * `_api_/auth/me_get`), and a list of names is a list that goes stale silently the next time a resource
      * is renamed. A path is the thing the rule is actually about.
      */
-    private const array ALLOWED_EXACTLY = ['/api/auth/me', '/api/auth/logout', '/api/health', '/api/auth/step-up', '/api/auth/step-up/passkey/options', '/api/auth/step-up/passkey'];
+    private const array ALLOWED_EXACTLY = ['/api/auth/me', '/api/auth/logout', '/api/auth/step-up', '/api/auth/step-up/passkey/options', '/api/auth/step-up/passkey'];
 
     private const string ALLOWED_PREFIX = '/api/auth/mfa/';
 
@@ -46,6 +47,7 @@ final readonly class MfaEnrolmentListener
         private UserRepository $users,
         private MfaRequirement $requirement,
         private SecondFactors $secondFactors,
+        private PublicPaths $public,
     ) {
     }
 
@@ -68,7 +70,7 @@ final readonly class MfaEnrolmentListener
 
         // Only a session holds a signed-in account: a request bringing none has nothing to hold, and asking who is signed
         // in would make the lazy firewall read a session for it, which turns a public answer's cache header private.
-        if (!$request->hasPreviousSession()) {
+        if (!$request->hasPreviousSession() || $this->public->holds($request)) {
             return;
         }
 

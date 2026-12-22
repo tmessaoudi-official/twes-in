@@ -19,6 +19,7 @@ use App\Identity\Infrastructure\Mfa\SodiumSecretCipher;
 use App\Identity\Infrastructure\Security\CsrfRequestListener;
 use App\Inbox\Domain\Repository\InboxRepository;
 use App\Inbox\Infrastructure\Doctrine\DoctrineInboxRepository;
+use App\Legal\Application\SeedLegalDrafts;
 use App\Module\Customers\Domain\Model\Customer;
 use App\Module\Customers\Domain\ValueObject\CustomerKind;
 use App\Module\Customers\Domain\ValueObject\CustomerProfile;
@@ -955,6 +956,18 @@ abstract class ApiTestCase extends WebTestCase
         }
 
         return $out;
+    }
+
+    /** What security.yaml declares public answers a signed-in browser a hold keeps from everything else. */
+    protected function assertWhatAnyoneMayAskAnswers(): void
+    {
+        static::getContainer()->get(SeedLegalDrafts::class)->seed();
+        foreach (['/api/health', '/api/texts/fr', '/api/legal/privacy/fr', '/api/web-manifest', '/api/auth/password/rule'] as $path) {
+            $this->client->request('GET', $path);
+            self::assertResponseIsSuccessful($path);
+        }
+        $this->postJson('/api/client-errors', ['message' => 'Something broke', 'page' => '/']);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
     }
 
     /**
