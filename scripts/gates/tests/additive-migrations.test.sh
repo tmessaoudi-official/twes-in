@@ -153,6 +153,25 @@ d=$(repo released); since "$d" '        foreach (['"'"'invoice'"'"'] as $t) {
             $this->addSql("ALTER TABLE $t ADD CONSTRAINT c CHECK (a > 0)");
         }'
 out=$(run "$d"); check "  nor one built from a variable in a loop" $? 1 "$out" "not written out"
+# A statement written over several strings is read as the one the database is sent.
+d=$(repo released); since "$d" "        \$this->addSql('ALTER TABLE invoice ADD a INT DEFAULT 0, '
+            .'ADD b INT NOT NULL');"
+out=$(run "$d"); check "a NOT NULL column in a second string joined to the first is refused" $? 1 "$out" "Version20261021000000.php:11"
+d=$(repo released); since "$d" "        \$this->addSql(\"ALTER TABLE invoice ADD a INT DEFAULT 0, \" // the count
+            . \"ADD b INT NOT NULL\");"
+out=$(run "$d"); check "  in double quotes too, a comment between the two" $? 1 "$out" "Version20261021000000.php:11"
+d=$(repo released); since "$d" "        \$this->addSql('ALTER TABLE invoice ADD a INT DEFAULT 0, '.\"ADD b INT NOT NULL\");"
+out=$(run "$d"); check "  and strings of either quote, on one line" $? 1 "$out" "Version20261021000000.php:11"
+d=$(repo released); since "$d" "        \$this->addSql('ALTER TABLE invoice ADD a INT DEFAULT 0, '
+            .'ADD b INT DEFAULT 0 '.'NOT NULL');"
+out=$(run "$d"); check "  while each column with its own default passes" $? 0 "$out" "OK"
+d=$(repo released); since "$d" "        \$this->addSql('ALTER TABLE invoice DROP a, ' // contract: the release before stopped reading it
+            .'DROP b');"
+out=$(run "$d"); check "  and a reason written beside the first string still speaks for the statement" $? 0 "$out" "OK"
+d=$(repo released); since "$d" "        \$this->addSql('ALTER TABLE '.\$table.' ADD CONSTRAINT c CHECK (a > 0)');"
+out=$(run "$d"); check "a new rule on a table joined from a variable is refused: it cannot be read" $? 1 "$out" "not written out"
+d=$(repo released); since "$d" "        \$this->addSql('CREATE UNIQUE INDEX u ON '.self::TABLE.' (a)');"
+out=$(run "$d"); check "  nor one joined from a constant" $? 1 "$out" "not written out"
 d=$(repo released); since "$d" "        \$this->dropOld();"
 printf '%s\n' '<?php' 'final class Version20261021000000 extends AbstractMigration' '{' '    public function up(Schema $schema): void' '    {' '        $this->dropOld();' '    }' '' '    private function dropOld(): void' '    {' "        \$this->addSql('ALTER TABLE invoice DROP COLUMN a');" '    }' '' '    public function down(Schema $schema): void' '    {' "        \$this->addSql('ALTER TABLE invoice DROP COLUMN b');" '    }' '}' > "$d/api/migrations/Version20261021000000.php"; git -C "$d" add -A
 out=$(run "$d"); check "a contraction in a helper up() calls: refused" $? 1 "$out" "Version20261021000000.php:11"

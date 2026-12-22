@@ -9,7 +9,7 @@
 # Before the first release there is nothing to roll back to, and every migration may still reshape the schema.
 # Every method but down() is read, so a helper up() calls is judged too, and a new rule whose table is a placeholder or a
 # variable is refused, since it cannot be read. A migration the release holds is never edited nor deleted, a statement is
-# read whole however many lines it takes, a new CHECK, UNIQUE, EXCLUDE, trigger, or foreign key on columns it does not
+# read whole however many lines it takes and however many strings PHP joins it from, a new CHECK, UNIQUE, EXCLUDE, trigger, or foreign key on columns it does not
 # add, on a table the release holds contracts too (the release before writes rows it would refuse), and CONCURRENTLY is
 # refused outright: the update runs every migration in one transaction, which it cannot join.
 # Usage: additive-migrations.sh [--root DIR]
@@ -76,15 +76,27 @@ adds_unfilled() { # the statement, in capitals
     exit 1;'
 }
 
+# The statement as the database is sent it: the strings PHP joins are one, or a clause split between two would be read as
+# none, and a variable or a constant joined into it stands as `$`, a name not written out.
+joined() { # the statement as written
+  STATEMENT=$1 perl -e '
+    my $s = $ENV{STATEMENT};
+    my $quote = qr/["\x27]/;
+    $s =~ s{$quote\s*(?://[^"\x27]*?)?\s*\.\s*$quote}{}g;
+    $s =~ s{$quote\s*\.\s*[\$A-Za-z_\\][^"\x27]*?\s*\.\s*$quote}{\$}g;
+    print $s;'
+}
+
 # Judges one statement of up(), written on one line or over several, reported at the line it starts on.
 judge() { # file, line, the statement as written
   local file=$1 n=$2 code=$3 statement table
+  code=$(joined "$3") || { problems+=("api/migrations/$file:$n: perl could not read the statement: ${3:0:90}"); return; }
   statement=$(tr '[:lower:]' '[:upper:]' <<<"$code" | sed -E 's#//[^'"'"'"]*$##')
   # The update migrates all or nothing in one transaction, which CONCURRENTLY cannot join: no reason makes it fit.
   if grep -qE '\bCONCURRENTLY\b' <<<"$statement"; then
     problems+=("api/migrations/$file:$n: CONCURRENTLY cannot run inside the update's one transaction: ${code:0:90}"); return
   fi
-  [[ "$code" =~ //[[:space:]]*contract:[[:space:]]*[^[:space:]] ]] && return
+  [[ "$3" =~ //[[:space:]]*contract:[[:space:]]*[^[:space:]] ]] && return
   statement=$(sed -E "s/$loosening//g" <<<"$statement")
   # A NOT NULL column added with no default: the release before inserts rows without it, which are refused.
   if grep -qE "$contracting" <<<"$statement" || adds_unfilled "$statement"; then
