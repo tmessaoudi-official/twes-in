@@ -1259,7 +1259,11 @@ check "  no tailnet" 0 0 "$out" "tailnet:  off: reached from the shop's network 
 check "  and the public path off" 0 0 "$out" "public:   off"
 printf 'TAILNET_HOST=shop-pc.tail0000.ts.net\nPUBLIC_HOST=shop.example.org\nPUBLIC_HTTPS_PORT=8443\nPUBLIC_HTTP_PORT=\n' >> "$d/etc/install.env"
 out=$(twes "$d" status)
-check "  the tailnet name once given, which mailed links carry" 0 0 "$out" "tailnet:  https://shop-pc.tail0000.ts.net, which mailed links carry"
+check "  a tailnet name given while no site of the edge answers it: said, with what to do" 0 0 "$out" "tailnet:  https://shop-pc.tail0000.ts.net is given and mailed links carry it, but this release's edge does not answer it: empty TAILNET_HOST in $d/etc/install.env"
+check "  the public name the same" 0 0 "$out" "public:   https://shop.example.org:8443 is given, but this release's edge does not answer it: empty PUBLIC_HOST in $d/etc/install.env"
+printf 'https://{$TAILNET_HOST}, https://{$PUBLIC_HOST} {\n}\n' > "$d/twes-in/infra/onprem/Caddyfile"
+out=$(twes "$d" status)
+check "  the tailnet name once given and answered, which mailed links carry" 0 0 "$out" "tailnet:  https://shop-pc.tail0000.ts.net, which mailed links carry"
 check "  the public name with its ports" 0 0 "$out" "public:   https://shop.example.org:8443 (plain HTTP off)"
 sed -i 's/^PUBLIC_HTTPS_PORT=8443$/PUBLIC_HTTPS_PORT=443/; s/^PUBLIC_HTTP_PORT=$/PUBLIC_HTTP_PORT=80/' "$d/etc/install.env"
 check "  the default port left out, plain HTTP named" 0 0 "$(twes "$d" status)" "public:   https://shop.example.org (plain HTTP on 80)"

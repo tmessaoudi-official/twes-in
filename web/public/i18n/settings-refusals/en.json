@@ -10,7 +10,7 @@
       "invalid_late_fee_tiers": "Up to five fees separated by semicolons, each an amount or a percentage of what is still owed (example: 5; 10; 2%).",
       "invalid_reminder_stages": "Up to five numbers of days late, three digits at most each, separated by commas (example: 7, 15, 30).",
       "passkey_only_factor": "Refused: {count, plural, one {one account has a passkey as its only second factor and would be left with none} other {{{count}} accounts have a passkey as their only second factor and would be left with none}}. Have them add an authenticator app in “My account” first.",
-      "no_tailnet_name": "Refused: this installation has no Tailscale address. Give it first (TAILNET_HOST, “twes host set”).",
+      "no_tailnet_name": "Refused: this installation has no Tailscale address. Give it first: TAILNET_HOST in the installation’s values file, then “twes start”.",
       "vat_rounding_point_not_in_preset": "Refused: the company’s country allows only rounding once per rate, as e-invoicing does (EN 16931).",
       "unknown_late_fee_tax": "Refused: your company has no tax {{tax}}. Choose among its line taxes.",
       "late_fee_tax_retired": "Refused: the tax {{tax}} is retired. Bring it back in the tax setup or choose another.",

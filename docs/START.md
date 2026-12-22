@@ -1020,14 +1020,17 @@ HTTPS address. An Android phone installs it as a CA certificate from its securit
 an iPhone installs the downloaded profile, then turns on full trust under Settings > General >
 About > Certificate Trust Settings, without which Safari still warns. Mailed links name the network address.
 
-**Reached from outside: the tailnet first, the public path built and off** (docs/SPEC.md § 7, 2026-11-01 10:20). Four
-values, each empty while off, which `twes status` reports (`tailnet:`, `public:`) and `deploy.sh` refuses unless each is
-a bare name in lower case or a port: `TAILNET_HOST`, this machine's Tailscale name (`shop-pc.tail1234.ts.net`), and once
-given, mailed links and the phone's pairing carry it rather than the network address (Q6); `PUBLIC_HOST`, a name the
-router's DDNS points at the shop, with `PUBLIC_HTTPS_PORT` (443 when empty) and `PUBLIC_HTTP_PORT` (off when empty), the
-ports the router forwards. Both names join the passkey and realtime origins and the Host the API answers
-(`SYMFONY_TRUSTED_HOSTS`: localhost, any IPv4 address, since the network address may change while a container still
-runs on the one before, and those names); passkeys stay on `localhost` until the platform's switch moves them
+**Reached from outside: the tailnet first, the public path off** (docs/SPEC.md § 7, 2026-11-01 10:20). Leave both names
+empty for now: the application takes them everywhere it names itself, but the shop's edge (`infra/onprem/Caddyfile`)
+has no site for either yet, so a link that carried one would lead nowhere; `twes status` and each start say so of a name
+given. What they do once the edge answers them: four values, each empty while off, which `twes status` reports
+(`tailnet:`, `public:`) and `deploy.sh` refuses unless each is a bare name in lower case or a port: `TAILNET_HOST`, this
+machine's Tailscale name (`shop-pc.tail1234.ts.net`), and once given, mailed links and the phone's pairing carry it rather
+than the network address (Q6); `PUBLIC_HOST`, a name the router's DDNS points at the shop, with `PUBLIC_HTTPS_PORT` (443
+when empty) and `PUBLIC_HTTP_PORT` (off when empty), the ports the router forwards. Both names join the passkey and
+realtime origins and the Host the API answers (`SYMFONY_TRUSTED_HOSTS`: localhost, any IPv4 address, since the network
+address may change while a container still runs on the one before, and those names); passkeys stay on `localhost` until
+the platform's switch moves them
 (« Clés d'accès » on `/platform`, `identity.passkeys_on_tailnet_name`, off as shipped), after which they are made and
 checked on `TAILNET_HOST` and work on a phone outside the shop. Every passkey made before a move stops working, either
 way, so the switch is refused while an account's only second factor is a passkey (it names how many) and refused on

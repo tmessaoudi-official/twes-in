@@ -262,6 +262,12 @@ out=$(run "$d" --release "$e"); check "  any other word is refused, never read a
 d=$(repo); annotate "$d" "$(release_lines "$(git -C "$d" rev-parse HEAD)")"
 e=$(onprem_values $'TAILNET_HOST=shop-pc.tail0000.ts.net\nPUBLIC_HOST=shop.example.org\nPUBLIC_HTTPS_PORT=443\nPUBLIC_HTTP_PORT=80')
 out=$(run "$d" --release "$e"); check "a shop given its Tailscale and public names deploys" $? 0 "$out" "running"
+check "  saying that its edge answers neither yet, and what to do" 0 0 "$out" "deploy: no site of this shop's edge answers https://shop-pc.tail0000.ts.net (TAILNET_HOST): empty it in $e"
+check "  each of the two" 0 0 "$out" "answers https://shop.example.org (PUBLIC_HOST): empty it in $e"
+out=$(run "$d" --compose "$e" ps); [[ "$out" != *"no site"* ]]; check "  a compose command saying nothing of its own" $? 0 "$out" ""
+mkdir -p "$d/infra/onprem"; printf '# {$PUBLIC_HOST} has none yet\nhttps://{$TAILNET_HOST} {\n}\n' > "$d/infra/onprem/Caddyfile"
+git -C "$d" add -A; git -C "$d" commit -qm edge; git -C "$d" tag -f v2026.10.12.1 >/dev/null; annotate "$d" "$(release_lines "$(git -C "$d" rev-parse HEAD)")"
+out=$(run "$d" --release "$e"); [[ "$out" == *"running"* && "$out" != *"(TAILNET_HOST)"* && "$out" == *"(PUBLIC_HOST)"* ]]; check "  a name the edge has a site for is no longer said" $? 0 "$out" ""
 e=$(onprem_values $'TAILNET_HOST=\nPUBLIC_HOST=\nPUBLIC_HTTPS_PORT=\nPUBLIC_HTTP_PORT=')
 out=$(run "$d" --release "$e"); check "  and with all four left empty, off" $? 0 "$out" "running"
 for bad in 'TAILNET_HOST=https://shop-pc.tail0000.ts.net' 'TAILNET_HOST=shop-pc' 'TAILNET_HOST=shop-pc.example.org' \

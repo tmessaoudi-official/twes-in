@@ -1481,14 +1481,19 @@ doctor_network() {
   else echo "ups:       (not read: $got)"; fi
 }
 
+# Whether the edge of this release has a site for an outside name, by its variable.
+edge_answers() { grep -qsE "^[^#]*\{\\\$$1" "$root/infra/onprem/Caddyfile"; }
 # Where the shop is reached from outside, each value empty while off (compose.onprem.yaml says what each one reaches).
 outside_said() {
   local tailnet public port plain
   tailnet=$(value TAILNET_HOST) public=$(value PUBLIC_HOST) port=$(value PUBLIC_HTTPS_PORT) plain=$(value PUBLIC_HTTP_PORT)
-  if [[ -n "$tailnet" ]]; then echo "tailnet:  https://$tailnet, which mailed links carry"
+  if [[ -n "$tailnet" ]] && edge_answers TAILNET_HOST; then echo "tailnet:  https://$tailnet, which mailed links carry"
+  elif [[ -n "$tailnet" ]]; then echo "tailnet:  https://$tailnet is given and mailed links carry it, but this release's edge does not answer it: empty TAILNET_HOST in $values, then twes start"
   else echo "tailnet:  off: reached from the shop's network only"; fi
   if [[ -z "$public" ]]; then echo "public:   off"; return 0; fi
   [[ -z "$port" || "$port" == 443 ]] && port='' || port=":$port"
+  edge_answers PUBLIC_HOST \
+    || { echo "public:   https://$public$port is given, but this release's edge does not answer it: empty PUBLIC_HOST in $values, then twes start"; return 0; }
   echo "public:   https://$public$port (plain HTTP $([[ -n "$plain" ]] && echo "on $plain" || echo off))"
 }
 

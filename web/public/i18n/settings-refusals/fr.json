@@ -10,7 +10,7 @@
       "invalid_late_fee_tiers": "Jusqu’à cinq frais séparés par des points-virgules, chacun un montant ou un pourcentage du reste dû (exemple : 5 ; 10 ; 2 %).",
       "invalid_reminder_stages": "Jusqu’à cinq nombres de jours de retard, de trois chiffres au plus, séparés par des virgules (exemple : 7, 15, 30).",
       "passkey_only_factor": "Refusé : {count, plural, one {un compte n’a qu’une clé d’accès comme second facteur et n’en aurait plus aucun} other {{{count}} comptes n’ont qu’une clé d’accès comme second facteur et n’en auraient plus aucun}}. Qu’ils ajoutent d’abord une application d’authentification dans « Mon compte ».",
-      "no_tailnet_name": "Refusé : cette installation n’a pas d’adresse Tailscale. Donnez-la d’abord (TAILNET_HOST, « twes host set »).",
+      "no_tailnet_name": "Refusé : cette installation n’a pas d’adresse Tailscale. Donnez-la d’abord : TAILNET_HOST dans le fichier de valeurs de l’installation, puis « twes start ».",
       "vat_rounding_point_not_in_preset": "Refusé : le pays de l’entreprise n’autorise que l’arrondi une fois par taux, celui de la facture électronique (EN 16931).",
       "unknown_late_fee_tax": "Refusé : votre entreprise n’a pas de taxe {{tax}}. Choisissez parmi ses taxes de ligne.",
       "late_fee_tax_retired": "Refusé : la taxe {{tax}} est retirée. Réactivez-la dans la fiscalité ou choisissez-en une autre.",

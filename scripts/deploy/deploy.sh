@@ -106,6 +106,13 @@ if [[ "$(value TWES_INSTALL)" == onprem ]]; then
     [[ -z "$given" ]] || { [[ "$given" =~ ^[1-9][0-9]{0,4}$ ]] && ((given <= 65535)); } \
       || refuse "$values say $port=$given: a port from 1 to 65535, or empty (HTTPS then 443, plain HTTP off)"
   done
+  # Given while the edge has no site for it, a name is written into every mailed link and nothing answers there. Said and
+  # not refused: a shop that opened yesterday opens this morning.
+  for name in TAILNET_HOST PUBLIC_HOST; do
+    given=$(value "$name")
+    [[ -z "$given" || "$mode" == --compose ]] || grep -qsE "^[^#]*\{\\\$$name" "$root/infra/onprem/Caddyfile" \
+      || echo "deploy: no site of this shop's edge answers https://$given ($name): empty it in $values, or the links that carry it lead nowhere" >&2
+  done
 fi
 
 # Every secret the installation mounts must have its value: compose starts a container whose secret is set but empty
