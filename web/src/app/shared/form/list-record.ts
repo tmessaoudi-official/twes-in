@@ -4,7 +4,7 @@ import { computed, linkedSignal, type Signal, untracked } from '@angular/core';
 import type { DescriptorFormGroup } from './form-builder';
 import { unsavedChanges } from './dirty-count';
 import type { FormValues } from './form-types';
-import { type LiveRecord, liveRecord } from './live-record';
+import { type LiveRecord, liveRecord, type LiveRecordOptions } from './live-record';
 
 /** A row a list holds, which an editor opened inside that list revises. */
 export interface VersionedRow {
@@ -25,6 +25,8 @@ export interface ListRecordOptions<R extends VersionedRow> {
   readonly reload: () => Promise<unknown>;
   /** A row as the form's values. */
   readonly values: (row: R) => FormValues;
+  /** As liveRecord's: for rows listed on another record's page. */
+  readonly deletedSays?: LiveRecordOptions['deletedSays'];
 }
 
 /** A list's editor as liveRecord keeps it, with what is typed in it and not saved. */
@@ -60,6 +62,7 @@ export function listRecord<R extends VersionedRow>(options: ListRecordOptions<R>
     },
     version: () => saved()?.version ?? null,
     keepsBaseOnRebuild: true,
+    deletedSays: options.deletedSays,
   });
   // A new row is measured against its form as it opened: a form the page builds again over a list read meanwhile
   // carries what was typed, and taking that as the baseline would read the typing as saved.

@@ -8,6 +8,7 @@ import type {
   PaymentInstrumentPaymentInstrumentWriteValidationPaymentInstrumentWrite as PaymentInstrumentWrite,
 } from '../../api/types.gen';
 import { codeOf, InvoicesRefused } from '../invoices-api';
+import type { InvoicesError } from '../invoices-types';
 import {
   INSTRUMENT_KINDS,
   INSTRUMENT_STATUSES,
@@ -57,25 +58,32 @@ export class InstrumentsApi {
     instrumentId: string,
     step: InstrumentStep,
   ): Promise<InstrumentRow> {
-    return this.guard(async () =>
-      toRow(
-        await firstValueFrom(
-          this.http.post<PaymentInstrumentPaymentInstrumentRead>(
-            `${path(companyId, invoiceId)}/${encodeURIComponent(instrumentId)}/${step}`,
-            {},
+    return this.guard(
+      async () =>
+        toRow(
+          await firstValueFrom(
+            this.http.post<PaymentInstrumentPaymentInstrumentRead>(
+              `${path(companyId, invoiceId)}/${encodeURIComponent(instrumentId)}/${step}`,
+              {},
+            ),
           ),
         ),
-      ),
+      'instrument_gone',
     );
   }
 
-  private async guard<T>(call: () => Promise<T>): Promise<T> {
+  /** `missing` names what a 404 means here: the invoice, or the instrument its path names. */
+  private async guard<T>(call: () => Promise<T>, missing: InvoicesError = 'not_found'): Promise<T> {
     try {
       return await call();
     } catch (error) {
+      const code = codeOf(error);
       throw refusedFor(
         error,
-        new InvoicesRefused(codeOf(error), await formRefusalsIn(this.injector, error)),
+        new InvoicesRefused(
+          code === 'not_found' ? missing : code,
+          await formRefusalsIn(this.injector, error),
+        ),
       );
     }
   }

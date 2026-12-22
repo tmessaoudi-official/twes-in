@@ -404,17 +404,20 @@ export class DeliveryNotesApi {
       deliveryNoteIds: [...deliveryNoteIds],
       ...(quantities === undefined ? {} : { quantities: { ...quantities } }),
     };
-    return this.guard(async () => {
-      const draft = await firstValueFrom(
-        this.http.post<InvoiceFromDeliveryNotesInvoiceResourceInvoiceRead>(
-          intoDraftId === undefined
-            ? `${companyPath(companyId)}/invoices/from-delivery-notes`
-            : `${companyPath(companyId)}/invoices/${encodeURIComponent(intoDraftId)}/delivery-notes`,
-          body,
-        ),
-      );
-      return draft.id ?? '';
-    });
+    return this.guard(
+      async () => {
+        const draft = await firstValueFrom(
+          this.http.post<InvoiceFromDeliveryNotesInvoiceResourceInvoiceRead>(
+            intoDraftId === undefined
+              ? `${companyPath(companyId)}/invoices/from-delivery-notes`
+              : `${companyPath(companyId)}/invoices/${encodeURIComponent(intoDraftId)}/delivery-notes`,
+            body,
+          ),
+        );
+        return draft.id ?? '';
+      },
+      intoDraftId === undefined ? 'not_found' : 'draft_gone',
+    );
   }
 
   /**
@@ -477,25 +480,35 @@ export class DeliveryNotesApi {
     );
   }
 
-  private async guard<T>(call: () => Promise<T>): Promise<T> {
+  /** `missing` names what a 404 means here: the note, or the draft its path names. */
+  private async guard<T>(
+    call: () => Promise<T>,
+    missing: DeliveryNotesError = 'not_found',
+  ): Promise<T> {
     try {
       return await call();
     } catch (error) {
       throw refusedFor(
         error,
-        new DeliveryNotesRefused(codeOf(error), await formRefusalsIn(this.injector, error)),
+        new DeliveryNotesRefused(
+          codeOf(error, missing),
+          await formRefusalsIn(this.injector, error),
+        ),
       );
     }
   }
 }
 
-function codeOf(error: unknown): DeliveryNotesError | UnknownRefusal {
+function codeOf(
+  error: unknown,
+  missing: DeliveryNotesError = 'not_found',
+): DeliveryNotesError | UnknownRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
     return failureOf(error);
   }
   switch (error.status) {
     case 404:
-      return 'not_found';
+      return missing;
     case 409:
       return isRecordChanged(error.error) ? 'record_changed' : 'conflict';
     default:

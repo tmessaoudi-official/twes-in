@@ -679,6 +679,13 @@ describe('DeliveryNotesApi', () => {
       .expectOne('/api/companies/c1/invoices/d2/delivery-notes')
       .flush({ id: 'd2', status: 'draft' });
     await part;
+
+    // The notes are on the screen: what went is the draft chosen.
+    const gone = api.invoice('c1', ['n1'], undefined, 'd3');
+    http
+      .expectOne('/api/companies/c1/invoices/d3/delivery-notes')
+      .flush({}, { status: 404, statusText: 'Not Found' });
+    await expect(gone).rejects.toMatchObject({ code: 'draft_gone' });
   });
 
   it('asks what invoicing the selected notes would take, into a draft or a new invoice, and reads each row', async () => {

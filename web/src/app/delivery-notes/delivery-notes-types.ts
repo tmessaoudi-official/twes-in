@@ -9,6 +9,8 @@ import type { Receiver, ReceiverChoice, ReceiverRule } from '../shared/receivers
 export type DeliveryNotesError =
   | 'network'
   | 'not_found'
+  /** The draft invoice the notes were to be added to is gone; the notes themselves are there. */
+  | 'draft_gone'
   | 'conflict'
   /** Saved over a version someone else saved since: nothing was saved, and what they saved is to be merged. */
   | 'record_changed'

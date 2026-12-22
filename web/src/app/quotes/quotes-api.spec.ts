@@ -263,6 +263,13 @@ describe('QuotesApi', () => {
       .flush({}, { status: 409, statusText: 'Conflict' });
     await expect(stale).rejects.toEqual(new QuotesRefused('conflict'));
 
+    // The quote is on the screen: what went is the draft chosen.
+    const gone = api.addToInvoice('c1', 'q1', 'i7');
+    http
+      .expectOne('/api/companies/c1/quotes/q1/invoices/i7')
+      .flush({}, { status: 404, statusText: 'Not Found' });
+    await expect(gone).rejects.toEqual(new QuotesRefused('draft_gone'));
+
     const drafts = [{ id: 'i7', total: '10.000', lineCount: 2, customerReference: null }];
     invoices.openDraftsOf.mockResolvedValue(drafts);
     expect(await api.draftsOf('c1', 'k1', 'e1')).toEqual(drafts);

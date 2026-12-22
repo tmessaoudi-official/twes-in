@@ -64,7 +64,7 @@ class StaticLoader implements TranslateLoader {
           contacts: 'Contacts',
           statement: 'Relevé',
         },
-        contacts: { remove_message: '{{name}} sera retiré de ce client.' },
+        contacts: { delete_named: 'Supprimer {{name}}' },
       },
       live: { changed_by: '{{name}} a modifié cette fiche pendant votre saisie.' },
       import: {
@@ -1019,6 +1019,7 @@ describe('CustomerPage', () => {
     // asking nothing since the toast offers « Annuler », named as its row reads.
     q('row-more-p1')!.click();
     await settle();
+    expect(inMenu('row-menu-remove-p1')?.textContent).toContain('Supprimer Leila Ben Salah');
     inMenu('row-menu-remove-p1')!.click();
     await settle();
     expect(document.querySelector('[data-testid="confirm-message"]')).toBeNull();
@@ -1027,6 +1028,59 @@ describe('CustomerPage', () => {
         { id: 'p1', label: 'Leila Ben Salah' },
       ]),
     );
+  });
+
+  it.each([
+    {
+      said: 'closes the editor of the contact deleted from its row',
+      row: 'p1',
+      gone: true,
+      open: false,
+    },
+    {
+      said: 'keeps the editor open when the delete was refused',
+      row: 'p1',
+      gone: false,
+      open: true,
+    },
+    { said: 'keeps the editor open when another contact goes', row: 'p2', gone: true, open: true },
+  ])('$said', async ({ row, gone, open: stays }) => {
+    contacts.set([leila, { ...leila, id: 'p2', email: 'sami@carthage.tn', firstName: 'Sami' }]);
+    deletes.remove.mockResolvedValue(gone);
+    customer.set(carthage);
+    await open('k1');
+    await openTab('Contacts');
+    q('row-action-edit-p1')!.click();
+    await settle();
+    q(`row-more-${row}`)!.click();
+    await settle();
+    inMenu(`row-menu-remove-${row}`)!.click();
+    await settle();
+
+    expect(deletes.remove).toHaveBeenCalled();
+    expect(q('contact-form') !== null).toBe(stays);
+  });
+
+  it('says a contact someone else deleted under its editor as the contact, never as the customer’s own record', async () => {
+    customer.set(carthage);
+    await open('k1');
+    await openTab('Contacts');
+    q('row-action-edit-p1')!.click();
+    await settle();
+    const deletedBy = (actor: LiveChange['actor']): void =>
+      heard
+        .filter((entry) => entry.kinds.includes('contact'))
+        .forEach((entry) =>
+          entry.handler([{ kind: 'contact', id: 'p1', action: 'contact.deleted', actor }]),
+        );
+    deletedBy({ id: 'u2', name: 'Nadia' });
+    deletedBy(null);
+    await settle();
+
+    expect((TestBed.inject(Feedback) as RecordedFeedback).said).toEqual([
+      { kind: 'notice', key: 'customers.contacts.deleted_by', params: { name: 'Nadia' } },
+      { kind: 'notice', key: 'customers.errors.contact_gone', params: {} },
+    ]);
   });
 
   it('offers a contact’s delete only to whoever may remove customers', async () => {

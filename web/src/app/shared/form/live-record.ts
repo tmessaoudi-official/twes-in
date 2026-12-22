@@ -47,6 +47,11 @@ export interface LiveRecordOptions<V = number | null> {
    * A shared default moved (`SETTINGS_MOVED`) is heard so by every editor but one of settings, which names none here.
    */
   readonly readsAgainOn?: readonly string[];
+  /**
+   * What a delete elsewhere is said as, by whom and by nobody known, where the page shows another record around this
+   * one: « cette fiche » would then read as the one around it (a customer's contact, on the customer's page).
+   */
+  readonly deletedSays?: { readonly by: string; readonly someone: string };
 }
 
 /**
@@ -341,7 +346,8 @@ export function liveRecord<V = number | null>(options: LiveRecordOptions<V>): Li
     // made it says its outcome where it was done.
     const fromHere = change.own === true;
     if (change.action.endsWith('.deleted')) {
-      if (!fromHere) feedback.notice(name ? 'live.deleted' : 'live.deleted_someone', said);
+      const says = options.deletedSays ?? { by: 'live.deleted', someone: 'live.deleted_someone' };
+      if (!fromHere) feedback.notice(name ? says.by : says.someone, said);
       return;
     }
     await activity.quietly(options.reload);

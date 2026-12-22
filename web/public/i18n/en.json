@@ -1038,6 +1038,7 @@
     "errors": {
       "network": "The server could not be reached.",
       "not_found": "Customer not found.",
+      "contact_gone": "This contact has been deleted meanwhile.",
       "number_taken": "Another customer already has this number.",
       "name_taken": "Another group already has this name.",
       "invalid": "The change was refused. Check the registration numbers, the regime and the taxes."
@@ -1067,7 +1068,8 @@
       "title": "Contacts",
       "add": "Add a contact",
       "save": "Save the contact",
-      "remove": "Remove",
+      "delete_named": "Delete {{name}}",
+      "deleted_by": "{{name}} deleted this contact.",
       "none": "No contact yet.",
       "section": "Contact",
       "primary": "Primary",
@@ -1475,6 +1477,7 @@
     "errors": {
       "network": "The server cannot be reached.",
       "not_found": "Invoice not found.",
+      "instrument_gone": "This cheque or traite has been deleted meanwhile.",
       "conflict": "The document changed state meanwhile.",
       "invalid": "Refused. Check the customer, the lines, the discount and, for a payment, its amount (at most what is due) and its day (between issue and today).",
       "excess_to": "Say where the money already paid goes, to the customer’s credit or to a refund.",
@@ -1750,6 +1753,7 @@
     "errors": {
       "network": "The server could not be reached.",
       "not_found": "Delivery note not found.",
+      "draft_gone": "This draft invoice has been deleted meanwhile.",
       "conflict": "The note changed state meanwhile.",
       "invalid": "The note was refused. Check the customer, the lines and the dates.",
       "customer_unavailable": "This customer has been deactivated, or merged into another, since: choose the customer on the draft (after a merge, the customer kept), or reactivate it on its record."
@@ -3510,6 +3514,7 @@
     "errors": {
       "network": "The server cannot be reached.",
       "not_found": "Quote not found, or the Invoices module is off.",
+      "draft_gone": "This draft invoice has been deleted meanwhile.",
       "conflict": "The quote changed state meanwhile, or an invoice drawn from it already exists.",
       "invalid": "The quote was refused. Check the customer, the lines and the dates.",
       "customer_unavailable": "This customer has been deactivated, or merged into another, since: choose the customer on the draft (after a merge, the customer kept), or reactivate it on its record.",

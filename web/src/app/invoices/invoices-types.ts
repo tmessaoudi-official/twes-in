@@ -9,6 +9,8 @@ import type { Receiver, ReceiverChoice, ReceiverRule } from '../shared/receivers
 export type InvoicesError =
   | 'network'
   | 'not_found'
+  /** A cheque or traite stepped on after it was deleted; its invoice is there. */
+  | 'instrument_gone'
   | 'conflict'
   /** Saved over a version someone else saved since: nothing was saved, and what they saved is to be merged. */
   | 'record_changed'

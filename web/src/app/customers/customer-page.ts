@@ -252,7 +252,8 @@ export class CustomerPage {
       },
       {
         id: 'remove',
-        label: 'customers.contacts.remove',
+        label: 'customers.contacts.delete_named',
+        labelParams: (row) => ({ name: contactName(row) }),
         icon: 'delete',
         destructive: true,
         // Asks nothing: the toast offers « Annuler », and « Récemment supprimés » keeps it a day.
@@ -292,6 +293,7 @@ export class CustomerPage {
       if (companyId && id !== null) await this.facade.loadContacts(companyId, id);
     },
     values: contactValues,
+    deletedSays: { by: 'customers.contacts.deleted_by', someone: 'customers.errors.contact_gone' },
   });
 
   constructor() {
@@ -538,12 +540,14 @@ export class CustomerPage {
     const id = this.id();
     if (!companyId || id === null || this.busy()) return;
     // The list follows through `reloadOn(['contact'])`, which hears this tab's own delete and its « Annuler ».
-    await this.deletes.remove(companyId, 'contact', [
-      {
-        id: row.id,
-        label: [row.firstName, row.lastName].filter((part) => part !== null).join(' '),
-      },
+    const gone = await this.deletes.remove(companyId, 'contact', [
+      { id: row.id, label: contactName(row) },
     ]);
+    // Its editor goes with it: a save from there would be refused, the contact being no more.
+    const editing = this.contactEditing();
+    if (gone && editing !== null && editing !== 'new' && editing.id === row.id) {
+      this.cancelContact();
+    }
   }
 
   /** « Réessayer », offered only after a read failed: read again as on opening. */
@@ -551,4 +555,9 @@ export class CustomerPage {
     const companyId = this.company()?.id;
     if (companyId) void this.facade.loadCustomer(companyId, this.id());
   }
+}
+
+/** A contact as its toast, its menu and « Récemment supprimés » name it. */
+function contactName(row: ContactRow): string {
+  return [row.firstName, row.lastName].filter((part) => part !== null).join(' ');
 }

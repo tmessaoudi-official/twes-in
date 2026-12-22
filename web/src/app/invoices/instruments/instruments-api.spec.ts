@@ -130,4 +130,18 @@ describe('InstrumentsApi', () => {
       .flush({}, { status: 409, statusText: 'Conflict' });
     await expect(refused).rejects.toMatchObject({ code: 'conflict' });
   });
+
+  it('says a cheque or traite deleted meanwhile is gone, never that its invoice is not found', async () => {
+    const refused = api.advance('c1', 'f1', 'i1', 'cash');
+    http
+      .expectOne('/api/companies/c1/invoices/f1/instruments/i1/cash')
+      .flush({}, { status: 404, statusText: 'Not Found' });
+    await expect(refused).rejects.toMatchObject({ code: 'instrument_gone' });
+
+    const listed = api.list('c1', 'f1');
+    http
+      .expectOne('/api/companies/c1/invoices/f1/instruments')
+      .flush({}, { status: 404, statusText: 'Not Found' });
+    await expect(listed).rejects.toMatchObject({ code: 'not_found' });
+  });
 });

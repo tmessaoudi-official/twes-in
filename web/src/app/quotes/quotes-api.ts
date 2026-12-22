@@ -343,15 +343,18 @@ export class QuotesApi {
    * already stands on an invoice or the draft is one no more.
    */
   async addToInvoice(companyId: string, id: string, invoiceId: string): Promise<QuoteRow> {
-    return this.guard(async () =>
-      toQuote(
-        await firstValueFrom(
-          this.http.post<QuoteQuoteRead>(
-            `${quotePath(companyId, id)}/invoices/${encodeURIComponent(invoiceId)}`,
-            null,
+    return this.guard(
+      async () =>
+        toQuote(
+          await firstValueFrom(
+            this.http.post<QuoteQuoteRead>(
+              `${quotePath(companyId, id)}/invoices/${encodeURIComponent(invoiceId)}`,
+              null,
+            ),
           ),
         ),
-      ),
+      undefined,
+      'draft_gone',
     );
   }
 
@@ -445,24 +448,38 @@ export class QuotesApi {
     );
   }
 
-  /** `invalid` names what a 422 means here: a file refused when one was sent, else a field. */
-  private async guard<T>(call: () => Promise<T>, invalid?: QuotesError): Promise<T> {
+  /**
+   * `invalid` names what a 422 means here: a file refused when one was sent, else a field. `missing` names what a 404
+   * does: the quote, or the draft its path ends with.
+   */
+  private async guard<T>(
+    call: () => Promise<T>,
+    invalid?: QuotesError,
+    missing: QuotesError = 'not_found',
+  ): Promise<T> {
     try {
       return await call();
     } catch (error) {
       throw refusedFor(
         error,
-        new QuotesRefused(codeOf(error, invalid), await formRefusalsIn(this.injector, error)),
+        new QuotesRefused(
+          codeOf(error, invalid, missing),
+          await formRefusalsIn(this.injector, error),
+        ),
       );
     }
   }
 }
 
-function codeOf(error: unknown, invalid: QuotesError | undefined): QuotesError | UnknownRefusal {
+function codeOf(
+  error: unknown,
+  invalid: QuotesError | undefined,
+  missing: QuotesError = 'not_found',
+): QuotesError | UnknownRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) return failureOf(error);
   switch (error.status) {
     case 404:
-      return 'not_found';
+      return missing;
     case 409:
       return isRecordChanged(error.error) ? 'record_changed' : 'conflict';
     case 413:

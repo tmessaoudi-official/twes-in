@@ -271,41 +271,55 @@ export class CustomersApi {
     version: number | null,
   ): Promise<ContactRow> {
     const body: ContactContactRevise = { ...input, version };
-    return this.guard(async () =>
-      toContact(
-        await firstValueFrom(
-          this.http.put<ContactContactRead>(
-            `${contactsPath(companyId, customerId)}/${encodeURIComponent(id)}`,
-            body,
+    return this.guard(
+      async () =>
+        toContact(
+          await firstValueFrom(
+            this.http.put<ContactContactRead>(
+              `${contactsPath(companyId, customerId)}/${encodeURIComponent(id)}`,
+              body,
+            ),
           ),
         ),
-      ),
+      'number_taken',
+      'contact_gone',
     );
   }
 
-  /** A 409 means what the endpoint makes it mean: a number or name another row has, or a group still in use. */
+  /**
+   * A 409 means what the endpoint makes it mean: a number or name another row has, or a group still in use. So does a
+   * 404: the contact the path ends with, rather than the customer it stands under.
+   */
   private async guard<T>(
     call: () => Promise<T>,
     conflict: CustomersError = 'number_taken',
+    missing: CustomersError = 'not_found',
   ): Promise<T> {
     try {
       return await call();
     } catch (error) {
       throw refusedFor(
         error,
-        new CustomersRefused(codeOf(error, conflict), await formRefusalsIn(this.injector, error)),
+        new CustomersRefused(
+          codeOf(error, conflict, missing),
+          await formRefusalsIn(this.injector, error),
+        ),
       );
     }
   }
 }
 
-function codeOf(error: unknown, conflict: CustomersError): CustomersError | UnknownRefusal {
+function codeOf(
+  error: unknown,
+  conflict: CustomersError,
+  missing: CustomersError,
+): CustomersError | UnknownRefusal {
   if (!(error instanceof HttpErrorResponse) || isUnreachable(error)) {
     return failureOf(error);
   }
   switch (error.status) {
     case 404:
-      return 'not_found';
+      return missing;
     case 409:
       return isRecordChanged(error.error) ? 'record_changed' : conflict;
     default:

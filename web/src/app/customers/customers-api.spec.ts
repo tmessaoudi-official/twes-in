@@ -376,6 +376,29 @@ describe('CustomersApi', () => {
     await expect(revised).rejects.toMatchObject({ code: 'record_changed' });
   });
 
+  it('says a contact revised after it was deleted is gone, never that its customer is not found', async () => {
+    const contact = {
+      firstName: 'Leila',
+      lastName: null,
+      email: null,
+      phone: null,
+      role: null,
+      isPrimary: true,
+    };
+    const revised = api.reviseContact('c1', 'k1', 'p1', contact, 1);
+    http
+      .expectOne('/api/companies/c1/customers/k1/contacts/p1')
+      .flush({}, { status: 404, statusText: 'Not Found' });
+    await expect(revised).rejects.toMatchObject({ code: 'contact_gone' });
+
+    // One added names no contact yet: what is missing is the customer.
+    const added = api.addContact('c1', 'k1', contact);
+    http
+      .expectOne('/api/companies/c1/customers/k1/contacts')
+      .flush({}, { status: 404, statusText: 'Not Found' });
+    await expect(added).rejects.toMatchObject({ code: 'not_found' });
+  });
+
   it('reads one page of customers as the API searched, narrowed and sorted it, with the total', async () => {
     const pending = api.customers('c1', {
       page: 2,
