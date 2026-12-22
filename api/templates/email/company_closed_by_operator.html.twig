@@ -3,16 +3,16 @@
 <html lang="{{ app.locale }}" dir="{{ text_direction(app.locale) }}">
   <body style="font-family: system-ui, sans-serif; line-height: 1.5; color: #111;">
     <div dir="{{ text_direction(app.locale) }}" lang="{{ app.locale }}">
-      <h1 style="font-size: 20px;">{{ (kind ~ '.heading')|trans({'%company%': companyName}, 'emails') }}</h1>
-      <p>{{ (kind ~ '.intro')|trans({'%company%': companyName, '%product%': productName}, 'emails') }}</p>
+      <h1 style="font-size: 20px;">{{ (kind ~ '.heading')|trans_typed({'%company%': companyName}, 'emails') }}</h1>
+      <p>{{ (kind ~ '.intro')|trans_typed({'%company%': companyName, '%product%': productName}, 'emails') }}</p>
       {% if reason %}
         <p>{{ 'company_decision.reason'|trans({}, 'emails') }} <bdi dir="auto">{{ reason }}</bdi></p>
       {% else %}
-        <p>{{ 'company_decision.no_reason'|trans({'%product%': productName}, 'emails') }}</p>
+        <p>{{ 'company_decision.no_reason'|trans_typed({'%product%': productName}, 'emails') }}</p>
       {% endif %}
       <p>{{ (kind ~ '.data')|trans({}, 'emails') }}</p>
       {% if support is not empty %}
-        <p>{{ 'company_decision.contact'|trans({'%product%': productName}, 'emails') }}</p>
+        <p>{{ 'company_decision.contact'|trans_typed({'%product%': productName}, 'emails') }}</p>
         <ul>
           {# Each kept on one line: a number split on a phone's narrow screen is misread or miscopied. #}
           {% for channel, value in support %}
@@ -20,7 +20,7 @@
           {% endfor %}
         </ul>
       {% else %}
-        <p>{{ 'company_decision.no_channel'|trans({'%product%': productName}, 'emails') }}</p>
+        <p>{{ 'company_decision.no_channel'|trans_typed({'%product%': productName}, 'emails') }}</p>
       {% endif %}
       <p dir="auto" style="font-size: 12px; color: #888;">{{ productName }}</p>
     </div>

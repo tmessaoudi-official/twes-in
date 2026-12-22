@@ -4,7 +4,7 @@
   <body style="font-family: system-ui, sans-serif; line-height: 1.5; color: #111;">
     <div dir="{{ text_direction(app.locale) }}" lang="{{ app.locale }}">
       <h1 style="font-size: 20px;">{{ 'account_deletion.kept_heading'|trans({}, 'emails') }}</h1>
-      <p>{{ 'account_deletion.kept_intro'|trans({'%product%': productName}, 'emails') }}</p>
+      <p>{{ 'account_deletion.kept_intro'|trans_typed({'%product%': productName}, 'emails') }}</p>
       <ul>
         {% for name in companies %}
           <li><bdi>{{ name }}</bdi></li>

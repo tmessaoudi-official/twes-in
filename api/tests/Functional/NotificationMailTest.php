@@ -65,7 +65,7 @@ final class NotificationMailTest extends ApiTestCase
         self::assertInstanceOf(MimeEmail::class, $mail);
         self::assertSame('keeper@twes.local', $mail->getTo()[0]->getAddress());
         self::assertSame('Stock under its reorder point · Acme', $mail->getSubject());
-        $body = (string) $mail->getHtmlBody();
+        $body = self::said($mail);
         self::assertStringContainsString('Vis M6 (VIS-6) is down to 3 at Siège, at or under its reorder point of 10.', $body);
         self::assertStringContainsString('lang="en"', $body);
         $stop = self::stopLinkIn($body);
@@ -83,13 +83,32 @@ final class NotificationMailTest extends ApiTestCase
         $this->tell($lea, 'invoice.late_fee_drafted', $told + ['amount_due' => '12000', 'late_fee' => '35.000', 'currency' => 'JPY', 'scale' => 0]);
         self::assertSame(3, $this->deliverQueued());
 
-        $bodies = array_map(static fn (MimeEmail $mail): string => (string) $mail->getHtmlBody(), array_values(array_filter(self::getMailerMessages(), static fn ($mail): bool => $mail instanceof MimeEmail)));
+        $bodies = array_map(static fn (MimeEmail $mail): string => self::said($mail), array_values(array_filter(self::getMailerMessages(), static fn ($mail): bool => $mail instanceof MimeEmail)));
         self::assertCount(3, $bodies);
         // French groups thousands with a no-break space and writes a decimal comma; English, a comma and a decimal point.
         self::assertStringContainsString("crédit\u{a0}: 1\u{a0}234,50 EUR dus pour 1\u{a0}000,00 après la facture F-7.", $bodies[0]);
         self::assertStringContainsString('invoice F-7 of Atlas, 1,500.500 TND, is 12 days late.', $bodies[1]);
         // A currency with no decimals has no decimal part at all.
         self::assertStringContainsString("Atlas, 12\u{a0}000 JPY, a 12 jours de retard. Frais de retard de 35 JPY préparés", $bodies[2]);
+    }
+
+    /**
+     * An Arabic sentence holds Latin names: each is kept whole in its own direction, or « Atlas S.A.R.L. » ends with its
+     * full stop in front. What the mail writes itself, a figure or its currency, is part of the sentence.
+     */
+    public function testWhatSomebodyTypedReadsInItsOwnDirectionInsideTheSentence(): void
+    {
+        $sami = $this->member('sami@twes.local', 'ar', 'invoicer', ['invoice.issue', 'invoice.read', 'company.read']);
+        $this->tell($sami, 'invoice.late_fee_drafted', ['customer' => 'Atlas & Fils S.A.R.L.', 'number' => 'F-7', 'stage' => 1, 'days_late' => 12, 'amount_due' => '1500.5', 'late_fee' => '35', 'currency' => 'TND', 'scale' => 3]);
+        self::assertSame(1, $this->deliverQueued());
+
+        $mail = self::getMailerMessage();
+        self::assertInstanceOf(MimeEmail::class, $mail);
+        $body = (string) $mail->getHtmlBody();
+        self::assertStringContainsString('<bdi>Atlas &amp; Fils S.A.R.L.</bdi>', $body);
+        self::assertStringContainsString('<bdi>F-7</bdi>', $body);
+        self::assertStringContainsString("1\u{a0}500,500 TND", $body);
+        self::assertStringContainsString("\u{2068}Acme\u{2069}", (string) $mail->getSubject(), 'the subject holds no markup, and keeps the name whole all the same');
     }
 
     public function testDaysLateChooseTheFormOfTheirNoun(): void
@@ -134,7 +153,7 @@ final class NotificationMailTest extends ApiTestCase
 
         $mail = self::getMailerMessage();
         self::assertInstanceOf(MimeEmail::class, $mail);
-        self::assertStringContainsString('Atlas, 1500.5 TND, a 12 jours', (string) $mail->getHtmlBody());
+        self::assertStringContainsString('Atlas, 1500.5 TND, a 12 jours', self::said($mail));
     }
 
     public function testAQuantityIsWrittenAsItsReadersLanguageWritesNumbersWithNoTrailingZero(): void
@@ -287,7 +306,7 @@ final class NotificationMailTest extends ApiTestCase
         self::assertSame(2, $this->deliverQueued());
 
         // Both went to Léa: read them together.
-        $bodies = implode("\n", array_map(static fn (MimeEmail $mail): string => (string) $mail->getHtmlBody(), array_filter(self::getMailerMessages(), static fn ($mail): bool => $mail instanceof MimeEmail)));
+        $bodies = implode("\n", array_map(static fn (MimeEmail $mail): string => self::said($mail), array_filter(self::getMailerMessages(), static fn ($mail): bool => $mail instanceof MimeEmail)));
         self::assertStringContainsString("crédit\u{a0}: 1,234.50 EUR dus pour 1,000.00 après la facture F-7.", $bodies);
         self::assertStringContainsString('est tombé à 1,234.5 à Siège, au niveau ou sous son seuil de réapprovisionnement de 2,000.', $bodies);
     }
@@ -555,11 +574,17 @@ final class NotificationMailTest extends ApiTestCase
         $bodies = [];
         foreach (self::getMailerMessages() as $mail) {
             if ($mail instanceof MimeEmail) {
-                $bodies[$mail->getTo()[0]->getAddress()] = (string) $mail->getHtmlBody();
+                $bodies[$mail->getTo()[0]->getAddress()] = self::said($mail);
             }
         }
 
         return $bodies;
+    }
+
+    /** The mail as its reader reads it: the marks keeping a typed value whole (`testWhatSomebodyTypedReadsInItsOwnDirection…`) say nothing. */
+    private static function said(MimeEmail $mail): string
+    {
+        return str_replace(['<bdi>', '</bdi>'], '', (string) $mail->getHtmlBody());
     }
 
     /** The person's own choice of a presentation key, as « Mon compte » writes it. */

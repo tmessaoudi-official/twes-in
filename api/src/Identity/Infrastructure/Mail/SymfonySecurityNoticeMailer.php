@@ -13,6 +13,7 @@ use App\Identity\Application\Security\SecurityChange;
 use App\Identity\Application\Security\SecurityNoticeMail;
 use App\Identity\Application\Security\SecurityNoticeMailer;
 use App\Shared\Infrastructure\Mail\MailFigures;
+use App\Shared\Infrastructure\Mail\MailSubject;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Mailer\MailerInterface;
@@ -23,6 +24,7 @@ final readonly class SymfonySecurityNoticeMailer implements SecurityNoticeMailer
     public function __construct(
         private MailerInterface $mailer,
         private TranslatorInterface $translator,
+        private MailSubject $subjects,
         private MailFigures $figures,
         #[Autowire(param: 'app.mail.sender')]
         private string $sender,
@@ -40,7 +42,7 @@ final readonly class SymfonySecurityNoticeMailer implements SecurityNoticeMailer
             (new TemplatedEmail())
                 ->from($this->sender)
                 ->to($mail->to)
-                ->subject($this->translator->trans('security_notice.subject', ['%product%' => $this->productName, '%change%' => $heading], 'emails', $mail->locale))
+                ->subject($this->translator->trans('security_notice.subject', ['%product%' => $this->subjects->typed($this->productName, $mail->locale), '%change%' => $heading], 'emails', $mail->locale))
                 ->htmlTemplate('email/security_notice.html.twig')
                 ->locale($mail->locale)
                 ->context([

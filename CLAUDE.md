@@ -172,7 +172,9 @@ tables, essay gotchas) was retired with the reset. What applies here:
   holds the two copies equal and `translation.yaml`'s locales to it, `setting-labels.sh` reads a language setting's choices
   from it, and the label gates and the API's text tests check every language it switches on. A mail or a printed document
   turns over through `text_direction(locale)` (`Shared/Infrastructure/Twig/LanguageExtension`), with logical CSS and every
-  typed value in a `<bdi>`. Adding a language is an entry there and its texts, never code. Arabic's words follow
+  typed value in a `<bdi>`, inside a sentence through `trans_typed` (`MentionExtension`) and in a mail's subject through
+  `Shared/Infrastructure/Mail/MailSubject`; a country's or a time zone's code is said by its name, `country_name` and
+  `zone_name`. Adding a language is an entry there and its texts, never code. Arabic's words follow
   `docs/i18n/ar-glossary.md`.
 - **The web** (`web/src/app/…`, its `shared/` canon, the texts and their parts, and the web's gates, the five holding the
   API and the web together among them) → `.claude/rules/web.md`, which loads when you read a file under `web/`.

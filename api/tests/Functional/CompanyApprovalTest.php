@@ -87,7 +87,7 @@ final class CompanyApprovalTest extends ApiTestCase
 
         $this->postJson($this->pathOf($company, 'approve'), []);
         self::assertResponseIsSuccessful();
-        self::assertStringContainsString('Nouvelle Société vous souhaite la bienvenue', $this->lastMailTo('nadia@example.test'));
+        self::assertStringContainsString('<bdi>Nouvelle Société</bdi> vous souhaite la bienvenue', $this->lastMailTo('nadia@example.test'));
 
         $this->postJson($this->pathOf($company, 'reject'), ['reason' => 'Contrôle']);
         self::assertResponseIsSuccessful();

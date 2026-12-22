@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tenancy\Infrastructure\Mail;
 
+use App\Shared\Infrastructure\Mail\MailSubject;
 use App\Tenancy\Application\Signup\AccountExistsMail;
 use App\Tenancy\Application\Signup\SignupLinkMail;
 use App\Tenancy\Application\Signup\SignupMailer;
@@ -23,6 +24,7 @@ final readonly class SymfonySignupMailer implements SignupMailer
     public function __construct(
         private MailerInterface $mailer,
         private TranslatorInterface $translator,
+        private MailSubject $subjects,
         #[Autowire(param: 'app.mail.sender')]
         private string $sender,
         #[Autowire(param: 'app.product_name')]
@@ -36,7 +38,7 @@ final readonly class SymfonySignupMailer implements SignupMailer
             (new TemplatedEmail())
                 ->from($this->sender)
                 ->to($mail->to)
-                ->subject($this->translator->trans('signup.subject', ['%product%' => $this->productName], 'emails', $mail->locale))
+                ->subject($this->translator->trans('signup.subject', ['%product%' => $this->subjects->typed($this->productName, $mail->locale)], 'emails', $mail->locale))
                 ->htmlTemplate('email/signup_link.html.twig')
                 ->locale($mail->locale)
                 ->context([
@@ -53,7 +55,7 @@ final readonly class SymfonySignupMailer implements SignupMailer
             (new TemplatedEmail())
                 ->from($this->sender)
                 ->to($mail->to)
-                ->subject($this->translator->trans('signup.account_exists.subject', ['%product%' => $this->productName], 'emails', $mail->locale))
+                ->subject($this->translator->trans('signup.account_exists.subject', ['%product%' => $this->subjects->typed($this->productName, $mail->locale)], 'emails', $mail->locale))
                 ->htmlTemplate('email/signup_account_exists.html.twig')
                 ->locale($mail->locale)
                 ->context([

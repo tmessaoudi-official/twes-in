@@ -13,6 +13,7 @@ use App\Identity\Application\Account\AccountDeletionKeptMail;
 use App\Identity\Application\Account\AccountDeletionMail;
 use App\Identity\Application\Account\AccountDeletionMailer;
 use App\Shared\Infrastructure\Mail\MailFigures;
+use App\Shared\Infrastructure\Mail\MailSubject;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Mailer\MailerInterface;
@@ -23,6 +24,7 @@ final readonly class SymfonyAccountDeletionMailer implements AccountDeletionMail
     public function __construct(
         private MailerInterface $mailer,
         private TranslatorInterface $translator,
+        private MailSubject $subjects,
         private MailFigures $figures,
         #[Autowire(param: 'app.mail.sender')]
         private string $sender,
@@ -37,7 +39,7 @@ final readonly class SymfonyAccountDeletionMailer implements AccountDeletionMail
             (new TemplatedEmail())
                 ->from($this->sender)
                 ->to($mail->to)
-                ->subject($this->translator->trans('account_deletion.subject', ['%product%' => $this->productName], 'emails', $mail->locale))
+                ->subject($this->translator->trans('account_deletion.subject', ['%product%' => $this->subjects->typed($this->productName, $mail->locale)], 'emails', $mail->locale))
                 ->htmlTemplate('email/account_deletion.html.twig')
                 ->locale($mail->locale)
                 ->context([
@@ -55,7 +57,7 @@ final readonly class SymfonyAccountDeletionMailer implements AccountDeletionMail
             (new TemplatedEmail())
                 ->from($this->sender)
                 ->to($mail->to)
-                ->subject($this->translator->trans('account_deletion.kept_subject', ['%product%' => $this->productName], 'emails', $mail->locale))
+                ->subject($this->translator->trans('account_deletion.kept_subject', ['%product%' => $this->subjects->typed($this->productName, $mail->locale)], 'emails', $mail->locale))
                 ->htmlTemplate('email/account_deletion_kept.html.twig')
                 ->locale($mail->locale)
                 ->context([

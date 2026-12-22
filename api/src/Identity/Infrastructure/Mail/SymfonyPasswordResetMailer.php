@@ -11,6 +11,7 @@ namespace App\Identity\Infrastructure\Mail;
 
 use App\Identity\Application\Password\PasswordResetMail;
 use App\Identity\Application\Password\PasswordResetMailer;
+use App\Shared\Infrastructure\Mail\MailSubject;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Mailer\MailerInterface;
@@ -22,6 +23,7 @@ final readonly class SymfonyPasswordResetMailer implements PasswordResetMailer
     public function __construct(
         private MailerInterface $mailer,
         private TranslatorInterface $translator,
+        private MailSubject $subjects,
         #[Autowire(param: 'app.mail.sender')]
         private string $sender,
         #[Autowire(param: 'app.product_name')]
@@ -35,7 +37,7 @@ final readonly class SymfonyPasswordResetMailer implements PasswordResetMailer
             (new TemplatedEmail())
                 ->from($this->sender)
                 ->to($mail->to)
-                ->subject($this->translator->trans('password_reset.subject', ['%product%' => $this->productName], 'emails', $mail->locale))
+                ->subject($this->translator->trans('password_reset.subject', ['%product%' => $this->subjects->typed($this->productName, $mail->locale)], 'emails', $mail->locale))
                 ->htmlTemplate('email/password_reset.html.twig')
                 ->locale($mail->locale)
                 ->context([

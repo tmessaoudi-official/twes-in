@@ -13,6 +13,7 @@ use App\Settings\Application\ReadSetting;
 use App\Settings\Application\SettingContext;
 use App\Settings\Application\SupportSettings;
 use App\Shared\Domain\Service\TypedText;
+use App\Shared\Infrastructure\Mail\MailSubject;
 use App\Tenancy\Application\Approval\CompanyApprovalMailer;
 use App\Tenancy\Application\Approval\CompanyApprovedMail;
 use App\Tenancy\Application\Approval\CompanyDecisionMail;
@@ -32,6 +33,7 @@ final readonly class SymfonyCompanyApprovalMailer implements CompanyApprovalMail
     public function __construct(
         private MailerInterface $mailer,
         private TranslatorInterface $translator,
+        private MailSubject $subjects,
         private ReadSetting $settings,
         private TextsInForce $texts,
         #[Autowire(param: 'app.mail.sender')]
@@ -68,7 +70,7 @@ final readonly class SymfonyCompanyApprovalMailer implements CompanyApprovalMail
             (new TemplatedEmail())
                 ->from($this->sender)
                 ->to($mail->to)
-                ->subject($this->translator->trans($kind.'.subject', ['%company%' => $mail->companyName, '%product%' => $this->productName], 'emails', $mail->locale))
+                ->subject($this->translator->trans($kind.'.subject', ['%company%' => $this->subjects->typed($mail->companyName, $mail->locale), '%product%' => $this->subjects->typed($this->productName, $mail->locale)], 'emails', $mail->locale))
                 ->htmlTemplate('email/'.$kind.'.html.twig')
                 ->locale($mail->locale)
                 ->context([
@@ -90,7 +92,7 @@ final readonly class SymfonyCompanyApprovalMailer implements CompanyApprovalMail
         $this->texts->for($mail->companyId, fn () => $this->mailer->send(
             $message
                 ->to($mail->to)
-                ->subject($this->translator->trans($kind.'.subject', ['%company%' => $mail->companyName, '%product%' => $this->productName], 'emails', $mail->locale))
+                ->subject($this->translator->trans($kind.'.subject', ['%company%' => $this->subjects->typed($mail->companyName, $mail->locale), '%product%' => $this->subjects->typed($this->productName, $mail->locale)], 'emails', $mail->locale))
                 ->htmlTemplate('email/company_closed_by_operator.html.twig')
                 ->locale($mail->locale)
                 ->context([

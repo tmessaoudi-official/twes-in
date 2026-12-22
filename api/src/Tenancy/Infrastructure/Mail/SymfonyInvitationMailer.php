@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tenancy\Infrastructure\Mail;
 
 use App\Shared\Infrastructure\Mail\MailFigures;
+use App\Shared\Infrastructure\Mail\MailSubject;
 use App\Tenancy\Application\Invitation\InvitationMail;
 use App\Tenancy\Application\Invitation\InvitationMailer;
 use App\Texts\Application\TextsInForce;
@@ -32,6 +33,7 @@ final readonly class SymfonyInvitationMailer implements InvitationMailer
         private MailerInterface $mailer,
         private TextsInForce $texts,
         private TranslatorInterface $translator,
+        private MailSubject $subjects,
         private MailFigures $figures,
         #[Autowire(param: 'app.mail.sender')]
         private string $sender,
@@ -52,7 +54,7 @@ final readonly class SymfonyInvitationMailer implements InvitationMailer
     {
         $subject = $this->translator->trans(
             'invitation.subject',
-            ['%company%' => $mail->companyName, '%product%' => $this->productName],
+            ['%company%' => $this->subjects->typed($mail->companyName, $mail->locale), '%product%' => $this->subjects->typed($this->productName, $mail->locale)],
             'emails',
             $mail->locale,
         );

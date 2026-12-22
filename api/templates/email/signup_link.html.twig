@@ -4,7 +4,7 @@
   <body style="font-family: system-ui, sans-serif; line-height: 1.5; color: #111;">
     <div dir="{{ text_direction(app.locale) }}" lang="{{ app.locale }}">
       <h1 style="font-size: 20px;">{{ 'signup.heading'|trans({}, 'emails') }}</h1>
-      <p>{{ 'signup.intro'|trans({'%product%': productName}, 'emails') }}</p>
+      <p>{{ 'signup.intro'|trans_typed({'%product%': productName}, 'emails') }}</p>
       <p>
         <a href="{{ linkUrl }}" style="display: inline-block; padding: 10px 16px; background: #1a56db; color: #fff; text-decoration: none; border-radius: 6px;">
           {{ 'signup.call_to_action'|trans({}, 'emails') }}

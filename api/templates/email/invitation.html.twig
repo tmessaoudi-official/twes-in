@@ -3,9 +3,9 @@
 <html lang="{{ app.locale }}" dir="{{ text_direction(app.locale) }}">
   <body style="font-family: system-ui, sans-serif; line-height: 1.5; color: #111;">
     <div dir="{{ text_direction(app.locale) }}" lang="{{ app.locale }}">
-      <h1 style="font-size: 20px;">{{ 'invitation.heading'|trans({'%company%': companyName}, 'emails') }}</h1>
+      <h1 style="font-size: 20px;">{{ 'invitation.heading'|trans_typed({'%company%': companyName}, 'emails') }}</h1>
       {% if invitedByName %}
-        <p>{{ 'invitation.invited_by'|trans({'%name%': invitedByName}, 'emails') }}</p>
+        <p>{{ 'invitation.invited_by'|trans_typed({'%name%': invitedByName}, 'emails') }}</p>
       {% endif %}
       <p>{{ 'invitation.role'|trans({'%role%': roleName|trans({}, 'roles')}, 'emails') }}</p>
       <p>

@@ -73,7 +73,7 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         self::assertInstanceOf(MimeEmail::class, $message);
         self::assertSame('op@twes.local', $message->getTo()[0]->getAddress());
         self::assertSame('Règlement déclaré par une société', $message->getSubject());
-        self::assertStringContainsString('Acme a déclaré un règlement de 600,000 TND.', (string) $message->getHtmlBody());
+        self::assertStringContainsString('<bdi>Acme</bdi> a déclaré un règlement de 600,000 TND.', (string) $message->getHtmlBody());
         self::assertNotNull($message->getHeaders()->get('List-Unsubscribe'), 'its mail is switched off as every notification\'s is');
 
         // Held: the company works again while the operator has not answered.
@@ -469,7 +469,7 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         $this->deliverQueued();
         $declared = self::getMailerMessage();
         self::assertInstanceOf(MimeEmail::class, $declared);
-        self::assertStringContainsString("Acme a déclaré un règlement de 1\u{a0}234,50 EUR.", (string) $declared->getHtmlBody());
+        self::assertStringContainsString("<bdi>Acme</bdi> a déclaré un règlement de 1\u{a0}234,50 EUR.", (string) $declared->getHtmlBody());
         $this->signInOperator();
         $mark = self::mailMark();
         $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/reject', ['decisionNote' => 'rien reçu']);
@@ -479,7 +479,7 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         self::assertInstanceOf(MimeEmail::class, $rejected);
         // The subject names the company, among several an owner may have, and a refusal says what to do next.
         self::assertSame('Answer to your payment · Acme', $rejected->getSubject());
-        self::assertStringContainsString('Your payment of 1,234.50 EUR for Acme could not be confirmed. You may declare another.', (string) $rejected->getHtmlBody());
+        self::assertStringContainsString('Your payment of 1,234.50 EUR for <bdi>Acme</bdi> could not be confirmed. You may declare another.', (string) $rejected->getHtmlBody());
         $decided = json_decode(\is_string($raw = $this->em()->getConnection()->fetchOne('SELECT payload FROM inbox_item WHERE type = ?', ['subscription.payment_decided'])) ? $raw : '', true);
         self::assertIsArray($decided);
         self::assertSame('refused', $decided['decision'] ?? null, 'the bell says which answer it was');
@@ -511,7 +511,7 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         $confirmed = self::mailsSince($mark)[0] ?? null;
         self::assertInstanceOf(MimeEmail::class, $confirmed);
         self::assertSame('owner@twes.local', $confirmed->getTo()[0]->getAddress());
-        self::assertStringContainsString('Your payment of 1,234.50 EUR for Acme is confirmed.', (string) $confirmed->getHtmlBody());
+        self::assertStringContainsString('Your payment of 1,234.50 EUR for <bdi>Acme</bdi> is confirmed.', (string) $confirmed->getHtmlBody());
         self::assertSame('Answer to your payment · Acme', $confirmed->getSubject());
         $decided = json_decode(\is_string($raw = $this->em()->getConnection()->fetchOne('SELECT payload FROM inbox_item WHERE type = ?', ['subscription.payment_decided'])) ? $raw : '', true);
         self::assertIsArray($decided);
@@ -533,12 +533,12 @@ final class SubscriptionPaymentsTest extends ApiTestCase
         $this->postJson($this->paymentsOf($company), $this->payment(['amount' => '1234.50', 'currency' => 'EUR']));
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $declarationId = $this->stringAt($this->json(), 'id');
-        self::assertStringContainsString('Acme a déclaré un règlement de 1,234.50 EUR.', $this->mailTo('op@twes.local'));
+        self::assertStringContainsString('<bdi>Acme</bdi> a déclaré un règlement de 1,234.50 EUR.', $this->mailTo('op@twes.local'));
 
         $this->signInOperator();
         $this->postJson('/api/platform/payment-declarations/'.$declarationId.'/confirm', []);
         self::assertResponseIsSuccessful();
-        self::assertStringContainsString('Your payment of 1.234,50 EUR for Acme is confirmed.', $this->mailTo('owner@twes.local'));
+        self::assertStringContainsString('Your payment of 1.234,50 EUR for <bdi>Acme</bdi> is confirmed.', $this->mailTo('owner@twes.local'));
     }
 
     /**

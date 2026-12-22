@@ -29,6 +29,8 @@ final class MentionExtensionTest extends TestCase
         $translator->addLoader('array', new ArrayLoader());
         $translator->addResource('array', ['m.exempt' => 'Exonération de TVA, %reference%.', 'm.plain' => 'Vente en suspension de la TVA.', 'm.rate' => 'Au taux de %rate%, soit 12 % l’an.'], 'ar', 'fiscal');
         $translator->addResource('array', ['line.subtotal' => 'Sous-total <%title%>'], 'ar', 'pdf');
+        $translator->addResource('array', ['late' => '%who%: %days% day <%day%>|%who%: %days% days <%day%>'], 'en', 'pdf');
+        $translator->addResource('array', ['line.subtotal' => 'Sous-total de %title%'], 'fr', 'pdf');
         $this->mentions = new MentionExtension($translator);
     }
 
@@ -56,5 +58,15 @@ final class MentionExtensionTest extends TestCase
     public function testATypedValueFilledIntoALabelReadsInItsOwnDirectionAndIsNoMarkup(): void
     {
         self::assertSame('Sous-total &lt;<bdi>Pose &amp; réglage S.A.</bdi>&gt;', (string) $this->mentions->label('line.subtotal', ['%title%' => 'Pose & réglage S.A.'], 'pdf', 'ar'));
+        self::assertSame('Sous-total de <bdi>Pose</bdi>', (string) $this->mentions->label('line.subtotal', ['%title%' => 'Pose'], 'pdf'), 'with no language named, the one the mail is written in');
+    }
+
+    /** A mail's sentence holds both: a name somebody typed, and the figures and days the mail writes itself. */
+    public function testWhatTheMailWritesItselfStaysInTheSentenceAndChoosesItsForm(): void
+    {
+        $figures = ['%days%' => '12', '%count%' => '12', '%day%' => '1 & 2'];
+
+        self::assertSame('<bdi>Atlas S.A.</bdi>: 12 days &lt;1 &amp; 2&gt;', (string) $this->mentions->label('late', ['%who%' => 'Atlas S.A.'], 'pdf', 'en', $figures));
+        self::assertSame('<bdi>%days% S.A.</bdi>: 12 days &lt;1 &amp; 2&gt;', (string) $this->mentions->label('late', ['%who%' => '%days% S.A.'], 'pdf', 'en', $figures), 'a name is never read as a sentence');
     }
 }

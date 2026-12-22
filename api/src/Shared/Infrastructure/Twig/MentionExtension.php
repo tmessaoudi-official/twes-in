@@ -21,8 +21,9 @@ use Twig\TwigFunction;
  * reference keeps its own order, as every other typed text does (PdfTypedTextDirectionTest). The wording and the values
  * are escaped; only the `<bdi>` is markup. A mention still waiting for a value is not printed half-written: null.
  *
- * `trans_typed`: `trans` for a printed label a typed value is filled into (a credit note's reason, a section's title, a
- * document's number), each value in its `<bdi>` the same way. A day or a figure keeps `trans`.
+ * `trans_typed`: `trans` for a printed label or a mail's sentence a typed value is filled into (a credit note's reason, a
+ * section's title, a document's number, a company's name), each value in its `<bdi>` the same way. A day or a figure
+ * keeps `trans`, and beside a typed value goes in `written`: it stays in the sentence, and a `%count%` there chooses its form.
  */
 final class MentionExtension extends AbstractExtension
 {
@@ -41,10 +42,15 @@ final class MentionExtension extends AbstractExtension
         return [new TwigFilter('trans_typed', $this->label(...))];
     }
 
-    /** @param array<string, string> $values by placeholder, `%title%` */
-    public function label(string $key, array $values, string $domain, string $language): Markup
+    /**
+     * @param array<string, string>     $values   by placeholder, `%title%`
+     * @param string|null               $language null for the one a mail is being written in
+     * @param array<string, int|string> $written  what the document or the mail writes itself, by placeholder
+     */
+    public function label(string $key, array $values, string $domain, ?string $language = null, array $written = []): Markup
     {
-        return new Markup(self::filled($this->translator->trans($key, [], $domain, $language), $values), 'UTF-8');
+        // The typed values last, in one pass: a name holding `%days%` is a name, never a part of the sentence.
+        return new Markup(self::filled($this->translator->trans($key, $written, $domain, $language), $values), 'UTF-8');
     }
 
     /** @param array<string, string> $values */
