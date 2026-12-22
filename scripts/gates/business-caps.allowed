@@ -109,6 +109,7 @@ SubmissionClaims::TURNS kept the tries to claim a submission
 RunImportJob::RUNS kept the times a job another write stopped is run
 FormatterCountedForms::STRETCH kept the counts a plural rule is tried over
 OpenSpoutReader::SCAN_CHUNK kept the bytes a workbook is scanned in
+RestoreUndoneImport::NAMED kept the records a toast names before it only counts them, read in a few seconds
 ClientErrorController::MAX_FIELD kept a reported browser error's field, cut for the log
 DbalRecordStore::RECORD_STEP kept the order rows are removed in
 DbalRecordStore::OWNED_STEP kept the order rows are removed in
