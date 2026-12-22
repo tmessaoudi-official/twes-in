@@ -108,6 +108,28 @@ out=$(host "$g")
 check "nothing changed checks nothing" $? 0 "$out" "nothing changed"
 absent "…and starts nothing" "$out" "TOOLS"
 
+# A path given by name is one somebody meant: misspelt, it is refused, never read as nothing to do. git's own list may
+# hold a file deleted since.
+out=$(host "$g" api/tests/Unit/FooTset.php)
+check "a path that is no file is refused, named" $? 2 "$out" "api/tests/Unit/FooTset.php: no such file, here or in HEAD"
+absent "  never told as nothing changed" "$out" "nothing changed"
+out=$(host "$g" api/src/Money/Sum.php api/tests/Unit/FooTset.php ./web/gone.ts)
+check "  among good ones as much" $? 2 "$out" "api/tests/Unit/FooTset.php: no such file"
+check "  each of them" 0 0 "$out" "web/gone.ts: no such file"
+absent "  and nothing starts" "$out" "TOOLS"
+out=$(host "$g" api/tests/Unit)
+check "a folder is refused, saying to name its files" $? 2 "$out" "api/tests/Unit: a folder: name its files"
+rm "$g/api/src/Money/Sum.php"
+out=$(host "$g" "$g/api/src/Money/Sum.php")
+check "a file deleted since HEAD is said" $? 0 "$out" "check: deleted: api/src/Money/Sum.php"
+check "  and leaves nothing to check" 0 0 "$out" "nothing left to check"
+out=$(host "$g" api/src/Money/Sum.php web/src/app/x/lonely.ts)
+check "  beside one that is there, which is checked" $? 0 "$out" "web-lint src/app/x/lonely.ts"
+(cd "$g" && git checkout -q -- .)
+
+out=$(GIT_CEILING_DIRECTORIES="$TMPDIR" host "$d")
+check "a tree git cannot read is a failure, never nothing changed" $? 2 "$out" "check: git could not list what changed"
+
 # api and web: what each tool is given (CHECK_DRY prints the command instead of running it).
 dry() { (cd "$1" && shift && CHECK_DRY=1 bash scripts/check/check.sh "$@" 2>&1); }
 out=$(dry "$d" api api/src/Money/Sum.php web/src/app/x/lonely.ts)

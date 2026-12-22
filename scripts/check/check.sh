@@ -3,8 +3,8 @@
 # make check: a quick look at what changed, before the gate. Each tool is given the files changed (against HEAD, and
 # the untracked ones, or FILES=…) within the scope the gate gives it, and a tool given nothing is not run at all:
 # php-cs-fixer, prettier, eslint and ng test would each fall back to the whole tree. A file no tool here checks is
-# named, never dropped. `make gate` stays the authority: PHPStan sees the whole tree, but only the tests named or
-# beside a changed web file run, and nothing is built.
+# named, never dropped, and a path given that is no file is refused. `make gate` stays the authority: PHPStan sees the
+# whole tree, but only the tests named or beside a changed web file run, and nothing is built.
 # Usage: check.sh plan <files…>             what each tool would be given, one line per tool
 #        check.sh host [--fix] [files…]     the plan, then each toolchain it needs (CHECK_TOOLS, CHECK_WEB_TOOLS,
 #                                           CHECK_NPM_INSTALL, CHECK_POSTGRES: the Makefile hands them in)
@@ -66,10 +66,32 @@ plan() {
 # One bucket of a plan, as words.
 bucket() { sed -n "s/^$2 //p" <<<"$1"; }
 
+# The files named that are there, in `files`: a path that is none was misspelt, and is refused rather than read as
+# nothing to do; one HEAD holds was deleted, and is said.
+named() {
+  local f bad=0; files=()
+  for f in "$@"; do
+    f=${f#"$root/"}; f=${f#./}
+    if [[ -f "$f" ]]; then files+=("$f")
+    elif [[ -d "$f" ]]; then echo "check: refused, $f: a folder: name its files" >&2; bad=1
+    elif git cat-file -e "HEAD:$f" 2>/dev/null; then echo "check: deleted: $f"
+    else echo "check: refused, $f: no such file, here or in HEAD" >&2; bad=1; fi
+  done
+  return "$bad"
+}
+
 host() {
   local fix=; [[ "${1:-}" == --fix ]] && { fix=' --fix'; shift; }
-  local -a files=("$@")
-  ((${#files[@]})) || mapfile -t files < <({ git -c core.quotePath=false diff --name-only HEAD; git -c core.quotePath=false ls-files --others --exclude-standard; } | LC_ALL=C sort -u)
+  local -a files=()
+  if (($#)); then
+    named "$@" || return 2
+    ((${#files[@]})) || { echo "check: nothing left to check"; return 0; }
+  else
+    local changed
+    changed=$({ git -c core.quotePath=false diff --name-only HEAD && git -c core.quotePath=false ls-files --others --exclude-standard; } | LC_ALL=C sort -u) \
+      || { echo "check: git could not list what changed" >&2; return 2; }
+    [[ -z "$changed" ]] || mapfile -t files <<<"$changed"
+  fi
   local p; p=$(plan "${files[@]}") || return 2
   [[ -n "$p" ]] || { echo "check: nothing changed against HEAD, nothing to check"; return 0; }
   local f; local -a kept=(); for f in "${files[@]}"; do [[ -f "$f" ]] && kept+=("$f"); done; files=("${kept[@]}")
