@@ -106,6 +106,10 @@ class Product implements CompanyOwned
     #[ORM\Column(type: Types::DECIMAL, precision: 14, scale: 4, nullable: true)]
     private ?string $priceFollowedCost = null;
 
+    /** Whether the price put aside by a follow was one a file could not reach, which is to check again once it is back. */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $priceFollowedNotReached = false;
+
     #[ORM\ManyToOne(targetEntity: ProductCategory::class)]
     #[ORM\JoinColumn(name: 'category_id', nullable: true)]
     private ?ProductCategory $category = null;
@@ -507,11 +511,20 @@ class Product implements CompanyOwned
     {
         $review = $this->priceReview() ?? throw new \LogicException('No price waits for a review on this product.');
         $price = $review->suggestedPrice($scale, $kept);
-        $this->apply($this->getDetails()->withUnitPriceNet($price));
+        $this->setAnother($price);
         $this->priceReviewCost = null;
         $this->updatedAt = $now;
 
         return $price;
+    }
+
+    /** Another price than the one a file could not reach leaves nothing of that to check. */
+    private function setAnother(string $price): void
+    {
+        if (0 !== Decimal::of($price)->compare(Decimal::of($this->unitPriceNet))) {
+            $this->priceNotReached = false;
+        }
+        $this->apply($this->getDetails()->withUnitPriceNet($price));
     }
 
     /**
@@ -523,9 +536,11 @@ class Product implements CompanyOwned
     {
         $before = $this->unitPriceNet;
         $cost = $this->priceReviewCost;
+        $notReached = $this->priceNotReached;
         $price = $this->adjustPriceToReview($scale, $now, $kept);
         $this->priceFollowedFrom = Decimal::format(Decimal::of($before), 4);
         $this->priceFollowedCost = $cost;
+        $this->priceFollowedNotReached = $notReached;
 
         return $price;
     }
@@ -546,6 +561,7 @@ class Product implements CompanyOwned
     {
         $price = $this->priceFollowedFrom ?? throw new \LogicException('No price followed its cost on this product since it was last set.');
         $cost = $this->priceFollowedCost;
+        $this->priceNotReached = $this->priceFollowedNotReached;
         $this->apply($this->getDetails()->withUnitPriceNet($price));
         $this->priceReviewCost = null;
         if ($reopenReview && null !== $cost && null !== $this->costPrice && 0 !== Decimal::of($this->costPrice)->compare(Decimal::of($cost))) {
@@ -731,6 +747,7 @@ class Product implements CompanyOwned
         if (isset($this->unitPriceNet) && 0 !== Decimal::of($this->unitPriceNet)->compare(Decimal::of($details->unitPriceNet))) {
             $this->priceFollowedFrom = null;
             $this->priceFollowedCost = null;
+            $this->priceFollowedNotReached = false;
         }
         $this->unitPriceNet = $details->unitPriceNet;
         if (0 !== Decimal::of($this->unitPriceNet)->compare(0)) {

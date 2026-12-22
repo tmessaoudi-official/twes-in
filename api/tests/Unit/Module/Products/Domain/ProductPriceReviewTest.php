@@ -12,6 +12,8 @@ namespace App\Tests\Unit\Module\Products\Domain;
 use App\Fiscal\Domain\Model\Unit;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\MarginKept;
+use App\Module\Products\Domain\ValueObject\ProductCheckReason;
+use App\Module\Products\Domain\ValueObject\ProductCheckScope;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
 use App\Tenancy\Domain\Model\Company;
@@ -267,6 +269,50 @@ final class ProductPriceReviewTest extends TestCase
         $product->adjustPriceToReview(3, $this->now);
 
         self::assertFalse($product->mayRestoreFollowedPrice(), 'a person chose that price: undoing it is typing the old one');
+    }
+
+    /** The mark is of the price the file wrote: another one adjusted or following the cost has nothing left to check. */
+    public function testAPriceMovedWithItsCostIsNoLongerTheOneAFileCouldNotReach(): void
+    {
+        $adjusted = $this->notReached();
+        $adjusted->adjustPriceToReview(3, $this->now);
+        self::assertNotContains(ProductCheckReason::PriceNotReached, $this->reasonsOf($adjusted));
+
+        $followed = $this->notReached();
+        $followed->followCostWithPrice(3, $this->now);
+        self::assertNotContains(ProductCheckReason::PriceNotReached, $this->reasonsOf($followed));
+
+        $followed->restoreFollowedPrice($this->now);
+        self::assertContains(ProductCheckReason::PriceNotReached, $this->reasonsOf($followed), 'the price the file could not reach is back, and its mark with it');
+    }
+
+    public function testAPriceReachedIsPutBackWithNoMark(): void
+    {
+        $product = $this->product('18.462', '12');
+        $product->reviseCost('13', $this->now);
+        $product->openPriceReview('12.0000', $this->now);
+        $product->followCostWithPrice(3, $this->now);
+
+        $product->restoreFollowedPrice($this->now);
+
+        self::assertNotContains(ProductCheckReason::PriceNotReached, $this->reasonsOf($product));
+    }
+
+    private function notReached(): Product
+    {
+        $product = $this->product('18.462', '12');
+        $product->priceReached(false, $this->now);
+        $product->reviseCost('13', $this->now);
+        $product->openPriceReview('12.0000', $this->now);
+        self::assertContains(ProductCheckReason::PriceNotReached, $this->reasonsOf($product));
+
+        return $product;
+    }
+
+    /** @return list<ProductCheckReason> */
+    private function reasonsOf(Product $product): array
+    {
+        return $product->checkReasons(new ProductCheckScope(keepsStock: true, chargesVat: true, seesCosts: true));
     }
 
     protected function setUp(): void
