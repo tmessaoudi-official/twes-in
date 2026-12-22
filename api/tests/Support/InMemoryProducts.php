@@ -174,7 +174,7 @@ final class InMemoryProducts implements ProductRepository
         $counts = [];
         foreach ($this->products as $one) {
             $id = $one->getCategory()?->getId()->toRfc4122();
-            if (null !== $id && $one->getCompany()->getId()->equals($companyId)) {
+            if (null !== $id && !$one->isMergedAway() && $one->getCompany()->getId()->equals($companyId)) {
                 $counts[$id] = ($counts[$id] ?? 0) + 1;
             }
         }

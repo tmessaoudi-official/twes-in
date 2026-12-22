@@ -88,7 +88,7 @@ interface ProductRepository
     /** How many products, active or not, the category holds directly, those merged into another left out as the list leaves them. */
     public function countInCategory(Uuid $categoryId): int;
 
-    /** @return array<string, int> by category id, how many products, active or not, each that holds any holds directly */
+    /** @return array<string, int> by category id, what `countInCategory` answers of each that holds any */
     public function countsByCategory(Uuid $companyId): array;
 
     public function save(Product $product): void;

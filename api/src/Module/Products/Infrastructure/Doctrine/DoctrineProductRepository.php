@@ -279,6 +279,7 @@ final readonly class DoctrineProductRepository implements ProductRepository
             ->from(Product::class, 'p')
             ->where('p.company = :company')
             ->andWhere('p.category IS NOT NULL')
+            ->andWhere('p.mergedInto IS NULL')
             ->setParameter('company', $companyId, 'uuid')
             ->groupBy('p.category')
             ->getQuery()
