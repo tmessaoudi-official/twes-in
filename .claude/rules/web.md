@@ -49,7 +49,7 @@ the end of § Lessons here.
   - `outcomes-as-toasts.sh` (what was just done is a toast through `Feedback`; a `role="status"` line only for a page state it names)
   - `outcome-sentences.sh` (every text the code hands `Feedback` as an outcome, or a scan answers as done, is closed by its period in fr, en and ar, main file and page parts alike; a floor reds when the calls are no longer found)
   - `planned-module-labels.sh` (every planned module in `PlannedModules` named, described and placed in the menu in fr and en, and every `{ module, label }` declaration of a planned action or settings card naming a planned module)
-  - `stored-items.sh` (every cookie the API sets and every `twes.*` storage key is declared in `web/src/app/shared/legal/stored-items.ts`, which the Cookies page renders, both ways; browser storage only inside a `*_STORAGE` token's factory; no script from another origin)
+  - `stored-items.sh` (every cookie the API sets, by any of PHP's or Symfony's ways, and every `twes.*` storage key is declared in `web/src/app/shared/legal/stored-items.ts`, which the Cookies page renders, both ways; browser storage only inside a `*_STORAGE` token's factory; no script from another origin)
   - `coming-gated.sh` (every template drawing the « Bientôt » chip sits beside a component that reads `showComing`, so « Montrer ce qui arrive » hides it)
   - `coming-texts.sh` (every planned module and unbuilt settings page has its `coming.<key>` texts and every such text an entry, every menu place a planned module, and the roadmap row an entry names is open in docs/SPEC.md § 8)
   - `presentation-settings-parity.sh` (every presentation preference the web writes is one the API declares, and the reverse: an undeclared key works until a reload, then is gone)

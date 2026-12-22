@@ -4,8 +4,10 @@
 # (docs/SPEC.md § 7, 2026-09-26 08:52, row 149): the page renders web/src/app/shared/legal/stored-items.ts, so a cookie,
 # a storage key or a third-party script appearing without that declaration reds here, and adding analytics forces the
 # consent decision instead of slipping in. Checked:
-#   - the cookies the API sets (framework.yaml's session name, Cookie::create / new Cookie in api/src) against the
-#     declared cookies, both ways;
+#   - the cookies the API sets (framework.yaml's session name; in api/src every Symfony Cookie built, however its class is
+#     written, and every setcookie or setrawcookie, read across lines) against the declared cookies, both ways; one whose
+#     name is no literal, one read from a header's text and a Set-Cookie header written by hand, there or in infra/, are
+#     refused, since the gate could not name them;
 #   - the twes.* keys in every web file that reaches browser storage (one naming a *_STORAGE token) against the
 #     declared keys, both ways; a `<placeholder>` in a declared name matches a `${…}` in a built one;
 #   - browser storage itself reached only inside a *_STORAGE token's factory, or by index.html's boot script, which
@@ -13,13 +15,13 @@
 #     file's; document.cookie, IndexedDB, the Cache API, cookieStore and a service worker nowhere;
 #   - the CSP's script-src (infra/web/nginx.conf) naming no host, and no <script src> off-origin nor a script element
 #     built by the page.
-# Specs are not the app. STORED_ITEMS_FLOOR (default 6) is the fewest items discovery must find.
+# Specs are not the app. STORED_ITEMS_FLOOR (three below the items found today) is the fewest items discovery must find.
 # Usage: stored-items.sh [--root DIR]
 set -uo pipefail
 export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
-floor=${STORED_ITEMS_FLOOR:-6}
+floor=${STORED_ITEMS_FLOOR:-8}
 list=web/src/app/shared/legal/stored-items.ts
 csp=infra/web/nginx.conf
 status=0
@@ -40,10 +42,23 @@ mapfile -t php < <(git -C "$root" ls-files -- 'api/src/*.php')
 # Cookies the API sets.
 cookies=$(perl -ne 'if (/^\s{4}session:/) { $in = 1; next } if ($in && /^\s{0,4}\S/) { $in = 0 } print "$1\n" if $in && /^\s+name:\s*[\x27"]?([A-Za-z0-9_.-]+)/' "$root/api/config/packages/framework.yaml" 2>/dev/null)
 if ((${#php[@]})); then
-  cookies+=$'\n'$(cd "$root" && perl -ne 'print "$1\n" while /(?:Cookie::create|new\s+Cookie)\(\s*\x27([^\x27]+)\x27/g' "${php[@]}")
-  mapfile -t unreadable < <(cd "$root" && grep -lE "(Cookie::create|new[[:space:]]+Cookie|setcookie)\([[:space:]]*[^'[:space:]]" "${php[@]}" 2>/dev/null)
-  ((${#unreadable[@]})) && say "a cookie set with a name this gate cannot read (write it as a literal):" "${unreadable[@]}"
+  # Each file whole, its comments blanked: "name <cookie>" for one it can read, "file:line" for one it cannot.
+  api_cookies=$(cd "$root" && perl -0777 -ne '
+    s{(\x27(?:[^\x27\\]|\\.)*\x27|"(?:[^"\\]|\\.)*")|/\*.*?\*/|//[^\n]*|\#(?!\[)[^\n]*}{ my $kept = $1; $kept // ("\n" x ($& =~ tr/\n//)) }gse;
+    my $class = join "|", "Cookie", /\buse\s+[\w\\]+\\Cookie\s+as\s+(\w+)/g;
+    while (/(?:\bnew\s+\\?(?:\w+\\)*(?:$class)\s*\(|(?<![\w\\])\\?(?:\w+\\)*(?:$class)::(create|fromString)\s*\(|(?<![\w\\>:\$])\\?set(?:raw)?cookie\s*\()(?!\s*\.\.\.\s*\))|[\x27"]\s*set-cookie\b/gi) {
+      my ($made, $call, $before, $after) = ($1 // "", $&, substr($_, 0, $-[0]), substr($_, $+[0]));
+      next if $before =~ /\bfunction\s+$/;
+      if (lc $made ne "fromstring" && $call =~ /\($/ && $after =~ /^\s*(?:name\s*:\s*)?(?:\x27([^\x27\\]+)\x27|"([^"\\\$]+)")\s*[,)]/) {
+        print "name ", $1 // $2, "\n";
+      } else { print "$ARGV:", 1 + ($before =~ tr/\n//), "\n" }
+    }' "${php[@]}")
+  cookies+=$'\n'$(sed -n 's/^name //p' <<<"$api_cookies")
+  mapfile -t unreadable < <(grep -v '^name ' <<<"$api_cookies" | grep .)
+  ((${#unreadable[@]})) && say "a cookie set with a name this gate cannot read (write it as a literal of setcookie, new Cookie or Cookie::create):" "${unreadable[@]}"
 fi
+mapfile -t served < <(git -C "$root" grep -niE '^[^#]*set-cookie' -- infra 2>/dev/null | cut -d: -f1,2)
+((${#served[@]})) && say "a cookie set by what serves the application (set it in the API, where its name is read):" "${served[@]}"
 cookies=$(printf '%s\n' "$cookies" | grep -v '^$' | sort -u)
 
 # Browser storage reached outside a token's factory, or a store the page declares none of.

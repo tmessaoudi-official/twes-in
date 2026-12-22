@@ -61,6 +61,23 @@ check "a cookie the API sets that the list does not declare is named" $? 1 "$out
 d=$(repo); printf "<?php\n\$r->headers->setCookie(new Cookie(\$name, 'x'));\n" > "$d/api/src/X/Track.php"; out=$(run "$d")
 check "a cookie whose name cannot be read is refused rather than skipped" $? 1 "$out" "Track.php"
 
+# Every way PHP and Symfony set one: a tracker set by any of them would ask for the visitor's consent first.
+cookie() { # what, the PHP that sets it, what the gate names
+  local d out; d=$(repo); printf '<?php\n%b\n' "$2" > "$d/api/src/X/Track.php"; out=$(run "$d"); check "$1" $? 1 "$out" "$3"
+}
+cookie "a cookie set by PHP's own setcookie is named" "setcookie('_ga', 'x');" "_ga"
+cookie "  and by setrawcookie" "\\\\setrawcookie('_ga', 'x');" "_ga"
+cookie "a cookie built over several lines is named" "\$r->headers->setCookie(new Cookie(\n    '_ga',\n    'x',\n));" "_ga"
+cookie "a cookie built by its class's full name is named" "\$c = new \\\\Symfony\\\\Component\\\\HttpFoundation\\\\Cookie('_ga');" "_ga"
+cookie "  and under another name the file gives the class" "use Symfony\\\\Component\\\\HttpFoundation\\\\Cookie as Biscuit;\n\$c = Biscuit::create('_ga');" "_ga"
+cookie "a cookie read from a header's text is refused, its name being no argument" "\$c = Cookie::fromString('_ga=x');" "Track.php:2"
+cookie "a Set-Cookie header written by hand is refused" "header('Set-Cookie: _ga=x');" "Track.php:2"
+cookie "a name put together at run time is refused, not read by half" "\n\nsetcookie('_g' . \$x, 'x');" "Track.php:4"
+d=$(repo); printf "<?php\n// never setcookie('_ga', 'x') here\n/* new Cookie(\$name) */\n\$s->setcookie(\$name); \$u = 'https://x.tn';\n" > "$d/api/src/X/Quiet.php"; out=$(run "$d")
+check "a comment, and a method of another object, set no cookie" $? 0 "$out" "OK — 4 stored items"
+d=$(repo); printf 'add_header Set-Cookie "_ga=x";\n' >> "$d/infra/web/nginx.conf"; out=$(run "$d")
+check "a cookie set by the web server is refused" $? 1 "$out" "infra/web/nginx.conf:2"
+
 d=$(repo); printf "localStorage.setItem('seen', '1');\n" > "$d/web/src/app/x/sneaky.ts"; out=$(run "$d")
 check "browser storage reached outside a *_STORAGE token's factory is named" $? 1 "$out" "sneaky.ts"
 
