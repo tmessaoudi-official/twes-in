@@ -13,7 +13,7 @@ Every command runs from the repository root unless it says `cd`. For version bum
 | `postgres`   | `localhost:5433`, user `twes`, password `twes`, databases `twes` and `twes_test` | PostgreSQL                        |
 | `gotenberg`  | `localhost:8094`                            | renders PDFs, with no JavaScript and no URL but its own files, on a network only `api` and the workers join (internal, unpublished, in production) |
 | `centrifugo` | not published (reached through `web`)       | realtime updates between tabs, and a phone lent as a scanner   |
-| `worker`     | not published                               | the work a request leaves for later (the forgotten-password, signup and invitation mails), read from the `messenger_messages` table |
+| `worker`     | not published                               | the work a request leaves for later (the mails, the PDFs to store, the stock a document moves), read from the `messenger_messages` table, and the schedule |
 | `demo-worker` | not published                              | builds the demo sandboxes, on a queue of its own, so no mail waits behind a build |
 | `import-worker` | not published                            | runs the files to import, an import's undo or restore and the files to write, on a queue of its own, so no mail waits behind one |
 | `lan`        | https://<this machine's address>:8443 (certificate root on http://…:8095/root.crt) | a phone's HTTPS door to `web`; started by `make up` only |
@@ -186,8 +186,9 @@ that scripts can compute codes. You can also add it to any authenticator app to 
   price), under a banner saying until when, and every page read is in its activity log. To try it, use a company
   the operator is not a member of, such as one opened from **Platform** for a new owner.
 
-**The interface opens in French**, Demo's language. The **FR** button at the top right switches to English. This
-file quotes the English labels. Their French counterparts:
+**The interface opens in French**, Demo's language. On the sign-in page the **FR** button at the top right opens the
+languages (Français, English, العربية); signed in, they are in the account menu, under its **Langue** heading. Choose
+English: this file quotes the English labels. Their French counterparts:
 
 | English | Français |
 |---|---|
@@ -204,18 +205,20 @@ file quotes the English labels. Their French counterparts:
 
 `make seed` runs `bin/console app:seed` inside the `api` container. It creates exactly this, and nothing else:
 
-- the three built-in **roles** and their permissions (`owner`: everything; `admin`: company settings, members,
-  and read and write on every module; `member`: day-to-day work, read-only on products, stock, vendors and expenses).
+- the five built-in **roles** and their permissions (`owner`: everything; `admin`: company settings, members,
+  and read and write on every module; `member`: day-to-day work, read-only on products, stock, vendors and expenses;
+  `clerk`: the till; `accountant`: read-only, with the accounting export; what each may not do is in the table below).
   The authoritative list is `SeedPlatform::BUILT_IN_ROLES` in `api/src/Tenancy/Application/Seed/SeedPlatform.php`.
-- the **operator** of § 3, with its authenticator;
+- the **operator** of § 3, with its authenticator, and a second one, `codes@twes.local`, with the same password and
+  authenticator, which the browser tests sign in with a code so the first one's codes are left to you;
 - the **Demo** company (Tunisia, TND, French, `Africa/Tunis`), `active`, with the operator as its owner;
 - for every company: its **taxes, units, establishments and numbering series** from its country's fiscal preset
   (`api/config/fiscal/<CC>.yaml`), and the customer tax regimes of every preset.
 
-On an empty database it prints exactly that:
+On an empty database its first run prints exactly that, and a second one adds `codes@twes.local`:
 
 ```
-[OK] Created: role owner, role admin, role member, operator operator@twes.local, authenticator for
+[OK] Created: role owner, role admin, role member, role clerk, role accountant, operator operator@twes.local, authenticator for
      operator@twes.local, company Demo, membership operator@twes.local owns Demo, customer tax regimes of FR,
      customer tax regimes of TN, tax components of Demo, units of Demo, establishments of Demo, numbering series of Demo.
 ```
@@ -303,7 +306,7 @@ companies:
 | `owner` | `owner@twes.local` | `twes-role-test-2026` | Nothing inside the company — it holds the wildcard `*`. It is never a platform operator. |
 | `admin` | `admin@twes.local` | `twes-role-test-2026` | Grant the owner role, or remove an owner or another admin. It grants the admin role unless the company chose « L’admin donne le rôle admin » off (Paramètres), which keeps that role to the owners. |
 | `member` | `member@twes.local` | `twes-role-test-2026` | Issue an invoice, record a payment, validate a delivery note, or see the members. Read-only on products, stock, vendors and expenses. |
-| `clerk` (« Caissier / Vendeur ») | `clerk@twes.local` | `twes-role-test-2026` | Draft or issue a credit note, validate a delivery note, create or edit a customer, see a product's cost, or touch settings, members and roles. It issues invoices, records their payments and drafts delivery notes. |
+| `clerk` (« Caissier / Vendeur ») | `clerk@twes.local` | `twes-role-test-2026` | Draft or issue a credit note, validate a delivery note, delete or merge a customer, see a product's cost, or touch settings, members and roles. It issues invoices, records their payments, drafts delivery notes, adds and corrects customers, and receives what was ordered from a supplier. |
 | `accountant` (« Comptable », read-only) | `accountant@twes.local` | `twes-role-test-2026` | Write anything: no document, payment, expense, customer, setting or closing. It reads the invoices, credit notes, delivery notes, quotes, expenses, customers, vendors and the fiscal setup, and downloads « Export comptable »'s journals. No product, stock, member or role. |
 
 They are **invited and accepted through the product's own use cases**, not written into the database, so each has
@@ -313,12 +316,12 @@ to be two of them at once.
 
 ### Roles of your own
 
-The three above ship with the product and are the same in every company: the gear's **Équipe → Rôles** screen shows
+The five above ship with the product and are the same in every company: the gear's **Équipe → Rôles** screen shows
 them, and their boxes are readable but locked. A company adds its own beside them — a `barista`, a `cashier` — by
 naming one and ticking what it may do in a matrix grouped by module. The catalogue of permissions is collected from
 the modules themselves, so a module added later brings its own heading with it and nothing has to be listed by hand.
 
-Once a role exists it is offered wherever a role is chosen — the **Membres** screen lists it beside the three when
+Once a role exists it is offered wherever a role is chosen — the **Membres** screen lists it beside the five when
 you invite somebody, so a `barista` can actually be one.
 
 Two refusals are deliberate rather than missing. A role somebody still holds **cannot be deleted**: the screen names
@@ -642,11 +645,12 @@ and compile time: the first attempt spent about 2 minutes on those alone.
   classes (<https://symfony.com/doc/current/performance.html>);
 - installs no dev packages (`composer install --no-dev`) and warms the cache at build.
 
-`compose.prod.yaml` switches the api, the migrations and the three workers to that target, the same image each. The
-`worker` reads the mails a person waits for, what each change leaves to be done after it, and the schedule (its command
-in `compose.yaml` names the three queues); a deployment runs one, and only one, beside the API. The `demo-worker` reads
-the demo sandboxes' builds alone, a quarter of a minute or more each, and the `import-worker` the files sent to be
-imported, which a mail would otherwise wait behind. Production refuses to start without secrets of
+`compose.prod.yaml` switches the api and its three workers to that target, each the same image reading its own queue, and
+a deployment runs one, and only one, of each beside the API. The `worker` reads the mails and PDFs, the changes other
+modules answer to, such as the stock a document moves, and the schedule (`messenger:consume async events
+scheduler_default`). The `demo-worker` reads the demo sandboxes' builds alone (`messenger:consume demo`), a quarter of a
+minute or more each, and the `import-worker` the files sent to be imported (`messenger:consume imports`), minutes each,
+which a mail would otherwise wait behind. Production refuses to start without secrets of
 its own, so give it six, and the mail catcher's address. Each reaches its container as a compose secret, a file under `/run/secrets` (docs/SPEC.md § 7,
 Docker secrets), never as its environment, where `docker inspect` would show it: the api image reads them through
 `Shared/Infrastructure/Secrets/ContainerSecrets`, loaded with Composer's autoloader, so a `docker compose exec`'d console
@@ -671,9 +675,17 @@ docker compose exec -T api php < scripts/gates/production-image.php     # what t
 docker compose down --volumes --rmi local                               # when done, in the same shell
 ```
 
-This is § 8's second stack on the production image, so your own stack keeps running. `make seed` and `make
-operator-code` work there too: seed it before signing in. The demo fixtures do not, because their bundle is a dev
-package. CI's `prod-image` job runs the same check on every push.
+This is § 8's second stack on the production image, so your own stack keeps running. `make seed` does not work there: in
+production the seed refuses a password or an authenticator secret on its command line. Make the operator before signing
+in, as § 14 does, in the same shell; it enrols its own authenticator at its first sign-in, so `make operator-code`,
+which knows only the seed's, has no code for it:
+
+```sh
+read -rs PW && printf '%s\n' "$PW" | docker compose exec -T api bin/console app:seed --no-interaction \
+  --without-company --operator-email=<address> --operator-password-stdin; unset PW
+```
+
+The demo fixtures do not load there either, because their bundle is a dev package. CI's `prod-image` job runs the same check on every push.
 
 A secret generated this way lives only in that shell. `APP_MFA_KEY` encrypts every authenticator secret stored, so a
 stack restarted with another key cannot read them: keep the six values if the stack is to outlive the shell.
@@ -869,7 +881,7 @@ bash scripts/deploy/deploy.sh --release /etc/twes-in/deploy.env
 
 `deploy.sh` refuses unless HEAD is exactly at a release tag and the checkout is clean, untracked files included, and
 unless the values file is mode 600. `--release` builds nothing: it pulls the tag's images by digest, refuses one that
-says it was built from another commit, and starts a server's files with `compose.release.yaml` and `--env-file`; it
+says it was built from another commit, and starts the deployment's compose files with `compose.release.yaml` and `--env-file`; it
 writes what it started under `releases/` beside the values, which a rollback deploys again. A self-hosted instance
 that builds its own images from the tag runs `deploy.sh --build` instead, which builds them as the version git gives
 (§ 11). Staging runs `--staging`, from `scripts/deploy/staging-follow.sh` (`docs/RUNBOOK.md`). Always deploy through it: a bare `docker compose` on the server
@@ -1256,5 +1268,5 @@ release keeping its schema additive.
 **The first Windows install, tried before a shop's.** On a Windows computer with nothing installed: run `install.ps1` to
 the end, restart, sign in, and check that Docker Desktop starts, `\twes-in\start` ran (Task Scheduler, its last result
 0), `https://localhost` opens without a warning in Edge, a phone opens `http://<address>/root.crt` then the HTTPS
-address and scans, `\twes-in\tick` runs every quarter hour, and `wsl -d Ubuntu -- bash twes-in/scripts/onprem/twes
-status` reads healthy with its backups due. Then once with `-HideWindows`: no window shows when a task runs.
+address and scans, `\twes-in\tick` runs every quarter hour, and `wsl -d Ubuntu --cd ~ -- bash
+twes-in/scripts/onprem/twes status` reads healthy with its backups due. Then once with `-HideWindows`: no window shows when a task runs.
