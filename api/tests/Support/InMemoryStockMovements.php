@@ -84,6 +84,7 @@ final class InMemoryStockMovements implements StockMovementRepository
 
     public function valuedTotalsBefore(StockMovement $movement): array
     {
+        $this->lockValueOf($movement->getProduct()->getId());
         $quantity = new Number('0.000');
         $amount = new Number('0.0000000');
         foreach ($this->movements as $earlier) {
@@ -123,6 +124,11 @@ final class InMemoryStockMovements implements StockMovementRepository
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?StockMovement
     {
         return array_find($this->movements, static fn (StockMovement $each): bool => $each->getId()->equals($id) && $each->getCompany()->getId()->equals($companyId));
+    }
+
+    /** Nothing to read: every run holds the same object, so what another changed is there already. */
+    public function readAgain(StockMovement ...$movements): void
+    {
     }
 
     public function valuedTotalsOf(Product $product): array
@@ -236,15 +242,16 @@ final class InMemoryStockMovements implements StockMovementRepository
 
     public function lockValueOf(Uuid $productId): void
     {
-    }
-
-    public function lockStockOf(Uuid $productId, Uuid $locationId): void
-    {
         $other = $this->whileWaitingForALock;
         $this->whileWaitingForALock = null;
         if (null !== $other) {
             $other();
         }
+    }
+
+    public function lockStockOf(Uuid $productId, Uuid $locationId): void
+    {
+        $this->lockValueOf($productId);
         $this->calls[] = $this->call('lock', $productId, $locationId);
     }
 

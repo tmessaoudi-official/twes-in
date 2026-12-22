@@ -307,6 +307,10 @@ final readonly class KeepStock
     {
         return $this->transactions->run(function () use ($company, $movementId, $unitCost, $apply, $actorUserId): StockMovement {
             $receipt = $this->movements->ofIdInCompany($movementId, $company->getId()) ?? throw new StockMovementNotFound();
+            // Held before anything is decided: while this waited, somebody else may have entered the cost or taken the
+            // receipt back, and what they wrote is read once the product's stock is ours.
+            $this->movements->lockValueOf($receipt->getProduct()->getId());
+            $this->movements->readAgain($receipt);
             // A receipt taken back was taken back at the worth it was given: a cost entered now would move it alone.
             if ([] !== $this->movements->reversalsOf([$receipt->getId()], $company->getId())) {
                 throw new StockMovementCostKnown('A receipt taken back waits for no cost.');

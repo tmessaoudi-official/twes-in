@@ -72,6 +72,13 @@ interface StockMovementRepository
 
     public function ofIdInCompany(Uuid $id, Uuid $companyId): ?StockMovement;
 
+    /**
+     * Reads these movements again as they stand now, replacing what was read before their stock was held: a receipt's
+     * cost may have been entered while this transaction waited for the lock. Asked once it is held, before anything of
+     * them is changed.
+     */
+    public function readAgain(StockMovement ...$movements): void;
+
     /** Writes a movement already valued as it now is, without valuing it again: a receipt whose cost came later. */
     public function saveValued(StockMovement $movement): void;
 

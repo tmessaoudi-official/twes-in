@@ -72,6 +72,8 @@ final readonly class TakeBackStockMovement
             }
             $legs = $this->legsOf($company, $asked);
             $this->held($legs);
+            // A cost entered while this waited is the worth the goods leave at.
+            $this->movements->readAgain(...$legs);
             $reversed = $this->movements->reversalsOf(array_map(static fn (StockMovement $leg): Uuid => $leg->getId(), $legs), $company->getId());
             if ([] !== $reversed) {
                 throw new StockMovementNotTakenBack('reversed', 'This movement was already taken back.');

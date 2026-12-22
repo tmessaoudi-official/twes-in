@@ -206,6 +206,13 @@ final readonly class DoctrineStockMovementRepository implements StockMovementRep
         return $movement instanceof StockMovement && $movement->getCompany()->getId()->equals($companyId) ? $movement : null;
     }
 
+    public function readAgain(StockMovement ...$movements): void
+    {
+        foreach ($movements as $movement) {
+            $this->entityManager->refresh($movement);
+        }
+    }
+
     public function valuedTotalsOf(Product $product): array
     {
         $row = $this->entityManager->createQueryBuilder()
