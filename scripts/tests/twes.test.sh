@@ -1500,7 +1500,7 @@ out=$(twes "$n" hold off); check "  and hold off refused" $? 1 "$out" "an import
 check "  still held" 0 0 "[$( [[ -f "$n/etc/state/hold" ]] && echo held)]" "[held]"
 out=$(twes "$n" tick); check "  its tick names the import" $? 0 "$out" "an import was cut short here: twes import $a again"
 out=$(twes "$n" update); check "  its update refused naming the import" $? 1 "$out" "an import was cut short here: twes import $a again"
-out=$(twes "$n" status); check "  its status names the import" "$?" "$?" "$out" "held:     an import was cut short here: twes import $a again"
+out=$(twes "$n" status); check "  its status names the import" $? 0 "$out" "held:     an import was cut short here: twes import $a again"
 out=$(twes "$n" export "$(mktemp -d)" < /dev/null); check "  its export refused naming the import" $? 1 "$out" "an import was cut short here: twes import $a again"
 # Cut inside its own start (the stack up, or back at boot): the retry stops every container before it restores, as
 # docs/RUNBOOK.md « Restore a shop » does, never under a running database.
