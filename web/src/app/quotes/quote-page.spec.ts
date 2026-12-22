@@ -45,6 +45,8 @@ import { QuotePage } from './quote-page';
 import { ScanBus } from '../shared/scan/scan-bus';
 import { CustomerDisplay } from '../shared/customer-display/customer-display';
 import type { FieldRefusal } from '../shared/form/field-refusals';
+import { refusedByTheDemo } from '../shared/testing/said-answers';
+import { QuotesRefused } from './quotes-api';
 import { QuotesFacade } from './quotes-facade';
 import { PREVIEW_DELAY } from '../shared/documents/document-figures';
 import type { QuoteAttachment, QuoteRow, QuotesError } from './quotes-types';
@@ -436,7 +438,7 @@ describe('QuotePage', () => {
     });
 
     // Refused by an answer it has no words for, the toast says its code, never « quotes.errors.[object Object] ».
-    facade.restoreAttachment.mockResolvedValueOnce({ unknown: '500' });
+    facade.restoreAttachment.mockResolvedValueOnce(new QuotesRefused({ unknown: '500' }));
     removed?.action?.run();
     await settle();
     expect(feedback.said.at(-1)).toEqual({
@@ -444,6 +446,28 @@ describe('QuotePage', () => {
       key: 'feedback.unknown_refusal',
       params: { code: '500' },
     });
+
+    // Refused for a reason the API names, the toast says that reason.
+    facade.restoreAttachment.mockResolvedValueOnce(
+      new QuotesRefused('conflict', [
+        { field: '', reason: 'quote_sent_already', params: { reference: 'DEV-1' } },
+      ]),
+    );
+    removed?.action?.run();
+    await settle();
+    expect(feedback.said.at(-1)).toMatchObject({
+      kind: 'failure',
+      key: 'import.rejections.quote_sent_already',
+    });
+
+    // Said in words by an interceptor already, it is not said a second time.
+    const before = feedback.said.length;
+    facade.restoreAttachment.mockResolvedValueOnce(
+      refusedByTheDemo(new QuotesRefused('not_found')),
+    );
+    removed?.action?.run();
+    await settle();
+    expect(feedback.said).toHaveLength(before);
   });
 
   it('says under a line what is on hand where the quote is made, for whoever may read stock', async () => {

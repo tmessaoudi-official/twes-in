@@ -226,6 +226,21 @@ describe('ReceiveDialog', () => {
     expect(q('receive-row-1-refused')).toBeNull();
   });
 
+  it('stays open with no line of its own on a refusal already said elsewhere', async () => {
+    receive.mockResolvedValue({ code: null, field: null, refusal: null });
+    await open();
+    type('receive-row-1-serials', 'SN-1');
+    await settle();
+
+    confirm().click();
+    await settle();
+
+    expect(receive).toHaveBeenCalledTimes(1);
+    expect(ref.close).not.toHaveBeenCalled();
+    expect(q('receive-refused')).toBeNull();
+    expect(confirm().disabled).toBe(false);
+  });
+
   it('says a refusal in its reason’s words on its row, and the receipt’s own below them', async () => {
     receive.mockResolvedValueOnce({
       code: 'invalid',

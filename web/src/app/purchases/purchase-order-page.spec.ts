@@ -691,6 +691,11 @@ describe('PurchaseOrderPage', () => {
       refusal: lot,
     });
     refusals.set([]);
+
+    // No error held is a refusal an interceptor has said already: never « the server cannot be reached ».
+    error.set(null);
+    refused.set(null);
+    expect(await data!.receive(input)).toEqual({ code: null, field: null, refusal: null });
     expect(facade.clearError).toHaveBeenCalled();
     expect(successToasts()).toEqual([]);
   });

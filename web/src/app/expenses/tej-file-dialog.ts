@@ -133,7 +133,8 @@ export class TejFileDialog {
       if (!(await this.stepUp.request('step_up.intro_export'))) return;
       answer = await this.facade.tejFile(this.data.companyId, month);
     }
-    this.failed.set(answer === null);
+    // A failure an interceptor has said already (the demo's refusal) leaves no error, and no line here either.
+    this.failed.set(answer === null && this.facade.error() !== null);
     if (answer === null) return;
     if (answer.kind === 'refused') {
       this.refusal.set(answer);

@@ -157,6 +157,12 @@ module.exports = defineConfig([
           message:
             'RequestState holds what the failure it says was refused on (state.refusals): kept beside it, a call that forgets to set them says a later failure with an earlier one’s reason.',
         },
+        {
+          selector:
+            "LogicalExpression[operator=/^(\\?\\?|\\|\\|)$/]:matches([right.value='network'], [left.type='CallExpression'][left.arguments.length=0][left.callee.property.name='error'])",
+          message:
+            'A facade with no error after a failure means an interceptor has said it already (saidAlready): say nothing more, never the network or another reason in its place.',
+        },
       ],
     },
   },

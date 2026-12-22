@@ -719,7 +719,8 @@ export class PurchaseOrderPage {
         const field = this.facade.refused();
         const refusals = this.facade.refusals();
         return {
-          code: this.facade.error() ?? 'network',
+          // Null is a refusal an interceptor has said already, which the dialog adds nothing to.
+          code: this.facade.error(),
           field,
           refusal: refusals.find((refusal) => refusal.field === field) ?? refusals[0] ?? null,
         };

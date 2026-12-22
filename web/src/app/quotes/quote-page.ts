@@ -57,7 +57,7 @@ import type { FieldError } from '../shared/form/form-builder';
 import type { FieldRefusal } from '../shared/form/field-refusals';
 import { RefusalFigures } from '../shared/form/refusal-figures';
 import { movedOnRefusal, RefusalLine } from '../shared/documents/refusal-line';
-import { refusedError } from '../shared/form/refusal-words';
+import { refusedError, sayRefusal } from '../shared/form/refusal-words';
 import { unsavedChanges } from '../shared/form/dirty-count';
 import { typedText } from '../shared/form/typed-text';
 import { FileDrop } from '../shared/form/file-drop';
@@ -106,6 +106,7 @@ import {
 import { RecordColumns } from '../shared/ui/record-columns';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { refusalKey } from '../shared/errors/unknown-refusal';
+import { saidAlready } from '../shared/errors/said-already';
 import { FileRemovals } from '../shared/records/file-removals';
 import { FileSizePipe } from '../shared/files/file-size-pipe';
 
@@ -1211,10 +1212,15 @@ export class QuotePage {
   /** A refusal, such as the quote having been filled up since, is said as a toast: the action was one. */
   private async restore(companyId: string, id: string, attachment: QuoteAttachment): Promise<void> {
     const refused = await this.facade.restoreAttachment(companyId, id, attachment.id);
+    // A failure an interceptor has said in words (the demo's refusal, a write still being made) is not said again.
+    if (refused !== null && saidAlready(refused)) return;
+    const reason = refused?.refusals[0];
     if (refused === null) {
       this.feedback.success('quotes.attachments.restored', { name: attachment.name });
+    } else if (reason !== undefined) {
+      sayRefusal(this.feedback, this.translate, reason);
     } else {
-      const said = refusalKey('quotes.errors', refused);
+      const said = refusalKey('quotes.errors', refused.code);
       this.feedback.failure(said.key, said.params);
     }
   }

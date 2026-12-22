@@ -144,7 +144,11 @@ export class ProductPhotosSection implements OnInit {
         params: { name: this.productName() },
       };
     }
-    const said = refusalKey('products.photos.errors', this.refusal()?.code ?? 'network');
+    const refusal = this.refusal();
+    // Said by an interceptor already, on the computer's own screen: the phone is sent there for the reason.
+    if (refusal === null)
+      return { outcome: 'refused', message: 'products.photos.phone_refused', params: {} };
+    const said = refusalKey('products.photos.errors', refusal.code);
     return {
       outcome: 'refused',
       message: said.key,

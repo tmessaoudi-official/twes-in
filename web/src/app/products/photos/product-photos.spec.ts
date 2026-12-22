@@ -233,6 +233,17 @@ describe('ProductPhotosSection', () => {
     });
   });
 
+  it('sends the phone to the computer’s screen for a refusal already said there, never to a lost connection', async () => {
+    await open();
+    const taker = phone.takePhotos.mock.calls[0]?.[0] as PhotoTaker;
+    facade.add.mockResolvedValue(false);
+
+    expect(await taker(new File(['x'], 'phone.jpg', { type: 'image/jpeg' }))).toMatchObject({
+      outcome: 'refused',
+      message: 'products.photos.phone_refused',
+    });
+  });
+
   it('says the lent phone can take the photo, only while one is lent', async () => {
     await open();
     expect(q('product-photos-phone')).toBeNull();

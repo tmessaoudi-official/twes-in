@@ -2087,6 +2087,7 @@
         "network": "The server is not answering. Try again in a moment."
       },
       "from_phone": "Photo added to {{name}}.",
+      "phone_refused": "The photo was not added: the computer’s screen says why.",
       "phone_hint": "The lent phone can take the photo too: it arrives here."
     },
     "saved_as": "The product was saved as {{given}}: {{shown}} was taken in the meantime.",

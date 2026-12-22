@@ -139,7 +139,7 @@ describe('QuotesFacade', () => {
 
     // A refusal is the toast's to say, never written on the page open now.
     api.restoreAttachment.mockRejectedValue(new QuotesRefused('files_full'));
-    expect(await facade.restoreAttachment('c1', 'q1', 'a1')).toBe('files_full');
+    expect(await facade.restoreAttachment('c1', 'q1', 'a1')).toMatchObject({ code: 'files_full' });
     expect(facade.error()).toBeNull();
   });
 

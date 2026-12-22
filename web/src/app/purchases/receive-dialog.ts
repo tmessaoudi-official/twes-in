@@ -70,9 +70,12 @@ export interface ReceiveDialogData {
     readonly required: boolean;
     readonly members: Promise<readonly ReceiverContact[]>;
   };
-  /** Records the receipt: nothing when it was kept, otherwise why not, the field the API named and its refusal. */
+  /**
+   * Records the receipt: nothing when it was kept, otherwise why not, the field the API named and its refusal. A null
+   * code is a refusal said elsewhere already (a receipt still being recorded, or recorded with its answer lost).
+   */
   readonly receive: (input: ReceiptInput) => Promise<{
-    code: PurchasesError | UnknownRefusal;
+    code: PurchasesError | UnknownRefusal | null;
     field: string | null;
     refusal: FieldRefusal | null;
   } | null>;
@@ -277,6 +280,7 @@ export class ReceiveDialog {
         receiver.controls.name.markAsTouched();
         return;
       }
+      if (outcome.code === null) return;
       const place =
         outcome.field === null
           ? { row: null, field: null }

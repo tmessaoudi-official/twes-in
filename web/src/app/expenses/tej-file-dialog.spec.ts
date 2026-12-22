@@ -42,7 +42,12 @@ class StaticLoader implements TranslateLoader {
 
 // docs/SPEC.md § 7, 2026-09-26: the month's TEJ file, downloaded, or why the month cannot be declared yet.
 describe('TejFileDialog', () => {
-  const facade = { tejFile: vi.fn(), busy: signal(false).asReadonly() };
+  const error = signal<string | null>(null);
+  const facade = {
+    tejFile: vi.fn(),
+    busy: signal(false).asReadonly(),
+    error: error.asReadonly(),
+  };
   const saver = { save: vi.fn() };
   const ref = { close: vi.fn() };
   const stepUp = { request: vi.fn() };
@@ -64,6 +69,7 @@ describe('TejFileDialog', () => {
 
   beforeEach(() => {
     facade.tejFile.mockReset();
+    error.set(null);
     saver.save.mockReset();
     ref.close.mockReset();
     stepUp.request.mockReset();
@@ -189,5 +195,22 @@ describe('TejFileDialog', () => {
     expect(payment?.textContent).toContain('Honoraires');
     expect(payment?.textContent).toContain('Aucun fournisseur');
     expect(payment?.textContent).toContain('Opération TEJ non indiquée');
+  });
+
+  it.each([
+    ['a failure nobody said yet', 'network', true],
+    ['one an interceptor has said already', null, false],
+  ])('says that the file was not made for %s', async (_, code, said) => {
+    facade.tejFile.mockImplementation(async () => {
+      error.set(code);
+      return null;
+    });
+    const fixture = open();
+    q(fixture.nativeElement, 'tej-download')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(q(fixture.nativeElement, 'tej-failed') !== null).toBe(said);
+    expect(ref.close).not.toHaveBeenCalled();
   });
 });

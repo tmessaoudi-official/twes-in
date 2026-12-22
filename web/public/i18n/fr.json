@@ -2087,6 +2087,7 @@
         "network": "Le serveur ne répond pas. Réessayez dans un instant."
       },
       "from_phone": "Photo ajoutée à {{name}}.",
+      "phone_refused": "La photo n’a pas été ajoutée : l’écran de l’ordinateur dit pourquoi.",
       "phone_hint": "Le téléphone prêté peut aussi prendre la photo : elle arrive ici."
     },
     "saved_as": "Le produit a été enregistré sous la référence {{given}} : {{shown}} a été prise entre-temps.",

@@ -29,6 +29,7 @@ import type { ReceiverChoice, ReceiverContact } from '../shared/receivers/receiv
 import type { ProductSelector } from '../shared/unoffered/unoffered-products-api';
 import type { UnknownRefusal } from '../shared/errors/unknown-refusal';
 import { failureOf } from '../shared/errors/unknown-refusal-api';
+import { refusedFor } from '../shared/errors/said-already';
 
 /**
  * The quotes of the company being worked in, the quote open on screen, its files and what its form offers. It is
@@ -328,17 +329,19 @@ export class QuotesFacade implements LineCatalogue {
   /**
    * A file taken off put back where it was: what « Annuler » on its toast does. The toast outlives its page, so the
    * quote is read again only while it is still the one open, and a refusal is returned for the toast to say rather
-   * than written on whatever page is open now. Null once back.
+   * than written on whatever page is open now, with the reason it names. Null once back.
    */
   async restoreAttachment(
     companyId: string,
     id: string,
     attachmentId: string,
-  ): Promise<QuotesError | UnknownRefusal | null> {
+  ): Promise<QuotesRefused | null> {
     try {
       await this.api.restoreAttachment(companyId, id, attachmentId);
     } catch (error) {
-      return codeOf(error);
+      return error instanceof QuotesRefused
+        ? error
+        : refusedFor(error, new QuotesRefused(codeOf(error)));
     }
     if (this.quoteSignal()?.id === id) await this.read(() => this.reloadFiles(companyId, id));
     return null;
