@@ -92,13 +92,17 @@ const SEPTEMBER: ReportResult = {
       key: 'energy',
       cells: { category: 'Énergie', gross: '169.000', expenses: 2 },
       previous: { category: 'Énergie', gross: '40.000', expenses: 1 },
-      drill: { list: 'expenses', filters: { category: 'energy', status: ['recorded', 'paid'] } },
+      drill: {
+        list: 'expenses',
+        filters: { category: 'energy', status: ['recorded', 'paid'] },
+        compared: false,
+      },
     },
     {
       key: 'none',
       cells: { category: null, gross: '10.000', expenses: 1 },
       previous: null,
-      drill: { list: null, filters: {} },
+      drill: { list: null, filters: {}, compared: false },
     },
   ],
   totals: { gross: '179.000', expenses: 3 },
@@ -331,7 +335,7 @@ describe('ReportPage', () => {
             key: 'rent',
             cells: { category: 'Loyer', gross: null, expenses: null },
             previous: { category: 'Loyer', gross: '300.000', expenses: 1 },
-            drill: { list: null, filters: {} },
+            drill: { list: null, filters: {}, compared: true },
           },
         ],
       },
@@ -343,6 +347,34 @@ describe('ReportPage', () => {
       '— Période comparée 300.000',
       '— Période comparée 1',
     ]);
+  });
+
+  it('opens the documents of a row only the period compared had under that period', async () => {
+    report.set({
+      status: 'ready',
+      result: {
+        ...SEPTEMBER,
+        rows: [
+          {
+            key: 'rent',
+            cells: { category: 'Loyer', gross: null, expenses: null },
+            previous: { category: 'Loyer', gross: '300.000', expenses: 1 },
+            drill: { list: null, filters: {}, compared: true },
+          },
+        ],
+      },
+    });
+    const { el } = await open(
+      '/reports/expenses-by-category?from=2026-09-01&to=2026-09-30&compare=previous',
+    );
+
+    (el.querySelector('[data-testid="report-documents-rent"]') as HTMLButtonElement).click();
+
+    expect(dialog.open.mock.calls[0]![1].data).toMatchObject({
+      row: 'rent',
+      label: 'Loyer',
+      query: { from: '2026-08-01', to: '2026-08-31' },
+    });
   });
 
   it('opens a row in its list, narrowed by the list’s own filters', async () => {

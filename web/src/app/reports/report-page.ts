@@ -297,12 +297,16 @@ export class ReportPage implements OnInit {
   protected openDocuments(row: ReportRow): void {
     const companyId = this.company()?.id;
     const query = this.query();
-    const first = this.result()?.columns[0];
-    if (!companyId || query === null || first === undefined) return;
+    const result = this.result();
+    const first = result?.columns[0];
+    if (!companyId || query === null || !result || first === undefined) return;
     const data: ReportDocumentsData = {
       companyId,
       key: this.key(),
-      query,
+      // A row only the period compared had has its documents there, none in the period on screen.
+      query: row.drill?.compared
+        ? { ...query, from: result.comparisonFrom, to: result.comparisonTo }
+        : query,
       row: row.key,
       label: this.shown(first, row.cells[first.key] ?? null),
     };

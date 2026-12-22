@@ -11,9 +11,9 @@ namespace App\Module\Reports\Application;
 
 /**
  * Reads one report over a period and, when asked, the period it is compared with, and lays the two side by side.
- * A row of the compared period that the period asked has not is kept, with nothing
- * in its figures: a customer who bought last month and not this one is the row that matters most. The totals add up the
- * figures the rows hold, which the report read from the documents; nothing is derived again.
+ * A row of the compared period that the period asked has not is kept, with nothing in its figures and its documents that
+ * period's: a customer who bought last month and not this one is the row that matters most. The totals add up the figures
+ * the rows hold, which the report read from the documents; nothing is derived again.
  */
 final readonly class RunReport
 {
@@ -40,7 +40,7 @@ final readonly class RunReport
         }
         foreach ($previous ?? [] as $row) {
             if (!isset($seen[$row->key])) {
-                $rows[] = ['row' => new ReportRow($row->key, self::labelsOnly($columns, $row->cells), $row->drill), 'previous' => $row->cells];
+                $rows[] = ['row' => new ReportRow($row->key, self::labelsOnly($columns, $row->cells), $row->drill?->ofThePeriodCompared()), 'previous' => $row->cells];
             }
         }
 

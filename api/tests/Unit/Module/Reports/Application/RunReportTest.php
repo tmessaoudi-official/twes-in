@@ -61,6 +61,9 @@ final class RunReportTest extends TestCase
         self::assertSame(['customer' => 'Gabès Bricolage', 'net' => null, 'invoices' => null], $result->rows[1]['row']->cells);
         self::assertSame(['customer' => 'Gabès Bricolage', 'net' => '75.000', 'invoices' => 3], $result->rows[1]['previous']);
         self::assertNotNull($result->rows[1]['row']->drill);
+        self::assertTrue($result->rows[1]['row']->drill->compared, 'its documents are the period compared\'s');
+        self::assertSame(['invoices', ['customerId[]' => 'c3']], [$result->rows[1]['row']->drill->list, $result->rows[1]['row']->drill->filters]);
+        self::assertFalse($result->rows[0]['row']->drill?->compared, 'a row of the period asked opens that period\'s');
     }
 
     public function testTotalsAddUpWhatTheRowsHoldAtTheirWidestScale(): void

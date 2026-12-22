@@ -207,6 +207,7 @@ describe('report view', () => {
           status: ['issued', 'partially_paid'],
           'issueDate.from': '2026-09-01',
         },
+        compared: false,
       }),
     ).toEqual({
       commands: ['/invoices'],
@@ -216,16 +217,20 @@ describe('report view', () => {
         'issueDate.from': '2026-09-01',
       },
     });
-    expect(drillLink({ list: 'stock-movements', filters: { product: 'p1' } })?.commands).toEqual([
-      '/stock/movements',
+    expect(
+      drillLink({ list: 'stock-movements', filters: { product: 'p1' }, compared: false })?.commands,
+    ).toEqual(['/stock/movements']);
+    expect(drillLink({ list: 'activity', filters: {}, compared: false })?.commands).toEqual([
+      '/company/activity',
     ]);
-    expect(drillLink({ list: 'activity', filters: {} })?.commands).toEqual(['/company/activity']);
-    expect(drillLink({ list: 'expenses', filters: {} })?.commands).toEqual(['/expenses']);
+    expect(drillLink({ list: 'expenses', filters: {}, compared: false })?.commands).toEqual([
+      '/expenses',
+    ]);
   });
 
   it('opens no list it does not know, and none for a row whose documents are the report’s own', () => {
-    expect(drillLink({ list: 'quotes', filters: {} })).toBeNull();
-    expect(drillLink({ list: null, filters: {} })).toBeNull();
+    expect(drillLink({ list: 'quotes', filters: {}, compared: false })).toBeNull();
+    expect(drillLink({ list: null, filters: {}, compared: false })).toBeNull();
   });
 
   it('opens each document on its own page', () => {

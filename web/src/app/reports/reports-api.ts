@@ -59,7 +59,7 @@ export class ReportsApi {
     };
   }
 
-  /** The documents behind one row, read over the period the report was. */
+  /** The documents behind one row, read over the days the question names. */
   async documents(
     companyId: string,
     key: string,

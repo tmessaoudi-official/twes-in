@@ -37,6 +37,8 @@ export type ReportCell = string | number | null;
 export interface ReportDrill {
   readonly list: string | null;
   readonly filters: Readonly<Record<string, string | readonly string[]>>;
+  /** Whether only the period compared had the row: its documents are that period's. */
+  readonly compared: boolean;
 }
 
 export interface ReportRow {

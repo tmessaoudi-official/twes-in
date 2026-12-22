@@ -77,9 +77,9 @@ final class ReportResource
     /**
      * Each row: its key, its cells, the same row's cells in the period compared (null with no comparison, or where that
      * period had no such row), and where its figures lead: a list and its filters, or the report's own documents (a null
-     * list), or nowhere (null).
+     * list), or nowhere (null); `compared` on a row only the period compared had, whose documents are read over that one.
      *
-     * @var list<array{key: string, cells: array<string, string|int|null>, previous: ?array<string, string|int|null>, drill: ?array{list: ?string, filters: array<string, string|list<string>>}}>
+     * @var list<array{key: string, cells: array<string, string|int|null>, previous: ?array<string, string|int|null>, drill: ?array{list: ?string, filters: array<string, string|list<string>>, compared: bool}}>
      */
     #[ApiProperty(required: true, schema: [
         'type' => 'array',
@@ -92,10 +92,11 @@ final class ReportResource
                 'previous' => ['anyOf' => [self::CELLS, ['type' => 'null']]],
                 'drill' => ['anyOf' => [[
                     'type' => 'object',
-                    'required' => ['list', 'filters'],
+                    'required' => ['list', 'filters', 'compared'],
                     'properties' => [
                         'list' => ['type' => ['string', 'null']],
                         'filters' => ['type' => 'object', 'additionalProperties' => ['anyOf' => [['type' => 'string'], ['type' => 'array', 'items' => ['type' => 'string']]]]],
+                        'compared' => ['type' => 'boolean'],
                     ],
                 ], ['type' => 'null']]],
             ],
@@ -145,9 +146,9 @@ final class ReportResource
         return array_map(static fn (ReportColumn $column): array => ['key' => $column->key, 'kind' => $column->kind->value, 'params' => (object) $column->params], $columns);
     }
 
-    /** @return ?array{list: ?string, filters: array<string, string|list<string>>} */
+    /** @return ?array{list: ?string, filters: array<string, string|list<string>>, compared: bool} */
     private static function drillOf(?ReportDrill $drill): ?array
     {
-        return null === $drill ? null : ['list' => $drill->list, 'filters' => $drill->filters];
+        return null === $drill ? null : ['list' => $drill->list, 'filters' => $drill->filters, 'compared' => $drill->compared];
     }
 }
