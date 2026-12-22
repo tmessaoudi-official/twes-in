@@ -34,7 +34,7 @@ final class TellStockKeepersTest extends TestCase
         $keeper = $this->member($memberships, 'keeper@acme.test', $acme, ['stock.read', 'stock.write']);
         $this->member($memberships, 'reader@acme.test', $acme, ['stock.read', 'delivery_note.validate']);
         $this->member($memberships, 'keeper@globex.test', $globex, ['stock.write']);
-        $tell = new TellStockKeepers($memberships, $notifications, new InMemoryEffects());
+        $tell = new TellStockKeepers($memberships, $notifications, new InMemoryEffects(), $notifications);
         $noteId = Uuid::v7();
 
         $tell->deliveryNoteLeftLinesOut($acme->getId(), $noteId, 'BL-2026-00007');
@@ -63,7 +63,7 @@ final class TellStockKeepersTest extends TestCase
         $clerk = $this->member($memberships, 'clerk@acme.test', $acme, ['invoice.issue', 'delivery_note.validate']);
         $stranger = $this->member($memberships, 'clerk@globex.test', $globex, ['invoice.issue']);
         $effects = new InMemoryEffects();
-        $tell = new TellStockKeepers($memberships, $notifications, $effects);
+        $tell = new TellStockKeepers($memberships, $notifications, $effects, $notifications);
         $invoiceId = Uuid::v7();
         $noteId = Uuid::v7();
 
@@ -80,6 +80,35 @@ final class TellStockKeepersTest extends TestCase
         self::assertSame(['document' => 'invoice', 'document_id' => $invoiceId->toRfc4122(), 'number' => 'FAC-2026-00003', 'company' => 'Acme'], $notifications->published[1]->payload);
         self::assertSame($acme->getId()->toRfc4122(), $notifications->published[1]->companyId);
         self::assertCount(3, $effects->told(), 'said in the answer too, where a request is there to answer it');
+    }
+
+    /** Goods come back after all: said to those who were told they had not, and to nobody else, once each. */
+    public function testWhoeverWasToldTheGoodsHadNotComeBackIsToldOnceThatTheyDid(): void
+    {
+        $memberships = new InMemoryMemberships();
+        $notifications = new InMemoryNotifications();
+        $acme = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
+        $keeper = $this->member($memberships, 'keeper@acme.test', $acme, ['stock.write']);
+        $clerk = $this->member($memberships, 'clerk@acme.test', $acme, ['invoice.issue']);
+        $tell = new TellStockKeepers($memberships, $notifications, new InMemoryEffects(), $notifications);
+        $creditNote = Uuid::v7();
+
+        $tell->creditLinesReturned($acme->getId(), $creditNote, 'AV-2026-00001');
+        self::assertSame([], $notifications->published, 'nobody was told anything to correct');
+
+        $tell->creditLinesNotReturned($acme->getId(), $creditNote, 'AV-2026-00001', $clerk);
+        $this->member($memberships, 'newcomer@acme.test', $acme, ['stock.write']);
+        $tell->creditLinesReturned($acme->getId(), $creditNote, 'AV-2026-00001');
+        $tell->creditLinesReturned($acme->getId(), $creditNote, 'AV-2026-00001');
+
+        self::assertSame([
+            ['user:'.$keeper->toRfc4122(), TellStockKeepers::CREDIT_LINES_NOT_RETURNED],
+            ['user:'.$clerk->toRfc4122(), TellStockKeepers::DOCUMENT_LINES_LEFT_OUT],
+            ['user:'.$keeper->toRfc4122(), TellStockKeepers::CREDIT_LINES_RETURNED],
+            ['user:'.$clerk->toRfc4122(), TellStockKeepers::DOCUMENT_LINES_RETURNED],
+        ], array_map(static fn ($n) => [$n->channel, $n->type], $notifications->published));
+        self::assertSame(['invoice_id' => $creditNote->toRfc4122(), 'number' => 'AV-2026-00001', 'company' => 'Acme'], $notifications->published[2]->payload);
+        self::assertSame(['document' => 'credit_note', 'document_id' => $creditNote->toRfc4122(), 'number' => 'AV-2026-00001', 'company' => 'Acme'], $notifications->published[3]->payload);
     }
 
     /** @param list<string> $permissions */

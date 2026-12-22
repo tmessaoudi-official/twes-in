@@ -33,7 +33,6 @@ use App\Module\DeliveryNotes\Application\Quotes\DeliverQuotes;
 use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Application\Merge\CarryMergedStock;
 use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
-use App\Module\Inventory\Application\Replay\StockMoveFailures;
 use App\Module\Inventory\Application\Reversal\TakeBackStockMovement;
 use App\Module\Inventory\Application\StockMap\DrawStockMap;
 use App\Module\Invoices\Application\Bulk\CashInvoicesInBulk;
@@ -117,7 +116,6 @@ final class CommandsAndQueriesTest extends TestCase
         TellLapsingSubscriptions::class => 'a scheduled run with no actor: it marks the end of covered time told, outside the terms and their version, and its notification is the signal',
         TellClosedCompaniesNearRemoval::class => 'a scheduled run with no actor: it marks the company told, outside its version, and its notification is the signal',
         FollowMovedTexts::class => 'the start moving a wording, unchanged, to the file its text now ships in, which no person changes; the wording\'s own change stays audited by OverrideText, and the move is logged',
-        StockMoveFailures::class => 'a stock move that failed after its document was kept, with no actor: it is logged, told to the stock keepers and staged as a live change; moving it again or saying it settled is audited',
     ];
 
     /** @var array<class-string, list<string>>|null */

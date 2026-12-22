@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace App\Module\Inventory\Application\Replay;
 
+use App\Audit\Application\AuditEntry;
+use App\Audit\Application\AuditTrail;
 use App\Module\Inventory\Domain\Model\StockMoveFailure;
 use App\Module\Inventory\Domain\Repository\StockMoveFailureRepository;
 use App\Module\Inventory\Domain\ValueObject\FailedMove;
@@ -37,6 +39,7 @@ final readonly class StockMoveFailures
         private LiveChanges $changes,
         private Transactions $transactions,
         private ClockInterface $clock,
+        private AuditTrail $audit,
     ) {
     }
 
@@ -51,5 +54,23 @@ final readonly class StockMoveFailures
             $this->failures->save(new StockMoveFailure($company, $move, $documentId, $number, $this->clock->now()));
             $this->changes->stage(new LiveChange(self::KIND, $documentId, self::FAILED, null, $companyId));
         });
+    }
+
+    /** The move was made since by another one's, with nobody asking for it: nothing is left to settle. */
+    public function madeGood(Uuid $companyId, FailedMove $move, Uuid $documentId): void
+    {
+        $this->transactions->run(function () use ($companyId, $move, $documentId): void {
+            $failure = $this->failures->of($companyId, $move, $documentId);
+            if (null !== $failure) {
+                $this->failures->remove($failure);
+                $this->audit->record(self::settledAs($failure, self::REPLAYED, null));
+            }
+        });
+    }
+
+    /** What the journal keeps of a failure settled, however it was. */
+    public static function settledAs(StockMoveFailure $failure, string $action, ?Uuid $actorUserId): AuditEntry
+    {
+        return new AuditEntry(self::KIND, $failure->getDocumentId(), $action, $actorUserId, ['move' => $failure->getMove()->value, 'number' => $failure->getNumber()], $failure->getCompany()->getId());
     }
 }

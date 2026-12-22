@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace App\Module\Inventory\Application\Replay;
 
-use App\Audit\Application\AuditEntry;
 use App\Audit\Application\AuditTrail;
 use App\Audit\Application\DeclaresAuditActions;
 use App\Audit\Domain\ValueObject\AuditScope;
@@ -89,7 +88,7 @@ final readonly class SettleStockMoveFailures implements DeclaresAuditActions
     {
         $this->transactions->run(function () use ($failure, $action, $actorUserId): void {
             $this->failures->remove($failure);
-            $this->audit->record(new AuditEntry(StockMoveFailures::KIND, $failure->getDocumentId(), $action, $actorUserId, ['move' => $failure->getMove()->value, 'number' => $failure->getNumber()], $failure->getCompany()->getId()));
+            $this->audit->record(StockMoveFailures::settledAs($failure, $action, $actorUserId));
         });
     }
 

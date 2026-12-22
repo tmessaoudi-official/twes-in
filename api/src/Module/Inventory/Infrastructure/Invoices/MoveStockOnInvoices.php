@@ -32,7 +32,8 @@ use Symfony\Component\Uid\Uuid;
  * already handed over. Where « Sortie sans stock enregistré » refuses or asks, the sale was taken out inside the issue,
  * under the stock's locks (SaleStock::takeOut): this move finds it and takes nothing more. Nothing orders the worker's
  * messages, so a credit note's return can run before its invoice's sale was moved, find no sale and bring nothing back:
- * the sale, once moved, runs again the return of every credit note correcting it.
+ * the sale, once moved, runs again the return of every credit note correcting it, and whoever was told its goods had not
+ * come back is told they did.
  */
 #[AsEventListener(event: InvoiceIssued::class)]
 final readonly class MoveStockOnInvoices
@@ -71,20 +72,31 @@ final readonly class MoveStockOnInvoices
             $this->told(fn () => $this->tell->invoiceLeftLinesOut($event->companyId, $event->invoiceId, $event->number, $event->actorId));
         }
         // A return already made finds its goods back and brings nothing twice; what one could not return was said when
-        // it ran, and is not said again here.
+        // it ran, and is not said again here, only that it is made since.
         foreach ($this->invoices->creditNotesOf($event->companyId, $event->invoiceId) as $credit) {
-            $this->returned($credit, sayLeftOut: false);
+            $this->returnedSince($credit);
         }
     }
 
     /**
      * A delivery note's move made after the credit notes of an invoice built from it: what their returns found no sale
-     * for comes back now, once, and is not said again.
+     * for comes back now, once, and what is still missing is not said again.
      */
     public function afterDeliveryNoteMoved(Uuid $companyId, Uuid $deliveryNoteId): void
     {
         foreach ($this->invoices->creditNotesOfDeliveredLines($companyId, $this->notes->linesOf($deliveryNoteId, $companyId)) as $credit) {
-            $this->returned($credit, sayLeftOut: false);
+            $this->returnedSince($credit);
+        }
+    }
+
+    /**
+     * A return run again because the sale it waited for has moved: its own failed move, if one was recorded, is settled
+     * once its goods are all back, since « À surveiller » would go on asking a person for what is done.
+     */
+    private function returnedSince(InvoiceIssued $credit): void
+    {
+        if ($this->returned($credit, sayLeftOut: false) && $this->move->allBack($credit->invoiceId, $credit->companyId, self::linesBack($credit))) {
+            $this->failures->madeGood($credit->companyId, FailedMove::CreditNote, $credit->invoiceId);
         }
     }
 
@@ -94,7 +106,7 @@ final readonly class MoveStockOnInvoices
         if (null === $event->correctsInvoiceId || [] === $event->returnedLines) {
             return true;
         }
-        $lines = array_map(static fn (InvoicedQuantity $line): DeliveredQuantity => new DeliveredQuantity($line->productId, $line->quantity, $line->unitId, $line->lotCode), $event->returnedLines);
+        $lines = self::linesBack($event);
         try {
             $reasons = $this->move->returned($event->invoiceId, $event->correctsInvoiceId, $event->companyId, $lines, $this->notes->ofLines($event->correctedSourceLineIds, $event->companyId));
         } catch (\Throwable $failure) {
@@ -110,8 +122,17 @@ final readonly class MoveStockOnInvoices
         if ([] !== $reasons && $sayLeftOut) {
             $this->told(fn () => $this->tell->creditLinesNotReturned($event->companyId, $event->invoiceId, $event->number, $event->actorId));
         }
+        if ([] === $reasons && $this->move->allBack($event->invoiceId, $event->companyId, $lines)) {
+            $this->told(fn () => $this->tell->creditLinesReturned($event->companyId, $event->invoiceId, $event->number));
+        }
 
         return true;
+    }
+
+    /** @return list<DeliveredQuantity> */
+    private static function linesBack(InvoiceIssued $credit): array
+    {
+        return array_map(static fn (InvoicedQuantity $line): DeliveredQuantity => new DeliveredQuantity($line->productId, $line->quantity, $line->unitId, $line->lotCode), $credit->returnedLines);
     }
 
     /** Telling is best effort: the failure is recorded already, and « À surveiller » shows it. */

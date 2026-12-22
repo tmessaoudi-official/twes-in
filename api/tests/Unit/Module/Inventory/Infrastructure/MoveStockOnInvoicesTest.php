@@ -199,7 +199,7 @@ final class MoveStockOnInvoicesTest extends TestCase
         );
     }
 
-    public function testACreditNoteHandledBeforeItsInvoicesSaleReturnsItsGoodsOnceTheSaleIsMovedAndIsNotSaidAgain(): void
+    public function testACreditNoteHandledBeforeItsInvoicesSaleReturnsItsGoodsOnceTheSaleIsMovedAndSaysSoOnce(): void
     {
         $invoiceId = Uuid::v7();
         [$listener] = $this->listener(new FakeTransactions());
@@ -207,7 +207,6 @@ final class MoveStockOnInvoicesTest extends TestCase
         $listener($note);
         self::assertCount(0, $this->movements->movements, 'no sale yet to bring the goods back against');
         self::assertSame([TellStockKeepers::CREDIT_LINES_NOT_RETURNED], array_map(static fn ($n) => $n->type, $this->notifications->published));
-        $this->notifications->published = [];
         $this->creditNotes = [$note];
 
         $sale = $this->issued([new InvoicedQuantity($this->laptop->getId(), '5.000', $this->piece->getId())], $invoiceId);
@@ -219,7 +218,32 @@ final class MoveStockOnInvoicesTest extends TestCase
             array_map(static fn (StockMovement $movement): array => [$movement->getKind(), $movement->getQuantity(), $movement->getSourceType(), $movement->getReversesSourceId()?->toRfc4122()], $this->movements->movements),
             'the sale, then its credit note\'s return counted against the invoice it corrects, each once',
         );
-        self::assertNotContains(TellStockKeepers::CREDIT_LINES_NOT_RETURNED, array_map(static fn ($n) => $n->type, $this->notifications->published), 'what the return could not do was said when it ran');
+        self::assertSame(
+            [TellStockKeepers::CREDIT_LINES_NOT_RETURNED, TellStockKeepers::CREDIT_LINES_RETURNED],
+            array_map(static fn ($n) => $n->type, $this->notifications->published),
+            'what the return could not do was said when it ran, and is said to be done once it is',
+        );
+    }
+
+    /** A line counted in another unit never comes back by itself: the first notice stands, whatever else came back. */
+    public function testAReturnStillMissingALineOnceItsSaleIsMovedNeverSaysTheGoodsCameBack(): void
+    {
+        $invoiceId = Uuid::v7();
+        $kilogram = Unit::create($this->company, 'KGM', 'Kilogramme', 3, 2, new \DateTimeImmutable());
+        [$listener] = $this->listener(new FakeTransactions());
+        $note = $this->issued([], type: InvoiceType::CreditNote, corrects: $invoiceId, returned: [
+            new InvoicedQuantity($this->laptop->getId(), '2.000', $this->piece->getId()),
+            new InvoicedQuantity($this->laptop->getId(), '1.000', $kilogram->getId()),
+        ]);
+        $listener($note);
+        $this->creditNotes = [$note];
+
+        $sale = $this->issued([new InvoicedQuantity($this->laptop->getId(), '5.000', $this->piece->getId())], $invoiceId);
+        $listener($sale);
+        $listener($sale);
+
+        self::assertCount(2, $this->movements->movements, 'the sale and what could come back');
+        self::assertSame([TellStockKeepers::CREDIT_LINES_NOT_RETURNED], array_map(static fn ($n) => $n->type, $this->notifications->published));
     }
 
     /**
@@ -374,7 +398,7 @@ final class MoveStockOnInvoicesTest extends TestCase
             }
         };
 
-        return [new MoveStockOnInvoices($move, new TellStockKeepers($memberships, $this->notifications, $this->effects), $logger, $notes, $this->recorded(), $invoices), $logger];
+        return [new MoveStockOnInvoices($move, new TellStockKeepers($memberships, $this->notifications, $this->effects, $this->notifications), $logger, $notes, $this->recorded(), $invoices), $logger];
     }
 
     /**
@@ -392,6 +416,6 @@ final class MoveStockOnInvoicesTest extends TestCase
         $companies = new InMemoryCompanies();
         $companies->save($this->company);
 
-        return new StockMoveFailures($this->failures, $companies, new RecordingLiveChanges(), new FakeTransactions(), new MockClock('2026-09-15 10:00:00'));
+        return new StockMoveFailures($this->failures, $companies, new RecordingLiveChanges(), new FakeTransactions(), new MockClock('2026-09-15 10:00:00'), new InMemoryAuditTrail(new FakeTransactions()));
     }
 }

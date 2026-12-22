@@ -13,6 +13,7 @@ use App\Shared\Application\Effect;
 use App\Shared\Application\Effects;
 use App\Shared\Application\Notification;
 use App\Shared\Application\Notifications;
+use App\Shared\Application\NotificationsTold;
 use App\Tenancy\Domain\Model\Membership;
 use App\Tenancy\Domain\Repository\MembershipRepository;
 use Symfony\Component\Uid\Uuid;
@@ -39,6 +40,8 @@ final readonly class TellStockKeepers
     public const string INVOICE_MOVED_NO_STOCK = 'stock.invoice_moved_no_stock';
     /** A credit note's returned lines brought back nothing, or less than they said. */
     public const string CREDIT_LINES_NOT_RETURNED = 'stock.credit_lines_not_returned';
+    /** They all came back since, the sale they were returned from having been moved after: told to those told otherwise. */
+    public const string CREDIT_LINES_RETURNED = 'stock.credit_lines_returned';
     /** Returning a credit note's goods failed and nothing came back. */
     public const string CREDIT_MOVED_NO_STOCK = 'stock.credit_moved_no_stock';
 
@@ -53,10 +56,12 @@ final readonly class TellStockKeepers
     public const string DOCUMENT_NOT_MOVED = 'stock.document_not_moved';
     /** The same, told to whoever acted when no request answers it and they do not keep the stock: some lines moved none. */
     public const string DOCUMENT_LINES_LEFT_OUT = 'stock.document_lines_left_out';
+    /** A credit note's goods all came back since: told to whoever acted, told otherwise before. */
+    public const string DOCUMENT_LINES_RETURNED = 'stock.document_lines_returned';
     /** The same: nothing moved. */
     public const string DOCUMENT_MOVED_NO_STOCK = 'stock.document_moved_no_stock';
 
-    public function __construct(private MembershipRepository $memberships, private Notifications $notifications, private Effects $effects)
+    public function __construct(private MembershipRepository $memberships, private Notifications $notifications, private Effects $effects, private NotificationsTold $told)
     {
     }
 
@@ -108,6 +113,14 @@ final readonly class TellStockKeepers
         $this->notMoved($companyId, $creditNoteId, 'credit_note', 'left_out', $number, $actor);
     }
 
+    /** Follows what a credit note's return could not do once its goods all came back: to those told it, still members, once. */
+    public function creditLinesReturned(Uuid $companyId, Uuid $creditNoteId, string $number): void
+    {
+        $id = $creditNoteId->toRfc4122();
+        $this->follow($companyId, [self::CREDIT_LINES_NOT_RETURNED, self::CREDIT_MOVED_NO_STOCK], self::CREDIT_LINES_RETURNED, 'invoice_id', ['invoice_id' => $id, 'number' => $number]);
+        $this->follow($companyId, [self::DOCUMENT_LINES_LEFT_OUT, self::DOCUMENT_MOVED_NO_STOCK], self::DOCUMENT_LINES_RETURNED, 'document_id', ['document' => 'credit_note', 'document_id' => $id, 'number' => $number]);
+    }
+
     public function creditMovedNoStock(Uuid $companyId, Uuid $creditNoteId, string $number, ?Uuid $actor = null): void
     {
         $this->tellAll($companyId, self::CREDIT_MOVED_NO_STOCK, ['invoice_id' => $creditNoteId->toRfc4122(), 'number' => $number], null);
@@ -128,6 +141,25 @@ final readonly class TellStockKeepers
             if ($membership->getUser()->getId()->equals($actor) && !$membership->getRole()->grants(self::PERMISSION)) {
                 $type = 'failed' === $outcome ? self::DOCUMENT_MOVED_NO_STOCK : self::DOCUMENT_LINES_LEFT_OUT;
                 $this->notifications->publish(new Notification('user:'.$actor->toRfc4122(), $type, ['document' => $document, 'document_id' => $documentId->toRfc4122(), 'number' => $number, 'company' => self::company($membership)], $companyId->toRfc4122()));
+            }
+        }
+    }
+
+    /**
+     * @param list<string>          $said    the kinds of the notices followed
+     * @param array<string, string> $payload what the notice following them says, `$field` naming the record they are about
+     */
+    private function follow(Uuid $companyId, array $said, string $since, string $field, array $payload): void
+    {
+        $ids = fn (string $type): array => array_map(static fn (Uuid $id): string => $id->toRfc4122(), $this->told->toldOf($type, $companyId, [$field => $payload[$field]]));
+        $waiting = array_diff(array_merge(...array_map($ids, $said)), $ids($since));
+        if ([] === $waiting) {
+            return;
+        }
+        foreach ($this->memberships->ofCompany($companyId) as $membership) {
+            $user = $membership->getUser()->getId()->toRfc4122();
+            if (\in_array($user, $waiting, true)) {
+                $this->notifications->publish(new Notification('user:'.$user, $since, [...$payload, 'company' => self::company($membership)], $companyId->toRfc4122()));
             }
         }
     }

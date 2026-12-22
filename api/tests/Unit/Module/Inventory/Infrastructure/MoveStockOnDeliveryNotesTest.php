@@ -174,7 +174,7 @@ final class MoveStockOnDeliveryNotesTest extends TestCase
             }
         };
 
-        $tell = new TellStockKeepers($memberships, $this->notifications, $this->effects);
+        $tell = new TellStockKeepers($memberships, $this->notifications, $this->effects, $this->notifications);
         $invoices = new MoveStockOnInvoices($move, $tell, $logger, new NoSourceDeliveryNotes(), $this->recorded(), new NoIssuedInvoices());
 
         return [new MoveStockOnDeliveryNotes($move, $tell, $logger, $this->recorded(), $invoices), $logger];
@@ -192,6 +192,6 @@ final class MoveStockOnDeliveryNotesTest extends TestCase
         $companies = new InMemoryCompanies();
         $companies->save($this->company);
 
-        return new StockMoveFailures($this->failures, $companies, new RecordingLiveChanges(), new FakeTransactions(), new MockClock('2026-09-15 10:00:00'));
+        return new StockMoveFailures($this->failures, $companies, new RecordingLiveChanges(), new FakeTransactions(), new MockClock('2026-09-15 10:00:00'), new InMemoryAuditTrail(new FakeTransactions()));
     }
 }

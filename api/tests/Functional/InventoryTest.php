@@ -721,6 +721,25 @@ final class InventoryTest extends ApiTestCase
         );
         static::getContainer()->get(MoveStockOnInvoices::class)($issued);
         self::assertSame(['9.000'], array_column($this->levels(), 'quantity'), 'the sale moved again brings nothing back twice');
+        self::assertSame(
+            [['type' => 'stock.credit_lines_not_returned', 'told' => 1], ['type' => 'stock.credit_lines_returned', 'told' => 1]],
+            $this->em()->getConnection()->fetchAllAssociative("SELECT type, count(*) AS told FROM inbox_item WHERE type LIKE 'stock.credit%' AND payload->>'invoice_id' = ? GROUP BY type ORDER BY type", [$credit]),
+            'whoever was told the goods had not come back is told, once, that they did',
+        );
+    }
+
+    /** The credit note's own return failed too: once the sale's move brings its goods back, nothing is left to watch. */
+    public function testAFailedReturnTheSalesMoveMadeGoodLeavesNothingToWatch(): void
+    {
+        [$note, , $credit] = $this->creditNoteBeforeItsNotesMove();
+        $this->failedMove($credit, 'credit_note');
+        $this->failedMove($note, 'delivery_note');
+
+        self::assertSame(0, $this->replay([$this->company->getId()->toRfc4122(), $note])->getStatusCode());
+
+        self::assertSame(['9.000'], array_column($this->levels(), 'quantity'));
+        self::assertSame([], $this->em()->getConnection()->fetchFirstColumn('SELECT move FROM stock_move_failure'), 'the return is made: « À surveiller » no longer lists it');
+        self::assertSame(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM audit_log WHERE action = 'stock.move_replayed' AND entity_id = ?", [$credit]));
     }
 
     public function testACreditNotesReturnHandledBeforeTheDeliveryNoteMoveItCorrectsComesBackOnceTheNoteMoves(): void

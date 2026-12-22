@@ -87,6 +87,7 @@ describe('stock notifications', () => {
       'stock.delivery_note_lines_left_out',
       'stock.invoice_lines_left_out',
       'stock.credit_lines_not_returned',
+      'stock.credit_lines_returned',
       'stock.count_difference',
       'stock.imported',
     ]) {

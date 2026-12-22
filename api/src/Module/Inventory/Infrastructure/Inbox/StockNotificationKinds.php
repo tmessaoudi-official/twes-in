@@ -32,6 +32,7 @@ final readonly class StockNotificationKinds implements DeclaresNotificationKinds
             TellStockKeepers::INVOICE_LINES_LEFT_OUT,
             TellStockKeepers::INVOICE_MOVED_NO_STOCK,
             TellStockKeepers::CREDIT_LINES_NOT_RETURNED,
+            TellStockKeepers::CREDIT_LINES_RETURNED,
             TellStockKeepers::CREDIT_MOVED_NO_STOCK,
             TellStockKeepers::COUNT_DIFFERENCE,
             TellStockKeepers::IMPORTED,
@@ -40,6 +41,7 @@ final readonly class StockNotificationKinds implements DeclaresNotificationKinds
             // Told to whoever issued, validated or cancelled the document when they do not keep the stock: any member may
             // be the one who acted, so no permission narrows it.
             new NotificationKind(TellStockKeepers::DOCUMENT_LINES_LEFT_OUT, NotificationAudience::Company, InventoryModule::KEY),
+            new NotificationKind(TellStockKeepers::DOCUMENT_LINES_RETURNED, NotificationAudience::Company, InventoryModule::KEY),
             new NotificationKind(TellStockKeepers::DOCUMENT_MOVED_NO_STOCK, NotificationAudience::Company, InventoryModule::KEY),
         ];
     }
