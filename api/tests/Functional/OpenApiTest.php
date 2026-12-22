@@ -21,6 +21,14 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  */
 final class OpenApiTest extends KernelTestCase
 {
+    /** Codes of the Identity context whose routes the contract does not describe: strike one off when its route enters it. */
+    private const array ON_ROUTES_LEFT_OUT = [
+        'link_not_usable' => '/api/auth/password/reset',
+        'platform_operator' => '/api/auth/account',
+        'session_not_found' => '/api/auth/sessions/{id}',
+        'sole_owner' => '/api/auth/account',
+    ];
+
     public function testTheAuthEndpointsAndTheMeShapeAreInTheContract(): void
     {
         self::bootKernel();
@@ -81,6 +89,47 @@ final class OpenApiTest extends KernelTestCase
         self::assertIsArray($company);
         self::assertIsArray($company['anyOf'] ?? null);
         self::assertContains(['type' => 'null'], $company['anyOf'], 'company is required but may be null');
+    }
+
+    /**
+     * The web words every code `AuthError` names or fails its type-check, so a code answered and left out of it reaches a
+     * screen unworded: each `{error: <code>}` the Identity context writes is in the enum.
+     */
+    public function testEveryCodeTheAuthEndpointsAnswerIsInTheContract(): void
+    {
+        self::bootKernel();
+        $openApi = static::getContainer()->get(OpenApiFactoryInterface::class)();
+        $schemas = json_decode(json_encode($openApi->getComponents()->getSchemas(), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($schemas);
+        $named = $schemas['AuthError']['properties']['error']['enum'] ?? null;
+        self::assertIsArray($named);
+
+        $answered = self::codesTheIdentityContextAnswers();
+
+        self::assertGreaterThanOrEqual(25, \count($answered), 'the sweep reads the codes');
+        self::assertSame([], array_values(array_diff($answered, $named, array_keys(self::ON_ROUTES_LEFT_OUT))), 'answered, and not in AuthError');
+        self::assertSame([], array_values(array_diff(array_keys(self::ON_ROUTES_LEFT_OUT), $answered)), 'listed, and answered no more');
+        foreach (self::ON_ROUTES_LEFT_OUT as $code => $path) {
+            self::assertNull($openApi->getPaths()->getPath($path), "$path is in the contract now: name $code there");
+        }
+    }
+
+    public function testTheProofOfACompanysEntryNamesWhatItReads(): void
+    {
+        self::bootKernel();
+        $openApi = static::getContainer()->get(OpenApiFactoryInterface::class)();
+        $content = $openApi->getPaths()->getPath('/api/companies/{companyId}/proof')?->getPost()?->getRequestBody()?->getContent()['application/json'] ?? null;
+        self::assertInstanceOf(MediaType::class, $content);
+        self::assertSame(['$ref' => '#/components/schemas/CompanyProofPassword'], $content->getSchema()?->getArrayCopy());
+
+        $schemas = json_decode(json_encode($openApi->getComponents()->getSchemas(), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($schemas);
+        $body = $schemas['CompanyProofPassword'] ?? null;
+        self::assertIsArray($body);
+        self::assertSame('object', $body['type'] ?? null);
+        self::assertSame(['password'], $body['required'] ?? null);
+        self::assertIsArray($body['properties'] ?? null);
+        self::assertSame(['password', 'code'], array_keys($body['properties']));
     }
 
     /** A duration the operator sets is said in the contract as the operator set it, never as the value shipped. */
@@ -237,5 +286,45 @@ final class OpenApiTest extends KernelTestCase
         }
 
         return $names;
+    }
+
+    /**
+     * A code written out, a constant, or what the line's `// error-codes:` comment names (scripts/gates/error-codes.sh holds
+     * every code made at run time to one): a constant, or a class whose constants are the codes.
+     *
+     * @return list<string>
+     */
+    private static function codesTheIdentityContextAnswers(): array
+    {
+        $root = \dirname(__DIR__, 2).'/src/Identity';
+        $files = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            if ($file instanceof \SplFileInfo && 'php' === $file->getExtension()) {
+                $files[$file->getBasename('.php')] = 'App\\Identity\\'.str_replace('/', '\\', substr($file->getPathname(), \strlen($root) + 1, -4));
+            }
+        }
+        $codes = [];
+        foreach ($files as $name => $class) {
+            $source = (string) file_get_contents($root.'/'.str_replace('\\', '/', substr($class, \strlen('App\\Identity\\'))).'.php');
+            preg_match_all("/JsonResponse\\(\\[\\s*'error' => '(\\w+)'/", $source, $written);
+            preg_match_all("/JsonResponse\\(\\[\\s*'error' => (\\w+::\\w+)\\]/", $source, $constants);
+            preg_match_all('/\/\/ error-codes: (.+)/', $source, $made);
+            $codes = [...$codes, ...$written[1]];
+            foreach ([...$constants[1], ...explode(' ', trim(implode(' ', $made[1])))] as $token) {
+                if ('' === $token) {
+                    continue;
+                }
+                [$holder, $constant] = [...explode('::', $token), null];
+                $holder = 'self' === $holder ? $class : $files[$holder] ?? null;
+                self::assertNotNull($holder, "$name names $token, a class of another context: read it here too");
+                self::assertTrue(class_exists($holder));
+                $values = new \ReflectionClass($holder)->getConstants();
+                $codes = [...$codes, ...array_values(null === $constant ? $values : [$values[$constant]])];
+            }
+        }
+        $codes = array_values(array_unique(array_filter($codes, is_string(...))));
+        sort($codes);
+
+        return $codes;
     }
 }

@@ -5,6 +5,7 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, Observable } from 'rxjs';
 import type {
   AuthError,
+  CompanyProofPassword,
   DemoAvailability as ApiDemoAvailability,
   DemoEntry,
   LoginRequest,
@@ -55,7 +56,14 @@ const STAGES: readonly CompanySubscription['stage'][] = [
  * so it is worded before it ships rather than said by its code. A type alone, it costs the first page nothing.
  */
 type NoneUnworded<Unworded extends never> = Unworded;
-export type AuthCodesWorded = NoneUnworded<Exclude<AuthError['error'], LoginError>>;
+export type AuthCodesWorded = NoneUnworded<Exclude<AuthError['error'], LoginError | NamedByCode>>;
+
+/**
+ * Codes no form of these pages words, read as an `UnknownRefusal`, whose one sentence names them: the customer screen's
+ * hold, which its interceptor answers by going to the screen, a switch sent without its value, and the proof of a company
+ * the person left meanwhile.
+ */
+type NamedByCode = 'customer_screen_locked' | 'enabled_required' | 'not_found';
 
 /** Thrown by the adapter when the API refuses; carries the stable error code the API answered with. */
 export class AuthRefused extends Error {
@@ -267,7 +275,7 @@ export class AuthApi {
 
   /** Proves this sign-in for a company with the password, and the authenticator code where the company asks it. */
   async proveCompany(companyId: string, password: string, code: string | null): Promise<void> {
-    const body = code === null ? { password } : { password, code };
+    const body: CompanyProofPassword = code === null ? { password } : { password, code };
     await send(this.http.post<void>(`/api/companies/${companyId}/proof`, body));
   }
 

@@ -19,6 +19,8 @@ use ApiPlatform\OpenApi\Model\Response;
 use ApiPlatform\OpenApi\OpenApi;
 use App\Identity\Application\Login\PasskeySignInRefused;
 use App\Identity\Infrastructure\ApiPlatform\Resource\Me;
+use App\Identity\Infrastructure\CustomerScreen\CustomerScreenLockListener;
+use App\Identity\Infrastructure\Security\UserChecker;
 use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -66,7 +68,7 @@ final readonly class OpenApiExtras implements OpenApiFactoryInterface
             'properties' => [
                 'error' => [
                     'type' => 'string',
-                    'enum' => ['invalid_credentials', 'account_locked', 'account_disabled', 'too_many_attempts', 'authentication_required', 'csrf_token_missing', 'csrf_token_invalid', 'mfa_not_pending', 'invalid_code', 'mfa_enrolment_required', 'mfa_already_enrolled', 'invalid_passkey', 'mfa_last_factor', 'mfa_authenticator_required', 'passkey_not_found', 'demo_off', 'demo_busy', 'unknown_country', 'demo_refused', 'passkey_required', PasskeySignInRefused::OFF, PasskeySignInRefused::NEEDS_AUTHENTICATOR, PasskeySignInRefused::NEEDS_PASSKEY],
+                    'enum' => ['invalid_credentials', 'account_locked', 'account_disabled', 'too_many_attempts', 'authentication_required', 'csrf_token_missing', 'csrf_token_invalid', 'mfa_not_pending', 'invalid_code', 'mfa_enrolment_required', 'mfa_already_enrolled', 'invalid_passkey', 'mfa_last_factor', 'mfa_authenticator_required', 'passkey_not_found', 'demo_off', 'demo_busy', 'unknown_country', 'demo_refused', 'passkey_required', PasskeySignInRefused::OFF, PasskeySignInRefused::NEEDS_AUTHENTICATOR, PasskeySignInRefused::NEEDS_PASSKEY, 'step_up_required', 'step_up_exhausted', 'totp_not_enrolled', 'enabled_required', 'not_found', CustomerScreenLockListener::LOCKED, UserChecker::OPERATOR_OUTSIDE],
                 ],
             ],
         ]);
@@ -190,6 +192,14 @@ final readonly class OpenApiExtras implements OpenApiFactoryInterface
                 'code' => ['type' => 'string', 'description' => 'The authenticator code, where Me.stepUpProof.code asks one beside the password'],
             ],
         ]);
+        $schemas['CompanyProofPassword'] = new \ArrayObject([
+            'type' => 'object',
+            'required' => ['password'],
+            'properties' => [
+                'password' => ['type' => 'string', 'description' => "The signed-in account's own password."],
+                'code' => ['type' => 'string', 'description' => 'The authenticator code, where Me.companyProof.code asks one beside the password'],
+            ],
+        ]);
         $schemas['MfaPending'] = new \ArrayObject([
             'type' => 'object',
             'required' => ['mfaRequired'],
@@ -231,6 +241,7 @@ final readonly class OpenApiExtras implements OpenApiFactoryInterface
             responses: [
                 '200' => $jsonOf('MfaEnrolment', 'A pending secret; not in force until confirmed'),
                 '401' => $errorResponse('Not signed in'),
+                '403' => $errorResponse('No fresh proof of who is at the screen (step_up_required)'),
                 '409' => $errorResponse('An authenticator is already in force'),
             ],
             summary: 'Start enrolling an authenticator',
@@ -364,6 +375,7 @@ final readonly class OpenApiExtras implements OpenApiFactoryInterface
             responses: [
                 '200' => $jsonOf('PublicKeyCredentialOptionsJson', \sprintf('Creation options, answerable once within %s (app.mfa.pending_ttl)', $this->pendingTtl)),
                 '401' => $errorResponse('Not signed in'),
+                '403' => $errorResponse('No fresh proof of who is at the screen (step_up_required)'),
             ],
             summary: 'Start registering a passkey',
         )));
@@ -373,6 +385,7 @@ final readonly class OpenApiExtras implements OpenApiFactoryInterface
             responses: [
                 '204' => new Response('Removed'),
                 '401' => $errorResponse('Not signed in'),
+                '403' => $errorResponse('No fresh proof of who is at the screen (step_up_required)'),
                 '404' => $errorResponse('No such passkey on this account'),
                 '409' => $errorResponse('The last factor of an account a company requires to have one'),
             ],
@@ -516,11 +529,7 @@ final readonly class OpenApiExtras implements OpenApiFactoryInterface
             ],
             summary: 'Enter a company with the password, and the authenticator code where it requires one',
             parameters: $proofParameters,
-            requestBody: new RequestBody('The password, and the code where the company asks one (Me.companyProof.code)', new \ArrayObject(['application/json' => new MediaType(new \ArrayObject(['schema' => new \ArrayObject([
-                'type' => 'object',
-                'required' => ['password'],
-                'properties' => ['password' => ['type' => 'string'], 'code' => ['type' => 'string']],
-            ])]))]), true),
+            requestBody: new RequestBody('The password, and the code where the company asks one (Me.companyProof.code)', new \ArrayObject(['application/json' => new MediaType(new \ArrayObject(['$ref' => '#/components/schemas/CompanyProofPassword']))]), true),
         )));
         $openApi->getPaths()->addPath('/api/companies/{companyId}/proof/passkey/options', new PathItem(post: new Operation(
             operationId: 'companyProofPasskeyOptions',
