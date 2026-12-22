@@ -47,7 +47,7 @@
     "rxjs": "~7.8.0",
     "three": "^0.188.0",
     "tslib": "^2.9.1",
-    "zxing-wasm": "3.1.6"
+    "zxing-wasm": "3.1.9"
   },
   "devDependencies": {
     "@angular/build": "^22.3.2",
@@ -73,8 +73,10 @@
   },
   "overrides": {
     "cross-spawn": "7.1.2",
-    "js-yaml": "4.3.2",
-    "vite": "8.3.3"
+    "js-yaml": "4.3.3",
+    "@hey-api/shared": {
+      "semver": "7.8.6"
+    }
   },
   "allowScripts": {
     "@parcel/watcher": false,

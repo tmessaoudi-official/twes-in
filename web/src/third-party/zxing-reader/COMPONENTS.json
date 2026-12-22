@@ -1,9 +1,9 @@
 {
   "package": "zxing-wasm",
-  "version": "3.1.6",
-  "integrity": "sha512-mU7UNuvl+hOT+nlSOQTMHZ2tM8lRMsbjDIp5IO/+HmBl/FOq77q0OSZPJ3cm42A9c1MKU6Uve67FiGdkhsrT9g==",
+  "version": "3.1.9",
+  "integrity": "sha512-JcAPYEebzxAg739eg3d3x9CQEFFDL/kjeFExjAT976w2ULqdOz5spxSZhi+QC/Ge8vF6Q8jGHhNsjGtoNSeu/Q==",
   "file": "dist/reader/zxing_reader.wasm",
-  "audit": "zxing-cpp 2c3dcfeffa7878950a58c1703c86774a428b0c91 (ZXING_CPP_COMMIT), wasm sha256 5003fb4b88c4fbd1fd518a2fd8c8ad365c519e183a08c03a322dddfea3cea84e (ZXING_WASM_SHA256); read 2026-10-21: the 11 commits since the previous audited commit add no file, the code they touch is zxing-cpp's own (bounds checks, a heap-buffer-overflow fix in ReadBarcode, the PDF417 writer), the wrapper now compiles stb_image from its own StbImage.cpp, the reader linking stb_image alone, the package ships the same LICENSE, and the wasm carries the same component markers",
+  "audit": "zxing-cpp 16f1d281f280700abb73ea14b16f6af197a98a09 (ZXING_CPP_COMMIT), wasm sha256 98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1 (ZXING_WASM_SHA256); read 2026-12-22: the 48 commits since the previous audited commit add no source file and no dependency, the code they touch is zxing-cpp's own readers and writers and its libzueci copy, whose licences and holders are unchanged (years extended), stb_image is now pinned to v2.32, the same header; the wrapper ships the same LICENSE and the wasm carries the same component markers",
   "components": [
     {
       "name": "zxing-wasm (JavaScript wrapper)",
@@ -26,7 +26,7 @@
     {
       "name": "libzueci",
       "licence": "BSD-3-Clause",
-      "copyright": "Copyright (C) 2022 gitlost",
+      "copyright": "Copyright (C) 2022-2026 gitlost",
       "text": "LICENSE.libzueci.txt"
     },
     {

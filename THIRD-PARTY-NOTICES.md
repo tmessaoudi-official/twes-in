@@ -178,7 +178,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | webmozart/assert | 2.6.0 | MIT | runtime |
 | willdurand/negotiation | 3.1.0 | MIT | runtime |
 
-## web (npm) — 41 runtime, 588 dev
+## web (npm) — 39 runtime, 588 dev
 
 | Package | Version | Licence | Role |
 |---|---|---|---|
@@ -392,36 +392,37 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | @protobufjs/path | 1.1.2 | BSD-3-Clause | runtime |
 | @protobufjs/pool | 1.1.0 | BSD-3-Clause | runtime |
 | @protobufjs/utf8 | 1.1.2 | BSD-3-Clause | runtime |
-| @rolldown/binding-android-arm-eabi | 1.2.16 | MIT | dev |
+| @rolldown/binding-android-arm-eabi | 1.2.19 | MIT | dev |
 | @rolldown/binding-android-arm-eabi | 1.3.1 | MIT | dev |
-| @rolldown/binding-android-arm64 | 1.2.16 | MIT | dev |
+| @rolldown/binding-android-arm64 | 1.2.19 | MIT | dev |
 | @rolldown/binding-android-arm64 | 1.3.1 | MIT | dev |
-| @rolldown/binding-darwin-arm64 | 1.2.16 | MIT | dev |
+| @rolldown/binding-darwin-arm64 | 1.2.19 | MIT | dev |
 | @rolldown/binding-darwin-arm64 | 1.3.1 | MIT | dev |
-| @rolldown/binding-darwin-x64 | 1.2.16 | MIT | dev |
+| @rolldown/binding-darwin-x64 | 1.2.19 | MIT | dev |
 | @rolldown/binding-darwin-x64 | 1.3.1 | MIT | dev |
-| @rolldown/binding-freebsd-x64 | 1.2.16 | MIT | dev |
+| @rolldown/binding-freebsd-x64 | 1.2.19 | MIT | dev |
 | @rolldown/binding-freebsd-x64 | 1.3.1 | MIT | dev |
-| @rolldown/binding-linux-arm-gnueabihf | 1.2.16 | MIT | dev |
+| @rolldown/binding-linux-arm-gnueabihf | 1.2.19 | MIT | dev |
 | @rolldown/binding-linux-arm-gnueabihf | 1.3.1 | MIT | dev |
-| @rolldown/binding-linux-arm64-gnu | 1.2.16 | MIT | dev |
+| @rolldown/binding-linux-arm64-gnu | 1.2.19 | MIT | dev |
 | @rolldown/binding-linux-arm64-gnu | 1.3.1 | MIT | dev |
-| @rolldown/binding-linux-arm64-musl | 1.2.16 | MIT | dev |
+| @rolldown/binding-linux-arm64-musl | 1.2.19 | MIT | dev |
 | @rolldown/binding-linux-arm64-musl | 1.3.1 | MIT | dev |
-| @rolldown/binding-linux-ppc64-gnu | 1.2.16 | MIT | dev |
+| @rolldown/binding-linux-ppc64-gnu | 1.2.19 | MIT | dev |
 | @rolldown/binding-linux-ppc64-gnu | 1.3.1 | MIT | dev |
-| @rolldown/binding-linux-s390x-gnu | 1.2.16 | MIT | dev |
+| @rolldown/binding-linux-s390x-gnu | 1.2.19 | MIT | dev |
 | @rolldown/binding-linux-s390x-gnu | 1.3.1 | MIT | dev |
-| @rolldown/binding-linux-x64-gnu | 1.2.16 | MIT | dev |
+| @rolldown/binding-linux-x64-gnu | 1.2.19 | MIT | dev |
 | @rolldown/binding-linux-x64-gnu | 1.3.1 | MIT | dev |
-| @rolldown/binding-linux-x64-musl | 1.2.16 | MIT | dev |
+| @rolldown/binding-linux-x64-musl | 1.2.19 | MIT | dev |
 | @rolldown/binding-linux-x64-musl | 1.3.1 | MIT | dev |
-| @rolldown/binding-openharmony-arm64 | 1.2.16 | MIT | dev |
+| @rolldown/binding-openharmony-arm64 | 1.2.19 | MIT | dev |
 | @rolldown/binding-openharmony-arm64 | 1.3.1 | MIT | dev |
+| @rolldown/binding-wasm32-wasi | 1.2.19 | MIT | dev |
 | @rolldown/binding-wasm32-wasi | 1.3.1 | MIT | dev |
-| @rolldown/binding-win32-arm64-msvc | 1.2.16 | MIT | dev |
+| @rolldown/binding-win32-arm64-msvc | 1.2.19 | MIT | dev |
 | @rolldown/binding-win32-arm64-msvc | 1.3.1 | MIT | dev |
-| @rolldown/binding-win32-x64-msvc | 1.2.16 | MIT | dev |
+| @rolldown/binding-win32-x64-msvc | 1.2.19 | MIT | dev |
 | @rolldown/binding-win32-x64-msvc | 1.3.1 | MIT | dev |
 | @rolldown/pluginutils | 1.1.0 | MIT | dev |
 | @schematics/angular | 22.3.2 | MIT | dev |
@@ -623,7 +624,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | isexe | 2.0.0 | ISC | dev |
 | jiti | 2.7.0 | MIT | dev |
 | js-tokens | 10.0.0 | MIT | dev |
-| js-yaml | 4.3.2 | MIT | dev |
+| js-yaml | 4.3.3 | MIT | dev |
 | jsdom | 31.3.0 | MIT | dev |
 | jsesc | 3.1.0 | MIT | dev |
 | json-schema-traverse | 0.4.1 | MIT | dev |
@@ -714,7 +715,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | require-from-string | 2.0.2 | MIT | dev |
 | resolve-pkg-maps | 1.0.0 | MIT | dev |
 | restore-cursor | 5.1.0 | MIT | dev |
-| rolldown | 1.2.16 | MIT | dev |
+| rolldown | 1.2.19 | MIT | dev |
 | rolldown | 1.3.1 | MIT | dev |
 | rolldown-plugin-dts | 0.30.1 | MIT | dev |
 | run-applescript | 7.1.0 | MIT | dev |
@@ -741,7 +742,6 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | sass-embedded-win32-arm64 | 1.108.2 | MIT | dev |
 | sass-embedded-win32-x64 | 1.108.2 | MIT | dev |
 | saxes | 6.0.0 | ISC | dev |
-| semver | 7.8.4 | ISC | dev |
 | semver | 7.8.6 | ISC | dev |
 | shebang-command | 2.0.0 | MIT | dev |
 | shebang-regex | 3.0.0 | MIT | dev |
@@ -761,7 +761,6 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | supports-color | 8.1.1 | MIT | dev |
 | sync-child-process | 1.1.1 | MIT | dev |
 | sync-message-port | 1.2.0 | MIT | dev |
-| tagged-tag | 1.0.0 | MIT | runtime |
 | tailwindcss | 4.3.5 | MIT | dev |
 | tapable | 2.3.3 | MIT | dev |
 | three | 0.188.0 | MIT | runtime |
@@ -776,7 +775,6 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | tslib | 2.8.1 | 0BSD | dev |
 | tslib | 2.9.1 | 0BSD | runtime |
 | type-check | 0.4.0 | MIT | dev |
-| type-fest | 5.10.0 | (MIT OR CC0-1.0) | runtime |
 | typescript | 6.0.3 | Apache-2.0 | dev |
 | typescript-eslint | 8.77.0 | MIT | dev |
 | undici | 8.14.1 | MIT | dev |
@@ -786,7 +784,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | validate-npm-package-name | 8.0.0 | ISC | dev |
 | varint | 6.0.0 | MIT | dev |
 | verkit | 0.5.0 | MIT | dev |
-| vite | 8.3.3 | MIT | dev |
+| vite | 8.3.8 | MIT | dev |
 | vitest | 5.1.2 | MIT | dev |
 | w3c-xmlserializer | 6.0.0 | MIT | dev |
 | wawoff2 | 2.0.1 | MIT | dev |
@@ -810,7 +808,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | yoctocolors | 2.2.0 | MIT | dev |
 | yuku | 0.27.0 | MIT | dev |
 | zod | 4.6.7 | MIT | runtime |
-| zxing-wasm | 3.1.6 | MIT | runtime |
+| zxing-wasm | 3.1.9 | MIT | runtime |
 
 ## Vendored fonts — 3
 
@@ -1012,7 +1010,7 @@ A package whose lock entry names one licence while it ships another text too, as
    END OF TERMS AND CONDITIONS
 ```
 
-## Compiled into zxing-wasm 3.1.6 — dist/reader/zxing_reader.wasm
+## Compiled into zxing-wasm 3.1.9 — dist/reader/zxing_reader.wasm
 
 The package's lock entry names its own licence only. What its WebAssembly compiles in, as audited from that tarball
 (`web/src/third-party/zxing-reader/COMPONENTS.json`); each licence text ships beside the wasm.
@@ -1022,7 +1020,7 @@ The package's lock entry names its own licence only. What its WebAssembly compil
 | zxing-wasm (JavaScript wrapper) | MIT | Copyright (c) 2023 Ze-Zheng Wu | LICENSE.zxing-wasm.txt |
 | zxing-cpp | Apache-2.0 | Copyright 2016 Nu-book Inc., zxing-cpp contributors | LICENSE.zxing-cpp.txt |
 | ZXingWasm.cpp (zxing-wasm glue) | Apache-2.0 | Copyright 2016 Nu-book Inc. | LICENSE.zxing-wasm-cpp.txt |
-| libzueci | BSD-3-Clause | Copyright (C) 2022 gitlost | LICENSE.libzueci.txt |
+| libzueci | BSD-3-Clause | Copyright (C) 2022-2026 gitlost | LICENSE.libzueci.txt |
 | UTF-8 decoder in libzueci | MIT | Copyright (c) 2008-2009 Bjoern Hoehrmann | LICENSE.utf8-dfa.txt |
 | Unicode character mapping tables in libzueci | Unicode-3.0 | Copyright © 1991-2026 Unicode, Inc. | LICENSE.unicode.txt |
 | stb_image | MIT OR Unlicense | Copyright (c) 2017 Sean Barrett | LICENSE.stb.txt |
