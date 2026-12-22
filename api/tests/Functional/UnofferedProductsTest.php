@@ -53,15 +53,20 @@ final class UnofferedProductsTest extends ApiTestCase
             $active,
             $now,
         );
-        $product('CAF-1', 'Café moulu', ProductKind::Goods, true);
+        $ground = $product('CAF-1', 'Café moulu', ProductKind::Goods, true);
         $product('CAF-2', 'Café en grain', ProductKind::Goods, false);
-        $product('CAF-3', 'Café dégustation', ProductKind::Service, true);
+        $tasting = $product('CAF-3', 'Café dégustation', ProductKind::Service, true);
         $product('CAF-4', 'Café livraison', ProductKind::Service, false);
         $filter = $product('CAF-5', 'Café filtre', ProductKind::Goods, true);
         $product('THE-1', 'Thé vert', ProductKind::Goods, false);
         $this->em()->persist(new Setting(SettingAddress::company($this->company), 'article.stock_tracking', true, $now));
         $this->em()->persist(new Setting(SettingAddress::product($this->company, $filter->getId()), 'article.stock_tracking', false, $now));
+        // Merged into another, the catalogue lists neither and nobody could put one back: no selector says it hides them.
+        $aliases = [[$product('CAF-6', 'Café doublon', ProductKind::Goods, false), $ground], [$product('CAF-7', 'Café atelier', ProductKind::Service, false), $tasting]];
         $this->em()->flush();
+        foreach ($aliases as [$alias, $kept]) {
+            $this->em()->getConnection()->update('product', ['merged_into_id' => $kept->getId()->toRfc4122()], ['id' => $alias->getId()->toRfc4122()]);
+        }
     }
 
     /**

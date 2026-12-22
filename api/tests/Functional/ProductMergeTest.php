@@ -311,6 +311,25 @@ final class ProductMergeTest extends ApiTestCase
         self::assertSame($category, $this->em()->getConnection()->fetchOne('SELECT category_id::text FROM product WHERE id = ?', [$merged]));
     }
 
+    /** The list counts what a category answers when it is saved: the product kept, not the one merged into it. */
+    public function testTheListOfCategoriesCountsAProductKeptOnce(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->products['VIS-6'], $this->products['VIS-6B']];
+        $this->postJson($this->path('product-categories'), ['name' => 'Visserie', 'parentId' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $category = $this->stringAt($this->json(), 'id');
+        $this->em()->getConnection()->update('product', ['category_id' => $category], ['id' => $kept]);
+        $this->em()->getConnection()->update('product', ['category_id' => $category], ['id' => $merged]);
+        $this->merged($kept, [$merged]);
+
+        $this->sendJson('PUT', $this->path("product-categories/$category"), ['name' => 'Visserie', 'parentId' => null, 'version' => $this->storedVersion('product_category', $category)]);
+        self::assertResponseIsSuccessful();
+        self::assertSame(1, $this->json()['productCount'] ?? null);
+        $this->getJson($this->path('product-categories'));
+        self::assertSame([1], array_column($this->jsonList(), 'productCount'));
+    }
+
     /** Once the product kept is on an invoice issued since, the merge is part of what happened: it is no longer undone. */
     public function testTheMergeIsNotUndoneOnceTheProductKeptWasInvoiced(): void
     {

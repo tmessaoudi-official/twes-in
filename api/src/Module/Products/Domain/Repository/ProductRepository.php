@@ -61,7 +61,8 @@ interface ProductRepository
     /**
      * How many of the company's products the words find as `pick` finds them, active or switched off as `$active` says
      * (null for both), of one kind or any: what a picker says it did not offer when it offers nothing. Asked only then,
-     * so the count it costs is paid once, never per keystroke.
+     * so the count it costs is paid once, never per keystroke. Those merged into another are left out as the list leaves
+     * them: nobody could find one there, nor switch it back on.
      */
     public function countMatching(Uuid $companyId, string $words, ?bool $active, ?ProductKind $kind = null): int;
 
@@ -88,7 +89,7 @@ interface ProductRepository
     /** How many products, active or not, the category holds directly, those merged into another left out as the list leaves them. */
     public function countInCategory(Uuid $categoryId): int;
 
-    /** @return array<string, int> by category id, what `countInCategory` answers of each that holds any */
+    /** @return array<string, int> by category id, what `countInCategory` answers for each that holds any */
     public function countsByCategory(Uuid $companyId): array;
 
     public function save(Product $product): void;

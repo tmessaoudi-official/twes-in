@@ -94,7 +94,8 @@ final class InMemoryProducts implements ProductRepository
             return 0;
         }
 
-        return \count(array_filter($this->ofCompany($companyId), static fn (Product $p): bool => (null === $active || $p->isActive() === $active)
+        return \count(array_filter($this->ofCompany($companyId), static fn (Product $p): bool => !$p->isMergedAway()
+            && (null === $active || $p->isActive() === $active)
             && (null === $kind || $p->getDetails()->kind === $kind)
             && (InMemorySearch::finds($words, $p->getReference(), [$p->getDetails()->name]) || self::holds($p, $words))));
     }

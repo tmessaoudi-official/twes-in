@@ -173,7 +173,8 @@ final readonly class DoctrineProductRepository implements ProductRepository
         }
         $query = $this->entityManager->createQueryBuilder()
             ->select('COUNT(p.id)')->from(Product::class, 'p')
-            ->where('p.company = :company')->setParameter('company', $companyId, 'uuid');
+            ->where('p.company = :company')->setParameter('company', $companyId, 'uuid')
+            ->andWhere('p.mergedInto IS NULL');
         if (null !== $active) {
             $query->andWhere('p.isActive = :active')->setParameter('active', $active);
         }
