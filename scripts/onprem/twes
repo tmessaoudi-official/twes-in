@@ -1250,6 +1250,9 @@ tick() {
         "check=$failing"
     fi
   fi
+  # A start that wrote the new address down, then failed, told nobody; the application answering again, nothing starts to
+  # tell it. A start step alone failing leaves it answering.
+  if [[ -z "$failing" ]] || only_start_steps "$failing"; then tell_address "$address"; fi
 
   # Before the backups' outcomes are read, and before any update, whose own backup waits for the steps' lock a served
   # copy has let go.

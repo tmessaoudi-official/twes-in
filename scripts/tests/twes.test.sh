@@ -362,6 +362,17 @@ check "a start before the network is up: run at the address the next tick finds"
 out=$(AT=$((NOON + 1800)) NO_ROUTE=1 twes "$d" tick); out=$(AT=$((NOON + 2700)) ADDRESS=192.168.1.42 twes "$d" tick)
 check "  moved across an outage: told from the address the phones had" 0 0 "$(told)" "installation.address_moved from=192.168.1.20 to=192.168.1.42"
 
+# Found by a start whose containers did not answer, it is told by the next tick that finds the shop well again: by then the
+# address is the one written down, and nothing starts to tell it.
+d=$(installed)
+out=$(ADDRESS=192.168.1.42 AGAIN_EXIT=1 twes "$d" tick); [[ "$(told)" != *address_moved* ]]; check "a new address found by a start that fails: not told yet" $? 0 "$(told)" ""
+out=$(AT=$((NOON + 900)) ADDRESS=192.168.1.42 twes "$d" tick); [[ "$(deployed)" != *--again* ]]; check "  the shop well again at the next tick, nothing to start" $? 0 "$(deployed)" ""
+check "    the phones' new address told" 0 0 "$(told)" "installation.address_moved from=192.168.1.20 to=192.168.1.42"
+out=$(AT=$((NOON + 1800)) ADDRESS=192.168.1.42 twes "$d" tick); [[ "$(told)" != *address_moved* ]]; check "    once" $? 0 "$(told)" ""
+d=$(installed)
+out=$(ADDRESS=192.168.1.42 AGAIN_EXIT=1 twes "$d" tick); echo 'startSteps (app:platform:converge)' > "$d/etc/state/unhealthy"
+out=$(AT=$((NOON + 900)) ADDRESS=192.168.1.42 STEP_FAILS=1 ALL_BAD=1 twes "$d" tick); check "    told, too, while only a start step still fails, the application answering" 0 0 "$(told)" "installation.address_moved from=192.168.1.20 to=192.168.1.42"
+
 # A hold taken while a start waits for another is told nothing will start: the start asks again once its turn comes.
 d=$(installed)
 ( exec 9> "$d/etc/state/start.lock"; flock 9; sleep 3 ) & sleeper=$!
