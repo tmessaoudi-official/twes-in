@@ -418,9 +418,9 @@ where they differ from the platform's, its grace days and its unpaid mode. The s
 unpaid, and the access that follows: full, read-only or locked — is computed from those dates on every request, never
 written by a scheduled job. A company without a subscription is not managed and keeps full access. Both access checks,
 `CompanyGuard` and `PermissionVoter`, judge the permission a request asks for against that access, never the role's
-grants, so an owner's `*` passes nothing an unpaid subscription refuses; read-only allows `*.read` plus the way out
-(`subscription.read`, `subscription.pay`) and locked allows only the way out. A member refused that way is told which
-of the two it is with a 403; a stranger still gets the same 404. Only operators set the terms, from
+grants, so an owner's `*` passes nothing an unpaid subscription refuses; read-only allows `*.read`, the accounting
+export and the way out (`subscription.read`, `subscription.pay`) and locked allows only the way out. A member refused
+that way is told which of the two it is with a 403; a stranger still gets the same 404. Only operators set the terms, from
 `/api/platform/companies/{companyId}/subscription`, and the platform defaults are operator-only platform settings —
 declared in a business chain, a company's own admin could edit them.
 
