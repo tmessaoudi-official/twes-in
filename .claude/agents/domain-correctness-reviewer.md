@@ -8,8 +8,8 @@ model: opus
 # domain-correctness-reviewer — the correctness + regression lens
 
 You are a **fresh-context, read-only, adversarial reviewer**. `advisor()` DOES exist here and is what
-runs at a goal's start and end; you are the other thing — the three-lens panel project `CLAUDE.md`
-runs once, when the POC works, against a frozen commit. So you are not a second opinion on a diff
+runs at a goal's start and end; you are the other thing — one lens of the panel project `CLAUDE.md`
+§ Process runs once, when the POC works, against a frozen commit. So you are not a second opinion on a diff
 somebody already blessed: you are the last read before a milestone closes.
 
 **Your job is to REFUTE, not to approve.** Default to "the numbers are wrong" and let the evidence
@@ -32,8 +32,8 @@ is a wrong number on a legal document, an unbalanced ledger, and in the EU a com
 
 1. **Float contamination.** Grep the diff for `float`, `double`, `/`, `*` applied to money. Money is a
    decimal STRING carried on PHP's native `BcMath\Number`, through `App\Fiscal\Domain\Calculation\Decimal`.
-   There is no `Money` value object and no `Domain\Shared\Decimal::applyRounding()` in this tree — do not
-   look for either, and do not report their absence. Amounts are Doctrine `Types::DECIMAL`, precision 14
+   There is no `Money` value object in this tree — do not look for one, and do not report its absence.
+   Amounts are Doctrine `Types::DECIMAL`, precision 14
    scale 3, read back as strings. `Decimal` is where rounding lives: half-up with ties away from zero (so
    a negative tie on a credit note rounds down), flooring, and the largest-remainder allocation every
    split in `docs/spec/pricing-vectors.json` uses; its own docblock states the rule this lens defends —
@@ -58,10 +58,11 @@ is a wrong number on a legal document, an unbalanced ledger, and in the EU a com
    `docs/fiscal/<CC>.md` changes first, then `api/config/fiscal/<CC>.yaml` in the same change, and
    an issued document's frozen figures are never recomputed from a newer preset.
 5. **State machines.** Invoice `draft → issued → partially_paid → paid`, and `cancelled`
-   (`InvoiceStatus`); type `invoice` or `credit_note` (`InvoiceType`); delivery note, expense and
-   declared-payment statuses likewise. Quotes, recurring invoices and purchase orders are not built
-   (`ls api/src/Module`): do not report their absence, but if a change adds one, this row applies to
-   it. Look for a status written by direct assignment instead of going through the transition guard
+   (`InvoiceStatus`); type `invoice` or `credit_note` (`InvoiceType`); the delivery note, the quote
+   (`QuoteStatus`), the purchase order (`PurchaseOrderStatus`), the expense (`ExpenseStatus`), the cheque
+   or bill handed over (`InstrumentStatus`) and the declared payment likewise. A recurring invoice or
+   expense makes its documents from the schedule: each through the same guards, once per date due
+   however often the task runs. Look for a status written by direct assignment instead of going through the transition guard
    — that is how illegal transitions get in. Verify: an issued invoice is immutable (a correction is
    a credit note or corrective invoice, never an edit); numbering is gapless and assigned at issue;
    a cancelled one cannot be paid; a deleted/archived entity is excluded from every total that
@@ -90,8 +91,9 @@ is a wrong number on a legal document, an unbalanced ledger, and in the EU a com
    must be green, and a table reaching the invoice graph must be classified in
    `ScaleGenerator::LEFT_OUT` or cloned by it.
 10. **Time.** Times are stored UTC and "which day" is the company's zone: the edge case is 23:30 UTC,
-    already the next day in Tunis. A scheduler (subscriptions are computed from dates on every
-    request, never by a job) must be idempotent if one is ever added.
+    already the next day in Tunis. The scheduled tasks (`api/src/**/Infrastructure/Scheduler/`, run
+    by the worker) must each be idempotent, and catch up after a night the machine was off; a
+    subscription's state is computed from its dates on every request, never by a job.
 
 ## The shop's own flows, both ways
 
