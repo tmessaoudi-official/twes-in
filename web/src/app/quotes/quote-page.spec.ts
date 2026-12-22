@@ -1126,6 +1126,66 @@ describe('QuotePage', () => {
       );
     });
 
+    it('goes on naming its own quote’s people once another quote is open', async () => {
+      quote.set({ ...accepted, receivedBy: { name: 'Karim', contactId: 'kc1' } });
+      await open('q1');
+      await openMenu();
+      over('document-menu-correct-receiver')!.click();
+      await settle();
+      typeIn(over('receiver-dialog-name') as HTMLInputElement, 'Leila');
+      await settle();
+      facade.correctReceiver.mockImplementation(
+        async (_company: string, id: string, chosen: { name: string | null } | null) => {
+          const kept = {
+            ...accepted,
+            receivedBy: { name: chosen?.name ?? 'Karim', contactId: null },
+          };
+          if (quote()?.id === id) quote.set(kept);
+          return { kept };
+        },
+      );
+      over('receiver-dialog-save')!.click();
+      await vi.waitFor(() => expect(effectToasts()).toHaveLength(1));
+
+      quote.set({ ...accepted, id: 'q2', receivedBy: { name: 'Nadia', contactId: null } });
+      offeredNext()!.run();
+      await vi.waitFor(() => expect(effectToasts()).toHaveLength(2));
+      offeredNext()!.run();
+      await vi.waitFor(() => expect(effectToasts()).toHaveLength(3));
+      offeredNext()!.run();
+      await vi.waitFor(() => expect(facade.correctReceiver).toHaveBeenCalledTimes(4));
+
+      expect(facade.correctReceiver.mock.calls.map(([, id, chosen]) => [id, chosen?.name])).toEqual(
+        [
+          ['q1', 'Leila'],
+          ['q1', null],
+          ['q1', 'Leila'],
+          ['q1', 'Karim'],
+        ],
+      );
+    });
+
+    it('says a lost « Annuler » as a toast, never as the error of the quote open by then', async () => {
+      quote.set({ ...accepted, receivedBy: { name: 'Karim', contactId: 'kc1' } });
+      await open('q1');
+      await openMenu();
+      over('document-menu-correct-receiver')!.click();
+      await settle();
+      typeIn(over('receiver-dialog-name') as HTMLInputElement, 'Leila');
+      await settle();
+      over('receiver-dialog-save')!.click();
+      await vi.waitFor(() => expect(effectToasts()).toHaveLength(1));
+
+      facade.correctReceiver.mockImplementationOnce(async () => {
+        error.set('network');
+        return null;
+      });
+      offeredNext()!.run();
+
+      await vi.waitFor(() => expect(failureToasts()).toEqual(['quotes.errors.network']));
+      expect(facade.clearError).toHaveBeenCalled();
+    });
+
     it('says why « Annuler » could not put back who answered, and offers nothing more', async () => {
       // The contact named before was removed meanwhile: the undo answered 422 and the screen said nothing.
       quote.set({ ...accepted, receivedBy: { name: 'Karim', contactId: 'kc1' } });

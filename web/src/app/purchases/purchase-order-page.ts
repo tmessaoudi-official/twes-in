@@ -74,8 +74,7 @@ import {
 } from './purchases-types';
 import { ReceiveDialog, type ReceiveDialogData } from './receive-dialog';
 import { ReceiverDialog, type ReceiverDialogData } from '../shared/receivers/receiver-dialog';
-import { sayReceiverUndoRefused } from '../shared/receivers/receiver-undo';
-import type { Receiver } from '../shared/receivers/receiver';
+import { ReceiverCorrections } from '../shared/receivers/receiver-undo';
 import { RecordColumns } from '../shared/ui/record-columns';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { plainDecimal } from '../shared/i18n/format';
@@ -142,6 +141,7 @@ export class PurchaseOrderPage {
   private readonly translate = inject(TranslateService);
   protected readonly error = this.facade.error;
   private readonly refusalFigures = inject(RefusalFigures);
+  private readonly receiverCorrections = inject(ReceiverCorrections);
   /** The line above the form: what no field took, or the error's own words. */
   protected readonly refusalLine = new RefusalLine(
     this.facade.refusals,
@@ -564,6 +564,8 @@ export class PurchaseOrderPage {
           this.vendor.set(known);
           return;
         }
+        // Another order's vendor is never shown on this one while its own is read.
+        this.vendor.set(null);
         void this.facade.pickVendors(companyId, { ids: [vendorId] }).then(([found]) => {
           if (found) this.knownVendors.set(found.id, found);
           if (form.controls['vendorId']?.value === vendorId) this.vendor.set(found ?? null);
@@ -809,46 +811,18 @@ export class PurchaseOrderPage {
         })
         .afterClosed(),
     );
-    if (saved === true) this.saidCorrected(companyId, current.id, receipt.id, receipt.receivedBy);
-  }
-
-  /**
-   * Said once put right; « Annuler » names again whoever was named before: the same member, the same name typed, or
-   * nobody.
-   */
-  private saidCorrected(
-    companyId: string,
-    id: string,
-    receiptId: string,
-    before: Receiver | null,
-  ): void {
-    const shown =
-      this.current()?.receipts.find((receipt) => receipt.id === receiptId)?.receivedBy ?? null;
-    this.feedback.effect('purchases.receipts.receiver_corrected', {}, 'corrigeable', {
-      key: 'receivers.undo',
-      run: () =>
-        void this.facade
-          .correctReceiver(
-            companyId,
-            id,
-            receiptId,
-            before === null
-              ? null
-              : before.contactId !== null
-                ? { contactId: before.contactId, name: null, addToContacts: false }
-                : { contactId: null, name: before.name, addToContacts: false },
-          )
-          .then((answer) => {
-            if (answer === null) return;
-            if ('kept' in answer) this.saidCorrected(companyId, id, receiptId, shown);
-            else
-              sayReceiverUndoRefused(
-                this.feedback,
-                this.translate,
-                this.refusalFigures,
-                answer.refused,
-              );
-          }),
+    if (saved !== true) return;
+    const receiverOf = (order: PurchaseOrderRow | null | undefined) =>
+      order?.receipts.find((held) => held.id === receipt.id)?.receivedBy ?? null;
+    this.receiverCorrections.say({
+      said: 'purchases.receipts.receiver_corrected',
+      before: receipt.receivedBy,
+      now: receiverOf(this.current()),
+      correct: (receivedBy) =>
+        this.facade.correctReceiver(companyId, current.id, receipt.id, receivedBy),
+      receiverOf,
+      facade: this.facade,
+      errors: 'purchases.errors',
     });
   }
 

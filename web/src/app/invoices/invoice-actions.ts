@@ -5,7 +5,6 @@ import { RecordDeletes } from '../shared/records/record-deletes';
 import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
-import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthFacade } from '../auth/auth-facade';
 import {
@@ -29,10 +28,8 @@ import { DELIVERIES_TEXTS } from '../shared/documents/deliveries-texts';
 import { DeliverPartDialog, type DeliverPartData } from '../shared/documents/deliver-part-dialog';
 import { DELIVERY_NOTES_MODULE } from '../delivery-notes/delivery-notes-nav';
 import { versus } from '../shared/ui/versus';
-import { RefusalFigures } from '../shared/form/refusal-figures';
-import type { Receiver, ReceiverChoice } from '../shared/receivers/receiver';
 import { ReceiverDialog, type ReceiverDialogData } from '../shared/receivers/receiver-dialog';
-import { sayReceiverUndoRefused } from '../shared/receivers/receiver-undo';
+import { ReceiverCorrections } from '../shared/receivers/receiver-undo';
 import { CreditNoteDialog, type CreditNoteDialogData } from './credits/credit-note-dialog';
 import { FacturXRefusalDialog, type FacturXRefusal } from './factur-x-refusal-dialog';
 import {
@@ -65,14 +62,6 @@ export interface InvoiceRights {
   facturX: boolean;
   /** Writing delivery notes, with their module on: what « Livrer » takes, as the API asks. */
   deliver: boolean;
-}
-
-/** Whoever was named before, named again as a choice: the same contact, the same name typed, or nobody. */
-function receiverAgain(before: Receiver | null): ReceiverChoice | null {
-  if (before === null) return null;
-  return before.contactId !== null
-    ? { contactId: before.contactId, name: null, addToContacts: false }
-    : { contactId: null, name: before.name, addToContacts: false };
 }
 
 /** A quantity the API wrote above zero, "0.500" or "4.000": something left. */
@@ -193,9 +182,7 @@ export class InvoiceActions {
   private readonly format = inject(FormatFacade);
   private readonly texts = inject(TextsParts);
   private readonly deletes = inject(RecordDeletes);
-  private readonly unsaved = inject(UnsavedChanges);
-  private readonly translate = inject(TranslateService);
-  private readonly refusalFigures = inject(RefusalFigures);
+  private readonly receiverCorrections = inject(ReceiverCorrections);
 
   rights(): InvoiceRights {
     // Which e-invoice formats a company's invoices are written in is its preset's, read from the session.
@@ -612,39 +599,15 @@ export class InvoiceActions {
     if (saved !== true) return;
     const now = answered.kept ?? invoice;
     changed(now);
-    this.saidCorrected(companyId, now, invoice.receivedBy, changed);
-  }
-
-  /**
-   * Said once put right; « Annuler » names again whoever was named before: the same contact, the same name typed, or
-   * nobody. A refused « Annuler » says why, so nobody takes the name for put back.
-   */
-  private saidCorrected(
-    companyId: string,
-    invoice: InvoiceRow,
-    before: Receiver | null,
-    changed: (invoice: InvoiceRow) => void,
-  ): void {
-    const shown = invoice.receivedBy;
-    this.feedback.effect('invoices.receiver_corrected', {}, 'corrigeable', {
-      key: 'receivers.undo',
-      run: () =>
-        void this.facade
-          .correctReceiver(companyId, invoice.id, receiverAgain(before))
-          .then((answer) => {
-            if (answer === null) return;
-            if ('kept' in answer) {
-              changed(answer.kept);
-              this.saidCorrected(companyId, answer.kept, shown, changed);
-            } else {
-              sayReceiverUndoRefused(
-                this.feedback,
-                this.translate,
-                this.refusalFigures,
-                answer.refused,
-              );
-            }
-          }),
+    this.receiverCorrections.say({
+      said: 'invoices.receiver_corrected',
+      before: invoice.receivedBy,
+      now: now.receivedBy,
+      correct: (receivedBy) => this.facade.correctReceiver(companyId, invoice.id, receivedBy),
+      receiverOf: (kept) => kept.receivedBy,
+      kept: changed,
+      facade: this.facade,
+      errors: 'invoices.errors',
     });
   }
 

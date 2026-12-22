@@ -319,6 +319,24 @@ describe('PurchaseOrderPage', () => {
     expect(await offered()).toEqual(['save']);
   });
 
+  it('names nobody while the vendor of the order just opened is read, never the one of the order left', async () => {
+    order.set(orderIn('draft'));
+    await open('o1');
+    const shown = () => (q('field-vendorId') as HTMLInputElement).value;
+    expect(shown()).toContain('Sotumag');
+    let read: (found: unknown[]) => void = () => undefined;
+    facade.pickVendors.mockReturnValueOnce(new Promise((resolve) => (read = resolve)));
+
+    order.set({ ...orderIn('draft'), id: 'o2', vendorId: 'v2' });
+    fixture.componentRef.setInput('purchaseOrderId', 'o2');
+    await settle();
+    expect(shown()).toBe('');
+
+    read([{ ...sotumag, id: 'v2', name: 'Carthage Fournitures' }]);
+    await settle();
+    expect(shown()).toContain('Carthage Fournitures');
+  });
+
   it('fills a chosen product’s name, cost and unit in, then creates the order and opens it', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await open(undefined, 'v1');

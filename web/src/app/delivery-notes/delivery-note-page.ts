@@ -86,15 +86,10 @@ import { LiveChanges } from '../shared/realtime/live-changes';
 import { followPickedNames } from '../shared/realtime/picked-names';
 import type { FormAnswer } from '../shared/feedback/request-state';
 import { DeliverDialog, type DeliverDialogData } from './deliver-dialog';
-import {
-  type Receiver,
-  type ReceiverContact,
-  receiverChoice,
-  receiverForm,
-} from '../shared/receivers/receiver';
+import { type ReceiverContact, receiverChoice, receiverForm } from '../shared/receivers/receiver';
 import { ReceiverDialog, type ReceiverDialogData } from '../shared/receivers/receiver-dialog';
 import { ReceiverField } from '../shared/receivers/receiver-field';
-import { sayReceiverUndoRefused } from '../shared/receivers/receiver-undo';
+import { ReceiverCorrections } from '../shared/receivers/receiver-undo';
 import {
   InvoicePartDialog,
   type InvoicePartData,
@@ -203,6 +198,7 @@ export class DeliveryNotePage {
   protected readonly busy = this.facade.busy;
   protected readonly error = this.facade.error;
   private readonly refusalFigures = inject(RefusalFigures);
+  private readonly receiverCorrections = inject(ReceiverCorrections);
   /** The line above the form: what no field took, or the error's own words. */
   protected readonly refusalLine = new RefusalLine(
     this.facade.refusals,
@@ -1384,39 +1380,15 @@ export class DeliveryNotePage {
         })
         .afterClosed(),
     );
-    if (saved === true) this.saidCorrected(companyId, id, before);
-  }
-
-  /**
-   * Said once put right; « Annuler » names again whoever was named before: the same contact, the same name typed, or
-   * nobody.
-   */
-  private saidCorrected(companyId: string, id: string, before: Receiver | null): void {
-    const shown = this.current()?.receivedBy ?? null;
-    this.feedback.effect('delivery_notes.receiver_corrected', {}, 'corrigeable', {
-      key: 'receivers.undo',
-      run: () =>
-        void this.facade
-          .correctReceiver(
-            companyId,
-            id,
-            before === null
-              ? null
-              : before.contactId !== null
-                ? { contactId: before.contactId, name: null, addToContacts: false }
-                : { contactId: null, name: before.name, addToContacts: false },
-          )
-          .then((answer) => {
-            if (answer === null) return;
-            if ('kept' in answer) this.saidCorrected(companyId, id, shown);
-            else
-              sayReceiverUndoRefused(
-                this.feedback,
-                this.translate,
-                this.refusalFigures,
-                answer.refused,
-              );
-          }),
+    if (saved !== true) return;
+    this.receiverCorrections.say({
+      said: 'delivery_notes.receiver_corrected',
+      before,
+      now: this.current()?.receivedBy ?? null,
+      correct: (receivedBy) => this.facade.correctReceiver(companyId, id, receivedBy),
+      receiverOf: (kept) => kept.receivedBy,
+      facade: this.facade,
+      errors: 'delivery_notes.errors',
     });
   }
 

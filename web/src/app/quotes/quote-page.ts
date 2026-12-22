@@ -81,9 +81,8 @@ import {
   type QuoteAnswered,
 } from './quote-answer-dialog';
 import { DeliverPartDialog, type DeliverPartData } from '../shared/documents/deliver-part-dialog';
-import type { Receiver } from '../shared/receivers/receiver';
 import { ReceiverDialog, type ReceiverDialogData } from '../shared/receivers/receiver-dialog';
-import { sayReceiverUndoRefused } from '../shared/receivers/receiver-undo';
+import { ReceiverCorrections } from '../shared/receivers/receiver-undo';
 import { QuoteDepositDialog, type QuoteDepositDialogData } from './quote-deposit-dialog';
 import { quoteForm, quoteInput, quoteValues, shownStatus } from './quote-forms';
 import { QuotesFacade } from './quotes-facade';
@@ -197,6 +196,7 @@ export class QuotePage {
   protected readonly busy = this.facade.busy;
   protected readonly error = this.facade.error;
   private readonly refusalFigures = inject(RefusalFigures);
+  private readonly receiverCorrections = inject(ReceiverCorrections);
   /** What the API refused of the file last sent, in its words, said where files are chosen until one is kept. */
   protected readonly fileRefused = computed((): FieldError | null => {
     const refusal = this.facade.fileRefusal();
@@ -1080,39 +1080,15 @@ export class QuotePage {
         })
         .afterClosed(),
     );
-    if (saved === true) this.saidCorrected(companyId, id, before);
-  }
-
-  /**
-   * Said once put right; « Annuler » names again whoever was named before: the same contact, the same name typed, or
-   * nobody.
-   */
-  private saidCorrected(companyId: string, id: string, before: Receiver | null): void {
-    const shown = this.current()?.receivedBy ?? null;
-    this.feedback.effect('quotes.receiver_corrected', {}, 'corrigeable', {
-      key: 'receivers.undo',
-      run: () =>
-        void this.facade
-          .correctReceiver(
-            companyId,
-            id,
-            before === null
-              ? null
-              : before.contactId !== null
-                ? { contactId: before.contactId, name: null, addToContacts: false }
-                : { contactId: null, name: before.name, addToContacts: false },
-          )
-          .then((answer) => {
-            if (answer === null) return;
-            if ('kept' in answer) this.saidCorrected(companyId, id, shown);
-            else
-              sayReceiverUndoRefused(
-                this.feedback,
-                this.translate,
-                this.refusalFigures,
-                answer.refused,
-              );
-          }),
+    if (saved !== true) return;
+    this.receiverCorrections.say({
+      said: 'quotes.receiver_corrected',
+      before,
+      now: this.current()?.receivedBy ?? null,
+      correct: (receivedBy) => this.facade.correctReceiver(companyId, id, receivedBy),
+      receiverOf: (kept) => kept.receivedBy,
+      facade: this.facade,
+      errors: 'quotes.errors',
     });
   }
 
