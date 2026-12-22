@@ -95,6 +95,45 @@ final class LegalDraftFilesTest extends TestCase
         }
     }
 
+    /** Mon compte shows a person the address and the browser of each of their sessions: the page says they are kept. */
+    public function testThePrivacyPageSaysTheAddressAndTheDeviceOfASessionAreKept(): void
+    {
+        $kept = ['fr' => ['adresse réseau', 'appareil'], 'en' => ['network address', 'device'], 'ar' => ['عنوان الشبكة', 'الجهاز']];
+        foreach (self::drafts() as $draft) {
+            if (LegalPage::Privacy !== $draft->page) {
+                continue;
+            }
+            [$address, $device] = $kept[$draft->language->value];
+            $collected = (preg_split('/^## /m', $draft->body) ?: [])[2] ?? '';
+            self::assertNotSame([], preg_grep('/^- .*'.$address.'.*'.$device.'/u', explode("\n", $collected)) ?: [], 'privacy.'.$draft->language->value.': a line of what is collected names both');
+        }
+    }
+
+    /** The cookie notice and the page it leads to name the same settings kept on the device, in the same words. */
+    public function testTheCookiesPageNamesWhatTheDeviceKeepsAsTheNoticeDoes(): void
+    {
+        $checked = 0;
+        foreach (self::drafts() as $draft) {
+            if (LegalPage::Cookies !== $draft->page) {
+                continue;
+            }
+            $language = $draft->language->value;
+            $screens = (string) file_get_contents(\dirname(__DIR__, 5).'/web/public/i18n/'.$language.'.json');
+            self::assertSame(1, preg_match('/\((?:caméra|camera|الكاميرا)[^)]*\)/u', $screens, $notice), "$language: the notice names the device's settings");
+            self::assertStringContainsString($notice[0] ?? '', strstr($draft->body, "\n", true) ?: '', "cookies.$language");
+            ++$checked;
+        }
+        self::assertSame(3, $checked);
+    }
+
+    /** A passkey is « مفتاح المرور » in the account and the mails (docs/i18n/ar-glossary.md): the pages say no other word. */
+    public function testTheArabicPagesNameAPasskeyAsTheScreensDo(): void
+    {
+        foreach (self::drafts() as $draft) {
+            self::assertDoesNotMatchRegularExpression('/مفاتيح الدخول|مفتاح الدخول/u', $draft->body, $draft->page->value.'.'.$draft->language->value);
+        }
+    }
+
     /** @return list<LegalDraft> */
     private static function drafts(): array
     {

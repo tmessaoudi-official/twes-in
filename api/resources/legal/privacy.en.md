@@ -8,6 +8,7 @@
 - Your password, kept only in a hashed form from which it cannot be recovered.
 - Your second factors: an authenticator app's secret, your passkeys and your recovery codes.
 - The date you last signed in, and the number of failed sign-in attempts, which can lock the account for a while.
+- The network address you sign in from and the browser or device used, for each of your sessions; that address is also kept with failed sign-in attempts and with what the log records.
 - The companies you are a member of and your role in each.
 - What you do in the service, written to the company's log: who, what and when.
 - The notifications addressed to you.
