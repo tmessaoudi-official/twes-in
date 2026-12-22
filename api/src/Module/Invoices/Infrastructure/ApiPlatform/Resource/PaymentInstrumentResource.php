@@ -26,11 +26,11 @@ use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * A cheque or a traite received against an issued invoice (docs/SPEC.md § 7, 2026-09-21 18:40), received, moved on and
- * taken out of the portfolio with payment.write, listed with invoice.read. It is not a payment: the invoice stays due
- * until the instrument is cashed, which records the payment. An invoice that is not issued, or an instrument that
- * cannot take the step asked, answers 409; an amount above what is still due and not covered by another instrument, or
- * a due day before the issue day, 422.
+ * A cheque or a traite received against an issued invoice, received and moved on with payment.write, taken
+ * out of the portfolio with payment.remove (POST .../record-removals), listed with invoice.read. It is not a payment:
+ * the invoice stays due until the instrument is cashed, which records the payment. An invoice that is not issued, or an
+ * instrument that cannot take the step asked, answers 409; an amount above what is still due and not covered by another
+ * instrument, or a due day before the issue day, 422.
  */
 #[ApiResource(
     shortName: 'PaymentInstrument',

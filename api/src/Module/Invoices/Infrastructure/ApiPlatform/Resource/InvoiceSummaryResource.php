@@ -18,9 +18,9 @@ use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 
 /**
- * The home page's figures of the company's invoices, read with invoice.read, every one worked out by the API on the
- * company's day: what is still to collect and how late, the invoices to chase, the payments of the last six months
- * and the VAT invoiced this month.
+ * The home page's figures of the company's invoices, read with invoice.summary.read (reading the invoices is not
+ * enough), every one worked out by the API on the company's day: what is still to collect and how late, the invoices to
+ * chase, the payments of the last six months and the VAT invoiced this month.
  */
 #[ApiResource(
     shortName: 'InvoiceSummary',

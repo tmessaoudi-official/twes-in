@@ -168,7 +168,7 @@ final class PurchaseOrderResource
     #[Groups([self::READ])]
     public string $status = 'draft';
 
-    /** One of the company's active vendors (GET .../purchase-order-vendors). */
+    /** One of the company's active vendors (GET .../purchase-order-options/vendors). */
     #[Assert\NotBlank(groups: [self::WRITE], payload: ['reason' => 'value_required'])]
     #[Assert\Uuid(groups: [self::WRITE], payload: ['reason' => 'unknown_choice'])]
     #[Groups([self::READ, self::WRITE])]

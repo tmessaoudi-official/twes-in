@@ -88,7 +88,10 @@ final class CustomerStatementResource
     #[Groups([self::READ])]
     public bool $overCreditLimit = false;
 
-    /** What the customer has to their credit today (POST .../credit-balance), apart from the lines: money received that no invoice took. */
+    /**
+     * What the customer had to their credit at the end of the period, apart from the lines: money received that no invoice
+     * took (POST .../invoices/{invoiceId}/overpayments).
+     */
     #[Groups([self::READ])]
     public string $creditBalance = '0';
 

@@ -28,10 +28,11 @@ use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * A company's recurring invoices: read with invoice.read, made from one of its invoices, revised and deleted with
- * invoice.write. The schedule is written flat, as a recurring expense's is: every so many days, weeks, months or years,
- * a month or a year on the day it is anchored to. A schedule that cannot recur, a model that is not an invoice of the
- * company that can be copied, or a first day already past answers 422 on its field with the reason.
+ * A company's recurring invoices: read with invoice.read, made from one of its invoices and revised with
+ * invoice.write, deleted with invoice.remove. The schedule is written flat, as a recurring expense's is: every so many
+ * days, weeks, months or years, a month or a year on the day it is anchored to. A schedule that cannot recur, a model
+ * that is not an invoice of the company that can be copied, or a first day already past answers 422 on its field with
+ * the reason.
  */
 #[ApiResource(
     shortName: 'RecurringInvoice',

@@ -28,10 +28,10 @@ use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * A company's recurring expenses: read with expense.read, made from one of its expenses, revised and deleted with
- * expense.write. The schedule is written flat: every so many days, weeks, months or years, a month or a year on the
- * day it is anchored to. A schedule that cannot recur, a model that is not an expense of the company, or a first day
- * already past answers 422 on the field that says so.
+ * A company's recurring expenses: read with expense.read, made from one of its expenses and revised with
+ * expense.write, deleted with expense.remove. The schedule is written flat: every so many days, weeks, months or years,
+ * a month or a year on the day it is anchored to. A schedule that cannot recur, a model that is not an expense of the
+ * company, or a first day already past answers 422 on the field that says so.
  */
 #[ApiResource(
     shortName: 'RecurringExpense',
