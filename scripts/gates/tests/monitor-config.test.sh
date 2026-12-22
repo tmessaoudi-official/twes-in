@@ -59,6 +59,16 @@ out=$(bash "$GATE" --root "$d" 2>&1); check "a heartbeat the monitor does not ex
 d=$(project); edit "$d/infra/postgres/backup/twes-backup" "s/heartbeat Copie copy/heartbeat Hors_site copy/"
 out=$(bash "$GATE" --root "$d" 2>&1); check "a heartbeat whose name holds an underscore is read too" $? 1 "$out" "Hors_site"
 
+# However it is written: bash reads a quoted name, or one after two spaces, as the same word.
+for written in "'Hors_site'" '"Hors_site"' ' Hors_site'; do
+  d=$(project); printf 'beat %s false "written another way"\n' "$written" >> "$d/infra/postgres/backup/twes-backup"
+  out=$(bash "$GATE" --root "$d" 2>&1); check "a heartbeat written « beat $written » is read too" $? 1 "$out" "Base Copie Hors_site Relecture"
+done
+for written in '"$name"' "Hors'_site'" '\'; do
+  d=$(project); printf 'beat %s false\n' "$written" >> "$d/infra/postgres/backup/twes-backup"
+  out=$(bash "$GATE" --root "$d" 2>&1); check "a heartbeat whose name the gate cannot read, « $written », is refused" $? 1 "$out" "is no name written out"
+done
+
 # A heartbeat comes once a day or once a week: told at the first that fails or never comes, not after three.
 for line in Base Copie Relecture; do
   d=$(project); edit "$d/infra/monitor/gatus.yaml" "/name: $line\$/,/alerts:/s/alerts: .*/alerts: *alerts/"

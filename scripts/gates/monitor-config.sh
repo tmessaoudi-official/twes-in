@@ -116,9 +116,16 @@ while IFS=$'\t' read -r section name hides alerts; do
   [[ "$section" == external-endpoints ]] && expected+=("$name")
 done <<<"$records"
 ((lines > 0)) || problem "gatus.yaml has no line at all: read in the shape it is written, one '  - name:' per line"
-# Every name a step's trap or the script itself sends, whatever it is made of; `-` is a step with no line to tell.
-sent=$(grep -vE '^[[:space:]]*#' "$root/infra/postgres/backup/twes-backup" | grep -oE "(^|[^A-Za-z_])(heartbeat|beat) [^[:space:]\$\"'-][^[:space:]]* " \
-  | awk '{print $NF}' | sort -u | tr '\n' ' ')
+# The first word of every call to heartbeat or beat, a step's trap or the script itself: a name, in quotes or not, `-` for
+# a step with no line to tell, or heartbeat handing on its own. Any other is refused, as one the gate cannot read goes by
+# unseen, and its heartbeat to a line the monitor may not have.
+names=()
+while IFS= read -r word; do
+  case "$word" in \"*\" | \'*\') word=${word:1:-1} ;; esac
+  if [[ "$word" =~ ^[A-Za-z0-9_]+$ ]]; then names+=("$word")
+  elif [[ "$word" != - && "$word" != "\$endpoint" ]]; then problem "twes-backup sends a heartbeat named $word, which is no name written out: the gate cannot hold it to gatus.yaml's"; fi
+done < <(grep -vE '^[[:space:]]*#' "$root/infra/postgres/backup/twes-backup" | grep -oE '(^|[^A-Za-z_])(heartbeat|beat)[[:space:]]+[^[:space:]]+' | awk '{print $NF}')
+sent=$(printf '%s\n' "${names[@]}" | sort -u | tr '\n' ' ')
 taken=$(printf '%s\n' "${expected[@]}" | sort -u | tr '\n' ' ')
 [[ "$sent" == "$taken" ]] || problem "the backups send heartbeats [${sent% }] and gatus.yaml takes [${taken% }]: each must be the other"
 
