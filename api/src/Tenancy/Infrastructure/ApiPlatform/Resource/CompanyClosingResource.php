@@ -48,7 +48,7 @@ final class CompanyClosingResource
     public const string READ = 'company_closing:read';
     public const string WRITE = 'company_closing:write';
 
-    /** The last closed day, YYYY-MM-DD; null while nothing is closed. Sent to close through a later day than today's. */
+    /** The last closed day, YYYY-MM-DD; null while nothing is closed. Sent to close through a later day, before today. */
     #[ApiProperty(identifier: false, schema: ['type' => ['string', 'null'], 'format' => 'date'])]
     #[Assert\NotBlank(groups: [self::WRITE])]
     #[Assert\Date(groups: [self::WRITE])]

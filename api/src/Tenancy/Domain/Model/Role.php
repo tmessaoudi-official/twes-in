@@ -15,8 +15,7 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * A named set of permission strings. The five built-in roles have no company; custom roles (later)
- * belong to one. A permission is granted when the role lists it, or lists the wildcard "*".
+ * A named set of permission strings. The built-in roles have no company; a company's own belong to it. A permission is granted when the role lists it, or lists the wildcard "*".
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'role')]

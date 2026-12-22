@@ -18,7 +18,7 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * An offer to join a company, made to an address that has no account yet. It is single use and it expires;
+ * An offer to join a company, made to an address whether or not it has an account. It is single use and it expires;
  * an unknown token, an expired one and one already used are the same non-answer to whoever presents it.
  */
 #[ORM\Entity]

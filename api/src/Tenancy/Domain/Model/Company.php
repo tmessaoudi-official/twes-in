@@ -18,7 +18,8 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * The tenant: who it is, its fiscal preset, its profile (identifiers, address, banking, terms) and whether it is open.
+ * The tenant: a company's identity, its fiscal preset and its profile (identifiers, address, banking, terms), what its
+ * operator decided of it, and how far its books are closed.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'company')]
@@ -283,7 +284,7 @@ class Company
         $this->retainUntil = $retainUntil;
     }
 
-    /** Takes a closing back, which its owner may do only within the days the platform sets (ReopenCompany). */
+    /** Takes a closing back, which its owner may do only within the days the platform sets (CloseDownCompany::reopen). */
     public function reopen(\DateTimeImmutable $now): void
     {
         if (!$this->isClosedDown()) {

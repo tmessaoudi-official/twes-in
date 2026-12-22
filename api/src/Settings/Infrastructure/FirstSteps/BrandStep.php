@@ -16,8 +16,8 @@ use App\Tenancy\Domain\Model\Company;
 use Doctrine\DBAL\Connection;
 
 /**
- * « Votre couleur »: done once the company has chosen its own accent. The approved step also names the logo, which
- * waits for the brand kit (row 36); the step keeps its key when the logo joins it.
+ * « Choisir votre couleur »: done once the company has chosen its own accent. The logo is the profile's and asks nothing
+ * here, though the step's key names the whole brand.
  */
 final readonly class BrandStep implements DeclaresFirstStep
 {
