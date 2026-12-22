@@ -118,6 +118,7 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/docs-
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/workflow-paths.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/charter-names.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/screen-texts-budget.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/screen-texts-read.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/e2e-settled-reads.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/empty-catches.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/figure-formats.test.sh
@@ -262,6 +263,7 @@ gate parallel bash scripts/gates/docs-gates-paths.sh
 gate parallel bash scripts/gates/workflow-paths.sh
 gate parallel bash scripts/gates/charter-names.sh
 gate parallel bash scripts/gates/screen-texts-budget.sh
+gate parallel bash scripts/gates/screen-texts-read.sh
 gate parallel bash scripts/gates/e2e-settled-reads.sh
 gate parallel bash scripts/gates/empty-catches.sh
 gate parallel bash scripts/gates/figure-formats.sh

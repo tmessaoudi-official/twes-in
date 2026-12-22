@@ -47,7 +47,6 @@
     },
     "products": {
       "reference": "Reference",
-      "reference_note": "How the product is found again on a second import: it does not change.",
       "name": "Name",
       "kind": "Kind",
       "kind_note": "goods for something delivered, service for something performed.",
@@ -136,11 +135,7 @@
     },
     "opening_stock": {
       "reference": "Product reference",
-      "reference_note": "The reference of a product that already exists: import the products first.",
       "location_code": "Location code",
-      "location_code_note": "The code of the location the goods were counted in, as it reads under Stock.",
-      "quantity": "Counted quantity",
-      "quantity_note": "What is there, not what arrives: the same file imported twice leaves the same stock. With a comma or a point, within the unit's decimals.",
       "reference_or_barcode_note": "The product’s reference, or its unit barcode instead: import the products first.",
       "barcode": "Unit barcode",
       "barcode_note": "The code the scanner reads on the item, for a row without a reference. Given both, they name the same product.",

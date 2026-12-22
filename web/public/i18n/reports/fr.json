@@ -3,7 +3,6 @@
     "intro": "Les chiffres de l’entreprise sur la période choisie, comparés à une autre. Chaque ligne ouvre les documents qui la composent.",
     "none": "Aucun rapport n’est ouvert à votre rôle dans cette entreprise.",
     "back": "Tous les rapports",
-    "open": "Ouvrir le rapport",
     "period": {
       "label": "Période",
       "this_month": "Ce mois-ci",
@@ -44,8 +43,6 @@
     "unnamed": "Non renseigné",
     "empty": "Rien sur cette période.",
     "empty_today": "Rien à montrer aujourd’hui.",
-    "documents_open": "Voir les documents",
-    "list_open": "Ouvrir la liste",
     "errors": {
       "catalogue": "Les rapports n’ont pas pu être lus. Réessayez.",
       "gone": "Ce rapport n’est pas ouvert à votre rôle, ou son module est désactivé.",

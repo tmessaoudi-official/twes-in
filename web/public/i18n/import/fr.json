@@ -47,7 +47,6 @@
     },
     "products": {
       "reference": "Référence",
-      "reference_note": "Sert à retrouver l’article lors d’un second import : elle ne change pas.",
       "name": "Désignation",
       "kind": "Type",
       "kind_note": "goods pour un bien, service pour une prestation.",
@@ -136,11 +135,7 @@
     },
     "opening_stock": {
       "reference": "Référence produit",
-      "reference_note": "La référence du produit tel qu’il existe déjà : importez les produits d’abord.",
       "location_code": "Code emplacement",
-      "location_code_note": "Le code de l’emplacement où les articles ont été comptés, tel qu’il figure dans Stock.",
-      "quantity": "Quantité comptée",
-      "quantity_note": "Ce qui est là, pas ce qui arrive : le même fichier importé deux fois laisse le même stock. Avec une virgule ou un point, dans les décimales de l’unité.",
       "reference_or_barcode_note": "La référence du produit, ou son code-barres unitaire à sa place : importez les produits d’abord.",
       "barcode": "Code-barres unitaire",
       "barcode_note": "Le code que la douchette lit sur l’article, pour une ligne sans référence. Avec les deux, ils désignent le même produit.",

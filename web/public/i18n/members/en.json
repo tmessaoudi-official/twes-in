@@ -6,7 +6,6 @@
     "email": "Email address",
     "email_invalid": "An email address is written name@domain.extension (example: accounts@example.tn). Check the @ and the dot.",
     "role": "Role",
-    "actions": "Actions",
     "add": "Add",
     "remove": "Remove",
     "none": "No members.",

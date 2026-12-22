@@ -12,7 +12,6 @@
       "group_turn_right": "Turn {{degrees}}° right",
       "nothing_drawn": "No location is drawn on this floor yet.",
       "plan_of": "Plan of {{floor}}: {{count}} {count, plural, one {rectangle} other {rectangles}} drawn",
-      "trace": "Trace a rectangle",
       "trace_hint": "Drag on the plan to trace the footprint, then choose the location.",
       "pose": "Place on the plan",
       "pose_rule": "Choose a shape: it is placed in the middle of the plan, selected. Drag it or type its measurements, then Save.",
@@ -55,7 +54,6 @@
         "newLocationCode": "Code",
         "newLocationName": "Name"
       },
-      "shapes": "Ready-made shapes",
       "shape_names": {
         "rack": "Rack",
         "zone": "Zone",

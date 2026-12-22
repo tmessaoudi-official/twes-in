@@ -3,7 +3,6 @@
     "intro": "The company's figures over the period chosen, compared with another. Each row opens the documents it is made of.",
     "none": "No report is open to your role in this company.",
     "back": "All reports",
-    "open": "Open the report",
     "period": {
       "label": "Period",
       "this_month": "This month",
@@ -44,8 +43,6 @@
     "unnamed": "Not given",
     "empty": "Nothing in this period.",
     "empty_today": "Nothing to show today.",
-    "documents_open": "See the documents",
-    "list_open": "Open the list",
     "errors": {
       "catalogue": "The reports could not be read. Try again.",
       "gone": "This report is not open to your role, or its module is switched off.",

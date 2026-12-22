@@ -6,7 +6,6 @@
     "email": "البريد الإلكتروني",
     "email_invalid": "يُكتب البريد الإلكتروني بالشكل nom@domaine.extension (مثال: compta@exemple.tn). تحقّق من @ ومن النقطة.",
     "role": "الدور",
-    "actions": "الإجراءات",
     "add": "إضافة",
     "remove": "سحب",
     "none": "لا يوجد أي عضو.",

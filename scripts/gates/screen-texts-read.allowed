@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The screen texts whose key is joined from pieces no source holds together (screen-texts-read.sh), one a line:
+# <key> <how it is made>. A key named whole, or under a prefix with its last word, needs no line here.
+
+notifications.types.subscription_payment_decided_confirmed the kind `subscription.payment_decided` and its decision, « confirmed »

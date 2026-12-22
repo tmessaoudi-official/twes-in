@@ -1,7 +1,4 @@
 {
-  "app": {
-    "name": "twes-in"
-  },
   "health": {
     "api": "API",
     "ok": "opérationnelle",
@@ -223,7 +220,6 @@
     "profile": {
       "title": "Profil de la société",
       "intro": "Ce que les documents de la société disent d’elle : identité, identifiants, adresse, coordonnées, banque et mentions imprimées.",
-      "save": "Enregistrer",
       "saved": "Le profil a été enregistré.",
       "no_company": "Choisissez d’abord une société.",
       "forbidden": "Modifier le profil de la société demande la permission des paramètres.",
@@ -2414,7 +2410,6 @@
     "no_company": "Choisissez d’abord une entreprise.",
     "new_title": "Nouveau fournisseur",
     "back": "Retour aux fournisseurs",
-    "save": "Enregistrer",
     "saved": "Le fournisseur a été enregistré.",
     "read_only": "Vous pouvez consulter les fournisseurs mais pas les modifier.",
     "statuses": {
@@ -2797,8 +2792,6 @@
   },
   "export": {
     "open": "Exporter",
-    "csv": "Exporter en CSV",
-    "xlsx": "Exporter en Excel",
     "failed": "Le fichier n’a pas pu être préparé. Réessayez."
   },
   "import": {
@@ -3871,7 +3864,6 @@
     "banner_support": "Vous lisez {{company}} pour le support, en lecture seule, jusqu’au {{until}}.",
     "banner_members": "Le support de la plateforme peut lire la société jusqu’au {{until}}.",
     "manage": "Gérer",
-    "switcher": "Support",
     "reason": "Ce qui ne va pas (facultatif)",
     "reason_said": "Ce qui ne va pas :",
     "closed_by_owner": "L’accès du support à {{company}} a été fermé par son propriétaire. Retour à la plateforme.",
@@ -3886,7 +3878,6 @@
     "a_member": "Un membre de l’entreprise",
     "add_to_contacts": "Ajouter à ses contacts",
     "required": "Nommez qui a reçu.",
-    "nobody": "Personne",
     "save": "Enregistrer",
     "keep": "Ne rien changer",
     "undo": "Annuler",

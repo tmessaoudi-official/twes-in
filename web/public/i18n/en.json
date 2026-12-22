@@ -1,7 +1,4 @@
 {
-  "app": {
-    "name": "twes-in"
-  },
   "health": {
     "api": "API",
     "ok": "operational",
@@ -223,7 +220,6 @@
     "profile": {
       "title": "Company profile",
       "intro": "What the company's documents say about it: identity, registration numbers, address, contact, banking and printed texts.",
-      "save": "Save",
       "saved": "The profile was saved.",
       "no_company": "Choose a company first.",
       "forbidden": "Changing the company profile needs the settings permission.",
@@ -2414,7 +2410,6 @@
     "no_company": "Choose a company first.",
     "new_title": "New vendor",
     "back": "Back to vendors",
-    "save": "Save",
     "saved": "The vendor was saved.",
     "read_only": "You can read vendors but not change them.",
     "statuses": {
@@ -2797,8 +2792,6 @@
   },
   "export": {
     "open": "Export",
-    "csv": "Export as CSV",
-    "xlsx": "Export as Excel",
     "failed": "The file could not be prepared. Try again."
   },
   "import": {
@@ -3871,7 +3864,6 @@
     "banner_support": "You are reading {{company}} for support, read-only, until {{until}}.",
     "banner_members": "The platform’s support may read the company until {{until}}.",
     "manage": "Manage",
-    "switcher": "Support",
     "reason": "What is wrong (optional)",
     "reason_said": "What is wrong:",
     "closed_by_owner": "The owner of {{company}} closed support access. Back to the platform.",
@@ -3886,7 +3878,6 @@
     "a_member": "A member of the company",
     "add_to_contacts": "Add to the customer’s contacts",
     "required": "Name who received.",
-    "nobody": "Nobody",
     "save": "Save",
     "keep": "Change nothing",
     "undo": "Undo",
