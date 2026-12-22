@@ -134,6 +134,35 @@ final class RecurrenceTest extends TestCase
         self::assertSame(['2026-10-08', '2026-10-08'], [self::first($recurrence), self::next($recurrence)]);
     }
 
+    public function testRevisingAnActiveOneKeepsTheOccurrencesDueAndNotYetDrafted(): void
+    {
+        $today = new \DateTimeImmutable('2026-10-18');
+        $week = new Schedule(ScheduleUnit::Week, 1);
+
+        foreach ([[null, []], ['2026-12-31', ['endsOn']]] as [$last, $changed]) {
+            $recurrence = $this->weekly('2026-10-08');
+            self::assertSame($changed, $recurrence->revise($week, null === $last ? null : new \DateTimeImmutable($last), false, $today));
+            self::assertSame('2026-10-08', self::next($recurrence), 'the draft of the 8th is still to make');
+            self::assertTrue($recurrence->isDueOn($today));
+        }
+
+        $recurrence = $this->weekly('2026-10-08');
+        self::assertSame(['schedule'], $recurrence->revise(new Schedule(ScheduleUnit::Day, 5), null, false, $today));
+        self::assertSame(['2026-10-08', '2026-10-08'], [self::first($recurrence), self::next($recurrence)], 'a new schedule starts from the occurrence that was next, overdue or not');
+    }
+
+    /** Over is not late: what would have fallen between the last day and the day it is given a later one was never due. */
+    public function testALaterLastDayOnceOverGoesOnFromTheNextOccurrenceToCome(): void
+    {
+        $recurrence = new Recurrence(new Schedule(ScheduleUnit::Week, 1), new \DateTimeImmutable('2026-10-08'), new \DateTimeImmutable('2026-10-08'), new \DateTimeImmutable('2026-10-08'));
+        $recurrence->drafted();
+        self::assertNull(self::next($recurrence));
+
+        self::assertSame(['endsOn'], $recurrence->revise(new Schedule(ScheduleUnit::Week, 1), new \DateTimeImmutable('2027-10-08'), false, new \DateTimeImmutable('2026-11-02')));
+
+        self::assertSame('2026-11-05', self::next($recurrence));
+    }
+
     public function testTheFirstDayIsTodayOrLaterAndTheLastNotBeforeIt(): void
     {
         foreach ([['2026-10-07', null, 'startsOn'], ['2026-10-08', '2026-10-07', 'endsOn']] as [$first, $last, $field]) {

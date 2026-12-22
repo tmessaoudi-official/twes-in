@@ -17,7 +17,8 @@ use Doctrine\ORM\Mapping as ORM;
  * Where a recurring document stands in its schedule. Its occurrences count from the first day up to an optional last
  * day; the day of the next one is kept beside the count so a worker finds what is due without reading every schedule.
  * Paused, it is never due, and taking it up again starts from the next occurrence to come, never the ones missed
- * meanwhile. A new schedule starts from the occurrence that was next, or from today once it had ended.
+ * meanwhile. A new schedule starts from the occurrence that was next, or from today once it had ended. Running, it
+ * keeps whatever fell due and has no draft yet, whatever is revised: that draft is late, not missed.
  */
 #[ORM\Embeddable]
 final class Recurrence
@@ -84,9 +85,11 @@ final class Recurrence
     {
         $today = self::day($today);
         $changed = [];
+        // Nothing was due while it was paused or over, so only then is a day already past left behind.
+        $stood = $this->paused || null === $this->nextOn;
         if (!$schedule->equals($this->schedule)) {
             $from = null === $this->nextOn ? $today : self::day($this->nextOn);
-            $this->startsOn = $from < $today ? $today : $from;
+            $this->startsOn = $stood && $from < $today ? $today : $from;
             $this->nextIndex = 0;
             $this->schedule = $schedule;
             $changed[] = 'schedule';
@@ -100,7 +103,7 @@ final class Recurrence
             $this->paused = $paused;
             $changed[] = 'paused';
         }
-        if (!$this->paused) {
+        if ($stood && !$this->paused) {
             while (null !== ($day = $this->occurrenceDay($this->nextIndex)) && $day < $today) {
                 ++$this->nextIndex;
             }
