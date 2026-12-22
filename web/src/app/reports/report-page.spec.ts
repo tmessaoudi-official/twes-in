@@ -125,7 +125,7 @@ describe('ReportPage', () => {
     forgetReport: vi.fn(),
     exportAddress: vi.fn(),
   };
-  const live = { reloadOn: vi.fn() };
+  const live = { reloadOn: vi.fn(), onReconnected: vi.fn() };
   const dialog = { open: vi.fn() };
 
   async function open(url: string): Promise<{ harness: RouterTestingHarness; el: HTMLElement }> {

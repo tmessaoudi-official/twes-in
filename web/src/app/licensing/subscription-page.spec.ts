@@ -123,7 +123,7 @@ describe('SubscriptionPage', () => {
       company: { id: 'c1', name: 'Acme', currency: 'TND', timezone: 'Africa/Tunis' },
     }),
   };
-  const live = { reloadOn: vi.fn() };
+  const live = { reloadOn: vi.fn(), onReconnected: vi.fn() };
   let fixture: ComponentFixture<SubscriptionPage>;
 
   const q = (testId: string): HTMLElement | null =>

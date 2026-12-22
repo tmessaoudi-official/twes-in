@@ -112,6 +112,7 @@ describe('TextsPage', () => {
               if (kinds.includes('text')) reload = run;
             },
             on: () => undefined,
+            onReconnected: () => undefined,
           },
         },
         {

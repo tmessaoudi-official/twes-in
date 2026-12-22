@@ -39,7 +39,7 @@ class StaticLoader implements TranslateLoader {
 // docs/SPEC.md § 7, 2026-09-25 22:17 (row 139): the home shows what is left to set up, until nothing is.
 describe('FirstStepsHome', () => {
   const api = { read: vi.fn<(companyId: string) => Promise<FirstSteps>>() };
-  const live = { reloadOn: vi.fn() };
+  const live = { reloadOn: vi.fn(), onReconnected: vi.fn() };
   let fixture: ComponentFixture<FirstStepsHome>;
 
   const q = (testId: string): HTMLElement | null =>

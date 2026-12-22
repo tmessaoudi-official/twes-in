@@ -119,6 +119,61 @@ describe('ApiSettings', () => {
     expect(density()).toBe('compact');
   });
 
+  it('keeps what is on screen while the chain is read after a sign-in, and while it cannot be', async () => {
+    me.set(null);
+    const facade = settings();
+    facade.set(PRESENTATION.language, 'ar');
+    const language = facade.value(PRESENTATION.language);
+    const density = facade.value(PRESENTATION.density);
+    expect(language()).toBe('ar');
+
+    const answer = deferred<SettingRow[]>();
+    api.chain.mockReturnValueOnce(answer.promise);
+    me.set({ user: { id: 'u1' }, company: { id: 'c1' } });
+    TestBed.tick();
+    expect(language()).toBe('ar');
+    await settle();
+    expect(language()).toBe('ar');
+
+    answer.resolve([row('presentation.language', 'fr', at('user', 'en'))]);
+    await settle();
+    expect(language()).toBe('en');
+    // The chain answered without this one: nobody chose it, whatever was drawn before.
+    expect(density()).toBe('comfortable');
+
+    api.chain.mockRejectedValueOnce(new Error('offline'));
+    me.set({ user: { id: 'u1' }, company: { id: 'c2' } });
+    TestBed.tick();
+    expect(language()).toBe('en');
+    await settle();
+    expect(language()).toBe('en');
+  });
+
+  it('keeps what it knew when the chain cannot be read again', async () => {
+    api.chain.mockResolvedValue([row('presentation.scheme', 'light', at('user', 'dark'))]);
+    const scheme = settings().value(PRESENTATION.scheme);
+    await settle();
+    api.chain.mockRejectedValue(new Error('offline'));
+
+    for (const read of reconnected) read();
+    await settle();
+
+    expect(scheme()).toBe('dark');
+  });
+
+  it('never shows one person the choice of another while theirs is read', async () => {
+    api.chain.mockResolvedValue([row('presentation.scheme', 'light', at('user', 'dark'))]);
+    const scheme = settings().value(PRESENTATION.scheme);
+    await settle();
+    expect(scheme()).toBe('dark');
+
+    api.chain.mockReturnValue(new Promise(() => undefined));
+    me.set({ user: { id: 'u2' }, company: { id: 'c1' } });
+    await settle();
+
+    expect(scheme()).toBe(PRESENTATION.scheme.fallback);
+  });
+
   it('keeps a choice at the user level through the API and shows it at once', async () => {
     api.chain.mockResolvedValue([
       row('presentation.density', 'comfortable', at('company', 'compact')),

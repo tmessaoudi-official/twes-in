@@ -86,7 +86,7 @@ const over: RecurringInvoiceRow = {
 describe('RecurringPage', () => {
   const api = { list: vi.fn(), revise: vi.fn() };
   const deletes = { remove: vi.fn() };
-  const live = { reloadOn: vi.fn() };
+  const live = { reloadOn: vi.fn(), onReconnected: vi.fn() };
   const auth = {
     me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }),
     hasPermission: vi.fn(),

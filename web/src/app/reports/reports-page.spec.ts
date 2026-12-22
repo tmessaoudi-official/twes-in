@@ -47,7 +47,7 @@ describe('ReportsPage', () => {
     catalogueFailed: failed.asReadonly(),
     loadCatalogue: vi.fn(),
   };
-  const live = { reloadOn: vi.fn() };
+  const live = { reloadOn: vi.fn(), onReconnected: vi.fn() };
   let fixture: ComponentFixture<ReportsPage>;
 
   const q = (testId: string): HTMLElement | null =>

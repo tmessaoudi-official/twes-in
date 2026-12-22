@@ -102,7 +102,7 @@ const told: NotificationChoice[] = [
 describe('NotificationChoices', () => {
   const api = { list: vi.fn(), change: vi.fn() };
   const bell = { refresh: vi.fn() };
-  const live = { reloadOn: vi.fn() };
+  const live = { reloadOn: vi.fn(), onReconnected: vi.fn() };
   let fixture: ComponentFixture<NotificationChoices>;
 
   async function render(): Promise<HTMLElement> {

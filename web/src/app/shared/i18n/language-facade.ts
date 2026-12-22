@@ -1,8 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { DOCUMENT, effect, inject, Injectable, InjectionToken, signal } from '@angular/core';
+import {
+  DestroyRef,
+  DOCUMENT,
+  effect,
+  inject,
+  Injectable,
+  InjectionToken,
+  Injector,
+  signal,
+} from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
+import { Feedback } from '../feedback/feedback';
+import { LiveChanges } from '../realtime/live-changes';
 import { SettingsFacade } from '../settings/settings-facade';
 import { type Language, PRESENTATION, SUPPORTED_LANGUAGES } from '../settings/settings-registry';
 import { DEFAULT_LANGUAGE, type Direction, directionOf, nameOf } from './languages';
@@ -48,6 +59,8 @@ export class LanguageFacade {
   private readonly translate = inject(TranslateService);
   private readonly document = inject(DOCUMENT);
   private readonly settings = inject(SettingsFacade);
+  // Asked only to say a failure: the toasts translate, which would need this facade's service while it is built.
+  private readonly injector = inject(Injector);
   private readonly parts = inject(TextsParts);
   private readonly directionOf = inject(LANGUAGE_DIRECTION);
   private readonly chosen = this.settings.value(PRESENTATION.language);
@@ -63,9 +76,15 @@ export class LanguageFacade {
     effect(() => {
       const language = this.chosen();
       if (this.target !== language) {
-        void this.apply(language);
+        // failure-kept: the texts that did not come leave the language on screen, its own words all there.
+        this.apply(language).catch(() => undefined);
       }
     });
+    // A language whose texts could not be fetched while the connection was away is asked for again once it is back.
+    inject(LiveChanges).onReconnected(() => {
+      const language = this.chosen();
+      if (this.target !== language) this.apply(language).catch(() => undefined); // failure-kept: as above.
+    }, inject(DestroyRef));
   }
 
   async use(language: string): Promise<void> {
@@ -73,14 +92,31 @@ export class LanguageFacade {
       throw new UnsupportedLanguage(language);
     }
     this.settings.set(PRESENTATION.language, language);
-    await this.apply(language);
+    try {
+      await this.apply(language);
+    } catch {
+      this.injector
+        .get(Feedback)
+        .failure('feedback.language_failed', { language: nameOf(language) });
+    }
   }
 
+  /**
+   * Two changes may be on their way at once, and their files come in any order: the one asked last wins, and an older
+   * one stops where it is. A change that fails leaves the language on screen, to be asked for again.
+   */
   private async apply(language: Language): Promise<void> {
     this.target = language;
-    const parts = this.parts.load(language);
-    if (parts !== undefined) await parts;
-    await firstValueFrom(this.translate.use(language));
+    try {
+      const parts = this.parts.load(language);
+      if (parts !== undefined) await parts;
+      if (this.target !== language) return;
+      await firstValueFrom(this.translate.use(language));
+    } catch (error) {
+      if (this.target === language) this.target = this.currentSignal();
+      throw error;
+    }
+    if (this.target !== language) return;
     this.parts.share(language);
     this.currentSignal.set(language);
     this.mark(language);

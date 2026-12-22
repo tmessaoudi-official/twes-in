@@ -222,7 +222,7 @@ const REJECTED: ImportReport = {
 };
 
 describe('ImportPage', () => {
-  const live = { reloadOn: vi.fn(), on: vi.fn() };
+  const live = { reloadOn: vi.fn(), onReconnected: vi.fn(), on: vi.fn() };
   const guide = signal<ImportGuide | null>(GUIDE);
   const report = signal<ImportReport | null>(null);
   const refusal = signal<ImportRefusal | null>(null);

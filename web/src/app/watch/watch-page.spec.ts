@@ -53,7 +53,7 @@ describe('WatchPage', () => {
   const current = signal<WatchSummary | null>(null);
   const failed = signal<WatchError | null>(null);
   const facade = { summary: current.asReadonly(), error: failed.asReadonly(), load: vi.fn() };
-  const live = { reloadOn: vi.fn() };
+  const live = { reloadOn: vi.fn(), onReconnected: vi.fn() };
   let may: (permission: string) => boolean = () => true;
   let fixture: ComponentFixture<WatchPage>;
 

@@ -31,12 +31,14 @@ export class TextOverrides {
     const key = `${company ?? ''}|${language}`;
     let overrides = this.read.get(key);
     if (overrides === undefined) {
-      // A failure leaves the shipped words, which every screen can show, and is asked again the next time.
-      overrides = this.api.overrides(company, language).catch(() => {
-        this.read.delete(key);
+      // A failure leaves the shipped words, which every screen can show, and is asked again the next time; one that
+      // comes after the wording was read again leaves the newer answer in place.
+      const asked: Promise<ScreenOverrides> = this.api.overrides(company, language).catch(() => {
+        if (this.read.get(key) === asked) this.read.delete(key);
         return {};
       });
-      this.read.set(key, overrides);
+      overrides = asked;
+      this.read.set(key, asked);
     }
     return overrides;
   }

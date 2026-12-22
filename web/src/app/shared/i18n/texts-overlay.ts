@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { DestroyRef, effect, inject, Injectable } from '@angular/core';
-import { TranslateLoader, TranslateService } from '@ngx-translate/core';
+import { DestroyRef, effect, inject, Injectable, untracked } from '@angular/core';
+import { TranslateLoader, TranslateService, type TranslationObject } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { LiveChanges } from '../realtime/live-changes';
 import { Session } from '../session/session';
@@ -14,8 +14,9 @@ export const TEXT_CHANGES = 'text';
 
 /**
  * Keeps the screens in the wording in force: a company entered or left, or a text worded otherwise in another tab or by
- * another person, lays the wording again over the language's own file and over every page's part, each replaced at
- * once. Started with the application.
+ * another person, lays the wording again over the language's own file and over every page's part, in every language
+ * held and not only the one on screen, since a switch back never fetches what is held. What is shown stays until the
+ * new words are all there, and stays if they cannot be fetched. Started with the application.
  */
 @Injectable({ providedIn: 'root' })
 export class TextsOverlay {
@@ -23,13 +24,15 @@ export class TextsOverlay {
   private readonly loader = inject(TranslateLoader);
   private readonly overrides = inject(TextOverrides);
   private readonly parts = inject(TextsParts);
+  /** The refresh asked last: an older one, whose answer may be another company's, lays nothing any more. */
+  private latest = 0;
 
   constructor() {
     const session = inject(Session);
     let shown: string | null | undefined;
     effect(() => {
       const company = session.me()?.company?.id ?? null;
-      if (shown !== undefined && company !== shown) void this.refresh();
+      if (shown !== undefined && company !== shown) untracked(() => void this.refresh());
       shown = company;
     });
     const live = inject(LiveChanges);
@@ -40,15 +43,34 @@ export class TextsOverlay {
   }
 
   async refresh(): Promise<void> {
+    const asked = ++this.latest;
     this.overrides.forget();
-    const language = this.root.getCurrentLang();
-    if (language === null) return;
-    const texts =
-      this.loader instanceof OverriddenLoader
-        ? await this.loader.laid(language)
-        : await firstValueFrom(this.loader.getTranslation(language));
-    this.root.setTranslation(language, texts, false);
-    await this.parts.refresh(language);
-    this.parts.share(language);
+    // The language's own file still loading may be loading the wording just left, and would land over the new one.
+    await this.parts.loaded(this.root);
+    const held = new Set([...this.root.getLangs(), ...this.parts.languages()]);
+    await Promise.all([...held].map((language) => this.lay(language, asked)));
+  }
+
+  private async lay(language: string, asked: number): Promise<void> {
+    try {
+      const inRoot = this.root.getTranslations(language) !== undefined;
+      const [texts, layParts] = await Promise.all([
+        inRoot ? this.shipped(language) : null,
+        this.parts.again(language),
+      ]);
+      if (asked !== this.latest) return;
+      // In one go, with nothing awaited between: the root's own file alone would drop the parts lent to it.
+      if (texts !== null) this.root.setTranslation(language, texts, false);
+      layParts();
+      this.parts.share(language);
+    } catch {
+      // failure-kept: the words on screen stay as they are, and the next change or reconnection asks again.
+    }
+  }
+
+  private shipped(language: string): Promise<TranslationObject> {
+    return this.loader instanceof OverriddenLoader
+      ? this.loader.laid(language)
+      : firstValueFrom(this.loader.getTranslation(language));
   }
 }

@@ -43,7 +43,7 @@ const earlier: DemoMail = {
 describe('DemoMailsPage', () => {
   const me = signal<unknown>({ user: { id: 'u1', demo: true }, company: { id: 'c1' } });
   const api = { list: vi.fn() };
-  const live = { reloadOn: vi.fn() };
+  const live = { reloadOn: vi.fn(), onReconnected: vi.fn() };
   let fixture: ComponentFixture<DemoMailsPage>;
 
   const q = (testId: string): HTMLElement | null =>

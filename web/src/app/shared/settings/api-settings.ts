@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   Injectable,
+  linkedSignal,
   type Signal,
   signal,
   untracked,
@@ -21,6 +22,8 @@ import { isRegisteredSetting } from './settings-registry';
 import type { SettingLevel, SettingRow } from './settings-types';
 
 const FORGOTTEN = Symbol('forgotten');
+/** The chain has not answered for a setting, so nothing says yet what was chosen. */
+const UNREAD = Symbol('unread');
 
 interface Scope {
   readonly userId: string;
@@ -36,6 +39,14 @@ interface Known {
 interface State {
   readonly scope: Scope | null;
   readonly known: ReadonlyMap<string, Known>;
+  /** The chain answered: a key it does not hold was never chosen, and takes its declared default. */
+  readonly read: boolean;
+}
+
+/** What a setting is answered from: the person, and their choice, or that nothing was read of it yet. */
+interface Answer<T> {
+  readonly person: string | null;
+  readonly value: T | typeof UNREAD;
 }
 
 const sameScope = (a: Scope | null, b: Scope | null): boolean =>
@@ -45,8 +56,12 @@ const sameScope = (a: Scope | null, b: Scope | null): boolean =>
  * Presentation settings through the API's presentation chain, platform → company → role → user (docs/SPEC.md
  * § 3 Settings). The chain is read once per person and working company; a choice is stored at the user level and
  * shown at once, and a reset falls back to what the levels above hold. A refused or unreachable write keeps the
- * choice for the page, as the browser adapter does, and says it was not kept, since it is gone at the next load. The pages shown before anyone signs in, and a session with no
- * working company, keep the browser adapter.
+ * choice for the page, as the browser adapter does, and says it was not kept, since it is gone at the next load. The
+ * pages shown before anyone signs in, and a session with no working company, keep the browser adapter.
+ *
+ * While a chain is being read, after a sign-in or a company switch, and when it cannot be read, a setting on screen
+ * keeps what it showed: a declared default drawn for that moment turned an Arabic screen French and left to right, and a
+ * dark one light. Another person's choice is never kept so, and what was not on screen yet takes its default.
  */
 @Injectable()
 export class ApiSettings extends SettingsFacade {
@@ -61,7 +76,8 @@ export class ApiSettings extends SettingsFacade {
     },
     { equal: sameScope },
   );
-  private readonly state = signal<State>({ scope: null, known: new Map() });
+  private readonly person = computed(() => this.session.me()?.user.id ?? null);
+  private readonly state = signal<State>({ scope: null, known: new Map(), read: false });
   /** Choices made while the chain is being read, which its answer must not overwrite. */
   private pending = new Map<string, unknown>();
 
@@ -83,14 +99,25 @@ export class ApiSettings extends SettingsFacade {
   value<T>(setting: SettingDefinition<T>): Signal<T> {
     this.assertRegistered(setting);
     const inBrowser = this.browser.value(setting);
-    return computed(() => {
-      const scope = this.scope();
-      if (scope === null) return inBrowser();
-      const state = this.state();
-      const known = sameScope(state.scope, scope) ? state.known.get(setting.key) : undefined;
-      const raw = known === undefined ? undefined : inForce(known);
-      return raw === undefined ? setting.fallback : (setting.parse(raw) ?? setting.fallback);
-    });
+    return linkedSignal<Answer<T>, T>({
+      source: () => {
+        const person = this.person();
+        const scope = this.scope();
+        if (scope === null) return { person, value: inBrowser() };
+        const state = this.state();
+        if (!sameScope(state.scope, scope)) return { person, value: UNREAD };
+        const known = state.known.get(setting.key);
+        if (known === undefined) return { person, value: state.read ? setting.fallback : UNREAD };
+        const raw = inForce(known);
+        const value = raw === undefined ? undefined : setting.parse(raw);
+        return { person, value: value ?? setting.fallback };
+      },
+      computation: ({ person, value }, shown) => {
+        if (value !== UNREAD) return value;
+        const theirs = shown?.source.person === null || shown?.source.person === person;
+        return shown !== undefined && theirs ? shown.value : setting.fallback;
+      },
+    }).asReadonly();
   }
 
   set<T>(setting: SettingDefinition<T>, value: T): void {
@@ -135,29 +162,31 @@ export class ApiSettings extends SettingsFacade {
   private async load(scope: Scope | null, fresh = true): Promise<void> {
     if (fresh) {
       this.pending = new Map();
-      this.state.set({ scope, known: new Map() });
+      this.state.set({ scope, known: new Map(), read: false });
     }
     if (scope === null) return;
 
-    let rows: SettingRow[] = [];
+    let rows: SettingRow[] | null = null;
     try {
       rows = await this.api.chain(scope.companyId, 'presentation');
     } catch {
-      // failure-kept: an unreadable chain leaves the declared defaults in force; choices made meanwhile are still kept.
+      // failure-kept: an unreadable chain leaves what is on screen in force; choices made meanwhile are still kept.
     }
-    if (!sameScope(this.state().scope, scope)) return;
+    const state = this.state();
+    if (!sameScope(state.scope, scope)) return;
 
-    let known: ReadonlyMap<string, Known> = new Map(rows.map((row) => [row.key, toKnown(row)]));
+    let known: ReadonlyMap<string, Known> =
+      rows === null ? state.known : new Map(rows.map((row) => [row.key, toKnown(row)]));
     for (const [key, value] of this.pending) known = withUserValue(known, key, value);
     this.pending = new Map();
-    this.state.set({ scope, known });
+    this.state.set({ scope, known, read: state.read || rows !== null });
   }
 
   private keep(scope: Scope, key: string, value: unknown): void {
     this.pending.set(key, value);
     this.state.update((state) =>
       sameScope(state.scope, scope)
-        ? { scope, known: withUserValue(state.known, key, value) }
+        ? { ...state, known: withUserValue(state.known, key, value) }
         : state,
     );
   }

@@ -39,7 +39,7 @@ describe('WatchHome', () => {
   const current = signal<WatchSummary | null>(null);
   const failure = signal<'unavailable' | null>(null);
   const facade = { summary: current.asReadonly(), error: failure.asReadonly(), load: vi.fn() };
-  const live = { reloadOn: vi.fn() };
+  const live = { reloadOn: vi.fn(), onReconnected: vi.fn() };
   let fixture: ComponentFixture<WatchHome>;
 
   const q = (testId: string): HTMLElement | null =>

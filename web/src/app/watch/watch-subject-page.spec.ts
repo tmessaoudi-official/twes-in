@@ -120,7 +120,7 @@ describe('WatchSubjectPage', () => {
           },
         },
         { provide: Session, useExisting: AuthFacade },
-        { provide: LiveChanges, useValue: { reloadOn: vi.fn() } },
+        { provide: LiveChanges, useValue: { reloadOn: vi.fn(), onReconnected: vi.fn() } },
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
         { provide: SETTINGS_STORAGE, useValue: new PageMemoryStorage() },
       ],

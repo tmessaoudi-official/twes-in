@@ -2737,6 +2737,7 @@
     "unknown_refusal": "Le serveur a refusé cette demande (code : {{code}}). Rechargez la page, puis réessayez.",
     "page_fault": "Cette page n’a pas pu lire la réponse du serveur ; l’erreur a été signalée. Rechargez la page, puis réessayez.",
     "choice_not_kept": "Ce choix n’a pas été enregistré : il vaut jusqu’au rechargement de la page.",
+    "language_failed": "{{language}} : textes non chargés. Réessayez.",
     "numbering": {
       "before_last_day": "Le dernier numéro a été donné le {{last}}, et l’horloge de l’ordinateur où l’application est installée indique le {{today}} : le document serait daté avant le précédent. Corrigez sa date et son heure, ou prévenez la personne qui s’occupe de cet ordinateur, puis recommencez.",
       "before_last_period": "Le dernier numéro a été donné le {{last}}, et l’horloge de l’ordinateur où l’application est installée indique le {{today}} : rien n’est numéroté avant le dernier mois numéroté. Corrigez sa date et son heure, ou prévenez la personne qui s’occupe de cet ordinateur, puis recommencez.",
@@ -2907,7 +2908,7 @@
       "location_code": "Le code compte 1 à {{max}} lettres sans accent, chiffres, points, tirets ou soulignés, sans espace (exemple : R2-A).",
       "other_establishment": "Cet emplacement est dans un autre établissement : choisissez-en un du même établissement.",
       "default_at_top": "L’emplacement par défaut de l’établissement reste en haut de son arbre : il ne se range sous aucun autre.",
-      "drawn_not_bin": "Cet emplacement est dessiné sur le plan, et un casier se range dans son rayonnage : retirez-le d’abord du plan.",
+      "drawn_not_bin": "Cet emplacement est dessiné sur le plan, et un casier se range dans son rayonnage : retirez-le d’abord du plan.",
       "default_not_quarantine": "L’emplacement par défaut ne devient pas une quarantaine : toute livraison y retombe, ce qui s’y trouve doit pouvoir se vendre.",
       "location_twice": "Cet emplacement est déjà dans la liste : retirez l’un des deux.",
       "establishment_kept": "Un emplacement reste dans son établissement : créez-en un dans l’autre établissement.",
@@ -3548,6 +3549,7 @@
     "unversioned": "non versionnée",
     "hint": "Web {{web}} · API {{api}} — cliquer pour copier",
     "copied": "Version copiée.",
+    "not_copied": "Copie refusée par le navigateur. À recopier : {{line}}",
     "new_version": "Nouvelle version disponible",
     "reload": "Recharger"
   },

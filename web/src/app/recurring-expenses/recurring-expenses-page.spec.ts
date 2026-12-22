@@ -99,7 +99,7 @@ const power: RecurringExpenseRow = {
 describe('RecurringExpensesPage', () => {
   const api = { list: vi.fn(), revise: vi.fn() };
   const deletes = { remove: vi.fn() };
-  const live = { reloadOn: vi.fn() };
+  const live = { reloadOn: vi.fn(), onReconnected: vi.fn() };
   let company: { id: string; name: string; timezone: string; countryCode?: string } = {
     id: 'c1',
     name: 'Acme',

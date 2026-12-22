@@ -19,6 +19,7 @@ import { PageMemoryStorage, SETTINGS_STORAGE, SettingsFacade } from '../settings
 import { LanguageFacade } from './language-facade';
 import { PluralCompiler } from './plural-compiler';
 import { type ScreenOverrides, TextOverrides } from './text-overrides';
+import { TextsOverlay } from './texts-overlay';
 import { TextsParts, textsOpened, textsPart } from './texts-part';
 
 @Component({
@@ -118,6 +119,29 @@ describe('textsPart', () => {
     await navigation;
     harness.detectChanges();
 
+    expect(text()).toBe('Supprimer · Oui · 2 éléments');
+  });
+
+  it('refuses the page whose texts did not come, after asking once more, and asks again on the next visit', async () => {
+    const down = { status: 500, statusText: 'Down' };
+    const router = TestBed.inject(Router);
+    const refused = router.navigateByUrl('/part').then(
+      () => 'opened',
+      () => 'refused',
+    );
+    for (let asked = 0; asked < 2; asked++) {
+      await settled();
+      for (const request of http.match('/i18n/part/fr.json')) request.flush('down', down);
+    }
+    expect(await refused).toBe('refused');
+    harness.detectChanges();
+    expect(text()).toBe('');
+
+    const again = router.navigateByUrl('/part');
+    await settled();
+    http.expectOne('/i18n/part/fr.json').flush(PART.fr);
+    await again;
+    harness.detectChanges();
     expect(text()).toBe('Supprimer · Oui · 2 éléments');
   });
 
@@ -248,10 +272,12 @@ describe('textsPart', () => {
     harness.detectChanges();
 
     worded = { 'screen:part': { 'part.remove': 'Effacer' } };
-    const refreshing = TestBed.inject(TextsParts).refresh('fr');
+    const refreshing = TestBed.inject(TextsOverlay).refresh();
     await settled();
     harness.detectChanges();
     expect(text()).toBe('Supprimer · Oui · 2 éléments');
+    http.expectOne('/i18n/fr.json').flush(ROOT.fr);
+    await settled();
     http.expectOne('/i18n/part/fr.json').flush(PART.fr);
     await refreshing;
     harness.detectChanges();
@@ -268,11 +294,12 @@ describe('textsPart', () => {
     await opening;
 
     worded = { 'screen:shared-part': { 'often.every': 'Chaque période' } };
-    const refreshing = parts.refresh('fr');
+    const refreshing = TestBed.inject(TextsOverlay).refresh();
+    await settled();
+    http.expectOne('/i18n/fr.json').flush(ROOT.fr);
     await settled();
     http.expectOne('/i18n/shared-part/fr.json').flush(OPENED.fr);
     await refreshing;
-    parts.share('fr');
     await settled();
 
     expect(root.instant('often.every', { every: 2 })).toBe('Chaque période');

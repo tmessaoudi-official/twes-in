@@ -68,7 +68,7 @@ describe('ProductPhotosSection', () => {
     url: (companyId: string, productId: string, photoId: string, size: string) =>
       `/api/companies/${companyId}/products/${productId}/photos/${photoId}/content?size=${size}`,
   };
-  const live = { reloadOn: vi.fn() };
+  const live = { reloadOn: vi.fn(), onReconnected: vi.fn() };
   const lent = signal<{ phone: 'waiting' | 'connected' } | null>(null);
   const phone = { takePhotos: vi.fn(), state: lent.asReadonly() };
   const auth = { me: () => ({ user: { id: 'u1' }, company: { id: 'c1', name: 'Acme' } }) };

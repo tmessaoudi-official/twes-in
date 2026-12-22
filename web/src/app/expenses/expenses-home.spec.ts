@@ -59,7 +59,7 @@ const summary: ExpenseSummary = {
 describe('ExpensesHome', () => {
   const current = signal<ExpenseSummary | null>(summary);
   const facade = { summary: current.asReadonly(), loadSummary: vi.fn() };
-  const live = { reloadOn: vi.fn() };
+  const live = { reloadOn: vi.fn(), onReconnected: vi.fn() };
   let fixture: ComponentFixture<ExpensesHome>;
 
   // The thousands separator is a narrow no-break space: read every space as a plain one.

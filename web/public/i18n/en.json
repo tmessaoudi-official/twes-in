@@ -2737,6 +2737,7 @@
     "unknown_refusal": "The server refused this request (code: {{code}}). Reload the page, then try again.",
     "page_fault": "This page could not read the server’s answer; the error has been reported. Reload the page, then try again.",
     "choice_not_kept": "This choice was not saved: it holds until the page is reloaded.",
+    "language_failed": "{{language}}: texts not loaded. Try again.",
     "numbering": {
       "before_last_day": "The last number was given on {{last}}, and the clock of the computer the application is installed on reads {{today}}: the document would be dated before the previous one. Correct its date and time, or tell the person who looks after that computer, then try again.",
       "before_last_period": "The last number was given on {{last}}, and the clock of the computer the application is installed on reads {{today}}: nothing is numbered before the last month numbered. Correct its date and time, or tell the person who looks after that computer, then try again.",
@@ -3548,6 +3549,7 @@
     "unversioned": "unversioned",
     "hint": "Web {{web}} · API {{api}} — click to copy",
     "copied": "Version copied.",
+    "not_copied": "The browser refused the copy. To copy by hand: {{line}}",
     "new_version": "A new version is available",
     "reload": "Reload"
   },

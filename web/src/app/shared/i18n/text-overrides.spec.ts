@@ -93,4 +93,18 @@ describe('TextOverrides', () => {
     http.expectOne('/api/texts/en').flush({ screen: { home: 'Start' } });
     expect(await next).toEqual({ screen: { home: 'Start' } });
   });
+
+  it('keeps the wording read since when an older read fails late', async () => {
+    const old = overrides.of('fr');
+    const failing = http.expectOne('/api/texts/fr');
+    overrides.forget();
+    const newer = overrides.of('fr');
+    http.expectOne('/api/texts/fr').flush({ screen: { home: 'Début' } });
+    await newer;
+
+    failing.flush('down', { status: 503, statusText: 'Unavailable' });
+    expect(await old).toEqual({});
+
+    expect(await overrides.of('fr')).toEqual({ screen: { home: 'Début' } });
+  });
 });

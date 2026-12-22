@@ -8,16 +8,19 @@ import {
   TranslateService,
 } from '@ngx-translate/core';
 import { firstValueFrom, of } from 'rxjs';
+import { LiveChanges } from '../realtime/live-changes';
 import { Session } from '../session/session';
 import { BrowserStorageSettings } from '../settings/browser-storage-settings';
 import { PageMemoryStorage, SETTINGS_STORAGE, SettingsFacade } from '../settings/settings-facade';
 import { PRESENTATION } from '../settings/settings-registry';
+import { failureToasts, provideQuietFeedback } from '../testing/feedback';
 import {
   LANGUAGE_DIRECTION,
   LANGUAGE_NAMES,
   LanguageFacade,
   SUPPORTED_LANGUAGES,
 } from './language-facade';
+import { TextsParts } from './texts-part';
 
 class StaticLoader implements TranslateLoader {
   getTranslation(lang: string) {
@@ -35,6 +38,7 @@ describe('LanguageFacade', () => {
     storage = new PageMemoryStorage();
     TestBed.configureTestingModule({
       providers: [
+        ...provideQuietFeedback(),
         { provide: SettingsFacade, useClass: BrowserStorageSettings },
         { provide: SETTINGS_STORAGE, useValue: storage },
         { provide: Session, useValue: { me: () => ({ user: { id: 'u1' } }) } },
@@ -105,6 +109,61 @@ describe('LanguageFacade', () => {
     await facade.use('en');
 
     expect(TestBed.inject(SettingsFacade).value(PRESENTATION.language)()).toBe('en');
+  });
+
+  // A file asked before the language wanted now may come after it: a late one never takes the screen back.
+  it('keeps the language asked last when an older one’s files come after it', async () => {
+    const facade = TestBed.inject(LanguageFacade);
+    const files = new Map<string, () => void>();
+    const parts = TestBed.inject(TextsParts);
+    vi.spyOn(parts, 'load').mockImplementation(
+      (language) => new Promise<void>((resolve) => files.set(language, resolve)),
+    );
+
+    const first = facade.use('en');
+    const last = facade.use('ar');
+    files.get('ar')?.();
+    await last;
+    files.get('en')?.();
+    await first;
+
+    expect(facade.current()).toBe('ar');
+    expect(TestBed.inject(TranslateService).getCurrentLang()).toBe('ar');
+    expect(document.documentElement.lang).toBe('ar');
+    expect(document.documentElement.dir).toBe('rtl');
+  });
+
+  it('stays in its language when another’s files do not come, and asks for them again once back', async () => {
+    const facade = TestBed.inject(LanguageFacade);
+    TestBed.tick();
+    const load = vi
+      .spyOn(TestBed.inject(TextsParts), 'load')
+      .mockImplementation(() => Promise.reject(new Error('offline')));
+
+    TestBed.inject(SettingsFacade).set(PRESENTATION.language, 'en');
+    TestBed.tick();
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(facade.current()).toBe('fr');
+
+    load.mockImplementation(() => undefined);
+    TestBed.inject(LiveChanges).reconnected();
+    await vi.waitFor(() => expect(facade.current()).toBe('en'));
+  });
+
+  it('says a language a person picked could not be loaded, and loads it when picked again', async () => {
+    const facade = TestBed.inject(LanguageFacade);
+    const load = vi
+      .spyOn(TestBed.inject(TextsParts), 'load')
+      .mockImplementation(() => Promise.reject(new Error('offline')));
+
+    await facade.use('en');
+    expect(failureToasts()).toEqual(['feedback.language_failed']);
+    expect(facade.current()).toBe('fr');
+
+    load.mockImplementation(() => undefined);
+    await facade.use('en');
+    expect(facade.current()).toBe('en');
   });
 
   it('applies a language the settings answer later, such as the one a person chose before signing in', async () => {

@@ -62,7 +62,7 @@ describe('InvoiceInstruments', () => {
     advance: vi.fn(),
   };
   const deletes = { remove: vi.fn() };
-  const live = { reloadOn: vi.fn() };
+  const live = { reloadOn: vi.fn(), onReconnected: vi.fn() };
   const changes: unknown[] = [];
 
   const q = (testId: string): HTMLElement | null =>

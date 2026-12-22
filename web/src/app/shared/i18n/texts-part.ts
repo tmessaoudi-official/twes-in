@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { inject, Injectable, Injector } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { effect, inject, Injectable, Injector, untracked } from '@angular/core';
 import type { CanActivateFn, Route } from '@angular/router';
 import {
   provideChildTranslateService,
@@ -9,11 +8,17 @@ import {
   TranslateService,
   type TranslationObject,
 } from '@ngx-translate/core';
-import { filter, firstValueFrom } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { provideOverriddenLoader } from './overridden-loader';
 import { PluralCompiler } from './plural-compiler';
 import { laid, partTexts, TextOverrides } from './text-overrides';
 import { TextsApi } from './texts-api';
+
+/** An opened part's texts in one language: their fetch, and the texts themselves once it answered. */
+interface OpenedTexts {
+  readonly fetch: Promise<TranslationObject>;
+  held?: TranslationObject;
+}
 
 /**
  * The texts parts opened so far. A language switch loads each of them in the new language before the language
@@ -29,7 +34,7 @@ export class TextsParts {
   private readonly overrides = inject(TextOverrides);
   private readonly injector = inject(Injector);
   /** The parts opened into the root, by name, each language's texts as fetched. */
-  private readonly opened = new Map<string, Map<string, Promise<TranslationObject>>>();
+  private readonly opened = new Map<string, Map<string, OpenedTexts>>();
 
   add(part: TranslateService, name: string): void {
     this.parts.add(part);
@@ -42,35 +47,66 @@ export class TextsParts {
    * fetches them in the new one with the other parts.
    */
   async open(name: string): Promise<void> {
-    await firstValueFrom(
-      toObservable(this.root.isLoading, { injector: this.injector }).pipe(
-        filter((loading) => !loading),
-      ),
-    );
+    await this.loaded(this.root);
     const language = this.root.getCurrentLang() ?? this.root.getFallbackLang();
     if (language === null) return;
-    if (!this.opened.has(name)) this.opened.set(name, new Map());
     await this.fetch(name, language);
     this.share(language);
   }
 
+  /** Once a service has nothing left loading, whether its files came or not. */
+  loaded(texts: TranslateService): Promise<void> {
+    if (!untracked(texts.isLoading)) return Promise.resolve();
+    return new Promise((resolve) => {
+      // Untracked: a caller may be an effect itself, which may not create another.
+      const watch = untracked(() =>
+        effect(
+          () => {
+            if (texts.isLoading()) return;
+            watch.destroy();
+            resolve();
+          },
+          { injector: this.injector },
+        ),
+      );
+    });
+  }
+
   private fetch(name: string, language: string): Promise<TranslationObject> {
-    const languages = this.opened.get(name) ?? new Map<string, Promise<TranslationObject>>();
-    this.opened.set(name, languages);
+    const languages = this.languagesOf(name);
     let texts = languages.get(language);
     if (texts === undefined) {
-      texts = this.laidPart(name, language);
+      texts = this.keep(name, language, this.laidPart(name, language));
       // A failed fetch is not kept, so the next screen that needs the texts asks again.
-      texts.catch(() => languages.delete(language));
-      languages.set(language, texts);
+      const asked = texts;
+      asked.fetch.catch(() => {
+        if (languages.get(language) === asked) languages.delete(language);
+      });
     }
+    return texts.fetch;
+  }
+
+  private keep(name: string, language: string, fetch: Promise<TranslationObject>): OpenedTexts {
+    const texts: OpenedTexts = { fetch };
+    void fetch.then(
+      (held) => (texts.held = held),
+      () => undefined, // failure-kept: whoever asked is told by the same promise.
+    );
+    this.languagesOf(name).set(language, texts);
     return texts;
+  }
+
+  private languagesOf(name: string): Map<string, OpenedTexts> {
+    const languages = this.opened.get(name) ?? new Map<string, OpenedTexts>();
+    this.opened.set(name, languages);
+    return languages;
   }
 
   /**
    * Lends every opened part's texts to the root service, which a toast or a dialog translates through: both are drawn
    * from the root injector, never the page's, so a page's own words would otherwise reach them as keys. Only once the
-   * root holds the language, or the root would take the part for the whole language and never load its own file.
+   * root holds the language, or the root would take the part for the whole language and never load its own file. A part
+   * still being fetched is lent by whoever waits for it.
    */
   share(language: string): void {
     if (this.root.getTranslations(language) === undefined) return;
@@ -78,42 +114,60 @@ export class TextsParts {
       const texts = part.getTranslations(language);
       if (texts !== undefined) this.root.setCompiledTranslation(language, texts, true);
     }
-    for (const [name, languages] of this.opened) {
-      if (!languages.has(language)) continue;
-      void this.fetch(name, language).then((texts) =>
-        this.root.setTranslation(language, texts, true),
-      );
+    for (const languages of this.opened.values()) {
+      const texts = languages.get(language)?.held;
+      if (texts !== undefined) this.root.setTranslation(language, texts, true);
     }
   }
 
+  /** Every language a part holds, which a new wording is laid over: the one on screen and those switched to before. */
+  languages(): readonly string[] {
+    return [
+      ...new Set([
+        ...[...this.parts].flatMap((part) => part.getLangs()),
+        ...[...this.opened.values()].flatMap((languages) => [...languages.keys()]),
+      ]),
+    ];
+  }
+
   /**
-   * Lays the texts worded otherwise again over every part, in a language they hold: another company entered, or a text
-   * changed. Each part's texts are replaced at once, never emptied first, so no page shows a key meanwhile.
+   * Fetches again, worded as now in force, every part's texts in a language they hold, and hands back what lays them:
+   * another company entered, or a text changed. Nothing on screen moves until it is called, so whoever asked may drop
+   * an answer that a later one overtook, and no page shows a key meanwhile.
    */
-  async refresh(language: string): Promise<void> {
-    const opened = [...this.opened]
-      .filter(([, languages]) => languages.delete(language))
-      .map(([name]) => name);
-    await Promise.all([
-      ...[...this.names].map(async ([part, name]) => {
-        if (!part.getLangs().includes(language)) return;
-        part.setTranslation(language, await this.laidPart(name, language), false);
-      }),
-      ...opened.map((name) => this.fetch(name, language)),
+  async again(language: string): Promise<() => void> {
+    // A part still loading may be loading the wording just left: its texts are asked again once it is done.
+    await Promise.all([...this.parts].map((part) => this.loaded(part)));
+    const [parts, opened] = await Promise.all([
+      Promise.all(
+        [...this.names]
+          .filter(([part]) => part.getTranslations(language) !== undefined)
+          .map(async ([part, name]) => ({ part, texts: await this.laidPart(name, language) })),
+      ),
+      Promise.all(
+        [...this.opened]
+          .filter(([, languages]) => languages.has(language))
+          .map(async ([name]) => ({ name, texts: await this.laidPart(name, language) })),
+      ),
     ]);
+    return () => {
+      for (const { part, texts } of parts) part.setTranslation(language, texts, false);
+      for (const { name, texts } of opened) {
+        this.keep(name, language, Promise.resolve(texts)).held = texts;
+      }
+    };
   }
 
   private async laidPart(name: string, language: string): Promise<TranslationObject> {
-    const [texts, overrides] = await Promise.all([
-      this.api.part(name, language),
-      this.overrides.of(language),
-    ]);
-    return laid(texts, overrides[partTexts(name)]);
+    // The wording first: it answers whatever happens, where a file asked for and then left alone would fail unheard.
+    const overrides = this.overrides.of(language);
+    const texts = await this.api.part(name, language);
+    return laid(texts, (await overrides)[partTexts(name)]);
   }
 
   /** Nothing when every opened part already has the language, so a switch waits no longer than it did without them. */
   load(language: string): Promise<unknown> | undefined {
-    const missing = [...this.parts].filter((part) => !part.getLangs().includes(language));
+    const missing = [...this.parts].filter((part) => part.getTranslations(language) === undefined);
     const unopened = [...this.opened].filter(([, languages]) => !languages.has(language));
     return missing.length === 0 && unopened.length === 0
       ? undefined
@@ -124,21 +178,24 @@ export class TextsParts {
   }
 }
 
-/** The route waits for its texts in the current language, so the page never shows a key. */
+/**
+ * The route waits for its texts in the current language, so the page never shows a key. Loading them may fail without
+ * a word from the translate service: the file is then asked once more, and a second failure refuses the navigation,
+ * which `trackNavigation` says; the next visit asks again.
+ */
 function textsLoaded(name: string): CanActivateFn {
-  return () => {
+  return async () => {
     const part = inject(TranslateService);
     const parts = inject(TextsParts);
     parts.add(part, name);
-    return firstValueFrom(
-      toObservable(part.isLoading, { injector: inject(Injector) }).pipe(
-        filter((loading) => !loading),
-      ),
-    ).then(() => {
-      const language = part.getCurrentLang();
-      if (language !== null) parts.share(language);
-      return true;
-    });
+    await parts.loaded(part);
+    const language = part.getCurrentLang();
+    if (language === null) return true;
+    if (part.getTranslations(language) === undefined) {
+      await firstValueFrom(part.reloadLang(language));
+    }
+    parts.share(language);
+    return true;
   };
 }
 
