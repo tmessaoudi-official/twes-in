@@ -194,6 +194,58 @@ final class SpreadsheetTest extends TestCase
     }
 
     /**
+     * Which cells show a percentage is learnt as the rows are read, never for the whole sheet first: a workbook of
+     * hundreds of thousands of rows is refused for its length, and does not first fill the worker's memory.
+     */
+    public function testTheCellsShownAsAPercentageAreLearntRowByRow(): void
+    {
+        $path = $this->percentWorkbook(static fn (string $row): string => str_repeat($row, 300_000));
+        $rows = (new OpenSpoutReader(64 * 1024 * 1024, new ScratchFiles(0)))->rows($path, SpreadsheetFormat::Xlsx);
+        gc_collect_cycles();
+        $before = memory_get_usage();
+        memory_reset_peak_usage();
+
+        foreach ($rows as $row) {
+            self::assertSame(['5%'], $row);
+            break;
+        }
+
+        self::assertLessThan(8 * 1024 * 1024, memory_get_peak_usage() - $before);
+    }
+
+    /** Rows named out of order, twice or far apart: each line keeps what its own first row shows, as openspout reads it. */
+    public function testAPercentageIsReadOnItsOwnLineWhateverTheRowsOrder(): void
+    {
+        $path = $this->percentWorkbook(static fn (): string => '<row r="2"><c r="A2" s="1"><v>0.05</v></c></row>'
+            .'<row r="4"><c r="A4"><v>0.05</v></c></row><row r="4"><c r="A4" s="1"><v>0.07</v></c></row>'
+            .'<row r="3"><c r="A3" s="1"><v>0.08</v></c></row><row r="7"><c r="A7" s="1"><v>0.1</v></c></row>');
+
+        $read = array_filter(iterator_to_array((new OpenSpoutReader(self::MAX_INFLATED_BYTES, new ScratchFiles(0)))->rows($path, SpreadsheetFormat::Xlsx)));
+
+        self::assertSame([2 => ['5%'], 4 => ['0.05'], 7 => ['10%']], $read);
+    }
+
+    /**
+     * Excel keeps no more than 65,490 cell formats in a workbook, and openspout holds every one a file lists: more is a
+     * file no spreadsheet wrote, refused before they are held.
+     */
+    #[DataProvider('tooManyFormats')]
+    public function testAWorkbookListingMoreFormatsThanExcelKeepsIsRefused(string $formats): void
+    {
+        $path = $this->percentWorkbook(static fn (string $row): string => $row, $formats);
+
+        $this->expectException(UnreadableSpreadsheet::class);
+        iterator_to_array((new OpenSpoutReader(64 * 1024 * 1024, new ScratchFiles(0)))->rows($path, SpreadsheetFormat::Xlsx));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function tooManyFormats(): iterable
+    {
+        yield 'cell formats' => ['<cellXfs>'.str_repeat('<xf numFmtId="0"/>', 65_491).'</cellXfs>'];
+        yield 'number formats' => ['<numFmts>'.implode('', array_map(static fn (int $id): string => '<numFmt numFmtId="'.$id.'" formatCode="0"/>', range(200, 200 + 65_490))).'</numFmts><cellXfs><xf numFmtId="0"/></cellXfs>'];
+    }
+
+    /**
      * A template's code columns are formatted as Text, as a person formats a column in Excel: a reference typed
      * « 0012 » or a 13-digit barcode then stays what was typed rather than becoming 12 or 6.19123E+12. The format is
      * the column's, not only its first cell's, for it to hold on every line a person adds.
@@ -516,6 +568,25 @@ final class SpreadsheetTest extends TestCase
         } finally {
             ini_set('precision', false === $precision ? '14' : $precision);
         }
+    }
+
+    /**
+     * A workbook written part by part, its first sheet's rows made from one holding 0.05 shown as « 5% ».
+     *
+     * @param \Closure(string): string $rows
+     */
+    private function percentWorkbook(\Closure $rows, string $formats = '<cellXfs><xf numFmtId="0"/><xf numFmtId="9"/></cellXfs>'): string
+    {
+        $path = $this->path('xlsx');
+        (new OpenSpoutWriter())->write($path, SpreadsheetFormat::Xlsx, [['x']]);
+        $main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+        $zip = new \ZipArchive();
+        self::assertTrue($zip->open($path));
+        $zip->addFromString('xl/styles.xml', '<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="'.$main.'">'.$formats.'</styleSheet>');
+        $zip->addFromString('xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="'.$main.'"><sheetData>'.$rows('<row><c s="1"><v>0.05</v></c></row>').'</sheetData></worksheet>');
+        $zip->close();
+
+        return $path;
     }
 
     private function path(string $extension): string

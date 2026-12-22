@@ -100,15 +100,15 @@ final class OpenSpoutReader implements SpreadsheetReader
             throw new UnreadableSpreadsheet(\sprintf('"%s" could not be read as %s.', basename($path), $format->value), previous: $failure);
         }
 
-        // Read before openspout, which knows a cell's format but keeps it: what Excel shows as 5 % it holds as 0.05.
-        $percentages = SpreadsheetFormat::Xlsx === $format ? XlsxPercentCells::of($path) : [];
-
         try {
+            // Read beside openspout, which knows a cell's format but keeps it: what Excel shows as 5 % it holds as 0.05.
+            $percentages = SpreadsheetFormat::Xlsx === $format ? XlsxPercentCells::of($path) : null;
             foreach (self::firstSheetRows($reader, $path, $format) as $number => $row) {
                 $cells = [];
+                $shown = $percentages?->on($number) ?? [];
                 foreach (array_values($row->cells) as $column => $cell) {
                     $value = $cell instanceof FormulaCell ? $cell->getComputedValue() : $cell->getValue();
-                    $cells[] = isset($percentages[$number][$column]) ? self::percentage($value) : self::text($value);
+                    $cells[] = isset($shown[$column]) ? self::percentage($value) : self::text($value);
                 }
 
                 yield $number => SpreadsheetFormat::Csv === $format ? array_map(CsvFormula::restored(...), $cells) : $cells;
