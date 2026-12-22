@@ -191,6 +191,24 @@ final class BackupOverlayTest extends TestCase
         self::assertSame('BACKUP_S3_SECRET', self::topSecrets('compose.backup-offsite.yaml')['backup_s3_secret'] ?? null);
     }
 
+    /**
+     * compose hands a container only what a file names, so a setting docs/START.md tells an installation to give reaches
+     * twes-backup only through a layer: written in the values and named by none, it changes nothing and says nothing.
+     */
+    public function testEverySettingTheGuideNamesReachesTheBackupService(): void
+    {
+        preg_match_all('/\$\{([A-Z][A-Z_]+):-/', self::read('infra/postgres/backup/twes-backup'), $read);
+        preg_match_all('/`([A-Z][A-Z_]+)(?:=[^`]*)?`/', self::read('docs/START.md'), $named);
+        $settings = array_values(array_unique(array_intersect($read[1], $named[1])));
+        self::assertGreaterThanOrEqual(4, \count($settings), 'the settings are read from the script and the guide');
+
+        $handed = [];
+        foreach (['compose.backup.yaml', 'compose.backup-local.yaml', 'compose.backup-offsite.yaml'] as $file) {
+            $handed += self::environment($file, 'backup');
+        }
+        self::assertSame([], array_values(array_diff($settings, array_keys($handed))), 'a layer hands each to the backup service');
+    }
+
     /** @return array<string, string> each secret the service mounts, by its target, to its source */
     private static function secrets(string $file, string $name): array
     {

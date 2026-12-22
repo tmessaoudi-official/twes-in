@@ -24,6 +24,8 @@ services:
       # The month's restore check serves its copy on this network a while, for twes tick to run the application's data
       # check on it (infra/postgres/backup/twes-backup, serve_copy).
       RESTORE_CHECK_SERVES: "1"
+      # How long it waits for that check, in seconds, blank for twes-backup's own 2,400.
+      RESTORE_CHECK_SERVE_FOR: "${RESTORE_CHECK_SERVE_FOR:-}"
       # The folder's identity (twes-in-backups.id in it, written by twes): a folder without it is refused.
       BACKUP_FOLDER_ID: "${BACKUP_FOLDER_ID:-}"
     volumes:
