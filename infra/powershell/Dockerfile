@@ -2,8 +2,8 @@
 # The Windows installer's checks (`make gate-powershell`, scripts/tests/install-ps1.test.ps1): PowerShell's own parser
 # and PSScriptAnalyzer. Microsoft ships PowerShell in a container only inside the .NET SDK image now
 # (https://learn.microsoft.com/powershell/scripting/install/powershell-in-docker); the PowerShell images still on MCR
-# stopped at 7.5.0. Pinned by digest, the .NET 10 LTS image, PowerShell 7.6 (docs/UPDATE.md).
-FROM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:bef136a371963aaa46ec97882845ef6f54dec15728bb4b128b1c2a400ffbc9b4
+# stopped at 7.5.0. Pinned by digest, the .NET 11 image, PowerShell 7.7 (docs/UPDATE.md).
+FROM mcr.microsoft.com/dotnet/sdk:11.0-resolute@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831
 
 ARG PSSCRIPTANALYZER_VERSION=1.25.0
 
