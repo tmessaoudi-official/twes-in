@@ -21,6 +21,7 @@ use App\Shared\Domain\Service\TypedText;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
 use App\Shared\Infrastructure\Doctrine\Intervals;
+use App\Shared\Infrastructure\Doctrine\KeptRecords;
 use App\Shared\Infrastructure\Doctrine\ListOrder;
 use App\Shared\Infrastructure\Doctrine\Rows;
 use App\Shared\Infrastructure\Doctrine\SearchText;
@@ -70,7 +71,7 @@ final readonly class DoctrineProductRepository implements ProductRepository
     public function substitutionGroups(Uuid $companyId): array
     {
         $rows = $this->entityManager->getConnection()->fetchAllAssociative(
-            'SELECT MIN(substitution_group COLLATE "C") AS name, COUNT(*) AS products FROM product WHERE company_id = :company AND substitution_group IS NOT NULL GROUP BY lower(substitution_group) ORDER BY lower(substitution_group)',
+            'SELECT MIN(substitution_group COLLATE "C") AS name, COUNT(*) AS products FROM product p WHERE company_id = :company AND substitution_group IS NOT NULL AND NOT ('.KeptRecords::mergedAway('p').') GROUP BY lower(substitution_group) ORDER BY lower(substitution_group)',
             ['company' => $companyId->toRfc4122()],
         );
 
@@ -268,7 +269,7 @@ final readonly class DoctrineProductRepository implements ProductRepository
 
     public function countInCategory(Uuid $categoryId): int
     {
-        return $this->entityManager->getRepository(Product::class)->count(['category' => $categoryId]);
+        return $this->entityManager->getRepository(Product::class)->count(['category' => $categoryId, 'mergedInto' => null]);
     }
 
     public function countsByCategory(Uuid $companyId): array

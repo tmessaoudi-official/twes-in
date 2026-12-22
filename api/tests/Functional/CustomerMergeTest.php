@@ -803,6 +803,31 @@ final class CustomerMergeTest extends ApiTestCase
         self::assertSame(['name' => 'Trabelsi', 'contactId' => $contact], $this->json()['receivedBy'] ?? null);
     }
 
+    /**
+     * The group of a customer merged away holds nobody a person can see or move: it reads empty and is deleted, and once
+     * both are undone the customer is in it again.
+     */
+    public function testAGroupWhoseOnlyCustomerWasMergedAwayIsEmptyAndDeleted(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->customerId('C-001'), $this->customerId('C-002')];
+        $this->postJson($this->path('customer-groups'), ['name' => 'Revendeurs', 'description' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+        $group = $this->stringAt($this->json(), 'id');
+        $this->em()->getConnection()->update('customer', ['customer_group_id' => $group], ['id' => $merged]);
+        $groupOf = fn (): mixed => $this->em()->getConnection()->fetchOne('SELECT customer_group_id::text FROM customer WHERE id = ?', [$merged]);
+        $merge = $this->stringAt($this->merged($kept, [$merged]), 'id');
+
+        self::assertSame([0], array_column($this->getJsonList($this->path('customer-groups')), 'customerCount'));
+        $removal = $this->deleted('customer_group', $group);
+        self::assertNull($groupOf());
+
+        $this->restored($merge);
+        self::assertNull($groupOf(), 'its group is still deleted');
+        $this->restored($removal);
+        self::assertSame($group, $groupOf());
+    }
+
     /** @return list<array<string, mixed>> */
     private function getJsonList(string $path): array
     {

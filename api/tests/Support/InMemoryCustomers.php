@@ -97,7 +97,7 @@ final class InMemoryCustomers implements CustomerRepository
 
     public function countInGroup(Uuid $groupId): int
     {
-        return \count(array_filter($this->customers, static fn (Customer $c) => true === $c->getGroup()?->getId()->equals($groupId)));
+        return \count(array_filter($this->customers, static fn (Customer $c) => !$c->isMergedAway() && true === $c->getGroup()?->getId()->equals($groupId)));
     }
 
     public function save(Customer $customer): void

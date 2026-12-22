@@ -138,7 +138,8 @@ final readonly class RestoreRecords implements DeclaresAuditActions
                 }
             }
             // A link the delete emptied, written back or not, changed rows of another table that no audit entry names.
-            foreach (array_unique(array_map(static fn (RecordReference $reference): string => $reference->table, array_filter($naming, static fn (RecordReference $reference): bool => \in_array($reference->onDelete, [RecordUse::Cleared, RecordUse::Placed], true) && $reference->table !== $removal->getSubject()))) as $table) {
+            $emptied = [...array_filter($naming, static fn (RecordReference $reference): bool => \in_array($reference->onDelete, [RecordUse::Cleared, RecordUse::Placed], true)), ...$this->catalogue->ofAliases($removal->getSubject())];
+            foreach (array_unique(array_map(static fn (RecordReference $reference): string => $reference->table, array_filter($emptied, static fn (RecordReference $reference): bool => $reference->table !== $removal->getSubject()))) as $table) {
                 $this->liveChanges->stage(new LiveChange($table, null, $removal->getSubject().'.restored', $actorUserId, $company->getId()));
             }
             if ($merge) {
@@ -188,7 +189,7 @@ final readonly class RestoreRecords implements DeclaresAuditActions
             // Merged into another since, the record kept holds what this merge gave it under that one: that merge is
             // undone first, or this one would hand back what is no longer the record kept's.
             $subject = $this->catalogue->subject($removal->getSubject());
-            if (MergedAway::Aliased === $subject->mergedAway && [] !== $this->store->mergedAwayAmong($company->getId(), $subject, [Uuid::fromString($kept['id'])])) {
+            if ([] !== $this->store->mergedAwayAmong($company->getId(), $subject, [Uuid::fromString($kept['id'])])) {
                 throw new MergeAlias(\sprintf('The %s this merge kept was merged into another since: that merge is undone first.', $removal->getSubject()));
             }
             $traded = $this->store->tradedSince($company->getId(), Uuid::fromString($kept['id']), $this->catalogue->naming($removal->getSubject()), $removal->getRemovedAt());

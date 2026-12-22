@@ -172,7 +172,7 @@ final readonly class DoctrineCustomerRepository implements CustomerRepository
 
     public function countInGroup(Uuid $groupId): int
     {
-        return $this->entityManager->getRepository(Customer::class)->count(['group' => $groupId]);
+        return $this->entityManager->getRepository(Customer::class)->count(['group' => $groupId, 'mergedInto' => null]);
     }
 
     public function save(Customer $customer): void

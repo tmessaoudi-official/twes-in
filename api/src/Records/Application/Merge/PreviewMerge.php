@@ -51,7 +51,7 @@ final readonly class PreviewMerge
         if (\count($labels) !== \count($chosen)) {
             throw new UnknownRecords(\sprintf('The company has not every %s asked for.', $subject->table));
         }
-        $merging = $this->store->merging($company->getId(), $chosen, $this->catalogue->naming($subject->table));
+        $merging = $this->store->merging($company->getId(), $chosen, $this->catalogue->counted($subject->table));
         $carries = [];
         foreach ($this->effects as $effects) {
             if ($effects->subject() === $subject->table) {

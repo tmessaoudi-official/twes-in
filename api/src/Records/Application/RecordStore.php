@@ -127,7 +127,8 @@ interface RecordStore
     public function forget(Uuid $companyId, Uuid $removalId): array;
 
     /**
-     * The records among the ids already merged into another, which no merge or delete takes any more.
+     * The records among the ids already merged into another, by a merge not undone: aliases no merge or delete takes any
+     * more, or removed.
      *
      * @param list<Uuid> $ids
      *

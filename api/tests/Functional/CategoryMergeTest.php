@@ -134,6 +134,59 @@ final class CategoryMergeTest extends ApiTestCase
         self::assertSame([$screws, ['article.stock_tracking' => 'false'], ['article.sales_unit' => '"C62"']], [$this->parentOf($sub), $this->settingsOf($screws), $this->settingsOf($kept)]);
     }
 
+    /**
+     * What the first merge moved went on with the category kept into the next one: undone first, it would find nothing
+     * naming the one it kept, and forget where each product came from. It waits for the later merge's undo, as every
+     * merge does.
+     */
+    public function testAMergeWhoseCategoryKeptWasMergedSinceIsUndoneOnlyAfterThatOne(): void
+    {
+        $this->signedIn();
+        [$screws, $kept, $last] = [$this->aCategory('Vis'), $this->aCategory('Visserie'), $this->aCategory('Quincaillerie')];
+        $product = $this->aProduct('VIS-4', $screws);
+        $sub = $this->aCategory('Vis à bois', $screws);
+        $this->aSetting($screws, 'article.stock_tracking', 'false');
+        $first = $this->stringAt($this->merged($kept, [$screws]), 'id');
+        $second = $this->stringAt($this->merged($last, [$kept]), 'id');
+
+        $this->postJson($this->path("record-removals/$first/restore"), null);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame('merge_alias', $this->json()['error'] ?? null);
+        self::assertSame($last, $this->categoryOf($product));
+        foreach ([$second => $kept, $first => $screws] as $undone => $category) {
+            $this->postJson($this->path("record-removals/$undone/restore"), null);
+            self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+            self::assertSame([$category, $category, ['article.stock_tracking' => 'false']], [$this->categoryOf($product), $this->parentOf($sub), $this->settingsOf($category)]);
+        }
+    }
+
+    /** An expense category waits the same way, and a recorded expense is filed again where it was. */
+    public function testAMergeWhoseExpenseCategoryKeptWasMergedSinceIsUndoneOnlyAfterThatOne(): void
+    {
+        $this->signedIn();
+        [$rent, $kept, $last] = [$this->aCategory('Loyers', kind: 'expense'), $this->aCategory('Locaux', kind: 'expense'), $this->aCategory('Charges', kind: 'expense')];
+        $tax = $this->em()->getConnection()->fetchOne('SELECT id FROM tax_component WHERE company_id = ? AND code = ?', [$this->companyId(), 'TVA19']);
+        $this->postJson($this->path('expenses'), ['date' => self::dayOf($this->company), 'reference' => null, 'description' => 'Loyer', 'vendorId' => null, 'categoryId' => $rent, 'lines' => [['amountNet' => '10.000', 'taxComponentIds' => [$tax]]], 'notes' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+        $expense = $this->stringAt($this->json(), 'id');
+        $this->postJson($this->path("expenses/$expense/record"), null);
+        self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+        $filed = fn (): mixed => $this->em()->getConnection()->fetchOne('SELECT category_id::text FROM expense WHERE id = ?', [$expense]);
+        $first = $this->stringAt($this->merged($kept, [$rent], 'expense_category'), 'id');
+        $second = $this->stringAt($this->merged($last, [$kept], 'expense_category'), 'id');
+
+        $this->postJson($this->path("record-removals/$first/restore"), null);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame(['merge_alias', $last], [$this->json()['error'] ?? null, $filed()]);
+        foreach ([$second => $kept, $first => $rent] as $undone => $category) {
+            $this->postJson($this->path("record-removals/$undone/restore"), null);
+            self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+            self::assertSame($category, $filed());
+        }
+    }
+
     /** A subcategory deleted on its own since the merge comes back under the category it was in before. */
     public function testASubcategoryDeletedAfterTheMergeComesBackUnderItsOwnCategoryOnceTheMergeIsUndone(): void
     {
@@ -300,9 +353,9 @@ final class CategoryMergeTest extends ApiTestCase
      *
      * @return array<string, mixed>
      */
-    private function merged(string $kept, array $merged): array
+    private function merged(string $kept, array $merged, string $subject = 'product_category'): array
     {
-        $this->postJson($this->path('record-merges'), ['subject' => 'product_category', 'keptId' => $kept, 'ids' => $merged]);
+        $this->postJson($this->path('record-merges'), ['subject' => $subject, 'keptId' => $kept, 'ids' => $merged]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
 
         return $this->json();
@@ -348,9 +401,9 @@ final class CategoryMergeTest extends ApiTestCase
         return \is_int($count) ? $count : throw new \LogicException('A count reads as an integer.');
     }
 
-    private function aCategory(string $name, ?string $parentId = null): string
+    private function aCategory(string $name, ?string $parentId = null, string $kind = 'product'): string
     {
-        $this->postJson($this->path('product-categories'), ['name' => $name, 'parentId' => $parentId]);
+        $this->postJson($this->path("$kind-categories"), ['name' => $name, 'parentId' => $parentId]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
 
         return $this->stringAt($this->json(), 'id');
@@ -372,7 +425,7 @@ final class CategoryMergeTest extends ApiTestCase
 
     private function signedIn(bool $prove = true): void
     {
-        $this->createUser('shop@twes.local', self::PASSWORD, $this->company, ['company.read', 'product.read', 'product.write', 'product.remove'], 'member');
+        $this->createUser('shop@twes.local', self::PASSWORD, $this->company, ['company.read', 'product.read', 'product.write', 'product.remove', 'expense.read', 'expense.write', 'expense.remove'], 'member');
         $this->login('shop@twes.local', self::PASSWORD);
         self::assertResponseIsSuccessful();
         if ($prove) {

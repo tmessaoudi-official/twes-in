@@ -60,6 +60,8 @@ final readonly class RecordReference
         /** A second column the moving rows must also hold one of `$movesAlsoWhereValues` in, read where the first is. */
         public ?string $movesAlsoWhereColumn = null,
         public array $movesAlsoWhereValues = [],
+        /** Of a table whose records are merged as aliases, whether only the aliases' rows are read, or all but theirs; null for every row. */
+        public ?bool $aliases = null,
     ) {
         foreach ([$table, $column, $subject ?? 'any', $movesWhereColumn ?? 'none', $whereColumn ?? 'none', $transactingAt ?? 'none', $parentTable ?? 'none', $parentKey ?? 'none', $notTradingColumn ?? 'none', $belowTable ?? 'none', $belowColumn ?? 'none', $importRunColumn ?? 'none', $movesAlsoWhereColumn ?? 'none', ...$twinColumns] as $name) {
             if (1 !== preg_match('/^[a-z][a-z0-9_]*$/D', $name)) {
@@ -210,6 +212,21 @@ final readonly class RecordReference
         }
 
         return new self($this->table, $this->column, $this->subject, RecordUse::Owned, $this->onMerge, $this->link, $this->why, null, [], $this->importRunColumn, $runId, [], null, $this->parentTable, $this->parentKey, null, [], $this->belowTable, $this->belowColumn);
+    }
+
+    /**
+     * The same reference on the records still standing: one merged away is shown on no screen and changed by nobody, so
+     * what it names is neither used by it nor counted with what a person sees.
+     */
+    public function leavingAliasesOut(): self
+    {
+        return clone($this, ['aliases' => false]);
+    }
+
+    /** The same reference on the records merged away alone, whose link a delete empties without a word, put back with it. */
+    public function ofAliasesAlone(): self
+    {
+        return clone($this, ['aliases' => true]);
     }
 
     /**

@@ -38,7 +38,7 @@ interface ProductRepository
      */
     public function substitutesOf(Product $product): array;
 
-    /** @return list<array{name: string, products: int}> the company's groups by name, each with how many products carry it */
+    /** @return list<array{name: string, products: int}> the company's groups by name, each with how many products carry it, those merged into another left out */
     public function substitutionGroups(Uuid $companyId): array;
 
     /** @return Page<Product> one page of the company's products that the search finds, in its order */
@@ -85,7 +85,7 @@ interface ProductRepository
      */
     public function barcodeOfKeyInCompany(string $key, Uuid $companyId): ?ProductBarcode;
 
-    /** How many products, active or not, the category holds directly. */
+    /** How many products, active or not, the category holds directly, those merged into another left out as the list leaves them. */
     public function countInCategory(Uuid $categoryId): int;
 
     /** @return array<string, int> by category id, how many products, active or not, each that holds any holds directly */

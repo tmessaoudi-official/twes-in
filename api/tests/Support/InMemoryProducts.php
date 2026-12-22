@@ -39,7 +39,7 @@ final class InMemoryProducts implements ProductRepository
         $groups = [];
         foreach ($this->ofCompany($companyId) as $product) {
             $name = $product->getDetails()->substitutionGroup;
-            if (null !== $name) {
+            if (null !== $name && !$product->isMergedAway()) {
                 $key = mb_strtolower($name);
                 $groups[$key] = ['name' => $groups[$key]['name'] ?? $name, 'products' => ($groups[$key]['products'] ?? 0) + 1];
             }
@@ -166,7 +166,7 @@ final class InMemoryProducts implements ProductRepository
 
     public function countInCategory(Uuid $categoryId): int
     {
-        return \count(array_filter($this->products, static fn (Product $p) => true === $p->getCategory()?->getId()->equals($categoryId)));
+        return \count(array_filter($this->products, static fn (Product $p) => !$p->isMergedAway() && true === $p->getCategory()?->getId()->equals($categoryId)));
     }
 
     public function countsByCategory(Uuid $companyId): array

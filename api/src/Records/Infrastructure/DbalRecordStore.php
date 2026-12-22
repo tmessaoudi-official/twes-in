@@ -12,6 +12,7 @@ namespace App\Records\Infrastructure;
 use App\Files\Infrastructure\Doctrine\UnnamedFiles;
 use App\Records\Application\Merge\MergeChanges;
 use App\Records\Application\Merge\MergeConflict;
+use App\Records\Application\MergedAway;
 use App\Records\Application\RecordLink;
 use App\Records\Application\RecordMerge;
 use App\Records\Application\RecordReference;
@@ -19,6 +20,8 @@ use App\Records\Application\RecordStore;
 use App\Records\Application\RecordSubject;
 use App\Records\Application\RecordUse;
 use App\Records\Application\RemovalConflict;
+use App\Records\Domain\ValueObject\RemovalKind;
+use App\Records\Domain\ValueObject\RemovalState;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\NotNullConstraintViolationException;
@@ -309,6 +312,14 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
 
     public function mergedAwayAmong(Uuid $companyId, RecordSubject $subject, array $ids): array
     {
+        if (MergedAway::Removed === $subject->mergedAway) {
+            // One a merge removed has no row to say so: the merge that took it does, until it is undone.
+            return array_map(self::text(...), $this->connection->fetchFirstColumn(
+                "SELECT DISTINCT i.item->>'id' FROM record_removal r CROSS JOIN LATERAL jsonb_array_elements(r.items) AS i(item) WHERE r.company_id = :company AND r.subject = :subject AND r.kind = :merge AND r.state <> :restored AND i.item->>'id' = ANY(CAST(:ids AS text[])) ORDER BY 1",
+                ['company' => $companyId->toRfc4122(), 'subject' => $subject->table, 'merge' => RemovalKind::Merge->value, 'restored' => RemovalState::Restored->value, 'ids' => self::array($ids)],
+            ));
+        }
+
         return array_map(self::text(...), $this->connection->fetchFirstColumn(
             \sprintf('SELECT id::text FROM %s WHERE company_id = :company AND id = ANY(CAST(:ids AS uuid[])) AND merged_into_id IS NOT NULL ORDER BY id', $this->name($subject->table)),
             ['company' => $companyId->toRfc4122(), 'ids' => self::array($ids)],
@@ -579,6 +590,9 @@ final readonly class DbalRecordStore implements RecordStore, MergeChanges
             $named = \sprintf('(SELECT o.%3$s FROM %2$s o WHERE o.id = %1$s)::text', $column, $below, $owner);
         }
         $parameters = ['company' => $companyId->toRfc4122(), 'ids' => $values];
+        if (null !== $reference->aliases) {
+            $condition .= $reference->aliases ? ' AND merged_into_id IS NOT NULL' : ' AND merged_into_id IS NULL';
+        }
         if (null !== $reference->whereColumn && null !== $reference->whereValue) {
             $condition .= \sprintf(' AND %s = :scope', $this->name($reference->whereColumn));
             $parameters['scope'] = $reference->whereValue;

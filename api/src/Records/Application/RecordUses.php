@@ -35,7 +35,7 @@ final readonly class RecordUses
         if ([] === $ids) {
             return [];
         }
-        $using = $this->links->using($company, $this->catalogue->naming($subject));
+        $using = $this->links->using($company, $this->catalogue->counted($subject));
 
         return $this->store->uses($company->getId(), $ids, $using);
     }

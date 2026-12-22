@@ -231,6 +231,31 @@ final class ProductMergeTest extends ApiTestCase
         self::assertSame([$m1 => true, $m2 => false], $this->gallery($merged));
     }
 
+    /** The category of a product merged away holds nothing a person can see or file elsewhere: it reads empty and is deleted. */
+    public function testACategoryWhoseOnlyProductWasMergedAwayIsEmptyAndDeleted(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->products['VIS-6'], $this->products['VIS-6B']];
+        $this->postJson($this->path('product-categories'), ['name' => 'Doublons', 'parentId' => null]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $category = $this->stringAt($this->json(), 'id');
+        $this->em()->getConnection()->update('product', ['category_id' => $category, 'substitution_group' => 'Vis 6'], ['id' => $merged]);
+        $merge = $this->merged($kept, [$merged]);
+
+        $this->getJson($this->path('product-categories'));
+        self::assertSame([[0, true]], array_map(static fn (array $row): array => [$row['productCount'] ?? null, $row['offersDelete'] ?? null], $this->jsonList()));
+        $this->getJson($this->path('product-substitution-groups'));
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->jsonList(), 'nor is it counted among what may replace another');
+        $this->postJson($this->path('record-removals'), ['subject' => 'product_category', 'ids' => [$category]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+        $removal = $this->json();
+
+        $this->undone($removal);
+        $this->undone($merge);
+        self::assertSame($category, $this->em()->getConnection()->fetchOne('SELECT category_id::text FROM product WHERE id = ?', [$merged]));
+    }
+
     /** Once the product kept is on an invoice issued since, the merge is part of what happened: it is no longer undone. */
     public function testTheMergeIsNotUndoneOnceTheProductKeptWasInvoiced(): void
     {

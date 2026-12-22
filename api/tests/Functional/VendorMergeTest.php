@@ -170,6 +170,23 @@ final class VendorMergeTest extends ApiTestCase
         self::assertSame($kept, $this->vendorOf('purchase_order', $order));
     }
 
+    /** The default category of a vendor merged away sets nothing up any more: it keeps no category from being deleted. */
+    public function testACategoryOnlyAVendorMergedAwayFilesUnderIsDeleted(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->vendorId('F-001'), $this->vendorId('F-002')];
+        $category = $this->aCategory();
+        $this->em()->getConnection()->update('vendor', ['default_expense_category_id' => $category], ['id' => $merged]);
+        $this->merged($kept, [$merged]);
+
+        $this->postJson($this->path('record-removals'), ['subject' => 'expense_category', 'ids' => [$category]]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED, (string) $this->client->getResponse()->getContent());
+        $this->postJson($this->path('record-removals/'.$this->stringAt($this->json(), 'id').'/restore'), null);
+        self::assertResponseIsSuccessful();
+        self::assertSame($category, $this->em()->getConnection()->fetchOne('SELECT default_expense_category_id::text FROM vendor WHERE id = ?', [$merged]));
+    }
+
     public function testAVendorStillInDraftsAloneSinceIsUndone(): void
     {
         $this->signedIn();

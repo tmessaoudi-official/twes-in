@@ -80,7 +80,7 @@ final readonly class RemoveRecords implements DeclaresAuditActions
             if (MergedAway::Aliased === $subject->mergedAway && [] !== $this->store->mergedAwayAmong($company->getId(), $subject, $chosen)) {
                 throw new MergeAlias(\sprintf('A %s merged into another is not deleted.', $subject->table));
             }
-            $naming = $this->catalogue->naming($subject->table);
+            $naming = $this->catalogue->counted($subject->table);
             $used = $this->uses->of($company, $subject->table, $chosen);
             if ([] !== $used) {
                 $records = [];
@@ -109,6 +109,8 @@ final readonly class RemoveRecords implements DeclaresAuditActions
             $emptied = $this->links->cleared($company) ? $this->store->clear($company->getId(), $removal->getId(), $chosen, self::of($naming, RecordUse::Cleared)) : [];
             // A row only placed on the record is taken off it whatever the company chose, and put back with it: nothing to say.
             $unplaced = $this->store->clear($company->getId(), $removal->getId(), $chosen, self::of($naming, RecordUse::Placed));
+            // Nor is the link of a record merged away anything to say: it is shown nowhere.
+            $this->store->clear($company->getId(), $removal->getId(), $chosen, $this->catalogue->ofAliases($subject->table));
             $this->store->remove($company->getId(), $removal->getId(), $subject, $chosen, self::of($naming, RecordUse::Owned));
             foreach ($chosen as $id) {
                 $this->audit->record(new AuditEntry($subject->table, $id, $subject->table.'.deleted', $actorUserId, [], $company->getId()));
@@ -143,7 +145,7 @@ final readonly class RemoveRecords implements DeclaresAuditActions
             if ([] === $present) {
                 return new ImportedRecordsTaken(null, [], []);
             }
-            $naming = $this->catalogue->naming($subject->table);
+            $naming = $this->catalogue->counted($subject->table);
             // An import's undo takes only what nothing names: a link that only sets something up keeps the record too,
             // whatever the company's deletes do with those.
             $usedBy = [...self::of($naming, RecordUse::Uses), ...self::of($naming, RecordUse::Cleared)];
@@ -188,6 +190,7 @@ final readonly class RemoveRecords implements DeclaresAuditActions
 
             $removal = RecordRemoval::import(Uuid::v7(), $company, $subject->table, $removed, $actorUserId, $this->clock->now(), $this->windows->undoableFor($company));
             $this->removals->save($removal);
+            $this->store->clear($company->getId(), $removal->getId(), $removable, $this->catalogue->ofAliases($subject->table));
             $this->store->remove($company->getId(), $removal->getId(), $subject, $removable, [...self::of($naming, RecordUse::Owned), ...$byImport]);
             foreach ($removable as $id) {
                 $this->audit->record(new AuditEntry($subject->table, $id, $subject->table.'.deleted', $actorUserId, [], $company->getId()));

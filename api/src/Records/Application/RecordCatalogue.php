@@ -14,6 +14,9 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 /** Every subject and every reference the modules declared, each column said once per subject. */
 final readonly class RecordCatalogue
 {
+    /** The column of an alias naming the record it was merged into, which is what it stands for. */
+    private const string ALIAS_LINK = 'merged_into_id';
+
     /** @var array<string, RecordSubject> by table */
     private array $subjects;
 
@@ -93,5 +96,34 @@ final readonly class RecordCatalogue
     public function naming(string $subject): array
     {
         return array_values(array_filter($this->references, static fn (RecordReference $reference): bool => $subject === $reference->subject));
+    }
+
+    /**
+     * What names one subject's records as a person sees it, for a use or a count: a record merged away into another names
+     * nothing by its own columns, but as the alias of what it was merged into.
+     *
+     * @return list<RecordReference>
+     */
+    public function counted(string $subject): array
+    {
+        return array_map(fn (RecordReference $reference): RecordReference => $this->heldByAliases($reference) ? $reference->leavingAliasesOut() : $reference, $this->naming($subject));
+    }
+
+    /**
+     * The links the records merged away hold to one subject's records, which their foreign keys keep though nobody sees
+     * them: a delete empties them, and its restore writes them back.
+     *
+     * @return list<RecordReference>
+     */
+    public function ofAliases(string $subject): array
+    {
+        return array_map(static fn (RecordReference $reference): RecordReference => $reference->ofAliasesAlone(), array_values(array_filter($this->naming($subject), $this->heldByAliases(...))));
+    }
+
+    private function heldByAliases(RecordReference $reference): bool
+    {
+        return self::ALIAS_LINK !== $reference->column
+            && MergedAway::Aliased === ($this->subjects[$reference->table] ?? null)?->mergedAway
+            && RecordUse::Ignored !== $reference->onDelete;
     }
 }
