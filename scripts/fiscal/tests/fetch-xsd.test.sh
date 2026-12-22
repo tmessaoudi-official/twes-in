@@ -51,6 +51,12 @@ check "the patch removes the doubled closing tag and nothing else" 0 0 "$(tr '\n
 out=$(XSD_SOURCES="$TMPDIR/all.tsv" bash "$SCRIPT" "$TMPDIR/d1" -- sh -c 'exit 7' 2>&1)
 check "the command's own exit is the script's" $? 7 "$out" ""
 
+mkdir "$TMPDIR/own"
+XSD_SOURCES="$TMPDIR/all.tsv" TMPDIR="$TMPDIR/own" bash "$SCRIPT" "$TMPDIR/d1" -- true >/dev/null 2>&1
+check "a run given a command leaves nothing of its downloads behind" $? 0 "[$(ls -A "$TMPDIR/own")]" "[]"
+XSD_SOURCES="$TMPDIR/all.tsv" TMPDIR="$TMPDIR/own" bash "$SCRIPT" "$TMPDIR/d1" >/dev/null 2>&1
+check "  nor one given none" $? 0 "[$(ls -A "$TMPDIR/own")]" "[]"
+
 touch "$TMPDIR/d1/fx/stale.xsd"
 XSD_SOURCES="$TMPDIR/all.tsv" bash "$SCRIPT" "$TMPDIR/d1" -- true >/dev/null 2>&1
 [[ ! -e "$TMPDIR/d1/fx/stale.xsd" ]]
@@ -64,6 +70,27 @@ refuses "its variable is left unset, so its tests say they were skipped" "$out" 
 refuses "and it never prints a GitHub annotation outside GitHub" "$out" "::warning"
 out=$(GITHUB_ACTIONS=true XSD_SOURCES="$TMPDIR/gone.tsv" bash "$SCRIPT" "$TMPDIR/d2" -- true 2>&1)
 check "on GitHub, a set not run is a warning on the run's page" $? 0 "$out" "::warning title=Fiscal schema not run::zip"
+
+# The commit and its folders answer, the files do not: a line cut between the two, since a folder's files are fetched last.
+cp -R "$src" "$TMPDIR/cut"
+blob=$(git -C "$src" rev-parse "HEAD:schemas/D16B (Subset)/CII/standard/Invoice.xsd"); rm -f "$TMPDIR/cut/.git/objects/${blob:0:2}/${blob:2}"
+sources "${CII//file:\/\/$src/file:\/\/$TMPDIR\/cut}" "$FX" > "$TMPDIR/cut.tsv"
+out=$(GITHUB_ACTIONS=true XSD_SOURCES="$TMPDIR/cut.tsv" bash "$SCRIPT" "$TMPDIR/d7" -- sh -c "$show" 2>&1); code=$?
+check "a source cut before its files is said as not run, and the rest still runs" "$code" 0 "$out" "fetch-xsd: not run cii: its files could not be fetched"
+check "  a warning on the run's page" "$code" 0 "$out" "::warning title=Fiscal schema not run::cii"
+check "  its variable left unset, the other set's given" "$code" 0 "$out" "fx=$TMPDIR/d7/fx cii= zip="
+
+NOFOLDER="zip${T}ZIP_DIR${T}zip${T}file://$TMPDIR/pack.zip${T}$zip_sum${T}moved${T}-${T}dir${T}Declaration.xsd${T}-"
+sources "$NOFOLDER" > "$TMPDIR/nofolder.tsv"
+out=$(XSD_SOURCES="$TMPDIR/nofolder.tsv" bash "$SCRIPT" "$TMPDIR/d8" -- sh -c 'echo ran' 2>&1)
+check "a pinned zip without the folder named stops the run, never skipped" $? 1 "$out" "fetch-xsd: zip: moved could not be read from the pinned zip"
+refuses "  and the command is not run" "$out" "ran"
+head -c 40 "$TMPDIR/pack.zip" > "$TMPDIR/torn.zip"; torn_sum=$(sha256sum "$TMPDIR/torn.zip" | cut -d' ' -f1)
+sources "zip${T}ZIP_DIR${T}zip${T}file://$TMPDIR/torn.zip${T}$torn_sum${T}pack${T}-${T}dir${T}Declaration.xsd${T}-" > "$TMPDIR/torn.tsv"
+out=$(XSD_SOURCES="$TMPDIR/torn.tsv" bash "$SCRIPT" "$TMPDIR/d9" -- true 2>&1); check "a pinned file that is no zip stops it too" $? 1 "$out" "fetch-xsd: zip: the pinned zip could not be opened"
+
+out=$(XSD_SOURCES="$TMPDIR/none.tsv" bash "$SCRIPT" "$TMPDIR/d10" -- sh -c 'echo ran' 2>&1); check "a list of sources that is not there stops the run" $? 1 "$out" "none.tsv"
+refuses "  rather than run the command with no schema at all" "$out" "ran"
 
 MOVED="cii${T}CII_FILE${T}git${T}file://$src${T}$commit${T}schemas/D16B (Subset)/CII${T}$fx_tree${T}file${T}standard/Invoice.xsd${T}-"
 sources "$MOVED" > "$TMPDIR/moved.tsv"
