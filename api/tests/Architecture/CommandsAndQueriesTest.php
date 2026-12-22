@@ -25,6 +25,7 @@ use App\Identity\Application\Mfa\Totp\BeginTotpReplacement;
 use App\ImportExport\Application\Undo\PutBackImportChanges;
 use App\Inbox\Application\NotificationCentre;
 use App\Inbox\Application\NotificationPreferences;
+use App\Installation\Application\TellInstallation;
 use App\Licensing\Application\TellLapsingSubscriptions;
 use App\Module\DeliveryNotes\Application\Invoices\DeliverInvoices;
 use App\Module\DeliveryNotes\Application\PrintDeliveryNote;
@@ -112,6 +113,7 @@ final class CommandsAndQueriesTest extends TestCase
         BuildSandbox::class => 'its company is opened by OpenSandboxCompany, which records it, and the demo data is written through the use cases, which record theirs',
         RemindLateInvoices::class => 'a scheduled run with no actor: the stage it records stops it telling twice and is staged as a live change, its notification is the signal, and a late fee it drafts goes through ManageInvoices, which audits it',
         ResealSecondFactors::class => 'the same secrets under a new key, run on the console with the service stopped, which no person changes; the runbook is its record',
+        TellInstallation::class => 'a line of the shop\'s own script, with no actor: it changes nothing but the notifications it leaves, which are its record',
         TellLapsingSubscriptions::class => 'a scheduled run with no actor: it marks the end of covered time told, outside the terms and their version, and its notification is the signal',
         TellClosedCompaniesNearRemoval::class => 'a scheduled run with no actor: it marks the company told, outside its version, and its notification is the signal',
         FollowMovedTexts::class => 'the start moving a wording, unchanged, to the file its text now ships in, which no person changes; the wording\'s own change stays audited by OverrideText, and the move is logged',
