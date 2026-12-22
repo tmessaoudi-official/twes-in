@@ -49,7 +49,7 @@ final class ImportUpdatesFamilyTest extends KernelTestCase
     public function testEverySubjectThatUpdatesCanPutBackWhatItChanged(): void
     {
         $otherwise = [
-            ProductVendorImport::KEY => 'an update adds a vendor code to a link already there, kept as a created row the undo removes; a link the file drops comes back through PutsBackImportRemovals',
+            ProductVendorImport::KEY => 'an update adds a vendor code to a link already there, kept as a created row the undo removes, or moves one from another vendor; a code moved and a link the file drops come back through PutsBackImportRemovals',
             OpeningStockImport::KEY => 'an update moves stock at a place already holding some: a movement, which ImportedStock takes back',
         ];
         $catalogue = self::getContainer()->get(ImportCatalogue::class);

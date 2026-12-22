@@ -29,6 +29,11 @@ final readonly class PutBackDroppedVendors implements PutsBackImportRemovals
         return [ProductVendorImport::DROPPED];
     }
 
+    public function beforeWhatWasAddedGoes(): bool
+    {
+        return false;
+    }
+
     public function putBack(Company $company, array $removed, ?Uuid $actorUserId): array
     {
         $kept = [];

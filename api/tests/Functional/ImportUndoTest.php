@@ -503,6 +503,70 @@ final class ImportUndoTest extends ApiTestCase
         self::assertSame(1, $this->em()->getConnection()->fetchOne("SELECT count(*) FROM product_barcode WHERE code = 'SF-1'"));
     }
 
+    /** @return iterable<string, array{list<string>}> the vendors the product is bought from before the file */
+    public static function boughtFromBefore(): iterable
+    {
+        yield 'a vendor linked already' => [['F-001', 'F-002']];
+        yield 'a vendor the row links too' => [['F-001']];
+    }
+
+    /**
+     * A vendor's code a file gave another vendor goes back to the one that held it, and the link the file added with it goes.
+     *
+     * @param list<string> $before
+     */
+    #[DataProvider('boughtFromBefore')]
+    public function testACodeAFileMovedToAnotherVendorGoesBackToTheOneThatHeldIt(array $before): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $this->imported('product-vendors', "product_reference,vendor_number,vendor_code\nP-OLD,F-001,SF-1\n".(\in_array('F-002', $before, true) ? "P-OLD,F-002,\n" : ''));
+        $run = $this->imported('product-vendors', "product_reference,vendor_number,vendor_code\nP-OLD,F-002,SF-1\n", 'upsert');
+        self::assertSame(['F-002'], $this->holdersOf('SF-1'));
+
+        $this->undo($run);
+
+        $this->assertImportStands();
+        self::assertSame([], $this->arrayAt($this->json(), 'rowsKept'));
+        self::assertSame(['F-001'], $this->holdersOf('SF-1'));
+        self::assertSame($before, $this->vendorsOf('P-OLD'));
+    }
+
+    /** Two rows moving one code there and back leave it where it was, and so does taking them back. */
+    public function testACodeMovedThereAndBackByAFileStaysWhereItWas(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $this->imported('product-vendors', "product_reference,vendor_number,vendor_code\nP-OLD,F-001,SF-1\nP-OLD,F-002,\n");
+        $run = $this->imported('product-vendors', "product_reference,vendor_number,vendor_code\nP-OLD,F-002,SF-1\nP-OLD,F-001,SF-1\n", 'upsert');
+
+        $this->undo($run);
+
+        $this->assertImportStands();
+        self::assertSame([], $this->arrayAt($this->json(), 'rowsKept'));
+        self::assertSame(['F-001'], $this->holdersOf('SF-1'));
+    }
+
+    /** A code taken off since the file stays off and is said; one given back by hand is where it goes already. */
+    public function testAMovedCodeChangedSinceStaysAsItWasSetAndIsSaid(): void
+    {
+        $this->signedIn(['product.read', 'product.write', 'product.cost.read']);
+        $this->imported('product-vendors', "product_reference,vendor_number,vendor_code\nP-OLD,F-001,SF-1\nP-OLD,F-002,SF-2\n");
+        $run = $this->imported('product-vendors', "product_reference,vendor_number,vendor_code\nP-OLD,F-002,SF-1\nP-OLD,F-001,SF-2\n", 'upsert');
+        // SF-1 given back by hand since, SF-2 taken off.
+        $this->codesOf([['supplier', 'SF-1', 1, 'F-001']]);
+
+        $this->undo($run);
+
+        $this->assertImportStands();
+        self::assertSame([['label' => 'P-OLD F-002 SF-2', 'reason' => 'code_changed']], $this->fields($this->arrayAt($this->json(), 'rowsKept'), 'label', 'reason'));
+        self::assertSame([['F-001'], []], [$this->holdersOf('SF-1'), $this->holdersOf('SF-2')]);
+    }
+
+    /** @return list<string> the numbers of the vendors holding a code */
+    private function holdersOf(string $code): array
+    {
+        return self::strings($this->em()->getConnection()->fetchFirstColumn('SELECT v.number FROM product_barcode b JOIN vendor v ON v.id = b.supplier_id WHERE b.code = ? ORDER BY v.number', [$code]));
+    }
+
     /**
      * An undone replace leaves nothing in the bin (its links are no records the bin keeps) and stays undone: a second undo
      * is refused, so the vendors it put back are never put back twice.

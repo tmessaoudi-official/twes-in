@@ -545,6 +545,50 @@ final readonly class ManageProducts implements DeclaresAuditActions
     }
 
     /**
+     * « Annuler cet import » for a code a file moved from one of a product's vendors to another: it is the first's
+     * again, who the product is bought from again. One changed since stays as it was set and is said, as is one whose
+     * vendor or product is gone or merged since; one given back by hand already needs nothing. Audited as a revision.
+     *
+     * @return list<array{label: string, reason: string}> what was not given back
+     */
+    public function giveBackVendorCode(Company $company, Uuid $id, string $code, Uuid $from, string $number, Uuid $to, ?Uuid $actorUserId): array
+    {
+        return $this->transactions->run(function () use ($company, $id, $code, $from, $number, $to, $actorUserId): array {
+            // Read rather than locked(), which throws: a throw here would roll the whole undo back.
+            $product = $this->products->ofIdInCompany($id, $company->getId());
+            if (null === $product) {
+                return [['label' => $number.' '.$code, 'reason' => 'product_gone']];
+            }
+            $label = $product->getReference().' '.$number.' '.$code;
+            if ($product->isMergedAway()) {
+                return [['label' => $label, 'reason' => 'product_merged']];
+            }
+            $product = $this->locked($company, $id);
+            $held = array_find($product->getBarcodes(), static fn (ProductBarcode $each): bool => BarcodeRole::Supplier === $each->getRole() && Barcode::keyOf($code) === $each->getMatchKey());
+            $holder = $held?->getSupplier()?->getId();
+            if (null !== $holder && $holder->equals($from)) {
+                return [];
+            }
+            if (null === $holder || !$holder->equals($to)) {
+                return [['label' => $label, 'reason' => 'code_changed']];
+            }
+            $vendor = $this->vendors->ofIdInCompany($from, $company->getId());
+            if (null === $vendor || $vendor->isMergedAway()) {
+                return [['label' => $label, 'reason' => null === $vendor ? 'vendor_gone' : 'vendor_merged']];
+            }
+            $now = $this->clock->now();
+            $changed = $product->replaceVendors([...$product->getVendors(), $vendor], $now) ? ['vendors'] : [];
+            if ($product->replaceBarcodes($this->barcodeLines($company, self::withSupplierCode($product, $from, $code), $product), $now)) {
+                $changed[] = 'barcodes';
+            }
+            $this->products->save($product);
+            $this->record($company, $product->getId(), self::REVISED, ['fields' => $changed], $actorUserId);
+
+            return [];
+        });
+    }
+
+    /**
      * The product's codes with `$code` as this vendor's: the one held under that code becomes the vendor's, else the
      * code is added.
      *

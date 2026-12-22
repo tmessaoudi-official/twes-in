@@ -333,7 +333,8 @@
         "barcode_taken": "{{label}}: منتج آخر يحمل هذا الرمز منذ ذلك الحين، ويحتفظ به.",
         "product_gone": "{{label}}: لم يعد المنتج موجودًا.",
         "vendor_gone": "{{label}}: لم يعد المزوّد موجودًا.",
-        "vendor_merged": "{{label}}: دُمج المزوّد منذ ذلك الحين."
+        "vendor_merged": "{{label}}: دُمج المزوّد منذ ذلك الحين.",
+        "code_changed": "{{label}}: تغيّر هذا الرمز منذ ذلك الحين، ويبقى كما هو."
       },
       "changes_kept_title": "تعديلات أُبقي عليها",
       "changes_kept": {

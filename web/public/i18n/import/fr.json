@@ -333,7 +333,8 @@
         "barcode_taken": "{{label}} : un autre produit tient ce code depuis, il le garde.",
         "product_gone": "{{label}} : le produit n’existe plus.",
         "vendor_gone": "{{label}} : le fournisseur n’existe plus.",
-        "vendor_merged": "{{label}} : le fournisseur a été fusionné depuis."
+        "vendor_merged": "{{label}} : le fournisseur a été fusionné depuis.",
+        "code_changed": "{{label}} : ce code a changé depuis, il reste tel quel."
       },
       "changes_kept_title": "Modifications gardées",
       "changes_kept": {

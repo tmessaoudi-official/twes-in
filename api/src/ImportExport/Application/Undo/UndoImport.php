@@ -87,7 +87,8 @@ final readonly class UndoImport implements DeclaresAuditActions
             $changes = $this->changes->putBack($company, $this->imports->declaration($run->getSubject()), $this->runs->changedBy($company->getId(), $runId), $actorUserId);
             $created = $this->runs->createdBy($company->getId(), $runId);
             $subjects = $this->records->subjects();
-            $rowsKept = [];
+            $removedRows = $this->runs->removedBy($company->getId(), $runId);
+            [$rowsKept, $removedRows] = $this->broughtBack($company, $removedRows, true, $actorUserId);
             // The rows no person deletes first: a link to a vendor goes before the product it links could.
             foreach ($this->rows as $handler) {
                 $mine = array_intersect_key($created, array_flip($handler->tables()));
@@ -111,14 +112,8 @@ final readonly class UndoImport implements DeclaresAuditActions
                 array_push($kept, ...$taken->kept);
             }
             // What a file replacing a list dropped comes back once what it added is gone, through its module's own rules.
-            $removedRows = $this->runs->removedBy($company->getId(), $runId);
-            foreach ($this->putsBack as $handler) {
-                $mine = array_intersect_key($removedRows, array_flip($handler->tables()));
-                if ([] !== $mine) {
-                    array_push($rowsKept, ...$handler->putBack($company, $mine, $actorUserId));
-                }
-                $removedRows = array_diff_key($removedRows, $mine);
-            }
+            [$after, $removedRows] = $this->broughtBack($company, $removedRows, false, $actorUserId);
+            array_push($rowsKept, ...$after);
             if ([] !== $removedRows) {
                 throw new \LogicException(\sprintf('An import removed rows of %s, which nothing puts back.', implode(', ', array_keys($removedRows))));
             }
@@ -136,6 +131,27 @@ final readonly class UndoImport implements DeclaresAuditActions
 
             return new ImportUndone($removal?->getId(), $removed, $kept, $rowsKept, $stock['takenBack'], $stock['kept'], $stock['costsKept'], $run->getUpdated(), $changes['putBack'], $changes['kept']);
         });
+    }
+
+    /**
+     * What the file removed put back by the modules that do it before, or after, what it added goes.
+     *
+     * @param array<string, list<array{id: Uuid, what: array<string, mixed>}>> $removed
+     *
+     * @return array{list<array{label: string, reason: string}>, array<string, list<array{id: Uuid, what: array<string, mixed>}>>} what could not come back, and what is left to put back
+     */
+    private function broughtBack(Company $company, array $removed, bool $before, ?Uuid $actorUserId): array
+    {
+        $kept = [];
+        foreach ($this->putsBack as $handler) {
+            $mine = $before === $handler->beforeWhatWasAddedGoes() ? array_intersect_key($removed, array_flip($handler->tables())) : [];
+            if ([] !== $mine) {
+                array_push($kept, ...$handler->putBack($company, $mine, $actorUserId));
+            }
+            $removed = array_diff_key($removed, $mine);
+        }
+
+        return [$kept, $removed];
     }
 
     /**

@@ -62,6 +62,8 @@ final readonly class ProductVendorImport implements DeclaresImport
     public const string MODE_REPLACE = 'replace';
     /** The removals a replace keeps for its undo: one per vendor dropped from a product. */
     public const string DROPPED = 'product_vendor';
+    /** The codes an update takes from one of a product's vendors for another, kept for its undo. */
+    public const string MOVED = 'product_barcode';
 
     public function __construct(
         private ManageProducts $manage,
@@ -151,15 +153,25 @@ final readonly class ProductVendorImport implements DeclaresImport
             }
             $seesCosts = $context->once('sees-costs', fn (): bool => $this->guard->may($company, ProductPermission::COST_READ));
             $code = $record->value('vendor_code');
-            $codeHeld = null !== $code && array_any($product->getBarcodes(), static fn (ProductBarcode $held): bool => Barcode::keyOf($code) === $held->getMatchKey());
+            $codeHeld = null === $code ? null : array_find($product->getBarcodes(), static fn (ProductBarcode $held): bool => Barcode::keyOf($code) === $held->getMatchKey());
+            $heldBy = $codeHeld?->getSupplier();
             $changed = $this->manage->addVendor($company, $product->getId(), $vendor->getId(), $code, $actorUserId, $seesCosts);
-            // What the row made, for « Annuler cet import »: the link, and the vendor's code when the product held none like it.
+            // What the row made, for « Annuler cet import »: the link, and the vendor's code when the product held none like it, or who held the one it took.
             $written = $this->products->ofIdInCompany($product->getId(), $company->getId()) ?? $product;
             $link = $linked ? null : $written->vendorLinkOf($vendor->getId());
             if (null !== $link) {
                 $context->created('product_vendor', $link->getId());
             }
-            if (null !== $code && !$codeHeld) {
+            if (null !== $codeHeld && null !== $heldBy && !$heldBy->getId()->equals($vendor->getId())) {
+                $context->removed(self::MOVED, $codeHeld->getId(), [
+                    'product' => $product->getId()->toRfc4122(),
+                    'code' => $codeHeld->getCode(),
+                    'from' => $heldBy->getId()->toRfc4122(),
+                    'number' => $heldBy->getNumber(),
+                    'to' => $vendor->getId()->toRfc4122(),
+                ]);
+            }
+            if (null !== $code && null === $codeHeld) {
                 foreach ($written->getBarcodes() as $held) {
                     if (Barcode::keyOf($code) === $held->getMatchKey() && $vendor->getId()->equals($held->getSupplier()?->getId())) {
                         $context->created('product_barcode', $held->getId());

@@ -24,6 +24,12 @@ interface PutsBackImportRemovals
     public function tables(): array;
 
     /**
+     * Whether they come back before what the file added goes, as a code given back frees the link the file made for it;
+     * else after, as a code the file wrote again under another vendor makes room first.
+     */
+    public function beforeWhatWasAddedGoes(): bool;
+
+    /**
      * @param array<string, list<array{id: Uuid, what: array<string, mixed>}>> $removed the rows of its tables the import
      *                                                                                  removed, by table, in order
      *
