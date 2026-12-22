@@ -385,6 +385,8 @@ describe('StockMapPage', () => {
   it('opens on the lowest floor and reads what is drawn on it', () => {
     expect(facade.loadPlanContext).toHaveBeenCalledWith('c1');
     expect(facade.loadDrawings).toHaveBeenCalledWith('c1', 'f1');
+    // Its labels start where their rectangle does; read right to left, an SVG text runs out of its box the other way.
+    expect(q('stock-map-svg')?.getAttribute('direction')).toBe('ltr');
     expect(q('stock-map-svg')?.getAttribute('aria-label')).toBe(
       'Plan de Rez-de-chaussée : 1 rectangle(s)',
     );

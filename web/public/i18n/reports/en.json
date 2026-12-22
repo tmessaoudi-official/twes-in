@@ -13,7 +13,8 @@
       "from": "From",
       "to": "To",
       "shown": "From {{from}} to {{to}}",
-      "today": "As of {{day}}"
+      "today": "As of {{day}}",
+      "invalid": "Choose two days in order."
     },
     "compare": {
       "label": "Compare with",

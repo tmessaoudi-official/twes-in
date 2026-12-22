@@ -1781,6 +1781,7 @@
     },
     "form": {
       "no_category": "No category",
+      "unit_switched_off": "{{unit}} (unit switched off)",
       "reference_hint": "Letters, digits and . _ / -, up to 32 characters, unique in the company.",
       "active_hint": "An inactive product stays on its documents but is no longer offered for new ones.",
       "price_hint": "In the company's currency, with up to four decimals.",
@@ -2447,6 +2448,7 @@
       "no_vendor_found": "No vendor found.",
       "vendor_hint": "Type the number or the name; only active vendors are offered. Choosing one fills an empty category with the vendor's usual one.",
       "payee_hint": "When no recorded vendor fits: a car park, a notary, a public office.",
+      "tej_vendor_hint": "The TEJ file says whom the tax was withheld from: choose the vendor, who takes the place of “Paid to”. No amount changes.",
       "no_category": "No category",
       "category_hint": "Only active categories are offered.",
       "notes_hint": "For your team only.",

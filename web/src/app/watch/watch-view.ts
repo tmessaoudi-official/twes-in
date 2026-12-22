@@ -46,6 +46,7 @@ export function watchRowView(
     'description',
     'payee',
     'note',
+    'taxes',
   ] as const) {
     if (name in params) cells[name] = text(params, name);
   }
@@ -107,6 +108,7 @@ export function watchRowView(
   if ('expiresOn' in params) cells['expiresOn'] = figures.day(text(params, 'expiresOn'));
   if ('receivedOn' in params) cells['receivedOn'] = figures.day(text(params, 'receivedOn'));
   if ('invitedOn' in params) cells['invitedOn'] = figures.day(text(params, 'invitedOn'));
+  if ('validUntil' in params) cells['validUntil'] = figures.day(text(params, 'validUntil'));
   if ('expectedOn' in params) cells['expectedOn'] = figures.day(text(params, 'expectedOn'));
   if ('date' in params) cells['date'] = figures.day(text(params, 'date'));
   if ('days' in params) cells['days'] = Number(params['days']);

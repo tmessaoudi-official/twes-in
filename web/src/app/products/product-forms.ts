@@ -11,6 +11,7 @@ import type { CustomFieldDefinition } from '../shared/custom-fields/custom-field
 import type { UnreadPart } from '../shared/errors/unknown-refusal';
 import { withCustomFields } from '../shared/form/form-builder';
 import type {
+  FieldOption,
   FieldValue,
   FormDescriptor,
   FormField,
@@ -67,20 +68,16 @@ export function categoryLabels(categories: readonly ProductCategoryRow[]): Map<s
 /** A product as the list shows it: its category's path and its unit's name, never its code (audit V-10). */
 export type ProductListRow = ProductRow & {
   categoryName: string | null;
-  unitName: string;
 };
 
 export function productListRows(
   rows: readonly ProductRow[],
   categories: readonly ProductCategoryRow[],
-  options: ProductOptions | null,
 ): ProductListRow[] {
   const labels = categoryLabels(categories);
-  const units = new Map((options?.units ?? []).map((unit) => [unit.id, unit.name]));
   return rows.map((row) => ({
     ...row,
     categoryName: row.categoryId === null ? null : (labels.get(row.categoryId) ?? null),
-    unitName: units.get(row.unitId) ?? '',
   }));
 }
 
@@ -340,6 +337,32 @@ export function productsList(
   );
 }
 
+/**
+ * The company's active units, and the product's own once it is switched off: the API lets a product keep it, so a form
+ * without it refused every save of that product, whatever was changed. It is marked, and chosen by nothing else.
+ */
+function unitChoices(
+  options: ProductOptions,
+  held: Pick<ProductRow, 'unitId' | 'unitName'> | null,
+): FieldOption[] {
+  const active = options.units.map((unit) => ({
+    value: unit.id,
+    label: unit.name,
+    ownWords: true,
+  }));
+  if (held === null || held.unitId === '' || active.some((unit) => unit.value === held.unitId)) {
+    return active;
+  }
+  return [
+    ...active,
+    {
+      value: held.unitId,
+      label: 'products.form.unit_switched_off',
+      params: { unit: held.unitName },
+    },
+  ];
+}
+
 const section = (id: string, fields: FormField[]): FormSection => ({
   id,
   title: `products.sections.${id}`,
@@ -357,7 +380,13 @@ export function productForm(
   options: ProductOptions,
   categories: readonly ProductCategoryRow[],
   fields: readonly CustomFieldDefinition[] = [],
-  shown: { readonly cost: boolean; readonly newProduct?: boolean; readonly vendors?: boolean } = {
+  shown: {
+    readonly cost: boolean;
+    readonly newProduct?: boolean;
+    readonly vendors?: boolean;
+    /** The product the form revises, which keeps a unit switched off since. */
+    readonly held?: Pick<ProductRow, 'unitId' | 'unitName'> | null;
+  } = {
     cost: true,
   },
   unread: readonly UnreadPart[] = [],
@@ -440,11 +469,7 @@ export function productForm(
           label: `${FIELDS}.unitId`,
           kind: 'select',
           required: true,
-          options: options.units.map((unit) => ({
-            value: unit.id,
-            label: unit.name,
-            ownWords: true,
-          })),
+          options: unitChoices(options, shown.held ?? null),
           ...(unreadDefaults ? { unread: unreadDefaults } : {}),
         },
         {

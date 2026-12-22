@@ -1,6 +1,11 @@
 {
   "company": {
     "closing": {
+      "books": {
+        "title": "Clôture des comptes",
+        "intro": "Une fois les comptes clôturés jusqu’à un jour, aucune facture, aucun avoir, aucun bon, aucun paiement et aucune dépense n’est daté de ce jour ou d’avant. Une période close ne se rouvre jamais.",
+        "close": "Clôturer"
+      },
       "title": "Fermer l’entreprise",
       "no_company": "Choisissez une entreprise pour clôturer ses comptes.",
       "intro": "L’entreprise cesse de fonctionner tout de suite : plus rien ne s’y crée, ne s’y modifie ni ne s’y vend. Ses documents sont conservés le temps que la loi demande, et vous pouvez la rouvrir pendant quelques jours.",

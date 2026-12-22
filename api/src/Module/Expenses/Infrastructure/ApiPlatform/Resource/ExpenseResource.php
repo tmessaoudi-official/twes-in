@@ -141,7 +141,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             normalizationContext: ['groups' => [self::READ]],
             denormalizationContext: ['groups' => [self::CLASSIFY]],
             validationContext: ['groups' => [self::CLASSIFY]],
-            description: 'Says, corrects or, with null, takes back the TEJ operation a paid expense\'s withholding is declared under. A paid expense alone (409 otherwise).',
+            description: 'Says, corrects or, with null, takes back the TEJ operation a paid expense\'s withholding is declared under. A vendorId names whom the payment was withheld from, where the expense names no vendor: it takes the place of the payee written in words; null or left out, nothing changes. A paid expense alone (409 otherwise, as for one naming another vendor).',
         ),
     ],
 )]
@@ -192,8 +192,8 @@ final class ExpenseResource
     #[Groups([self::READ, self::WRITE])]
     public string $description = '';
 
-    #[Identifier(groups: [self::WRITE], payload: ['reason' => 'invalid_value'])]
-    #[Groups([self::READ, self::WRITE])]
+    #[Identifier(groups: [self::WRITE, self::CLASSIFY], payload: ['reason' => 'invalid_value'])]
+    #[Groups([self::READ, self::WRITE, self::CLASSIFY])]
     public ?string $vendorId = null;
 
     #[ApiProperty(writable: false)]

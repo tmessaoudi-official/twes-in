@@ -392,6 +392,7 @@ describe('PlatformPage', () => {
   const companiesTotal = signal(1);
   const accountsTotal = signal(1);
   const refused = signal<PlatformRefusals>({ at: null, refusals: [] });
+  const decided = signal<PlatformCompanyRow | null>(null);
   const facade = {
     refused: refused.asReadonly(),
     // Plain functions, which the reset of every mock below leaves as they are.
@@ -441,6 +442,7 @@ describe('PlatformPage', () => {
     readRefusedFilter: signal(false).asReadonly(),
     load: vi.fn(),
     refresh: vi.fn(async () => undefined),
+    decided: decided.asReadonly(),
     approve: vi.fn(),
     reject: vi.fn(),
     setSwitch: vi.fn(),
@@ -475,6 +477,7 @@ describe('PlatformPage', () => {
 
   async function arrange(): Promise<void> {
     waiting.set([row]);
+    decided.set(null);
     signup.set({
       enabled: false,
       approvalRequired: true,
@@ -1065,6 +1068,37 @@ describe('PlatformPage', () => {
         }),
       ),
     );
+  });
+
+  // Filtered on the waiting companies, the list loses the one just approved, and the sheet read « waiting » still.
+  it('shows the decision just taken on the open sheet, though the list no longer holds the company', async () => {
+    const { fixture, query } = await render('/?tab=companies&status=pending&company=c1');
+    const sheet = () => query('company-sheet-Nouvelle Société')!;
+    expect(sheet().textContent).toContain('En attente');
+
+    decided.set({ ...row, status: 'active', opened: true });
+    companies.set([]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(sheet().textContent).toContain('Active');
+    expect(sheet().querySelector('[data-testid="document-action-approve"]')).toBeNull();
+  });
+
+  it('reads the list again over an older decision, once somebody else decided since', async () => {
+    const { fixture, query } = await render('/?tab=companies&company=c1');
+    const settle = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    decided.set({ ...row, status: 'active', opened: true });
+    await settle();
+    companies.set([{ ...row, status: 'suspended', opened: true }]);
+    await settle();
+    companies.set([]);
+    await settle();
+
+    expect(query('company-sheet-Nouvelle Société')!.textContent).toContain('Suspendue');
   });
 
   it('offers a suspended company its access back, and no second suspension', async () => {

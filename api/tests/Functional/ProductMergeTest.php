@@ -29,6 +29,7 @@ use App\Module\Vendors\Domain\Model\Vendor;
 use App\Module\Vendors\Domain\ValueObject\VendorProfile;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
+use App\Shared\Domain\Model\PostalAddress;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\MakesPictures;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -74,7 +75,7 @@ final class ProductMergeTest extends ApiTestCase
         static::getContainer()->get(SyncCustomerTaxRegimes::class)->handle();
         $regime = static::getContainer()->get(CustomerTaxRegimeRepository::class)->ofPresetAndCode('TN', 'standard');
         self::assertNotNull($regime);
-        $customer = Customer::create($this->company, 'CLI-0001', new CustomerProfile(CustomerKind::Company, 'Carthage Conseil'), null, $regime, [], $now);
+        $customer = Customer::create($this->company, 'CLI-0001', new CustomerProfile(CustomerKind::Company, 'Carthage Conseil', identifiers: ['matricule_fiscal' => '7654321B/A/M/000'], billingAddress: new PostalAddress('4, rue de Marseille', null, '1000', 'Tunis')), null, $regime, [], $now);
         $this->em()->persist($customer);
         $this->customerId = $customer->getId()->toRfc4122();
         $vendor = Vendor::create($this->company, 'F-001', new VendorProfile('Sotumag'), $now);
@@ -795,6 +796,55 @@ final class ProductMergeTest extends ApiTestCase
         self::assertSame([$merged, $merged], [$this->productOf('delivery_note_line', 'delivery_note_id', $note), $this->productOf('quote_line', 'quote_id', $quote)]);
     }
 
+    /**
+     * The invoice draft names the product kept while its note keeps the one it delivered: the check that a line taken
+     * from a note bills what the note delivered refused both the correction and the issue, whatever was sent.
+     */
+    public function testAnInvoiceOfANoteOfTheProductMergedAwayIsCorrectedAndIssued(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->products['VIS-6'], $this->products['VIS-6B']];
+        $this->received($merged, '5', '2.000');
+        $drafts = [];
+        foreach (['before', 'after'] as $made) {
+            $note = $this->aDeliveryNote($merged);
+            $this->postJson($this->path("delivery-notes/$note/validate"), null);
+            self::assertResponseIsSuccessful();
+            if ('after' === $made) {
+                $this->merged($kept, [$merged]);
+            }
+            $this->postJson($this->path('invoices/from-delivery-notes'), ['deliveryNoteIds' => [$note]]);
+            self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+            $drafts[$note] = $this->stringAt($this->json(), 'id');
+        }
+        $stock = $this->onHand($kept);
+
+        foreach ($drafts as $note => $draft) {
+            $this->getJson($this->path("invoices/$draft"));
+            $read = $this->json();
+            $line = $this->arrayAt($read, 'lines')[0];
+            self::assertIsArray($line);
+            self::assertSame($kept, $line['productId'] ?? null);
+            $body = $this->invoiceBody($kept);
+            $body['lines'] = [['productId' => $kept, 'quantity' => '1', 'unitPriceNet' => '4.0000', 'sourceDeliveryNoteLineId' => $line['sourceDeliveryNoteLineId'] ?? null]];
+            $body['version'] = $read['version'] ?? null;
+            $this->sendJson('PUT', $this->path("invoices/$draft"), $body);
+            self::assertResponseIsSuccessful();
+
+            // Any other product is still not what the note delivered.
+            $body['lines'][0]['productId'] = $this->products['VIS-L'];
+            $body['version'] = $this->json()['version'] ?? null;
+            $this->sendJson('PUT', $this->path("invoices/$draft"), $body);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+            self::assertStringContainsString('source_product', (string) $this->client->getResponse()->getContent());
+
+            $this->postJson($this->path("invoices/$draft/issue"), null);
+            self::assertResponseIsSuccessful((string) $this->client->getResponse()->getContent());
+            self::assertSame('invoiced', $this->em()->getConnection()->fetchOne('SELECT status FROM delivery_note WHERE id = ?', [$note]));
+        }
+        self::assertSame($stock, $this->onHand($kept), 'the notes moved the goods, the invoices move none');
+    }
+
     /** A copy of an invoice issued before the merge is a new sale: it names the product kept, the original the one it sold. */
     public function testACopyOfAnInvoiceOfTheProductMergedAwayNamesTheProductKept(): void
     {
@@ -1339,7 +1389,7 @@ final class ProductMergeTest extends ApiTestCase
 
     private function signedIn(bool $prove = true, string $email = 'shop@twes.local', bool $costs = true, bool $stock = true): void
     {
-        $permissions = ['company.read', 'customer.read', 'invoice.read', 'invoice.write', 'invoice.remove', 'quote.read', 'quote.write', 'quote.remove', 'delivery_note.read', 'delivery_note.write', 'delivery_note.remove', 'delivery_note.validate', 'vendor.read', 'purchase.read', 'purchase.write', 'purchase.remove', 'purchase.receive', ...($stock ? ['stock.read'] : []), 'stock.write', 'stock.remove', 'product.read', 'product.write', 'product.remove', ...($costs ? ['product.cost.read'] : [])];
+        $permissions = ['company.read', 'customer.read', 'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.remove', 'quote.read', 'quote.write', 'quote.remove', 'delivery_note.read', 'delivery_note.write', 'delivery_note.remove', 'delivery_note.validate', 'vendor.read', 'purchase.read', 'purchase.write', 'purchase.remove', 'purchase.receive', ...($stock ? ['stock.read'] : []), 'stock.write', 'stock.remove', 'product.read', 'product.write', 'product.remove', ...($costs ? ['product.cost.read'] : [])];
         $this->createUser($email, self::PASSWORD, $this->em()->find(Company::class, $this->company->getId()) ?? $this->company, $permissions, match (true) {
             !$costs => 'stock keeper', !$stock => 'catalogue keeper', default => 'member',
         });

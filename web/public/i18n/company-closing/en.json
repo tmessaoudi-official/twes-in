@@ -1,6 +1,11 @@
 {
   "company": {
     "closing": {
+      "books": {
+        "title": "Closing the books",
+        "intro": "Once the books are closed through a day, no invoice, credit note, delivery note, payment or expense is dated on or before it. A closed period never opens again.",
+        "close": "Close"
+      },
       "title": "Close the company",
       "no_company": "Choose a company to close its books.",
       "intro": "The company stops working at once: nothing more is created, changed or sold in it. Its documents are kept as long as the law requires, and you can reopen it for a few days.",

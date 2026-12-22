@@ -289,18 +289,32 @@ export class PlatformPage implements OnInit {
   );
   /**
    * The row of that company: found in the page shown, and kept when a search moves the page on while the sheet is
-   * open, so reading a sheet does not lose it to the list behind.
+   * open, so reading a sheet does not lose it to the list behind. A decision taken here is shown as the platform
+   * answered it: a list of the waiting companies no longer holds the one just approved.
    */
   protected readonly opened = linkedSignal<
-    { id: string | null; rows: readonly PlatformCompanyRow[] },
+    {
+      id: string | null;
+      rows: readonly PlatformCompanyRow[];
+      decided: PlatformCompanyRow | null;
+    },
     PlatformCompanyRow | null
   >({
-    source: () => ({ id: this.openedId(), rows: this.platform.companies() }),
-    computation: (source, previous) =>
-      source.id === null
-        ? null
-        : (source.rows.find((row) => row.id === source.id) ??
-          (previous?.value?.id === source.id ? previous.value : null)),
+    source: () => ({
+      id: this.openedId(),
+      rows: this.platform.companies(),
+      decided: this.platform.decided(),
+    }),
+    computation: ({ id, rows, decided }, previous) => {
+      if (id === null) return null;
+      const known = [
+        // Just answered, it is newer than the list, which may no longer hold the company once it is read again.
+        previous !== undefined && previous.source.decided !== decided ? decided : null,
+        ...rows,
+        previous?.value ?? null,
+      ];
+      return known.find((row) => row?.id === id) ?? null;
+    },
   });
   /** A company's actions, declared once for its row, its waiting card and its sheet. */
   private readonly companyRecordActions = companyActions({

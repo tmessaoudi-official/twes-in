@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   type OnInit,
   signal,
   untracked,
@@ -75,6 +76,12 @@ export const REPORT_KINDS = [
 
 /** A report not yet in the catalogue offers no option to write in the address. */
 const NO_OPTIONS = { options: [] } as const;
+
+/** The two ends of the period as they stand in their fields. */
+interface TypedDays {
+  readonly from: string | null;
+  readonly to: string | null;
+}
 
 /**
  * One report: its period, the period it is compared with, the establishment it is
@@ -162,6 +169,22 @@ export class ReportPage implements OnInit {
     if (this.custom() || query?.from == null || query.to == null) return 'custom';
     return presetOf({ from: query.from, to: query.to }, this.today());
   });
+  /**
+   * The days as typed, which the report is asked once they run forwards. A period wholly after the one on screen is
+   * out of order from its first day typed to its second, so each day typed is kept until the other joins it.
+   */
+  protected readonly days = linkedSignal<TypedDays, TypedDays>({
+    source: () => ({ from: this.query()?.from ?? null, to: this.query()?.to ?? null }),
+    // Another comparison or establishment asks for the same days: what is being typed stays.
+    computation: (asked, previous) =>
+      previous?.source.from === asked.from && previous.source.to === asked.to
+        ? previous.value
+        : asked,
+  });
+  protected readonly daysRefused = computed(() => {
+    const { from, to } = this.days();
+    return this.preset() === 'custom' && from !== null && to !== null && from > to;
+  });
   protected readonly result = computed(() => {
     const state = this.state();
     return state.status === 'ready' && state.result.key === this.key() ? state.result : null;
@@ -186,7 +209,7 @@ export class ReportPage implements OnInit {
   protected readonly exportAddress = computed(() => {
     const companyId = this.company()?.id;
     const query = this.query();
-    if (!companyId || query === null || this.result() === null) return null;
+    if (!companyId || query === null || this.result() === null || this.daysRefused()) return null;
     return (format: ExportFormat) =>
       this.facade.exportAddress(companyId, this.key(), query, format);
   });
@@ -248,14 +271,16 @@ export class ReportPage implements OnInit {
       return;
     }
     this.custom.set(false);
-    this.change({ ...presetPeriod(preset, this.today()) });
+    const period = presetPeriod(preset, this.today());
+    this.days.set({ from: period.from, to: period.to });
+    this.change({ ...period });
   }
 
-  /** A day once it is one and the period still runs forwards; what is still being typed waits. */
+  /** A day once it is one; the report is asked once the two run forwards, and what is still being typed waits. */
   protected pickDay(end: 'from' | 'to', day: string): void {
-    const query = this.query();
-    if (query === null || !validRangeValue('day', day)) return;
-    const next = { ...query, [end]: day };
+    if (this.query() === null || !validRangeValue('day', day)) return;
+    const next = { ...this.days(), [end]: day };
+    this.days.set(next);
     if (next.from !== null && next.to !== null && next.from <= next.to) this.change(next);
   }
 

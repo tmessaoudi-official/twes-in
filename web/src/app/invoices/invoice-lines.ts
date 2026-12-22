@@ -20,6 +20,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { CustomerNamed } from '../shared/documents/document-customer';
 import { atScale } from '../shared/i18n/format';
 import { AmountPipe } from '../shared/i18n/format-pipes';
 import { type IssuedLine, IssuedLines } from '../shared/ui/issued-lines';
@@ -123,6 +124,8 @@ export class InvoiceLines {
   );
   readonly options = input.required<InvoiceOptions>();
   readonly customer = input<CustomerOption | null>(null);
+  /** Whom the saved document names, whose row is read after it: showing it is nobody's choice. */
+  readonly savedCustomerId = input<string | null>(null);
   /** Whether the company has price lists on: a line then starts from the price of the customer's list. */
   readonly priceLists = input(false);
   readonly readOnly = input(false);
@@ -221,16 +224,20 @@ export class InvoiceLines {
   });
 
   constructor() {
-    // Another customer may pay another price: the lines picked on this screen start again from their lists.
-    let seen: string | null | undefined;
+    // Another customer may pay another price: the lines picked on this screen start again from their lists. One a
+    // person named may refuse a tax they carry, which comes off.
+    const onScreen = new CustomerNamed();
     effect(() => {
-      const id = this.customer()?.id ?? null;
-      const changed = seen !== undefined && seen !== id;
-      seen = id;
-      if (changed) {
+      const { another, named } = onScreen.read({
+        id: this.customer()?.id ?? null,
+        savedId: this.savedCustomerId(),
+        lines: this.lines(),
+        readOnly: this.readOnly(),
+      });
+      if (another) {
         untracked(() =>
           this.lines().controls.forEach((line) => {
-            dropRefusedLineTaxes(line, this.options(), this.excluded());
+            if (named) dropRefusedLineTaxes(line, this.options(), this.excluded());
             void this.reprice(line);
           }),
         );

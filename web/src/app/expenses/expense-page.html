@@ -267,6 +267,8 @@
             [descriptor]="classifyDescriptor"
             [form]="classifyGroup"
             testId="expense-tej-form"
+            #classifyForm
+            [pickers]="{ vendorId: { search: searchVendors, value: tejVendor() } }"
             (submitted)="classify($event)"
           >
             <div class="flex flex-wrap justify-end gap-2">

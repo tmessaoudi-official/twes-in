@@ -92,14 +92,21 @@ export function setPlaceQuantity(
   return parts.map((part, at) => (at === index ? { ...part, quantity } : part));
 }
 
-/** A place appears once, as the API insists: pointing a row at one another row has leaves the rows as they are. */
+/**
+ * A place appears once, as the API insists: a row pointed at the place another row has takes it, and that row takes
+ * the place left, each keeping its quantity. Leaving the rows as they were showed the place picked and sent the other.
+ */
 export function setPlaceLocation(
   parts: readonly Part[],
   index: number,
   locationId: string,
 ): readonly Part[] {
-  if (parts.some((part, at) => at !== index && part.locationId === locationId)) return parts;
-  return parts.map((part, at) => (at === index ? { ...part, locationId } : part));
+  const left = parts[index]?.locationId;
+  if (left === undefined) return parts;
+  return parts.map((part, at) => {
+    if (at === index) return { ...part, locationId };
+    return part.locationId === locationId ? { ...part, locationId: left } : part;
+  });
 }
 
 /**

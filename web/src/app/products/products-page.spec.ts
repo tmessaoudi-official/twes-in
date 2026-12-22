@@ -56,6 +56,7 @@ const laptop: ProductRow = {
   description: null,
   kind: 'goods',
   unitId: 'u1',
+  unitName: 'Unité',
   unitPriceNet: '1250.5000',
   costPrice: null,
   unitPriceGross: null,

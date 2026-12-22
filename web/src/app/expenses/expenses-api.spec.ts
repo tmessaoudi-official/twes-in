@@ -365,10 +365,13 @@ describe('ExpensesApi', () => {
     pay.flush({ id: 'e1', status: 'paid', withholdingOperationCode: 'RS7_000006' });
     expect((await paid).withholdingOperationCode).toBe('RS7_000006');
 
-    const classified = api.classifyWithholding('c1', 'e1', 'RS1_000001');
+    const classified = api.classifyWithholding('c1', 'e1', 'RS1_000001', 'v1');
     const classify = http.expectOne('/api/companies/c1/expenses/e1/withholding-operation');
     expect(classify.request.method).toBe('POST');
-    expect(classify.request.body).toEqual({ withholdingOperationCode: 'RS1_000001' });
+    expect(classify.request.body).toEqual({
+      withholdingOperationCode: 'RS1_000001',
+      vendorId: 'v1',
+    });
     classify.flush({ id: 'e1', status: 'paid', withholdingOperationCode: 'RS1_000001' });
     expect((await classified).withholdingOperationCode).toBe('RS1_000001');
   });
@@ -637,7 +640,7 @@ describe('ExpensesApi', () => {
     ],
     [
       'classifies',
-      (api: ExpensesApi) => api.classifyWithholding('c1', 'e1', '1'),
+      (api: ExpensesApi) => api.classifyWithholding('c1', 'e1', '1', null),
       '/api/companies/c1/expenses/e1/withholding-operation',
     ],
     [

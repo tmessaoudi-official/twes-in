@@ -13,11 +13,12 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * What a delivery note line delivered: its product, if it names one, its quantity and the decimals its unit counts in,
- * and whether its note was cancelled since, which leaves nothing of it to invoice.
+ * and whether its note was cancelled since, which leaves nothing of it to invoice. A product merged away since is billed
+ * under the one it stands for now, which the draft names; the note keeps the one it delivered.
  */
 final readonly class SourceDeliveryNoteLine
 {
-    public function __construct(public ?Uuid $productId, public string $quantity, public int $unitDecimals, public bool $cancelled = false)
+    public function __construct(public ?Uuid $productId, public string $quantity, public int $unitDecimals, public bool $cancelled = false, public ?Uuid $standingProductId = null)
     {
     }
 }

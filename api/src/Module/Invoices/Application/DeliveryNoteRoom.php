@@ -76,12 +76,22 @@ final readonly class DeliveryNoteRoom
             if ($source->cancelled) {
                 throw (new InvalidInvoice('sourceDeliveryNoteLineId', 'The delivery note of this line was cancelled since the draft was written: its goods are back in stock and nothing of it is left to invoice. Remove the line.', 'source_note_cancelled'))->within("lines[$index]");
             }
-            if (!(null === $source->productId ? null === $line['product'] : null !== $line['product'] && $source->productId->equals($line['product']))) {
+            if (!self::delivers($source, $line['product'])) {
                 throw (new InvalidInvoice('productId', 'A line taken from a delivery note keeps the product the note delivered.', 'source_product'))->within("lines[$index]");
             }
             if (Decimal::written(TypedText::trimmed($line['quantity']))?->compare(Decimal::of($room[$id])) > 0) {
                 throw (new InvalidInvoice('quantity', \sprintf('Only %s of this delivery note line is left to invoice.', $room[$id]), 'left_to_invoice', ['quantity' => Decimal::format(Decimal::of($room[$id]), $source->unitDecimals)]))->within("lines[$index]");
             }
         }
+    }
+
+    /** Whether this product, or none, is what the note's line delivered, under the name it had or the one it has now. */
+    private static function delivers(SourceDeliveryNoteLine $source, ?Uuid $productId): bool
+    {
+        if (null === $source->productId || null === $productId) {
+            return $source->productId === $productId;
+        }
+
+        return $productId->equals($source->productId) || $productId->equals($source->standingProductId);
     }
 }

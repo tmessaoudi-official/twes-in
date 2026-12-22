@@ -729,6 +729,7 @@ function toProduct(raw: ProductProductRead | ProductJsonldProductRead): ProductR
     description: raw.description ?? null,
     kind: PRODUCT_KINDS.find((kind) => kind === raw.kind) ?? 'goods',
     unitId: raw.unitId ?? '',
+    unitName: raw.unitName ?? '',
     unitPriceNet: raw.unitPriceNet ?? '',
     costPrice: raw.costPrice ?? null,
     unitPriceGross: raw.unitPriceGross ?? null,

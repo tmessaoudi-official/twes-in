@@ -192,8 +192,9 @@ export class ExpensesFacade {
     companyId: string,
     id: string,
     code: string,
+    vendorId: string | null,
   ): Promise<ExpenseRow | null> {
-    return this.save(id, () => this.api.classifyWithholding(companyId, id, code));
+    return this.save(id, () => this.api.classifyWithholding(companyId, id, code, vendorId));
   }
 
   /**

@@ -71,6 +71,7 @@ const laptop: ProductRow = {
   description: 'Processeur 8 cœurs',
   kind: 'goods',
   unitId: 'u-unit',
+  unitName: 'Unité',
   unitPriceNet: '1250.5000',
   costPrice: '900.1250',
   unitPriceGross: null,
@@ -196,11 +197,11 @@ describe('product forms', () => {
   });
 
   it('lists products with their category path and unit name, sorting the price as the API wrote it', () => {
-    expect(productListRows([laptop], [hardware, laptops], options)).toEqual([
+    expect(productListRows([laptop], [hardware, laptops])).toEqual([
       { ...laptop, categoryName: 'Matériel › Portables', unitName: 'Unité' },
     ]);
-    expect(productListRows([{ ...laptop, categoryId: null }], [], null)[0]).toEqual(
-      expect.objectContaining({ categoryName: null, unitName: '' }),
+    expect(productListRows([{ ...laptop, categoryId: null }], [])[0]).toEqual(
+      expect.objectContaining({ categoryName: null, unitName: 'Unité' }),
     );
     const list = productsList([warranty]);
     expect(list.columns.map((column) => column.id)).toEqual([
@@ -285,6 +286,21 @@ describe('product forms', () => {
       'costPrice',
       'custom__warranty',
     ]);
+  });
+
+  // Its unit switched off since, the product was one nobody could save again, whatever was changed on it.
+  it('keeps offering the product’s own unit once it is switched off, marked so', () => {
+    const held: ProductRow = { ...laptop, unitId: 'u-old', unitName: 'Carton' };
+    const unit = (form: ReturnType<typeof productForm>) =>
+      form.sections.flatMap((section) => section.fields).find((field) => field.id === 'unitId')
+        ?.options ?? [];
+
+    expect(unit(productForm(options, [], [], { cost: true, held })).at(-1)).toEqual({
+      value: 'u-old',
+      label: 'products.form.unit_switched_off',
+      params: { unit: 'Carton' },
+    });
+    expect(unit(productForm(options, [], [], { cost: true, held: laptop }))).toHaveLength(2);
   });
 
   it('offers the active units, the line taxes, the categories by path and the custom fields', () => {

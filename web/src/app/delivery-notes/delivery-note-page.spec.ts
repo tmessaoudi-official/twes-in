@@ -1396,6 +1396,30 @@ describe('DeliveryNotePage', () => {
     expect(unsaved.count()).toBeGreaterThan(0);
   });
 
+  // The customer's row is read after the note: reading it is nobody's choice, so a regime set since takes nothing off.
+  it('keeps the taxes a saved note charges a customer whose regime now refuses them', async () => {
+    note.set({ ...draft, customerId: 'k2', customerName: 'Export SA' });
+    facade.revise.mockResolvedValue({ ...draft, customerId: 'k2' });
+    await open('n1');
+    await settle();
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+
+    type('line-0-quantity', '3');
+    await settle();
+    q('document-action-save')!.click();
+    await vi.waitFor(() => expect(facade.revise).toHaveBeenCalledTimes(1));
+    expect(facade.revise.mock.calls[0]![2]).toMatchObject({ lines: [{ taxComponentIds: ['t1'] }] });
+  });
+
+  it('shows a validated note with the taxes it was validated with, and nothing to save', async () => {
+    note.set({ ...validated, customerId: 'k2' });
+    await open('n1');
+    await settle();
+
+    expect(q('delivery-note-lines-issued')?.textContent).toContain('TVA 19 %');
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+  });
+
   it('counts a new note once a customer is picked', async () => {
     const unsaved = TestBed.inject(UnsavedChanges);
     await open(undefined);
@@ -2324,7 +2348,9 @@ describe('DeliveryNotePage', () => {
       await open('n1');
       scans.named.mockResolvedValue(laptop);
 
-      await scanned('3017620422003');
+      const outcome = await scanned('3017620422003');
+      // A lent phone echoes what the customer pays, as the display does.
+      expect(outcome).toMatchObject({ product: { name: 'Portable 14"', unitPrice: '1190.000' } });
       expect(display.show).toHaveBeenLastCalledWith({
         name: 'Portable 14"',
         quantity: '3',

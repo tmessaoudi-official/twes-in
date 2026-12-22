@@ -141,3 +141,38 @@ export class DocumentCustomer<C extends PickedRecord> {
     void read.then(done, done);
   }
 }
+
+/** What a document's lines look at when the customer on screen may have changed. */
+export interface CustomerOnScreen {
+  /** The customer whose row is read; null for nobody, or while it is being read. */
+  readonly id: string | null;
+  /** The customer the saved document names. */
+  readonly savedId: string | null;
+  /** The lines on screen, one array for each document drawn. */
+  readonly lines: unknown;
+  readonly readOnly: boolean;
+}
+
+/**
+ * Tells a customer a person named from one that was read. The saved customer's row arrives after the document, so it
+ * looks like a change though nobody chose anything: a regime set since the document was written would then take off the
+ * taxes it charges, on an issued document and on a credit note giving those taxes back. `another` says the row on
+ * screen changed, which the prices follow; `named` that a person named that customer, which the taxes follow.
+ */
+export class CustomerNamed {
+  private id: string | null | undefined;
+  private drawn: unknown;
+  private left = false;
+
+  read(now: CustomerOnScreen): { readonly another: boolean; readonly named: boolean } {
+    const another = this.id !== undefined && this.id !== now.id;
+    if (this.drawn !== now.lines) this.left = false;
+    else if (another && now.id !== null && now.id !== now.savedId) this.left = true;
+    this.drawn = now.lines;
+    this.id = now.id;
+    // Back on the saved customer after another one was named is a choice too: the other's regime took its taxes off.
+    const named =
+      another && !now.readOnly && now.id !== null && (now.id !== now.savedId || this.left);
+    return { another, named };
+  }
+}

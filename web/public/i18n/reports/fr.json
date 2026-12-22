@@ -13,7 +13,8 @@
       "from": "Du",
       "to": "Au",
       "shown": "Du {{from}} au {{to}}",
-      "today": "Au {{day}}"
+      "today": "Au {{day}}",
+      "invalid": "Choisissez deux jours dans l’ordre."
     },
     "compare": {
       "label": "Comparer avec",

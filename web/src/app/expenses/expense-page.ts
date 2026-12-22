@@ -341,17 +341,37 @@ export class ExpensePage {
     const options = this.options();
     return options === null || !this.mayWrite() || this.tejOperation() === null
       ? null
-      : classifyForm(options);
+      : classifyForm(options, this.vendorAskedForTej());
   });
+  /** Whether the TEJ step asks whom it was withheld from: the declaration names a vendor, and this expense none. */
+  private readonly vendorAskedForTej = computed(
+    () => this.current()?.vendorId === null && this.auth.hasModule('vendors'),
+  );
   /** As the payment's: the operation being chosen stays, unless another code was said. */
   protected readonly classifyFormGroup = keptForm({
     id: () => this.current()?.id ?? null,
-    state: () => this.tejOperation()?.code ?? '',
+    state: () => `${this.tejOperation()?.code ?? ''}|${this.vendorAskedForTej()}`,
     descriptor: this.classifyDescriptor,
-    values: () => ({ withholdingOperationCode: this.tejOperation()?.code ?? '' }),
+    values: () => ({
+      withholdingOperationCode: this.tejOperation()?.code ?? '',
+      ...(this.vendorAskedForTej() ? { vendorId: '' } : {}),
+    }),
   });
+  /** The vendor picked in the TEJ step, as the picker answered it. */
+  protected readonly tejVendor = signal<PickOption | null>(null);
 
   constructor() {
+    effect((onCleanup) => {
+      const control = this.classifyFormGroup()?.get('vendorId');
+      this.tejVendor.set(null);
+      const subscription = control?.valueChanges.subscribe((id) => {
+        const vendor = typeof id === 'string' ? this.known.get(id) : undefined;
+        this.tejVendor.set(
+          vendor === undefined ? null : { id: vendor.id, code: vendor.number, name: vendor.name },
+        );
+      });
+      onCleanup(() => subscription?.unsubscribe());
+    });
     // The same list the bar draws also answers the keyboard, the palette and the "?" sheet (row 45).
     inject(ScreenActions).declare(this.recordActions);
     effect(() => {
@@ -556,6 +576,7 @@ export class ExpensePage {
   private readonly billView = viewChild(ExpenseBill);
   /** The payment's form, which says what the payment was refused on. */
   private readonly paymentView = viewChild<DescriptorForm>('paymentForm');
+  private readonly classifyView = viewChild<DescriptorForm>('classifyForm');
   private readonly paymentHost = viewChild<string, ElementRef<HTMLElement>>('paymentForm', {
     read: ElementRef,
   });
@@ -714,9 +735,14 @@ export class ExpensePage {
     const id = this.id();
     const code = String(values['withholdingOperationCode'] ?? '');
     if (!companyId || id === null || code === '' || this.busy()) return;
-    if ((await this.facade.classifyWithholding(companyId, id, code)) !== null) {
+    const picked = String(values['vendorId'] ?? '');
+    const vendorId = picked === '' ? null : picked;
+    if ((await this.facade.classifyWithholding(companyId, id, code, vendorId)) !== null) {
       this.feedback.success('expenses.tej.classified');
+      return;
     }
+    const refused = this.facade.refusals();
+    this.refusalLine.placed(refused, this.classifyView()?.showRefused(refused) ?? refused);
   }
 
   /** A copy of the expense as a new draft, which is where the person then continues. */

@@ -16,6 +16,7 @@ that can run was run, and every one that could not is named. It is a statement a
 - [2026-12-22 05:59] AGREED: Every version, pin, dependency and package goes to the latest possible (the developer, 2026-12-22, by message).
 - [2026-12-22 05:59] ASSUMED (review): Doctrine ORM stays at 3.7 — because 3.8 compares a date by its stored value, so two saves in one second no longer move the version of a document whose lines alone changed, and a stale editor was not refused; the four documents' own test caught it. Alternatives: a version moved by hand wherever children change, to be built before 3.8 is taken.
 - [2026-12-22 05:59] ASSUMED (review): The 148 other picks made while the fixes were written are in `certification-2026-12.picks.md`, one line each — because they are too many to read here. Alternatives: all of them in this log.
+- [2026-12-22 09:39] AGREED: The thirteen P1 findings left open are fixed on the session's branch, a failing test first, then pushed and read in CI (the developer, 2026-12-22). Their five picks are at the end of the picks file.
 
 ## Formal Plan
 
@@ -52,11 +53,13 @@ Where each stopped, on 2026-12-22:
 - L0: every pin and package at its newest stable release; the scans read the published images, so they turn green once this lands and the images are built again.
 - L1: the API and web suites, the licence gates, the race tests, the production images, the restore drill and the deployment, monitoring and staging checks pass; of 352 browser tests here, 350 passed in one run and the two others once corrected (one said an old wording, the other met a full disk). Not run: the update rehearsal, the chaos run, the release-candidate lane.
 - L2: one round read and fixed; no second clean round.
-- L3: the API read in three rounds, the web and the operations in one; no area had two clean rounds.
+- L3: the API read in three rounds, the web and the operations in one; no area had two clean rounds. No P1 found so far is left open: the last thirteen are fixed. The rest of the web's first round was never built: 109 P2, 68 P3 and 26 P4 findings, a few of which other fixes may have settled, wait to be read against the code and built; their list is in the session's private notes.
 - L4: not started, but for the API's third round.
 
 ### Blocked
 ### Needs input
+- Whether the vendor given to a paid expense may be changed once saved, by whom and until when: a wrong one stays today, as the vendor of any paid expense does.
+- Whether an expense withheld from is refused at payment while it names no vendor: today it is paid, then given its vendor with its TEJ operation.
 - Whether a Tunisian invoice prints a tax's exemption mention, and whether a French one with a 0 % VAT line and no mention is refused at issue (docs/fiscal/FR.md § 4).
 - Whether « Caissier / Vendeur » may delete a contact they mistyped: they no longer can.
 - Which right decides who is told of the drafts a change of tax regime reaches: the count and the list ask different ones.

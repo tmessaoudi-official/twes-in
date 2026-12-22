@@ -1288,7 +1288,7 @@ export class QuotePage {
           this.display.clear();
         },
       },
-      { name: product.name, unitPrice: product.unitPriceNet },
+      { name: product.name, unitPrice: named.unitPriceGross },
     );
   }
 

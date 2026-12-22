@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { figuresIn } from '../shared/testing/format';
-import { subjectView } from './watch-subjects';
+import { subjectView, WATCH_SUBJECTS } from './watch-subjects';
 import { type WatchRowView, watchRowView } from './watch-view';
 
 const figures = figuresIn('fr-FR');
@@ -388,5 +388,29 @@ describe('watchRowView', () => {
       ['/invoices', 'd1'],
       ['/invoices', 'd1'],
     ]);
+  });
+
+  /** A column whose figure the row never copied read blank on every line, on the list and on a phone's card alike. */
+  it.each(Object.entries(WATCH_SUBJECTS))('fills every column %s declares', (kind, { list }) => {
+    const params = Object.fromEntries(
+      list.columns.map(({ id }) => [id, /On$|^date$|^validUntil$/.test(id) ? '2026-12-31' : '3']),
+    );
+    const view = watchRowView(
+      { kind, subjectId: 's1', params: { name: 'X', days: '3', ...params } },
+      0,
+      figures,
+    );
+
+    expect(
+      list.columns.filter((column) => String(column.value(view)) === '').map(({ id }) => id),
+    ).toEqual([]);
+  });
+
+  it('writes the day a quote stops holding, and the taxes a draft may not carry', () => {
+    const row = (params: Record<string, string>) =>
+      watchRowView({ kind: 'k', subjectId: 's1', params }, 0, figures).cells;
+
+    expect(row({ validUntil: '2026-12-31' })['validUntil']).toBe(figures.day('2026-12-31'));
+    expect(row({ taxes: 'TVA 19 %' })['taxes']).toBe('TVA 19 %');
   });
 });

@@ -223,7 +223,7 @@ export class ProductScanCard implements OnInit {
         : this.onView === null
           ? { code: this.code }
           : { code: this.code, reference: this.onView.reference },
-      product: found ? { name: scan.name, unitPrice: scan.unitPriceNet } : null,
+      product: found ? { name: scan.name, unitPrice: scan.unitPriceGross } : null,
       choices: this.actions().map((action) => ({
         id: action.id,
         label: `products.scan.actions.${action.id}`,

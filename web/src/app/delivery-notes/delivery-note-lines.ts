@@ -28,6 +28,7 @@ import {
   offeredTaxes,
   pickedProduct,
 } from './delivery-note-forms';
+import { CustomerNamed } from '../shared/documents/document-customer';
 import { atScale } from '../shared/i18n/format';
 import { AmountPipe } from '../shared/i18n/format-pipes';
 import type {
@@ -106,6 +107,8 @@ export class DeliveryNoteLines {
   private readonly taxChoices = new Map<string, SelectOption[]>();
   /** Whose note it is: their price lists decide what a line starts at. */
   readonly customer = input<CustomerOption | null>(null);
+  /** Whom the saved document names, whose row is read after it: showing it is nobody's choice. */
+  readonly savedCustomerId = input<string | null>(null);
   readonly priceLists = input(false);
   /**
    * Whether each line says what is on hand of its product and what the note leaves: for whoever may read stock, while
@@ -184,16 +187,19 @@ export class DeliveryNoteLines {
 
   constructor() {
     // Another customer may pay another price, and its regime may refuse a tax a line carries: the lines picked on this
-    // screen start again from their lists, and lose what the regime refuses, as an invoice's do.
-    let seen: string | null | undefined;
+    // screen start again from their lists, and lose what the regime of one a person named refuses, as an invoice's do.
+    const onScreen = new CustomerNamed();
     effect(() => {
-      const id = this.customer()?.id ?? null;
-      const changed = seen !== undefined && seen !== id;
-      seen = id;
-      if (changed) {
+      const { another, named } = onScreen.read({
+        id: this.customer()?.id ?? null,
+        savedId: this.savedCustomerId(),
+        lines: this.lines(),
+        readOnly: this.readOnly(),
+      });
+      if (another) {
         untracked(() =>
           this.lines().controls.forEach((line) => {
-            dropRefusedTaxes(line, this.options(), this.excludedFamilies());
+            if (named) dropRefusedTaxes(line, this.options(), this.excludedFamilies());
             void this.reprice(line);
           }),
         );

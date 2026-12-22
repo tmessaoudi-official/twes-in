@@ -191,6 +191,73 @@ final class TejDeclarationTest extends ApiTestCase
         self::assertEquals(['subject' => 'tej', 'format' => 'xml', 'filters' => ['month']], json_decode($handed[0]['changes'], true, flags: \JSON_THROW_ON_ERROR), 'every file handed out is recorded in one shape, its filters by name');
     }
 
+    /**
+     * A notary paid in words, no vendor record naming them, is withheld from as anybody is: the certificate needs a
+     * matricule, and a paid expense that could never name its vendor kept the whole month from being declared.
+     */
+    public function testAPaidExpenseThatNamesItsPayeeInWordsIsGivenItsVendorAndTheMonthIsDeclared(): void
+    {
+        $this->signedIn(['expense.read', 'expense.write']);
+        $id = $this->paidExpense('1500', 'RS7_000001', 'Maître X');
+        $this->postJson($this->declarationPath(), null);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $before = $this->client->getResponse()->getContent();
+        self::assertStringContainsString('vendor_missing', (string) $before);
+
+        $vendor = $this->vendor->getId()->toRfc4122();
+        $this->postJson($this->expensePath($id).'/withholding-operation', ['withholdingOperationCode' => 'RS7_000001', 'vendorId' => $vendor]);
+        self::assertResponseIsSuccessful();
+        $paid = $this->json();
+        self::assertSame([$vendor, 'Sotumag', null, 'paid', '1785.000', '26.775'], [$paid['vendorId'] ?? null, $paid['vendorName'] ?? null, $paid['payee'] ?? null, $paid['status'] ?? null, $paid['amountGross'] ?? null, $paid['withholdingAmount'] ?? null]);
+        self::assertSame(['vendorId', 'payee'], $this->fieldsClassified(), 'who changed whom it names is kept, by the fields alone');
+
+        $this->exportFile($this->declarationPath());
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('<Identifiant>7654321B</Identifiant>', (string) $this->client->getResponse()->getContent());
+    }
+
+    /** Naming whom a paid expense paid fills in what was never said: a vendor already named stays, and none is invented. */
+    public function testAPaidExpenseKeepsTheVendorItNamesAndTakesNoneItMayNot(): void
+    {
+        $this->signedIn(['expense.read', 'expense.write']);
+        $named = $this->paidExpense('1000', null);
+        $company = $this->em()->find(Company::class, $this->company->getId()) ?? self::fail('the company');
+        $other = Vendor::create($company, 'FRN-9999', new VendorProfile('Autre'), self::heldNow());
+        $retired = Vendor::create($company, 'FRN-9998', new VendorProfile('Retiré'), self::heldNow());
+        $retired->revise('FRN-9998', new VendorProfile('Retiré'), false, self::heldNow());
+        $this->em()->persist($other);
+        $this->em()->persist($retired);
+        $this->em()->flush();
+
+        $this->postJson($this->expensePath($named).'/withholding-operation', ['withholdingOperationCode' => 'RS7_000001', 'vendorId' => $other->getId()->toRfc4122()]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        $this->postJson($this->expensePath($named).'/withholding-operation', ['withholdingOperationCode' => 'RS7_000001']);
+        self::assertResponseIsSuccessful();
+        self::assertSame($this->vendor->getId()->toRfc4122(), $this->json()['vendorId'] ?? null, 'a vendor not sent is left as it is');
+
+        $unnamed = $this->paidExpense('1500', null, 'Maître X');
+        foreach ([$retired->getId()->toRfc4122(), '01890000-0000-7000-8000-000000000000'] as $refused) {
+            $this->postJson($this->expensePath($unnamed).'/withholding-operation', ['withholdingOperationCode' => 'RS7_000001', 'vendorId' => $refused]);
+            self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+            self::assertStringContainsString('unknown_choice', (string) $this->client->getResponse()->getContent());
+        }
+        $this->getJson($this->expensePath($unnamed));
+        self::assertSame(['Maître X', null], [$this->json()['payee'] ?? null, $this->json()['withholdingOperationCode'] ?? null], 'a refusal changes neither');
+    }
+
+    /** @return list<string> the fields the last classification is recorded with */
+    private function fieldsClassified(): array
+    {
+        $changes = $this->em()->getConnection()->fetchOne("SELECT changes FROM audit_log WHERE action = 'expense.withholding_classified' ORDER BY at DESC LIMIT 1");
+        self::assertIsString($changes);
+        $read = json_decode($changes, true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($read);
+        /** @var list<string> $fields */
+        $fields = $read['fields'] ?? [];
+
+        return $fields;
+    }
+
     /** @return list<array{entity_type: string, changes: string}> */
     private function filesHandedOut(): array
     {
@@ -201,14 +268,14 @@ final class TejDeclarationTest extends ApiTestCase
     }
 
     /** A recorded expense of today, paid today at 1.5 % under the code given; its id. */
-    private function paidExpense(string $net, ?string $code): string
+    private function paidExpense(string $net, ?string $code, ?string $payee = null): string
     {
         $this->postJson($this->companyPath().'/expense-categories', ['name' => 'Achats '.$net, 'parentId' => null, 'isActive' => true]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $category = $this->stringAt($this->json(), 'id');
         $tax = $this->em()->getConnection()->fetchOne('SELECT id FROM tax_component WHERE company_id = ? AND code = ?', [$this->company->getId()->toRfc4122(), 'TVA19']);
         self::assertIsString($tax);
-        $this->postJson($this->expensePath(), ['date' => $this->today->format('Y-m-d'), 'reference' => 'F-'.$net, 'description' => 'Achat '.$net, 'vendorId' => $this->vendor->getId()->toRfc4122(), 'categoryId' => $category, 'lines' => [['amountNet' => $net, 'taxComponentIds' => [$tax]]], 'notes' => null]);
+        $this->postJson($this->expensePath(), ['date' => $this->today->format('Y-m-d'), 'reference' => 'F-'.$net, 'description' => 'Achat '.$net, 'vendorId' => null === $payee ? $this->vendor->getId()->toRfc4122() : null, 'payee' => $payee, 'categoryId' => $category, 'lines' => [['amountNet' => $net, 'taxComponentIds' => [$tax]]], 'notes' => null]);
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $id = $this->stringAt($this->json(), 'id');
         $this->postJson($this->expensePath($id).'/record', null);

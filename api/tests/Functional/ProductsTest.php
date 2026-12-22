@@ -97,6 +97,26 @@ final class ProductsTest extends ApiTestCase
         self::assertSame([1], array_column($this->jsonList(), 'productCount'));
     }
 
+    /** Its unit switched off since is in no list of units: the product names it itself, and is still saved with it. */
+    public function testAProductNamesItsUnitOnceItIsSwitchedOffAndIsStillRevised(): void
+    {
+        $this->signedIn(['product.read', 'product.write']);
+        $this->postJson($this->path(), $this->product());
+        $id = $this->stringAt($this->json(), 'id');
+        $name = $this->stringAt($this->json(), 'unitName');
+        $unit = $this->unitId('C62');
+        $this->em()->getConnection()->executeStatement('UPDATE unit SET is_active = false WHERE id = ?', [$unit]);
+
+        $this->getJson($this->companyPath().'/product-options');
+        self::assertNotContains($unit, array_column($this->arrayAt($this->json(), 'units'), 'id'));
+        $this->getJson($this->path($id));
+        self::assertSame([$unit, $name], [$this->json()['unitId'] ?? null, $this->json()['unitName'] ?? null]);
+        self::assertNotSame('', $name);
+        $this->sendJson('PUT', $this->path($id), $this->product(['version' => 1, 'unitPriceNet' => '1300']));
+        self::assertResponseIsSuccessful();
+        self::assertSame([$unit, '1300.0000'], [$this->json()['unitId'] ?? null, $this->json()['unitPriceNet'] ?? null]);
+    }
+
     /**
      * The list's prix TTC, marge and marge % (row 55, ruled 2026-10-21): the price taxes included counted by the
      * invoices' calculator, the margin over the cost and as a percentage of the price, the margin only to whoever may

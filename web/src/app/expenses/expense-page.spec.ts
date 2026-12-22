@@ -697,13 +697,59 @@ describe('ExpensePage', () => {
     classification()!.get('withholdingOperationCode')!.setValue('RS7_000006');
     q('expense-classify')!.click();
     await settle();
-    expect(facade.classifyWithholding).toHaveBeenCalledWith('c1', 'e1', 'RS7_000006');
+    // A vendor already named is no question of this step.
+    expect(classification()!.get('vendorId')).toBeNull();
+    expect(facade.classifyWithholding).toHaveBeenCalledWith('c1', 'e1', 'RS7_000006', null);
     expect(successToasts()).toContain('expenses.tej.classified');
 
     expense.set({ ...paid, withholdingOperationCode: 'RS7_000006' });
     await settle();
     expect(q('expense-tej')?.getAttribute('data-code')).toBe('RS7_000006');
     expect(q('expense-tej')?.textContent).toContain('RS7_000006 — Honoraires exonérés');
+  });
+
+  // A notary paid in words and withheld from: without a vendor, the whole month could never be declared.
+  it('asks a paid expense that names no vendor whom it was withheld from, with the operation', async () => {
+    optionsState.set(tunisian);
+    const paid: ExpenseRow = {
+      ...draft,
+      status: 'paid',
+      paidOn: '2026-09-12',
+      vendorId: null,
+      vendorName: null,
+      payee: 'Maître X',
+      withholdingOperationCode: 'RS7_000006',
+    };
+    expense.set(paid);
+    await open('e1');
+    const form = q('expense-tej-form')!;
+    expect(form.textContent).toContain('expenses.form.tej_vendor_hint');
+    const box = form.querySelector<HTMLInputElement>('[data-testid="field-vendorId"]')!;
+    box.dispatchEvent(new Event('focusin'));
+    await settle();
+    const option = Array.from(document.body.querySelectorAll<HTMLElement>('mat-option')).find(
+      (each) => each.textContent?.includes('Sotumag'),
+    );
+    option!.click();
+    await settle();
+    expect(box.value).toContain('Sotumag');
+    q('expense-classify')!.click();
+    await settle();
+    expect(facade.classifyWithholding).toHaveBeenCalledWith('c1', 'e1', 'RS7_000006', 'v1');
+
+    refusals.set([{ field: 'vendorId', reason: 'unknown_choice', params: {} }]);
+    facade.classifyWithholding.mockResolvedValueOnce(null);
+    q('expense-classify')!.click();
+    await settle();
+    expect(form.querySelector('[data-testid="field-error-vendorId"]')).not.toBeNull();
+  });
+
+  it('asks no vendor of a paid expense while the company keeps no vendor book', async () => {
+    optionsState.set(tunisian);
+    expense.set({ ...draft, status: 'paid', paidOn: '2026-09-12', vendorId: null });
+    auth.hasModule.mockImplementation((module: string) => module !== 'vendors');
+    await open('e1');
+    expect(classification()!.get('vendorId')).toBeNull();
   });
 
   it('keeps the TEJ operation being chosen when the options are read again unchanged', async () => {

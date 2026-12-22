@@ -67,7 +67,7 @@
                 type="text"
                 inputmode="numeric"
                 autocomplete="off"
-                [ngModel]="asked.from"
+                [ngModel]="days().from"
                 (ngModelChange)="pickDay('from', $event)"
                 data-testid="report-from"
               />
@@ -82,7 +82,7 @@
                 type="text"
                 inputmode="numeric"
                 autocomplete="off"
-                [ngModel]="asked.to"
+                [ngModel]="days().to"
                 (ngModelChange)="pickDay('to', $event)"
                 data-testid="report-to"
               />
@@ -141,6 +141,11 @@
           </mat-form-field>
         }
       </div>
+      @if (daysRefused()) {
+        <p role="alert" class="m-0 text-error" data-testid="report-period-error">
+          {{ 'reports.period.invalid' | translate }}
+        </p>
+      }
     }
 
     @switch (state().status) {

@@ -447,6 +447,53 @@ describe('PriceListsPage', () => {
     );
   });
 
+  // A list for « a client » or « a group » naming none was saved for every client, at a price meant for one.
+  it.each([
+    ['customer', 'price-list-customer'],
+    ['group', 'price-list-group'],
+  ])(
+    'refuses to save a list for a %s nobody chose, saying so under the choice',
+    async (scope, field) => {
+      const { fixture, query, settle } = await render();
+      document.body.appendChild(fixture.nativeElement as HTMLElement);
+      query<HTMLButtonElement>('price-list-add')!.click();
+      await settle();
+      const name = query<HTMLInputElement>('price-list-name')!;
+      name.value = 'Remise Trabelsi';
+      name.dispatchEvent(new Event('input'));
+      query('price-list-scope')!.click();
+      await settle();
+      document.body
+        .querySelector<HTMLElement>(`[data-testid="price-list-scope-option-${scope}"]`)!
+        .click();
+      await settle();
+
+      query<HTMLButtonElement>('price-list-save')!.click();
+      await settle();
+      expect(facade.create).not.toHaveBeenCalled();
+      expect(query(`${field}-error`)?.textContent.trim()).toBe('form.errors.required');
+      const chosen = query(field)!;
+      expect(chosen === document.activeElement || chosen.contains(document.activeElement)).toBe(
+        true,
+      );
+
+      // Back on every client, nothing is left to choose and nothing refuses the save.
+      query('price-list-scope')!.click();
+      await settle();
+      document.body
+        .querySelector<HTMLElement>('[data-testid="price-list-scope-option-everyone"]')!
+        .click();
+      await settle();
+      query<HTMLButtonElement>('price-list-save')!.click();
+      await settle();
+      expect(facade.create).toHaveBeenCalledWith(
+        'c1',
+        expect.objectContaining({ customerGroupId: null, customerId: null }),
+      );
+      (fixture.nativeElement as HTMLElement).remove();
+    },
+  );
+
   // A refusal said only by an untouched field: an emptied name saved nothing and said nothing under the name.
   it('says an emptied name is needed under its field, puts the cursor there and saves nothing', async () => {
     facade.open.mockResolvedValue({ ...wholesale, items: [] });

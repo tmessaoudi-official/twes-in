@@ -22,6 +22,10 @@
   stroke-opacity: 0.35;
   pointer-events: none;
 }
+/* Drawn left to right whatever the page's direction, as its boxes are, while a name in Arabic still reads as Arabic. */
+svg text {
+  unicode-bidi: plaintext;
+}
 .twes-map-hit {
   fill: var(--twes-status-warning-bg);
   stroke: var(--twes-status-warning-fg);

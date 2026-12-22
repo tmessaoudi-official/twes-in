@@ -1928,9 +1928,11 @@ describe('QuotePage', () => {
       await open('q1');
       scans.named.mockResolvedValue(drill);
 
-      await scanned('3017620422003');
+      const outcome = await scanned('3017620422003');
       await settle();
 
+      // A lent phone echoes what the customer pays, as the display does.
+      expect(outcome).toMatchObject({ product: { name: 'Perceuse', unitPrice: '297.500' } });
       expect(display.show).toHaveBeenLastCalledWith({
         name: 'Perceuse',
         quantity: '3',

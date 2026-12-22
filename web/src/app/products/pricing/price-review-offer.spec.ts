@@ -37,6 +37,7 @@ const moved: ProductRow = {
   substitutionGroup: null,
   kind: 'goods',
   unitId: 'u1',
+  unitName: 'Unité',
   unitPriceNet: '1250.0000',
   costPrice: '1100.0000',
   unitPriceGross: null,

@@ -1781,6 +1781,7 @@
     },
     "form": {
       "no_category": "Aucune catégorie",
+      "unit_switched_off": "{{unit}} (unité désactivée)",
       "reference_hint": "Lettres, chiffres et . _ / -, 32 caractères au plus, unique dans l’entreprise.",
       "active_hint": "Un produit inactif reste sur ses documents mais n’est plus proposé pour les nouveaux.",
       "price_hint": "Dans la devise de l’entreprise, avec quatre décimales au plus.",
@@ -2447,6 +2448,7 @@
       "no_vendor_found": "Aucun fournisseur trouvé.",
       "vendor_hint": "Tapez le numéro ou le nom ; seuls les fournisseurs actifs sont proposés. En choisir un remplit une catégorie vide avec sa catégorie habituelle.",
       "payee_hint": "Quand aucun fournisseur enregistré ne convient : un parking, un notaire, une administration.",
+      "tej_vendor_hint": "Le fichier TEJ dit à qui la retenue a été faite : choisissez le fournisseur, qui prend la place de « Payé à ». Aucun montant ne change.",
       "no_category": "Aucune catégorie",
       "category_hint": "Seules les catégories actives sont proposées.",
       "notes_hint": "Pour votre équipe uniquement.",

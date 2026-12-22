@@ -193,4 +193,30 @@ describe('ReceiptPlacement', () => {
     await show('10', [{ locationId: 'l1', quantity: '10' }]);
     expect(q('placement-rest')).toBeNull();
   });
+
+  it('swaps two rows’ places when one takes the other’s, and shows what each now holds', async () => {
+    const parts = [
+      { locationId: 'l1', quantity: '8' },
+      { locationId: 'l2', quantity: '2' },
+    ];
+    await show('10', parts);
+    q('placement-0-location')!.click();
+    await settle();
+    const option = Array.from(document.body.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      (each) => each.querySelector('[data-option-label]')?.textContent.trim() === '000 › R1',
+    );
+    expect(option).toBeDefined();
+    option!.click();
+    await settle();
+
+    const swapped = [
+      { locationId: 'l2', quantity: '8' },
+      { locationId: 'l1', quantity: '2' },
+    ];
+    expect(changes.at(-1)).toEqual(swapped);
+
+    await show('10', changes.at(-1)!);
+    expect(q('placement-0-location')!.textContent).toContain('000 › R1');
+    expect(q('placement-1-location')!.textContent).not.toContain('R1');
+  });
 });

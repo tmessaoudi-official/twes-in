@@ -189,7 +189,7 @@ export class PriceListsPage implements OnInit {
   }));
   protected readonly lists = this.facade.lists;
   protected readonly groups = this.facade.groups;
-  /** « — » is no group: the list then applies to whoever the scope names without one. */
+  /** « — » is no group yet: a list for a group is refused on that choice until one is named. */
   protected readonly groupOptions = computed<SelectOption[]>(() => [
     { value: '', label: '—', testId: 'price-list-group-option-none' },
     ...this.groups().map((group) => ({
@@ -252,7 +252,13 @@ export class PriceListsPage implements OnInit {
       nonNullable: true,
       validators: [Validators.maxLength(PRICE_LIST_NAME_MAX)],
     }),
-    customerGroupId: new FormControl('', { nonNullable: true }),
+    customerGroupId: new FormControl('', {
+      nonNullable: true,
+      // A list for a group naming none would apply to every client, at a price meant for a few.
+      validators: [
+        ({ value }) => (this.scope() === 'group' && value === '' ? { required: true } : null),
+      ],
+    }),
     validFrom: new FormControl('', { nonNullable: true }),
     validTo: new FormControl('', { nonNullable: true }),
     isActive: new FormControl(true, { nonNullable: true }),
@@ -443,7 +449,7 @@ export class PriceListsPage implements OnInit {
     });
     this.prices.controls.items.clear();
     if (row !== null) this.showPrices(row);
-    this.scope.set('everyone');
+    this.showFor('everyone');
     this.customerRefused.set(null);
     if (row !== null) this.showScope(row);
     this.customer.set(customer);
@@ -479,7 +485,7 @@ export class PriceListsPage implements OnInit {
 
   /** Whom the list is for, as saved: the scope, its group and its customer, named by `nameCustomer`. */
   private showScope(row: PriceListRow): void {
-    this.scope.set(scopeOf(row));
+    this.showFor(scopeOf(row));
     this.fields.customerGroupId.setValue(row.customerGroupId ?? '');
     this.customer.set(row.customerId ? { id: row.customerId, code: '', name: '' } : null);
   }
@@ -552,14 +558,23 @@ export class PriceListsPage implements OnInit {
 
   protected readonly lengthSaidOf = lengthSaidOf;
 
-  /** What the API refused about a control, once it is shown as touched. */
+  /** What the API refused about a control, or that it is still to be filled in, once it is shown as touched. */
   protected refusedOf(control: AbstractControl | undefined): FieldError | null {
     this.revision();
-    return control?.touched ? ((control.getError('refused') as FieldError | null) ?? null) : null;
+    if (!control?.touched) return null;
+    const refused = control.getError('refused') as FieldError | null;
+    return refused ?? (control.hasError('required') ? { key: 'form.errors.required' } : null);
   }
 
   protected chooseScope(value: string): void {
-    this.scope.set(SCOPES.find((known) => known === value) ?? 'everyone');
+    this.customerRefused.set(null);
+    this.showFor(SCOPES.find((known) => known === value) ?? 'everyone');
+  }
+
+  /** Whom the list is for, and with it whether a group must be named. */
+  private showFor(scope: PriceListScope): void {
+    this.scope.set(scope);
+    this.fields.customerGroupId.updateValueAndValidity();
   }
 
   protected addRow(): void {
@@ -646,7 +661,11 @@ export class PriceListsPage implements OnInit {
     const companyId = this.company()?.id;
     const editing = this.editing();
     if (!companyId || editing === null || this.busy()) return;
-    if (revealInvalid([this.form, this.prices], this.host)) return;
+    // The picker holds no control: a list for a client naming none would apply to every client.
+    const nobody = this.scope() === 'customer' && this.customer() === null;
+    if (nobody) this.customerRefused.set({ key: 'form.errors.required' });
+    const missing = nobody ? '[data-testid="price-list-customer"]' : null;
+    if (revealInvalid([this.form, this.prices], this.host, missing)) return;
     const value = {
       name: this.fields.name.value,
       customerGroupId: this.fields.customerGroupId.value,

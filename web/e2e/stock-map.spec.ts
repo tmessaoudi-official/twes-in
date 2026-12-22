@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page, test } from '@playwright/test';
-import { choiceSaved } from './presentation';
+import { chooseLanguage } from './language';
+import { choiceSaved, forgetPresentationChoices } from './presentation';
 import { inACompany, signIn } from './session';
 import { wcagViolations } from './axe';
 import { toast } from './toast';
@@ -1240,6 +1241,65 @@ test.describe('the drawn stock map', () => {
       await expect(page.getByTestId('place-contents-title')).toHaveCount(0);
     } finally {
       if (!page.isClosed()) await clean(page, fixture, floorName);
+    }
+  });
+
+  // Arabic turns the page over, never the plan: a place's code stays on its own rectangle, which « start » counted from
+  // the right had put outside it.
+  test('keeps each code on its rectangle when the page is read from the right', async ({
+    page,
+  }) => {
+    const stamp = Date.now().toString().slice(-8);
+    const code = `RTL${stamp}`;
+    const floorName = `Sens ${stamp}`;
+
+    await signIn(page);
+    await inACompany(page, CSRF);
+    const fixture = await prepare(page, code);
+
+    try {
+      await page.goto('/stock/plan?mode=arrange');
+      await page.getByTestId('stock-floor-add').click();
+      await page.getByTestId('field-name').fill(floorName);
+      await page.getByTestId('field-level').fill(String(fixture.level));
+      await page.getByTestId('field-widthMetres').fill('20');
+      await page.getByTestId('field-depthMetres').fill('10');
+      await page.getByTestId('stock-floor-save').click();
+      await expect(toast(page)).toContainText('Étage enregistré');
+      await page.getByRole('button', { name: floorButton(floorName) }).click();
+
+      await page.getByTestId('stock-map-trace').click();
+      await page.getByTestId('stock-map-trace-type').click();
+      await chooseExisting(page);
+      await page.getByTestId('field-locationId').click();
+      await page.getByRole('option', { name: new RegExp(code) }).click();
+      await page.getByTestId('field-x').fill('2');
+      await page.getByTestId('field-y').fill('2');
+      await page.getByTestId('field-width').fill('6');
+      await page.getByTestId('field-depth').fill('2');
+      await savePlan(page, 1);
+
+      await chooseLanguage(page, 'ar');
+      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+      await page.goto('/stock/plan');
+      await page.getByRole('button', { name: floorButton(floorName) }).click();
+      const shape = page.getByTestId(`stock-drawing-group-${code}`);
+      await expect(shape).toBeVisible();
+      const outside = await shape.evaluate((drawn) => {
+        const rect = drawn
+          .querySelector('[data-testid^="stock-drawing-rect-"]')!
+          .getBoundingClientRect();
+        const label = drawn
+          .querySelector('[data-testid^="stock-drawing-label-"]')!
+          .getBoundingClientRect();
+        return rect.left - label.left;
+      });
+      expect(outside, 'pixels of the code left of its rectangle').toBeLessThanOrEqual(1);
+    } finally {
+      if (!page.isClosed()) {
+        await forgetPresentationChoices(page);
+        await clean(page, fixture, floorName);
+      }
     }
   });
 });

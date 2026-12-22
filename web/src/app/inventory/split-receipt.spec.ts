@@ -83,12 +83,16 @@ describe('the places of a receipt', () => {
     expect(removePlace(one, 0)).toBe(one);
   });
 
-  it('names a place once: pointing a row at a place another row has changes nothing', () => {
+  it('names a place once: pointing a row at a place another row has swaps the two', () => {
     const two = [
       { locationId: 'l1', quantity: '60' },
       { locationId: 'l2', quantity: '40' },
     ];
-    expect(setPlaceLocation(two, 1, 'l1')).toBe(two);
+    // The place another row holds: the two change places, each keeping its quantity.
+    expect(setPlaceLocation(two, 1, 'l1')).toEqual([
+      { locationId: 'l2', quantity: '60' },
+      { locationId: 'l1', quantity: '40' },
+    ]);
     expect(setPlaceLocation(two, 1, 'l3')[1]).toEqual({ locationId: 'l3', quantity: '40' });
     expect(setPlaceQuantity(two, 0, '55')[0]).toEqual({ locationId: 'l1', quantity: '55' });
   });

@@ -247,9 +247,17 @@ export class ExpensesApi {
     );
   }
 
-  /** The TEJ operation of a paid expense, given or changed afterwards; 409 unless paid, 422 outside Tunisia. */
-  async classifyWithholding(companyId: string, id: string, code: string): Promise<ExpenseRow> {
-    const body = { withholdingOperationCode: code } as ExpenseExpenseClassify;
+  /**
+   * The TEJ operation of a paid expense, given or changed afterwards, and the vendor of one that names none; 409 unless
+   * paid, 422 outside Tunisia.
+   */
+  async classifyWithholding(
+    companyId: string,
+    id: string,
+    code: string,
+    vendorId: string | null,
+  ): Promise<ExpenseRow> {
+    const body = { withholdingOperationCode: code, vendorId } as ExpenseExpenseClassify;
     return this.guard(EXPENSE, async () =>
       toExpense(
         await firstValueFrom(

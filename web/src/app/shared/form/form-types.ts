@@ -40,6 +40,8 @@ export interface FieldOption {
   label: string;
   /** The label is a name somebody gave, said as it is and never looked up (`Words`). */
   ownWords?: boolean;
+  /** What a translated label is told, when it has a placeholder. */
+  params?: Record<string, unknown>;
 }
 
 /**

@@ -45,4 +45,12 @@ describe('revealInvalid', () => {
     expect(revealInvalid(new FormControl('1'), host, '#customer')).toBe(true);
     expect(document.activeElement?.id).toBe('customer');
   });
+
+  it('puts the cursor on the button of the app’s own select, which carries the class on itself', () => {
+    draw();
+    document.getElementById('quantity')!.outerHTML =
+      '<app-select class="ng-invalid"><button role="combobox" id="group"></button></app-select>';
+    expect(revealInvalid(new FormControl('', Validators.required), host)).toBe(true);
+    expect(document.activeElement?.id).toBe('group');
+  });
 });

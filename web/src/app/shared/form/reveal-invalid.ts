@@ -8,6 +8,8 @@ const INVALID_FIELD = [
   'textarea.ng-invalid',
   'select.ng-invalid',
   'mat-select.ng-invalid',
+  // The app's own select carries the class on itself, and the cursor on the button inside.
+  'app-select.ng-invalid [role="combobox"]',
 ].join(', ');
 
 /**

@@ -37,7 +37,11 @@ class StaticLoader implements TranslateLoader {
         previous: 'Période comparée',
         unnamed: 'Non renseigné',
         empty: 'Rien sur cette période.',
-        period: { this_month: 'Ce mois-ci', last_month: 'Le mois dernier' },
+        period: {
+          this_month: 'Ce mois-ci',
+          last_month: 'Le mois dernier',
+          invalid: 'Choisissez deux jours dans l’ordre.',
+        },
         errors: { gone: 'Pas pour vous.', refused: 'Refusé.', unavailable: 'Réessayez.' },
         columns: {
           category: 'Catégorie',
@@ -420,6 +424,42 @@ describe('ReportPage', () => {
       compare: 'previous',
       establishment: null,
     });
+  });
+
+  // October is on screen, and the period wanted is wholly after it: the first day typed is out of order until the second is.
+  it('asks for a later period typed day by day, and says what is wrong in between', async () => {
+    const { harness, el } = await open('/reports/expenses-by-category');
+    const page = harness.routeDebugElement!.componentInstance as {
+      pickPreset(preset: string): void;
+    };
+    const settle = async () => {
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    };
+    const typed = async (id: string, day: string) => {
+      const input = el.querySelector<HTMLInputElement>(`[data-testid="${id}"]`)!;
+      input.value = day;
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event('blur'));
+      await settle();
+    };
+    page.pickPreset('custom');
+    await settle();
+    const before = facade.loadReport.mock.calls.length;
+
+    await typed('report-from', '01/01/2027');
+    expect(facade.loadReport.mock.calls.length).toBe(before);
+    const refused = el.querySelector('[data-testid="report-period-error"]');
+    expect(refused?.textContent.trim()).toBe('Choisissez deux jours dans l’ordre.');
+    expect(refused?.getAttribute('role')).toBe('alert');
+    // The figures on screen are not the period typed, so no file of them is offered under it.
+    expect(el.querySelector('[data-testid="report-export"]')).toBeNull();
+
+    await typed('report-to', '31/01/2027');
+    expect(lastAsked()).toMatchObject({ from: '2027-01-01', to: '2027-01-31' });
+    expect(el.querySelector('[data-testid="report-period-error"]')).toBeNull();
+    expect(el.querySelector('[data-testid="report-export"]')).not.toBeNull();
   });
 
   it('offers each option the report takes, reads it from the address and asks the report again on a pick', async () => {

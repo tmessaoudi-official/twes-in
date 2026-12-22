@@ -394,6 +394,28 @@ describe('PlaceMovement', () => {
     expect(input('lotCode').value).toBe('L-0925');
   });
 
+  /** A serial number is one piece and its quantity is not typed: left empty, neither could ever be recorded. */
+  it.each(['count', 'receive'] as const)(
+    'records one piece of a serial-numbered product on a %s',
+    async (operation) => {
+      facade.pickProducts.mockResolvedValue([{ ...product, tracking: 'serial' }]);
+      await open({ operation, line: { ...line, lotId: 'l1', lotCode: 'SN-1', quantity: '1.000' } });
+      expect(input('quantity').value).toBe('1');
+      expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+      if (operation === 'receive') {
+        input('lotCode').value = 'SN-2';
+        input('lotCode').dispatchEvent(new Event('input'));
+      }
+      await submit();
+
+      expect(recorded()[0]).toMatchObject({
+        operation,
+        quantity: '1',
+        lotCode: operation === 'receive' ? 'SN-2' : 'SN-1',
+      });
+    },
+  );
+
   it('goes back to what the place holds without recording anything', async () => {
     await open();
     (q('place-movement-back') as HTMLButtonElement).click();

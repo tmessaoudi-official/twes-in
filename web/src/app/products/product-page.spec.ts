@@ -79,6 +79,7 @@ const laptop: ProductRow = {
   description: null,
   kind: 'goods',
   unitId: 'u1',
+  unitName: 'Unité',
   unitPriceNet: '1250.5000',
   costPrice: null,
   unitPriceGross: null,
@@ -365,6 +366,41 @@ describe('ProductPage', () => {
       expect.objectContaining({ vendorIds: ['v1', 'v2'] }),
       laptop.version,
     );
+  });
+
+  // The company switched the unit off since: the API lets the product keep it, and so must its form.
+  it('saves a product whose unit was switched off since, and keeps that unit', async () => {
+    product.set({ ...laptop, unitId: 'u-old', unitName: 'Carton' });
+    await open('p1');
+    expect(q('field-unitId')!.textContent).toContain('products.form.unit_switched_off');
+    type('field-name', 'Portable 14');
+    await settle();
+    q('record-save')!.click();
+    await settle();
+
+    expect(facade.reviseProduct).toHaveBeenCalledWith(
+      'c1',
+      'p1',
+      expect.objectContaining({ name: 'Portable 14', unitId: 'u-old' }),
+      laptop.version,
+    );
+  });
+
+  it('names its switched-off unit anew once it is renamed elsewhere, keeping what is typed', async () => {
+    product.set({ ...laptop, unitId: 'u-old', unitName: 'Carton' });
+    await open('p1');
+    type('field-name', 'Portable 14');
+    await settle();
+    const reads = facade.loadProduct.mock.calls.length;
+    facade.loadProduct.mockImplementationOnce(async () =>
+      product.set({ ...laptop, unitId: 'u-old', unitName: 'Carton de 12' }),
+    );
+
+    await announceSaved('unit', 'u-old');
+    await settle();
+
+    expect(facade.loadProduct.mock.calls.slice(reads)).toEqual([['c1', 'p1']]);
+    expect((q('field-name') as HTMLInputElement).value).toBe('Portable 14');
   });
 
   it('leaves who a product is bought from alone while the company keeps no vendor book', async () => {

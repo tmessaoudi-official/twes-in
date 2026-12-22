@@ -53,6 +53,7 @@ const laptop: ProductRow = {
   ...input,
   id: 'p1',
   version: 1,
+  unitName: 'Unité',
   unitPriceNet: '1250.0000',
   unitPriceGross: null,
   margin: null,

@@ -2080,6 +2080,49 @@ describe('InvoicePage', () => {
     expect(unsaved.count()).toBeGreaterThan(0);
   });
 
+  // The customer's row is read after the document: reading it is nobody's choice, so a regime set since the lines were
+  // written takes nothing off them. A credit note gives back the VAT its invoice charged, whatever the customer is now.
+  it('keeps the taxes a saved document charges a customer whose regime now refuses them', async () => {
+    facade.revise.mockResolvedValue({ ...draft, customerId: 'k3' });
+    invoice.set({
+      ...draft,
+      type: 'credit_note',
+      correctsInvoiceId: 'i0',
+      customerId: 'k3',
+      customerName: 'Ambassade',
+    });
+    await open('i1');
+    await settle();
+    expect(TestBed.inject(UnsavedChanges).count()).toBe(0);
+
+    type('line-0-quantity', '2');
+    await settle();
+    q('document-action-save')!.click();
+    await vi.waitFor(() => expect(facade.revise).toHaveBeenCalledTimes(1));
+    expect(facade.revise.mock.calls[0]![2]).toMatchObject({ lines: [{ taxComponentIds: ['t1'] }] });
+  });
+
+  it('shows an issued document with the taxes it was issued with, whatever its customer’s regime is now', async () => {
+    invoice.set({ ...issued, customerId: 'k3' });
+    await open('i1');
+    await settle();
+
+    expect(q('invoice-lines-issued')?.textContent).toContain('TVA 19 %');
+  });
+
+  it('takes the refused taxes off once a person picks that customer, on a new document as on a draft', async () => {
+    invoice.set(draft);
+    await open('i1');
+    await pick('invoice-customer', 'CLI-3 · Ambassade');
+    await settle();
+    q('document-action-save')!.click();
+    await vi.waitFor(() => expect(facade.revise).toHaveBeenCalledTimes(1));
+    expect(facade.revise.mock.calls[0]![2]).toMatchObject({
+      customerId: 'k3',
+      lines: [{ taxComponentIds: [] }],
+    });
+  });
+
   it('counts a new document once a customer is picked or a line is typed', async () => {
     const unsaved = TestBed.inject(UnsavedChanges);
     await open(undefined);
@@ -3361,9 +3404,11 @@ describe('InvoicePage', () => {
       await open('i1');
       scans.named.mockResolvedValue(coffee);
 
-      await scanned('3017620422003');
+      const outcome = await scanned('3017620422003');
       await settle();
 
+      // A lent phone echoes what the customer pays, as the display does.
+      expect(outcome).toMatchObject({ product: { name: 'Conception', unitPrice: '1.190' } });
       expect(display.show).toHaveBeenLastCalledWith({
         name: 'Conception',
         quantity: '2',

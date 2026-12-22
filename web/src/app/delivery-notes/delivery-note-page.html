@@ -338,6 +338,7 @@
               [companyId]="company()?.id ?? ''"
               [excludedFamilies]="excludedFamilies()"
               [customer]="customer()"
+              [savedCustomerId]="current()?.customerId ?? null"
               [priceLists]="auth.hasModule('price_lists')"
               [figures]="lineFigures()"
               [stock]="showsStock()"

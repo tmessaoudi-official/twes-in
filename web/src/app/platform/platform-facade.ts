@@ -95,6 +95,9 @@ export class PlatformFacade {
   readonly companies = this.companiesSignal.asReadonly();
   readonly companiesTotal = this.companiesTotalSignal.asReadonly();
   private companySearch: PlatformCompanySearch | null = null;
+  private readonly decidedSignal = signal<PlatformCompanyRow | null>(null);
+  /** The company as the platform answered the last decision on it, which the page of companies may no longer hold. */
+  readonly decided = this.decidedSignal.asReadonly();
   private accountSearch: PlatformAccountSearch | null = null;
   private readonly companyPages = new LatestRequest();
   private readonly accountPages = new LatestRequest();
@@ -633,9 +636,14 @@ export class PlatformFacade {
   }
 
   /** A decided company leaves the waiting list, so the list is read again rather than edited in place. */
-  private async decide(call: () => Promise<unknown>): Promise<boolean> {
+  private async decide(call: () => Promise<PlatformCompanyRow>): Promise<boolean> {
     this.refusedSignal.set({ at: 'decision', refusals: [] });
-    return this.state.write(() => this.proven(call), {
+    const answered = async () => {
+      const decided = await this.proven(call);
+      // answer-order: one decision at a time, its buttons held until it is answered; it names its own company besides.
+      this.decidedSignal.set(decided);
+    };
+    return this.state.write(answered, {
       reread: async () => {
         await this.readCompanies();
         // An operator can act on the company they are themselves working in, and its status, access and

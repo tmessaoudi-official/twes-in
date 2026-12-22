@@ -316,6 +316,8 @@ describe('PlatformFacade', () => {
 
     expect(api.approve).toHaveBeenCalledWith('c1');
     expect(facade.waiting()).toEqual([]);
+    // What the platform answered, for a sheet open on a company the list may no longer hold.
+    expect(facade.decided()).toEqual({ ...row, status: 'active' });
   });
 
   it('rejects a company with the reason given and reads the waiting list again', async () => {

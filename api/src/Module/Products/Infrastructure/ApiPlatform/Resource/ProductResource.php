@@ -164,6 +164,11 @@ final class ProductResource
     #[Groups([self::READ, self::WRITE])]
     public string $unitId = '';
 
+    /** What that unit is called: one switched off since is in no list of units, and the product's form still offers it. */
+    #[ApiProperty(writable: false)]
+    #[Groups([self::READ])]
+    public string $unitName = '';
+
     /** The net price of one unit, a decimal string with at most four decimals. */
     #[ApiProperty(schema: ['type' => 'string', 'pattern' => self::PRICE_SCHEMA_PATTERN, 'example' => '1250.5000'])]
     #[Assert\NotBlank(groups: [self::WRITE], payload: ['reason' => 'value_required'])]
@@ -330,6 +335,7 @@ final class ProductResource
         $resource->kind = $details->kind->value;
         $resource->tracking = $product->getTracking()->value;
         $resource->unitId = $product->getUnit()->getId()->toRfc4122();
+        $resource->unitName = $product->getUnit()->getName();
         $resource->unitPriceNet = $details->unitPriceNet;
         $resource->costPrice = $withCosts ? $details->costPrice : null;
         $resource->unitPriceGross = $unitPriceGross;

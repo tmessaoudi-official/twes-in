@@ -295,19 +295,30 @@ final readonly class ManageExpenses implements DeclaresAuditActions
     }
 
     /**
-     * Says, corrects or takes back what a paid expense's withholding is to the TEJ platform; audited when it changes.
+     * Says, corrects or takes back what a paid expense's withholding is to the TEJ platform, and names the vendor it was
+     * withheld from where the expense names none; audited when it changes.
      *
      * @throws ExpenseNotFound
      * @throws ExpenseTransitionRefused
      * @throws InvalidExpense
      */
-    public function classifyWithholding(Company $company, Uuid $id, ?TejOperationCode $operationCode, ?Uuid $actorUserId): Expense
+    public function classifyWithholding(Company $company, Uuid $id, ?TejOperationCode $operationCode, ?Uuid $actorUserId, ?Uuid $vendorId = null): Expense
     {
-        return $this->transactions->run(function () use ($company, $id, $operationCode, $actorUserId): Expense {
+        return $this->transactions->run(function () use ($company, $id, $operationCode, $actorUserId, $vendorId): Expense {
             $expense = $this->held($company, $id);
-            if ($expense->classifyWithholding($operationCode, $this->clock->now())) {
+            $now = $this->clock->now();
+            $fields = [];
+            $vendor = $this->vendor($company, $vendorId, $expense->getVendor());
+            $payee = $expense->getPayee();
+            if (null !== $vendor && $expense->nameVendorPaid($vendor, $now)) {
+                $fields = null === $payee ? ['vendorId'] : ['vendorId', 'payee'];
+            }
+            if ($expense->classifyWithholding($operationCode, $now)) {
+                $fields[] = 'withholdingOperationCode';
+            }
+            if ([] !== $fields) {
                 $this->expenses->save($expense);
-                $this->record($company, $expense->getId(), self::WITHHOLDING_CLASSIFIED, ['fields' => ['withholdingOperationCode']], $actorUserId);
+                $this->record($company, $expense->getId(), self::WITHHOLDING_CLASSIFIED, ['fields' => $fields], $actorUserId);
             }
 
             return $expense;

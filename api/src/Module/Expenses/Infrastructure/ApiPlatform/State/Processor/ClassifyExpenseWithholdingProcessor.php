@@ -23,10 +23,12 @@ use App\Shared\Infrastructure\ApiPlatform\Output\DomainRule;
 use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * Gives a paid expense the TEJ operation its withholding is declared under, with expense.write: a payment recorded
- * before anyone said would otherwise never reach the monthly declaration.
+ * before anyone said would otherwise never reach the monthly declaration. Neither would one naming no vendor, so it is
+ * given its vendor here too.
  *
  * @implements ProcessorInterface<ExpenseResource, ExpenseResource>
  */
@@ -46,6 +48,7 @@ final readonly class ClassifyExpenseWithholdingProcessor implements ProcessorInt
                 CompanyPath::identifier($uriVariables, 'expenseId'),
                 null === $data->withholdingOperationCode ? null : TejOperationCode::from($data->withholdingOperationCode),
                 $this->guard->account()->getId(),
+                null === $data->vendorId ? null : Uuid::fromString($data->vendorId),
             );
         } catch (ExpenseNotFound $absent) {
             throw new NotFoundHttpException($absent->getMessage(), $absent);

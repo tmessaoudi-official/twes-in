@@ -778,15 +778,33 @@ function withholdingField(
   ];
 }
 
-/** The TEJ operation of a paid expense, given afterwards (docs/SPEC.md § 7, 2026-09-26 00:22). */
-export function classifyForm(options: ExpenseOptions): FormDescriptor {
+/**
+ * The TEJ operation of a paid expense, given afterwards, and the vendor of one that names none, whom the declaration
+ * must name.
+ */
+export function classifyForm(options: ExpenseOptions, namesVendor = false): FormDescriptor {
   return {
     id: 'expense-tej',
     sections: [
       {
         id: 'tej',
         title: 'expenses.sections.tej',
-        fields: [{ ...operationField(options), required: true, span: 2 }],
+        fields: [
+          { ...operationField(options), required: true, span: 2 },
+          ...(namesVendor
+            ? [
+                {
+                  id: 'vendorId',
+                  label: `${FIELDS}.vendorId`,
+                  kind: 'pick' as const,
+                  span: 2 as const,
+                  noneLabel: 'expenses.form.no_vendor',
+                  noneFoundLabel: 'expenses.form.no_vendor_found',
+                  hint: 'expenses.form.tej_vendor_hint',
+                },
+              ]
+            : []),
+        ],
       },
     ],
   };

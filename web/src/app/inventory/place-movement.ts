@@ -262,7 +262,13 @@ export class PlaceMovement implements OnInit {
       toLocationId: this.destination() ?? '',
       // The line is that lot when it is moved or counted; a delivery is a lot of its own, typed by the person.
       lotCode: operation === 'receive' ? '' : (line.lotCode ?? ''),
-      quantity: operation === 'move' ? quantityOf(line.quantity, line.unitDecimals) : '',
+      quantity:
+        operation === 'move'
+          ? quantityOf(line.quantity, line.unitDecimals)
+          : // One serial number is one piece: its quantity is not typed, so it is there from the start.
+            this.product()?.tracking === 'serial'
+            ? '1'
+            : '',
     };
   }
 

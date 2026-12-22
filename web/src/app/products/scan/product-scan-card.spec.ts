@@ -277,7 +277,8 @@ describe('ProductScanCard', () => {
 
     expect(offer?.message).toBe('scan.phone.found');
     expect(offer?.params).toEqual({ name: 'Pâte à tartiner' });
-    expect(offer?.product).toEqual({ name: 'Pâte à tartiner', unitPrice: '12.500' });
+    // What the customer pays, taxes included, as every other screen echoes it: the net price read out was a wrong one.
+    expect(offer?.product).toEqual({ name: 'Pâte à tartiner', unitPrice: '14.875' });
     expect(offer?.choices.map((choice) => choice.id)).toEqual(['sheet', 'codes', 'movements']);
     expect(offer?.choices[0].label).toBe('products.scan.actions.sheet');
 

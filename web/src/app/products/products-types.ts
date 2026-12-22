@@ -81,6 +81,8 @@ export interface ProductRow {
   description: string | null;
   kind: ProductKind;
   unitId: string;
+  /** What that unit is called, though it may be switched off since and in no list of units. */
+  unitName: string;
   /** A decimal string at four decimals, "1250.5000". */
   unitPriceNet: string;
   costPrice: string | null;
@@ -222,6 +224,7 @@ export type ProductInput = Omit<
   ProductRow,
   | 'id'
   | 'version'
+  | 'unitName'
   | 'unitPriceGross'
   | 'margin'
   | 'marginPercent'

@@ -300,6 +300,46 @@ class Expense implements CompanyOwned
         return true;
     }
 
+    /**
+     * Names the vendor a payment already made paid, where the expense said so in words alone or not at all: the
+     * certificate of its withholding needs one, and a paid expense is no draft to correct. The vendor's record takes
+     * the place of the words, never beside them; no amount moves, and a vendor already named stays.
+     *
+     * @return bool whether anything changed
+     *
+     * @throws ExpenseTransitionRefused when the expense is not paid, or names another vendor
+     * @throws InvalidExpense           when its company does not declare to TEJ, or may not name this vendor
+     */
+    public function nameVendorPaid(Vendor $vendor, \DateTimeImmutable $now): bool
+    {
+        if (ExpenseStatus::Paid !== $this->status) {
+            throw new ExpenseTransitionRefused(\sprintf('The expense is %s: only a paid expense has a withholding to classify.', $this->status->value), 'expense_not_paid_classified');
+        }
+        if (null !== $this->vendor) {
+            if ($this->vendor->getId()->equals($vendor->getId())) {
+                return false;
+            }
+            throw new ExpenseTransitionRefused('A paid expense keeps the vendor it names.', 'expense_not_draft_changed');
+        }
+        if (TejOperationCode::PRESET !== $this->company->getFiscalPreset()) {
+            throw new InvalidExpense('vendorId', 'A paid expense is given its vendor for the TEJ declaration, under the Tunisian preset only.', 'tej_outside_tunisia');
+        }
+        $this->assertMayName($vendor);
+        $this->vendor = $vendor;
+        $this->payee = null;
+        $this->updatedAt = $now;
+
+        return true;
+    }
+
+    /** @throws InvalidExpense when the vendor is another company's, or was switched off before this expense named it */
+    private function assertMayName(Vendor $vendor): void
+    {
+        if (!$vendor->getCompany()->getId()->equals($this->company->getId()) || (!$vendor->isActive() && $vendor !== $this->vendor)) {
+            throw new InvalidExpense('vendorId', 'An expense names an active vendor of its company.', 'unknown_choice');
+        }
+    }
+
     /** @throws InvalidExpense when a TEJ code is said for a company outside the Tunisian preset */
     private function assertDeclarableToTej(?TejOperationCode $operationCode): void
     {
@@ -337,8 +377,8 @@ class Expense implements CompanyOwned
 
     private function apply(ExpenseDetails $details, ExpenseAmounts $amounts, ?Vendor $vendor, ?ExpenseCategory $category, int $currencyScale, RoundingPoint $rounding): void
     {
-        if (null !== $vendor && (!$vendor->getCompany()->getId()->equals($this->company->getId()) || (!$vendor->isActive() && $vendor !== $this->vendor))) {
-            throw new InvalidExpense('vendorId', 'An expense names an active vendor of its company.', 'unknown_choice');
+        if (null !== $vendor) {
+            $this->assertMayName($vendor);
         }
         if (null !== $vendor && null !== $details->payee) {
             throw new InvalidExpense('payee', 'A vendor already names who was paid.', 'payee_with_vendor');

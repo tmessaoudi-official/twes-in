@@ -103,7 +103,7 @@ export class ProductsPage implements OnInit {
   protected readonly selected = signal<readonly string[]>([]);
   protected readonly merging = signal(false);
   protected readonly rows = computed(() =>
-    productListRows(this.facade.products(), this.facade.categories(), this.facade.options()),
+    productListRows(this.facade.products(), this.facade.categories()),
   );
   protected readonly total = this.facade.total;
   protected readonly scale = computed(() => this.facade.options()?.currencyScale ?? null);

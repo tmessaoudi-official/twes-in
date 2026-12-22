@@ -408,6 +408,7 @@ describe('ProductsApi', () => {
       description: null,
       kind: 'service',
       unitId: 'u1',
+      unitName: '',
       unitPriceNet: '10.0000',
       costPrice: null,
       unitPriceGross: null,
