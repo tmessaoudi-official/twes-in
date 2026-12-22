@@ -109,7 +109,8 @@ describe('FiscalTaxesPage', () => {
   const taxes = signal<readonly TaxComponentRow[]>([]);
   const error = signal<string | null>(null);
   const refusals = signal<readonly FieldRefusal[]>([]);
-  const reach = { confirmed: vi.fn() };
+  const asking = signal(false);
+  const reach = { confirmed: vi.fn(), asking: asking.asReadonly() };
   const reachApi = { ofTax: vi.fn() };
   const fiscal = {
     taxes: taxes.asReadonly(),
@@ -141,6 +142,7 @@ describe('FiscalTaxesPage', () => {
   beforeEach(async () => {
     taxes.set([vat, stamp]);
     error.set(null);
+    asking.set(false);
     refusals.set([]);
     fiscal.loadTaxes.mockReset().mockResolvedValue(undefined);
     fiscal.createTax.mockReset().mockResolvedValue(true);
@@ -257,7 +259,11 @@ describe('FiscalTaxesPage', () => {
       q('tax-save')!.click();
       await settle();
 
-      expect(reach.confirmed).toHaveBeenCalledWith('tax', expect.any(Function));
+      expect(reach.confirmed).toHaveBeenCalledWith(
+        'tax',
+        expect.any(Function),
+        expect.any(Function),
+      );
       expect(reachApi.ofTax).toHaveBeenCalledWith('c1', 's1');
       expect(fiscal.reviseTax).toHaveBeenCalledTimes(saves);
     },
@@ -289,7 +295,11 @@ describe('FiscalTaxesPage', () => {
       await settle();
 
       expect(reach.confirmed).toHaveBeenCalledTimes(1);
-      expect(reach.confirmed).toHaveBeenCalledWith('tax_retired', expect.any(Function));
+      expect(reach.confirmed).toHaveBeenCalledWith(
+        'tax_retired',
+        expect.any(Function),
+        expect.any(Function),
+      );
       expect(reachApi.ofTax).toHaveBeenCalledWith('c1', 's1');
       expect(fiscal.reviseTax).toHaveBeenCalledTimes(saves);
     },
@@ -346,6 +356,90 @@ describe('FiscalTaxesPage', () => {
     await settle();
 
     expect((q('field-name') as HTMLInputElement).value).toBe('Timbre');
+  });
+
+  const typeIn = async (field: string, value: string): Promise<void> => {
+    const input = q(field) as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await settle();
+  };
+
+  /** Another person saves the open tax, which the list reads again and the form takes. */
+  const savedElsewhere = async (saved: TaxComponentRow): Promise<void> => {
+    fiscal.loadTaxes.mockImplementationOnce(async () =>
+      taxes.set(taxes().map((row) => (row.id === saved.id ? saved : row))),
+    );
+    await announceSaved('tax_component', saved.id);
+    await settle();
+  };
+
+  it('compares the save with the tax as it is now saved, not as it was opened', async () => {
+    q('row-action-edit-t1')!.click();
+    await settle();
+    await savedElsewhere({ ...vat, rate: '20.000', version: 2 });
+
+    // The rate moved elsewhere is no change of this save's: a new name alone asks nothing.
+    await typeIn('field-name', 'TVA normale');
+    q('tax-save')!.click();
+    await settle();
+    expect(reach.confirmed).not.toHaveBeenCalled();
+    expect(fiscal.reviseTax).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before putting back the rate the tax was opened with, once another was saved since', async () => {
+    q('row-action-edit-t1')!.click();
+    await settle();
+    await savedElsewhere({ ...vat, rate: '20.000', version: 2 });
+
+    await typeIn('field-rate', '19');
+    q('tax-save')!.click();
+    await settle();
+    expect(reach.confirmed).toHaveBeenCalledWith('tax', expect.any(Function), expect.any(Function));
+  });
+
+  it('sends the version the question was asked about, so a save made meanwhile is not written over', async () => {
+    let answer: (yes: boolean) => void = () => undefined;
+    reach.confirmed.mockImplementation(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    q('row-action-edit-t1')!.click();
+    await settle();
+    await typeIn('field-rate', '21');
+    q('tax-save')!.click();
+    await settle();
+    await savedElsewhere({ ...vat, name: 'TVA normale', version: 2 });
+    answer(true);
+    await settle();
+
+    expect(fiscal.reviseTax).toHaveBeenCalledWith('c1', 't1', expect.anything(), 1);
+  });
+
+  it('holds the save while the reach of the change is being asked', async () => {
+    q('row-action-edit-t1')!.click();
+    await settle();
+    await typeIn('field-rate', '21');
+    expect((q('tax-save') as HTMLButtonElement).disabled).toBe(false);
+
+    asking.set(true);
+    await settle();
+    expect((q('tax-save') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('asks nothing of a tax whose form was closed meanwhile', async () => {
+    let open: () => boolean = () => true;
+    reach.confirmed.mockImplementation((_change: string, _read: unknown, wanted: () => boolean) => {
+      open = wanted;
+      return new Promise<boolean>(() => undefined);
+    });
+    q('row-action-edit-t1')!.click();
+    await settle();
+    await typeIn('field-rate', '21');
+    q('tax-save')!.click();
+    await settle();
+    expect(open()).toBe(true);
+
+    q('tax-cancel')!.click();
+    await settle();
+    expect(open()).toBe(false);
   });
 
   it('keeps the form open when the API refused', async () => {

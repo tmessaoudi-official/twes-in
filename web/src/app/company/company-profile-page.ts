@@ -74,6 +74,7 @@ export class CompanyProfilePage implements OnInit {
   private readonly feedback = inject(Feedback);
   private readonly fileRemovals = inject(FileRemovals);
   private readonly auth = inject(AuthFacade);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly reach = inject(ChangeReach);
   private readonly reachApi = inject(ChangeReachApi);
 
@@ -86,7 +87,8 @@ export class CompanyProfilePage implements OnInit {
       key: `check.reasons.kept_${field}`,
     })),
   );
-  protected readonly busy = this.facade.busy;
+  /** Held while the reach of a new regime is asked too, so a save pressed twice is sent once. */
+  protected readonly busy = computed(() => this.facade.busy() || this.reach.asking());
   /** Where the logo is read, or null while the company has none. */
   protected readonly logoUrl = computed(() => {
     const companyId = this.company()?.id;
@@ -151,7 +153,7 @@ export class CompanyProfilePage implements OnInit {
         const companyId = this.company()?.id;
         if (companyId && this.mayManage()) await this.facade.load(companyId);
       },
-      inject(DestroyRef),
+      this.destroyRef,
     );
   }
 
@@ -254,15 +256,19 @@ export class CompanyProfilePage implements OnInit {
     const profile = this.facade.profile();
     if (!companyId || !profile || this.busy()) return;
     const changes = profileChanges(profile, values);
-    // A new VAT regime reaches the drafts still to be issued: they are counted, and the person decides (FC#32).
+    // Read before the question: a save made by another person while it is open is refused, never written over.
+    const version = this.sync.version();
+    // A new VAT regime reaches the drafts still to be issued: they are counted, and the person decides.
     if (
       changes.vatRegime !== profile.vatRegime &&
-      !(await this.reach.confirmed('vat_regime', () =>
-        this.reachApi.ofVatRegime(companyId, changes.vatRegime),
+      !(await this.reach.confirmed(
+        'vat_regime',
+        () => this.reachApi.ofVatRegime(companyId, changes.vatRegime),
+        () => !this.destroyRef.destroyed,
       ))
     )
       return;
-    if (await this.facade.save(companyId, changes, this.sync.version())) {
+    if (await this.facade.save(companyId, changes, version)) {
       this.revision.update((revision) => revision + 1);
       this.feedback.success('company.profile.saved');
     } else if (this.facade.error() === 'record_changed') {

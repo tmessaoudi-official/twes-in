@@ -70,6 +70,40 @@ describe('ChangeReach', () => {
     });
   });
 
+  it('asks once for a save pressed twice while the reach is being read, and says it is asking meanwhile', async () => {
+    answering(true);
+    const reach = TestBed.inject(ChangeReach);
+    let answer: (counts: typeof reached) => void = () => undefined;
+    const read = () => new Promise<typeof reached>((resolve) => (answer = resolve));
+
+    expect(reach.asking()).toBe(false);
+    const first = reach.confirmed('tax', read);
+    expect(reach.asking()).toBe(true);
+    const second = reach.confirmed('tax', () => Promise.resolve(reached));
+    expect(await second).toBe(false);
+    answer(reached);
+
+    expect(await first).toBe(true);
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+    expect(reach.asking()).toBe(false);
+  });
+
+  it('asks nothing and saves nothing once the form it was read for is gone', async () => {
+    answering(true);
+    let open = true;
+    const asked = TestBed.inject(ChangeReach).confirmed(
+      'tax',
+      async () => {
+        open = false;
+        return reached;
+      },
+      () => open,
+    );
+
+    expect(await asked).toBe(false);
+    expect(dialog.open).not.toHaveBeenCalled();
+  });
+
   it('asks nothing and saves nothing for a session that moved', async () => {
     expect(
       await TestBed.inject(ChangeReach).confirmed('tax', () =>

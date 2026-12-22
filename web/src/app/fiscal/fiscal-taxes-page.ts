@@ -91,7 +91,8 @@ export class FiscalTaxesPage implements OnInit {
   protected readonly regimeList = REGIME_LIST;
   protected readonly taxes = this.fiscal.taxes;
   protected readonly regimes = this.fiscal.regimes;
-  protected readonly busy = this.fiscal.busy;
+  /** Held while the reach of a change is asked too, so a save pressed twice is sent once. */
+  protected readonly busy = computed(() => this.fiscal.busy() || this.reach.asking());
   protected readonly error = this.fiscal.error;
   /** The line above the form: what no field took, or the error's own words. */
   protected readonly refusalLine = new RefusalLine(
@@ -201,19 +202,29 @@ export class FiscalTaxesPage implements OnInit {
     const editing = this.editing();
     if (!companyId || editing === null || this.busy()) return;
     const input = editing === 'new' ? taxInput(values) : taxInput(values, editing);
+    // Read before the question: a save made by another person while it is open is refused, never written over.
+    const version = this.sync.version();
     // What the drafts carrying this tax take when issued, a new value or the tax switched off, which they keep and are
-    // charged: they are counted, and the person decides (FC#32). A save doing both asks once, as the switch.
-    const reaching = editing === 'new' ? null : taxChangeReaching(editing, input);
+    // charged: they are counted, and the person decides. A save doing both asks once, as the switch. It is compared
+    // with the tax as the list holds it now: the row kept at opening never changes, and the form has taken what
+    // another person saved since.
+    const saved =
+      editing === 'new' ? null : (this.taxes().find((row) => row.id === editing.id) ?? editing);
+    const reaching = saved === null ? null : taxChangeReaching(saved, input);
     if (
       editing !== 'new' &&
       reaching !== null &&
-      !(await this.reach.confirmed(reaching, () => this.reachApi.ofTax(companyId, editing.id)))
+      !(await this.reach.confirmed(
+        reaching,
+        () => this.reachApi.ofTax(companyId, editing.id),
+        () => this.editing() === editing && !this.destroyRef.destroyed,
+      ))
     )
       return;
     const accepted =
       editing === 'new'
         ? await this.fiscal.createTax(companyId, input)
-        : await this.fiscal.reviseTax(companyId, editing.id, input, this.sync.version());
+        : await this.fiscal.reviseTax(companyId, editing.id, input, version);
     if (accepted) {
       this.editing.set(null);
       this.feedback.success('fiscal.taxes.saved');

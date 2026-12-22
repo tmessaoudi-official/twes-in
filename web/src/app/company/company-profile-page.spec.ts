@@ -110,7 +110,8 @@ describe('CompanyProfilePage', () => {
     hasPermission: vi.fn(),
   };
   let fixture: ComponentFixture<CompanyProfilePage>;
-  const reach = { confirmed: vi.fn() };
+  const asking = signal(false);
+  const reach = { confirmed: vi.fn(), asking: asking.asReadonly() };
   const reachApi = { ofVatRegime: vi.fn() };
 
   const q = (testId: string): HTMLElement | null =>
@@ -153,6 +154,7 @@ describe('CompanyProfilePage', () => {
 
   beforeEach(() => {
     readFailed.set(false);
+    asking.set(false);
     profileSignal.set(profile);
     error.set(null);
     refusals.set([]);
@@ -392,9 +394,65 @@ describe('CompanyProfilePage', () => {
     await page.save({ vatRegime: 'forfaitaire' });
     await settle();
 
-    expect(reach.confirmed).toHaveBeenCalledWith('vat_regime', expect.any(Function));
+    expect(reach.confirmed).toHaveBeenCalledWith(
+      'vat_regime',
+      expect.any(Function),
+      expect.any(Function),
+    );
     expect(reachApi.ofVatRegime).toHaveBeenCalledWith('c1', 'forfaitaire');
     expect(facade.save).toHaveBeenCalledTimes(saves);
+  });
+
+  it('sends the version the question was asked about, so a save made meanwhile is not written over', async () => {
+    let answer: (yes: boolean) => void = () => undefined;
+    reach.confirmed.mockImplementation(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    await open();
+    const page = fixture.componentInstance as unknown as {
+      save(values: FormValues): Promise<void>;
+    };
+    const saving = page.save({ vatRegime: 'forfaitaire' });
+    facade.load.mockImplementationOnce(async () =>
+      profileSignal.set({ ...profile, version: 2, city: 'Sfax' }),
+    );
+    await announceSaved('company', 'c1');
+    await settle();
+    expect((q('field-city') as HTMLInputElement).value).toBe('Sfax');
+    answer(true);
+    await saving;
+
+    expect(facade.save).toHaveBeenCalledWith(
+      'c1',
+      expect.objectContaining({ vatRegime: 'forfaitaire' }),
+      1,
+    );
+  });
+
+  it('holds the save while the reach of a new regime is being asked, and asks nothing once the page is left', async () => {
+    let wanted: () => boolean = () => false;
+    reach.confirmed.mockImplementation(
+      async (_change: string, _read: unknown, open: () => boolean) => {
+        wanted = open;
+        return false;
+      },
+    );
+    await open();
+    const legalName = q('field-legalName') as HTMLInputElement;
+    legalName.value = 'Demo SARL';
+    legalName.dispatchEvent(new Event('input'));
+    await settle();
+    expect((q('record-save') as HTMLButtonElement).disabled).toBe(false);
+    asking.set(true);
+    await settle();
+    expect((q('record-save') as HTMLButtonElement).disabled).toBe(true);
+
+    asking.set(false);
+    const page = fixture.componentInstance as unknown as {
+      save(values: FormValues): Promise<void>;
+    };
+    await page.save({ vatRegime: 'forfaitaire' });
+    expect(wanted()).toBe(true);
+    fixture.destroy();
+    expect(wanted()).toBe(false);
   });
 
   it('after a save refused as made over a version saved since, merges what was saved, says nothing was, and saves on it next', async () => {

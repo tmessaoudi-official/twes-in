@@ -213,7 +213,8 @@ describe('CustomerPage', () => {
     await settle();
   }
   let fixture: ComponentFixture<CustomerPage>;
-  const reach = { confirmed: vi.fn() };
+  const asking = signal(false);
+  const reach = { confirmed: vi.fn(), asking: asking.asReadonly() };
   const reachApi = { ofCustomerRegime: vi.fn() };
 
   const q = (testId: string): HTMLElement | null =>
@@ -293,6 +294,7 @@ describe('CustomerPage', () => {
       return created;
     });
     facade.reviseCustomer.mockReset().mockResolvedValue(carthage);
+    asking.set(false);
     reach.confirmed.mockReset().mockResolvedValue(true);
     reachApi.ofCustomerRegime.mockReset().mockResolvedValue({ uses: [], lacking: [] });
     facade.addContact.mockReset().mockResolvedValue(true);
@@ -766,11 +768,66 @@ describe('CustomerPage', () => {
       await page.save({ ...page.form()!.getRawValue(), taxRegime: 'exempt' });
       await settle();
 
-      expect(reach.confirmed).toHaveBeenCalledWith('customer_regime', expect.any(Function));
+      expect(reach.confirmed).toHaveBeenCalledWith(
+        'customer_regime',
+        expect.any(Function),
+        expect.any(Function),
+      );
       expect(reachApi.ofCustomerRegime).toHaveBeenCalledWith('c1', 'k1', 'exempt');
       expect(facade.reviseCustomer).toHaveBeenCalledTimes(saves);
     },
   );
+
+  it('sends the version the question was asked about, so a save made meanwhile is not written over', async () => {
+    let answer: (yes: boolean) => void = () => undefined;
+    reach.confirmed.mockImplementation(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    customer.set(carthage);
+    await open('k1');
+    const page = fixture.componentInstance as unknown as {
+      form(): { getRawValue(): FormValues } | null;
+      save(values: FormValues): Promise<void>;
+    };
+    const saving = page.save({ ...page.form()!.getRawValue(), taxRegime: 'exempt' });
+    await savedElsewhere({ ...carthage, email: 'direction@carthage.tn', version: 2 });
+    expect((q('field-email') as HTMLInputElement).value).toBe('direction@carthage.tn');
+    answer(true);
+    await saving;
+
+    expect(facade.reviseCustomer).toHaveBeenCalledWith(
+      'c1',
+      'k1',
+      expect.objectContaining({ taxRegime: 'exempt' }),
+      1,
+    );
+  });
+
+  it('holds the save while the reach of a new regime is being asked, and asks nothing once the page is left', async () => {
+    let wanted: () => boolean = () => false;
+    reach.confirmed.mockImplementation(
+      async (_change: string, _read: unknown, open: () => boolean) => {
+        wanted = open;
+        return false;
+      },
+    );
+    customer.set(carthage);
+    await open('k1');
+    type('field-email', 'compta@carthage.tn');
+    await settle();
+    expect((q('record-save') as HTMLButtonElement).disabled).toBe(false);
+    asking.set(true);
+    await settle();
+    expect((q('record-save') as HTMLButtonElement).disabled).toBe(true);
+
+    asking.set(false);
+    const page = fixture.componentInstance as unknown as {
+      form(): { getRawValue(): FormValues } | null;
+      save(values: FormValues): Promise<void>;
+    };
+    await page.save({ ...page.form()!.getRawValue(), taxRegime: 'exempt' });
+    expect(wanted()).toBe(true);
+    fixture.destroy();
+    expect(wanted()).toBe(false);
+  });
 
   it('sends back the custom values the customer was read with while its fields could not be read, so none is emptied', async () => {
     customer.set({ ...carthage, customFields: { sector: 'retail', legacy: 'A12' } });

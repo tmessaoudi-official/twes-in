@@ -90,6 +90,7 @@ export class CustomerPage {
   private readonly auth = inject(AuthFacade);
   private readonly router = inject(Router);
   private readonly deletes = inject(RecordDeletes);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly reach = inject(ChangeReach);
   private readonly reachApi = inject(ChangeReachApi);
 
@@ -97,7 +98,8 @@ export class CustomerPage {
   readonly customerId = input<string | undefined>(undefined);
 
   protected readonly id = computed(() => this.customerId() ?? null);
-  protected readonly busy = this.facade.busy;
+  /** Held while the reach of a new regime is asked too, so a save pressed twice is sent once. */
+  protected readonly busy = computed(() => this.facade.busy() || this.reach.asking());
   protected readonly error = this.facade.error;
   protected readonly readFailed = this.facade.readFailed;
   protected readonly contacts = this.facade.contacts;
@@ -319,7 +321,7 @@ export class CustomerPage {
         const id = this.id();
         if (companyId && id !== null) await this.facade.loadContacts(companyId, id);
       },
-      inject(DestroyRef),
+      this.destroyRef,
     );
   }
 
@@ -435,10 +437,12 @@ export class CustomerPage {
       : undefined;
     const input = kept === undefined ? typed : { ...typed, customFields: { ...kept } };
     const id = this.id();
+    // Read before the question: a save made by another person while it is open is refused, never written over.
+    const version = this.sync.version();
     if (id === null) {
       const created = await this.facade.createCustomer(companyId, input);
       if (created !== null) {
-        // Its next step, to whoever may take it (docs/SPEC.md § 7, 2026-09-26, row 139).
+        // Its next step, to whoever may take it.
         const next =
           this.auth.hasModule('invoices') && this.auth.hasPermission('invoice.write')
             ? {
@@ -458,15 +462,16 @@ export class CustomerPage {
         this.showRefused();
       }
     } else if (
+      // A new tax regime reaches the customer's drafts still to be issued: they are counted, and the person decides.
       this.regimeChanges(input.taxRegime) &&
-      !(await this.reach.confirmed('customer_regime', () =>
-        this.reachApi.ofCustomerRegime(companyId, id, input.taxRegime),
+      !(await this.reach.confirmed(
+        'customer_regime',
+        () => this.reachApi.ofCustomerRegime(companyId, id, input.taxRegime),
+        () => this.id() === id && !this.destroyRef.destroyed,
       ))
     ) {
       return;
-    } else if (
-      (await this.facade.reviseCustomer(companyId, id, input, this.sync.version())) !== null
-    ) {
+    } else if ((await this.facade.reviseCustomer(companyId, id, input, version)) !== null) {
       const form = this.form();
       if (form !== null) this.sync.savedHere(form);
       this.feedback.success('customers.saved');
@@ -478,7 +483,6 @@ export class CustomerPage {
     }
   }
 
-  /** A new tax regime reaches the customer's drafts still to be issued: they are counted, and the person decides (FC#32). */
   /** Whether the save moves the customer to another regime, which asks first; a save keeping it waits on nothing. */
   private regimeChanges(regime: string): boolean {
     const saved = this.facade.customer()?.taxRegime;
