@@ -75,6 +75,8 @@ case "$mode" in
     # takes the answers typed or pasted after it (move-check, 2026-12-10). Each such call here eats its input as compose
     # does; a case that reads what it was fed finds it on its own input.
     case "$1" in exec | run) if [[ ! -t 0 ]]; then cat > "$TMPDIR/compose-input.$$"; exec < "$TMPDIR/compose-input.$$"; rm -f "$TMPDIR/compose-input.$$"; fi ;; esac
+    # COMPOSE_MOVES: the drive holding that folder unplugged as the containers are stopped (stop or down).
+    [[ -z "${COMPOSE_MOVES:-}" || ( "$*" != stop && "$*" != down ) ]] || mv "$COMPOSE_MOVES" "$COMPOSE_MOVES.away"
     case "$*" in
       "exec -T backup twes-backup before-update") [[ -n "${BACKUP_LABEL:-}" ]] || exit 1; echo "2026 twes-backup before-update: $BACKUP_LABEL" ;;
       "exec -T api bin/console app:installation:tell"*) echo "$*" >> "$TMPDIR/told"; [[ -z "${TELL_SAYS:-}" ]] || echo "$TELL_SAYS"; exit "${TELL_EXIT:-0}" ;;
@@ -117,7 +119,8 @@ case "$mode" in
       "config --no-interpolate") printf 'name: twes-in\nservices:\n' ;;
       "run -T --rm --no-deps migrate bin/console app:platform:reset"*) { echo "$*"; cat; } > "$TMPDIR/emptied"
         [[ "${EMPTY_EXIT:-0}" != 0 ]] || echo '{"scope":"installation","mode":"in-place","tables":40,"files":3}'; exit "${EMPTY_EXIT:-0}" ;;
-      "run -T --rm --no-deps restore sh -c"*) script=${*: -1}; sh -c "${script//\/backup/$BACKUP_TREE}" ;;
+      # Docker makes a mounted folder that is not there, on the computer's own disk.
+      "run -T --rm --no-deps restore sh -c"*) mkdir -p "$BACKUP_TREE"; script=${*: -1}; sh -c "${script//\/backup/$BACKUP_TREE}" ;;
       "exec -T backup twes-backup init") exit "${INIT_EXIT:-0}" ;;
       # The steps past their period (LATE, `<step> <seconds> <limit>` a line); LATE_EXIT, an image that has no late yet.
       "exec -T backup twes-backup late")
@@ -1475,6 +1478,11 @@ out=$(twes "$d" start); check "reset killed once it began: its start refused, na
 out=$(twes "$d" hold off); check "  hold off refused the same" $? 1 "$out" "twes import $a"
 out=$(twes "$d" tick); check "  a tick says it and does nothing" $? 0 "$out" "twes import $a"
 out=$(twes "$d" status); check "  and status" $? 0 "$out" "held:     a reset began here and has not ended"
+# The backups' drive unplugged under it: their folder made anew on the computer's own disk would hold none of them, and the
+# reset would say they were moved aside.
+d=$(installed); echo op@shop.test > "$d/etc/state/operator"; tree=$(mktemp -d); sed -i -e "s|^BACKUP_DIRECTORY=.*|BACKUP_DIRECTORY=$tree|" "$d/etc/install.env"; echo id > "$tree/twes-in-backups.id"
+out=$(printf 'twes-in\npw\npw\n%s\n%s\n' "$PASS" "$PASS" | COMPOSE_MOVES=$tree resetting "$d" reset); check "  its backups' drive unplugged before they are moved: refused, held" $? 1 "$out" "refused — the backups' folder $tree is not there"
+check "    nothing made in its place" 0 0 "[$([[ -e "$tree" ]] && echo made)$(held "$d")]" "[held]"
 d=$(installed); echo op@shop.test > "$d/etc/state/operator"; tree=$(mktemp -d)
 out=$(printf 'twes-in\npw\npw\n%s\n%s\n' "$PASS" "$PASS" | EMPTY_EXIT=3 resetting "$d" reset); check "  app:platform:reset refusing stops it, held" $? 1 "$out" "app:platform:reset did not empty the installation"
 check "  nothing stopped after it" 0 0 "[$(held "$d")$(steps | grep -o down)]" "[held]"
@@ -1532,7 +1540,9 @@ check "  held" 0 0 "[$( [[ -f "$n/etc/state/hold" ]] && echo held)]" "[held]"
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
 out=$(printf '%s\n' "$PASS" | CHAIN_EXIT=1 importing "$n" import "$a"); check "  chains that do not verify: held, said" $? 1 "$out" "imported, but the issued documents' chains do not verify"
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
-out=$(printf '%s\n' "$PASS" | DATA_EXIT=1 importing "$n" import "$a"); check "  a data check that finds something: held, said" $? 1 "$out" "imported, but the data check found something"
+out=$(printf '%s\n' "$PASS" | DATA_EXIT=1 importing "$n" import "$a"); check "  a data check that finds something: held, said" $? 1 "$out" "imported, but the data check found something: the installation is held until it is understood (twes hold off then); the other computer still has it all"
+n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d); mkdir -p "$n/etc/state/imports"
+out=$(printf '%s\n' "$PASS" | importing "$n" import "$a"); check "  a line of its log that cannot be written: imported all the same, saying so" $? 0 "$out" "$n/etc/state/imports could not be written"
 # Cut short once it began writing: held, so no tick, update or start acts on half an installation, and taken again
 # from the start by the same command.
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)
@@ -1598,6 +1608,27 @@ out=$(undo "$d" import "$a"); check "  the folder it moved them to gone: the arc
 cut_reset 'twes-backup init'
 out=$(RESTORE_EXIT=1 undo "$d" import "$a"); check "  itself cut short: held, said how to go on" $? 1 "$out" "twes import $a again takes it from the start"
 out=$(undo "$d" import "$a"); check "    taken again: done" $? 0 "$out$(cat "$tree/pgbackrest/archive")" "back as it was before the reset"
+cut_reset 'twes-backup init'
+out=$(DATA_EXIT=1 undo "$d" import "$a"); check "  a check that fails after it: the export to keep named, no other computer" $? 1 "$out" "the export kept aside has it all: keep $a until then"
+[[ "$out" != *"other computer"* ]]; check "    (none spoken of)" $? 0 "$out" ""
+cut_reset 'twes-backup init'
+out=$(PULL_EXIT=1 undo "$d" import "$a"); check "  its images gone and no network: the network asked for, no other computer" $? 1 "$out" "the network here, then twes import again; nothing imported"
+rm -f "$d/etc/resets.log"; mkdir "$d/etc/resets.log"
+out=$(undo "$d" import "$a"); check "  a line of its log that cannot be written: taken back all the same, saying so" $? 0 "$out" "$d/etc/resets.log could not be written"
+# The backups' drive not mounted again after the cut: Docker would make its folder on the computer's own disk, the
+# archive's backups put there would name it the backups' own, and the drive's would never be found again.
+cut_reset 'twes-backup init'; mv "$tree" "$tree.away"; restored=$(compgen -G "$tree.away/before-reset-*")
+out=$(undo "$d" import "$a"); check "  the backups' drive unplugged: refused before anything is written" $? 1 "$out" "the backups' folder $tree is not there: plug its drive back in"
+check "    still a reset to take back, its backups where it put them" 0 0 "$(ls "$d/etc/state" | grep progress)[$([[ -e "$tree" || -e "$TMPDIR/restored" ]] && echo touched)]$(cat "$restored/pgbackrest/archive")" "reset-in-progress[]wal"
+mkdir "$tree"; out=$(undo "$d" import "$a"); check "    its empty mount point there: refused the same" $? 1 "$out" "is not the backups' folder"
+check "      nothing put in it" 0 0 "[$(ls -A "$tree")]" "[]"
+rmdir "$tree"; mv "$tree.away" "$tree.moved"; sed -i "s|^BACKUP_DIRECTORY=.*|BACKUP_DIRECTORY=$tree.moved|" "$d/etc/install.env"; tree=$tree.moved
+out=$(undo "$d" import "$a"); check "    back under another path, named in the values: taken back from there" $? 0 "$out$(cat "$tree/pgbackrest/archive")" "back as it was before the reset"
+check "      the values keeping that path, not the export's" 0 0 "$(value_of "$d" BACKUP_DIRECTORY)" "$tree"
+cut_reset 'twes-backup init'
+out=$(COMPOSE_MOVES="$tree" undo "$d" import "$a"); check "    unplugged while it works: cut before the backups are touched" $? 1 "$out" "the backups' folder $tree is not there"
+check "      nothing made in its place, held" 0 0 "[$([[ -e "$tree" ]] && echo made)$(held "$d")]" "[held]"
+mv "$tree.away" "$tree"; out=$(undo "$d" import "$a"); check "      plugged back in, taken again: done" $? 0 "$out$(cat "$tree/pgbackrest/archive")" "back as it was before the reset"
 # A new computer whose address is another than the one the shop's phones saved tells them.
 a=$(archive_in "$o")
 n=$(bare "$src/twes-in"); into=$(mktemp -d); edge=$(mktemp -d)

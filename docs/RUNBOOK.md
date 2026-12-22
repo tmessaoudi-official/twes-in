@@ -384,7 +384,9 @@ command that takes it back. pgBackRest's restore over the newer database was tri
 stand-ins (`scripts/tests/twes.test.sh`); the whole is untried on a shop's computer.
 
 1. `bash scripts/onprem/twes import <the archive named>`, under `~/.twes-in/kept-aside/`, with the passphrase typed at the
-   reset. It needs no network when the release's images are still on the computer. The backups are moved back from
+   reset, the backups' drive plugged in and mounted: it refuses while the folder `BACKUP_DIRECTORY` names is not there or is
+   another one (its drive back under another path or letter: name that path in `~/.twes-in/install.env` first). It needs no
+   network when the release's images are still on the computer. The backups are moved back from
    `before-reset-<moment>/` in their folder; what the reset had begun beside them is kept in
    `after-before-reset-<moment>/`, to delete by hand once the shop works. The database and the files are restored, the
    chains, the data and the counts checked, and the installation starts, no longer held.

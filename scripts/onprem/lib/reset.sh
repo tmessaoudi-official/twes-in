@@ -23,7 +23,7 @@ reset_record='' reset_held='' reset_began='' reset_archive=''
 json_string() { local s=${1//\\/\\\\}; s=${s//\"/\\\"}; printf '"%s"' "$s"; }
 
 reset_installation() { # --with-issued-documents or nothing
-  local acknowledged=${1:-} kept summary code counted fiscal companies project typed sentence email first second passphrase stamp at aside mode emptied volume
+  local acknowledged=${1:-} why kept summary code counted fiscal companies project typed sentence email first second passphrase stamp at aside mode emptied volume
   kept=$(dirname "$values")/kept-aside
   mkdir -p "$kept"; chmod 700 "$kept"
   export_ready "$kept" "no reset"
@@ -75,6 +75,9 @@ reset_installation() { # --with-issued-documents or nothing
   export_check "$reset_archive" "$passphrase" > /dev/null
   say "reset: the export kept aside reads back whole: $reset_archive"
   printf '%s began %s export=%s\n' "$at" "$(cat "$reset_record")" "$reset_archive" >> "$(dirname "$values")/resets.log"
+  # Asked again, the export having taken a while: moved aside on a drive no longer there, the backups would stay on it as
+  # they were, and Docker would make their folder on this computer's own disk.
+  why=$(backup_folder_ready) || refuse "$why: plug its drive back in, then twes reset again; nothing reset"
   # Written before anything goes: the folder the backups move to, and the export that takes the installation back.
   put reset-in-progress "$aside"$'\n'"$reset_archive" || refuse "$state could not be written (is the disk full?): nothing reset"
   reset_began=yes
@@ -86,6 +89,7 @@ reset_installation() { # --with-issued-documents or nothing
     say "reset: emptied in place $emptied"
   fi
   compose down || refuse "the installation could not be stopped"
+  why=$(backup_folder_ready) || refuse "$why: the backups could not be moved aside; plug its drive back in"
   # Moved in their own folder, so the archive and every backup stay where the restore commands look for them.
   compose run -T --rm --no-deps restore sh -c "set -e; mkdir -p /backup/$aside; for d in pgbackrest restic; do if [ -e /backup/\$d ]; then mv /backup/\$d /backup/$aside/; fi; done" < /dev/null \
     || refuse "the backups could not be moved aside in their folder"
@@ -105,7 +109,8 @@ reset_installation() { # --with-issued-documents or nothing
   compose exec -T backup twes-backup before-update | sed -n 's/.*before-update: //p' | grep -q . \
     || refuse "the first backup after the reset was not made: read the backup service's answer above"
 
-  printf '%s done %s export=%s\n' "$(date -u -d "@$(now)" +%Y-%m-%dT%H:%M:%SZ)" "$(cat "$reset_record")" "$reset_archive" >> "$(dirname "$values")/resets.log"
+  printf '%s done %s export=%s\n' "$(date -u -d "@$(now)" +%Y-%m-%dT%H:%M:%SZ)" "$(cat "$reset_record")" "$reset_archive" >> "$(dirname "$values")/resets.log" \
+    || say "$(dirname "$values")/resets.log could not be written (is the disk full?): this reset is not marked done in it"
   rm -f "$state/reset-in-progress"
   reset_began=''
   say "reset: $project is a new installation, its operator $email; the export kept aside is $reset_archive, its passphrase the one just typed"

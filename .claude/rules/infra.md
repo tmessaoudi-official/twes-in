@@ -184,3 +184,8 @@ the end of § Lessons here.
   exit 0. Before a step trusts a tool's exit, damage a throwaway copy and read what it says; the stand-in in the test then
   answers as the tool did. A lock restic left behind refuses every exclusive command and every restore: `unlock` before
   it, `--no-lock` for a read (a config, a restore, a check under a key that cannot delete) (2026-12-22).
+- A mark read by its existence says something before it holds anything: a full disk left `releases/starting` empty, and an
+  update that had touched nothing was taken back. Write it beside its place, sync, move (`deploy.sh`'s `whole`), and sync
+  what a later step relies on before removing it. And Docker makes a mounted folder that is not there: before any `compose
+  run` that writes `/backup`, ask `backup_folder_ready`, or an unplugged drive's backups go to the computer's own disk, its
+  name file with them.

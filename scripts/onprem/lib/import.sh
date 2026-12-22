@@ -17,6 +17,7 @@
 
 import_installation() { # archive
   local archive=$1 passphrase release tag commit major want label counts now_counts image images=() opened code why importing=1 retake='' undone=''
+  local folder folder_id images_from='twes export --with-images on the other computer, or the network here' kept='the other computer still has it all'
   # An import cut short once it began writing left its marker: the same command takes it again from the start.
   [[ ! -f "$state/import-in-progress" ]] || retake=1
   [[ ! -f "$state/reset-in-progress" ]] || undone=$(sed -n 1p "$state/reset-in-progress")
@@ -27,6 +28,12 @@ import_installation() { # archive
   [[ -z "$undone" || "$(tar -xOf "$archive" reset-record.json 2>/dev/null)" == *"\"backupsAside\":\"$undone\""* ]] \
     || refuse "a reset was cut short here, which only its own export takes back: twes import $(sed -n 2p "$state/reset-in-progress"); nothing imported"
   import_archive=$(realpath "$archive")
+  if [[ -n "$undone" ]]; then
+    # Its drive away, Docker would make the backups' folder on this computer's own disk, and what is put there, the
+    # folder's name with it, would pass for the backups from then on.
+    why=$(backup_folder_ready) || refuse "$why: $(import_drive_back); nothing imported"
+    images_from='the network here, then twes import again' kept="the export kept aside has it all: keep $import_archive until then"
+  fi
   # Where its log goes from the first line it says, the values' folder readable by this account alone.
   mkdir -p "$state"; chmod 700 "$(dirname "$values")"
   # Its plain parts (the values, the authority) live in this computer's TMPDIR while they are put in place.
@@ -68,7 +75,7 @@ import_installation() { # archive
     for image in "${images[@]}"; do
       # Named by its digest, so one already here is the one wanted: the installation a reset left needs no network.
       docker image inspect "$image" > /dev/null 2>&1 || docker pull -q "$image" > /dev/null \
-        || refuse "the archive holds no images and the registry did not give $image: twes export --with-images on the other computer, or the network here; nothing imported"
+        || refuse "the archive holds no images and the registry did not give $image: $images_from; nothing imported"
     done
   fi
 
@@ -81,6 +88,11 @@ import_installation() { # archive
   # Read without git's optional lock, which a status killed while refreshing the index would leave behind.
   [[ -z "$(git -C "$root" --no-optional-locks status --porcelain --untracked-files=no)" ]] \
     || refuse "this checkout has local changes (git -C $root status): the move to $tag would stop on them; nothing imported"
+  # Its backups' folder is where it is now, which a drive back under another name moved since the export.
+  if [[ -n "$undone" ]]; then
+    folder=$(value BACKUP_DIRECTORY) folder_id=$(value BACKUP_FOLDER_ID)
+    (values=$opened; set_value BACKUP_DIRECTORY "$folder" && set_value BACKUP_FOLDER_ID "$folder_id") || refuse "nothing imported"
+  fi
   # From here on it writes: held, so no tick, update or start acts on half an installation (its own start, which
   # `importing` names, passes), until the checks below have passed.
   hold on > /dev/null
@@ -116,6 +128,8 @@ import_installation() { # archive
   # docs/RUNBOOK.md « Restore a shop » does, never restored under a running database. Nothing to stop the first time.
   compose stop < /dev/null || import_cut "the containers could not be stopped for the restore"
 
+  # Asked again: the images may have taken minutes to come, and the drive is one a person unplugs.
+  why=$(backup_folder_ready) || import_cut "$why ($(import_drive_back))"
   import_backups "$archive" "$undone"
   if tar -tf "$archive" ca.tar.gpg > /dev/null 2>&1; then
     export_open "$passphrase" <(tar -xOf "$archive" ca.tar.gpg) "$import_work/ca.tar" || import_cut "the edge's authority could not be opened"
@@ -142,11 +156,13 @@ import_installation() { # archive
   if [[ -n "$why" ]]; then
     # Set up whole, so no longer an import to take again; still held, as it has been since it began writing.
     rm -f "$state/import-in-progress" "$state/reset-in-progress"
-    refuse "imported, but $why: the installation is held until it is understood (twes hold off then); the other computer still has it all"
+    refuse "imported, but $why: the installation is held until it is understood (twes hold off then); $kept"
   fi
-  [[ -z "$undone" ]] || printf '%s undone backupsAside=%s export=%s\n' "$(date -u -d "@$(now)" +%Y-%m-%dT%H:%M:%SZ)" "$undone" "$import_archive" >> "$(dirname "$values")/resets.log"
+  [[ -z "$undone" ]] || printf '%s undone backupsAside=%s export=%s\n' "$(date -u -d "@$(now)" +%Y-%m-%dT%H:%M:%SZ)" "$undone" "$import_archive" >> "$(dirname "$values")/resets.log" \
+    || say "$(dirname "$values")/resets.log could not be written (is the disk full?): it does not say that the reset was undone"
   rm -f "$state/import-in-progress" "$state/reset-in-progress" "$state/hold"
-  echo "$(date -u -d "@$(now)" +%Y-%m-%dT%H:%M:%SZ) imported $tag from $(sed -n 's/^host //p' <<<"$export_manifest") $(basename "$archive")" >> "$state/imports"
+  echo "$(date -u -d "@$(now)" +%Y-%m-%dT%H:%M:%SZ) imported $tag from $(sed -n 's/^host //p' <<<"$export_manifest") $(basename "$archive")" >> "$state/imports" \
+    || say "$state/imports could not be written (is the disk full?): this import is not in it"
   say "imported: $tag, $counts, the chains verified and the data checked"
   if [[ -n "$undone" ]]; then
     say "the installation is back as it was before the reset; the reset may be run again"
@@ -163,6 +179,7 @@ What is left by hand, in this order:
   5. Tailscale or the public address, if the shop had one: sign this computer in, and point the name at it.
 EOF
 }
+import_drive_back() { echo "plug its drive back in, or name the folder in BACKUP_DIRECTORY, in $values, if its path changed; then the same twes import again"; }
 # The backups in their folder. After a cut reset they are still in it, moved aside whole or not yet moved, so they are
 # taken from there: the archive's copy over a stanza the reset had begun would mix two histories. Taken again after a cut,
 # what is back in place stays. An aside folder no longer there (4) leaves the archive's own.
