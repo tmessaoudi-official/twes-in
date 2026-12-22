@@ -14,6 +14,7 @@ use App\ImportExport\Application\ImportRecord;
 use App\ImportExport\Application\Notation\DayOrder;
 use App\ImportExport\Application\Notation\DecimalMark;
 use App\ImportExport\Application\Notation\ImportNotation;
+use App\ImportExport\Application\RowNotes;
 use App\ImportExport\Application\RowRejected;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -56,6 +57,74 @@ final class ImportCellsTest extends TestCase
             self::fail('five decimals were taken in a column of four');
         } catch (RowRejected $refused) {
             self::assertSame(['price', 'too_many_decimals', ['max' => 4]], [$refused->column, $refused->reason, $refused->params]);
+        }
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function wholeAmounts(): iterable
+    {
+        yield 'thousands' => ['1500,00', '1500'];
+        yield 'a round hundred thousand' => ['100000,00', '100000'];
+        yield 'nothing' => ['0,00', '0'];
+        yield 'one digit' => ['7,0', '7'];
+        yield 'below zero' => ['-20,00', '-20'];
+    }
+
+    /** A currency counted in whole units, as the CFA franc and the yen are, keeps every zero its amounts end with. */
+    #[DataProvider('wholeAmounts')]
+    public function testAnAmountOfACurrencyWithNoDecimalsKeepsItsZeros(string $cell, string $read): void
+    {
+        self::assertSame($read, ImportCells::decimal($this->row(['price' => $cell]), 'price', 0));
+    }
+
+    public function testAnAmountRoundedToWholeUnitsKeepsItsZerosAndIsNotedSo(): void
+    {
+        $notes = new RowNotes();
+
+        self::assertSame('1500', ImportCells::decimal($this->row(['price' => '1500,4']), 'price', 0, $notes));
+        self::assertSame([['column' => 'price', 'code' => 'decimals_rounded', 'params' => ['written' => '1500.4', 'kept' => '1500']]], $notes->all());
+    }
+
+    /** @return iterable<string, array{string, int|float}> */
+    public static function exactNumbers(): iterable
+    {
+        yield 'the longest whole number held' => ['9223372036854775807', \PHP_INT_MAX];
+        yield 'the lowest' => ['-9223372036854775808', \PHP_INT_MIN];
+        yield 'zeros before it' => ['007', 7];
+        yield 'nothing below zero' => ['-0', 0];
+        yield 'a decimal' => ['1234,5', 1234.5];
+        yield 'zeros after a decimal' => ['0,50000000000000000000', 0.5];
+        yield 'a float as a spreadsheet stores it' => ['14.875000000000002', 14.875000000000002];
+        yield 'a float a spreadsheet writes with its noise' => ['0.29999999999999999', 0.3];
+        yield 'a workbook\'s large number' => ['1.2345678901234567e+19', 1.2345678901234567e+19];
+    }
+
+    #[DataProvider('exactNumbers')]
+    public function testACustomNumberIsKeptAsItIsWritten(string $cell, int|float $kept): void
+    {
+        self::assertSame($kept, ImportCells::number($this->row(['count' => $cell]), 'count'));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function numbersTooLong(): iterable
+    {
+        yield 'a card or contract number' => ['12345678901234567890'];
+        yield 'one past the longest held' => ['9223372036854775808'];
+        yield 'one under the lowest held' => ['-9223372036854775809'];
+        yield 'more decimals than are held' => ['0,1234567890123456789'];
+        yield 'a decimal whose last digit would change' => ['1234567890123456,7'];
+        yield 'past any number held' => ['1e400'];
+    }
+
+    /** A number too long to be held is refused: another one, close to it, would be stored with nothing said. */
+    #[DataProvider('numbersTooLong')]
+    public function testACustomNumberTooLongToBeKeptExactlyIsRefused(string $cell): void
+    {
+        try {
+            $kept = ImportCells::number($this->row(['count' => $cell]), 'count');
+            self::fail(\sprintf('« %s » was kept as %s', $cell, var_export($kept, true)));
+        } catch (RowRejected $refused) {
+            self::assertSame(['count', 'number_too_long', []], [$refused->column, $refused->reason, $refused->params]);
         }
     }
 

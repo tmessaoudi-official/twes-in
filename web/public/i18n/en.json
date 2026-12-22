@@ -2895,6 +2895,7 @@
       "invalid_withholding_rate": "Withholding refused: a percentage from 0 to 100, three decimals at most.",
       "tej_outside_tunisia": "TEJ code refused: it applies only to a company under the Tunisian preset.",
       "too_many_decimals": "Too many decimals: {max, plural, =0 {a whole number} one {one decimal at most} other {{{max}} decimals at most}}.",
+      "number_too_long": "Too long to be kept exactly as a number: a contract or card number belongs in a custom field of type Text.",
       "percent_sign": "Write 5 for 5%.",
       "decimal_mark": "The company’s CSV files write decimals with “{{mark}}”: write 12{{mark}}5, or 12500 with no separator. Another mark is chosen in the import settings.",
       "replace_needs_upsert": "A file replacing the list names the vendors it keeps: import it in “Create and update” mode.",

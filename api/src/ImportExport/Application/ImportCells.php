@@ -31,6 +31,9 @@ final class ImportCells
     /** How far a binary float may stray from the decimal it stands for, relative to it: Excel keeps 15 digits. */
     private const string FLOAT_NOISE = '0.000000001';
 
+    /** The most digits a binary float is written with, by a spreadsheet as by PHP, for it to read back the same. */
+    private const int FLOAT_DIGITS = 17;
+
     /**
      * @param int           $decimals    how many decimals the column holds
      * @param RowNotes|null $roundedInto where a number finer than the column holds is rounded and said, as a file may
@@ -61,10 +64,10 @@ final class ImportCells
         $size = self::absolute($written);
         $tolerance = bcmul(self::FLOAT_NOISE, bccomp($size, '1', 40) > 0 ? $size : '1', 40);
         if (bccomp(self::absolute(bcsub($written, $rounded, 40)), $tolerance, 40) <= 0) {
-            return rtrim(rtrim($rounded, '0'), '.');
+            return self::shortened($rounded);
         }
         if (null !== $roundedInto) {
-            $kept = rtrim(rtrim($rounded, '0'), '.');
+            $kept = self::shortened($rounded);
             $roundedInto->note($column, 'decimals_rounded', ['written' => $written, 'kept' => $kept]);
 
             return $kept;
@@ -76,7 +79,8 @@ final class ImportCells
     /**
      * A custom number field's cell: a number of no fixed scale, kept as a JSON number, never money; null when it is none.
      *
-     * @throws RowRejected when it writes the other decimal mark where only a guess could read it
+     * @throws RowRejected when it writes the other decimal mark where only a guess could read it, or is too long to be
+     *                     kept as written: a contract's or a card's number, which a text field holds
      */
     public static function number(ImportRecord $record, string $column): int|float|null
     {
@@ -89,7 +93,43 @@ final class ImportCells
             return null;
         }
 
-        return 1 === preg_match('/^-?\d+$/D', $written) ? (int) $written : (float) $written; // float: a custom number field is stored as a JSON number, never money
+        if (1 === preg_match('/^-?\d+$/D', $written)) {
+            // Past what an integer holds, PHP keeps the largest it has, whatever was written.
+            $kept = (int) $written;
+
+            return 0 === bccomp((string) $kept, $written) ? $kept : throw self::tooLong($column);
+        }
+        $kept = (float) $written; // float: a custom number field is stored as a JSON number, never money
+
+        return self::isKeptExactly($written, $kept) ? $kept : throw self::tooLong($column);
+    }
+
+    /**
+     * Whether a binary float gives the number written back: its digits read the same, or shorter where the last of
+     * them were a spreadsheet's own noise (« 0.29999999999999999 » for 0.3), which never writes more than 17.
+     */
+    private static function isKeptExactly(string $written, float $kept): bool
+    {
+        if (!is_finite($kept)) {
+            return false;
+        }
+        $digits = self::significant($written);
+        $back = self::significant(json_encode($kept, \JSON_THROW_ON_ERROR));
+
+        return $digits === $back || (\strlen($digits) <= self::FLOAT_DIGITS && \strlen($back) < \strlen($digits));
+    }
+
+    /** A number's digits from its first that is not zero to its last, its sign, point and exponent aside. */
+    private static function significant(string $number): string
+    {
+        $mantissa = (string) preg_replace('/e.*$/iD', '', $number);
+
+        return trim((string) preg_replace('/\D/', '', $mantissa), '0');
+    }
+
+    private static function tooLong(string $column): RowRejected
+    {
+        return new RowRejected($column, 'Too long to be kept exactly as a number: a text field holds it.', 'number_too_long');
     }
 
     /**
@@ -157,6 +197,16 @@ final class ImportCells
         };
 
         return checkdate((int) $month, (int) $day, (int) $year) ? \sprintf('%04d-%02d-%02d', $year, $month, $day) : $cell;
+    }
+
+    /**
+     * The number without the zeros that end its decimals; a whole number's own are its size, and stay.
+     *
+     * @param numeric-string $value
+     */
+    private static function shortened(string $value): string
+    {
+        return str_contains($value, '.') ? rtrim(rtrim($value, '0'), '.') : $value;
     }
 
     /**

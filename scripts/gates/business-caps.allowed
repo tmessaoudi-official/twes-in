@@ -60,6 +60,7 @@ VenueArea::LEVEL_MAX kept a building's levels as typed
 Barcode::MAX kept a code's length, its column's
 CentrifugoPublisher::SESSION_ENDED kept the realtime connection's close code the web reads
 CompanyLogo::MAX_SIDE kept a picture's decoding bound: what a logo's pixels may cost in memory
+ImportCells::FLOAT_DIGITS kept the digits a binary float is written with
 GotenbergPdfRenderer::DOTS kept CSS pixels per inch
 LotCode::MAX kept a lot or serial number's length, its column's
 MailStopKeysBounds::SHORTEST_WRITTEN kept a signing key's shortest length
