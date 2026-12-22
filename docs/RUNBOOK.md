@@ -357,7 +357,9 @@ checkout:
 
 1. `bash scripts/onprem/twes hold on`: the scheduled tick, an update and the start at boot act on nothing until the hold
    ends; without it a tick in the middle of the restore starts the installation again on a database being written back.
-2. `git checkout --detach <the release before the update>`: the code that ran on that backup.
+2. `git checkout --detach <the release before the update>`: the code that ran on that backup. Its three images must be on
+   the computer, as step 7 fetches none: `docker image inspect <image>` for each one `~/.twes-in/releases/<commit>.env`
+   names, and `docker pull <image>` for one that was removed, before anything is stopped.
 3. `… deploy.sh --compose <values> stop`: every container stopped, no volume removed.
 4. `… run --rm --no-deps restore gosu postgres pgbackrest … --set=<label> --type=immediate --target-action=promote --delta
    restore < /dev/null`: the database's volume written back to the end of that backup; `--delta` rewrites only what differs.
@@ -528,8 +530,11 @@ with which disk. The same request goes through once room is made.
 3. The changes waiting to be archived: while the bucket is unreachable they stay in the database's own volume
    (`pg_wal`), the archive line of the deep health red. Past 4 GiB pgBackRest drops them all and that line turns green, the
    point-in-time window left with a hole (« A hole in the archive » above). Fix the bucket first.
-4. Old images: `docker image prune -a` removes images no container uses; the previous release's are pulled back by a
-   rollback anyway.
+4. Old images, on a server: `docker image prune -a` removes the images no container uses; going back to the previous
+   release there is a deployment, which pulls its images again. Never on a shop's computer: going back there starts the
+   images it already holds and fetches nothing, so the previous release's must stay. There, `docker image ls --digests`,
+   then `docker image rm <name>@<digest>` for each `twes-in-…` image that neither the release that runs nor the one
+   `twes restore-commands` goes back to names in its `~/.twes-in/releases/<commit>.env`.
 5. Still full: grow the disk at the provider. Do not delete volumes.
 6. On a shop's computer, `twes start` once there is room: what it could not write while the disk was full (the backups'
    folder's name, its own notes) stayed as it was, and is written then.
