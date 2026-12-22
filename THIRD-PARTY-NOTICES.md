@@ -52,7 +52,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | monolog/monolog | 3.14.0 | MIT | runtime |
 | myclabs/deep-copy | 1.14.0 | MIT | dev |
 | nikic/php-parser | 5.9.0 | BSD-3-Clause | dev |
-| openspout/openspout | 5.15.5 | MIT | runtime |
+| openspout/openspout | 5.16.0 | MIT | runtime |
 | paragonie/constant_time_encoding | 3.1.5 | MIT | runtime |
 | phar-io/manifest | 2.0.4 | BSD-3-Clause | dev |
 | phar-io/version | 3.2.1 | BSD-3-Clause | dev |
@@ -175,7 +175,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | twig/twig | 3.32.1 | BSD-3-Clause | runtime |
 | web-auth/cose-lib | 4.9.0 | MIT | runtime |
 | web-auth/webauthn-lib | 5.3.19 | MIT | runtime |
-| webmozart/assert | 2.5.1 | MIT | runtime |
+| webmozart/assert | 2.6.0 | MIT | runtime |
 | willdurand/negotiation | 3.1.0 | MIT | runtime |
 
 ## web (npm) — 41 runtime, 557 dev
