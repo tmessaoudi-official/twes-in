@@ -79,6 +79,21 @@ final class CustomerMergeTest extends ApiTestCase
         $this->em()->flush();
     }
 
+    /** What a list's selection is checked with names its customer as the list does: the one kept, not a name no list shows. */
+    public function testTheCheckOfASelectionNamesTheCustomerKeptAsTheListDoes(): void
+    {
+        $this->signedIn();
+        [$kept, $merged] = [$this->customerId('C-001'), $this->customerId('C-002')];
+        $issued = $this->anInvoice($merged, issued: true);
+        $this->merged($kept, [$merged]);
+
+        $this->getJson($this->path('invoices'));
+        $listed = array_column($this->jsonList(), 'customerName', 'id');
+        $this->postJson($this->path('invoices/bulk-check'), ['action' => 'export', 'ids' => [$issued]]);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['Carthage Conseil', 'Carthage Conseil'], [$listed[$issued] ?? null, array_column($this->arrayAt($this->json(), 'rows'), 'customerName', 'id')[$issued] ?? null]);
+    }
+
     public function testDraftsContactsPriceListsAndSettingsMoveWhileWhatWasSentAndTheCreditKeepTheCustomerMergedAway(): void
     {
         $this->signedIn();

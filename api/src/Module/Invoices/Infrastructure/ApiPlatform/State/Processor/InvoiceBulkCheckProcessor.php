@@ -45,7 +45,7 @@ final readonly class InvoiceBulkCheckProcessor implements ProcessorInterface
             $answer->rows[] = [
                 'id' => $row->id->toRfc4122(),
                 'number' => $row->invoice?->getNumber(),
-                'customerName' => $row->invoice?->getCustomer()->getProfile()->name,
+                'customerName' => $row->invoice?->getCustomer()->standingFor()->getProfile()->name,
                 'outcome' => $row->included() ? 'included' : 'skipped',
                 'reason' => $row->skipped,
                 'amount' => $row->amount,
