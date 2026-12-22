@@ -56,7 +56,13 @@ final readonly class NothingUnderAnAlias
                 continue;
             }
             $record = $manager->getClassMetadata($target::class);
-            if (!$record->hasAssociation(self::KEPT) || null !== $record->getFieldValue($target, self::KEPT)) {
+            if (!$record->hasAssociation(self::KEPT)) {
+                continue;
+            }
+            // One only named through another record, an invoice's customer on its credit note, reads as merged into none
+            // until it is loaded.
+            $manager->initializeObject($target);
+            if (null !== $record->getFieldValue($target, self::KEPT)) {
                 continue;
             }
             $id = $record->getIdentifierValues($target)['id'] ?? null;
