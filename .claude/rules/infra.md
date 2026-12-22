@@ -127,7 +127,11 @@ the end of § Lessons here.
   lines counts that all of them ran (2026-10-17).
 - A file another process reads is written whole: `>` empties it before it writes, and a reader in between finds nothing
   (CI red 2026-11-05: the schedule's `due` read empty; a tight loop saw 145 empty reads of 145,076). In `twes-backup` every
-  outcome goes through `put` (a file beside it, then `mv`); `backup-heartbeat.test.sh` reds on a direct redirect there.
+  outcome goes through `put` (a file beside it, then `mv`); `backup-heartbeat.test.sh` reds on a direct redirect there. In
+  `twes` every state file goes through `put`, or `note` when nothing should stop for it; `twes.test.sh` reds on a direct one.
+- `set -e` is off inside any function called in a condition (`f || …`, `if f`, `why=$(f) || …`), however deep: `awk … > tmp`
+  then `mv` moved a cut values file over a shop's only keys on a full disk, and a start that failed was said to run. Read
+  the status of each step such a function depends on (`a && b && mv …`, `x || return 1`).
 - When this machine's address changes, `lan`, `api`, `worker`, `demo-worker` and `centrifugo` keep the `LAN_HOST` they started with while
   the Makefile hands Playwright the new one: Caddy answers an empty 200, read by WebKit as « The string did not match the
   expected pattern » in `inACompany`. Compare `docker compose exec -T lan printenv LAN_HOST` with `ip -4 route get 1.1.1.1`,
