@@ -12,7 +12,8 @@ pass=0; fail=0
 check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo "  ok   $1"; else fail=$((fail+1)); echo "  FAIL $1 (exit $2, wanted $3 with '$5')"; echo "$4" | sed 's/^/       /'; fi; }
 
 # A checkout with two commits, the files publish.sh reads, and a docker that answers from the environment:
-# FIND_OUTPUT what an image search finds, MASTER_REV the revision :master names (none: no :master yet).
+# FIND_OUTPUT what an image search finds, MASTER_REV the revision :master names (none: no :master yet, as docker says it),
+# PULL_ERROR why reading :master fails instead.
 fixture() {
   local d; d=$(mktemp -d)
   mkdir -p "$d/repo/scripts/release" "$d/bin"
@@ -29,7 +30,9 @@ fixture() {
 echo "docker $*" >> "$CALLS"
 case "$1" in
   run) printf '%s' "${FIND_OUTPUT:-}" ;;
-  pull) [[ "${@: -1}" == *:master && -n "${MASTER_REV:-}" ]] || { echo "manifest unknown" >&2; exit 1; } ;;
+  pull) [[ -z "${PULL_ERROR:-}" ]] || { echo "Error response from daemon: $PULL_ERROR" >&2; exit 1; }
+    [[ "${@: -1}" == *:master && -n "${MASTER_REV:-}" ]] \
+      || { echo "Error response from daemon: failed to resolve reference \"${@: -1}\": ${@: -1}: not found" >&2; exit 1; } ;;
   inspect)
     if [[ "$*" == *RepoDigests* ]]; then ref=${@: -1}; printf '%s@sha256:%s\n' "${ref%:*}" "$(printf '%s' "${ref%:*}" | sha256sum | cut -c1-64)"
     else printf '%s\n' "${MASTER_REV:-}"; fi ;;
@@ -71,6 +74,17 @@ out=$(publish "$d" MASTER_REV="$newer"); code=$?
 check "an older commit is published but leaves :master where it is" "$code" 0 "$out" "kept :master at $newer"
 ! grep -q ":master$" <(grep "push" "$d/calls"); check "  and pushes no :master" "$?" 0 "$(cat "$d/calls")" ""
 [[ "$out" != *"::"* ]]; check "  and says nothing on the run's page: a late run is no fault" "$?" 0 "$out" ""
+
+# Only a registry saying it holds no :master means there is none: a cut or a limit says nothing of what :master is, and
+# moving it then could take staging back to an older commit.
+d=$(fixture); head=$(git -C "$d/repo" rev-parse HEAD)
+out=$(publish "$d" PULL_ERROR="received unexpected HTTP status: 503 Service Unavailable"); code=$?
+check "a :master that could not be read is not moved, and the run is refused, saying why" "$code" 1 "$out" "503 Service Unavailable"
+! grep -q ":master$" <(grep "push" "$d/calls"); check "  no :master pushed" "$?" 0 "$(cat "$d/calls")" ""
+check "  as an error on the run's page" "$code" 1 "$out" "::error title=:master not read::"
+check "  its own images still written down" 0 0 "$(cat "$d/release.env" 2>/dev/null)" "TWES_REVISION=$head"
+d=$(fixture); out=$(publish "$d" PULL_ERROR="manifest for registry.invalid/twes/twes-in-api:master not found: manifest unknown: manifest unknown")
+check "  a daemon keeping its images the former way says there is none in other words" $? 0 "$out" "moved :master to"
 
 # A rewritten history (the re-signing of 2026-10-24) leaves :master on a commit master no longer follows; it is kept,
 # and the run goes red, with the way to move it, rather than a green job whose warning no one read for three weeks.

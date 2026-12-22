@@ -27,8 +27,9 @@ for part in "${parts[@]}"; do
   [[ "$built" == "$revision" ]] || refuse "$ref was built from ${built:-a commit it does not name}, not $revision"
 done
 
-before=unknown
-docker pull -q "$prefix/twes-in-api:master" >/dev/null 2>&1 && before=$(built_from "$prefix/twes-in-api:master")
+# Only what the last line says moved: one that could not be read is moved all the same, by hand, and said.
+if why=$(docker pull -q "$prefix/twes-in-api:master" 2>&1 >/dev/null); then before=$(built_from "$prefix/twes-in-api:master")
+else before="one that could not be read (${why%%$'\n'*})"; fi
 for part in "${parts[@]}"; do
   docker buildx imagetools create -t "$prefix/twes-in-$part:master" "$prefix/twes-in-$part:sha-$revision" >/dev/null \
     || refuse "the registry did not take :master for $part (logged in with write:packages?); parts before it moved"

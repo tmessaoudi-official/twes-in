@@ -68,10 +68,16 @@ done
 echo "publish: $release written"
 [[ "$moves_master" == yes ]] || { echo "publish: :master left where it is (--no-master: a release's own branch)"; exit 0; }
 
-# A :master naming a commit this checkout does not hold (a shallow clone, a rewritten history) is not followed: kept.
+# A :master naming a commit this checkout does not hold (a shallow clone, a rewritten history) is not followed: kept. There
+# is none only when the registry says it holds none, in the words of either way docker keeps its images; a cut or a limit
+# says nothing of it, and moving it then could take staging back.
 current=''
-if docker pull -q "$prefix/twes-in-api:master" >/dev/null 2>&1; then
+if why=$(docker pull -q "$prefix/twes-in-api:master" 2>&1 >/dev/null); then
   current=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$prefix/twes-in-api:master")
+elif [[ "$why" != *"/twes-in-api:master: not found"* && "$why" != *"manifest unknown"* ]]; then
+  echo "publish: :master could not be read, so it is not moved: $why"
+  echo "::error title=:master not read::$revision is published and :master left where it is: run this job again, or make point-master COMMIT=$revision (docs/RUNBOOK.md « Point :master »)."
+  exit 1
 fi
 if [[ -n "$current" && "$current" != "$revision" ]] && ! git -C "$root" merge-base --is-ancestor "$current" "$revision"; then
   echo "publish: kept :master at $current, which $revision does not follow"

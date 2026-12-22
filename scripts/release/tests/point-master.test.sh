@@ -13,7 +13,7 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
 # A checkout of two master commits, and a docker answering from the environment: LABEL_REV the commit every sha image
 # says it was built from (the commit asked for when unset), MASTER_REV what :master says, MISSING a part the registry
-# has no image of, REFUSE_CREATE a part whose :master the registry will not take.
+# has no image of, UNREAD why :master itself cannot be read, REFUSE_CREATE a part whose :master the registry will not take.
 fixture() {
   local d; d=$(mktemp -d)
   mkdir -p "$d/repo/scripts/release" "$d/bin"
@@ -26,7 +26,8 @@ fixture() {
 echo "docker $*" >> "$CALLS"
 ref=${@: -1}
 case "$1" in
-  pull) [[ -n "${MISSING:-}" && "$ref" == *"twes-in-$MISSING:sha-"* ]] && { echo "manifest unknown" >&2; exit 1; } ;;
+  pull) [[ -n "${UNREAD:-}" && "$ref" == *:master ]] && { echo "Error response from daemon: $UNREAD" >&2; exit 1; }
+    [[ -n "${MISSING:-}" && "$ref" == *"twes-in-$MISSING:sha-"* ]] && { echo "manifest unknown" >&2; exit 1; } ;;
   image) if [[ "$ref" == *:master ]]; then printf '%s\n' "${MASTER_REV:-}"; else printf '%s\n' "${LABEL_REV:-${ref##*:sha-}}"; fi ;;
   buildx) [[ -n "${REFUSE_CREATE:-}" && "$ref" == *"twes-in-$REFUSE_CREATE:"* ]] && { echo "denied" >&2; exit 1; } ;;
 esac
@@ -50,6 +51,9 @@ check "  all three" 0 0 "$(created "$d")" "3"
 d=$(fixture); echo y > "$d/repo/y"; git -C "$d/repo" add -A; git -C "$d/repo" commit -qm local
 out=$(point "$d" HEAD); check "a commit master does not hold is refused" $? 1 "$out" "origin/master"
 check "  and nothing moves" 0 0 "$(created "$d")" "0"
+
+d=$(fixture); second=$(git -C "$d/repo" rev-parse HEAD)
+out=$(point "$d" HEAD UNREAD="503 Service Unavailable"); check "a :master that could not be read is moved by hand all the same, saying so" $? 0 "$out" "moved from one that could not be read (Error response from daemon: 503 Service Unavailable) to $second"
 
 d=$(fixture)
 out=$(point "$d" nosuchcommit); check "a name that is no commit is refused" $? 1 "$out" "names no commit"
