@@ -49,7 +49,7 @@ aggregated, not compiled into what we distribute, and are not listed here.
 | league/flysystem-async-aws-s3 | 3.31.0 | MIT | runtime |
 | league/flysystem-local | 3.35.3 | MIT | runtime |
 | league/mime-type-detection | 1.17.0 | MIT | runtime |
-| monolog/monolog | 3.12.1 | MIT | runtime |
+| monolog/monolog | 3.14.0 | MIT | runtime |
 | myclabs/deep-copy | 1.14.0 | MIT | dev |
 | nikic/php-parser | 5.9.0 | BSD-3-Clause | dev |
 | openspout/openspout | 5.15.5 | MIT | runtime |
