@@ -35,6 +35,8 @@ final class LiveChangesTest extends ApiTestCase
         $this->salesId = $this->createUser('sales@twes.local', 'password-1234', $this->company, ['customer.read', 'customer.write'], 'member')->getId()->toRfc4122();
         $this->login('sales@twes.local', 'password-1234');
         self::assertResponseIsSuccessful();
+        // The sign-in is said too, as every action on record is: what each case reads is its own request's.
+        $this->publisher->pushed = [];
     }
 
     public function testACreatedGroupIsSaidToTheCompanyAfterItsRowIsStored(): void
