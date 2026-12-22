@@ -27,7 +27,7 @@ use Symfony\Component\Uid\Uuid;
  * What a person sees of where they are signed in, and what they do about it. A session is recorded the first time a
  * request carries it and touched at most every app.session.touch_every after (five minutes as shipped), so listing costs one read per request and a write
  * only now and then. Ending a session never touches the PHP session itself: the request that brings it back is refused
- * (`seen` answers Revoked), which needs no raw session id in this table.
+ * by `RevokedSessionListener`, which reads its record first (`recorded`) and needs no raw session id in this table.
  */
 final readonly class ManageSessions implements DeclaresAuditActions
 {
@@ -55,28 +55,30 @@ final readonly class ManageSessions implements DeclaresAuditActions
     }
 
     /**
+     * Notes that a request carried this session; one ended is left as it is.
+     *
      * @param ?UserSession $known     what `recorded` answered for this session, so a request reads it once
      * @param list<Uuid>   $companies the companies the sign-in holds a proof for, noted on the record as it enters
      *                                each, so a company proved during a request is noted from the next one on
      */
-    public function seen(Uuid $userId, string $sessionId, ?UserSession $known, string $device, string $address, array $companies = []): SessionStanding
+    public function seen(Uuid $userId, string $sessionId, ?UserSession $known, string $device, string $address, array $companies = []): void
     {
         $now = $this->clock->now();
         if (null === $known) {
             // Only a session not yet recorded needs the account itself, so the usual request reads one row and no more.
             $user = $this->users->ofId($userId);
             if (null === $user) {
-                return SessionStanding::Revoked;
+                return;
             }
             $this->sessions->removeOlderThan($user, $now->sub($this->limit()));
             $session = new UserSession($user, $sessionId, $device, $address, $now);
             $session->entered($companies);
             $this->sessions->save($session);
 
-            return SessionStanding::Active;
+            return;
         }
         if ($known->isRevoked()) {
-            return SessionStanding::Revoked;
+            return;
         }
         // Written only when a company is new to it or its last use is old enough to note, never on every request.
         $entered = $known->entered($companies);
@@ -87,8 +89,6 @@ final readonly class ManageSessions implements DeclaresAuditActions
         if ($entered || $due) {
             $this->sessions->save($known);
         }
-
-        return SessionStanding::Active;
     }
 
     /** @return list<SessionEntry> the sessions still within their absolute limit, newest use first */

@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Identity\Application;
 
 use App\Identity\Application\Session\ManageSessions;
-use App\Identity\Application\Session\SessionStanding;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\ValueObject\Email;
 use App\Tests\Support\FakeTransactions;
@@ -48,9 +47,8 @@ final class ManageSessionsTest extends TestCase
 
     public function testTheFirstRequestOfASessionRecordsItWithItsDevice(): void
     {
-        $standing = $this->manage()->seen($this->user->getId(), 'session-a', $this->sessions->ofSessionId('session-a'), 'Firefox on Linux', '203.0.113.7');
+        $this->manage()->seen($this->user->getId(), 'session-a', $this->sessions->ofSessionId('session-a'), 'Firefox on Linux', '203.0.113.7');
 
-        self::assertSame(SessionStanding::Active, $standing);
         self::assertCount(1, $this->sessions->all);
         self::assertSame('Firefox on Linux', $this->sessions->all[0]->getDevice());
         self::assertSame('203.0.113.7', $this->sessions->all[0]->getAddress());
@@ -109,14 +107,19 @@ final class ManageSessionsTest extends TestCase
         self::assertGreaterThan($first, $this->sessions->all[0]->getLastSeenAt(), 'two minutes past a one-minute precision is written');
     }
 
-    public function testAnEndedSessionIsReportedRevokedAndStaysSo(): void
+    public function testAnEndedSessionStaysEndedAndIsNotedNoMore(): void
     {
         $this->manage()->seen($this->user->getId(), 'session-a', $this->sessions->ofSessionId('session-a'), 'Firefox', '203.0.113.7');
         $id = $this->sessions->all[0]->getId();
 
         $this->manage()->end($this->user, $id, 'session-b');
 
-        self::assertSame(SessionStanding::Revoked, $this->manage()->seen($this->user->getId(), 'session-a', $this->sessions->ofSessionId('session-a'), 'Firefox', '203.0.113.7'));
+        $lastSeen = $this->sessions->all[0]->getLastSeenAt();
+        $saves = $this->sessions->saves;
+        $this->clock->modify('+10 minutes');
+        $this->manage()->seen($this->user->getId(), 'session-a', $this->sessions->ofSessionId('session-a'), 'Firefox', '203.0.113.7');
+        self::assertSame($saves, $this->sessions->saves, 'a request bringing it back writes nothing');
+        self::assertEquals($lastSeen, $this->sessions->all[0]->getLastSeenAt());
         self::assertTrue($this->manage()->recorded('session-a')?->isRevoked());
         self::assertNull($this->manage()->recorded('never-seen'));
         self::assertSame(['auth.session_ended'], array_map(static fn ($entry): string => $entry->action, $this->audit->entries));
@@ -134,7 +137,7 @@ final class ManageSessionsTest extends TestCase
 
         $other = new User(Email::fromString('other@example.test'), 'Other', 'fr', new \DateTimeImmutable());
         self::assertFalse($this->manage()->end($other, $id, 'session-z'), 'another account\'s session is not found');
-        self::assertSame(SessionStanding::Active, $this->manage()->seen($this->user->getId(), 'session-a', $this->sessions->ofSessionId('session-a'), 'Firefox', '203.0.113.7'));
+        self::assertFalse($this->sessions->all[0]->isRevoked());
     }
 
     public function testEndingTheOthersKeepsTheCurrentOne(): void
@@ -146,8 +149,10 @@ final class ManageSessionsTest extends TestCase
         $ended = $this->manage()->endOthers($this->user, 'session-b');
 
         self::assertSame(2, $ended);
-        self::assertSame(SessionStanding::Active, $this->manage()->seen($this->user->getId(), 'session-b', $this->sessions->ofSessionId('session-b'), 'x', 'y'));
-        self::assertSame(SessionStanding::Revoked, $this->manage()->seen($this->user->getId(), 'session-a', $this->sessions->ofSessionId('session-a'), 'x', 'y'));
+        self::assertSame(
+            ['session-a' => true, 'session-b' => false, 'session-c' => true],
+            array_map(fn (string $id): ?bool => $this->sessions->ofSessionId($id)?->isRevoked(), ['session-a' => 'session-a', 'session-b' => 'session-b', 'session-c' => 'session-c']),
+        );
         self::assertSame(['auth.sessions_ended'], array_values(array_unique(array_map(static fn ($entry): string => $entry->action, $this->audit->entries))));
     }
 
