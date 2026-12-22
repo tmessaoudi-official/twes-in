@@ -40,7 +40,9 @@ if ($_SERVER['APP_DEBUG']) {
 // the code it tested: a debug-off case answered 500 at sign-in in the snapshot gate's worktree, which keeps its caches.
 // Its loader goes at every run, and the first debug-off case compiles it from the tree as it stands. Its system pool
 // goes too: the pool's namespace follows the project and the container's class, never the vendor's versions, so the new
-// container read serializer metadata another Symfony had exported, which its own classes no longer take back.
+// container read serializer metadata another Symfony had exported, which its own classes no longer take back. So do the
+// files a debug-off kernel takes as they are, whichever run wrote them: the routes, the texts, the templates and the
+// serializer's and the validator's metadata. A route added since was a 404, and one that threw a 500.
 (static function (): void {
     // A racer starts beside K others on one cache directory, after the race's own process ran this guard: removing what
     // they read and write at once would turn the race into one about the cache.
@@ -55,7 +57,14 @@ if ($_SERVER['APP_DEBUG']) {
         if (is_file($directory.'/App_Kernel'.$name.'Container.php')) {
             unlink($directory.'/App_Kernel'.$name.'Container.php');
         }
-        (new Filesystem())->remove($directory.'/pools/system');
+        (new Filesystem())->remove([
+            $directory.'/pools/system',
+            $directory.'/translations',
+            $directory.'/twig',
+            $directory.'/serialization.php',
+            $directory.'/validation.php',
+            ...(glob($directory.'/url_*_routes.php*') ?: []),
+        ]);
     }
 })();
 
