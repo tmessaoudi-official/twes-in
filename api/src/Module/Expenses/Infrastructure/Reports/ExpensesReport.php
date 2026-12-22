@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace App\Module\Expenses\Infrastructure\Reports;
 
+use App\Module\Expenses\Domain\Model\Expense;
+use App\Module\Expenses\Domain\Repository\ExpenseRepository;
+use App\Module\Expenses\Domain\ValueObject\ExpenseSearch;
 use App\Module\Expenses\Domain\ValueObject\ExpenseStatus;
 use App\Module\Expenses\Infrastructure\ApiPlatform\Security\ExpensePermission;
 use App\Module\Expenses\Infrastructure\Module\ExpensesModule;
@@ -20,9 +23,9 @@ use App\Module\Reports\Application\ReportDocument;
 use App\Module\Reports\Application\ReportDrill;
 use App\Module\Reports\Application\ReportPeriod;
 use App\Module\Reports\Application\ReportRow;
-use App\Shared\Infrastructure\Doctrine\KeptRecords;
+use App\Shared\Domain\ValueObject\DateRange;
+use App\Shared\Domain\ValueObject\PageRequest;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\ParameterType;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -36,7 +39,7 @@ final readonly class ExpensesReport implements DeclaresReport
 {
     private const string RECORDED = 'e.company_id = :company AND e.status IN (:recorded, :paid) AND e.expense_date BETWEEN :from AND :to';
 
-    public function __construct(private Connection $connection)
+    public function __construct(private Connection $connection, private ExpenseRepository $expenses)
     {
     }
 
@@ -126,24 +129,22 @@ final readonly class ExpensesReport implements DeclaresReport
         if (!Uuid::isValid($rowKey)) {
             return [];
         }
-        $rows = $this->connection->fetchAllAssociative(
-            'SELECT e.id, e.reference, COALESCE(v.name, e.payee) AS party, e.expense_date, e.amount_gross
-               FROM expense e '.KeptRecords::join('vendor', 'e.vendor_id', 'v').'
-              WHERE '.self::RECORDED.' AND e.category_id = :category
-              ORDER BY e.expense_date, e.reference, e.id
-              LIMIT :limit',
-            $this->params($context, $period) + ['category' => $rowKey, 'limit' => $shown + 1],
-            ['limit' => ParameterType::INTEGER],
+        // The repository reads the category given alone: the list's use case is what adds those under it.
+        $search = new ExpenseSearch(
+            statuses: [ExpenseStatus::Recorded, ExpenseStatus::Paid],
+            categories: [Uuid::fromString($rowKey)],
+            order: ['date' => 'asc'],
+            date: new DateRange($period->from->format('Y-m-d'), $period->to->format('Y-m-d')),
         );
 
-        return array_map(static fn (array $row): ReportDocument => new ReportDocument(
+        return array_map(static fn (Expense $expense): ReportDocument => new ReportDocument(
             'expense',
-            self::text($row['id']),
-            null === $row['reference'] ? null : self::text($row['reference']),
-            null === $row['party'] ? null : self::text($row['party']),
-            self::text($row['expense_date']),
-            self::text($row['amount_gross']),
-        ), $rows);
+            $expense->getId()->toRfc4122(),
+            $expense->getReference(),
+            $expense->getVendor()?->standingFor()->getProfile()->name ?? $expense->getPayee(),
+            $expense->getDate()->format('Y-m-d'),
+            $expense->getAmountGross(),
+        ), $this->expenses->search($context->company->getId(), $search, new PageRequest(1, $shown + 1))->items);
     }
 
     /** @return array<string, string> */
