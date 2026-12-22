@@ -994,6 +994,17 @@ check_served_copy() {
   compose exec -T backup twes-backup served "$word" || say "the backup service did not take what the data check on its copy said"
   say "the data check on the restored copy: $word"
 }
+# A moment written here and dated after now was written on a clock set back since: counted from, it would keep every
+# repair, alert and update silent until that day came. It is taken as now.
+clock_set_back() {
+  local name at
+  for name in started-at woke-at due-ahead; do
+    at=$(recall "$name" 0)
+    [[ "$at" =~ ^[0-9]+$ ]] && ((at > $(now))) || continue
+    say "$name was written on a clock since set back ($(shop_day "$at") $(shop_time "$at")): counted from now"
+    note "$name" "$(now)"
+  done
+}
 # Since when this computer has been awake: its last start, or its last waking, which a tick finds when the tick before
 # it is long past (the ticks come every quarter hour while it is on).
 awake_since() {
@@ -1138,7 +1149,7 @@ clock_off() { # when the computer has been awake since
 }
 
 tick() {
-  local address failing line step t policy window newest current day outcomes why last awake running awake_for section
+  local address failing line step t policy window newest current day outcomes why last awake running awake_for section read_releases=''
   exec 8> "$state/update.lock"
   flock -n 8 || return 0
   [[ -f "$state/lan-host" ]] || { say "not started yet: twes start"; return 0; }
@@ -1150,6 +1161,7 @@ tick() {
     say "the computer slept or was off for $((($(now) - last) / 60)) min: every check waits as after a start"
   fi
   note last-tick "$(now)"
+  clock_set_back
   awake=$(awake_since)
   if on_hold; then say "$(held_why "nothing done until twes hold off")"; return 0; fi
   resume_cut_update held
@@ -1261,8 +1273,8 @@ tick() {
       fi ;;
     auto)
       # A release mending a security defect does not wait for the window: its mark is read only once its tag verifies.
-      # The releases unread (no network), the window's own update says so when it comes.
       if git -C "$root" fetch --quiet --tags origin; then
+        read_releases=yes
         newest=$(git -C "$root" tag --list "$release_tags" --sort=-v:refname | sed -n 1p)
         current=$(tag_of "$(running)")
         if [[ -n "$newest" && "$newest" != "$current" ]] && verified "$newest" "$current" once \
@@ -1279,7 +1291,9 @@ tick() {
       (($(now) - awake >= 1800)) || return 0
       day=$(shop_day "$(now)")
       [[ "$(recall update-tried)" != "$day" ]] || return 0
-      echo "$day" > "$state/update-tried"
+      # The day's try is one that could be made: a line down as the window opens leaves it to the window's next tick.
+      [[ -n "$read_releases" ]] || { say "the releases could not be read (no network?): tried again at the next tick of the window"; return 0; }
+      note update-tried "$day"
       flock -u 8
       update --auto ;;
     *) say "UPDATE_POLICY=$policy: auto, notify or off" ;;
@@ -1317,13 +1331,15 @@ watch_signs() {
     "réponses en erreur du serveur : une partie de l'application échoue, ou quelqu'un cherche à la faire échouer."
 }
 sign_past() { # its name, its count over the hour (empty: not read), the value naming its threshold, its default, subject, what
-  local threshold
+  local threshold since
   [[ "$2" =~ ^[0-9]+$ ]] || return 0
   threshold=$(value "$3")
   [[ "$threshold" =~ ^[0-9]+$ ]] || threshold=$4
   ((10#$2 > 10#$threshold)) || return 0
-  (($(now) - $(recall "sign-$1" 0) >= 3600)) || return 0
-  now > "$state/sign-$1"
+  # Told at a moment still to come: on a clock set back since, so not within the hour.
+  since=$(($(now) - $(recall "sign-$1" 0)))
+  ((since >= 3600 || since < 0)) || return 0
+  note "sign-$1" "$(now)"
   mail_alert "[twes-in $(hostname)] $5 : $2 en une heure" \
     "$2 $6 Le seuil est de $threshold par heure ($3 dans $values). twes status dit ce qui tourne ; les lignes d'accès de l'heure : docker compose logs --since 60m web. Ce courrier revient au plus une fois par heure tant que cela dure."
 }

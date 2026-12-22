@@ -871,6 +871,14 @@ d=$(installed)
 out=$(AGAIN_EXIT=1 ALL_BAD=1 twes "$d" tick); [[ "$out" != *"running: https://localhost"* ]]; check "a repair whose start fails is not said to run" $? 0 "$out" "starting the installation again"
 check "  nor written down as a start" 0 0 "$(cat "$d/etc/state/started-at")" "$((NOON - 7200))"
 check "  and told" 0 0 "$(told)" "installation.unhealthy check=queue"
+# A clock that ran ahead and was set back leaves moments still to come: counted from, every repair, alert and update
+# would stay silent until that day.
+for name in woke-at started-at; do
+  d=$(installed); echo $((NOON + 30 * 86400)) > "$d/etc/state/$name"; echo $((NOON - 900)) > "$d/etc/state/last-tick"
+  out=$(ALL_BAD=1 twes "$d" tick); check "$name on a clock since set back: said" $? 0 "$out" "$name was written on a clock since set back"
+  out=$(AT=$((NOON + 900)) ALL_BAD=1 twes "$d" tick); check "  unhealthy at the next tick: started again" $? 0 "$(deployed)" "--again"
+  check "    and told" 0 0 "$(told)" "installation.unhealthy"
+done
 d=$(installed); echo $((NOON - 300)) > "$d/etc/state/started-at"
 out=$(ALL_BAD=1 twes "$d" tick); [[ "$(deployed)" != *--again* && "$(told)" != *installation.unhealthy* ]]
 check "  never within ten minutes of a start: it may still be settling" $? 0 "$(deployed)" ""
@@ -970,6 +978,10 @@ out=$(OUTCOMES="due-age -3000 ran\n" twes "$d" tick)
 out=$(AT=$((NOON + 900)) OUTCOMES="due-age 60 ran\n" twes "$d" tick)
 for k in 2 3 4 5 6 7; do out=$(AT=$((NOON + 900 * k)) OUTCOMES="due-age -60 ran\n" twes "$d" tick); done; [[ "$(told)" != *backup_stopped* ]]
 check "  once heard again, a later moment ahead is counted afresh" $? 0 "$(told)" ""
+d=$(installed); echo $((NOON + 30 * 86400)) > "$d/etc/state/due-ahead"
+out=$(OUTCOMES="due-age -3000 ran\n" twes "$d" tick)
+for k in 1 2 3 4 5 6 7; do out=$(AT=$((NOON + 900 * k)) OUTCOMES="due-age -3000 ran\n" twes "$d" tick); done
+check "  first read so on a clock itself set back since: counted from now" 0 0 "$(told)" "installation.backup_stopped"
 d=$(installed)
 out=$(OUTCOMES_DOWN=1 twes "$d" tick); check "a backup service that does not answer: told" $? 0 "$(told)" "installation.backup_stopped"
 
@@ -1066,6 +1078,12 @@ out=$(BAD=$NEW BACKUP_LABEL=$LABEL twes "$d" tick)
 out=$(AT=$((NOON + 600)) BACKUP_LABEL=$LABEL twes "$d" tick); [[ "$(deployed)" != *"--release"* ]]; check "auto tries once a day" $? 0 "$(deployed)" ""
 echo $((NOON + 86400 - 900)) > "$d/etc/state/last-tick" # on all day, ticking
 out=$(AT=$((NOON + 86400)) BACKUP_LABEL=$LABEL twes "$d" tick); check "  and never again a release that failed here" $? 0 "$out" "applied only by hand"
+# The day's one try is a try that could be made: a line down as the window opens leaves the window's next tick its own.
+d=$(installed); twes "$d" policy auto 13:00-14:00 >/dev/null
+from=$(git -C "$d/twes-in" remote get-url origin); git -C "$d/twes-in" remote set-url origin "$TMPDIR/no-such-origin"
+out=$(BACKUP_LABEL=$LABEL twes "$d" tick); check "auto with the line down as the window opens: tried again at its next tick" $? 0 "$out" "tried again at the next tick of the window"
+git -C "$d/twes-in" remote set-url origin "$from"
+out=$(AT=$((NOON + 900)) BACKUP_LABEL=$LABEL twes "$d" tick); check "  applied then" $? 0 "$out" "updated to $NEW"
 
 # A release its tag marks as mending a security defect (tag-release.sh --security) does not wait for the window: under
 # auto it is applied at the next tick, the developer mailed and the owners told, whom the application mails.
@@ -1126,6 +1144,9 @@ check "  the web tier's hour read" 0 0 "$(deployed)" "logs --no-log-prefix --sin
 d=$(installed); out=$(WEB_LOG="$(weblog 11 502)" twes "$d" tick); check "server errors (5xx) past the threshold: mailed" $? 0 "$(subject)" "Erreurs du serveur (5xx) : 11 en une heure"
 d=$(installed); out=$(WEB_LOG="$(weblog 10 503)$(weblog 200 404)" twes "$d" tick); [[ -z "$(mailed)" ]]; check "  ten, and any number of 404s: nothing" $? 0 "$(mailed)" ""
 d=$(installed); out=$(SIGN_INS_EXIT=1 twes "$d" tick); check "the journal unread: said, nothing mailed, the tick goes on" $? 0 "$(cat "$d/etc/state/twes.log")" "sign-ins not read"
+
+d=$(installed); echo $((NOON + 30 * 86400)) > "$d/etc/state/sign-lockouts"
+out=$(SIGN_INS="failed=0 locked=9" twes "$d" tick); check "a sign last told on a clock since set back: told" $? 0 "$(subject)" "Comptes verrouillés : 9 en une heure"
 
 # twes doctor --network: what the developer reads at the shop before choosing how it is reached from outside. It runs
 # before anything is installed, changes nothing, and a probe that answers nothing says so on its own line.

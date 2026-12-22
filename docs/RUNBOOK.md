@@ -542,7 +542,9 @@ again there (`before_last_period`). Nothing is lost; nothing new is numbered unt
    company's accountant what the law there wants (an open question, stable-release plan row S1.9b).
 6. Backups need nothing: a step whose last success is dated after now is read as never done, so the next half-hourly
    run takes a full backup, the copy and the read-back again; `twes tick` counts the schedule's silence from the tick
-   that first read its last word dated ahead, and alerts after an hour and a half of it as usual.
+   that first read its last word dated ahead, and alerts after an hour and a half of it as usual. What `twes` itself
+   wrote on the wrong clock (its last start, its last wake) is counted from now at the next tick, said in
+   `state/twes.log`, so its repairs, alerts and updates go on.
 
 ## The database does not answer
 
