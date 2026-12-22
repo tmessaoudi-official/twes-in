@@ -9,7 +9,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Identity\Infrastructure\Mail\SecurityNoticeToMail;
 use App\Tests\Support\FakeAuthenticator;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -82,6 +84,23 @@ final class PasskeyTest extends ApiTestCase
         $this->postJson('/api/auth/mfa/verify', ['code' => $codes[0]]);
 
         self::assertResponseIsSuccessful();
+    }
+
+    /** What its owner reads in the mail is the name their list shows. */
+    #[TestWith(['   ', 'Passkey'])]
+    #[TestWith(['  Phone ', 'Phone'])]
+    public function testTheMailNamesAPasskeyAsItIsKept(string $typed, string $kept): void
+    {
+        $this->createUser('someone@twes.local', self::PASSWORD);
+        $this->login('someone@twes.local', self::PASSWORD);
+
+        $this->postJson('/api/auth/mfa/passkeys', ['name' => $typed, 'credential' => (new FakeAuthenticator())->register($this->creationOptions())]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertSame($kept, $this->stringAt($this->section($this->json(), 'passkey'), 'name'));
+        $told = array_values(array_filter($this->queued(), static fn (object $message): bool => $message instanceof SecurityNoticeToMail));
+        self::assertInstanceOf(SecurityNoticeToMail::class, $told[0] ?? null);
+        self::assertSame($kept, $told[0]->passkeyName);
     }
 
     public function testAnotherPasskeyIssuesNoNewCodesAndCannotRegisterTheSameCredentialTwice(): void

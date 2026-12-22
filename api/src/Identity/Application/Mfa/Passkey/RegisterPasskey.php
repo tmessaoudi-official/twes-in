@@ -73,7 +73,7 @@ final readonly class RegisterPasskey implements DeclaresAuditActions
                 'passkey' => $passkey->getId()->toRfc4122(),
                 'recoveryCodesIssued' => $first,
             ]));
-            $this->notices->tell($user->getId(), SecurityChange::PasskeyAdded, $name);
+            $this->notices->tell($user->getId(), SecurityChange::PasskeyAdded, $passkey->getName());
 
             return new RegisteredPasskey($passkey, $codes);
         });
