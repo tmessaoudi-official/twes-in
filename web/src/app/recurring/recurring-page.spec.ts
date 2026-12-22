@@ -292,7 +292,7 @@ describe('RecurringPage', () => {
       expect(q('recurring-r1')?.textContent).toContain('Tous les 3 mois');
     });
 
-    it('says nothing more of a refusal already said in words, the demo\'s own', async () => {
+    it("says nothing more of a refusal already said in words, the demo's own", async () => {
       api.revise.mockRejectedValue(refusedByTheDemo(new RecurringRefused('not_found')));
       await open();
 
