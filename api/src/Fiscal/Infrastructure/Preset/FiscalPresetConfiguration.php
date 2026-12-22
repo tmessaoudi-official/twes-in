@@ -11,6 +11,7 @@ namespace App\Fiscal\Infrastructure\Preset;
 
 use App\Fiscal\Application\Preset\FiscalPreset;
 use App\Fiscal\Application\Preset\IdentifierPart;
+use App\Fiscal\Application\Preset\IdentifierRules;
 use App\Fiscal\Application\Preset\PresetInvoiceFields;
 use App\Fiscal\Application\Preset\PresetParties;
 use App\Fiscal\Domain\Calculation\RoundingPoint;
@@ -72,7 +73,7 @@ final class FiscalPresetConfiguration implements ConfigurationInterface
                         // The text under the field showing the example, which a refusal of the shape points to.
                         ->scalarNode('hint_key')->isRequired()->cannotBeEmpty()->end()
                         ->scalarNode('example')->isRequired()->cannotBeEmpty()->end()
-                        ->arrayNode('required_for')->scalarPrototype()->end()->end()
+                        ->arrayNode('required_for')->enumPrototype()->values([IdentifierRules::COMPANY, IdentifierRules::BUSINESS_CUSTOMER])->end()->end()
                         ->enumNode('check')->values(array_map(static fn (IdentifierCheck $check) => $check->value, IdentifierCheck::cases()))->end()
                         // Second ways in beside the check, each for the numbers starting with its prefix (La Poste's SIRETs).
                         ->arrayNode('check_alternatives')

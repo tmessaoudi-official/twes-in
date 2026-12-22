@@ -282,6 +282,7 @@ final class YamlFiscalPresetsTest extends TestCase
         yield 'a stamp rule on corrections that does not exist' => ['corrections.stamp', 'refunded', 'stamp'];
         yield 'no stamp rule on corrections' => ['corrections', self::REMOVE, 'corrections'];
         yield 'a document language the product does not speak' => ['document_languages', ['de'], 'document_languages'];
+        yield 'a holder the product does not know' => ['identifiers.0.required_for', ['company', 'busines_customer'], 'required_for'];
         yield 'a numbering format without its sequence' => ['numbering.invoice.format', 'FAC-{YYYY}', 'format'];
         yield 'a numbering format with a token the product does not know' => ['numbering.invoice.format', 'FAC-{DD}-{SEQ}', 'format'];
         yield 'a reset period that does not exist' => ['numbering.invoice.reset', 'weekly', 'reset'];
