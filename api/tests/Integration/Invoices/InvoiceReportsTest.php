@@ -145,6 +145,26 @@ final class InvoiceReportsTest extends KernelTestCase
         self::assertSame([], $this->documents(TakingsReport::class, '2026-09-01', '2026-09-21', 'x1'));
     }
 
+    /** A day opens its documents wherever it falls in the longest period an operator may let a report read. */
+    public function testADayFarIntoALongPeriodOpensItsDocuments(): void
+    {
+        $from = new \DateTimeImmutable('2016-09-10');
+        foreach ([1_000 => 'FAC-K', 3_659 => 'FAC-L'] as $place => $number) {
+            $day = $from->modify(\sprintf('+%d days', $place))->format('Y-m-d');
+            $this->pay($this->issued($number, 'Hôtel Dar Zarrouk', $day, 0, '100.000'), $day, '100');
+        }
+        $this->em()->clear();
+        $to = $from->modify('+3659 days')->format('Y-m-d');
+
+        $rows = $this->rowsWith($this->report(TakingsReport::class, '2016-09-10', $to), 'total');
+
+        self::assertSame(['d1000', 'd3659'], array_keys($rows));
+        self::assertSame([['FAC-K', '100.000']], $this->documents(TakingsReport::class, '2016-09-10', $to, 'd1000'));
+        self::assertSame([['FAC-L', '100.000']], $this->documents(TakingsReport::class, '2016-09-10', $to, 'd3659'));
+        self::assertSame([], $this->documents(TakingsReport::class, '2016-09-10', $to, 'd3660'), 'a place past the period');
+        self::assertSame([], $this->documents(TakingsReport::class, '2016-09-10', $to, 'd'.str_repeat('9', 40)), 'a place no period reaches');
+    }
+
     public function testWhatEachCustomerOwesTodayByHowLateAddsUpToTheHomesOutstanding(): void
     {
         $this->issued('FAC-N', 'Nabeul Bois', '2026-09-15', 30, '1200.000');
