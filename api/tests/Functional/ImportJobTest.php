@@ -20,6 +20,8 @@ use App\Module\Products\Domain\Model\ProductCategory;
 use App\Settings\Domain\Model\Setting;
 use App\Settings\Domain\ValueObject\SettingAddress;
 use App\Shared\Application\RealtimePublisher;
+use App\Shared\Infrastructure\ApiPlatform\Output\StorageFullProblem;
+use App\Shared\Infrastructure\Http\ReceivedFile;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Repository\EstablishmentRepository;
 use App\Tests\Support\RecordingRealtimePublisher;
@@ -162,6 +164,24 @@ final class ImportJobTest extends ApiTestCase
         $this->uploadFile($this->companyPath().'/import-jobs/product-categories', 'categories.pdf', 'x', 'file', ['mode' => 'create']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(0, $this->deliverQueued());
+    }
+
+    /**
+     * A file the server could not take in is refused in words, though the key naming the attempt is read before the
+     * route: a disk with no room says so, and a file cut short is asked for again.
+     */
+    public function testAFileTheServerCouldNotReceiveIsRefusedInWordsAndQueuesNothing(): void
+    {
+        $path = $this->companyPath().'/import-jobs/product-categories';
+
+        $this->uploadNotReceived($path, 'categories.csv', \UPLOAD_ERR_CANT_WRITE, ['mode' => 'create']);
+        self::assertResponseStatusCodeSame(507);
+        self::assertSame(StorageFullProblem::TYPE, $this->json()['type'] ?? null);
+
+        $this->uploadNotReceived($path, 'categories.csv', \UPLOAD_ERR_PARTIAL, ['mode' => 'create']);
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(ReceivedFile::NOT_RECEIVED, $this->refusalOf('file')[0]);
         self::assertSame(0, $this->deliverQueued());
     }
 

@@ -67,7 +67,8 @@ final class Submissions
 
     /**
      * What a submission asked: its method, its path and its body. A file is read by its name and content, since the
-     * browser draws a new multipart boundary for each sending of the same form.
+     * browser draws a new multipart boundary for each sending of the same form; one the server could not receive has no
+     * content, and is told by what stopped it, for the route to refuse in words.
      */
     public static function fingerprintOf(Request $request): string
     {
@@ -77,7 +78,7 @@ final class Submissions
         $files = [];
         foreach (self::flatten($request->files->all()) as $field => $file) {
             $files[$field] = $file instanceof UploadedFile
-                ? [$file->getClientOriginalName(), hash_file('sha256', $file->getPathname())]
+                ? [$file->getClientOriginalName(), $file->isValid() ? hash_file('sha256', $file->getPathname()) : $file->getError()]
                 : null;
         }
         ksort($files);

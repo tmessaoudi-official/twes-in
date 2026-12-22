@@ -364,6 +364,21 @@ abstract class ApiTestCase extends WebTestCase
     }
 
     /**
+     * A file the server could not take in, as PHP hands one over: its name and what stopped it (`UPLOAD_ERR_…`), and no
+     * bytes anywhere.
+     *
+     * @param array<string, string> $parameters
+     */
+    protected function uploadNotReceived(string $path, string $name, int $error, array $parameters = []): void
+    {
+        $this->client->request('POST', $path, $parameters, ['file' => new UploadedFile('', $name, null, $error, true)], [
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_'.strtoupper(str_replace('-', '_', CsrfRequestListener::HEADER)) => self::CSRF_TOKEN,
+            Submissions::KEY_SERVER => Uuid::v4()->toRfc4122(),
+        ]);
+    }
+
+    /**
      * A file sent to be imported or previewed as the screen sends it, `POST …/import-jobs/{subject}`, and run at once as
      * the import worker would: a request between the two would boot the kernel again, and the queue held in memory
      * with it. The client's answer stays the request's own, a 202 once queued, and json() reads the ended job's report
