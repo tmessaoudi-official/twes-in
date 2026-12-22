@@ -786,9 +786,11 @@ update() {
   [[ -z "$previous" ]] || put update-in-progress "$newest $previous $label" \
     || { say "$state/update-in-progress could not be written (is the disk full?): nothing changed"; return 1; }
   step
-  git -C "$root" checkout --quiet --detach "$newest"
+  # deploy.sh writes releases/starting just before it touches a container: a failure without it changed nothing here.
+  rm -f "$records/starting"
   failure=''
-  if LAN_HOST=$address bash "$deploy" --release "$values" && { step; failure=$(deep_health 18) || only_start_steps "$failure"; }; then
+  if git -C "$root" checkout --quiet --detach "$newest"; then LAN_HOST=$address bash "$deploy" --release "$values" || code=$?; else code=1; fi
+  if ((code == 0)) && { step; failure=$(deep_health 18) || only_start_steps "$failure"; }; then
     rm -f "$state/update-in-progress"
     step_end
     say "updated to $newest"
@@ -808,17 +810,41 @@ update() {
     return 0
   fi
   step_end "failed after"
-  failure=${failure:-the start}
-  echo "$newest" >> "$state/failed-releases"
+  if ((code != 0)) && [[ ! -e "$records/starting" ]]; then release_not_started "$newest" "$previous" "$code"; return 1; fi
+  # The checks' own names are read by the developer in either language; the start is said in each one's.
+  why=${failure:-le démarrage} failure=${failure:-the start}
+  listed "$newest" failed-releases || append failed-releases "$newest"
   if [[ -z "$previous" ]]; then
     alert installation.update_failed "Installation de $newest en échec" \
-      "La première installation de $newest ne répond pas (en échec : $failure). Rien d'autre ne tournait sur cet ordinateur." \
+      "La première installation de $newest ne répond pas (en échec : $why). Rien d'autre ne tournait sur cet ordinateur." \
       "version=$newest" "previous=-" "label=-"
     return 1
   fi
   say "$newest is unhealthy ($failure): starting $current again on the current schema"
-  take_back "$newest" "$previous" "$label" "$address" "ne répondait pas (en échec : $failure)" annulée
+  take_back "$newest" "$previous" "$label" "$address" "ne répondait pas (en échec : $why)" annulée
   return 1
+}
+
+# A release whose start was never tried: its images did not come (75, deploy.sh's own status for it), or deploy.sh refused
+# what it was given (a secret left empty, a master key to set). No container was touched, so what ran still runs, and it
+# says nothing of the release, which the next try takes again. Mailed to the developer alone: nothing changed in the shop.
+release_not_started() { # the release, the commit running or nothing, deploy.sh's status
+  local why current='' what="L'installation de $1" stays="Rien ne tourne encore sur cet ordinateur : relancez twes install."
+  if (($3 == 75)); then
+    say "$1 could not be downloaded: nothing changed, the next try takes it again"
+    why="ses images n'ont pas pu être téléchargées (coupure du réseau, ou registre qui ne répond pas)"
+  else
+    say "$1 was refused before anything started (read the line above): nothing changed, the next try takes it again"
+    why="elle a été refusée avant de démarrer ; twes update, lancé à la main, affiche le motif"
+  fi
+  if [[ -n "$2" ]]; then
+    current=$(tag_of "$2")
+    what="La mise à jour vers $1"
+    stays="Rien n'a été changé, $current tourne toujours. Elle sera reprise à la prochaine fenêtre de mise à jour (twes policy auto), ou dès que vous lancez twes update."
+    # Left written down when the checkout does not go back: the next start or tick takes the shop back from there.
+    git -C "$root" checkout --quiet --force --detach "$2" && rm -f "$state/update-in-progress"
+  fi
+  mail_alert "[twes-in $(hostname)] $what n'a pas commencé" "$what n'a pas commencé : $why. $stays"
 }
 
 # The release the shop ran before an update, started again on the current schema, and everyone told: the update is

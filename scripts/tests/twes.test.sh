@@ -661,6 +661,34 @@ out=$(EDGE_FAILS=99 BACKUP_LABEL=$LABEL twes "$d" update); check "  one that nev
 d=$(installed)
 out=$(EDGE_FAILS=2 twes "$d" tick); check "  after a tick's own repair too" $? 0 "$(cat "$d/etc/state/twes.log")" "healthy again once started again"
 [[ "$(told)" != *installation.unhealthy* && -z "$(mailed)" ]]; check "    nobody told" $? 0 "$(told)$(mailed)" ""
+
+# A release whose start was never tried says nothing of the release: nothing is taken back, and the next try takes it.
+d=$(installed); twes "$d" policy auto 13:00-14:00 >/dev/null
+out=$(FETCH_CUT=1 BACKUP_LABEL=$LABEL twes "$d" tick); check "a download the network cut: said as such" $? 1 "$out" "$NEW could not be downloaded: nothing changed"
+[[ "$(at_tag "$d")" == "$OLD" ]]; check "  the checkout back on the release that runs" $? 0 "$(at_tag "$d")" ""
+[[ "$(deployed)" != *--again* ]]; check "  which was never stopped, so not started again" $? 0 "$(deployed)" ""
+[[ ! -e "$d/etc/state/update-in-progress" ]] && ! grep -qsx "$NEW" "$d/etc/state/failed-releases"; check "  not written down as cut short or as failed" $? 0 "$(ls "$d/etc/state")" ""
+check "  the developer mailed what happened" 0 0 "$(mailed)" "ses images n'ont pas pu être téléchargées"
+[[ "$(told)" != *installation.* ]]; check "  the operators not told of a rollback that was none" $? 0 "$(told)" ""
+echo $((NOON + 86400 - 900)) > "$d/etc/state/last-tick" # on all day, ticking
+out=$(AT=$((NOON + 86400)) BACKUP_LABEL=$LABEL twes "$d" tick); check "  the next day's window takes it" $? 0 "$out" "updated to $NEW"
+d=$(installed)
+out=$(REFUSES=1 BACKUP_LABEL=$LABEL twes "$d" update); check "a release refused before anything started: no failure of its own either" $? 1 "$out" "$NEW was refused before anything started"
+[[ "$(at_tag "$d")" == "$OLD" && ! -e "$d/etc/state/failed-releases" && "$(deployed)" != *--again* ]]; check "  the shop as it was" $? 0 "$(at_tag "$d") $(deployed)" ""
+# A start that did fail is the release's own, and says so in the mail's language.
+d=$(installed)
+out=$(RELEASE_EXIT=1 BACKUP_LABEL=$LABEL twes "$d" update); check "a release that does not start: taken back" $? 1 "$out" "$NEW is unhealthy (the start)"
+check "  written down as failed" 0 0 "$(cat "$d/etc/state/failed-releases")" "$NEW"
+check "  the mail in French" 0 0 "$(mailed)" "ne répondait pas (en échec : le démarrage)"
+[[ "$(mailed)" != *"the start"* ]]; check "    throughout" $? 0 "$(mailed)" ""
+d=$(shop)
+out=$(RELEASE_EXIT=1 twes "$d" update); check "  a first install's too" $? 1 "$(mailed)" "ne répond pas (en échec : le démarrage)"
+d=$(shop)
+out=$(FETCH_CUT=1 twes "$d" update); check "a first install's download cut: said, nothing written down as failed" $? 1 "$(mailed)[$(cat "$d/etc/state/failed-releases" 2>/dev/null)]" "L'installation de $NEW n'a pas commencé : ses images n'ont pas pu être téléchargées"
+# install runs update in a condition, where a failing line is passed over: a checkout that does not move is said.
+d=$(installed); mkdir "$d/twes-in/two"; echo mine > "$d/twes-in/two/file"
+out=$(BACKUP_LABEL=$LABEL twes "$d" update); check "a checkout git cannot move: nothing deployed" $? 1 "$out" "nothing changed"
+[[ "$(deployed)" != *--release* && "$(at_tag "$d")" == "$OLD" ]]; check "  at the release that runs" $? 0 "$(at_tag "$d") $(deployed)" ""
 # signed releases
 d=$(UNPINNED=1 shop)
 out=$(twes "$d" pin-key "$TMPDIR/release-key.asc"); check "pin-key: the release key pinned, its fingerprint said" $? 0 "$out" "$DEV"

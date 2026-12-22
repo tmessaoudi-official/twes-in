@@ -25,7 +25,10 @@
 # it is, untracked files included. The values file must be readable by its owner alone, and it takes the place of the
 # committed development .env, which compose would otherwise read for any value the file lacks.
 # A deployment by digest is written down in releases/ beside the values: <commit>.env, the images it ran, which is what a
-# rollback deploys again, and a line of history, which is what staging-follow.sh compares with.
+# rollback deploys again, and a line of history, which is what staging-follow.sh compares with. releases/starting names a
+# release from the moment its containers are touched until they answer: a deployment that failed without writing it changed
+# nothing, which scripts/onprem/twes reads. Images that could not be fetched end it with 75 (sysexits.h's EX_TEMPFAIL),
+# since trying again is what mends that; every other failure with 1.
 set -euo pipefail
 usage() {
   echo "Usage: deploy.sh --release <values file> | --staging <values file> <release file> | --build <values file> | --again <values file>" >&2
@@ -302,7 +305,7 @@ for part in api web database; do
   else
     # Its own progress shown, on stderr where whatever reads this script's output never takes it: a first install
     # downloads for minutes, and a quiet pull read as a hang.
-    docker pull "$image" >&2
+    docker pull "$image" >&2 || { echo "deploy: $image could not be fetched: read docker's answer above; nothing was started" >&2; exit 75; }
   fi
   built=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")
   [[ "$built" == "$revision" ]] || refuse "$image was built from ${built:-a commit it does not name}, not $revision"
@@ -316,6 +319,7 @@ export TWES_API_IMAGE=${release_value[TWES_API_IMAGE]} TWES_WEB_IMAGE=${release_
 export TWES_DATABASE_IMAGE=${release_value[TWES_DATABASE_IMAGE]}
 echo "deploy: $revision ($way), by digest"
 cd "$root"
+[[ "$mode" == --again ]] || echo "$revision" > "$records/starting"
 if ! docker compose --env-file "$values" "${files[@]}" -f compose.release.yaml "${extra[@]}" up -d --no-build --wait; then
   echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) failed $revision $way" >> "$records/history"
   echo "deploy: $revision did not start; the last line of $records/history before this one names what ran" >&2
@@ -329,4 +333,5 @@ if [[ "$mode" != --again ]]; then
   mv -f "$records/$revision.env.new" "$records/$revision.env"
 fi
 echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $done_word $revision $way" >> "$records/history"
+[[ "$mode" == --again ]] || rm -f "$records/starting"
 echo "deploy: $revision running; written down in $records"

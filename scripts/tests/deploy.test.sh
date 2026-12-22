@@ -163,6 +163,16 @@ check "each image is pulled by its digest first" 0 0 "$(tr '\n' ' ' < "$TMPDIR/d
 check "and the release is written down beside the values" 0 0 "$(cat "$(dirname "$e")/releases/$head.env" 2>&1)" "TWES_WEB_IMAGE=ghcr.invalid/o/twes-in-web@sha256:$DIGEST"
 check "  with a line of history" 0 0 "$(tail -1 "$(dirname "$e")/releases/history" 2>&1)" "deployed $head release"
 
+# releases/starting tells a release that failed from one that was never tried: twes takes the shop back from the first and
+# leaves the second for its next try.
+d=$(repo); e=$(envfile); head=$(git -C "$d" rev-parse HEAD); annotate "$d" "$(release_lines "$head")"; s=$(dirname "$e")/releases/starting
+out=$(STARTING=$s run "$d" --release "$e"); check "the release being started is written down while its containers start" 0 0 "$(cat "$TMPDIR/starting.seen")" "$head"
+[[ ! -e "$s" ]]; check "  and no longer once they answer" $? 0 "$out" ""
+out=$(COMPOSE_EXIT=1 run "$d" --release "$e"); check "  it stays when they do not" $? 1 "$(cat "$s" 2>&1)" "$head"
+rm -f "$s"; lines=$(wc -l < "$(dirname "$e")/releases/history")
+out=$(PULL_CUT=1 run "$d" --release "$e"); check "an image that cannot be fetched: 75, which says to try again" $? 75 "$out" "could not be fetched: read docker's answer above; nothing was started"
+[[ -z "$(called)" && ! -e "$s" && "$(wc -l < "$(dirname "$e")/releases/history")" == "$lines" ]]; check "  nothing started, nothing written down as failed" $? 0 "$(called)" ""
+
 d=$(repo); e=$(envfile)
 out=$(run "$d" --release "$e"); check "a lightweight tag, which names no image, is refused" $? 1 "$out" "annotated"
 [[ -z "$(called)" ]]; check "and nothing starts" $? 0 "" ""
@@ -273,6 +283,7 @@ check "  and is written down" 0 0 "$(tail -1 "$(dirname "$e")/releases/history" 
 d=$(repo); e=$(onprem_values); head=$(git -C "$d" rev-parse HEAD); annotate "$d" "$(release_lines "$head")"; run "$d" --release "$e" >/dev/null
 k=$(dirname "$e")/releases/$head.env; touch -d @1700000000 "$k"; was=$(stat -c '%i %Y' "$k")
 run "$d" --again "$e" >/dev/null; check "a start again writes nothing in the record it read" 0 0 "[$(stat -c '%i %Y' "$k")]" "[$was]"
+out=$(STARTING=$(dirname "$e")/releases/starting run "$d" --again "$e"); check "  nor that a release is being started" 0 0 "$(cat "$TMPDIR/starting.seen")" "none"
 run "$d" --release "$e" >/dev/null; [[ "$(stat -c %i "$k")" != "${was% *}" && ! -e "$k.new" ]]; check "  a deployment writes it whole, beside it, then moves it there" $? 0 "$(ls "$(dirname "$k")")" ""
 : > "$k"
 out=$(run "$d" --again "$e"); check "a record found empty names what writes it again" $? 1 "$out" "is empty (a disk once full, or a power cut): deploy the release again with --release"
