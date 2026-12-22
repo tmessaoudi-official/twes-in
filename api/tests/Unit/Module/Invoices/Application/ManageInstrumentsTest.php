@@ -33,9 +33,11 @@ use App\Module\Invoices\Domain\ValueObject\InvoiceLineDetails;
 use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use App\Shared\Domain\ValueObject\PaymentMethod;
 use App\Shared\Domain\ValueObject\PrintSettings;
+use App\Tenancy\Application\Closing\OpenBooks;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\FakeTransactions;
 use App\Tests\Support\InMemoryAuditTrail;
+use App\Tests\Support\InMemoryCompanies;
 use App\Tests\Support\InMemoryCustomerCredits;
 use App\Tests\Support\InMemoryCustomers;
 use App\Tests\Support\InMemoryEstablishments;
@@ -79,8 +81,8 @@ final class ManageInstrumentsTest extends TestCase
         $this->instruments = new InMemoryPaymentInstruments();
         $this->audit = new InMemoryAuditTrail($this->transactions);
         $credits = new InMemoryCustomerCredits();
-        $this->payments = new ManagePayments($this->invoices, $credits, $this->transactions, ShippedFiscalPresets::scales(), $this->audit, $this->clock, $this->instruments);
-        $credit = new ManageCustomerCredit($credits, new InMemoryCustomers(), $this->invoices, $this->transactions, ShippedFiscalPresets::scales(), $this->audit, $this->clock);
+        $this->payments = new ManagePayments($this->invoices, $credits, $this->transactions, ShippedFiscalPresets::scales(), $this->audit, $this->clock, new OpenBooks(InMemoryCompanies::holding($this->company, $this->globex)), $this->instruments);
+        $credit = new ManageCustomerCredit($credits, new InMemoryCustomers(), $this->invoices, $this->transactions, ShippedFiscalPresets::scales(), $this->audit, $this->clock, new OpenBooks(InMemoryCompanies::holding($this->company, $this->globex)));
         $this->manage = new ManageInstruments($this->invoices, $this->instruments, $this->payments, $credit, $this->transactions, ShippedFiscalPresets::scales(), $this->audit, $this->clock);
     }
 

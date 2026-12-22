@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Tenancy\Application\Numbering;
 
 use App\Shared\Application\Transactions;
+use App\Tenancy\Application\Closing\OpenBooks;
 use App\Tenancy\Domain\Exception\InvalidNumbering;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
@@ -29,6 +30,7 @@ final readonly class AllocateNumber
         private NumberingSeriesRepository $series,
         private Transactions $transactions,
         private ClockInterface $clock,
+        private OpenBooks $books,
     ) {
     }
 
@@ -50,7 +52,7 @@ final readonly class AllocateNumber
         $now = $this->clock->now();
         $day = $now->setTimezone(new \DateTimeZone($company->getTimezone()));
         // Every numbered document takes its day here, so this one refusal keeps each of them out of a closed period.
-        $company->assertOpenOn($day);
+        $this->books->admit($company, $day);
         $number = $series->allocate($day, $now);
         $this->series->save($series);
 

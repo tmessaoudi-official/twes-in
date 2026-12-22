@@ -54,6 +54,7 @@ use App\Shared\Domain\ValueObject\KeptWording;
 use App\Shared\Domain\ValueObject\PrintSettings;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Infrastructure\Intl\LibPhoneNumbers;
+use App\Tenancy\Application\Closing\OpenBooks;
 use App\Tenancy\Application\Establishment\EstablishmentDetails;
 use App\Tenancy\Application\Establishment\ManageEstablishments;
 use App\Tenancy\Application\Numbering\AllocateNumber;
@@ -63,6 +64,7 @@ use App\Tenancy\Domain\Model\Establishment;
 use App\Tests\Support\AllowingSaleStock;
 use App\Tests\Support\FakeTransactions;
 use App\Tests\Support\InMemoryAuditTrail;
+use App\Tests\Support\InMemoryCompanies;
 use App\Tests\Support\InMemoryCompanyLogos;
 use App\Tests\Support\InMemoryDeliveryNotes;
 use App\Tests\Support\InMemoryEstablishments;
@@ -124,7 +126,7 @@ final class DeliveryNoteWorkflowTest extends TestCase
         $this->workflow = new DeliveryNoteWorkflow(
             $this->notes,
             new RepositoryInvoicedLines($this->invoices),
-            new AllocateNumber($this->series, $this->transactions, $this->clock),
+            new AllocateNumber($this->series, $this->transactions, $this->clock, new OpenBooks(InMemoryCompanies::holding($this->company, $this->globex))),
             $this->transactions,
             new DeliveryNoteTotals(ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::scales()),
             $this->events,

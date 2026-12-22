@@ -16,6 +16,7 @@ use App\Module\Invoices\Domain\Repository\InvoiceRepository;
 use App\Module\Invoices\Domain\ValueObject\PaymentDetails;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\ValueObject\PaymentMethod;
+use App\Tenancy\Application\Closing\OpenBooks;
 use App\Tenancy\Domain\Model\Company;
 use Symfony\Component\Uid\Uuid;
 
@@ -32,6 +33,7 @@ final readonly class CashInvoicesInBulk
         private CheckInvoicesInBulk $check,
         private ManagePayments $payments,
         private Transactions $transactions,
+        private OpenBooks $books,
     ) {
     }
 
@@ -46,7 +48,6 @@ final readonly class CashInvoicesInBulk
     public function cash(Company $company, array $rows, PaymentMethod $method, \DateTimeImmutable $day, ?string $reference, ?Uuid $actorUserId): string
     {
         return $this->transactions->run(function () use ($company, $rows, $method, $day, $reference, $actorUserId): string {
-            $company->assertOpenOn($day);
             $ids = array_column($rows, 'id');
             // Held in one order whoever cashes, so two people cashing overlapping selections wait rather than deadlock.
             $held = $ids;
@@ -54,6 +55,7 @@ final readonly class CashInvoicesInBulk
             foreach ($held as $id) {
                 $this->invoices->lockedOfIdInCompany($id, $company->getId());
             }
+            $this->books->admit($company, $day);
 
             $now = [];
             foreach ($this->check->check($company, BulkAction::Pay, $ids, day: $day) as $row) {

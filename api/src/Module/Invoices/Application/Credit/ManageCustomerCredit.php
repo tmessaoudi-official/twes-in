@@ -31,6 +31,7 @@ use App\Module\Invoices\Domain\Repository\InvoiceRepository;
 use App\Module\Invoices\Domain\ValueObject\PaymentDetails;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\ValueObject\PaymentMethod;
+use App\Tenancy\Application\Closing\OpenBooks;
 use App\Tenancy\Domain\Model\Company;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
@@ -57,6 +58,7 @@ final readonly class ManageCustomerCredit implements DeclaresAuditActions
         private CurrencyScales $scales,
         private AuditTrail $audit,
         private ClockInterface $clock,
+        private OpenBooks $books,
     ) {
     }
 
@@ -92,7 +94,7 @@ final readonly class ManageCustomerCredit implements DeclaresAuditActions
     {
         return $this->transactions->run(function () use ($company, $invoiceId, $details, $actorUserId): CustomerCreditEntry {
             $invoice = $this->invoices->ofIdInCompany($invoiceId, $company->getId()) ?? throw new InvoiceNotFound();
-            $company->assertOpenOn($details->date);
+            $this->books->admit($company, $details->date);
             $customer = $this->customer($company, $invoice->getCustomer()->getId());
             $now = $this->clock->now();
             $today = $now->setTimezone(new \DateTimeZone($company->getTimezone()));
@@ -129,6 +131,7 @@ final readonly class ManageCustomerCredit implements DeclaresAuditActions
             $customer = $invoice->getCustomer();
             $now = $this->clock->now();
             $today = $now->setTimezone(new \DateTimeZone($company->getTimezone()));
+            $this->books->admit($company, $today);
             $balance = Decimal::of($this->credits->lockedBalance($company->getId(), $customer->getId()));
             if (null === $amount) {
                 // As much as fits: what is due, or the whole balance when that is less.

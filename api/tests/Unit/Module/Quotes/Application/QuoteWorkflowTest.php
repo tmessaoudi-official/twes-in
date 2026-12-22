@@ -41,10 +41,12 @@ use App\Shared\Application\Receivers\ChooseReceiver;
 use App\Shared\Application\Receivers\ReceiverChoice;
 use App\Shared\Domain\ValueObject\PrintSettings;
 use App\Shared\Domain\ValueObject\Receiver;
+use App\Tenancy\Application\Closing\OpenBooks;
 use App\Tenancy\Application\Numbering\AllocateNumber;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\FakeTransactions;
 use App\Tests\Support\InMemoryAuditTrail;
+use App\Tests\Support\InMemoryCompanies;
 use App\Tests\Support\InMemoryCompanyLogos;
 use App\Tests\Support\InMemoryEstablishments;
 use App\Tests\Support\InMemoryNumberingSeries;
@@ -95,7 +97,7 @@ final class QuoteWorkflowTest extends TestCase
         $this->change = new ChangeSettings($catalog, $settings, $resolve, new InMemoryAuditTrail($settingTransactions = new FakeTransactions()), $this->clock, $settingTransactions, new \App\Tests\Support\RecordingDomainEvents(), new \App\Shared\Application\Phones\TypedPhones(new \App\Shared\Infrastructure\Intl\LibPhoneNumbers(new \Symfony\Component\Translation\IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new \App\Tests\Support\RecordingLiveChanges());
         $this->workflow = new QuoteWorkflow(
             $this->quotes = new InMemoryQuotes(),
-            new AllocateNumber($series, $transactions, $this->clock),
+            new AllocateNumber($series, $transactions, $this->clock, new OpenBooks(InMemoryCompanies::holding($this->company, $this->globex))),
             $transactions,
             new QuoteTotals(ShippedFiscalPresets::vatRoundingPoints(), ShippedFiscalPresets::scales()),
             $this->audit,

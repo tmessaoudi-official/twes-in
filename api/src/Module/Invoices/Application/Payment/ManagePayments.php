@@ -29,6 +29,7 @@ use App\Module\Invoices\Domain\ValueObject\PaymentDetails;
 use App\Shared\Application\Effect;
 use App\Shared\Application\Effects;
 use App\Shared\Application\Transactions;
+use App\Tenancy\Application\Closing\OpenBooks;
 use App\Tenancy\Domain\Model\Company;
 use BcMath\Number;
 use Psr\Clock\ClockInterface;
@@ -53,6 +54,7 @@ final readonly class ManagePayments implements DeclaresAuditActions
         private CurrencyScales $scales,
         private AuditTrail $audit,
         private ClockInterface $clock,
+        private OpenBooks $books,
         private ?PaymentInstrumentRepository $instruments = null,
         private ?Effects $effects = null,
     ) {
@@ -67,7 +69,7 @@ final readonly class ManagePayments implements DeclaresAuditActions
     {
         return $this->transactions->run(function () use ($company, $invoiceId, $details, $actorUserId): Payment {
             $invoice = $this->invoices->lockedOfIdInCompany($invoiceId, $company->getId()) ?? throw new InvoiceNotFound();
-            $company->assertOpenOn($details->date);
+            $this->books->admit($company, $details->date);
             $now = $this->clock->now();
             $today = $now->setTimezone(new \DateTimeZone($company->getTimezone()));
             $payment = $invoice->recordPayment($details, $today, $this->scales->of($company->getCurrency()), $actorUserId, $now);
@@ -88,7 +90,7 @@ final readonly class ManagePayments implements DeclaresAuditActions
             $invoice = $this->invoices->lockedOfIdInCompany($invoiceId, $company->getId()) ?? throw new InvoiceNotFound();
             $payment = $invoice->payment($paymentId) ?? throw new PaymentNotFound();
             // A payment of a closed period stays in it: taking it out would change books already closed.
-            $company->assertOpenOn($payment->getDate());
+            $this->books->admit($company, $payment->getDate());
             // The money a credit note gave back was paid: taking the payment away would count it twice.
             if ($this->credits->hasGivenBack($company->getId(), $invoice->getId())) {
                 throw new InvoiceTransitionRefused(\sprintf('The invoice %s gave money back through a credit note: its payments are kept.', $invoice->getNumber() ?? $invoice->getId()->toRfc4122()), 'payment_kept_credited', ['reference' => $invoice->getNumber() ?? $invoice->getId()->toRfc4122()]);

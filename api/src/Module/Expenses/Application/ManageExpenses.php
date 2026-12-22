@@ -49,6 +49,7 @@ use App\Shared\Domain\Service\Tree;
 use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
 use App\Shared\Domain\ValueObject\PaymentMethod;
+use App\Tenancy\Application\Closing\OpenBooks;
 use App\Tenancy\Domain\Model\Company;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
@@ -87,6 +88,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
         private VatRoundingPoints $points,
         private RecordVersions $versions,
         private ReadSetting $settings,
+        private OpenBooks $books,
     ) {
     }
 
@@ -232,7 +234,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
         return $this->transactions->run(function () use ($company, $id, $actorUserId): Expense {
             $expense = $this->get($company, $id);
             // Entering it in the books dates it there: a closed period takes no vendor invoice.
-            $company->assertOpenOn($expense->getDate());
+            $this->books->admit($company, $expense->getDate());
             // A draft put back from the bin after a merge still names the vendor merged away, which the merge never moved:
             // the books and the withholding certificates would keep the duplicate.
             $vendor = $expense->getVendor();
@@ -261,7 +263,7 @@ final readonly class ManageExpenses implements DeclaresAuditActions
     {
         return $this->transactions->run(function () use ($company, $id, $method, $paidOn, $actorUserId, $withholdingRate, $operationCode): Expense {
             $expense = $this->get($company, $id);
-            $company->assertOpenOn($paidOn);
+            $this->books->admit($company, $paidOn);
             $now = $this->clock->now();
             $rate = $withholdingRate ?? $this->suggestedWithholdingRate($company, $expense);
             $expense->pay($method, $paidOn, $now->setTimezone(new \DateTimeZone($company->getTimezone())), $now, $rate, $this->scales->of($company->getCurrency()), $operationCode);

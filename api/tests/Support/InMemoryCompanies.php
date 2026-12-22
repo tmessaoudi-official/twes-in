@@ -24,6 +24,14 @@ final class InMemoryCompanies implements CompanyRepository
     /** @var list<Company> whose owners were told it is soon removed */
     private array $removalTold = [];
 
+    public static function holding(Company ...$companies): self
+    {
+        $held = new self();
+        $held->companies = array_values($companies);
+
+        return $held;
+    }
+
     public function ofId(Uuid $id): ?Company
     {
         foreach ($this->companies as $company) {
@@ -36,6 +44,11 @@ final class InMemoryCompanies implements CompanyRepository
     }
 
     public function lockedOfId(Uuid $id): ?Company
+    {
+        return $this->ofId($id);
+    }
+
+    public function sharedOfId(Uuid $id): ?Company
     {
         return $this->ofId($id);
     }

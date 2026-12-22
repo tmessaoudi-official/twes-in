@@ -75,12 +75,14 @@ use App\Shared\Domain\ValueObject\PrintSettings;
 use App\Shared\Domain\ValueObject\Receiver;
 use App\Shared\Domain\ValueObject\WatermarkIntensity;
 use App\Shared\Domain\ValueObject\WatermarkSpread;
+use App\Tenancy\Application\Closing\OpenBooks;
 use App\Tenancy\Application\Numbering\AllocateNumber;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\ValueObject\CompanyProfile;
 use App\Tests\Support\AllowingSaleStock;
 use App\Tests\Support\FakeTransactions;
 use App\Tests\Support\InMemoryAuditTrail;
+use App\Tests\Support\InMemoryCompanies;
 use App\Tests\Support\InMemoryCompanyLogos;
 use App\Tests\Support\InMemoryCustomerCredits;
 use App\Tests\Support\InMemoryDepositQuotes;
@@ -124,6 +126,7 @@ final class InvoiceWorkflowTest extends TestCase
     private InMemoryDepositQuotes $quotes;
     private Company $company;
     private Company $globex;
+    private InMemoryCompanies $companies;
 
     protected function setUp(): void
     {
@@ -145,7 +148,8 @@ final class InvoiceWorkflowTest extends TestCase
         $resolve = new ResolveSettings($catalog, $settings);
         $this->read = new ReadSetting($resolve);
         $this->change = new ChangeSettings($catalog, $settings, $resolve, new InMemoryAuditTrail($settingTransactions = new FakeTransactions()), $this->clock, $settingTransactions, new RecordingDomainEvents(), new \App\Shared\Application\Phones\TypedPhones(new \App\Shared\Infrastructure\Intl\LibPhoneNumbers(new \Symfony\Component\Translation\IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new \App\Tests\Support\RecordingLiveChanges());
-        $numbers = new AllocateNumber($this->series, $this->transactions, $this->clock);
+        $this->companies = InMemoryCompanies::holding($this->company, $this->globex);
+        $numbers = new AllocateNumber($this->series, $this->transactions, $this->clock, new OpenBooks($this->companies));
         $this->workflow = new InvoiceWorkflow(
             $this->invoices,
             $numbers,
@@ -752,6 +756,7 @@ final class InvoiceWorkflowTest extends TestCase
     {
         new ProvisionCompany(ShippedFiscalPresets::presets(), $this->taxes, $this->units, $this->establishments, $this->series, ShippedFiscalPresets::scales(), $this->clock)
             ->handle($atelier = new Company('Atelier', 'FR', 'EUR', 'fr', 'Europe/Paris', new \DateTimeImmutable()));
+        $this->companies->companies[] = $atelier;
         $atelier->reviseProfile(new CompanyProfile(legalName: 'Atelier SARL', identifiers: ['siren' => '732829320', 'siret' => '73282932000074'], addressLine1: '12 rue des Forges', postalCode: '69007', city: 'Lyon'), new \DateTimeImmutable());
         $now = $this->clock->now();
         $customer = Customer::create($atelier, 'CLI-0001', new CustomerProfile(CustomerKind::Company, 'Garage Martin', identifiers: ['siren' => '542065479'], billingAddress: new PostalAddress('3 avenue Foch', null, '75016', 'Paris', 'FR')), null, new CustomerTaxRegime('FR', 'standard', 'fiscal.regime.standard', [], null, 0, $now), [], $now);

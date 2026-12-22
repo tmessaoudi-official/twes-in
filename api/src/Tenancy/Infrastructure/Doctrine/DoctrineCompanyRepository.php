@@ -40,15 +40,25 @@ final readonly class DoctrineCompanyRepository implements CompanyRepository
 
     public function lockedOfId(Uuid $id): ?Company
     {
+        return $this->heldOfId($id, LockMode::PESSIMISTIC_WRITE);
+    }
+
+    public function sharedOfId(Uuid $id): ?Company
+    {
+        return $this->heldOfId($id, LockMode::PESSIMISTIC_READ);
+    }
+
+    private function heldOfId(Uuid $id, LockMode $lock): ?Company
+    {
         $company = $this->entityManager->createQueryBuilder()
             ->select('c')
             ->from(Company::class, 'c')
             ->where('c.id = :id')
             ->setParameter('id', $id, 'uuid')
             ->getQuery()
-            // SELECT … FOR UPDATE, which Doctrine refuses outside a transaction; the refresh hint replaces whatever an
+            // SELECT … FOR UPDATE or FOR SHARE, which Doctrine refuses outside a transaction; the refresh hint replaces whatever an
             // earlier read of the row in this request left in memory with what the lock just read.
-            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->setLockMode($lock)
             ->setHint(Query::HINT_REFRESH, true)
             ->getOneOrNullResult();
 

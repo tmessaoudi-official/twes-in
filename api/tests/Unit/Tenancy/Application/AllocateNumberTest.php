@@ -10,12 +10,14 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Tenancy\Application;
 
 use App\Fiscal\Application\Company\ProvisionCompany;
+use App\Tenancy\Application\Closing\OpenBooks;
 use App\Tenancy\Application\Numbering\AllocateNumber;
 use App\Tenancy\Application\Numbering\NoNumberingSeries;
 use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Domain\Model\Establishment;
 use App\Tenancy\Domain\Model\NumberingSeries;
 use App\Tests\Support\FakeTransactions;
+use App\Tests\Support\InMemoryCompanies;
 use App\Tests\Support\InMemoryEstablishments;
 use App\Tests\Support\InMemoryNumberingSeries;
 use App\Tests\Support\InMemoryTaxComponents;
@@ -42,7 +44,7 @@ final class AllocateNumberTest extends TestCase
         new ProvisionCompany(ShippedFiscalPresets::presets(), new InMemoryTaxComponents(), new InMemoryUnits(), $establishments, $this->series, ShippedFiscalPresets::scales(), $clock)
             ->handle($this->company = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable()));
         $this->head = $establishments->ofCompany($this->company->getId())[0];
-        $this->allocate = new AllocateNumber($this->series, $this->transactions, $clock);
+        $this->allocate = new AllocateNumber($this->series, $this->transactions, $clock, new OpenBooks(InMemoryCompanies::holding($this->company)));
     }
 
     public function testANumberIsTakenOnTheCompanysOwnDayInsideTheTransaction(): void

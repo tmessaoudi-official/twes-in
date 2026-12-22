@@ -28,9 +28,11 @@ use App\Module\Invoices\Domain\ValueObject\InvoiceStatus;
 use App\Module\Invoices\Domain\ValueObject\PaymentDetails;
 use App\Shared\Domain\ValueObject\PaymentMethod;
 use App\Shared\Domain\ValueObject\PrintSettings;
+use App\Tenancy\Application\Closing\OpenBooks;
 use App\Tenancy\Domain\Model\Company;
 use App\Tests\Support\FakeTransactions;
 use App\Tests\Support\InMemoryAuditTrail;
+use App\Tests\Support\InMemoryCompanies;
 use App\Tests\Support\InMemoryCustomerCredits;
 use App\Tests\Support\InMemoryEstablishments;
 use App\Tests\Support\InMemoryInvoices;
@@ -68,7 +70,7 @@ final class ManagePaymentsTest extends TestCase
         $this->invoices = new InMemoryInvoices();
         $this->invoices->transactions = $this->transactions;
         $this->audit = new InMemoryAuditTrail($this->transactions);
-        $this->payments = new ManagePayments($this->invoices, new InMemoryCustomerCredits(), $this->transactions, ShippedFiscalPresets::scales(), $this->audit, $this->clock);
+        $this->payments = new ManagePayments($this->invoices, new InMemoryCustomerCredits(), $this->transactions, ShippedFiscalPresets::scales(), $this->audit, $this->clock, new OpenBooks(InMemoryCompanies::holding($this->company, $this->globex)));
     }
 
     public function testAPaymentIsRecordedOnTheCompanysDayInOneTransactionAndAudited(): void
