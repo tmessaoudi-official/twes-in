@@ -43,6 +43,11 @@ class StaticLoader implements TranslateLoader {
           customer: 'Un client',
         },
         always: 'Toujours',
+        validity: {
+          between: 'du {{from}} au {{to}}',
+          from: 'à partir du {{from}}',
+          until: 'jusqu’au {{to}}',
+        },
         active: 'Actif',
         inactive: 'Désactivé',
         errors: { invalid: 'Le tarif est refusé.' },
@@ -196,7 +201,18 @@ describe('PriceListsPage', () => {
     expect(query('price-list-Public')!.textContent).toContain('Toujours');
     const line = query('price-list-Gros')!.textContent!.replace(/\s+/g, ' ');
     expect(line).toContain('Un groupe de clients · Revendeurs');
-    expect(line).toContain('2026-01-01 → 2026-12-31');
+    expect(line).toContain('du 01/01/2026 au 31/12/2026');
+  });
+
+  it('says a period left open at one end as the end it has', async () => {
+    lists.set([
+      { ...everyone, validFrom: '2026-01-05', validTo: null },
+      { ...wholesale, validFrom: null, validTo: '2026-02-28' },
+    ]);
+    const { query } = await render();
+
+    expect(query('price-list-Public')!.textContent).toContain('à partir du 05/01/2026');
+    expect(query('price-list-Gros')!.textContent).toContain('jusqu’au 28/02/2026');
   });
 
   it('keeps the lists when the customer groups could not be read, naming them under the title', async () => {

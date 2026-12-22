@@ -15,6 +15,8 @@ import { ProductSubstitutesSection } from './product-substitutes';
 import type { ProductSubstituteRow } from '../products-types';
 import { announceSaved } from '../../shared/testing/live';
 import { provideQuietFeedback } from '../../shared/testing/feedback';
+import { FormatFacade } from '../../shared/i18n/format-facade';
+import { figuresIn } from '../../shared/testing/format';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 
@@ -73,6 +75,7 @@ describe('ProductSubstitutesSection', () => {
     TestBed.configureTestingModule({
       imports: [ProductSubstitutesSection],
       providers: [
+        { provide: FormatFacade, useValue: figuresIn() },
         ...provideQuietFeedback(),
         provideHttpClient(),
         provideHttpClientTesting(),

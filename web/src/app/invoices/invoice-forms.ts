@@ -2,7 +2,7 @@
 
 import { FormArray, FormControl, FormGroup, type ValidatorFn, Validators } from '@angular/forms';
 import type { FieldValue, FormDescriptor, FormField, FormValues } from '../shared/form/form-types';
-import { atScale } from '../shared/i18n/format';
+import { atScale, decimalsOf, plainDecimal } from '../shared/i18n/format';
 import { filterValues, idValues, rangeParams } from '../shared/list/list-filters';
 import type { ListDescriptor, ListQuery } from '../shared/list/list-types';
 import { AMOUNT_WIDTH } from '../shared/list/list-view';
@@ -48,11 +48,6 @@ const PRICE_PATTERN = /^(0|[1-9][0-9]{0,9})([.][0-9]{1,4})?$/;
 const RATE_PATTERN = /^(100([.]0{1,3})?|[1-9]?[0-9]([.][0-9]{1,3})?)$/;
 /** An amount as the API takes it: at most twelve digits, then at most three decimals. */
 const AMOUNT_PATTERN = '(0|[1-9][0-9]{0,11})([.][0-9]{1,3})?';
-
-/** A quantity without the zeros the API pads it with, "2.000" as "2", so a unit counting none accepts it back. */
-function plainQuantity(value: string): string {
-  return value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value;
-}
 
 /**
  * What a list shows for a document on the company's day `today` (YYYY-MM-DD): an issued or partly paid invoice whose
@@ -595,11 +590,7 @@ function fitsUnit(options: InvoiceOptions): ValidatorFn {
   return (control) => {
     const line = control as LineGroup;
     const unit = options.units.find((each) => each.id === line.controls.unitId.value);
-    const decimals = (typedText(line.controls.quantity.value).split('.')[1] ?? '').replace(
-      /0+$/,
-      '',
-    );
-    return unit !== undefined && decimals.length > unit.decimals
+    return unit !== undefined && decimalsOf(typedText(line.controls.quantity.value)) > unit.decimals
       ? { quantityDecimals: true }
       : null;
   };
@@ -687,7 +678,7 @@ function storedUnitAmount(line: InvoiceLine | null, options: InvoiceOptions): st
     return null;
   const unit = unitAmountOfLine(
     line.discountAmount,
-    plainQuantity(line.quantity),
+    plainDecimal(line.quantity),
     options.currencyScale,
   );
   return unit === null ? null : atScale(unit, options.currencyScale);
@@ -781,7 +772,7 @@ export function lineGroup(
         nonNullable: true,
         validators: [notBlank, Validators.maxLength(DESCRIPTION_MAX)],
       }),
-      quantity: new FormControl(line === null ? '1' : plainQuantity(line.quantity), {
+      quantity: new FormControl(line === null ? '1' : plainDecimal(line.quantity), {
         nonNullable: true,
         validators: [notBlank, matches(QUANTITY_PATTERN), positive],
       }),
@@ -796,7 +787,7 @@ export function lineGroup(
       discountRate: new FormControl(
         line === null
           ? (customer?.defaultDiscountRate ?? '')
-          : plainQuantity(line.discountRate ?? ''),
+          : plainDecimal(line.discountRate ?? ''),
         { nonNullable: true, validators: [matches(RATE_PATTERN)] },
       ),
       discountAmount: new FormControl(
@@ -855,7 +846,7 @@ export function lineGroup(
     if (whole !== discountAmount.value) discountAmount.setValue(whole);
   });
   if (line?.sourceLeft != null) {
-    SOURCE_LEFT.set(group, plainQuantity(line.sourceLeft));
+    SOURCE_LEFT.set(group, plainDecimal(line.sourceLeft));
     group.updateValueAndValidity();
   }
   return group;

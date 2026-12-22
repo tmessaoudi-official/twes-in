@@ -17,6 +17,7 @@ import { Session } from '../../shared/session/session';
 import { ProductScanCard, type ProductScanCardData } from './product-scan-card';
 import { ProductsApi, ProductsRefused } from '../products-api';
 import type { ProductScan } from '../products-types';
+import { figuresIn } from '../../shared/testing/format';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -95,7 +96,7 @@ describe('ProductScanCard', () => {
         { provide: AuthFacade, useValue: auth },
         { provide: Session, useValue: auth },
         { provide: ProductsApi, useValue: { scan, products } },
-        { provide: FormatFacade, useValue: { day: (value: string) => value } },
+        { provide: FormatFacade, useValue: { ...figuresIn(), day: (value: string) => value } },
       ],
     });
   });

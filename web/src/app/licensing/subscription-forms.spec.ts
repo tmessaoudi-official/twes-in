@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { declaredPayment, paymentForm, paymentFormValues, today } from './subscription-forms';
+import { declaredPayment, paymentForm, paymentFormValues } from './subscription-forms';
 
 describe('the payment form', () => {
   it('asks for what the API requires, and for the amount in the shape it accepts', () => {
@@ -12,6 +12,8 @@ describe('the payment form', () => {
       'method',
       'paidOn',
     ]);
+    // A comma or a point, as every other amount is typed.
+    expect(byId['amount'].kind).toBe('decimal');
     // Three decimals at most, as every amount in this API.
     expect(new RegExp(`^${byId['amount'].pattern}$`).test('600.000')).toBe(true);
     expect(new RegExp(`^${byId['amount'].pattern}$`).test('600.0000')).toBe(false);
@@ -23,16 +25,22 @@ describe('the payment form', () => {
     ]);
   });
 
-  it('starts on cash, today, with nothing filled in', () => {
-    expect(paymentFormValues()).toEqual({
-      amount: '',
-      method: 'cash',
-      paidOn: today(),
-      reference: '',
-      note: '',
-    });
-    // A day in the browser's own zone, not a UTC one: the person filling it in is in the company's.
-    expect(today(new Date(2026, 0, 1, 0, 30))).toBe('2026-01-01');
+  it('starts on cash, on the company’s day, with nothing filled in', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      // Already the 2nd in Kiritimati while Greenwich is on the 1st, and still the 31st in Midway.
+      vi.setSystemTime(new Date('2026-09-01T10:30:00Z'));
+      expect(paymentFormValues('Pacific/Kiritimati')).toEqual({
+        amount: '',
+        method: 'cash',
+        paidOn: '2026-09-02',
+        reference: '',
+        note: '',
+      });
+      expect(paymentFormValues('Pacific/Midway')['paidOn']).toBe('2026-08-31');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('carries the currency from the subscription, never from what was typed', () => {

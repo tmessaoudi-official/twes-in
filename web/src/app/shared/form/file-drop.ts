@@ -8,12 +8,14 @@ import {
   input,
   output,
   signal,
+  Injector,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { sizeText, typeNames } from './file-limits';
 import type { FieldError } from './form-builder';
 import { typedText } from './typed-text';
+import { FormatFacade } from '../i18n/format-facade';
 
 /**
  * A file chosen by clicking or by dropping it on the zone, in place of the browser's own file button. It says what it
@@ -89,6 +91,7 @@ export class FileDrop {
   protected readonly over = signal(false);
   protected readonly refusal = signal<string | null>(null);
   private readonly translate = inject(TranslateService);
+  private readonly injector = inject(Injector);
 
   private readonly tokens = computed(() =>
     this.accept()
@@ -161,6 +164,9 @@ export class FileDrop {
   }
 
   private sizeText(bytes: number): string {
-    return sizeText(this.translate, bytes);
+    // The format is read only for a limit that is no whole number of megabytes: most zones need no session.
+    return sizeText(this.translate, bytes, (value) =>
+      this.injector.get(FormatFacade).decimal(value),
+    );
   }
 }

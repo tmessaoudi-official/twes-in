@@ -176,11 +176,11 @@
           <span>
             {{ chip.labelKey | translate }} :
             @if (chip.kind === 'range') {
-              {{ chipRange(chip) }}
+              <bdi>{{ chipRange(chip) }}</bdi>
             } @else if (chip.valueKey) {
               {{ chip.valueKey | translate }}
             } @else {
-              {{ chip.valueText }}
+              <bdi>{{ chip.valueText }}</bdi>
             }
           </span>
           <button
@@ -230,7 +230,7 @@
                 @if (currentViewId() === view.id) {
                   <mat-icon aria-hidden="true">check</mat-icon>
                 }
-                {{ view.name }}
+                <bdi>{{ view.name }}</bdi>
               </button>
               <button
                 mat-icon-button
@@ -460,9 +460,10 @@
                   [class]="column.align === 'end' ? 'tabular-nums' : ''"
                   [attr.data-testid]="'list-card-value-' + column.id"
                 >
-                  <ng-container
-                    *ngTemplateOutlet="cardCell; context: { $implicit: row, column: column }"
-                  />
+                  <bdi
+                    ><ng-container
+                      *ngTemplateOutlet="cardCell; context: { $implicit: row, column: column }"
+                  /></bdi>
                 </dd>
               </dl>
             }
@@ -516,7 +517,7 @@
                     @if (cellTemplates().get(column.id); as template) {
                       <ng-container *ngTemplateOutlet="template; context: { $implicit: row }" />
                     } @else {
-                      <bdi>{{ column.value(row) }}</bdi>
+                      <bdi>{{ written(column, row) }}</bdi>
                     }
                   </dd>
                 }
@@ -649,7 +650,7 @@
                     [class.twes-value-end]="column.align === 'end'"
                     [class.twes-value-wraps]="column.wraps === true"
                     [attr.data-testid]="'list-link-' + descriptor().rowId(row)"
-                    >{{ column.value(row) }}</a
+                    >{{ written(column, row) }}</a
                   >
                 }
               } @else if (cellTemplates().get(column.id); as template) {
@@ -660,7 +661,7 @@
                   dir="auto"
                   [class.twes-value-end]="column.align === 'end'"
                   [class.twes-value-wraps]="column.wraps === true"
-                  >{{ column.value(row) }}</span
+                  >{{ written(column, row) }}</span
                 >
               }
             </td>
@@ -821,19 +822,19 @@
       [attr.data-testid]="'list-link-' + descriptor().rowId(row)"
     >
       @if (slotted && !cellTemplates().has(column.id)) {
-        <span class="twes-value" dir="auto">{{ column.value(row) }}</span>
+        <span class="twes-value" dir="auto">{{ written(column, row) }}</span>
       } @else {
         @if (cellTemplates().get(column.id); as template) {
           <ng-container *ngTemplateOutlet="template; context: { $implicit: row }" />
         } @else {
-          <bdi>{{ column.value(row) }}</bdi>
+          <bdi>{{ written(column, row) }}</bdi>
         }
       }
     </a>
   } @else if (cellTemplates().get(column.id); as template) {
     <ng-container *ngTemplateOutlet="template; context: { $implicit: row }" />
   } @else {
-    <bdi>{{ column.value(row) }}</bdi>
+    <bdi>{{ written(column, row) }}</bdi>
   }
 </ng-template>
 
@@ -852,6 +853,7 @@
         [attr.data-testid]="testId"
       >
         <mat-icon aria-hidden="true">{{ action.icon }}</mat-icon>
+        <!-- value-direction: a text in the screen's language, which reads in the screen's direction -->
         {{ label }}
       </a>
     } @else if (action.link; as link) {
@@ -863,6 +865,7 @@
         [attr.data-testid]="testId"
       >
         <mat-icon aria-hidden="true">{{ action.icon }}</mat-icon>
+        <!-- value-direction: a text in the screen's language, which reads in the screen's direction -->
         {{ label }}
       </a>
     } @else {
@@ -874,6 +877,7 @@
         [attr.data-testid]="testId"
       >
         <mat-icon aria-hidden="true">{{ action.icon }}</mat-icon>
+        <!-- value-direction: a text in the screen's language, which reads in the screen's direction -->
         {{ label }}
       </button>
     }
@@ -1076,6 +1080,7 @@
   @if (cellTemplates().get(column.id); as template) {
     <ng-container *ngTemplateOutlet="template; context: { $implicit: row }" />
   } @else {
-    {{ column.value(row) }}
+    <!-- value-direction: each slot drawing a value sets it apart, the cell a column declared included -->
+    {{ written(column, row) }}
   }
 </ng-template>

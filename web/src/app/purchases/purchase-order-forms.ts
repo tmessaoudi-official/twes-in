@@ -16,6 +16,7 @@ import {
   type PurchaseOrderSortKey,
 } from './purchases-types';
 import { typedText } from '../shared/form/typed-text';
+import { plainDecimal } from '../shared/i18n/format';
 
 /** What a list or a header shows: « En retard » for an awaited order the API says is past its expected day and grace. */
 export function shownOrderStatus(order: PurchaseOrderRow): PurchaseOrderShownStatus {
@@ -31,11 +32,6 @@ const TEXT_MAX = 5000;
 export const QUANTITY_PATTERN = '(0|[1-9][0-9]{0,10})([.][0-9]{1,3})?';
 /** A price or a cost as the API takes it: at most ten digits, then at most four decimals. */
 export const PRICE_PATTERN = '(0|[1-9][0-9]{0,9})([.][0-9]{1,4})?';
-
-/** A decimal without the zeros the API pads it with, "2.000" as "2", so what was saved and what is typed compare. */
-export function plainDecimal(value: string): string {
-  return value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value;
-}
 
 const SORT_KEYS: Readonly<Record<string, PurchaseOrderSortKey>> = {
   number: 'number',

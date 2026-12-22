@@ -34,7 +34,7 @@
             · <bdi>{{ 'purchase_history.invoice' | translate: { number: row.invoice } }}</bdi>
           }
           @if (row.quantity !== null) {
-            · {{ 'purchase_history.quantity' | translate: { quantity: (row.quantity | measure) } }}
+            · {{ 'purchase_history.quantity' | translate: { quantity: (row.quantity | quantity) } }}
           }
         </span>
       </li>

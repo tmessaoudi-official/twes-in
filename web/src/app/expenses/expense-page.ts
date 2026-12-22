@@ -26,7 +26,7 @@ import { RecordChanged } from '../shared/form/record-changed';
 import { buildFormGroup } from '../shared/form/form-builder';
 import type { FormValues } from '../shared/form/form-types';
 import { todayIn } from '../shared/i18n/format';
-import { AmountPipe, DayPipe, MomentPipe } from '../shared/i18n/format-pipes';
+import { AmountPipe, DayPipe, MomentPipe, QuantityPipe } from '../shared/i18n/format-pipes';
 import { SCHEDULE_TEXTS } from '../shared/schedule/schedule-texts';
 import { StatusBadge } from '../shared/ui/status-badge';
 import {
@@ -83,6 +83,7 @@ import { refusedError, sayRefusal } from '../shared/form/refusal-words';
 import { saidAlready } from '../shared/errors/said-already';
 import { refusalKey } from '../shared/errors/unknown-refusal';
 import { FileRemovals } from '../shared/records/file-removals';
+import { FileSizePipe } from '../shared/files/file-size-pipe';
 
 /**
  * One expense: a draft to fill in, revise, attach receipts to and record; a recorded one to pay. A new expense takes
@@ -107,6 +108,8 @@ import { FileRemovals } from '../shared/records/file-removals';
     AmountPipe,
     DayPipe,
     MomentPipe,
+    QuantityPipe,
+    FileSizePipe,
   ],
   templateUrl: './expense-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -260,7 +263,10 @@ export class ExpensePage {
     const options = this.options();
     return (this.current()?.taxes ?? []).map((tax) => ({
       ...tax,
-      name: options === null ? tax.code : billTaxName(options, tax),
+      name:
+        options === null
+          ? tax.code
+          : billTaxName(options, tax, (rate) => this.format.percent(rate)),
     }));
   });
   /**
@@ -407,11 +413,6 @@ export class ExpensePage {
         this.vendor.set(found ?? null);
       });
     });
-  }
-
-  /** Whole kilobytes, rounded up: a receipt of a few bytes is not shown as nothing. */
-  protected kilobytes(size: number): number {
-    return Math.max(1, Math.ceil(size / 1024));
   }
 
   protected attachmentUrl(attachment: ExpenseAttachment): string {

@@ -17,6 +17,7 @@ import { ReadFailed } from '../shared/feedback/read-failed';
 import { RefusalPipe } from '../shared/errors/refusal-pipe';
 import { refusalKey } from '../shared/errors/unknown-refusal';
 import { FileRemovals } from '../shared/records/file-removals';
+import { FileSizePipe } from '../shared/files/file-size-pipe';
 
 export interface LossFilesDialogData {
   companyId: string;
@@ -42,6 +43,7 @@ export interface LossFilesDialogData {
     TranslatePipe,
     FileDrop,
     MomentPipe,
+    FileSizePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -82,7 +84,7 @@ export interface LossFilesDialogData {
                     <bdi>{{ file.name }}</bdi>
                   </a>
                   <span class="text-sm text-on-surface-variant">
-                    {{ kilobytes(file.size) }} KB · {{ file.createdAt | moment }}
+                    {{ file.size | fileSize }} · {{ file.createdAt | moment }}
                   </span>
                   @if (data.mayWrite) {
                     <button
@@ -151,11 +153,6 @@ export class LossFilesDialog {
 
   protected url(file: StockLossFile): string {
     return this.facade.lossFileUrl(this.data.companyId, this.data.movementId, file.id);
-  }
-
-  /** Whole kilobytes, rounded up: a file of a few bytes is not shown as nothing. */
-  protected kilobytes(size: number): number {
-    return Math.ceil(size / 1024);
   }
 
   protected async attach(file: File): Promise<void> {

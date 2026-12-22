@@ -11,7 +11,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../../auth/auth-facade';
-import { AmountPipe, DayPipe, MeasurePipe, MomentPipe } from '../../shared/i18n/format-pipes';
+import { AmountPipe, DayPipe, QuantityPipe, MomentPipe } from '../../shared/i18n/format-pipes';
 import { TextsParts } from '../../shared/i18n/texts-part';
 import { PURCHASE_HISTORY_TEXTS } from '../../shared/i18n/purchase-history-texts';
 import { LiveChanges } from '../../shared/realtime/live-changes';
@@ -33,7 +33,7 @@ import { RefusalPipe } from '../../shared/errors/refusal-pipe';
     RouterLink,
     AmountPipe,
     DayPipe,
-    MeasurePipe,
+    QuantityPipe,
     MomentPipe,
   ],
   templateUrl: './product-cost-history.html',

@@ -7,6 +7,7 @@
     "tab": "Achats",
     "none": "Aucun achat importé pour ce fournisseur.",
     "more": "Afficher plus",
-    "count": "{{count}} {count, plural, one {ligne d’achat} other {lignes d’achat}}"
+    "count": "{{count}} {count, plural, one {ligne d’achat} other {lignes d’achat}}",
+    "cost_moved": "{{before}} → {{after}}"
   }
 }

@@ -10,13 +10,15 @@ import { sizeText, typeNames } from './file-limits';
  * The params a refusal sends as figures, by name, and how the reader reads each: the API writes them as it stores
  * them, a decimal string and a day, never in anyone's format. Every reason naming a figure names it so.
  */
-const FIGURES: Readonly<Record<string, 'amount' | 'day' | 'decimal' | 'size' | 'types'>> = {
+const FIGURES: Readonly<
+  Record<string, 'amount' | 'day' | 'quantity' | 'decimal' | 'size' | 'types'>
+> = {
   amount: 'amount',
   day: 'day',
-  quantity: 'decimal',
+  quantity: 'quantity',
   price: 'decimal',
-  wanted: 'decimal',
-  on_hand: 'decimal',
+  wanted: 'quantity',
+  on_hand: 'quantity',
   bytes: 'size',
   types: 'types',
 };
@@ -24,7 +26,7 @@ const FIGURES: Readonly<Record<string, 'amount' | 'day' | 'decimal' | 'size' | '
 /**
  * A refusal's figures in the reader's formats, as every other figure on the screen: an amount at the company's
  * currency scale (CLDR's, as the API's `IntlCurrencyScales`, so a stored « 12.340 » reads 12,34 in euros), a day as the
- * person reads days, a quantity or a price with its own decimals. A figure it cannot read stays as it came.
+ * person reads days, a quantity without the zeros the API pads it with, a price with its own decimals. A figure it cannot read stays as it came.
  */
 @Injectable({ providedIn: 'root' })
 export class RefusalFigures {
@@ -38,7 +40,9 @@ export class RefusalFigures {
       if (kind === 'size') {
         // The most a file holds, sent in bytes, read as the zone that takes the file says it.
         if (typeof value === 'number')
-          written[name] = sizeText(this.injector.get(TranslateService), value);
+          written[name] = sizeText(this.injector.get(TranslateService), value, (figure) =>
+            this.injector.get(FormatFacade).decimal(figure),
+          );
         continue;
       }
       if (kind === undefined || typeof value !== 'string') continue;
@@ -50,7 +54,9 @@ export class RefusalFigures {
       written[name] =
         kind === 'day'
           ? format.day(value)
-          : format.amount(value, kind === 'amount' ? this.currencyScale() : null);
+          : kind === 'quantity'
+            ? format.quantity(value)
+            : format.amount(value, kind === 'amount' ? this.currencyScale() : null);
     }
 
     return written as P;

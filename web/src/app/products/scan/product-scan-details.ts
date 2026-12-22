@@ -8,6 +8,7 @@ import { FormatFacade } from '../../shared/i18n/format-facade';
 import { everyRow } from '../../shared/list/every-row';
 import type { ScanDetails } from '../../shared/scan/scan-details';
 import { ProductScans } from './product-scans';
+import { todayIn } from '../../shared/i18n/format';
 
 /** Places named on the phone: more would not fit a line each on a phone's screen. */
 const PLACES_MAX = 3;
@@ -75,7 +76,7 @@ export class ProductScanDetails implements ScanDetails {
       .filter((day): day is string => day !== null)
       .sort()[0];
     if (nearest !== undefined) {
-      const past = nearest < new Date().toISOString().slice(0, 10);
+      const past = nearest < todayIn(this.auth.me()?.company?.timezone);
       lines.push(this.say(past ? 'expired' : 'nearest', { date: this.format.day(nearest) }));
     }
     return lines;

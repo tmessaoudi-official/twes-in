@@ -17,6 +17,7 @@ import {
   type MergeCandidate,
   type RecordMergeDialogData,
 } from './record-merge-dialog';
+import { figuresIn } from '../testing/format';
 
 /** The French texts the dialog says; the parity spec holds the shipped files to these keys. */
 const FR = {
@@ -76,7 +77,7 @@ describe('RecordMergeDialog', () => {
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: MatDialogRef, useValue: { close } },
         { provide: MAT_DIALOG_DATA, useValue: DATA },
-        { provide: FormatFacade, useValue: { amount: (value: string) => value } },
+        { provide: FormatFacade, useValue: { ...figuresIn(), amount: (value: string) => value } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -204,7 +205,7 @@ describe('RecordMergeDialog, records merged away as aliases', () => {
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
         { provide: MAT_DIALOG_DATA, useValue: VENDORS },
-        { provide: FormatFacade, useValue: { amount: (value: string) => value } },
+        { provide: FormatFacade, useValue: { ...figuresIn(), amount: (value: string) => value } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -308,7 +309,10 @@ describe('RecordMergeDialog, products carrying their stock', () => {
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
         { provide: MAT_DIALOG_DATA, useValue: PRODUCTS },
-        { provide: FormatFacade, useValue: { amount: (value: string) => `~${value}` } },
+        {
+          provide: FormatFacade,
+          useValue: { ...figuresIn(), amount: (value: string) => `~${value}` },
+        },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -328,10 +332,10 @@ describe('RecordMergeDialog, products carrying their stock', () => {
   it('says before the merge runs the stock each product merged away carries, its worth only where the API gave it', () => {
     expect(preview()).toEqual([
       'Une réception de « VIS-6 » attend son coût.',
-      '« VIS-6B » reste. Le stock de « VIS-6B » passe : ~5.000 sur 1 emplacement, d’une valeur de ~10.0000.',
-      '« VIS-6C » reste. Le stock de « VIS-6C » passe : ~2.500 sur 2 emplacements.',
+      '« VIS-6B » reste. Le stock de « VIS-6B » passe : 5 sur 1 emplacement, d’une valeur de ~10.0000.',
+      '« VIS-6C » reste. Le stock de « VIS-6C » passe : 2,5 sur 2 emplacements.',
       '« VIS-6D » reste. Le stock de « VIS-6D » passe.',
-      '« VIS-6E » reste. « VIS-6E » détient ~4.000 sur 1 emplacement : seule une personne qui voit les coûts peut la fusionner. La fusion fera aussi passer d’autres éléments de « VIS-6E ».',
+      '« VIS-6E » reste. « VIS-6E » détient 4 sur 1 emplacement : seule une personne qui voit les coûts peut la fusionner. La fusion fera aussi passer d’autres éléments de « VIS-6E ».',
     ]);
   });
 
@@ -371,7 +375,10 @@ describe('RecordMergeDialog over a refusal it already knows', () => {
             settings: false,
           } satisfies RecordMergeDialogData,
         },
-        { provide: FormatFacade, useValue: { amount: (value: string) => `~${value}` } },
+        {
+          provide: FormatFacade,
+          useValue: { ...figuresIn(), amount: (value: string) => `~${value}` },
+        },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -445,7 +452,7 @@ describe('RecordMergeDialog’s undo window', () => {
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
         { provide: MAT_DIALOG_DATA, useValue: DATA },
-        { provide: FormatFacade, useValue: { amount: (value: string) => value } },
+        { provide: FormatFacade, useValue: { ...figuresIn(), amount: (value: string) => value } },
         {
           provide: Session,
           useValue: {

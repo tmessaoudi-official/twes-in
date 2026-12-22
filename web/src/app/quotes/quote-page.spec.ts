@@ -50,6 +50,7 @@ import { TextsParts } from '../shared/i18n/texts-part';
 class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
+      form: { file: { kb: '{{count}} Ko' } },
       import: {
         rejections: {
           lines_required: 'Ajoutez au moins une ligne.',
@@ -399,6 +400,7 @@ describe('QuotePage', () => {
     ]);
     await open('q1');
     const feedback = TestBed.inject(Feedback) as RecordedFeedback;
+    expect(q('quote-detach-plan.pdf')!.closest('li')?.textContent).toContain('2 Ko ·');
 
     q('quote-detach-plan.pdf')!.click();
     await settle();

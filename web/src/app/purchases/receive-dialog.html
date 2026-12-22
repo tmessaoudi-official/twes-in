@@ -62,7 +62,7 @@
             'purchases.receive.expected'
               | translate
                 : {
-                    quantity: (plain(row.line.outstanding) | amount: null),
+                    quantity: (row.line.outstanding | quantity),
                     unit: row.line.unitName,
                   }
           }}
@@ -97,7 +97,7 @@
                     | translate
                       : {
                           count: serialCount(row),
-                          expected: (plain(row.line.outstanding) | amount: null),
+                          expected: (row.line.outstanding | quantity),
                         }
                 }}
               </p>
@@ -119,7 +119,7 @@
                   | translate
                     : {
                         count: serialCount(row),
-                        expected: (plain(row.line.outstanding) | amount: null),
+                        expected: (row.line.outstanding | quantity),
                       }
               }}</mat-hint>
             </mat-form-field>
@@ -210,7 +210,7 @@
                 'purchases.receive.problems.' + problem
                   | translate
                     : {
-                        expected: (plain(row.line.receivable) | amount: null),
+                        expected: (row.line.receivable | quantity),
                         unit: row.line.unitName,
                       }
               }}

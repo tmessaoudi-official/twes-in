@@ -125,9 +125,7 @@ export class NotificationPanel {
     );
     const unit = record.unit === undefined ? undefined : entry.payload[record.unit];
     write(record.quantities, (value) =>
-      typedText(
-        `${this.format.amount(value.includes('.') ? value.replace(/\.?0+$/, '') : value, null)} ${typeof unit === 'string' ? unit : ''}`,
-      ),
+      typedText(`${this.format.quantity(value)} ${typeof unit === 'string' ? unit : ''}`),
     );
     write(record.moments, (value) => {
       const [, day, time] = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})$/.exec(value) ?? [];

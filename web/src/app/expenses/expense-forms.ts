@@ -30,6 +30,7 @@ import {
   EXPENSE_STATUS_TONES,
 } from './expenses-types';
 import { typedText } from '../shared/form/typed-text';
+import { plainDecimal } from '../shared/i18n/format';
 
 const FIELDS = 'expenses.fields';
 
@@ -511,11 +512,18 @@ export function billInput(
   };
 }
 
+/** A rate as the reader reads a percentage: `FormatFacade.percent`. */
+type Percent = (rate: string) => string;
+
 /** The rates a line may carry, named with their rate; one a draft carries stays offered so it can be taken off. */
-export function billTaxOptions(options: ExpenseOptions, row: SavedBill | null): FieldOption[] {
+export function billTaxOptions(
+  options: ExpenseOptions,
+  row: SavedBill | null,
+  percent: Percent,
+): FieldOption[] {
   const offered = options.taxes.map((tax) => ({
     value: tax.id,
-    label: taxLabel(tax.name, tax.rate),
+    label: taxLabel(tax.name, tax.rate, percent),
   }));
   const known = new Set(offered.map((option) => option.value));
   const rates = new Map((row?.taxes ?? []).map((tax) => [tax.code, tax.rate]));
@@ -524,7 +532,7 @@ export function billTaxOptions(options: ExpenseOptions, row: SavedBill | null): 
     if (known.has(id)) continue;
     known.add(id);
     const rate = rates.get(code);
-    kept.push({ value: id, label: rate == null ? code : taxLabel(code, rate) });
+    kept.push({ value: id, label: rate == null ? code : taxLabel(code, rate, percent) });
   }
   return [...offered, ...kept];
 }
@@ -662,12 +670,12 @@ function decimal(amount: bigint, scale: number): string {
 }
 
 /** A tax the bill charges as the figures name it: a rate by its name and rate, a fixed charge by its name. */
-export function billTaxName(options: ExpenseOptions, tax: ExpenseTax): string {
+export function billTaxName(options: ExpenseOptions, tax: ExpenseTax, percent: Percent): string {
   if (tax.rate === null) {
     return options.charges.find((charge) => charge.code === tax.code)?.name ?? tax.code;
   }
   const offered = options.taxes.find((each) => each.code === tax.code);
-  return taxLabel(offered?.name ?? tax.code, tax.rate);
+  return taxLabel(offered?.name ?? tax.code, tax.rate, percent);
 }
 
 /** A fixed charge a bill may carry, with what it charges; null for one no longer offered, whose amount is not known. */
@@ -698,7 +706,7 @@ export function paymentForm(
   options: ExpenseOptions,
   say: {
     amount(value: string, scale: number | null): string;
-    decimal(value: string): string;
+    quantity(value: string): string;
   },
 ): FormDescriptor {
   return {
@@ -740,8 +748,7 @@ function withholdingField(
 ): FormField[] {
   const [only, ...more] = options.withholdings;
   if (only === undefined) return [];
-  // The API writes three decimals: 1.000 reads « 1 », 1.500 « 1,5 », 10 stays 10.
-  const rate = say.decimal(only.rate.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''));
+  const rate = say.quantity(only.rate);
   const hint: Pick<FormField, 'hint' | 'hintParams'> =
     more.length > 0
       ? { hint: 'expenses.form.withholding_hint_several' }
@@ -805,14 +812,8 @@ export function paymentValues(
   return {
     paymentMethod: 'transfer',
     paidOn: today,
-    withholdingRate: plainRate(suggestedWithholdingRate),
+    withholdingRate: plainDecimal(suggestedWithholdingRate ?? ''),
   };
-}
-
-/** "1.000" as a person writes a rate: "1". */
-function plainRate(rate: string | null): string {
-  if (rate === null) return '';
-  return rate.includes('.') ? rate.replace(/0+$/, '').replace(/\.$/, '') : rate;
 }
 
 export function paymentInput(values: FormValues): ExpensePayment {
@@ -965,9 +966,10 @@ function text(value: FieldValue | undefined): string | null {
 }
 
 /** A tax as the select names it: its name, then its rate where the name does not already say it (« TVA 19 % »). */
-function taxLabel(name: string, rate: string): string {
-  const shown = String(Number(rate));
+function taxLabel(name: string, rate: string, percent: Percent): string {
+  const shown = plainDecimal(rate);
   const bare = name.replace(/\s/g, '');
+  // figure-kept: the two ways a person types a rate in a tax's name, looked for there and never shown
   const said = [shown, shown.replace('.', ',')].some((each) => bare.includes(`${each}%`));
-  return said ? name : `${name} (${shown}\u00a0%)`;
+  return said ? name : `${name} (${percent(rate)})`;
 }

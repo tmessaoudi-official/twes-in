@@ -85,7 +85,14 @@ describe('PriceCalculator', () => {
       providers: [
         provideTranslateService(),
         { provide: ProductsFacade, useValue: { pricePreview } },
-        { provide: FormatFacade, useValue: { amount: (value: string) => `~${value}` } },
+        {
+          provide: FormatFacade,
+          useValue: {
+            amount: (value: string) => `~${value}`,
+            decimal: (value: string) => `~${value}`,
+            percent: (value: string) => `~${value}\u00a0%`,
+          },
+        },
         { provide: PRICE_PREVIEW_DELAY, useValue: 0 },
         { provide: TextsParts, useValue: { open: vi.fn(() => Promise.resolve()) } },
       ],
@@ -181,6 +188,20 @@ describe('PriceCalculator', () => {
     (q('price-calculator-basis-markup') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(text('price-calculator-target-how')).toContain('products.calculator.target_markup');
+  });
+
+  it('writes the percentage typed as the other figures of its sentence, in every language', async () => {
+    const texts = TestBed.inject(TranslateService);
+    texts.setTranslation('en', {
+      products: {
+        calculator: { target_margin: 'Cost {{cost}} ÷ (1 − {{percent}} %) = {{price}}' },
+      },
+    });
+    texts.use('en');
+    await open('45.000', '64.286');
+
+    await want('33,5');
+    expect(text('price-calculator-target-how')).toContain('(1 − ~33.5 %)');
   });
 
   it('says no price gives a margin of a hundred percent, and offers no button to a reader', async () => {

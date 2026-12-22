@@ -22,10 +22,11 @@ import { RefusalFigures } from '../shared/form/refusal-figures';
 import { refusalKey } from '../shared/errors/unknown-refusal';
 import { DecimalInput } from '../shared/form/decimal-input';
 import { PickField, type PickOption } from '../shared/form/pick-field';
-import { type LineGroup, lineGroup, plainDecimal } from './purchase-order-forms';
+import { type LineGroup, lineGroup } from './purchase-order-forms';
 import { PurchasesFacade } from './purchases-facade';
 import type { ProductOption } from './purchases-types';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
+import { plainDecimal } from '../shared/i18n/format';
 
 /** The fields of a line a person fills in, each with its own message when it is wrong. */
 type LineField = 'productId' | 'description' | 'quantity' | 'unitPriceNet';

@@ -11,6 +11,7 @@ import { FormatFacade } from '../../shared/i18n/format-facade';
 import { ProductScanDetails } from './product-scan-details';
 import { ProductScans } from './product-scans';
 import type { ProductScan } from '../products-types';
+import { figuresIn } from '../../shared/testing/format';
 
 const scan = (extra: Partial<ProductScan> = {}): ProductScan => ({
   productId: 'p-1',
@@ -82,10 +83,13 @@ describe('ProductScanDetails', () => {
         }),
         { provide: ProductScans, useValue: scans },
         { provide: InventoryApi, useValue: inventory },
-        { provide: AuthFacade, useValue: { me: () => ({ company: { id: 'c-1' } }) } },
+        {
+          provide: AuthFacade,
+          useValue: { me: () => ({ company: { id: 'c-1', timezone: 'Africa/Tunis' } }) },
+        },
         {
           provide: FormatFacade,
-          useValue: { day: (v: string) => `d:${v}`, decimal: (v: string) => v },
+          useValue: { ...figuresIn(), day: (v: string) => `d:${v}`, decimal: (v: string) => v },
         },
       ],
     });
@@ -156,6 +160,20 @@ describe('ProductScanDetails', () => {
     const lines = await details().of('x');
 
     expect(lines).toContain('Nearest use-by d:2026-09-01, past');
+    vi.useRealTimers();
+  });
+
+  it('judges a lot past on the company’s day, not on the day it is in Greenwich', async () => {
+    inventory.levels.mockResolvedValue({
+      rows: [level({ lotExpiresOn: '2026-10-02', quantity: '5.000' })],
+      total: 1,
+    });
+    // Half past midnight on the 3rd in Tunis.
+    vi.setSystemTime(new Date('2026-10-02T23:30:00Z'));
+
+    const lines = await details().of('x');
+
+    expect(lines).toContain('Nearest use-by d:2026-10-02, past');
     vi.useRealTimers();
   });
 

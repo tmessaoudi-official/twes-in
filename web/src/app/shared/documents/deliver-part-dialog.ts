@@ -13,8 +13,9 @@ import type { FieldError } from '../form/form-builder';
 import { DecimalInput } from '../form/decimal-input';
 import { FormStep } from '../form/form-step';
 import { RefusalFigures } from '../form/refusal-figures';
-import { AmountPipe } from '../i18n/format-pipes';
+import { AmountPipe, QuantityPipe } from '../i18n/format-pipes';
 import { typedText } from '../form/typed-text';
+import { plainDecimal } from '../i18n/format';
 
 /** A line a note may deliver part of: its id, what it says, and what is left to deliver of it. */
 export interface DeliverableLine {
@@ -46,6 +47,7 @@ export interface DeliverPartData {
     MatFormFieldModule,
     MatInputModule,
     TranslatePipe,
+    QuantityPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -71,7 +73,7 @@ export interface DeliverPartData {
               [attr.data-testid]="'deliver-part-quantity-' + index"
             />
             <mat-hint [attr.data-testid]="'deliver-part-left-' + index">
-              {{ 'deliveries.part.left' | translate: { left: line.left | amount: null } }}
+              {{ 'deliveries.part.left' | translate: { left: line.left | quantity } }}
             </mat-hint>
           </mat-form-field>
           @if (refused()[line.lineId]; as said) {
@@ -116,7 +118,7 @@ export class DeliverPartDialog {
   /** Only the lines with something left to deliver. */
   protected readonly lines = this.data.lines
     .filter((line) => !isNothing(line.left))
-    .map((line) => ({ ...line, left: plainQuantity(line.left) }));
+    .map((line) => ({ ...line, left: plainDecimal(line.left) }));
   protected readonly quantities = signal<Record<string, string>>(
     Object.fromEntries(this.lines.map((line) => [line.lineId, line.left])),
   );
@@ -187,9 +189,4 @@ export function quantityRefusals(
 /** Blank, zero, or below it: nothing to deliver. */
 function isNothing(value: string): boolean {
   return /^-?0*(\.0*)?$/.test(value) || typedText(value).startsWith('-');
-}
-
-/** "4.500" as "4.5": the zeros the API pads a quantity with say nothing to the person reading it. */
-function plainQuantity(value: string): string {
-  return value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value;
 }

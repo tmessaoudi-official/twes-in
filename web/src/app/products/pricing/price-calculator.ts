@@ -19,11 +19,12 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { FormatFacade } from '../../shared/i18n/format-facade';
 import type { FieldRefusal } from '../../shared/form/field-refusals';
 import type { DescriptorFormGroup, FieldError } from '../../shared/form/form-builder';
 import { FORM_REFUSAL_TEXTS } from '../../shared/form/form-refusal-texts';
 import { refusedError } from '../../shared/form/refusal-words';
-import { AmountPipe } from '../../shared/i18n/format-pipes';
+import { AmountPipe, RatePipe } from '../../shared/i18n/format-pipes';
 import { TextsParts } from '../../shared/i18n/texts-part';
 import {
   atScale,
@@ -37,6 +38,7 @@ import {
 import { ProductsFacade } from '../products-facade';
 import type { PricePreviewLine } from '../products-types';
 import { typedText } from '../../shared/form/typed-text';
+import { decimalTyped } from '../../shared/i18n/format';
 
 /** How long typing must pause before a price is counted with its taxes, so a burst of keys asks once. */
 export const PRICE_PREVIEW_DELAY = new InjectionToken<number>('PRICE_PREVIEW_DELAY', {
@@ -69,6 +71,7 @@ const PRICE = /^\d{1,10}(\.\d{1,4})?$/;
     MatInputModule,
     NgTemplateOutlet,
     TranslatePipe,
+    RatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -96,7 +99,7 @@ const PRICE = /^\d{1,10}(\.\d{1,4})?$/;
               @if (margin() === null) {
                 —
               } @else {
-                {{ margin() | amount: 2 }}&nbsp;%
+                {{ margin() | rate: 2 }}
               }
             </dd>
             <dd class="m-0 text-sm opacity-80" data-testid="price-calculator-margin-how">
@@ -116,7 +119,7 @@ const PRICE = /^\d{1,10}(\.\d{1,4})?$/;
               @if (markup() === null) {
                 —
               } @else {
-                {{ markup() | amount: 2 }}&nbsp;%
+                {{ markup() | rate: 2 }}
               }
             </dd>
             <dd class="m-0 text-sm opacity-80" data-testid="price-calculator-markup-how">
@@ -309,6 +312,7 @@ export class PriceCalculator {
   private readonly delay = inject(PRICE_PREVIEW_DELAY);
   private readonly injector = inject(Injector);
   private readonly translate = inject(TranslateService);
+  private readonly format = inject(FormatFacade);
 
   protected readonly bases: readonly PercentBasis[] = ['margin', 'markup'];
   /** The basis the calculator opens on: the one the person reads a margin on. */
@@ -365,8 +369,9 @@ export class PriceCalculator {
   /** The price to ask with its taxes. */
   protected readonly targetWithTax = this.preview(() => this.target());
 
+  /** The percentage typed, written as the other figures of its sentence. */
   protected wantedShown(): string {
-    return typedText(this.wanted()).replace('.', ',');
+    return this.format.decimal(decimalTyped(this.wanted()));
   }
 
   constructor() {

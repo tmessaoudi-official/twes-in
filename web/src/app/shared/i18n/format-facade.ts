@@ -10,6 +10,7 @@ import {
   formatDay,
   formatLocale,
   formatMoment,
+  formatPercent,
   formatSigned,
   formatTime,
   type SignedUnit,
@@ -36,6 +37,16 @@ export class FormatFacade {
 
   amount(value: string, scale: number | null): string {
     return formatAmount(value, scale, this.locale(), this.numberFormat());
+  }
+
+  /** A quantity, or a rate its text says the sign of: grouped as an amount, without the zeros the API pads it with. */
+  quantity(value: string): string {
+    return this.amount(value, 0);
+  }
+
+  /** A percentage with the language's own sign and spacing (« 5,5 % »), at least at the scale when one is given. */
+  percent(value: string, scale = 0): string {
+    return formatPercent(value, this.locale(), this.numberFormat(), scale);
   }
 
   day(value: string): string {

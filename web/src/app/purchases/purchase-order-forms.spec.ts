@@ -5,7 +5,6 @@ import {
   lineGroup,
   purchasesList,
   linesArray,
-  plainDecimal,
   purchaseOrderInput,
   purchaseOrderSearch,
   purchaseOrderValues,
@@ -67,13 +66,6 @@ describe('purchase order forms', () => {
     for (const status of ['draft', 'received', 'closed', 'cancelled'] as const) {
       expect(shownOrderStatus({ ...order, status, late: true })).toBe(status);
     }
-  });
-
-  it('strips the zeros the API pads a decimal with, and nothing else', () => {
-    expect(plainDecimal('2.000')).toBe('2');
-    expect(plainDecimal('2.5000')).toBe('2.5');
-    expect(plainDecimal('100')).toBe('100');
-    expect(plainDecimal('0.050')).toBe('0.05');
   });
 
   it('shows what an order comes to only to a reader of costs, as the API answers it to nobody else', () => {

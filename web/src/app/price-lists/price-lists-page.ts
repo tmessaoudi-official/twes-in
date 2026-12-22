@@ -77,6 +77,7 @@ import { typedText } from '../shared/form/typed-text';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
 import { SettingsFacade } from '../shared/settings/settings-facade';
 import { PRESENTATION } from '../shared/settings/settings-registry';
+import { DayPipe } from '../shared/i18n/format-pipes';
 
 const SCOPES: readonly PriceListScope[] = ['everyone', 'group', 'customer'];
 
@@ -159,6 +160,7 @@ function pricesKey(
     RecordChanged,
     PartConflict,
     NgTemplateOutlet,
+    DayPipe,
   ],
   templateUrl: './price-lists-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -581,6 +583,13 @@ export class PriceListsPage implements OnInit {
     row.markAsDirty();
   }
 
+  /** The days a list holds between, a period left open at one end said by the end it has. */
+  protected validityKey(row: PriceListRow): string {
+    if (row.validFrom === null && row.validTo === null) return 'price_lists.always';
+    if (row.validTo === null) return 'price_lists.validity.from';
+    return row.validFrom === null ? 'price_lists.validity.until' : 'price_lists.validity.between';
+  }
+
   /** What the row's price means beside its product's: the shelf price, the change, the margin, a sale at a loss. */
   protected figuresOf(row: ItemGroup): RowFigures | null {
     const { productId, unitPriceNet } = row.getRawValue();
@@ -590,7 +599,7 @@ export class PriceListsPage implements OnInit {
   /** The sentence under a row's price: the translation key and its words, with the cost only for who may read it. */
   protected lineOf(figures: RowFigures): { key: string; params: Record<string, string> } {
     const percent = (value: string | null): string =>
-      value === null ? '—' : `${this.format.decimal(value)} %`;
+      value === null ? '—' : this.format.percent(value, 1);
     const params = {
       shelf: this.format.amount(figures.shelf, null),
       // A change keeps its sign written, and the formatter's marks keep it on the figure's left in Arabic, where a

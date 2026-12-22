@@ -59,6 +59,7 @@ import {
 } from '../settings/settings-registry';
 import { API_PAGE_MAX, DEFAULT_OPENING_SIZE, LIST_PAGE_SIZES } from './page-sizes';
 import type {
+  CellValue,
   EmptyState,
   ListColumn,
   ListDescriptor,
@@ -719,6 +720,15 @@ export class DataList<Row> implements OnInit {
     if (this.cellTemplates().has(column.id)) return true;
     const value = column.value(row);
     return value !== null && value !== '';
+  }
+
+  /** A cell with no template of its own: a day or a figure stored for the machine is written as the reader reads it. */
+  protected written(column: ListColumn<Row>, row: Row): CellValue {
+    const value = column.value(row);
+    if (value === null || value === '' || column.written === undefined) return value;
+    return column.written === 'day'
+      ? this.format.day(String(value))
+      : this.format.decimal(String(value));
   }
 
   protected readonly columnIds = computed(() => [

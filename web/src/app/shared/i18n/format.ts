@@ -39,6 +39,19 @@ export function atScale(value: string, scale: number): string {
 }
 
 /**
+ * A quantity or a rate without the zeros the API pads it with, « 2.000 » as « 2 », as a form control holds it: a unit
+ * counting no decimals takes it back. A person reads one through `FormatFacade.quantity` or the `quantity` pipe.
+ */
+export function plainDecimal(value: string): string {
+  return atScale(value, 0);
+}
+
+/** How many decimals a quantity carries once the zeros the API pads it with are left out: none for « 2.000 ». */
+export function decimalsOf(value: string): number {
+  return (plainDecimal(value).split('.')[1] ?? '').length;
+}
+
+/**
  * A decimal field's text for the API's value: the locale's decimal separator and nothing else, never grouped, so
  * "890.000" shows "890,000" in French and a typed "1,234" can never mean a thousand (docs/SPEC.md § 7, 2026-09-19).
  * What is not a decimal shows as it came.
@@ -104,6 +117,22 @@ export function formatSigned(
   if (/^0+(?:\.0+)?$/.test(digits)) return figure;
   const marks = numberFormat(locale).minus.replace(/[-\u2212]/g, '');
   return `${marks}${negative ? '\u2212' : '+'}${figure}`;
+}
+
+/**
+ * A percentage as a person reads it, with the sign and the spacing of the language (« 19 % », « 19% »): its own
+ * decimals, none added and none rounded, but those of a scale when one is given. What is not a decimal shows as it came.
+ */
+export function formatPercent(
+  value: string,
+  locale: string,
+  style: NumberStyle = 'auto',
+  scale = 0,
+): string {
+  if (!DECIMAL.test(value)) return value;
+  const { prefix, suffix } = percentAffixes(locale);
+  const shown = formatAmount(value, scale, locale, style);
+  return `${prefix}${shown}${suffix}`;
 }
 
 /** A decimal string rounded half away from zero at the scale, its sign apart: digits and BigInt, never a float. */

@@ -10,7 +10,7 @@
         [attr.aria-hidden]="!current() && id() !== null ? true : null"
       >
         @if (current(); as quote) {
-          {{ quote.number ?? ('quotes.draft_title' | translate) }}
+          <bdi>{{ quote.number ?? ('quotes.draft_title' | translate) }}</bdi>
         } @else if (id() === null) {
           {{ 'quotes.new_title' | translate }}
         }
@@ -117,7 +117,7 @@
                           | translate
                             : {
                                 code: tax.code,
-                                rate: (tax.rate | amount: 0),
+                                rate: (tax.rate | quantity),
                                 base: (tax.base | amount: scale()),
                               }
                       }}
@@ -301,11 +301,15 @@
                     [attr.data-testid]="'quote-deposit-' + i"
                   >
                     @if (mayReadInvoices()) {
-                      <a [routerLink]="['/invoices', deposit.invoiceId]" class="underline">{{
-                        deposit.number ?? ('quotes.deposits.draft' | translate)
-                      }}</a>
+                      <a [routerLink]="['/invoices', deposit.invoiceId]" class="underline"
+                        ><bdi>{{ deposit.number ?? ('quotes.deposits.draft' | translate) }}</bdi></a
+                      >
                     } @else {
-                      <span>{{ deposit.number ?? ('quotes.deposits.draft' | translate) }}</span>
+                      <span
+                        ><bdi>{{
+                          deposit.number ?? ('quotes.deposits.draft' | translate)
+                        }}</bdi></span
+                      >
                     }
                     <span class="text-sm text-on-surface-variant">{{
                       'invoices.statuses.' + deposit.status | translate
@@ -332,13 +336,13 @@
                     [attr.data-testid]="'quote-delivery-note-' + i"
                   >
                     @if (mayReadNotes()) {
-                      <a
-                        [routerLink]="['/delivery-notes', note.deliveryNoteId]"
-                        class="underline"
-                        >{{ note.number ?? ('deliveries.card.draft' | translate) }}</a
+                      <a [routerLink]="['/delivery-notes', note.deliveryNoteId]" class="underline"
+                        ><bdi>{{ note.number ?? ('deliveries.card.draft' | translate) }}</bdi></a
                       >
                     } @else {
-                      <span>{{ note.number ?? ('deliveries.card.draft' | translate) }}</span>
+                      <span
+                        ><bdi>{{ note.number ?? ('deliveries.card.draft' | translate) }}</bdi></span
+                      >
                     }
                     <span class="text-sm text-on-surface-variant">{{
                       'delivery_notes.statuses.' + note.status | translate
@@ -354,10 +358,10 @@
                       'deliveries.card.figures'
                         | translate
                           : {
-                              onNotes: line.onNotes | amount: null,
-                              delivered: line.delivered | amount: null,
-                              quantity: line.quantity | amount: null,
-                              left: line.left | amount: null,
+                              onNotes: line.onNotes | quantity,
+                              delivered: line.delivered | quantity,
+                              quantity: line.quantity | quantity,
+                              left: line.left | quantity,
                             }
                     }}</span>
                   </li>
@@ -410,7 +414,7 @@
                       ><bdi>{{ attachment.name }}</bdi></a
                     >
                     <span class="text-sm text-on-surface-variant">
-                      {{ kilobytes(attachment.size) }} KB · {{ attachment.createdAt | moment }}
+                      {{ attachment.size | fileSize }} · {{ attachment.createdAt | moment }}
                     </span>
                     @if (mayWrite()) {
                       <button

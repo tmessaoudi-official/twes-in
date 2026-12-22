@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
-import { AmountPipe } from '../shared/i18n/format-pipes';
+import { AmountPipe, QuantityPipe } from '../shared/i18n/format-pipes';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { PageTabs } from '../shared/ui/page-tabs';
 import { InventoryFacade } from './inventory-facade';
@@ -41,6 +41,7 @@ import type { StockValuationLine } from './inventory-types';
     DataList,
     DataListCell,
     ListExport,
+    QuantityPipe,
   ],
   templateUrl: './stock-valuation-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

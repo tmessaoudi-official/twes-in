@@ -11,7 +11,7 @@ import {
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { AuthFacade } from '../../auth/auth-facade';
-import { decimalShown } from '../../shared/i18n/format';
+import { figuresIn } from '../../shared/testing/format';
 import { FormatFacade } from '../../shared/i18n/format-facade';
 import { Session } from '../../shared/session/session';
 import {
@@ -100,10 +100,7 @@ describe('ProductReorderPointsSection', () => {
         { provide: Session, useExisting: AuthFacade },
         {
           provide: FormatFacade,
-          useValue: {
-            locale: signal('fr-FR'),
-            decimal: (value: string) => decimalShown(value, 'fr-FR'),
-          },
+          useValue: { ...figuresIn('fr-FR'), locale: signal('fr-FR') },
         },
       ],
     });
@@ -253,9 +250,10 @@ describe('ProductReorderPointsSection', () => {
   });
 
   it('shows somebody who may not write the points and changes nothing', async () => {
+    rows.set([row('SIEGE', '12.500'), row('SFAX', null)]);
     await open(true);
 
-    expect(q('product-reorder-value-SIEGE')?.textContent?.trim()).toBe('12');
+    expect(q('product-reorder-value-SIEGE')?.textContent?.trim()).toBe('12,5');
     expect(q('product-reorder-value-SFAX')?.textContent?.trim()).toBe('Aucun seuil');
     expect(q('product-reorder-quantity-SIEGE')).toBeNull();
     expect(q('product-reorder-clear-SIEGE')).toBeNull();

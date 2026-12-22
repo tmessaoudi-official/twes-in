@@ -67,7 +67,7 @@
       <p role="status" class="text-sm" data-testid="subscription-waiting">
         {{
           'licensing.payment.waiting'
-            | translate: { amount: waiting.amount, currency: waiting.currency }
+            | translate: { amount: waiting.amount | amount: null, currency: waiting.currency }
         }}
       </p>
     } @else if (current.canDeclare && !declaring()) {

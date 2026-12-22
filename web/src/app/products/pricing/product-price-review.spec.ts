@@ -11,6 +11,7 @@ import { of } from 'rxjs';
 import { FormatFacade } from '../../shared/i18n/format-facade';
 import { ProductPriceReviewNotice } from './product-price-review';
 import type { PriceReviewDecision, ProductPriceReview } from '../products-types';
+import { figuresIn } from '../../shared/testing/format';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -55,6 +56,7 @@ describe('ProductPriceReviewNotice', () => {
         {
           provide: FormatFacade,
           useValue: {
+            ...figuresIn(),
             decimal: (value: string) => value.replace('.', ','),
             amount: (value: string, scale: number | null) =>
               Number(value)

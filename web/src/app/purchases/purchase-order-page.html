@@ -10,7 +10,7 @@
         [attr.aria-hidden]="!current() && id() !== null ? true : null"
       >
         @if (current(); as order) {
-          {{ order.number ?? ('purchases.draft_title' | translate) }}
+          <bdi>{{ order.number ?? ('purchases.draft_title' | translate) }}</bdi>
         } @else if (id() === null) {
           {{ 'nav.new_purchase' | translate }}
         }
@@ -196,19 +196,19 @@
                           }
                         </td>
                         <td class="p-2 text-end tabular-nums">
-                          {{ plain(line.quantity) | amount: null }} <bdi>{{ line.unitName }}</bdi>
+                          {{ line.quantity | quantity }} <bdi>{{ line.unitName }}</bdi>
                         </td>
                         <td
                           class="p-2 text-end tabular-nums"
                           [attr.data-testid]="'purchase-order-line-' + i + '-received'"
                         >
-                          {{ plain(line.received) | amount: null }}
+                          {{ line.received | quantity }}
                         </td>
                         <td
                           class="p-2 text-end tabular-nums"
                           [attr.data-testid]="'purchase-order-line-' + i + '-outstanding'"
                         >
-                          {{ plain(line.outstanding) | amount: null }}
+                          {{ line.outstanding | quantity }}
                         </td>
                         @if (seesCost()) {
                           <td
@@ -293,8 +293,7 @@
                             ><bdi>{{ line.of?.productReference }}</bdi></span
                           >
                           <span
-                            >{{ plain(line.quantity) | amount: null }}
-                            <bdi>{{ line.of?.unitName }}</bdi></span
+                            >{{ line.quantity | quantity }} <bdi>{{ line.of?.unitName }}</bdi></span
                           >
                           @if (line.lotCode) {
                             <span

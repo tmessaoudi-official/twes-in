@@ -33,7 +33,7 @@ import { liveRecord } from '../shared/form/live-record';
 import { PartConflict } from '../shared/form/part-conflict';
 import { RecordChanged } from '../shared/form/record-changed';
 import { buildFormGroup } from '../shared/form/form-builder';
-import { AmountPipe, DayPipe, MomentPipe } from '../shared/i18n/format-pipes';
+import { AmountPipe, DayPipe, MomentPipe, RatePipe } from '../shared/i18n/format-pipes';
 import { StatusBadge } from '../shared/ui/status-badge';
 import { fillAddress, holdsAddress } from '../shared/form/address-fill';
 import {
@@ -149,6 +149,7 @@ export const DELIVERY_NOTE_PLANNED: readonly PlannedAction[] = [
     RecordChanged,
     ReceiverField,
     StatusBadge,
+    RatePipe,
   ],
   templateUrl: './delivery-note-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

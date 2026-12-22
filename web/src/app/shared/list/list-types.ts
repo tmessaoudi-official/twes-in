@@ -20,6 +20,11 @@ export interface ListColumn<Row> {
   label: string;
   value: (row: Row) => CellValue;
   /**
+   * How the list writes a value stored for the machine, where no cell template does: a day or a moment as the reader
+   * reads days, a figure with their decimal mark. The stored value is still what sorts.
+   */
+  written?: 'day' | 'decimal';
+  /**
    * Whether this row has anything in the column, for a card, which names each field it shows: without it, a field
    * drawn by a cell template is always shown and a plain one is left out when its value is empty.
    */

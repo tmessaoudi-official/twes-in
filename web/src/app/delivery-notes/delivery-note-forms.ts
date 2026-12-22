@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { atScale } from '../shared/i18n/format';
+import { atScale, decimalsOf, plainDecimal } from '../shared/i18n/format';
 import { FormArray, FormControl, FormGroup, type ValidatorFn, Validators } from '@angular/forms';
 import type { FieldValue, FormDescriptor, FormField, FormValues } from '../shared/form/form-types';
 import { filterValues, idValues, rangeParams } from '../shared/list/list-filters';
@@ -40,11 +40,6 @@ const DESCRIPTION_MAX = 5000;
 const QUANTITY_PATTERN = /^(0|[1-9][0-9]{0,9})([.][0-9]{1,3})?$/;
 /** A price as the API takes it: at most ten digits, then at most four decimals. */
 const PRICE_PATTERN = /^(0|[1-9][0-9]{0,9})([.][0-9]{1,4})?$/;
-
-/** A quantity without the zeros the API pads it with, "2.000" as "2", so a unit counting none accepts it back. */
-function plainQuantity(value: string): string {
-  return value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value;
-}
 
 /** A note as the list shows it: with its customer's name. */
 export type DeliveryNoteListRow = DeliveryNoteRow & { customer: string };
@@ -384,11 +379,7 @@ function fitsUnit(options: DeliveryNoteOptions): ValidatorFn {
   return (control) => {
     const line = control as LineGroup;
     const unit = options.units.find((each) => each.id === line.controls.unitId.value);
-    const decimals = (typedText(line.controls.quantity.value).split('.')[1] ?? '').replace(
-      /0+$/,
-      '',
-    );
-    return unit !== undefined && decimals.length > unit.decimals
+    return unit !== undefined && decimalsOf(typedText(line.controls.quantity.value)) > unit.decimals
       ? { quantityDecimals: true }
       : null;
   };
@@ -412,7 +403,7 @@ export function lineGroup(
         nonNullable: true,
         validators: [notBlank, Validators.maxLength(DESCRIPTION_MAX)],
       }),
-      quantity: new FormControl(line === null ? '1' : plainQuantity(line.quantity), {
+      quantity: new FormControl(line === null ? '1' : plainDecimal(line.quantity), {
         nonNullable: true,
         validators: [notBlank, matches(QUANTITY_PATTERN), positive],
       }),

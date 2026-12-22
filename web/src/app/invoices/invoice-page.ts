@@ -37,7 +37,7 @@ import {
   valuesAsTyped,
 } from '../shared/form/form-builder';
 import { todayIn } from '../shared/i18n/format';
-import { AmountPipe, DayPipe } from '../shared/i18n/format-pipes';
+import { AmountPipe, DayPipe, QuantityPipe } from '../shared/i18n/format-pipes';
 import { StatusBadge } from '../shared/ui/status-badge';
 import {
   defaultDocumentTaxes,
@@ -157,6 +157,7 @@ export const INVOICE_PLANNED: readonly PlannedAction[] = [
     RecordChanged,
     RecordHistory,
     StatusBadge,
+    QuantityPipe,
   ],
   templateUrl: './invoice-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

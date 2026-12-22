@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { ListQuery } from '../shared/list/list-types';
+import type { PlatformAccountRow, PlatformCompanyRow } from './platform-types';
 import { ACCOUNTS_LIST, accountSearch, companiesListOf, companySearch } from './platform-forms';
 
 const COMPANIES_LIST = companiesListOf(['FR', 'TN'], 'fr');
@@ -34,6 +35,17 @@ describe('the platform lists', () => {
       countryCodes: ['TN'],
       order: { key: 'createdAt', direction: 'desc' },
     });
+  });
+
+  // The day is the reader's, so the moment is kept whole: cut to its first ten characters it was the day in Greenwich.
+  it('keeps when a company or an account was created whole, for the list to write as a day', () => {
+    const createdAt = '2026-09-15T23:30:00+00:00';
+    const company = COMPANIES_LIST.columns.find((column) => column.id === 'created');
+    const account = ACCOUNTS_LIST.columns.find((column) => column.id === 'created');
+
+    expect(company?.value({ createdAt } as PlatformCompanyRow)).toBe(createdAt);
+    expect(account?.value({ createdAt } as PlatformAccountRow)).toBe(createdAt);
+    expect([company?.written, account?.written]).toEqual(['day', 'day']);
   });
 
   // A refused company is stored suspended; the operator tells it from one whose access was taken away, and finds the

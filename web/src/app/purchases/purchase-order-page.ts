@@ -44,7 +44,7 @@ import type { PickOption } from '../shared/form/pick-field';
 import { RecordChanged } from '../shared/form/record-changed';
 import { RecordView } from '../shared/form/record-view';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
-import { AmountPipe, DayPipe } from '../shared/i18n/format-pipes';
+import { AmountPipe, DayPipe, QuantityPipe } from '../shared/i18n/format-pipes';
 import { RecordDeletes } from '../shared/records/record-deletes';
 import { StatusBadge } from '../shared/ui/status-badge';
 import { DocumentActions } from '../shared/ui/document-actions';
@@ -52,7 +52,6 @@ import {
   type LineGroup,
   lineGroup,
   linesArray,
-  plainDecimal,
   purchaseOrderForm,
   purchaseOrderInput,
   purchaseOrderValues,
@@ -76,6 +75,7 @@ import { sayReceiverUndoRefused } from '../shared/receivers/receiver-undo';
 import type { Receiver } from '../shared/receivers/receiver';
 import { RecordColumns } from '../shared/ui/record-columns';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
+import { plainDecimal } from '../shared/i18n/format';
 
 /** What an order will offer once its planned modules ship, shown « Bientôt » beside what it offers today. */
 export const PURCHASE_ORDER_PLANNED: readonly PlannedAction[] = [
@@ -105,6 +105,7 @@ export const PURCHASE_ORDER_PLANNED: readonly PlannedAction[] = [
     RecordChanged,
     RecordView,
     StatusBadge,
+    QuantityPipe,
   ],
   templateUrl: './purchase-order-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -134,7 +135,6 @@ export class PurchaseOrderPage {
   protected readonly tones = PURCHASE_ORDER_STATUS_TONES;
   protected readonly stages = PURCHASE_ORDER_STATUS_STAGES;
   protected readonly shownOf = shownOrderStatus;
-  protected readonly plain = plainDecimal;
   protected readonly busy = this.facade.busy;
   private readonly translate = inject(TranslateService);
   protected readonly error = this.facade.error;

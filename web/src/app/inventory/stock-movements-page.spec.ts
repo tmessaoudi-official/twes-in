@@ -41,6 +41,7 @@ import { exportEntry } from '../shared/testing/list-export';
 class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
+      form: { file: { kb: '{{count}} Ko' } },
       inventory: {
         movement_kinds: { out: 'Sortie' },
         sources: { delivery_note: 'Bon de livraison', loss: 'Perte' },
@@ -606,6 +607,7 @@ describe('StockMovementsPage', () => {
     expect(link?.getAttribute('href')).toBe(
       '/api/companies/c1/stock-movements/m3/attachments/f1/content',
     );
+    expect(link?.closest('li')?.textContent).toMatch(/\d Ko ·/);
     expect(
       document.body.querySelector('[data-testid="loss-files-product"]')?.textContent,
     ).toContain('ART-1 — Portable');

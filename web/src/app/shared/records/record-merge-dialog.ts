@@ -178,7 +178,7 @@ export class RecordMergeDialog {
       typeof quantity === 'string'
         ? {
             name,
-            quantity: this.format.amount(quantity, decimals(quantity)),
+            quantity: this.format.quantity(quantity),
             places: carry.params['places'] ?? 1,
           }
         : null;
@@ -215,9 +215,4 @@ export class RecordMergeDialog {
       this.translate.getCurrentLang() ?? this.translate.getFallbackLang() ?? undefined;
     return new Intl.ListFormat(language, { type: 'conjunction' }).format(parts);
   }
-}
-
-/** The decimals a quantity carries once its trailing zeros are left: « 2.000 » reads 2, « 0.250 » 0,25. */
-function decimals(value: string): number {
-  return (value.split('.')[1] ?? '').replace(/0+$/, '').length;
 }

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { plainDecimal } from '../shared/i18n/format';
+import { figuresIn } from '../shared/testing/format';
 import { applyFilters } from '../shared/list/list-view';
 import {
   amountPattern,
@@ -82,9 +84,11 @@ const tunisian: ExpenseOptions = {
 };
 
 // The screen's formats, marked so a test sees which value went through which.
+/** A rate as a French reader sees a percentage. */
+const percent = (rate: string): string => figuresIn().percent(rate);
 const say = {
   amount: (value: string, scale: number | null) => `«${value}/${scale}»`,
-  decimal: (value: string) => `«${value}»`,
+  quantity: (value: string) => `«${plainDecimal(value)}»`,
 };
 
 describe('expense forms', () => {
@@ -539,16 +543,21 @@ describe('the bill', () => {
   });
 
   it('offers each rate by its name and rate, and keeps naming one a draft carries after it stops being offered', () => {
-    expect(billTaxOptions(offered, null)).toEqual([
+    expect(billTaxOptions(offered, null, percent)).toEqual([
       { value: 't1', label: 'TVA (19\u00a0%)' },
       { value: 't7', label: 'TVA (7\u00a0%)' },
       { value: 'tf', label: 'FODEC (1\u00a0%)' },
     ]);
+    expect(
+      billTaxOptions({ ...offered, taxes: [{ ...vat19, rate: '5.500' }] }, null, percent).map(
+        (option) => option.label,
+      ),
+    ).toEqual(['TVA (5,5\u00a0%)']);
     // A name that already says its rate is not told it twice: « TVA 19 % (19 %) » (sweep, row 244).
     expect(
-      billTaxOptions({ ...offered, taxes: [{ ...vat19, name: 'TVA 19\u00a0%' }] }, null),
+      billTaxOptions({ ...offered, taxes: [{ ...vat19, name: 'TVA 19\u00a0%' }] }, null, percent),
     ).toEqual([{ value: 't1', label: 'TVA 19\u00a0%' }]);
-    expect(billTaxOptions({ ...offered, taxes: [vat19, fodec] }, printed)).toContainEqual({
+    expect(billTaxOptions({ ...offered, taxes: [vat19, fodec] }, printed, percent)).toContainEqual({
       value: 't7',
       label: 'TVA7 (7\u00a0%)',
     });

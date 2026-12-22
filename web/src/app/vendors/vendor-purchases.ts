@@ -12,7 +12,7 @@ import { LiveChanges } from '../shared/realtime/live-changes';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { AmountPipe, DayPipe, MeasurePipe } from '../shared/i18n/format-pipes';
+import { AmountPipe, DayPipe, QuantityPipe } from '../shared/i18n/format-pipes';
 import { PURCHASE_HISTORY_TEXTS } from '../shared/i18n/purchase-history-texts';
 import { TextsParts } from '../shared/i18n/texts-part';
 import { VendorPurchases } from './vendor-purchases-facade';
@@ -34,7 +34,7 @@ import { RefusalPipe } from '../shared/errors/refusal-pipe';
     MatButtonModule,
     AmountPipe,
     DayPipe,
-    MeasurePipe,
+    QuantityPipe,
   ],
   providers: [VendorPurchases],
   templateUrl: './vendor-purchases.html',

@@ -52,7 +52,7 @@ export class FacturXRefusalDialog {
     for (const [name, value] of Object.entries(gap.params)) {
       if (name === 'rate' && typeof value === 'string') {
         // A rate arrives as the API keeps it (20.000), and is said as a person writes it (20, or 5,5).
-        said[name] = this.format.decimal(value.includes('.') ? value.replace(/\.?0+$/, '') : value);
+        said[name] = this.format.quantity(value);
       } else if (typeof value === 'string' || typeof value === 'number') {
         said[name] = value;
       } else if (name === 'missing') {

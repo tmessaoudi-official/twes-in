@@ -10,6 +10,8 @@ import { of } from 'rxjs';
 import { InventoryFacade } from '../inventory/inventory-facade';
 import { ProductsApi } from '../products/products-api';
 import type { ProductSubstituteRow } from '../products/products-types';
+import { FormatFacade } from '../shared/i18n/format-facade';
+import { figuresIn } from '../shared/testing/format';
 import { LineSubstitutes } from './delivery-note-line-substitutes';
 
 class StaticLoader implements TranslateLoader {
@@ -76,6 +78,7 @@ describe('LineSubstitutes', () => {
         provideTranslateService({ lang: 'fr', loader: provideTranslateLoader(StaticLoader) }),
         { provide: ProductsApi, useValue: api },
         { provide: InventoryFacade, useValue: inventory },
+        { provide: FormatFacade, useValue: figuresIn() },
       ],
     });
   });
@@ -90,6 +93,13 @@ describe('LineSubstitutes', () => {
     fixture.componentInstance.swap.subscribe((id) => swapped.push(id));
     (q('line-substitute-B') as HTMLButtonElement).click();
     expect(swapped).toEqual(['id-B']);
+  });
+
+  it('writes what is left as the screen writes a quantity, never with the API’s point', async () => {
+    await open('2.5', { p1: '1.500', 'id-B': '9.250' });
+
+    expect(q('line-substitutes')?.textContent).toContain('Seulement 1,5');
+    expect(q('line-substitute-B')?.textContent).toContain('B (9,25)');
   });
 
   it('offers nothing when the product has enough, or when stock cannot be read', async () => {

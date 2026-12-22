@@ -19,6 +19,7 @@ import { DocumentDirection } from '../shared/i18n/document-direction';
 import { NotificationBell } from './notification-bell';
 import { NotificationsFacade } from './notifications-facade';
 import type { InboxEntry } from './notifications-types';
+import { figuresIn } from '../shared/testing/format';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -150,6 +151,7 @@ describe('NotificationBell', () => {
         {
           provide: FormatFacade,
           useValue: {
+            ...figuresIn(),
             locale: signal('fr-TN').asReadonly(),
             amount: (value: string, scale: number | null) => formatAmount(value, scale, 'fr-TN'),
             day: (value: string) => formatDay(value, 'fr-TN'),

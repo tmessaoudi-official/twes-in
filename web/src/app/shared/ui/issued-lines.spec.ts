@@ -11,6 +11,7 @@ import { of } from 'rxjs';
 import { FormatFacade } from '../i18n/format-facade';
 import { type IssuedLine, IssuedLines } from './issued-lines';
 import { WINDOW_CLASS, type WindowClass } from './window-class';
+import { figuresIn } from '../testing/format';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -97,6 +98,7 @@ describe('IssuedLines', () => {
         {
           provide: FormatFacade,
           useValue: {
+            ...figuresIn(),
             amount: (value: string, scale: number | null) =>
               `~${scale === null ? value : Number(value).toFixed(scale)}`,
           },
@@ -122,7 +124,7 @@ describe('IssuedLines', () => {
     expect(text('line-0-quantity')).toBe('~12');
     expect(text('line-0-unit')).toBe('Pièce');
     expect(text('line-0-price')).toBe('~0.250');
-    expect(text('line-0-discount')).toBe('~10 %');
+    expect(text('line-0-discount')).toMatch(/^10\s%$/);
     expect(text('line-0-taxes')).toBe('TVA 19 %');
     expect(text('line-0-net')).toBe('~2.700');
     expect(text('line-1-quantity')).toBe('~1.50');
@@ -163,7 +165,7 @@ describe('IssuedLines', () => {
     expect(text('line-0-description')).toContain('Vis 4 × 40');
     expect(text('line-0-quantity')).toBe('~12');
     expect(text('line-0-price')).toBe('~0.250');
-    expect(text('line-0-discount')).toBe('Discount ~10 %');
+    expect(text('line-0-discount')).toMatch(/^Discount 10\s%$/);
     expect(text('line-0')).toContain('~12 Pièce × ~0.250');
     expect(text('line-0-net')).toBe('~2.700');
   });

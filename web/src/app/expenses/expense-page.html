@@ -12,7 +12,7 @@
         [attr.aria-hidden]="!current() && id() !== null ? true : null"
       >
         @if (current(); as expense) {
-          {{ expense.description }}
+          <bdi>{{ expense.description }}</bdi>
         } @else if (id() === null) {
           {{ 'expenses.new_title' | translate }}
         }
@@ -32,7 +32,7 @@
           }
           · {{ expense.date | day }}
           @if (expense.vendorName ?? expense.payee; as paidTo) {
-            · {{ paidTo }}
+            · <bdi>{{ paidTo }}</bdi>
           }
         </p>
       }
@@ -117,7 +117,7 @@
                     'expenses.withheld'
                       | translate
                         : {
-                            rate: +(expense.withholdingRate ?? 0),
+                            rate: expense.withholdingRate ?? '0' | quantity,
                             amount: expense.withholdingAmount | amount: options()?.currencyScale,
                             paid: expense.amountPaid | amount: options()?.currencyScale,
                           }
@@ -126,7 +126,7 @@
               }
               @if (tejOperation(); as tej) {
                 <dd class="text-sm" data-testid="expense-tej" [attr.data-code]="tej.code">
-                  {{ tej.label ?? ('expenses.tej.none' | translate) }}
+                  <bdi>{{ tej.label ?? ('expenses.tej.none' | translate) }}</bdi>
                 </dd>
               }
             } @else {
@@ -327,7 +327,7 @@
                     <bdi>{{ attachment.name }}</bdi>
                   </a>
                   <span class="text-sm text-on-surface-variant">
-                    {{ kilobytes(attachment.size) }} KB · {{ attachment.createdAt | moment }}
+                    {{ attachment.size | fileSize }} · {{ attachment.createdAt | moment }}
                   </span>
                   @if (mayWrite() && expense.status === 'draft') {
                     <button

@@ -5,6 +5,7 @@ import {
   DATE_FORMATS,
   dayKey,
   decimalShown,
+  decimalsOf,
   decimalTyped,
   formatAmount,
   formatDay,
@@ -13,9 +14,11 @@ import {
   formatYearMonth,
   formatLocale,
   formatMoment,
+  formatPercent,
   formatSigned,
   formatTime,
   parseDay,
+  plainDecimal,
   todayIn,
 } from './format';
 import { INTERFACE_LANGUAGES } from './languages';
@@ -348,6 +351,40 @@ describe('a chosen format', () => {
     expect(formatMoment(moment, 'en', 'Africa/Tunis', 'ymd')).toBe('2026-09-13 23:30');
     expect(formatMoment(moment, 'fr', 'Asia/Tokyo', 'dmy-dots')).toBe('14.09.2026 07:30');
     expect(formatMoment(moment, 'fr', 'UTC', 'auto')).toBe(formatMoment(moment, 'fr', 'UTC'));
+  });
+});
+
+describe('plainDecimal and decimalsOf', () => {
+  it('leaves out the zeros the API pads a quantity with, and nothing else', () => {
+    expect(plainDecimal('2.000')).toBe('2');
+    expect(plainDecimal('2.5000')).toBe('2.5');
+    expect(plainDecimal('0.050')).toBe('0.05');
+    expect(plainDecimal('100')).toBe('100');
+    expect(plainDecimal('-3.200')).toBe('-3.2');
+    expect(plainDecimal('')).toBe('');
+  });
+
+  it('counts the decimals a quantity carries', () => {
+    expect(decimalsOf('2.000')).toBe(0);
+    expect(decimalsOf('0.250')).toBe(2);
+    expect(decimalsOf('12')).toBe(0);
+  });
+});
+
+describe('formatPercent', () => {
+  it('writes the sign and the spacing of the language, the figure at its own decimals', () => {
+    expect(spaced(formatPercent('19.000', 'fr-TN'))).toBe('19 %');
+    expect(spaced(formatPercent('5.500', 'fr-TN'))).toBe('5,5 %');
+    expect(formatPercent('5.500', 'en-TN')).toBe('5.5%');
+    expect(formatPercent('5.500', 'fr-TN', 'comma-dot')).toMatch(/^5\.5\s%$/);
+  });
+
+  it('keeps the decimals of a scale when one is given', () => {
+    expect(spaced(formatPercent('30', 'fr-TN', 'auto', 2))).toBe('30,00 %');
+  });
+
+  it('shows what is not a decimal as it came', () => {
+    expect(formatPercent('—', 'fr-TN')).toBe('—');
   });
 });
 

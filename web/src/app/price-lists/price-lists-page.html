@@ -310,7 +310,7 @@
     <ng-template appDataListCell="scope" let-row>
       @switch (scopeOf(row)) {
         @case ('group') {
-          {{ 'price_lists.scopes.group' | translate }} · {{ groupName(row) }}
+          {{ 'price_lists.scopes.group' | translate }} · <bdi>{{ groupName(row) }}</bdi>
         }
         @default {
           {{ 'price_lists.scopes.' + scopeOf(row) | translate }}
@@ -318,11 +318,7 @@
       }
     </ng-template>
     <ng-template appDataListCell="validity" let-row>
-      @if (row.validFrom || row.validTo) {
-        {{ row.validFrom ?? '…' }} → {{ row.validTo ?? '…' }}
-      } @else {
-        {{ 'price_lists.always' | translate }}
-      }
+      {{ validityKey(row) | translate: { from: (row.validFrom | day), to: (row.validTo | day) } }}
     </ng-template>
     <ng-template appDataListCell="state" let-row>
       <app-status-badge [tone]="row.isActive ? 'success' : 'neutral'">

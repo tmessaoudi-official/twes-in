@@ -12,7 +12,7 @@
         [attr.aria-hidden]="!current() && id() !== null ? true : null"
       >
         @if (current(); as note) {
-          {{ note.number ?? ('delivery_notes.draft_title' | translate) }}
+          <bdi>{{ note.number ?? ('delivery_notes.draft_title' | translate) }}</bdi>
         } @else if (id() === null) {
           {{ 'delivery_notes.new_title' | translate }}
         }
@@ -56,7 +56,9 @@
                   class="underline"
                   [routerLink]="['/invoices', invoice.invoiceId]"
                   [attr.data-testid]="'delivery-note-invoice-' + invoice.invoiceId"
-                  >{{ invoice.number ?? ('delivery_notes.invoice_draft' | translate) }}</a
+                  ><bdi>{{
+                    invoice.number ?? ('delivery_notes.invoice_draft' | translate)
+                  }}</bdi></a
                 >
               }
             </span>
@@ -69,7 +71,7 @@
               class="underline"
               [routerLink]="['/quotes', quote.quoteId]"
               data-testid="delivery-note-quote-link"
-              >{{ quote.number ?? ('deliveries.quote_unnumbered' | translate) }}</a
+              ><bdi>{{ quote.number ?? ('deliveries.quote_unnumbered' | translate) }}</bdi></a
             >
           </p>
         }
@@ -80,7 +82,9 @@
               class="underline"
               [routerLink]="['/invoices', invoice.invoiceId]"
               data-testid="delivery-note-invoice-link"
-              >{{ invoice.number ?? ('invoice_deliveries.invoice_unnumbered' | translate) }}</a
+              ><bdi>{{
+                invoice.number ?? ('invoice_deliveries.invoice_unnumbered' | translate)
+              }}</bdi></a
             >
           </p>
         }
@@ -153,10 +157,9 @@
                 <dd class="text-end">{{ note.subtotalNet | amount: scale() }}</dd>
                 @for (tax of note.taxes; track tax.code + '|' + tax.rate) {
                   <dt>
-                    {{
-                      taxName()(tax.code, tax.rate) ??
-                        tax.code + ' ' + (tax.rate | amount: 0) + ' %'
-                    }}
+                    <bdi>{{
+                      taxName()(tax.code, tax.rate) ?? tax.code + ' ' + (tax.rate | rate)
+                    }}</bdi>
                   </dt>
                   <dd class="text-end">{{ tax.amount | amount: scale() }}</dd>
                 }

@@ -22,6 +22,7 @@ import {
   REVERSED_COST_KEPT,
 } from './stock-effects';
 import { StockEffectsSaid } from './stock-effects-said';
+import { figuresIn } from '../../shared/testing/format';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -44,6 +45,7 @@ describe('StockEffectsSaid', () => {
         {
           provide: FormatFacade,
           useValue: {
+            ...figuresIn(),
             amount: (value: string, scale: number | null) => `${value}@${scale ?? 'as-is'}`,
             signed: (value: string, scale: number) => `±${value}@${scale}`,
             locale: () => 'fr-TN',
@@ -138,8 +140,8 @@ describe('StockEffectsSaid', () => {
     await say([carried]);
 
     expect(said()).toEqual([
-      { key: 'effects.merge.carried', params: { quantity: '7.000@0', value: '14.0000@as-is' } },
-      { key: 'effects.merge.carried_units', params: { quantity: '7.000@0' } },
+      { key: 'effects.merge.carried', params: { quantity: '7', value: '14.0000@as-is' } },
+      { key: 'effects.merge.carried_units', params: { quantity: '7' } },
     ]);
   });
 

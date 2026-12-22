@@ -80,7 +80,7 @@ result=$(cd "$root" && perl -CSD -0777 -ne '
     next unless $run =~ /\{\{/;
     (my $around = $run) =~ s/\{\{.*?\}\}//gs;
     next if $around =~ /[\p{L}\d{}@]/;
-    my @values = grep { !/\|\s*(?:translate|refusal)\b/ && !/\|\s*(?:amount|day|moment|measure|signed)\b/ } ($run =~ /\{\{\s*(.*?)\s*\}\}/gs);
+    my @values = grep { !/\|\s*(?:translate|refusal)\b/ && !/\|\s*(?:amount|quantity|rate|fileSize|day|moment|measure|signed)\b/ } ($run =~ /\{\{\s*(.*?)\s*\}\}/gs);
     next unless @values;
     my $before = substr($_, 0, $start + 1);
     next unless $before =~ /<([a-zA-Z][\w-]*)\b((?:[^>"]|"[^"]*")*)>\z/s;

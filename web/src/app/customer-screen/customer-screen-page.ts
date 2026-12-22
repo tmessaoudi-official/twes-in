@@ -214,6 +214,6 @@ export class CustomerScreenPage {
 
   /** A minimum quantity as the price list writes it, without the trailing zeros of its three decimals. */
   protected quantity(value: string): string {
-    return this.format.decimal(String(Number(value)));
+    return this.format.quantity(value);
   }
 }

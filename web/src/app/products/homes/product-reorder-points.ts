@@ -29,14 +29,15 @@ import type { ProductReorderPointRow } from '../products-types';
 import { typedText } from '../../shared/form/typed-text';
 import { ReadFailed } from '../../shared/feedback/read-failed';
 import { RefusalPipe } from '../../shared/errors/refusal-pipe';
+import { plainDecimal } from '../../shared/i18n/format';
+import { QuantityPipe } from '../../shared/i18n/format-pipes';
 
 /** A quantity from 0 with at most three decimals, as the API takes it; whether the unit counts that finely is its rule. */
 const QUANTITY = /^(0|[1-9][0-9]{0,10})(\.[0-9]{1,3})?$/;
 
-/** "12.000" as a person writes it: "12". */
+/** What the field holds for a point: nothing where there is none. */
 function plain(quantity: string | null): string {
-  if (quantity === null) return '';
-  return quantity.includes('.') ? quantity.replace(/0+$/, '').replace(/\.$/, '') : quantity;
+  return quantity === null ? '' : plainDecimal(quantity);
 }
 
 /**
@@ -59,6 +60,7 @@ function plain(quantity: string | null): string {
     Label,
     DecimalInput,
     PartConflict,
+    QuantityPipe,
   ],
   templateUrl: './product-reorder-points.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

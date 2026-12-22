@@ -32,9 +32,8 @@ import { SettingsFacade } from '../shared/settings/settings-facade';
 import { PRESENTATION } from '../shared/settings/settings-registry';
 import { type ReceiverContact, receiverChoice, receiverForm } from '../shared/receivers/receiver';
 import { ReceiverField } from '../shared/receivers/receiver-field';
-import { AmountPipe } from '../shared/i18n/format-pipes';
+import { AmountPipe, QuantityPipe } from '../shared/i18n/format-pipes';
 import { todayIn } from '../shared/i18n/format';
-import { plainDecimal } from './purchase-order-forms';
 import type {
   CostBasis,
   PurchaseOrderLine,
@@ -112,6 +111,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
     RefusalPipe,
     TranslatePipe,
     AmountPipe,
+    QuantityPipe,
   ],
   templateUrl: './receive-dialog.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -128,7 +128,6 @@ export class ReceiveDialog {
     lengthSaid(typedText(this.supplierReference()), SUPPLIER_REFERENCE_MAX),
   );
   protected readonly lotMax = LOT_CODE_MAX;
-  protected readonly plain = plainDecimal;
   private readonly today = todayIn(this.data.timeZone);
   protected readonly receivedOn = signal(this.today);
   protected readonly supplierReference = signal('');

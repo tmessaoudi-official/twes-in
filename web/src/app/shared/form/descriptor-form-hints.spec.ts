@@ -14,6 +14,7 @@ import { FormatFacade } from '../i18n/format-facade';
 import { DescriptorForm } from './descriptor-form';
 import { buildFormGroup } from './form-builder';
 import type { FieldKind, FormDescriptor, FormField } from './form-types';
+import { figuresIn } from '../testing/format';
 
 /** Every kind a form draws without a picker or a country of its own, each given a hint. */
 const KINDS: readonly FieldKind[] = [
@@ -78,6 +79,7 @@ describe('DescriptorForm hints', () => {
         {
           provide: FormatFacade,
           useValue: {
+            ...figuresIn(),
             locale: signal('en-GB'),
             amount: (value: string, scale: number | null) => formatAmount(value, scale, 'en-GB'),
             decimal: (value: string) => decimalShown(value, 'en-GB'),

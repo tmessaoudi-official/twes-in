@@ -37,6 +37,7 @@ class StaticLoader implements TranslateLoader {
         undated: 'date inconnue',
         invoice: 'facture {{number}}',
         quantity: 'quantité {{quantity}}',
+        cost_moved: 'de {{before}} à {{after}}',
       },
     });
   }
@@ -140,6 +141,8 @@ describe('ProductCostHistorySection', () => {
     const receipt = q('product-cost-change-h2')?.textContent ?? '';
     expect(receipt).toMatch(/1\D?000/);
     expect(receipt).toMatch(/1\D?300/);
+    // The words joining them are the language's: an arrow drawn by hand points backwards in Arabic.
+    expect(receipt).toMatch(/de 1\D?000,0000 à 1\D?300,0000/);
     expect(receipt).toContain('Réception');
     // A product that had no cost reads a dash before its first one, never a zero.
     const created = q('product-cost-change-h1')?.textContent ?? '';

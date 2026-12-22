@@ -15,6 +15,7 @@ import { buildFormGroup } from './form-builder';
 import { DescriptorForm } from './descriptor-form';
 import type { FieldConflict } from './form-merge';
 import type { FormDescriptor, FormValues } from './form-types';
+import { figuresIn } from '../testing/format';
 
 const product: FormDescriptor = {
   id: 'product',
@@ -96,6 +97,7 @@ describe('DescriptorForm, a decimal field', () => {
         {
           provide: FormatFacade,
           useValue: {
+            ...figuresIn(),
             locale: signal('fr-TN'),
             amount: (value: string, scale: number | null) => formatAmount(value, scale, 'fr-TN'),
             decimal: (value: string) => decimalShown(value, 'fr-TN'),

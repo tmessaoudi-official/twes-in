@@ -4,7 +4,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { typedText } from '../form/typed-text';
-import { AmountPipe } from '../i18n/format-pipes';
+import { AmountPipe, QuantityPipe, RatePipe } from '../i18n/format-pipes';
 import { WINDOW_CLASS } from './window-class';
 
 /** One line of an issued document, as it is read: plain values, the words already chosen. */
@@ -41,7 +41,7 @@ export interface IssuedLine {
  */
 @Component({
   selector: 'app-issued-lines',
-  imports: [NgTemplateOutlet, TranslatePipe, AmountPipe],
+  imports: [NgTemplateOutlet, TranslatePipe, AmountPipe, QuantityPipe, RatePipe],
   templateUrl: './issued-lines.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -58,11 +58,11 @@ export class IssuedLines {
   );
   protected readonly withNet = computed(() => this.lines().some((line) => line.net !== null));
 
-  /** The line's discount rate without its trailing zeros, or `null` when it takes none. */
+  /** The line's discount rate, or `null` when it takes none. */
   protected discountOf(line: IssuedLine): string | null {
     const rate = typedText(line.discountRate ?? '');
     if (rate === '' || Number(rate) === 0) return null;
-    return rate.includes('.') ? rate.replace(/0+$/, '').replace(/\.$/, '') : rate;
+    return rate;
   }
 
   /** The amount the line's discount takes off, or `null` when it is given as a rate or takes none. */

@@ -117,6 +117,7 @@ function decimal(text: string): string | null {
   const parts = DECIMAL.exec(text);
   if (parts === null) return null;
   const whole = parts[2].replace(/^0+(?=\d)/, '');
+  // figure-kept: two spellings of one decimal compared, never shown
   const fraction = (parts[3] ?? '').replace(/0+$/, '');
   const written = fraction === '' ? whole : `${whole}.${fraction}`;
   return written === '0' ? '0' : `${parts[1]}${written}`;

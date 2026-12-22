@@ -84,6 +84,7 @@ export class ExpenseBill {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatFacade);
+  private readonly percent = (rate: string): string => this.format.percent(rate);
   /** What a line coming or going keeps of the others: their nets (said again as totals), or the totals typed. */
   private readonly onLineChange = inject(SettingsFacade).value(PRESENTATION.expenseLineChange);
   /** Drops what the API last refused at the bill's next change. */
@@ -101,7 +102,9 @@ export class ExpenseBill {
   /** The lines whose typed total no net reaches exactly, so the nearest was taken. */
   private readonly near = new WeakMap<BillLineGroup, boolean>();
 
-  protected readonly taxOptions = computed(() => billTaxOptions(this.options(), this.saved()));
+  protected readonly taxOptions = computed(() =>
+    billTaxOptions(this.options(), this.saved(), this.percent),
+  );
   protected readonly charges = computed(() => billChargeOptions(this.options(), this.saved()));
   protected readonly lines = computed(() => {
     this.revision();
@@ -115,7 +118,7 @@ export class ExpenseBill {
       .filter((tax) => tax.rate !== null && tax.code in controls)
       .map((tax) => ({
         code: tax.code,
-        name: billTaxName(options, tax),
+        name: billTaxName(options, tax, this.percent),
         workedOut: tax.workedOut,
       }));
   });

@@ -115,6 +115,7 @@ test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/docs-
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/screen-texts-budget.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/e2e-settled-reads.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/empty-catches.test.sh
+test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/figure-formats.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/test-clock.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/gates/tests/docs-run-lines.test.sh
 test parallel bash scripts/gates/tests/no-leftovers.sh scripts/tests/build-version.test.sh
@@ -251,5 +252,6 @@ gate parallel bash scripts/gates/docs-gates-paths.sh
 gate parallel bash scripts/gates/screen-texts-budget.sh
 gate parallel bash scripts/gates/e2e-settled-reads.sh
 gate parallel bash scripts/gates/empty-catches.sh
+gate parallel bash scripts/gates/figure-formats.sh
 gate long bash scripts/gates/test-clock.sh
 gate parallel bash scripts/gates/docs-run-lines.sh

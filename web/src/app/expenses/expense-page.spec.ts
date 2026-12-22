@@ -48,6 +48,7 @@ import { TextsParts } from '../shared/i18n/texts-part';
 class StaticLoader implements TranslateLoader {
   getTranslation() {
     return of({
+      form: { file: { kb: '{{count}} Ko' } },
       expenses: {
         saved: 'La dépense a été enregistrée.',
         withheld: 'Retenue à la source {{rate}} % : {{amount}} · versé {{paid}}',
@@ -655,6 +656,19 @@ describe('ExpensePage', () => {
     const withheld = q('expense-withheld')?.textContent?.replace(/\s/g, '');
     expect(withheld).toContain('1%:11,900');
     expect(withheld).toContain('versé1178,100');
+
+    // A rate with decimals is read as the amounts beside it are.
+    expense.set({
+      ...draft,
+      status: 'paid',
+      paymentMethod: 'transfer',
+      paidOn: '2026-09-12',
+      withholdingRate: '1.500',
+      withholdingAmount: '17.850',
+      amountPaid: '1172.150',
+    });
+    await settle();
+    expect(q('expense-withheld')?.textContent?.replace(/\s/g, '')).toContain('1,5%:17,850');
   });
 
   // docs/SPEC.md § 7, 2026-09-26 00:22: the TEJ operation, given at payment or afterwards, never worked out here.
@@ -800,6 +814,8 @@ describe('ExpensePage', () => {
     expect(q('expense-attachment-open-recu.pdf')?.getAttribute('href')).toBe(
       '/api/companies/c1/expenses/e1/attachments/a1/content',
     );
+    // The size in the unit's own words, as the zone that takes a file says it.
+    expect(q('expense-attachment-open-recu.pdf')?.closest('li')?.textContent).toContain('2 Ko ·');
     const file = new File(['%PDF-1.4'], 'facture.pdf', { type: 'application/pdf' });
     const input = q('expense-attach') as HTMLInputElement;
     Object.defineProperty(input, 'files', { value: { item: () => file, length: 1 } });

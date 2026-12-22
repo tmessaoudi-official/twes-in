@@ -428,7 +428,9 @@ export class ImportPage {
     const params = Object.fromEntries(
       Object.entries(note.params).map(([name, value]) => [
         name,
-        QUANTITY_PARAMS.has(name) && typeof value === 'string' ? this.format.decimal(value) : value,
+        QUANTITY_PARAMS.has(name) && typeof value === 'string'
+          ? this.format.quantity(value)
+          : value,
       ]),
     );
     const said = this.translate.instant(key, params) as string;
@@ -494,9 +496,9 @@ export class ImportPage {
     );
   }
 
-  /** A quantity the undo took back, as the screen writes a decimal. */
+  /** A quantity the undo took back, as the screen writes one. */
   protected quantity(value: string): string {
-    return this.format.decimal(value);
+    return this.format.quantity(value);
   }
 
   /**

@@ -111,5 +111,13 @@ describe('custom fields', () => {
     expect(columns.every((column) => column.priority === 'low')).toBe(true);
     const row = { customFields: { sector: 'retail', credit_limit: 20, vip: true } };
     expect(columns.map((column) => column.value(row))).toEqual(['', 20, '', '✓', 'retail']);
+    // The stored value sorts; the list writes a day and a figure as the reader reads them.
+    expect(columns.map((column) => (column as { written?: string }).written)).toEqual([
+      'day',
+      'decimal',
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 });

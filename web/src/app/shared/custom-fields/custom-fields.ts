@@ -21,6 +21,12 @@ const KINDS: Record<CustomFieldType, FieldKind> = {
   choice: 'select',
 };
 
+/** How a list writes what a field holds, where the stored value is not what a person reads. */
+const WRITTEN: Partial<Record<CustomFieldType, ListColumn<never>['written']>> = {
+  number: 'decimal',
+  date: 'day',
+};
+
 /** The fields a person fills in: the active ones, by position then key. Retired fields stay out of sight. */
 function active(definitions: readonly CustomFieldDefinition[]): CustomFieldDefinition[] {
   return definitions
@@ -115,6 +121,7 @@ export function customListColumns<Row extends { customFields: Record<string, Cus
     id: CUSTOM_FIELD_PREFIX + definition.key,
     label: definition.label,
     value: (row: Row): CellValue => cell(row.customFields[definition.key]),
+    ...(WRITTEN[definition.type] === undefined ? {} : { written: WRITTEN[definition.type] }),
     sortable: true,
     filterable: true,
     defaultHidden: true,

@@ -51,7 +51,7 @@ describe('RefusalFigures', () => {
     ).toEqual({
       amount: '1 250,500',
       day: '05/10/2026',
-      quantity: '1 500,250',
+      quantity: '1 500,25',
       price: '12,5000',
       reference: 'REF-1',
       max: 64,
@@ -61,7 +61,7 @@ describe('RefusalFigures', () => {
   it('writes what a short sale wants and what the stock holds as quantities, below zero too', () => {
     expect(
       spaced(TestBed.inject(RefusalFigures).written({ wanted: '1500.250', on_hand: '-2.000' })),
-    ).toEqual({ wanted: '1 500,250', on_hand: '-2,000' });
+    ).toEqual({ wanted: '1 500,25', on_hand: '-2' });
   });
 
   it('writes an amount the API stored with three decimals at the euro’s two', () => {

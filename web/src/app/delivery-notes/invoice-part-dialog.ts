@@ -13,8 +13,9 @@ import { DecimalInput } from '../shared/form/decimal-input';
 import type { FieldError } from '../shared/form/form-builder';
 import { FormStep } from '../shared/form/form-step';
 import { RefusalFigures } from '../shared/form/refusal-figures';
-import { AmountPipe } from '../shared/i18n/format-pipes';
+import { AmountPipe, QuantityPipe } from '../shared/i18n/format-pipes';
 import { typedText } from '../shared/form/typed-text';
+import { plainDecimal } from '../shared/i18n/format';
 
 /** One line of the note as the dialog offers it: what it says, and what is still to invoice of it. */
 export interface InvoicePartLine {
@@ -49,6 +50,7 @@ export interface InvoicePartData {
     MatFormFieldModule,
     MatInputModule,
     TranslatePipe,
+    QuantityPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -74,9 +76,7 @@ export interface InvoicePartData {
               [attr.data-testid]="'invoice-part-quantity-' + index"
             />
             <mat-hint [attr.data-testid]="'invoice-part-left-' + index">
-              {{
-                'delivery_notes.invoice_part.left' | translate: { left: line.left | amount: null }
-              }}
+              {{ 'delivery_notes.invoice_part.left' | translate: { left: line.left | quantity } }}
             </mat-hint>
           </mat-form-field>
           @if (refused()[line.lineId]; as said) {
@@ -121,7 +121,7 @@ export class InvoicePartDialog {
   /** Only the lines with something left. */
   protected readonly lines = this.data.lines
     .filter((line) => !/^-?0*(\.0*)?$/.test(line.left))
-    .map((line) => ({ ...line, left: plainQuantity(line.left) }));
+    .map((line) => ({ ...line, left: plainDecimal(line.left) }));
   protected readonly quantities = signal<Record<string, string>>(
     Object.fromEntries(this.lines.map((line) => [line.lineId, line.left])),
   );
@@ -165,9 +165,4 @@ export class InvoicePartDialog {
     );
     if (answer !== 'refused') this.ref.close(answer?.kept ?? null);
   }
-}
-
-/** "4.500" as "4.5": the zeros the API pads a quantity with say nothing to the person reading it. */
-function plainQuantity(value: string): string {
-  return value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value;
 }

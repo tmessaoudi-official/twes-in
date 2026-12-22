@@ -13,6 +13,7 @@ import { of } from 'rxjs';
 import { Session } from '../session/session';
 import { BrowserStorageSettings } from '../settings/browser-storage-settings';
 import { PageMemoryStorage, SETTINGS_STORAGE, SettingsFacade } from '../settings/settings-facade';
+import { PRESENTATION } from '../settings/settings-registry';
 import { WINDOW_CLASS, type WindowClass } from '../ui/window-class';
 import { DataList, DataListCell } from './data-list';
 import type { EmptyState, ListDescriptor } from './list-types';
@@ -231,6 +232,10 @@ describe('DataList phone card slots', () => {
     expect(q('list-card-label-reference')?.textContent).toContain('Reference');
   });
 
+  it('isolates the further pair, so a closing sign stays at the end of what was typed', () => {
+    expect(q('list-card-value-reference')?.querySelector('bdi')?.textContent?.trim()).toBe('REF-1');
+  });
+
   it('names the further pair or the next step, never both (proposal § 7.3 row 3)', async () => {
     host.componentInstance.descriptor.set({
       ...slotted,
@@ -288,5 +293,37 @@ describe('DataList filters on a wide window', () => {
       host.nativeElement.querySelector(`[data-testid="${id}"]`);
     expect(q('list-facet-status')).not.toBeNull();
     expect(q('list-filters')).toBeNull();
+  });
+});
+
+describe('DataList values stored for the machine', () => {
+  const stored: ListDescriptor<Doc> = {
+    ...slotted,
+    columns: slotted.columns.map((column) =>
+      column.id === 'day'
+        ? { ...column, value: () => '2026-09-14', written: 'day' as const }
+        : column.id === 'reference'
+          ? { ...column, value: () => 1500.5, written: 'decimal' as const }
+          : column,
+    ),
+  };
+
+  async function shown(windowClass: WindowClass): Promise<string> {
+    const host = await mount(windowClass);
+    TestBed.inject(SettingsFacade).set(PRESENTATION.numberFormat, 'space-comma');
+    host.componentInstance.descriptor.set(stored);
+    host.detectChanges();
+    await host.whenStable();
+    host.detectChanges();
+    return host.nativeElement.querySelector('[data-testid="doc-1"]').textContent;
+  }
+
+  it('writes a day and a figure as the reader reads them, in the table and in a card', async () => {
+    for (const windowClass of ['expanded', 'compact'] as const) {
+      const row = await shown(windowClass);
+      expect(row).toContain('14/09/2026');
+      expect(row).toContain('1500,5');
+      expect(row).not.toContain('2026-09-14');
+    }
   });
 });

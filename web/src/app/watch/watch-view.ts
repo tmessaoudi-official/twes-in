@@ -13,11 +13,6 @@ export interface WatchRowView {
   readonly cells: Readonly<Record<string, string | number>>;
 }
 
-/** "3.000" as a person counts it: "3"; the decimals a unit keeps stay. */
-function plainQuantity(value: string): string {
-  return value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value;
-}
-
 function text(params: WatchRow['params'], name: string): string {
   const value = params[name];
   return value === undefined ? '' : String(value);
@@ -31,7 +26,7 @@ function text(params: WatchRow['params'], name: string): string {
 export function watchRowView(
   row: WatchRow,
   index: number,
-  figures: Pick<FormatFacade, 'amount' | 'day' | 'decimal'>,
+  figures: Pick<FormatFacade, 'amount' | 'day' | 'quantity' | 'percent'>,
   say: (key: string) => string = (key) => key,
 ): WatchRowView {
   const params = row.params;
@@ -102,13 +97,12 @@ export function watchRowView(
     if (name in params) cells[name] = figures.amount(text(params, name), null);
   }
   for (const name of ['previousMargin', 'margin', 'previousMarkup', 'markup'] as const) {
-    if (name in params) cells[name] = `${figures.decimal(text(params, name))} %`;
+    if (name in params) cells[name] = figures.percent(text(params, name), 1);
   }
   // A quantity with its unit, which the API names as the screens do: « -3 kg » is not « -3 » pieces.
   const unit = text(params, 'unit');
   for (const name of ['quantity', 'onHand', 'point'] as const) {
-    if (name in params)
-      cells[name] = typedText(`${figures.amount(plainQuantity(text(params, name)), null)} ${unit}`);
+    if (name in params) cells[name] = typedText(`${figures.quantity(text(params, name))} ${unit}`);
   }
   if ('expiresOn' in params) cells['expiresOn'] = figures.day(text(params, 'expiresOn'));
   if ('receivedOn' in params) cells['receivedOn'] = figures.day(text(params, 'receivedOn'));

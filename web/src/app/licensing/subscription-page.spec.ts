@@ -269,7 +269,7 @@ describe('SubscriptionPage', () => {
     await open();
 
     expect(q('subscription-declare')).toBeNull();
-    expect(q('subscription-waiting')?.textContent).toContain('600.000');
+    expect(q('subscription-waiting')?.textContent).toContain('600,000 TND');
   });
 
   it('says a company licensing does not manage owes nothing', async () => {

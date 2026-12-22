@@ -40,7 +40,7 @@ import type { CustomerTaxRegimeRow, TaxComponentRow } from './fiscal-types';
 import { Feedback } from '../shared/feedback/feedback';
 import { NameLanguageAdd } from './name-language-add';
 import { NameLanguages } from './name-languages';
-import { AmountPipe } from '../shared/i18n/format-pipes';
+import { AmountPipe, RatePipe } from '../shared/i18n/format-pipes';
 import { editorOnAddress } from '../shared/list/editor-address';
 import { ChangeReach } from '../shared/change-reach/change-reach';
 import { ChangeReachApi } from '../shared/change-reach/change-reach-api';
@@ -59,6 +59,7 @@ import { ChangeReachApi } from '../shared/change-reach/change-reach-api';
     RecordBar,
     NameLanguageAdd,
     RecordChanged,
+    RatePipe,
   ],
   templateUrl: './fiscal-taxes-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

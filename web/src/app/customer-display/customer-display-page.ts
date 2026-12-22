@@ -45,8 +45,7 @@ export class CustomerDisplayPage {
 
   /** A quantity as the customer counts: the screen's decimal sign, without the zeros the unit's scale pads it with. */
   protected count(value: string): string {
-    const trimmed = value.includes('.') ? value.replace(/\.?0+$/, '') : value;
-    return this.format.amount(trimmed, null);
+    return this.format.quantity(value);
   }
 
   protected price(value: string, currency: string): string {

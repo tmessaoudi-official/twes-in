@@ -23,6 +23,7 @@ export function quantityOf(units: bigint): string {
   const sign = units < 0n ? '-' : '';
   const digits = (units < 0n ? -units : units).toString().padStart(SCALE + 1, '0');
   const whole = digits.slice(0, -SCALE);
+  // figure-kept: a sum put back in the form's own decimal, never shown
   const fraction = digits.slice(-SCALE).replace(/0+$/, '');
   return sign + whole + (fraction === '' ? '' : '.' + fraction);
 }

@@ -80,7 +80,8 @@ export function companiesListOf(
       {
         id: 'created',
         label: `${COMPANY_FIELDS}.created`,
-        value: (row) => row.createdAt.slice(0, 10),
+        value: (row) => row.createdAt,
+        written: 'day',
         sortable: true,
         width: 120,
       },
@@ -158,7 +159,8 @@ export const ACCOUNTS_LIST: ListDescriptor<PlatformAccountRow> = {
     {
       id: 'created',
       label: `${ACCOUNT_FIELDS}.created`,
-      value: (row) => row.createdAt.slice(0, 10),
+      value: (row) => row.createdAt,
+      written: 'day',
       sortable: true,
       width: 120,
     },

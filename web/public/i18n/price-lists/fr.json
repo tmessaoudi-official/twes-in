@@ -7,6 +7,11 @@
     "saved": "Le tarif a été enregistré.",
     "none": "Aucun tarif.",
     "always": "Toujours",
+    "validity": {
+      "between": "Du {{from}} au {{to}}",
+      "from": "À partir du {{from}}",
+      "until": "Jusqu’au {{to}}"
+    },
     "active": "Actif",
     "inactive": "Désactivé",
     "no_customer_found": "Aucun client trouvé.",

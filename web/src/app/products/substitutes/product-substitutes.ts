@@ -17,11 +17,7 @@ import { ProductSubstitutes } from './product-substitutes-facade';
 import type { ProductSubstituteRow } from '../products-types';
 import { ReadFailed } from '../../shared/feedback/read-failed';
 import { RefusalPipe } from '../../shared/errors/refusal-pipe';
-
-/** "12.000" as a person writes it: "12". */
-function plain(quantity: string): string {
-  return quantity.includes('.') ? quantity.replace(/0+$/, '').replace(/\.$/, '') : quantity;
-}
+import { FormatFacade } from '../../shared/i18n/format-facade';
 
 /**
  * The other products of this product's substitution group, with what is on hand of each: what a person reaches for
@@ -36,6 +32,7 @@ function plain(quantity: string): string {
 export class ProductSubstitutesSection implements OnInit {
   private readonly substitutes = inject(ProductSubstitutes);
   private readonly auth = inject(AuthFacade);
+  private readonly format = inject(FormatFacade);
 
   readonly productId = input.required<string>();
   /** The group the product was saved with; empty when it has none. */
@@ -71,6 +68,6 @@ export class ProductSubstitutesSection implements OnInit {
   }
 
   protected stockOf(row: ProductSubstituteRow): string | null {
-    return row.onHand === null ? null : plain(row.onHand);
+    return row.onHand === null ? null : this.format.quantity(row.onHand);
   }
 }

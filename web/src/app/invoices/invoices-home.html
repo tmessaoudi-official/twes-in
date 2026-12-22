@@ -305,9 +305,9 @@
           @for (tax of s.vat; track tax.code + tax.rate) {
             <li class="tabular-nums">
               @if (tax.name) {
-                {{ tax.name }}
+                <bdi>{{ tax.name }}</bdi>
               } @else {
-                {{ tax.code }} {{ tax.rate | amount: 0 }}&nbsp;%
+                <bdi>{{ tax.code }}</bdi> {{ tax.rate | rate }}
               }
               {{ tax.amount | amount: s.currencyScale }}
             </li>

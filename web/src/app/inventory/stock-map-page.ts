@@ -176,6 +176,7 @@ import { WINDOW_CLASS } from '../shared/ui/window-class';
 import { typedText } from '../shared/form/typed-text';
 import { ReadFailed } from '../shared/feedback/read-failed';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
+import { FormatFacade } from '../shared/i18n/format-facade';
 
 /** Above this many metres a floor's grid is drawn every five metres rather than every one. */
 const GRID_FINE_LIMIT = 60;
@@ -340,6 +341,7 @@ interface PlanLayer {
 })
 export class StockMapPage implements OnInit {
   private readonly live = inject(LiveChanges);
+  private readonly format = inject(FormatFacade);
   private readonly destroyRef = inject(DestroyRef);
   private readonly facade = inject(InventoryFacade);
   private readonly feedback = inject(Feedback);
@@ -539,7 +541,9 @@ export class StockMapPage implements OnInit {
 
     return Math.min(surface.width / shown.width, surface.height / shown.height);
   });
-  protected readonly zoomLabel = computed(() => `${Math.round(this.zoom() * 100)} %`);
+  protected readonly zoomLabel = computed(() =>
+    this.format.percent(String(Math.round(this.zoom() * 100))),
+  );
 
   protected readonly viewBox = computed(() => {
     const frame = this.viewed();

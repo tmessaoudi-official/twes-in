@@ -61,7 +61,7 @@
       >
         <ng-template appDataListCell="quantity" let-line>
           <span class="tabular-nums"
-            >{{ line.quantity | amount: null }} <bdi>{{ line.unitName }}</bdi></span
+            >{{ line.quantity | quantity }} <bdi>{{ line.unitName }}</bdi></span
           >
         </ng-template>
         <ng-template appDataListCell="unitCost" let-line>
@@ -81,7 +81,7 @@
         </ng-template>
         <ng-template appDataListCell="unvalued" let-line>
           @if (line.unvaluedQuantity !== '0.000') {
-            <span class="tabular-nums">{{ line.unvaluedQuantity | amount: null }}</span>
+            <span class="tabular-nums">{{ line.unvaluedQuantity | quantity }}</span>
           }
         </ng-template>
       </app-data-list>

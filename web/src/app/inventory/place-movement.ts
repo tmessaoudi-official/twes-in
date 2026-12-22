@@ -42,6 +42,7 @@ import type {
   StockProductOption,
 } from './inventory-types';
 import { UnofferedProducts } from '../shared/unoffered/unoffered-products';
+import { FormatFacade } from '../shared/i18n/format-facade';
 
 /** What a line of « Ce qu'il y a ici » was asked to do: move it, count it where it is, or receive more of it there. */
 export interface MovementAsked {
@@ -74,6 +75,7 @@ export class PlaceMovement implements OnInit {
   private readonly facade = inject(InventoryFacade);
   private readonly auth = inject(AuthFacade);
   private readonly feedback = inject(Feedback);
+  private readonly format = inject(FormatFacade);
 
   readonly companyId = input.required<string>();
   readonly asked = input.required<MovementAsked>();
@@ -291,7 +293,7 @@ export class PlaceMovement implements OnInit {
       this.feedback.success(
         'inventory.plan.move.moved',
         {
-          quantity: movement.quantity,
+          quantity: this.format.quantity(movement.quantity),
           product: line.productName,
           from: this.codeOf(movement.locationId),
           to: this.codeOf(movement.toLocationId ?? ''),

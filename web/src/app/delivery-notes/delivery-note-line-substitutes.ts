@@ -18,15 +18,11 @@ import { InventoryFacade } from '../inventory/inventory-facade';
 import { ProductsApi } from '../products/products-api';
 import type { ProductSubstituteRow } from '../products/products-types';
 import { LiveChanges } from '../shared/realtime/live-changes';
+import { FormatFacade } from '../shared/i18n/format-facade';
 
 interface Known {
   own: number;
   rows: readonly ProductSubstituteRow[];
-}
-
-/** "12.000" as a person writes it: "12". */
-function plain(quantity: string): string {
-  return quantity.includes('.') ? quantity.replace(/0+$/, '').replace(/\.$/, '') : quantity;
 }
 
 /**
@@ -69,6 +65,7 @@ function plain(quantity: string): string {
 export class LineSubstitutes {
   private readonly api = inject(ProductsApi);
   private readonly inventory = inject(InventoryFacade);
+  private readonly format = inject(FormatFacade);
   private request = 0;
 
   readonly companyId = input.required<string>();
@@ -88,7 +85,7 @@ export class LineSubstitutes {
     return known.rows.filter((row) => row.isActive && Number(row.onHand ?? 0) >= need);
   });
 
-  protected readonly ownText = computed(() => plain(String(this.known()?.own ?? 0)));
+  protected readonly ownText = computed(() => this.format.quantity(String(this.known()?.own ?? 0)));
 
   constructor() {
     effect(() => {
@@ -113,7 +110,7 @@ export class LineSubstitutes {
   }
 
   protected stockText(row: ProductSubstituteRow): string {
-    return row.onHand === null ? '' : plain(row.onHand);
+    return row.onHand === null ? '' : this.format.quantity(row.onHand);
   }
 
   private async load(

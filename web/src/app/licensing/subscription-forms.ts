@@ -3,6 +3,7 @@
 import type { FormDescriptor, FormValues } from '../shared/form/form-types';
 import { PAYMENT_METHODS, type DeclaredPayment, type PaymentMethod } from './subscription-types';
 import { typedText } from '../shared/form/typed-text';
+import { todayIn } from '../shared/i18n/format';
 
 const FIELDS = 'licensing.payment.fields';
 
@@ -19,7 +20,7 @@ export function paymentForm(): FormDescriptor {
           {
             id: 'amount',
             label: `${FIELDS}.amount`,
-            kind: 'text',
+            kind: 'decimal',
             required: true,
             pattern: '(0|[1-9]\\d{0,9})(\\.\\d{1,3})?',
             hint: `${FIELDS}.amount_hint`,
@@ -56,16 +57,9 @@ export function paymentForm(): FormDescriptor {
   };
 }
 
-/** Today in the browser's own timezone, which is the company's for the person filling this in. */
-export function today(now: Date = new Date()): string {
-  const month = `${now.getMonth() + 1}`.padStart(2, '0');
-  const day = `${now.getDate()}`.padStart(2, '0');
-
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
-export function paymentFormValues(): FormValues {
-  return { amount: '', method: 'cash', paidOn: today(), reference: '', note: '' };
+/** A payment not typed yet: made today, on the company's calendar and not the computer's. */
+export function paymentFormValues(timeZone: string | null | undefined): FormValues {
+  return { amount: '', method: 'cash', paidOn: todayIn(timeZone), reference: '', note: '' };
 }
 
 /** The form's values as the API takes them; the currency is the subscription's, never typed. */

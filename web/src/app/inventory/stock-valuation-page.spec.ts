@@ -135,7 +135,7 @@ describe('StockValuationPage', () => {
     expect(row).toContain('Portable');
     expect(row).toMatch(/600/);
     // The quantity as the screen writes a number, the unit by its name; its code is the settings' word.
-    expect(row).toMatch(/20,000\s*Unité/);
+    expect(row).toMatch(/^ART-001Portable20\s*Unité/);
     expect(row).not.toContain('C62');
     expect(q('stock-valuation-unvalued-note')).not.toBeNull();
     expect(q('stock-valuation-total-estimated')).toBeNull();

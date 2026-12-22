@@ -30,7 +30,7 @@
           >
           @if (discountOf(line); as rate) {
             <span [attr.data-testid]="'line-' + i + '-discount'">{{
-              'issued_lines.discount_value' | translate: { rate: rate | amount: null }
+              'issued_lines.discount_value' | translate: { rate: rate | quantity }
             }}</span>
           } @else if (amountOffOf(line); as off) {
             <span [attr.data-testid]="'line-' + i + '-discount'">{{
@@ -85,7 +85,7 @@
             @if (discounted()) {
               <td class="twes-number" [attr.data-testid]="'line-' + i + '-discount'">
                 @if (discountOf(line); as rate) {
-                  {{ rate | amount: null }}&nbsp;%
+                  {{ rate | rate }}
                 } @else if (amountOffOf(line); as off) {
                   {{ off | amount: currencyScale() }}
                 }

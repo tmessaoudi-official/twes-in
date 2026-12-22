@@ -293,6 +293,10 @@ describe('DataList filters that combine', () => {
     // The record the address names is asked for once, by id, to be called by its name on the chip.
     expect(fixture.componentInstance.asked).toEqual([['k1']]);
     expect(q('list-chip-customer:k1')?.textContent).toContain('C-k1 · Customer k1');
+    // Isolated from the label it follows, which may read the other way.
+    expect(q('list-chip-customer:k1')?.querySelector('bdi')?.textContent).toContain(
+      'C-k1 · Customer k1',
+    );
   });
 
   it('keeps an interval end once it is a day or an amount, and not while it is half typed', async () => {

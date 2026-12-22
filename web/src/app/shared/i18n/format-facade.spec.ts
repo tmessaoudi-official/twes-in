@@ -35,6 +35,8 @@ describe('FormatFacade', () => {
 
     expect(format.locale()).toBe('fr-TN-u-nu-latn');
     expect(format.amount('2975', 3).replace(/\s/g, ' ')).toBe('2 975,000');
+    expect(format.quantity('2975.500').replace(/\s/g, ' ')).toBe('2 975,5');
+    expect(format.percent('5.500').replace(/\s/g, ' ')).toBe('5,5 %');
     expect(format.day('2026-09-05')).toBe('05/09/2026');
     expect(format.moment('2026-09-13T10:00:00+00:00', 'UTC')).toBe('13/09/2026 10:00');
   });

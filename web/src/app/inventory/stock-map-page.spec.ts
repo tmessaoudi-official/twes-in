@@ -1178,7 +1178,7 @@ describe('StockMapPage', () => {
    * approached to aim at a rack nor stepped back from to find one's bearings.
    */
   it('shows the whole floor until someone comes nearer, with nowhere to go back to', async () => {
-    expect(q('stock-map-zoom')?.textContent?.trim()).toBe('100 %');
+    expect(q('stock-map-zoom')?.textContent?.trim()).toMatch(/^100\s%$/);
     expect((q('stock-map-zoom-out') as HTMLButtonElement).disabled).toBe(true);
     expect((q('stock-map-fit') as HTMLButtonElement).disabled).toBe(true);
   });
@@ -1189,7 +1189,7 @@ describe('StockMapPage', () => {
     await settle();
 
     expect(partOf(viewBox(), 2)).toBeLessThan(partOf(before, 2));
-    expect(q('stock-map-zoom')?.textContent?.trim()).toBe('140 %');
+    expect(q('stock-map-zoom')?.textContent?.trim()).toMatch(/^140\s%$/);
     expect((q('stock-map-fit') as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -1201,7 +1201,7 @@ describe('StockMapPage', () => {
     await settle();
 
     expect(viewBox()).toBe(before);
-    expect(q('stock-map-zoom')?.textContent?.trim()).toBe('100 %');
+    expect(q('stock-map-zoom')?.textContent?.trim()).toMatch(/^100\s%$/);
   });
 
   /**

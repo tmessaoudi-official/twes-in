@@ -73,14 +73,14 @@
     </ng-template>
     <ng-template appDataListCell="value" let-row>
       @if (row.rate !== null) {
-        {{ row.rate | amount: 0 }}&nbsp;%
+        {{ row.rate | rate }}
       } @else {
-        {{ row.amount | amount: null }} {{ company()?.currency }}
+        {{ row.amount | amount: null }} <bdi>{{ company()?.currency }}</bdi>
       }
     </ng-template>
     <ng-template appDataListCell="threshold" let-row>
       @if (row.threshold !== null) {
-        {{ row.threshold | amount: null }} {{ company()?.currency }}
+        {{ row.threshold | amount: null }} <bdi>{{ company()?.currency }}</bdi>
       }
     </ng-template>
     <ng-template appDataListCell="isDefault" let-row>

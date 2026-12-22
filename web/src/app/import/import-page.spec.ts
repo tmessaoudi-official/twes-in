@@ -32,6 +32,7 @@ import type {
 } from './import-types';
 import { WINDOW_CLASS, type WindowClass } from '../shared/ui/window-class';
 import { FormatFacade } from '../shared/i18n/format-facade';
+import { figuresIn } from '../shared/testing/format';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -348,6 +349,7 @@ describe('ImportPage', () => {
         {
           provide: FormatFacade,
           useValue: {
+            ...figuresIn(),
             decimal: (value: string) => value.replace('.', ','),
             moment: (value: string) => `9 oct. 2026 (${value})`,
           },
@@ -866,7 +868,7 @@ describe('ImportPage', () => {
     );
     await click('import-preview');
 
-    expect(q('import-notes')?.textContent).toContain('Stock à Z1 : 0,000 → 7,500.');
+    expect(q('import-notes')?.textContent).toContain('Stock à Z1 : 0 → 7,5.');
     expect(q('import-already-imported')).toBeNull();
   });
 

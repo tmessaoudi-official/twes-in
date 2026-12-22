@@ -40,9 +40,21 @@ function unnamedType(token: string): string {
   return (slash >= 0 ? token.slice(slash + 1) : token.replace(/^\./, '')).toUpperCase();
 }
 
-/** The most a file holds, as a person reads it: in megabytes from one, else in kilobytes. */
-export function sizeText(translate: TranslateService, bytes: number): string {
-  return bytes >= MEGABYTE
-    ? translate.instant('form.file.mb', { count: Math.round(bytes / MEGABYTE) })
-    : translate.instant('form.file.kb', { count: Math.round(bytes / 1024) });
+/**
+ * A file's size, or the most one holds, as a person reads it: in megabytes from one, to a tenth, else in whole
+ * kilobytes rounded up, so a file of a few bytes is not said to be nothing. The decimal is the reader's.
+ */
+export function sizeText(
+  translate: TranslateService,
+  bytes: number,
+  decimal: (value: string) => string,
+): string {
+  if (bytes < MEGABYTE) {
+    return translate.instant('form.file.kb', { count: Math.max(1, Math.ceil(bytes / 1024)) });
+  }
+  // float: a size in words, rounded to a tenth and never summed or stored.
+  const tenths = Math.round((bytes / MEGABYTE) * 10) / 10;
+  return translate.instant('form.file.mb', {
+    count: Number.isInteger(tenths) ? tenths : decimal(String(tenths)),
+  });
 }

@@ -235,16 +235,16 @@ describe('WatchSubjectPage', () => {
       },
     };
     await open('product.margin_moved', [moved]);
-    expect(fixture.nativeElement.textContent).toContain('12,0 %');
+    expect(fixture.nativeElement.textContent).toMatch(/12,0\s%/);
 
     TestBed.inject(SettingsFacade).set(PRESENTATION.marginBasis, 'markup');
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
     const shown = fixture.nativeElement.textContent as string;
-    expect(shown).toContain('13,6 %');
-    expect(shown).toContain('25,0 %');
-    expect(shown).not.toContain('12,0 %');
+    expect(shown).toMatch(/13,6\s%/);
+    expect(shown).toMatch(/25,0\s%/);
+    expect(shown).not.toMatch(/12,0\s%/);
   });
 
   it('offers no way elsewhere on a subject that has none', async () => {

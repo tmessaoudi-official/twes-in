@@ -20,6 +20,7 @@ import { CUSTOMER_SCREEN_PLACE_STORAGE } from './customer-screen-place';
 import { CustomerScreenApi } from './customer-screen-api';
 import { CustomerScreenPage } from './customer-screen-page';
 import type { ScreenPlace, ScreenProduct } from './customer-screen-types';
+import { figuresIn } from '../shared/testing/format';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -110,6 +111,7 @@ describe('CustomerScreenPage', () => {
         {
           provide: FormatFacade,
           useValue: {
+            ...figuresIn(),
             amount: (value: string) => `~${value}`,
             day: (value: string) => `d${value}`,
             decimal: (value: string) => value,

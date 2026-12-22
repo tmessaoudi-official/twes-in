@@ -17,6 +17,30 @@ export class AmountPipe implements PipeTransform {
   }
 }
 
+/**
+ * `{{ line.quantity | quantity }}`: a quantity whose unit's decimals the screen does not hold, or a rate handed to a
+ * text that says its sign, without the zeros the API pads it with (« 2.000 » reads 2, « 1.500 » 1,5). Where the unit's
+ * decimals are known, `amount: line.unitDecimals` writes it as the stock screens do. No value shows nothing.
+ */
+@Pipe({ name: 'quantity', pure: false })
+export class QuantityPipe implements PipeTransform {
+  private readonly format = inject(FormatFacade);
+
+  transform(value: string | null | undefined): string {
+    return value === null || value === undefined ? '' : this.format.quantity(value);
+  }
+}
+
+/** `{{ tax.rate | rate }}`: a percentage with the language's own sign and spacing (« 5,5 % »); no value shows nothing. */
+@Pipe({ name: 'rate', pure: false })
+export class RatePipe implements PipeTransform {
+  private readonly format = inject(FormatFacade);
+
+  transform(value: string | null | undefined, scale = 0): string {
+    return value === null || value === undefined ? '' : this.format.percent(value, scale);
+  }
+}
+
 /** `{{ note.issueDate | day }}`: a calendar day as the working locale writes it; no value shows nothing. */
 @Pipe({ name: 'day', pure: false })
 export class DayPipe implements PipeTransform {

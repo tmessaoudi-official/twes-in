@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { PRICE_PATTERN, QUANTITY_PATTERN, plainDecimal } from './purchase-order-forms';
+import { PRICE_PATTERN, QUANTITY_PATTERN } from './purchase-order-forms';
 import type {
   CostBasis,
   PurchaseOrderLine,
@@ -9,6 +9,7 @@ import type {
   Receiving,
 } from './purchases-types';
 import { typedText } from '../shared/form/typed-text';
+import { plainDecimal } from '../shared/i18n/format';
 
 /** A supplier reference as the API keeps it, and a lot code. */
 export const SUPPLIER_REFERENCE_MAX = 60;

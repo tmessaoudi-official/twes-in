@@ -16,7 +16,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { AuthFacade } from '../auth/auth-facade';
 import { formatMonth } from '../shared/i18n/format';
 import { FormatFacade } from '../shared/i18n/format-facade';
-import { AmountPipe } from '../shared/i18n/format-pipes';
+import { AmountPipe, RatePipe } from '../shared/i18n/format-pipes';
 import { LiveChanges } from '../shared/realtime/live-changes';
 import { withSessionKinds } from '../shared/session/session-kinds';
 import { KpiTile } from '../shared/ui/kpi-tile';
@@ -46,7 +46,16 @@ const AGING_COLOURS: Readonly<Record<AgingBucket, string>> = {
  */
 @Component({
   selector: 'app-invoices-home',
-  imports: [Label, MatButtonModule, MatCardModule, RouterLink, TranslatePipe, AmountPipe, KpiTile],
+  imports: [
+    Label,
+    MatButtonModule,
+    MatCardModule,
+    RouterLink,
+    TranslatePipe,
+    AmountPipe,
+    KpiTile,
+    RatePipe,
+  ],
   templateUrl: './invoices-home.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

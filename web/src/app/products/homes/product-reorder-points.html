@@ -29,7 +29,11 @@
         </span>
         @if (readOnly()) {
           <span [attr.data-testid]="'product-reorder-value-' + row.establishmentCode">
-            {{ row.quantity === null ? ('products.reorder.none' | translate) : valueOf(row) }}
+            {{
+              row.quantity === null
+                ? ('products.reorder.none' | translate)
+                : (row.quantity | quantity)
+            }}
           </span>
         } @else {
           <div class="flex flex-wrap items-start gap-2">

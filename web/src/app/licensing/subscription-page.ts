@@ -67,7 +67,7 @@ export class SubscriptionPage implements OnInit {
   protected readonly form = computed(() => (this.declaring() ? this.group : null));
 
   /** What the form holds before anything is typed: its day is today's, taken again once a payment is declared. */
-  private readonly blank = signal(paymentFormValues());
+  private readonly blank = signal(paymentFormValues(this.company()?.timezone));
   private readonly group = buildFormGroup(paymentForm(), this.blank());
   /** A payment typed and not declared: leaving or reloading would lose it, so the page is held while it is there. */
   protected readonly changes = unsavedChanges(this.form, this.blank);
@@ -114,7 +114,7 @@ export class SubscriptionPage implements OnInit {
     if (!companyId || this.busy()) return;
     if (await this.facade.declare(companyId, declaredPayment(values, this.currency()))) {
       this.declaring.set(false);
-      this.blank.set(paymentFormValues());
+      this.blank.set(paymentFormValues(this.company()?.timezone));
       this.group.reset(this.blank());
       this.feedback.success('licensing.payment.declared');
     } else {

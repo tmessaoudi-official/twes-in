@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { decimalShown, formatAmount, formatDay } from '../shared/i18n/format';
+import { figuresIn } from '../shared/testing/format';
 import { subjectView } from './watch-subjects';
 import { type WatchRowView, watchRowView } from './watch-view';
 
-const figures = {
-  amount: (value: string, scale: number | null) => formatAmount(value, scale, 'fr-FR', 'auto'),
-  day: (value: string) => formatDay(value, 'fr-FR', 'auto'),
-  decimal: (value: string) => decimalShown(value, 'fr-FR', 'auto'),
-};
+const figures = figuresIn('fr-FR');
 
 describe('watchRowView', () => {
   it('writes the figures of a late customer as the screen writes figures', () => {

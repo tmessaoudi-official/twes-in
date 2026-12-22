@@ -70,7 +70,7 @@ import { PickField, type PickOption } from '../shared/form/pick-field';
 import { RecordChanged } from '../shared/form/record-changed';
 import { type RecordLead, RecordView } from '../shared/form/record-view';
 import { UnsavedChanges } from '../shared/form/unsaved-changes';
-import { AmountPipe, DayPipe, MomentPipe } from '../shared/i18n/format-pipes';
+import { AmountPipe, DayPipe, MomentPipe, QuantityPipe } from '../shared/i18n/format-pipes';
 import { DocumentActions } from '../shared/ui/document-actions';
 import { StatusBadge } from '../shared/ui/status-badge';
 import {
@@ -106,6 +106,7 @@ import { RecordColumns } from '../shared/ui/record-columns';
 import { StickyHeaderSize } from '../shared/ui/sticky-header-size';
 import { refusalKey } from '../shared/errors/unknown-refusal';
 import { FileRemovals } from '../shared/records/file-removals';
+import { FileSizePipe } from '../shared/files/file-size-pipe';
 
 /** What a quote will offer once its planned modules ship, shown « Bientôt » beside what it offers today. */
 export const QUOTE_PLANNED: readonly PlannedAction[] = [
@@ -141,6 +142,8 @@ export const QUOTE_PLANNED: readonly PlannedAction[] = [
     RecordChanged,
     RecordView,
     StatusBadge,
+    FileSizePipe,
+    QuantityPipe,
   ],
   providers: [{ provide: LineCatalogue, useExisting: QuotesFacade }],
   templateUrl: './quote-page.html',
@@ -1256,10 +1259,6 @@ export class QuotePage {
   protected attachmentUrl(attachment: QuoteAttachment): string {
     const companyId = this.company()?.id ?? '';
     return this.facade.attachmentUrl(companyId, this.id() ?? '', attachment.id);
-  }
-
-  protected kilobytes(size: number): number {
-    return Math.max(1, Math.round(size / 1024));
   }
 
   /** The header and the lines as the API takes them, or null after showing what is wrong. */

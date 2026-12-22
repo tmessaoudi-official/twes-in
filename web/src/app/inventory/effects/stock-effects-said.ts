@@ -15,6 +15,7 @@ import {
   MERGE_CARRIED,
   REVERSED_COST_KEPT,
 } from './stock-effects';
+import { decimalsOf } from '../../shared/i18n/format';
 
 type Params = Record<string, string | number>;
 
@@ -117,7 +118,7 @@ export class StockEffectsSaid {
     const parts = effects.map((effect) => {
       const difference = decimal(effect, 'difference') ?? '0';
       return this.translate.instant('effects.count.at', {
-        difference: this.format.signed(difference, decimals(difference), 'figure'),
+        difference: this.format.signed(difference, decimalsOf(difference), 'figure'),
         location: text(effect, 'location'),
       }) as string;
     });
@@ -127,7 +128,7 @@ export class StockEffectsSaid {
   /** The units carried, and their worth to whoever reads costs: the API carries goods only for one who does. */
   private carried(effect: SaidEffect): { key: string; params: Params } {
     const quantity = decimal(effect, 'quantity') ?? '0';
-    const units = this.format.amount(quantity, decimals(quantity));
+    const units = this.format.quantity(quantity);
     const value = decimal(effect, 'value');
     return value !== null && this.auth.hasPermission('product.cost.read')
       ? {
@@ -146,9 +147,4 @@ function text(effect: SaidEffect, name: string): string {
 function decimal(effect: SaidEffect, name: string): string | null {
   const value = effect.params[name];
   return typeof value === 'string' ? value : null;
-}
-
-/** The decimals a quantity carries once its trailing zeros are left: « 2.000 » reads 2, « 0.250 » 0,25. */
-function decimals(value: string): number {
-  return (value.split('.')[1] ?? '').replace(/0+$/, '').length;
 }

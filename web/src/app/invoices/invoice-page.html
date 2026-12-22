@@ -13,7 +13,7 @@
       >
         @if (current(); as invoice) {
           @if (invoice.number; as number) {
-            {{ number }}
+            <bdi>{{ number }}</bdi>
           } @else if (isCreditNote()) {
             {{ 'invoices.credit_note_draft_title' | translate }}
           } @else if (invoice.deposit) {
@@ -85,7 +85,9 @@
                   class="underline"
                   [routerLink]="['/delivery-notes', note.deliveryNoteId]"
                   [attr.data-testid]="'invoice-delivery-note-' + note.deliveryNoteId"
-                  >{{ note.number ?? ('invoices.delivery_note_unnumbered' | translate) }}</a
+                  ><bdi>{{
+                    note.number ?? ('invoices.delivery_note_unnumbered' | translate)
+                  }}</bdi></a
                 >
               }
             </span>
@@ -194,7 +196,7 @@
                           | translate
                             : {
                                 code: tax.code,
-                                rate: (tax.rate | amount: 0),
+                                rate: (tax.rate | quantity),
                                 base: (tax.base | amount: scale()),
                               }
                       }}
@@ -215,12 +217,12 @@
                 @for (withholding of invoice.withholdings; track withholding.code) {
                   <dt>
                     @if (taxName()(withholding.code, withholding.rate); as name) {
-                      {{ name }}
+                      <bdi>{{ name }}</bdi>
                     } @else {
                       {{
                         'invoices.totals.withholding'
                           | translate
-                            : { code: withholding.code, rate: (withholding.rate | amount: 0) }
+                            : { code: withholding.code, rate: (withholding.rate | quantity) }
                       }}
                     }
                   </dt>
@@ -504,9 +506,9 @@
                   class="flex flex-wrap items-center gap-2"
                   [attr.data-testid]="'invoice-delivered-by-' + i"
                 >
-                  <a [routerLink]="['/delivery-notes', note.deliveryNoteId]" class="underline">{{
-                    note.number ?? ('deliveries.card.draft' | translate)
-                  }}</a>
+                  <a [routerLink]="['/delivery-notes', note.deliveryNoteId]" class="underline"
+                    ><bdi>{{ note.number ?? ('deliveries.card.draft' | translate) }}</bdi></a
+                  >
                   <span class="text-sm text-on-surface-variant">{{
                     'delivery_notes.statuses.' + note.status | translate
                   }}</span>
@@ -521,11 +523,11 @@
                     'invoice_deliveries.figures'
                       | translate
                         : {
-                            quantity: line.quantity | amount: null,
-                            returned: line.returned | amount: null,
-                            onNotes: line.onNotes | amount: null,
-                            delivered: line.delivered | amount: null,
-                            left: line.left | amount: null,
+                            quantity: line.quantity | quantity,
+                            returned: line.returned | quantity,
+                            onNotes: line.onNotes | quantity,
+                            delivered: line.delivered | quantity,
+                            left: line.left | quantity,
                           }
                   }}</span>
                 </li>

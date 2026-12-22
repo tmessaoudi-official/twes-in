@@ -25,6 +25,7 @@ import {
   SettingsFacade,
 } from '../../shared/settings/settings-facade';
 import { PRESENTATION } from '../../shared/settings/settings-registry';
+import { figuresIn } from '../../shared/testing/format';
 
 const moved: ProductRow = {
   id: 'p1',
@@ -91,6 +92,7 @@ describe('PriceReviewOffer', () => {
         {
           provide: FormatFacade,
           useValue: {
+            ...figuresIn(),
             decimal: (value: string) => value.replace('.', ','),
             amount: (value: string) => `${value} TND`,
           },

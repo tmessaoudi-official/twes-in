@@ -18,6 +18,7 @@ import { SettingsApi } from '../shared/settings/settings-api';
 import type { SettingRow } from '../shared/settings/settings-types';
 import { FakeDisplayChannels } from '../shared/testing/display-channels';
 import { CustomerDisplayPage } from './customer-display-page';
+import { figuresIn } from '../shared/testing/format';
 
 class StaticLoader implements TranslateLoader {
   getTranslation() {
@@ -50,7 +51,10 @@ describe('CustomerDisplayPage', () => {
           provide: Session,
           useValue: { me: () => ({ company: { id: 'c1', name: 'Demo', currency: 'TND' } }) },
         },
-        { provide: FormatFacade, useValue: { amount: (value: string) => `~${value}` } },
+        {
+          provide: FormatFacade,
+          useValue: { ...figuresIn(), amount: (value: string) => `~${value}` },
+        },
       ],
     });
   });
@@ -91,7 +95,7 @@ describe('CustomerDisplayPage', () => {
     TestBed.inject(CustomerDisplay).show({ name: 'Câble', quantity: '2.500', unitPrice: '1.190' });
     fixture.detectChanges();
 
-    expect(q('customer-display-line')?.textContent?.trim()).toMatch(/^~2\.5 ×/);
+    expect(q('customer-display-line')?.textContent?.trim()).toMatch(/^2,5 ×/);
   });
 
   it('labels a price as the shelf price shown, and adds the price without tax only when the company asks', async () => {

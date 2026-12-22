@@ -7,6 +7,11 @@
     "saved": "The price list was saved.",
     "none": "No price list.",
     "always": "Always",
+    "validity": {
+      "between": "{{from}} to {{to}}",
+      "from": "From {{from}}",
+      "until": "Until {{to}}"
+    },
     "active": "Active",
     "inactive": "Deactivated",
     "no_customer_found": "No customer found.",
