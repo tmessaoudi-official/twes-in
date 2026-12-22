@@ -34,6 +34,39 @@ final class ApiTranslationParityTest extends TestCase
         }
     }
 
+    /** One value, one label: a customer reads the same code on a quote, its delivery note, its invoice and its statement. */
+    public function testTheCustomersCodeIsLabelledAlikeOnEveryDocument(): void
+    {
+        foreach (ShippedLanguages::catalogue()->documents() as $language) {
+            $pdf = Yaml::parseFile(self::DIRECTORY."/pdf.$language.yaml");
+            self::assertIsArray($pdf);
+            $labels = [];
+            foreach (['delivery_note' => 'customer_number', 'invoice' => 'customer_number', 'quote' => 'customer_number', 'statement' => 'number'] as $document => $key) {
+                $label = \is_array($pdf[$document] ?? null) ? $pdf[$document][$key] ?? null : null;
+                self::assertIsString($label, "$language: $document");
+                $labels[$document] = $label;
+            }
+            self::assertCount(1, array_unique($labels), "$language: ".implode(', ', $labels));
+        }
+    }
+
+    /** An English text quotes with “ ”, as the screens do (i18n-parity.spec.ts): « » are the French marks. */
+    public function testEnglishQuotesTheEnglishWay(): void
+    {
+        $french = [];
+        foreach (glob(self::DIRECTORY.'/*.en.yaml') ?: [] as $path) {
+            $node = Yaml::parseFile($path);
+            self::assertIsArray($node, $path);
+            array_walk_recursive($node, static function (mixed $text) use (&$french): void {
+                if (\is_string($text) && 1 === preg_match('/[«»]/u', $text)) {
+                    $french[] = $text;
+                }
+            });
+        }
+
+        self::assertSame([], $french);
+    }
+
     /**
      * Every key a printed document names exists in its domain, or the document prints the key itself: a statement once
      * printed « company.currency » beside its period. The templates name their domain through `t`, which Symfony's own

@@ -65,7 +65,7 @@ invoice:
 quote:
     title: 'Quote'
     customer: 'Customer'
-    customer_number: 'Customer number'
+    customer_number: 'Customer code'
     issue_date: 'Date'
     valid_until: 'Valid until'
     customer_reference: 'Your reference'

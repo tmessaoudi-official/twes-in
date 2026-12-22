@@ -283,8 +283,8 @@
         "step_up_required": "Nothing changed: confirm it is you to make this change."
       },
       "hints": {
-        "vatOnDebits": "Tick if the company opted to pay the VAT on its services when it invoices them rather than when it is paid. Every invoice it issues will then carry the mention « Option pour le paiement de la taxe d’après les débits ».",
-        "stampOnDeclaration": "Tick if the company pays the stamp duty of its invoices through its monthly declaration. Its invoices and credit notes will then carry the mention « Droit de timbre payé sur déclaration », the stamp still counted in their amounts.",
+        "vatOnDebits": "Tick if the company opted to pay the VAT on its services when it invoices them rather than when it is paid. Every invoice it issues will then carry the mention “Option pour le paiement de la taxe d’après les débits”.",
+        "stampOnDeclaration": "Tick if the company pays the stamp duty of its invoices through its monthly declaration. Its invoices and credit notes will then carry the mention “Droit de timbre payé sur déclaration”, the stamp still counted in their amounts.",
         "stampAuthorization": "The authorization’s number and date, if the company holds one (for example: n° 1234 du 02/01/2026). They follow the mention while the box is ticked.",
         "iban": "The company’s IBAN, or the 20 digits of its Tunisian RIB (example: 10006035183598478831), kept as the IBAN TN59 puts before them."
       }
@@ -439,8 +439,8 @@
       "notify": "Notify me",
       "notified": "You will be notified",
       "unnotify": "Stop notifying me",
-      "notify_saved": "You will be told when « {{label}} » arrives.",
-      "unnotify_saved": "You will no longer be told about « {{label}} »."
+      "notify_saved": "You will be told when “{{label}}” arrives.",
+      "unnotify_saved": "You will no longer be told about “{{label}}”."
     },
     "security": {
       "title": "Security",
@@ -643,7 +643,7 @@
       "subscription_payment_decided": "Your payment of {{amount}} {{currency}} was answered.",
       "subscription_payment_decided_confirmed": "Your payment of {{amount}} {{currency}} for {{company}} is confirmed.",
       "subscription_payment_decided_refused": "Your payment of {{amount}} {{currency}} for {{company}} could not be confirmed. You may declare another.",
-      "module_arrived": "« {{label}} » has arrived: you can switch it on for {{company}} in Modules.",
+      "module_arrived": "“{{label}}” has arrived: you can switch it on for {{company}} in Modules.",
       "data_check_failed": "The check “{{label}}” found {{count}} {count, plural, one {problem} other {problems}} in the data of {{company}}.",
       "support_access_granted": "{{by}} opened {{company}} to the platform’s support, read-only, until {{until}}.",
       "support_access_ended": "{{by}} closed the platform support’s access to {{company}}.",
@@ -1232,7 +1232,7 @@
       "no_customer_found": "No customer found.",
       "customer_locked_credit_note": "A credit note goes to the customer of the invoice it corrects.",
       "customer_locked_delivery_notes": "Lines taken from a delivery note keep its customer: take them off and save to choose another.",
-      "operations_hint": "What the law asks of a French invoice: deliveries of goods, services, or both. « From the lines » works it out from the products sold when it is issued; a line with no product asks you to choose.",
+      "operations_hint": "What the law asks of a French invoice: deliveries of goods, services, or both. “From the lines” works it out from the products sold when it is issued; a line with no product asks you to choose.",
       "operations_credit_note_hint": "A credit note takes the one of the invoice it corrects.",
       "attestation_hint": "The VAT-suspension purchase attestation the customer gave you: its number and its date, together."
     },
@@ -1491,7 +1491,7 @@
       "missing_seller_identity": "An invoice must name your company as the law asks: its legal name, its address and its tax numbers (matricule fiscal, SIREN…). Complete the Company profile; the invoice stays a draft and takes no number.",
       "missing_customer_identity": "An invoice must name the customer as the law asks: its billing address and, for a business in your country, its tax numbers. Complete the customer’s record; the invoice stays a draft and takes no number.",
       "period_closed": "The books are closed on that day: choose a day after the closing.",
-      "missing_operation_category": "A French invoice states what its operations are: choose them under « Operations », since a line with no product does not say them.",
+      "missing_operation_category": "A French invoice states what its operations are: choose them under “Operations”, since a line with no product does not say them.",
       "deposit_beyond_quote": "This deposit goes beyond what its quote leaves once the deposits already issued are taken off: lower its amount, or abandon it."
     },
     "home": {
@@ -1558,7 +1558,7 @@
         },
         "create": {
           "title": "Create an invoice",
-          "body": "« Create » opens a new invoice, quote or customer from any screen."
+          "body": "“Create” opens a new invoice, quote or customer from any screen."
         },
         "form": {
           "title": "The customer, then the lines",
@@ -1566,7 +1566,7 @@
         },
         "actions": {
           "title": "Save, then issue",
-          "body": "Save the draft as often as you need. « Issue » gives it its number for good: an issued invoice is never changed again, it is corrected by a credit note."
+          "body": "Save the draft as often as you need. “Issue” gives it its number for good: an issued invoice is never changed again, it is corrected by a credit note."
         }
       }
     },
@@ -2882,7 +2882,7 @@
       "unknown_tax_regime": "Unknown regime: pick one from the list.",
       "unknown_group_id": "This group no longer exists: pick another one.",
       "unknown_tax": "This tax no longer exists, or is no longer active. Remove it, or reactivate it under Taxes.",
-      "regime_excludes_tax": "This regime does not charge the « {{tax}} » tax. Remove this tax, or change the regime.",
+      "regime_excludes_tax": "This regime does not charge the “{{tax}}” tax. Remove this tax, or change the regime.",
       "unknown_choice": "This choice is no longer offered: pick another.",
       "under_itself": "Nothing sits under itself or under what sits under it: choose another parent.",
       "tax_on_document": "{{tax}} is charged on the document, not on a line.",
@@ -3040,7 +3040,7 @@
       "code_owed": "Also type the code from your authenticator app, or a recovery code.",
       "passkey_required": "The password alone is not enough here: confirm with your passkey."
     },
-    "intro_erasure": "To open « Erase data », enter your password or use a passkey.",
+    "intro_erasure": "To open “Erase data”, enter your password or use a passkey.",
     "intro_factors": "To change how you verify it is you, enter your password or use a passkey.",
     "intro_sensitive": "To change the bank details, the members or the roles, enter your password or use a passkey.",
     "intro_change": "To make this change, enter your password or use a passkey.",
@@ -3634,7 +3634,7 @@
     "product_labels": "Product labels",
     "signup": "Create an account",
     "finish_signup": "Finish signing up",
-    "forgot_password": "Forgotten password",
+    "forgot_password": "Forgot your password?",
     "reset_password": "New password",
     "awaiting_approval": "Awaiting approval",
     "coming": "Coming soon",
@@ -3742,9 +3742,9 @@
   "recurring": {
     "tab": "Recurring",
     "title": "Recurring invoices",
-    "intro": "An invoice that comes back at a regular interval: every week, every two months, the last Friday every three months, every year on 31 October. On each due day a copy is prepared as a draft for a person to check and issue: nothing goes out by itself. Make one from an invoice, with « Make recurring ».",
+    "intro": "An invoice that comes back at a regular interval: every week, every two months, the last Friday every three months, every year on 31 October. On each due day a copy is prepared as a draft for a person to check and issue: nothing goes out by itself. Make one from an invoice, with “Make recurring”.",
     "no_company": "Choose a company to see its recurring invoices.",
-    "none": "No recurring invoice. Open an invoice and choose « Make recurring » in « ⋮ ».",
+    "none": "No recurring invoice. Open an invoice and choose “Make recurring” in “⋮”.",
     "columns": {
       "customer": "Customer",
       "model": "Invoice copied",

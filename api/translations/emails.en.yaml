@@ -148,8 +148,8 @@ notification:
         signup_awaiting_approval: '%company% (%email%) signed up and waits for your approval on the platform page.'
         installation_security_updated: 'This computer moved to version %version% (from %previous%): it mends a security defect and was applied without waiting for the update window.'
     open: 'Open %product%'
-    why: 'You receive this e-mail because « %kind% » is also sent to you by e-mail.'
-    stop: 'Stop receiving « %kind% » by e-mail'
+    why: 'You receive this e-mail because “%kind%” is also sent to you by e-mail.'
+    stop: 'Stop receiving “%kind%” by e-mail'
 data_checks:
     references_company: 'References across companies'
     invoices_chain: 'Invoice chain'
@@ -229,9 +229,9 @@ security_notice:
         heading: 'Password locked'
         body: 'Your password was locked after several wrong passwords or codes: nobody can sign in with it for now, not even when it is the right one.'
     locked_until: 'It stays locked until %moment%, %zone%.'
-    unlock: 'To unlock it now, choose a new password with “Forgot password”: the link is sent to this address.'
+    unlock: 'To unlock it now, choose a new password with “Forgot your password?”: the link is sent to this address.'
     locked_not_you: 'If this was not you trying, someone is guessing your password: choose one you use nowhere else, and turn on two-step verification.'
-    code_locked_not_you: 'If it was not you, your password is known to someone else: change it now with “Forgot password”, and use it nowhere else.'
+    code_locked_not_you: 'If it was not you, your password is known to someone else: change it now with “Forgot your password?”, and use it nowhere else.'
     second_factor_locked:
         heading: 'Password locked after wrong codes'
         body: 'Your password was locked after several wrong verification codes, typed after the right password: nobody can sign in with it for now.'
@@ -262,7 +262,7 @@ security_notice:
     passkey: 'Passkey:'
     if_you: 'If this was you, there is nothing to do.'
     not_you: 'If this was not you and you can still sign in, change your password in “My account”, then check “Two-step verification”.'
-    locked_out: 'If you can no longer sign in, use “Forgot password” or a recovery code, or ask whoever runs your installation.'
+    locked_out: 'If you can no longer sign in, use “Forgot your password?” or a recovery code, or ask whoever runs your installation.'
 modules:
     customers: 'Customers'
     scanning: 'Scanner'

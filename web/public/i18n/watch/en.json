@@ -70,19 +70,19 @@
         },
         "to_check": {
           "title": "Products to check",
-          "hint": "A product marked « To check », or lacking what a product needs here: complete its page."
+          "hint": "A product marked “To check”, or lacking what a product needs here: complete its page."
         }
       },
       "vendor": {
         "to_check": {
           "title": "Vendors to check",
-          "hint": "A vendor marked « To check », or whose name a file was unsure of: look at its page again."
+          "hint": "A vendor marked “To check”, or whose name a file was unsure of: look at its page again."
         }
       },
       "customer": {
         "to_check": {
           "title": "Customers to check",
-          "hint": "A customer marked « To check », or a business without the number an invoice asks of it: complete its page."
+          "hint": "A customer marked “To check”, or a business without the number an invoice asks of it: complete its page."
         }
       },
       "delivery_note": {

@@ -253,7 +253,7 @@
         "receive": "Receive here…"
       },
       "move": {
-        "pick_hint": "Touch the destination place on the plan, or choose it in « To location ».",
+        "pick_hint": "Touch the destination place on the plan, or choose it in “To location”.",
         "moved": "Moved: {{quantity}} {{product}} from {{from}} to {{to}}.",
         "undo": "Undo",
         "undone": "Move undone: {{product}} is back in {{from}}.",
