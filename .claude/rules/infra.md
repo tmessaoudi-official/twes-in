@@ -87,7 +87,7 @@ the end of § Lessons here.
 
 ## Gates (`scripts/gates/`)
 
-  - `compose-log-rotation.sh` (every compose service rotates its output, 10 MB × 5, through the `*logging` anchor)
+  - `compose-log-rotation.sh` (every service of every installation, a server, a shop, development live and from the images, and the monitor, rotates its output, 10 MB × 5, through the `*logging` anchor, read from each one's merged configuration as `compose-restart.sh` reads it; a layer gone from where it was reds)
   - `compose-restart.sh` (every service of a server, a shop, development live and from the images, and the monitor says `restart: unless-stopped` if it runs or `"no"` if it does a job and exits: development's api once died of a PHP fault and stayed down while its workers came back)
   - `compose-init.sh` (every service of a server and a shop that archives its WAL runs under an init, `init: true`: as PID 1 postgres took the failed exit of pgBackRest's asynchronous archive-push child for a crash and cut every connection, every 12 seconds while the bucket was unreachable; the restore drill also fails on any such reset)
   - `version-pins.sh` (every copy of a version pin agrees, `docs/UPDATE.md`)
