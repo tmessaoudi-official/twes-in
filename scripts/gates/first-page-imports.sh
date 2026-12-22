@@ -11,9 +11,9 @@
 # Usage: first-page-imports.sh [--root DIR] [--floor N]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-# The walk read 124 files, every one the build's own metafile lists for the first page and two its minifier dropped;
-# a walk reading a fifth fewer stopped somewhere.
-floor=100
+# The walk reads what the build's own metafile lists for the first page, and the few files its minifier drops: a walk
+# reading a handful fewer than today stopped somewhere, or the first page shrank and this follows it.
+floor=130
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;

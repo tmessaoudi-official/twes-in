@@ -9,8 +9,8 @@
 # Usage: docs-run-lines.sh [--root DIR] [--floor N]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-# The restore steps of RUNBOOK.md and START.md alone make more than this: losing them reds.
-floor=6
+# One under the lines the pages write today: losing any page that writes two reds.
+floor=10
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;

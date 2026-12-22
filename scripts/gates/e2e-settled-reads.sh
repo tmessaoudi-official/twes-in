@@ -12,7 +12,7 @@
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 # The reads the specs make today, less a few: losing a whole spec file's worth reds.
-floor=35
+floor=41
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;

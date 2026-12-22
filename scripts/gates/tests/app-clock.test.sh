@@ -8,7 +8,7 @@ check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo 
 # A tree shaped like the real one: a use case reading the application's clock, a date parsed from data, a fixed day,
 # an array key and a method named like a clock.
 tree() {
-  local d; d=$(mktemp -d); mkdir -p "$d/api/src/Tenancy"
+  local d; d=$(mktemp -d); mkdir -p "$d/api/src/Tenancy"; git -C "$d" init -q
   cat > "$d/api/src/Tenancy/Step.php" <<'PHP'
 <?php
 $now = $this->clock->now();
@@ -25,7 +25,7 @@ PHP
   echo "$d"
 }
 line() { printf '<?php\n%s\n' "$2" > "$1"; }
-run() { bash "$GATE" --root "$1" --floor 1 2>&1; }
+run() { git -C "$1" add -A && bash "$GATE" --root "$1" 2>&1; }
 echo "app-clock gate"
 
 d=$(tree); out=$(run "$d"); check "the application's clock, data parsed, a fixed day, a key and a method pass" $? 0 "$out" "OK"
@@ -74,6 +74,15 @@ out=$(run "$d"); check "a function declared with a clock's name is no read" $? 0
 d=$(tree); rm -r "$d/api/src"
 out=$(run "$d"); check "a missing api/src is refused, not skipped" $? 1 "$out" "found no api/src"
 
-d=$(tree); out=$(bash "$GATE" --root "$d" --floor 5 2>&1); check "fewer PHP files than the floor is refused, not passed" $? 1 "$out" "under the floor of 5"
+# What is read is held to what git tracks, never to a number that ages while a whole module goes unread: a source the
+# reading passes over (here one kept as a link, which `find -type f` leaves out) reds with its name.
+d=$(tree); printf '<?php\n$now = time();\n' > "$d/elsewhere.php"; ln -s ../../../elsewhere.php "$d/api/src/Tenancy/Linked.php"
+out=$(run "$d"); check "a tracked source the reading passes over is named" $? 1 "$out" "api/src/Tenancy/Linked.php: tracked and never read"
+d=$(tree); git -C "$d" add -A; rm "$d/api/src/Tenancy/Step.php"; line "$d/api/src/Tenancy/Kept.php" '$now = $this->clock->now();'
+out=$(bash "$GATE" --root "$d" 2>&1); check "a source deleted and not yet staged is no source passed over" $? 0 "$out" "OK — 1 PHP files"
+d=$(tree); rm "$d/api/src/Tenancy/Step.php"
+out=$(run "$d"); check "an api/src holding no PHP is refused, not passed" $? 1 "$out" "read no PHP file"
+d=$(tree); rm -rf "$d/.git"
+out=$(bash "$GATE" --root "$d" 2>&1); check "a tree git cannot list is refused: nothing says what should have been read" $? 1 "$out" "git tracks no PHP file"
 
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

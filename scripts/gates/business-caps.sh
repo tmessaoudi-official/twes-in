@@ -12,7 +12,7 @@
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
-FLOOR=${BUSINESS_CAPS_FLOOR:-96}
+FLOOR=${BUSINESS_CAPS_FLOOR:-97}
 CEILING=${BUSINESS_CAPS_CEILING:-5}
 
 cd "$root" && FLOOR=$FLOOR CEILING=$CEILING python3 -I - <<'PY'

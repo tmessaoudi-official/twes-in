@@ -54,3 +54,7 @@ the end of § Lessons here.
   tags, every run at 3,000). It passes on a small fixture: what fails is a producer still writing in several pieces when the reader leaves, so a
   test gives it a long tail after the match (`DUMP_TAIL`, 3,000 tags, a log of 20,000 lines). Read to
   the end (`sed -n 1p`, an awk that skips rather than exits); `git-pipe-readers.sh` holds git listings to it (2026-12-02).
+- A floor ages: it is set a little below the day's count, the count grows, and a whole folder can then leave the
+  reading unseen (`app-clock.sh` asked for 2,418 files of 2,754). Where git can say what must be read, compare with
+  `git ls-files` and name what was passed over instead of counting; where only a count is possible, keep the floor about
+  three below today's, and raise it with the lines that make the count grow.

@@ -6,7 +6,7 @@
 # Usage: e2e-run-tokens.sh [--root DIR] [--floor N]
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-floor=90
+floor=101
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;

@@ -9,7 +9,7 @@
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 [[ "${1:-}" == "--root" && -n "${2:-}" ]] && root=$2
-FLOOR=${LIST_LIMITS_FLOOR:-35}
+FLOOR=${LIST_LIMITS_FLOOR:-46}
 
 cd "$root" && FLOOR=$FLOOR python3 -I - <<'PY'
 import glob, os, re, sys

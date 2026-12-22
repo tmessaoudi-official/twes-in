@@ -11,7 +11,7 @@
 set -uo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 # The empty catches the sources hold today, less a few: losing a whole file's worth reds.
-floor=42
+floor=45
 while (($#)); do
   case $1 in
     --root) root=$2; shift 2 ;;

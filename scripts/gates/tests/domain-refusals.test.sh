@@ -8,7 +8,7 @@ check() { if [[ "$2" -eq "$3" && "$4" == *"$5"* ]]; then pass=$((pass+1)); echo 
 # A tree shaped like the real one: processors answering through DomainRule, as many as the gate's floor asks.
 tree() {
   local d i; d=$(mktemp -d); mkdir -p "$d/api/src/Shop"
-  for i in $(seq 1 160); do
+  for i in $(seq 1 200); do
     printf '<?php\nthrow DomainRule::refused($refused->field, $refused->getMessage(), $refused->reason ?? %s, $refused->params, $refused);\n' "'invalid_value'" > "$d/api/src/Shop/P$i.php"
   done
   echo "$d"
@@ -54,7 +54,7 @@ d=$(tree); forward "$d/api/src/Shop/F1.php" "'quantity: A quantity is a decimal 
 out=$(DOMAIN_REFUSALS_PLAIN=1 run "$d"); check "a request's shape refused in a sentence is a plain 422 too, inline after ?? as well" $? 1 "$out" "F2.php:2"
 
 d=$(tree); rm "$d/api/src/Shop/P1.php"
-out=$(run "$d"); check "fewer DomainRule answers than the floor is refused" $? 1 "$out" "fewer than the 160"
+out=$(run "$d"); check "fewer DomainRule answers than the floor is refused" $? 1 "$out" "fewer than the 200"
 
 d=$(tree); rm -r "$d/api/src"
 out=$(run "$d"); check "a missing api/src is refused, not skipped" $? 1 "$out" "found no"
