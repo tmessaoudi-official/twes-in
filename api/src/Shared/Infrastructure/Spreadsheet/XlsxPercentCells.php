@@ -22,10 +22,6 @@ final class XlsxPercentCells
     /** Excel's own percentage formats, which a workbook names by number alone: « 0% » and « 0.00% ». */
     private const array BUILT_IN = [9, 10];
 
-    /** A sheet's size, as Excel bounds it: 1,048,576 rows of 16,384 columns. */
-    private const int LAST_LINE = 1_048_576;
-    private const int COLUMNS = 16_384;
-
     /** The most cell formats Excel keeps in a workbook; each one a file lists is held while it is read. */
     private const int FORMATS = 65_490;
 
@@ -213,13 +209,13 @@ final class XlsxPercentCells
                     continue;
                 }
                 $reference = $sheet->getAttribute('r');
-                $column = null === $reference ? (null === $column ? null : $column + 1) : self::columnOf($reference);
+                $column = null === $reference ? (null === $column ? null : $column + 1) : XlsxSheetBounds::columnOf($reference);
                 $style = $sheet->getAttribute('s');
-                if (null !== $column && $column < self::COLUMNS && null !== $style && isset($this->styles[(int) $style])) {
+                if (null !== $column && $column < XlsxSheetBounds::COLUMNS && null !== $style && isset($this->styles[(int) $style])) {
                     $marked[$column] = true;
                 }
             }
-            $this->row = null === $this->line || $this->line > self::LAST_LINE ? null : [$this->line, $marked];
+            $this->row = null === $this->line || $this->line > XlsxSheetBounds::LAST_LINE ? null : [$this->line, $marked];
         } finally {
             libxml_clear_errors();
             libxml_use_internal_errors($quiet);
@@ -231,24 +227,9 @@ final class XlsxPercentCells
         return \XMLReader::ELEMENT === $sheet->nodeType && 'row' === $sheet->localName;
     }
 
-    /** « A1 » is column 0, « AB7 » column 27; null for more letters than a sheet's last column, « XFD », has. */
-    private static function columnOf(string $reference): ?int
-    {
-        $letters = (string) preg_replace('/[^A-Z]/', '', strtoupper($reference));
-        if ('' === $letters || \strlen($letters) > 3) {
-            return null;
-        }
-        $column = 0;
-        foreach (str_split($letters) as $letter) {
-            $column = $column * 26 + \ord($letter) - 64;
-        }
-
-        return $column - 1;
-    }
-
     /** A row's number as its reference writes it; null for one no sheet has. */
     private static function lineOf(string $reference): ?int
     {
-        return 1 === preg_match('/^[1-9]\d{0,6}$/D', $reference) && (int) $reference <= self::LAST_LINE ? (int) $reference : null;
+        return 1 === preg_match('/^[1-9]\d{0,6}$/D', $reference) && (int) $reference <= XlsxSheetBounds::LAST_LINE ? (int) $reference : null;
     }
 }

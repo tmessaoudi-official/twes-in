@@ -92,6 +92,7 @@ final class OpenSpoutReader implements SpreadsheetReader
         if (SpreadsheetFormat::Xlsx === $format) {
             $this->refuseWhatInflatesTooFar($path);
             self::refuseDeclaredDocumentTypes($path);
+            XlsxSheetBounds::refuseWiderThanASheet($path);
         }
 
         try {

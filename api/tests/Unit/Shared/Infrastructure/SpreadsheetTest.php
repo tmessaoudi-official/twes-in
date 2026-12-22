@@ -470,6 +470,37 @@ final class SpreadsheetTest extends TestCase
         yield 'astride two chunks' => ['xl/sharedStrings.xml', '<?xml version="1.0"?><!--'.str_repeat(' ', OpenSpoutReader::SCAN_CHUNK - 30).'-->'.$declaration.$strings];
     }
 
+    /**
+     * What a part says of its own size makes the reader set that much memory aside before it reads a cell: a few bytes
+     * would end the worker, where a file past a sheet's own bounds is refused as unreadable.
+     */
+    #[DataProvider('sizesNoSheetHas')]
+    public function testAWorkbookDeclaringMoreColumnsThanASheetHasIsRefusedBeforeItIsRead(string $sheet): void
+    {
+        $this->expectException(UnreadableSpreadsheet::class);
+        $this->expectExceptionMessage('more columns than a sheet has');
+        $this->rowsOfASheet($sheet);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function sizesNoSheetHas(): iterable
+    {
+        yield 'by its dimension' => ['<dimension ref="A1:XFE9"/><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>'];
+        yield 'by a dimension of more letters' => ['<dimension ref="A1:AAAA9"/><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>'];
+        yield 'by a row' => ['<sheetData><row r="1" spans="1:16385"><c r="A1"><v>1</v></c></row></sheetData>'];
+        yield 'by a row after others' => ['<sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="2" spans="1:9999999"/></sheetData>'];
+        yield 'by a cell' => ['<sheetData><row r="1"><c r="XFE1"><v>1</v></c></row></sheetData>'];
+    }
+
+    /** The last column a sheet has is read, whichever part names it. */
+    public function testAWorkbookAsWideAsASheetIsRead(): void
+    {
+        $rows = $this->rowsOfASheet('<dimension ref="A1:XFD1"/><sheetData><row r="1" spans="1:16384"><c r="XFD1"><v>7</v></c></row></sheetData>');
+
+        self::assertCount(16_384, $rows[1]);
+        self::assertSame('7', $rows[1][16_383]);
+    }
+
     public function testAWorkbookWithNoDocumentTypeIsReadAsBefore(): void
     {
         $path = $this->path('xlsx');
@@ -587,6 +618,19 @@ final class SpreadsheetTest extends TestCase
         $zip->close();
 
         return $path;
+    }
+
+    /** @return array<int, list<string>> the rows of a workbook whose one sheet holds this */
+    private function rowsOfASheet(string $sheet): array
+    {
+        $path = $this->path('xlsx');
+        (new OpenSpoutWriter())->write($path, SpreadsheetFormat::Xlsx, [['x']]);
+        $zip = new \ZipArchive();
+        self::assertTrue($zip->open($path));
+        $zip->addFromString('xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'.$sheet.'</worksheet>');
+        $zip->close();
+
+        return iterator_to_array((new OpenSpoutReader(self::MAX_INFLATED_BYTES, new ScratchFiles(0)))->rows($path, SpreadsheetFormat::Xlsx));
     }
 
     private function path(string $extension): string
