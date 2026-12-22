@@ -35,6 +35,7 @@ use App\Tenancy\Infrastructure\ApiPlatform\Payload\CompanyPath;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -95,30 +96,34 @@ final readonly class ImportRunController
     }
 
     #[Route('/api/companies/{companyId}/import-runs/{runId}/undo-job', name: 'api_import_run_undo_job', methods: ['POST'])]
-    public function undoJob(string $companyId, string $runId): Response
+    public function undoJob(Request $request, string $companyId, string $runId): Response
     {
         $company = $this->company($companyId);
         $id = CompanyPath::identifier(['runId' => $runId], 'runId');
 
-        return $this->undoAnswer(function () use ($company, $id): Response {
+        $language = $request->getLocale();
+
+        return $this->undoAnswer(function () use ($company, $id, $language): Response {
             $this->mayUndo($company, $id);
             $account = $this->guard->account()->getId();
             $run = $this->undo->refusing($company, $id, $account);
 
-            return $this->queued($company, $account, ImportJobKind::Undo, $id, static fn (Uuid $job, \DateTimeImmutable $now): ImportJob => ImportJob::undo($job, $company, $run->getSubject(), $account, $id, true, $now));
+            return $this->queued($company, $account, ImportJobKind::Undo, $id, static fn (Uuid $job, \DateTimeImmutable $now): ImportJob => ImportJob::undo($job, $company, $run->getSubject(), $account, $id, $language, true, $now));
         });
     }
 
     /** The bin's restore of what an import's undo took, on the worker; a delete of any other kind is none of these. */
     #[Route('/api/companies/{companyId}/record-removals/{removalId}/restore-job', name: 'api_import_restore_job', methods: ['POST'])]
-    public function restoreJob(string $companyId, string $removalId): Response
+    public function restoreJob(Request $request, string $companyId, string $removalId): Response
     {
         // Reached as the bin's restore is, under any permission an import could need, the import's own asked once read.
         $writes = array_values(array_unique(array_map(fn (string $key): string => $this->catalogue->declaration($key)->permission(), $this->catalogue->keys())));
         $company = $this->guard->companyForActingUnderAny(CompanyPath::identifier(['companyId' => $companyId], 'companyId'), $writes);
         $id = CompanyPath::identifier(['removalId' => $removalId], 'removalId');
 
-        return RemovalAnswers::answer(function () use ($company, $id): Response {
+        $language = $request->getLocale();
+
+        return RemovalAnswers::answer(function () use ($company, $id, $language): Response {
             // Read as the bin's restore reads it, so a delete put back already says so rather than 404.
             $removal = $this->removals->one($company, $id);
             $recordSubject = $this->records->subject($removal->getSubject());
@@ -133,7 +138,7 @@ final readonly class ImportRunController
             }
             $proved = $this->stepUp->isRecent($account);
 
-            return $this->queued($company, $account, ImportJobKind::Restore, $id, static fn (Uuid $job, \DateTimeImmutable $now): ImportJob => ImportJob::restore($job, $company, $run->getSubject(), $account, $id, $proved, $now));
+            return $this->queued($company, $account, ImportJobKind::Restore, $id, static fn (Uuid $job, \DateTimeImmutable $now): ImportJob => ImportJob::restore($job, $company, $run->getSubject(), $account, $id, $language, $proved, $now));
         });
     }
 

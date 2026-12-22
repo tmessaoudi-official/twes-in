@@ -63,7 +63,7 @@ final readonly class ImportJobController
             throw new \RuntimeException('A file already read could not be read again.');
         }
         $account = $this->guard->account()->getId();
-        $job = new ImportJob(Uuid::v7(), $order->company, $order->declaration->key(), $account, $order->options(), $file->getClientOriginalName(), $order->contentHash, $this->stepUp->isRecent($account), $this->clock->now());
+        $job = new ImportJob(Uuid::v7(), $order->company, $order->declaration->key(), $account, $order->options(), $file->getClientOriginalName(), $order->contentHash, $request->getLocale(), $this->stepUp->isRecent($account), $this->clock->now());
         // The job and its message are kept together: a job is never left waiting for a message that was not sent.
         $this->transactions->run(function () use ($job, $bytes): void {
             $this->jobs->add($job, $bytes);

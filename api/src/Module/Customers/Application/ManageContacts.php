@@ -26,7 +26,9 @@ use App\Shared\Application\RecordVersions;
 use App\Shared\Application\Transactions;
 use App\Shared\Domain\Service\ContactRules;
 use App\Shared\Domain\Service\TypedText;
+use App\Shared\Domain\ValueObject\PhoneKept;
 use App\Tenancy\Domain\Model\Company;
+use App\Texts\Application\TextsInForce;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -48,6 +50,7 @@ final readonly class ManageContacts implements DeclaresAuditActions
         private Transactions $transactions,
         private RecordVersions $versions,
         private TypedPhones $phones,
+        private TextsInForce $texts,
     ) {
     }
 
@@ -141,7 +144,7 @@ final readonly class ManageContacts implements DeclaresAuditActions
             throw new InvalidContact('email', $email->message, $email->reason, $email->params);
         }
         $name = TypedText::trimmed(($details->firstName ?? '').' '.($details->lastName ?? ''));
-        $kept = $this->phones->kept($details->phone, $held?->phone, $customer->getProfile()->billingAddress->countryCode ?? $company->getCountryCode(), $name);
+        $kept = $this->texts->for($company->getId(), fn (): PhoneKept => $this->phones->kept($details->phone, $held?->phone, $customer->getProfile()->billingAddress->countryCode ?? $company->getCountryCode(), $name));
         if (null !== $kept->refusal) {
             throw new InvalidContact('phone', $kept->refusal->message, $kept->refusal->reason, $kept->refusal->params);
         }

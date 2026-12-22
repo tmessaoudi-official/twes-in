@@ -14,10 +14,10 @@ use App\Shared\Domain\ValueObject\CheckMark;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * The « À vérifier » a row's set-aside cells leave on its record, in the importing person's language: one line per cell
- * naming the column, the value as the file wrote it (unless the record's readers may not all read it) and why it was
- * left out, after the note the row or the record
- * already had, so the person correcting the record reads what to copy again without the file at hand.
+ * The « À vérifier » a row's set-aside cells leave on its record, in the importing person's language and their
+ * company's own words, both of which the job running the file sets: one line per cell naming the column, the value as the
+ * file wrote it (unless the record's readers may not all read it) and why it was left out, after the note the row or the
+ * record already had, so the person correcting the record reads what to copy again without the file at hand.
  */
 final readonly class SetAsideMarks
 {

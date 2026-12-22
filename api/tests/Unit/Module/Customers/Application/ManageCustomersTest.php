@@ -44,6 +44,7 @@ use App\Tests\Support\InMemoryTaxComponents;
 use App\Tests\Support\InMemoryUnits;
 use App\Tests\Support\MarkingFiscalPresets;
 use App\Tests\Support\ShippedFiscalPresets;
+use App\Tests\Support\ShippedTextsInForce;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Translation\IdentityTranslator;
@@ -74,7 +75,7 @@ final class ManageCustomersTest extends TestCase
         $transactions = new FakeTransactions();
         $this->audit = new InMemoryAuditTrail($transactions);
         $this->fields = new InMemoryCustomFieldDefinitions();
-        $this->manageWith = fn (FiscalPresets $presets): ManageCustomers => new ManageCustomers(new InMemoryCustomers(), $this->groups, $regimes, $this->taxes, $presets, $this->audit, $clock, $this->fields, $transactions, new InMemoryRecordVersions(), new CustomerCheckScopes($presets), new TypedPhones(new LibPhoneNumbers(new IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new DoubtedNumbers(new TranslatedDoubtedNumbers(new IdentityTranslator())));
+        $this->manageWith = fn (FiscalPresets $presets): ManageCustomers => new ManageCustomers(new InMemoryCustomers(), $this->groups, $regimes, $this->taxes, $presets, $this->audit, $clock, $this->fields, $transactions, new InMemoryRecordVersions(), new CustomerCheckScopes($presets), new TypedPhones(new LibPhoneNumbers(new IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new DoubtedNumbers(new TranslatedDoubtedNumbers(new IdentityTranslator())), new ShippedTextsInForce());
         $this->manage = ($this->manageWith)(ShippedFiscalPresets::presets());
         $this->company = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
         $this->globex = new Company('Globex', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());

@@ -15,6 +15,7 @@ use App\Module\Vendors\Infrastructure\Module\VendorsModule;
 use App\ModuleRegistry\Application\ModuleStates;
 use App\Shared\Infrastructure\Contacts\KeptContactLines;
 use App\Tenancy\Domain\Repository\CompanyRepository;
+use App\Texts\Application\TextsInForce;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 use Symfony\Component\Uid\Uuid;
@@ -31,6 +32,7 @@ final readonly class MarkKeptVendorContactsEveryNight
     public function __construct(
         private KeptVendorContacts $kept,
         private KeptContactLines $lines,
+        private TextsInForce $texts,
         private CompanyRepository $companies,
         private ModuleStates $modules,
         private ManageVendors $vendors,
@@ -54,7 +56,7 @@ final readonly class MarkKeptVendorContactsEveryNight
             }
             $vendor = $kept['vendor']->toRfc4122();
             $found[$vendor]['company'] = $kept['company'];
-            $found[$vendor]['lines'][] = $this->lines->line($kept['field'], $kept['value'], $kept['refusal'], $locales[$company]);
+            $found[$vendor]['lines'][] = $this->texts->for($kept['company'], fn (): string => $this->lines->line($kept['field'], $kept['value'], $kept['refusal'], $locales[$company]));
         }
         foreach ($found as $vendor => $what) {
             try {

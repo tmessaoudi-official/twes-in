@@ -29,6 +29,7 @@ use App\Tests\Support\InMemoryRecordVersions;
 use App\Tests\Support\InMemoryVendors;
 use App\Tests\Support\MarkingFiscalPresets;
 use App\Tests\Support\ShippedFiscalPresets;
+use App\Tests\Support\ShippedTextsInForce;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Translation\IdentityTranslator;
@@ -46,7 +47,7 @@ final class ManageVendorsTest extends TestCase
     {
         $transactions = new FakeTransactions();
         $this->audit = new InMemoryAuditTrail($transactions);
-        $this->manageWith = fn (FiscalPresets $presets): ManageVendors => new ManageVendors(new InMemoryVendors(), $presets, $this->audit, new MockClock('2026-09-15 09:00:00'), new InMemoryExpenseCategoryDirectory(), $transactions, new InMemoryRecordVersions(), new TypedPhones(new LibPhoneNumbers(new IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new DoubtedNumbers(new TranslatedDoubtedNumbers(new IdentityTranslator())));
+        $this->manageWith = fn (FiscalPresets $presets): ManageVendors => new ManageVendors(new InMemoryVendors(), $presets, $this->audit, new MockClock('2026-09-15 09:00:00'), new InMemoryExpenseCategoryDirectory(), $transactions, new InMemoryRecordVersions(), new TypedPhones(new LibPhoneNumbers(new IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new DoubtedNumbers(new TranslatedDoubtedNumbers(new IdentityTranslator())), new ShippedTextsInForce());
         $this->manage = ($this->manageWith)(ShippedFiscalPresets::presets());
         $this->company = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
         $this->globex = new Company('Globex', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());

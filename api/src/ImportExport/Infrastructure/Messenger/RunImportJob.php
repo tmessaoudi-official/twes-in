@@ -56,20 +56,24 @@ use App\Tenancy\Domain\Model\Company;
 use App\Tenancy\Infrastructure\ApiPlatform\Security\CompanyGuard;
 use App\Tenancy\Infrastructure\Worker\ActingForCompany;
 use App\Tenancy\Infrastructure\Worker\NoLongerActing;
+use App\Texts\Application\TextsInForce;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\Translation\LocaleSwitcher;
 use Symfony\Component\Uid\Uuid;
 
 /**
  * Runs a job for its company and as the person who sent it, judged again now (they may have left, or their role
  * changed, or the company switched the subject's module off): a file sent to be imported or previewed, an import's
  * undo, the restore of what an undo took, each as its request would run it, or a list written as a file or a
- * selection printed, kept on the job for its person to fetch, which reads only what the list's screen would show them. What the work said beyond its subject
- * (`Effects`), which no answer carries from a worker, is kept on the job for the screen waiting on it.
+ * selection printed, kept on the job for its person to fetch, which reads only what the
+ * list's screen would show them. What the work said beyond its subject (`Effects`), which no answer carries from a
+ * worker, is kept on the job for the screen waiting on it. What it writes itself, such as a record's « À vérifier », is
+ * written as its request would have written it, in the language it was asked in and the company's own words.
  *
  * A file's run: The import is the one a request runs, unchanged: one unit of work per file,
  * a preview and a file with any rejected row rolled back whole. The job's end is stored inside that unit, so an import
@@ -129,6 +133,8 @@ final readonly class RunImportJob
         private MadeFiles $made,
         private OneMoment $moment,
         private CompanyGuard $guard,
+        private LocaleSwitcher $locale,
+        private TextsInForce $texts,
         #[Autowire(service: 'doctrine')] private ManagerRegistry $registry,
     ) {
     }
@@ -147,7 +153,7 @@ final readonly class RunImportJob
         }
 
         try {
-            $this->run($job);
+            $this->texts->for($job->getCompany()->getId(), fn () => $this->locale->runWithLocale(self::language($job), fn () => $this->run($job)));
         } catch (NoLongerActing $refused) {
             $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Refused, $refused->reason, null, null);
         } catch (\Throwable $failure) {
@@ -162,6 +168,12 @@ final readonly class RunImportJob
             }
             $this->ended($job->getId(), $job->getAccountId(), ImportJobStatus::Failed, self::FAILED, null, null);
         }
+    }
+
+    /** The language the job was asked in, else the company's for a job kept before jobs kept theirs. */
+    private static function language(ImportJob $job): string
+    {
+        return $job->language() ?? $job->getCompany()->getLocale();
     }
 
     /** @throws NoLongerActing */
@@ -280,7 +292,7 @@ final readonly class RunImportJob
             return;
         }
         $this->kept($job, $permission, $job->isMadeFile()
-            ? fn (Company $company, string $path): ?array => $this->make($subject, $company, $query, $format, $path, $job->language())
+            ? fn (Company $company, string $path): ?array => $this->make($subject, $company, $query, $format, $path, self::language($job))
             : fn (Company $company, string $path): ?array => $this->write($subject, $company, $query, SpreadsheetFormat::from($format), $path));
     }
 
@@ -356,7 +368,7 @@ final readonly class RunImportJob
      *
      * @return array{ImportJobStatus, string, array<string, mixed>|null}|null
      */
-    private function make(string $subject, Company $company, ExportQuery $query, string $format, string $path, ?string $language): ?array
+    private function make(string $subject, Company $company, ExportQuery $query, string $format, string $path, string $language): ?array
     {
         try {
             $declaration = $this->made->declarationFor($subject, $company);
@@ -364,8 +376,7 @@ final readonly class RunImportJob
             if (!$declaration->readable($company, $query)) {
                 return [ImportJobStatus::Refused, self::NOT_FOUND, null];
             }
-            // A job asked before the language was kept is made in the company's.
-            $declaration->make($company, $query, $format, $path, $language ?? $company->getLocale());
+            $declaration->make($company, $query, $format, $path, $language);
         } catch (UnknownExportSubject) {
             return [ImportJobStatus::Refused, self::NOT_FOUND, null];
         } catch (ExportRefused $refused) {

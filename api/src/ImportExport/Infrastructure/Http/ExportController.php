@@ -142,7 +142,6 @@ final readonly class ExportController
             return new JsonResponse(['error' => 'step_up_required'], Response::HTTP_FORBIDDEN);
         }
 
-        // The worker writes its words in the language the person asked in, as the request would have answered.
         return $this->queued(ImportJob::madeFile(Uuid::v7(), $company, $subject, $account->getId(), $format, $asked->query, $asked->fileName, $request->getLocale(), true, $this->clock->now()), $company);
     }
 

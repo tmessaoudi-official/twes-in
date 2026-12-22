@@ -25,6 +25,7 @@ use App\Tests\Support\InMemoryAuditTrail;
 use App\Tests\Support\InMemoryContacts;
 use App\Tests\Support\InMemoryCustomers;
 use App\Tests\Support\InMemoryRecordVersions;
+use App\Tests\Support\ShippedTextsInForce;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Translation\IdentityTranslator;
@@ -42,7 +43,7 @@ final class ManageContactsTest extends TestCase
         $this->customers = new InMemoryCustomers();
         $transactions = new FakeTransactions();
         $this->audit = new InMemoryAuditTrail($transactions);
-        $this->manage = new ManageContacts(new InMemoryContacts(), $this->customers, $this->audit, new MockClock('2026-09-14 09:00:00'), $transactions, new InMemoryRecordVersions(), new TypedPhones(new LibPhoneNumbers(new IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()));
+        $this->manage = new ManageContacts(new InMemoryContacts(), $this->customers, $this->audit, new MockClock('2026-09-14 09:00:00'), $transactions, new InMemoryRecordVersions(), new TypedPhones(new LibPhoneNumbers(new IdentityTranslator()), new \App\Tests\Support\FixedPhonePolicy()), new ShippedTextsInForce());
         $this->company = new Company('Acme', 'TN', 'TND', 'fr', 'Africa/Tunis', new \DateTimeImmutable());
         $this->customer = $this->customerOf($this->company, 'CLI-0001');
     }

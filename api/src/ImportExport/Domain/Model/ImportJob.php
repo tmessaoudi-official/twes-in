@@ -33,7 +33,7 @@ class ImportJob implements CompanyOwned
     /** The option marking a file a module declares, read by `isMadeFile`. */
     private const string MADE_FILE = 'made';
 
-    /** The option keeping the language a file was asked in, read by `language`. */
+    /** The option keeping the language the job was asked in, read by `language`. */
     private const string LANGUAGE = 'language';
 
     #[ORM\Id]
@@ -62,7 +62,7 @@ class ImportJob implements CompanyOwned
 
     /**
      * How the file is read and imported, as the request read it: mode, preview, format, encoding, notation, switches,
-     * the answers to its choices and the pairing of its headings.
+     * the answers to its choices and the pairing of its headings; and, of every job, the language it was asked in.
      *
      * @var array<string, mixed>
      */
@@ -119,14 +119,14 @@ class ImportJob implements CompanyOwned
      *
      * @param array<string, mixed> $options
      */
-    public function __construct(Uuid $id, Company $company, string $subject, Uuid $accountId, array $options, ?string $fileName, ?string $contentHash, bool $stepUpProved, \DateTimeImmutable $createdAt)
+    public function __construct(Uuid $id, Company $company, string $subject, Uuid $accountId, array $options, ?string $fileName, ?string $contentHash, string $language, bool $stepUpProved, \DateTimeImmutable $createdAt)
     {
         $this->id = $id;
         $this->kind = ImportJobKind::Run->value;
         $this->company = $company;
         $this->subject = $subject;
         $this->accountId = $accountId;
-        $this->options = $options;
+        $this->options = [...$options, self::LANGUAGE => $language];
         $this->fileName = $fileName;
         $this->contentHash = $contentHash;
         $this->stepUpProved = $stepUpProved;
@@ -135,15 +135,15 @@ class ImportJob implements CompanyOwned
     }
 
     /** The import of this subject taken back, on the proof judged when it was asked. */
-    public static function undo(Uuid $id, Company $company, string $subject, Uuid $accountId, Uuid $runId, bool $stepUpProved, \DateTimeImmutable $createdAt): self
+    public static function undo(Uuid $id, Company $company, string $subject, Uuid $accountId, Uuid $runId, string $language, bool $stepUpProved, \DateTimeImmutable $createdAt): self
     {
-        return self::for(ImportJobKind::Undo, $id, $company, $subject, $accountId, $runId, $stepUpProved, $createdAt);
+        return self::for(ImportJobKind::Undo, $id, $company, $subject, $accountId, $runId, $language, $stepUpProved, $createdAt);
     }
 
     /** What the undo of an import of this subject took, put back, on the proof judged when it was asked. */
-    public static function restore(Uuid $id, Company $company, string $subject, Uuid $accountId, Uuid $removalId, bool $stepUpProved, \DateTimeImmutable $createdAt): self
+    public static function restore(Uuid $id, Company $company, string $subject, Uuid $accountId, Uuid $removalId, string $language, bool $stepUpProved, \DateTimeImmutable $createdAt): self
     {
-        return self::for(ImportJobKind::Restore, $id, $company, $subject, $accountId, $removalId, $stepUpProved, $createdAt);
+        return self::for(ImportJobKind::Restore, $id, $company, $subject, $accountId, $removalId, $language, $stepUpProved, $createdAt);
     }
 
     /**
@@ -154,7 +154,7 @@ class ImportJob implements CompanyOwned
      */
     public static function export(Uuid $id, Company $company, string $subject, Uuid $accountId, string $format, array $query, string $fileName, string $language, bool $stepUpProved, \DateTimeImmutable $createdAt): self
     {
-        $job = new self($id, $company, $subject, $accountId, ['format' => $format, 'query' => $query, self::LANGUAGE => $language], $fileName, null, $stepUpProved, $createdAt);
+        $job = new self($id, $company, $subject, $accountId, ['format' => $format, 'query' => $query], $fileName, null, $language, $stepUpProved, $createdAt);
         $job->kind = ImportJobKind::Export->value;
 
         return $job;
@@ -168,15 +168,15 @@ class ImportJob implements CompanyOwned
      */
     public static function madeFile(Uuid $id, Company $company, string $subject, Uuid $accountId, string $format, array $query, string $fileName, string $language, bool $stepUpProved, \DateTimeImmutable $createdAt): self
     {
-        $job = new self($id, $company, $subject, $accountId, ['format' => $format, 'query' => $query, self::MADE_FILE => true, self::LANGUAGE => $language], $fileName, null, $stepUpProved, $createdAt);
+        $job = new self($id, $company, $subject, $accountId, ['format' => $format, 'query' => $query, self::MADE_FILE => true], $fileName, null, $language, $stepUpProved, $createdAt);
         $job->kind = ImportJobKind::Export->value;
 
         return $job;
     }
 
-    private static function for(ImportJobKind $kind, Uuid $id, Company $company, string $subject, Uuid $accountId, Uuid $targetId, bool $stepUpProved, \DateTimeImmutable $createdAt): self
+    private static function for(ImportJobKind $kind, Uuid $id, Company $company, string $subject, Uuid $accountId, Uuid $targetId, string $language, bool $stepUpProved, \DateTimeImmutable $createdAt): self
     {
-        $job = new self($id, $company, $subject, $accountId, [], null, null, $stepUpProved, $createdAt);
+        $job = new self($id, $company, $subject, $accountId, [], null, null, $language, $stepUpProved, $createdAt);
         $job->kind = $kind->value;
         $job->targetId = $targetId;
 
@@ -209,7 +209,7 @@ class ImportJob implements CompanyOwned
         return true === ($this->options[self::MADE_FILE] ?? null);
     }
 
-    /** The language a file was asked in, whose words a made one is written in and a list's search is read in; null for a job that kept none. */
+    /** The language the job was asked in, what it writes written in it; null for a job kept before jobs kept theirs. */
     public function language(): ?string
     {
         $language = $this->options[self::LANGUAGE] ?? null;

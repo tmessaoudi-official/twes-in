@@ -15,6 +15,7 @@ use App\Module\Customers\Infrastructure\Module\CustomersModule;
 use App\ModuleRegistry\Application\ModuleStates;
 use App\Shared\Infrastructure\Contacts\KeptContactLines;
 use App\Tenancy\Domain\Repository\CompanyRepository;
+use App\Texts\Application\TextsInForce;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 use Symfony\Component\Uid\Uuid;
@@ -31,6 +32,7 @@ final readonly class MarkKeptCustomerContactsEveryNight
     public function __construct(
         private KeptCustomerContacts $kept,
         private KeptContactLines $lines,
+        private TextsInForce $texts,
         private CompanyRepository $companies,
         private ModuleStates $modules,
         private ManageCustomers $customers,
@@ -54,7 +56,7 @@ final readonly class MarkKeptCustomerContactsEveryNight
             }
             $customer = $kept['customer']->toRfc4122();
             $found[$customer]['company'] = $kept['company'];
-            $found[$customer]['lines'][] = $this->lines->line($kept['field'], $kept['value'], $kept['refusal'], $locales[$company], null !== $kept['contact'], $kept['contactName']);
+            $found[$customer]['lines'][] = $this->texts->for($kept['company'], fn (): string => $this->lines->line($kept['field'], $kept['value'], $kept['refusal'], $locales[$company], null !== $kept['contact'], $kept['contactName']));
         }
         foreach ($found as $customer => $what) {
             try {

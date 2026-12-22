@@ -41,6 +41,7 @@ use App\Shared\Domain\ValueObject\Page;
 use App\Shared\Domain\ValueObject\PageRequest;
 use App\Shared\Domain\ValueObject\PhoneKept;
 use App\Tenancy\Domain\Model\Company;
+use App\Texts\Application\TextsInForce;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -71,6 +72,7 @@ final readonly class ManageCustomers implements DeclaresAuditActions
         private CustomerCheckScopes $checkScopes,
         private TypedPhones $phones,
         private DoubtedNumbers $doubted,
+        private TextsInForce $texts,
     ) {
     }
 
@@ -219,7 +221,7 @@ final readonly class ManageCustomers implements DeclaresAuditActions
      */
     public function phoneKept(Company $company, CustomerInput $input, ?Customer $current): PhoneKept
     {
-        return $this->phones->kept($input->profile->phone, $current?->getProfile()->phone, $input->profile->billingAddress->countryCode ?? $company->getCountryCode());
+        return $this->texts->for($company->getId(), fn (): PhoneKept => $this->phones->kept($input->profile->phone, $current?->getProfile()->phone, $input->profile->billingAddress->countryCode ?? $company->getCountryCode()));
     }
 
     /**
@@ -229,7 +231,7 @@ final readonly class ManageCustomers implements DeclaresAuditActions
      */
     private function withNumbersMarked(Company $company, CustomerInput $input, ?Customer $current): CustomerInput
     {
-        $mark = $this->doubted->markOn($this->presets->get($company->getFiscalPreset()), $input->profile->identifiers, $current?->getProfile()->identifiers ?? [], IdentifierRules::BUSINESS_CUSTOMER, $input->mark ?? $current?->getCheckMark());
+        $mark = $this->texts->for($company->getId(), fn (): ?CheckMark => $this->doubted->markOn($this->presets->get($company->getFiscalPreset()), $input->profile->identifiers, $current?->getProfile()->identifiers ?? [], IdentifierRules::BUSINESS_CUSTOMER, $input->mark ?? $current?->getCheckMark()));
 
         return null === $mark ? $input : $input->withMark($mark);
     }
