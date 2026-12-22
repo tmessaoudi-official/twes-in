@@ -11,6 +11,7 @@ namespace App\Module\Inventory\Application;
 
 use App\Module\DeliveryNotes\Domain\ValueObject\DeliveredQuantity;
 use App\Module\Inventory\Application\Location\ManageStockLocations;
+use App\Module\Inventory\Application\Returns\GoodsReturned;
 use App\Module\Inventory\Application\StockSettings\StockPlaceSettings;
 use App\Module\Inventory\Domain\Exception\InvalidStockMovement;
 use App\Module\Inventory\Domain\Model\ProductHomeLocation;
@@ -497,13 +498,11 @@ final readonly class MoveStockForDeliveryNotes
      *
      * @param list<DeliveredQuantity> $lines           the product lines the person marked as returned
      * @param list<Uuid>              $deliveryNoteIds the delivery notes the corrected invoice was built from
-     *
-     * @return list<string> why a line brought back nothing, or less than it said
      */
-    public function returned(Uuid $creditNoteId, Uuid $invoiceId, Uuid $companyId, array $lines, array $deliveryNoteIds = []): array
+    public function returned(Uuid $creditNoteId, Uuid $invoiceId, Uuid $companyId, array $lines, array $deliveryNoteIds = []): GoodsReturned
     {
         if ([] === $lines) {
-            return [];
+            return new GoodsReturned([], true);
         }
         $sources = [$this->movements->ofSource(StockMovement::SOURCE_INVOICE, $invoiceId, $companyId)];
         foreach ($deliveryNoteIds as $deliveryNoteId) {
@@ -511,18 +510,39 @@ final readonly class MoveStockForDeliveryNotes
         }
         $sales = array_values(array_filter(array_merge(...$sources), static fn (StockMovement $movement): bool => StockMovementKind::Out === $movement->getKind()));
 
-        [$asked, $skipped] = $this->askedBack($lines, $companyId);
+        $skipped = [];
+        $asked = [];
+        foreach ($lines as $line) {
+            // Goods coming back for a product merged away since come back to the product kept.
+            $product = null === $line->productId ? null : $this->products->ofIdInCompany($line->productId, $companyId)?->standingFor();
+            if (null === $product) {
+                continue;
+            }
+            if (!$product->getUnit()->getId()->equals($line->unitId)) {
+                $skipped[] = \sprintf('a line of %s is counted in another unit than its stock, so it returned no stock', $product->getReference());
+                continue;
+            }
+            if (!is_numeric($line->quantity)) {
+                $skipped[] = \sprintf('a line of %s has no quantity, so it returned no stock', $product->getReference());
+                continue;
+            }
+            $lot = ProductTracking::None === $product->getTracking() ? null : $line->lotCode;
+            $key = $product->getId()->toRfc4122().(null === $lot ? '' : "\0".mb_strtolower($lot));
+            $asked[$key] = [$product, ($asked[$key][1] ?? new Number(0))->add($line->quantity), $lot];
+        }
+        // A line that could not be read may still come back once its document's product is put right.
+        $settled = [] === $skipped;
         if ([] === $asked) {
-            return $skipped;
+            return new GoodsReturned($skipped, $settled);
         }
         $lined = $asked;
         $asked = self::stillToReturn($lined, $this->movements->ofSource(StockMovement::SOURCE_CREDIT_NOTE, $creditNoteId, $companyId));
         if ([] === $asked) {
-            return [];
+            return new GoodsReturned([], $settled);
         }
         $now = $this->clock->now();
 
-        return $this->transactions->run(function () use ($lined, $asked, $sales, $creditNoteId, $invoiceId, $companyId, $now, $skipped): array {
+        return $this->transactions->run(function () use ($lined, $asked, $sales, $creditNoteId, $invoiceId, $companyId, $now, $skipped, $settled): GoodsReturned {
             // Locked as a sale is, so two credit notes of one invoice cannot both be told the same goods are left to return.
             $locks = [];
             foreach ($sales as $sale) {
@@ -541,7 +561,7 @@ final readonly class MoveStockForDeliveryNotes
             $given = $this->movements->ofSource(StockMovement::SOURCE_CREDIT_NOTE, $creditNoteId, $companyId);
             $asked = self::stillToReturn($lined, $given);
             if ([] === $asked) {
-                return [];
+                return new GoodsReturned([], $settled);
             }
             $parts = array_count_values(array_map(self::stockKey(...), $given));
 
@@ -585,6 +605,7 @@ final readonly class MoveStockForDeliveryNotes
                     $want = $want->sub($take);
                 }
                 if (1 === $want->compare(0)) {
+                    $settled = false;
                     $skipped[] = \sprintf('%s of %s%s was not sold by this invoice or its delivery notes, or had already been returned, so it returned no stock', new Number('0.000')->add($want)->value, $product->getReference(), $named);
                 }
             }
@@ -598,7 +619,7 @@ final readonly class MoveStockForDeliveryNotes
                 $this->told('stock.returned', $companyId, ...$returns);
             }
 
-            return $skipped;
+            return new GoodsReturned($skipped, $settled);
         });
     }
 

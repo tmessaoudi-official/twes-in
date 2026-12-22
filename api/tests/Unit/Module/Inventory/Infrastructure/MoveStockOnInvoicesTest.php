@@ -20,6 +20,8 @@ use App\Module\Inventory\Application\ReceiptCost\GoodsGoneSince;
 use App\Module\Inventory\Application\Replay\StockMoveFailures;
 use App\Module\Inventory\Application\SourceDeliveryNotes;
 use App\Module\Inventory\Application\TellStockKeepers;
+use App\Module\Inventory\Domain\Model\StockLocation;
+use App\Module\Inventory\Domain\Model\StockLot;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\ValueObject\FailedMove;
 use App\Module\Inventory\Domain\ValueObject\StockMovementKind;
@@ -31,6 +33,7 @@ use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 use App\Module\Products\Domain\Model\Product;
 use App\Module\Products\Domain\ValueObject\ProductDetails;
 use App\Module\Products\Domain\ValueObject\ProductKind;
+use App\Module\Products\Domain\ValueObject\ProductTracking;
 use App\Module\Products\Infrastructure\Module\ProductsModule;
 use App\ModuleRegistry\Application\ModuleCatalog;
 use App\ModuleRegistry\Application\ModuleStates;
@@ -274,6 +277,27 @@ final class MoveStockOnInvoicesTest extends TestCase
         $listener($this->issued([], type: InvoiceType::CreditNote, returned: $line));
 
         self::assertSame([], $this->movements->movements);
+    }
+
+    /** A piece received by hand since its sale is in stock already, as a cancelled note's: nothing is left to do, so nobody is told. */
+    public function testAPieceReceivedByHandBeforeItsCreditNoteIsLoggedAndNobodyIsAskedForAnything(): void
+    {
+        $now = new \DateTimeImmutable('2026-09-15 09:00:00');
+        $this->laptop->track(ProductTracking::Serial, $now);
+        $invoiceId = Uuid::v7();
+        [$listener, $logger] = $this->listener(new FakeTransactions());
+        $site = StockLocation::defaultOf($this->establishment, $now);
+        $serial = StockLot::open($this->laptop, 'SN-1', null, $now);
+        $this->movements->save(StockMovement::receipt($this->laptop, $site, '1', null, $now, $serial));
+        $this->movements->save(StockMovement::sale($this->laptop, $site, '1', $invoiceId, $now, $serial));
+        $this->movements->save(StockMovement::receipt($this->laptop, $site, '1', null, $now, $serial));
+
+        $listener($this->issued([], type: InvoiceType::CreditNote, corrects: $invoiceId, returned: [new InvoicedQuantity($this->laptop->getId(), '1.000', $this->piece->getId(), 'SN-1')]));
+
+        self::assertSame(['1.000', '-1.000', '1.000'], array_map(static fn (StockMovement $movement): string => $movement->getQuantity(), $this->movements->movements));
+        self::assertSame(['notice'], array_column($logger->logged, 0));
+        self::assertSame([], $this->notifications->published);
+        self::assertSame([], $this->effects->said);
     }
 
     public function testAReturnThatBroughtNothingBackIsLoggedAndItsStockKeepersToldAndAFailedOneNeverThrows(): void

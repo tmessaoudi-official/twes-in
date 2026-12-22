@@ -69,15 +69,17 @@ final class ReplayInvoiceStockCommand extends Command
         // The listener the issue ran: what it cannot move it logs and tells the stock keepers again, as then. A credit
         // note some of whose goods are back runs again too, and brings only what is still to come.
         if ($credit) {
-            $ran = $this->move->returned($issued);
+            $back = $this->move->returned($issued);
+            // Settled, its goods are in stock again though it may have written nothing: received by hand since.
+            $done = null !== $back && ($back->settled || $before > 0);
         } else {
-            $ran = true;
+            $done = $before > 0;
             if (0 === $before) {
                 ($this->move)($issued);
             }
         }
         $moved = $this->written($source, $issued->invoiceId, $company) - $before;
-        if ($ran && 0 === $moved && $before > 0) {
+        if ($done && 0 === $moved) {
             $io->success(\sprintf('The stock of %s already moved: nothing to do.', $issued->number));
 
             $this->failures->replayAllOf($company, $issued->invoiceId);

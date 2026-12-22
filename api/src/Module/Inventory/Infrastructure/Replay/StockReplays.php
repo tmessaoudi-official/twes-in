@@ -18,7 +18,6 @@ use App\Module\Inventory\Domain\Model\StockMoveFailure;
 use App\Module\Inventory\Domain\Model\StockMovement;
 use App\Module\Inventory\Domain\Repository\StockMovementRepository;
 use App\Module\Inventory\Domain\ValueObject\FailedMove;
-use App\Module\Inventory\Domain\ValueObject\StockMovementKind;
 use App\Module\Inventory\Infrastructure\Invoices\MoveStockOnInvoices;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Uid\Uuid;
@@ -26,7 +25,8 @@ use Symfony\Component\Uid\Uuid;
 /**
  * The move a document's validation, cancellation or issue ran, made again from the document as it stands, as the
  * console's `app:stock:replay-*` commands make it: a document whose stock already moved moves nothing more, and a delivery
- * note validated and cancelled since has nothing left to take out.
+ * note validated and cancelled since has nothing left to take out. A piece whose return failed and that somebody received
+ * by hand since is in stock, so its move is settled though it writes nothing.
  */
 final readonly class StockReplays implements StockMoveReplays
 {
@@ -63,15 +63,16 @@ final readonly class StockReplays implements StockMoveReplays
         if (null === $note || DeliveryNoteStatus::Draft === $note->getStatus()) {
             return false;
         }
-        $written = $this->written(StockMovement::SOURCE_DELIVERY_NOTE, $note->getId(), $company);
         if (DeliveryNoteStatus::Cancelled === $note->getStatus()) {
             // Cancelled since, or the return was what failed: what was taken out comes back, and nothing taken out is nothing to return.
-            $this->move->cancelled($note->getId(), $company);
+            // It leaves out only a piece received by hand since, which is in stock already: nothing more is left to do.
+            foreach ($this->move->cancelled($note->getId(), $company) as $reason) {
+                $this->logger->notice('Delivery note {number} was cancelled, but {reason}.', ['number' => $failure->getNumber(), 'reason' => $reason]);
+            }
 
-            return [] === self::of($written, StockMovementKind::Out)
-                || [] !== self::of($this->written(StockMovement::SOURCE_DELIVERY_NOTE, $note->getId(), $company), StockMovementKind::In);
+            return true;
         }
-        if ([] !== $written) {
+        if ([] !== $this->written(StockMovement::SOURCE_DELIVERY_NOTE, $note->getId(), $company)) {
             return true;
         }
         $this->move->validated($note->getId(), $company, $note->getEstablishment()->getId(), $note->deliveredQuantities());
@@ -89,7 +90,9 @@ final readonly class StockReplays implements StockMoveReplays
         }
         if (FailedMove::CreditNote === $failure->getMove()) {
             // Some of its goods back is not all of them: the return runs again and brings only what is still to come.
-            return $this->moveInvoice->returned($issued) && [] !== $this->written(StockMovement::SOURCE_CREDIT_NOTE, $issued->invoiceId, $company);
+            $back = $this->moveInvoice->returned($issued);
+
+            return null !== $back && ($back->settled || [] !== $this->written(StockMovement::SOURCE_CREDIT_NOTE, $issued->invoiceId, $company));
         }
         if ([] !== $this->written(StockMovement::SOURCE_INVOICE, $issued->invoiceId, $company)) {
             return true;
@@ -110,15 +113,5 @@ final readonly class StockReplays implements StockMoveReplays
     private function written(string $source, Uuid $documentId, Uuid $companyId): array
     {
         return $this->movements->ofSource($source, $documentId, $companyId);
-    }
-
-    /**
-     * @param list<StockMovement> $movements
-     *
-     * @return list<StockMovement>
-     */
-    private static function of(array $movements, StockMovementKind $kind): array
-    {
-        return array_values(array_filter($movements, static fn (StockMovement $movement): bool => $kind === $movement->getKind()));
     }
 }

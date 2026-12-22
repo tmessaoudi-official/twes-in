@@ -54,7 +54,7 @@ final class MoveSaleStockAndLinger implements RaceStep
 
                     return [];
                 })(),
-                'return' => $move->returned($source, $invoice ?? throw new \LogicException('A return names its invoice.'), $company->getId(), $lines),
+                'return' => $move->returned($source, $invoice ?? throw new \LogicException('A return names its invoice.'), $company->getId(), $lines)->leftOut,
                 default => $move->invoiced($source, $company->getId(), $establishment, $lines),
             };
             usleep(1000 * (\is_int($linger) ? $linger : 0));

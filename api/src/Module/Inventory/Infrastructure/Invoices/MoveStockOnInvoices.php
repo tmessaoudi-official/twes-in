@@ -13,6 +13,7 @@ use App\Module\DeliveryNotes\Domain\ValueObject\DeliveredQuantity;
 use App\Module\Inventory\Application\IssuedInvoices;
 use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
 use App\Module\Inventory\Application\Replay\StockMoveFailures;
+use App\Module\Inventory\Application\Returns\GoodsReturned;
 use App\Module\Inventory\Application\SourceDeliveryNotes;
 use App\Module\Inventory\Application\TellStockKeepers;
 use App\Module\Inventory\Domain\ValueObject\FailedMove;
@@ -20,6 +21,7 @@ use App\Module\Invoices\Domain\Event\InvoiceIssued;
 use App\Module\Invoices\Domain\ValueObject\InvoicedQuantity;
 use App\Module\Invoices\Domain\ValueObject\InvoiceType;
 use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Uid\Uuid;
 
@@ -100,33 +102,35 @@ final readonly class MoveStockOnInvoices
         }
     }
 
-    /** Brings back what a credit note's returned lines name and has not brought back yet; false when it failed again. */
-    public function returned(InvoiceIssued $event, bool $sayLeftOut = true): bool
+    /** Brings back what a credit note's returned lines name and has not brought back yet; null when it failed again. */
+    public function returned(InvoiceIssued $event, bool $sayLeftOut = true): ?GoodsReturned
     {
         if (null === $event->correctsInvoiceId || [] === $event->returnedLines) {
-            return true;
+            return new GoodsReturned([], true);
         }
         $lines = self::linesBack($event);
         try {
-            $reasons = $this->move->returned($event->invoiceId, $event->correctsInvoiceId, $event->companyId, $lines, $this->notes->ofLines($event->correctedSourceLineIds, $event->companyId));
+            $back = $this->move->returned($event->invoiceId, $event->correctsInvoiceId, $event->companyId, $lines, $this->notes->ofLines($event->correctedSourceLineIds, $event->companyId));
         } catch (\Throwable $failure) {
             $this->logger->error('Credit note {number} was issued, but its goods could not be returned to stock: {failure}.', ['number' => $event->number, 'failure' => $failure->getMessage(), 'exception' => $failure]);
             $this->failures->record($event->companyId, FailedMove::CreditNote, $event->invoiceId, $event->number);
             $this->told(fn () => $this->tell->creditMovedNoStock($event->companyId, $event->invoiceId, $event->number, $event->actorId));
 
-            return false;
+            return null;
         }
-        foreach ($reasons as $reason) {
-            $this->logger->warning('Credit note {number} was issued, but {reason}.', ['number' => $event->number, 'reason' => $reason]);
+        // Settled, a line left out names a piece in stock already, as a cancelled note's: nobody is told, as nothing is
+        // left to do.
+        foreach ($back->leftOut as $reason) {
+            $this->logger->log($back->settled ? LogLevel::NOTICE : LogLevel::WARNING, 'Credit note {number} was issued, but {reason}.', ['number' => $event->number, 'reason' => $reason]);
         }
-        if ([] !== $reasons && $sayLeftOut) {
+        if (!$back->settled && [] !== $back->leftOut && $sayLeftOut) {
             $this->told(fn () => $this->tell->creditLinesNotReturned($event->companyId, $event->invoiceId, $event->number, $event->actorId));
         }
         if ([] === $reasons && $this->move->allBack($event->invoiceId, $event->companyId, $lines)) {
             $this->told(fn () => $this->tell->creditLinesReturned($event->companyId, $event->invoiceId, $event->number));
         }
 
-        return true;
+        return $back;
     }
 
     /** @return list<DeliveredQuantity> */

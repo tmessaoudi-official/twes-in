@@ -15,6 +15,7 @@ use App\Module\Inventory\Application\KeepStock;
 use App\Module\Inventory\Application\Location\ManageStockLocations;
 use App\Module\Inventory\Application\MoveStockForDeliveryNotes;
 use App\Module\Inventory\Application\ReceiptCost\GoodsGoneSince;
+use App\Module\Inventory\Application\Returns\GoodsReturned;
 use App\Module\Inventory\Application\StockSettings\StockPlaceSettings;
 use App\Module\Inventory\Domain\Model\ProductHomeLocation;
 use App\Module\Inventory\Domain\Model\StockLocation;
@@ -533,7 +534,9 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         $receive('SN-3');
 
         $kept = $this->move->cancelled($note, $this->company->getId());
-        $skipped = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [$this->line($this->laptop, '1.000', $this->piece, 'SN-3'), $this->line($this->laptop, '1.000', $this->piece, 'SN-4')]);
+        $returned = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [$this->line($this->laptop, '1.000', $this->piece, 'SN-3'), $this->line($this->laptop, '1.000', $this->piece, 'SN-4')]);
+        $skipped = $returned->leftOut;
+        $neverSold = $this->move->returned(Uuid::v7(), Uuid::v7(), $this->company->getId(), [$this->line($this->laptop, '1.000', $this->piece, 'SN-3')]);
 
         $onHand = [];
         foreach ($this->movements->movements as $movement) {
@@ -541,6 +544,7 @@ final class MoveStockForDeliveryNotesTest extends TestCase
             $onHand[$serial] = bcadd($onHand[$serial] ?? '0', $movement->getQuantity(), 0);
         }
         self::assertSame(['SN-1' => '1', 'SN-2' => '1', 'SN-3' => '1', 'SN-4' => '1'], $onHand);
+        self::assertSame([true, false], [$returned->settled, $neverSold->settled], 'both pieces are in stock again; what no sale took out is not back');
         self::assertCount(1, $kept);
         self::assertStringContainsString('SN-1', $kept[0]);
         self::assertCount(1, $skipped);
@@ -591,8 +595,8 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         $sold = \count($this->movements->movements);
         $creditNote = Uuid::v7();
 
-        $skipped = $this->move->returned($creditNote, $invoice, $this->company->getId(), [$this->line($this->laptop, '3.000', $this->piece)]);
-        $again = $this->move->returned($creditNote, $invoice, $this->company->getId(), [$this->line($this->laptop, '3.000', $this->piece)]);
+        $skipped = $this->move->returned($creditNote, $invoice, $this->company->getId(), [$this->line($this->laptop, '3.000', $this->piece)])->leftOut;
+        $again = $this->move->returned($creditNote, $invoice, $this->company->getId(), [$this->line($this->laptop, '3.000', $this->piece)])->leftOut;
 
         self::assertSame([[], []], [$skipped, $again]);
         self::assertSame([['OCTOBER', '2.000'], ['NOVEMBER', '1.000']], $this->lotsWritten($sold), 'back to the lots the sale left, in the order it took them, once');
@@ -607,9 +611,9 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         $sold = \count($this->movements->movements);
         $creditNote = Uuid::v7();
         $lines = [$this->line($this->laptop, '3.000', $this->piece)];
-        $this->movements->whileWaitingForALock = fn (): array => $this->move->returned($creditNote, $invoice, $this->company->getId(), $lines);
+        $this->movements->whileWaitingForALock = fn (): GoodsReturned => $this->move->returned($creditNote, $invoice, $this->company->getId(), $lines);
 
-        self::assertSame([], $this->move->returned($creditNote, $invoice, $this->company->getId(), $lines));
+        self::assertSame([], $this->move->returned($creditNote, $invoice, $this->company->getId(), $lines)->leftOut);
         self::assertCount(1, \array_slice($this->movements->movements, $sold), 'the goods came back once');
     }
 
@@ -619,9 +623,9 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         $this->move->invoiced($invoice, $this->company->getId(), $this->depot->getId(), [$this->line($this->untracked, '4.000', $this->piece), $this->line($this->laptop, '4.000', $this->piece)]);
         $sold = \count($this->movements->movements);
 
-        $first = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [$this->line($this->laptop, '3.000', $this->piece)]);
-        $second = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [$this->line($this->laptop, '3.000', $this->piece)]);
-        $third = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [$this->line($this->laptop, '1.000', $this->piece)]);
+        $first = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [$this->line($this->laptop, '3.000', $this->piece)])->leftOut;
+        $second = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [$this->line($this->laptop, '3.000', $this->piece)])->leftOut;
+        $third = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [$this->line($this->laptop, '1.000', $this->piece)])->leftOut;
 
         self::assertSame([[], 1, 1], [$first, \count($second), \count($third)]);
         self::assertStringContainsString('2.000 of ART-001', $second[0]);
@@ -644,14 +648,14 @@ final class MoveStockForDeliveryNotesTest extends TestCase
             $this->line($this->flour, '1.000', $this->kilogram),
             $this->line($this->laptop, '2.500', $this->kilogram, 'NOVEMBER'),
             $this->line($this->laptop, '1.000', $this->piece, 'november'),
-        ]);
+        ])->leftOut;
 
         self::assertSame([['NOVEMBER', '1.000']], $this->lotsWritten($sold), 'only the line that names a lot the sale took, whatever its case');
         self::assertCount(3, $skipped);
         // A line the unit refuses is said while the lines are read, the others once the stock is, so the order is not the lines'.
         $said = static fn (string $part): bool => array_any($skipped, static fn (string $reason): bool => str_contains($reason, $part));
         self::assertSame([true, true, true], [$said('1.000 of ART-001 lot OCTOBER'), $said('1.000 of ART-002'), $said('a line of ART-001 is counted in another unit')]);
-        self::assertSame([], $this->move->returned(Uuid::v7(), Uuid::v7(), $this->company->getId(), []), 'a credit note with no returned line moves nothing and says nothing');
+        self::assertSame([], $this->move->returned(Uuid::v7(), Uuid::v7(), $this->company->getId(), [])->leftOut, 'a credit note with no returned line moves nothing and says nothing');
     }
 
     /** A line naming its lot can come back to that lot alone, so it is served first whatever the order of the lines. */
@@ -669,7 +673,7 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         $skipped = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [
             $this->line($this->laptop, '1.000', $this->piece),
             $this->line($this->laptop, '1.000', $this->piece, 'OCTOBER'),
-        ]);
+        ])->leftOut;
 
         self::assertSame([], $skipped, 'both pieces the invoice sold come back');
         self::assertEqualsCanonicalizing([['OCTOBER', '1.000'], ['NOVEMBER', '1.000']], $this->lotsWritten($sold));
@@ -692,8 +696,8 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         $invoice = Uuid::v7();
         $sold = \count($this->movements->movements);
 
-        $skipped = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [$this->line($this->laptop, '4.000', $this->piece)], [$first, $second]);
-        $short = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [$this->line($this->laptop, '2.000', $this->piece)], [$first, $second]);
+        $skipped = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [$this->line($this->laptop, '4.000', $this->piece)], [$first, $second])->leftOut;
+        $short = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [$this->line($this->laptop, '2.000', $this->piece)], [$first, $second])->leftOut;
 
         self::assertSame([], $skipped);
         self::assertCount(1, $short);
@@ -716,10 +720,10 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         $lines = [$this->line($this->laptop, '3.000', $this->piece)];
         $sold = \count($this->movements->movements);
 
-        $early = $this->move->returned($creditNote, $invoice, $this->company->getId(), $lines, [$note]);
+        $early = $this->move->returned($creditNote, $invoice, $this->company->getId(), $lines, [$note])->leftOut;
         $this->move->invoiced($invoice, $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '2.000', $this->piece)]);
-        $late = $this->move->returned($creditNote, $invoice, $this->company->getId(), $lines, [$note]);
-        $again = $this->move->returned($creditNote, $invoice, $this->company->getId(), $lines, [$note]);
+        $late = $this->move->returned($creditNote, $invoice, $this->company->getId(), $lines, [$note])->leftOut;
+        $again = $this->move->returned($creditNote, $invoice, $this->company->getId(), $lines, [$note])->leftOut;
 
         self::assertCount(1, $early, 'what the note alone could not give back is said');
         self::assertSame([[], []], [$late, $again]);
@@ -732,7 +736,7 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         $note = Uuid::v7();
         $this->move->validated($note, $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '2.000', $this->piece)]);
 
-        $skipped = $this->move->returned(Uuid::v7(), Uuid::v7(), $this->company->getId(), [$this->line($this->laptop, '1.000', $this->piece)], []);
+        $skipped = $this->move->returned(Uuid::v7(), Uuid::v7(), $this->company->getId(), [$this->line($this->laptop, '1.000', $this->piece)], [])->leftOut;
 
         self::assertCount(1, $skipped, 'another invoice\'s notes are not this one\'s');
     }
@@ -743,7 +747,7 @@ final class MoveStockForDeliveryNotesTest extends TestCase
         $this->move->invoiced($invoice, $this->company->getId(), $this->depot->getId(), [$this->line($this->laptop, '2.000', $this->piece)]);
         $this->states->save(ModuleState::of($this->company, InventoryModule::KEY, false, $this->clock->now()));
 
-        $skipped = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [$this->line($this->laptop, '2.000', $this->piece)]);
+        $skipped = $this->move->returned(Uuid::v7(), $invoice, $this->company->getId(), [$this->line($this->laptop, '2.000', $this->piece)])->leftOut;
 
         self::assertSame([], $skipped);
         self::assertSame(['0.000'], array_map(static fn ($level) => $level->quantity, $this->movements->levels($this->company->getId())));

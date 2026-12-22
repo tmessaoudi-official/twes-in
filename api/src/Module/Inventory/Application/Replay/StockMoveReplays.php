@@ -17,6 +17,6 @@ use App\Module\Inventory\Domain\Model\StockMoveFailure;
  */
 interface StockMoveReplays
 {
-    /** True once the stock has moved, now or before; false when it failed again, or the document is no longer there. */
+    /** True once the stock has moved, now or before, or nothing is left to move; false when it failed again, or the document is no longer there. */
     public function replay(StockMoveFailure $failure): bool;
 }

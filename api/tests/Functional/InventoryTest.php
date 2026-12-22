@@ -1452,6 +1452,92 @@ final class InventoryTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
     }
 
+    /**
+     * A piece whose return failed and that somebody received by hand since is in stock once, as it should be: nothing is
+     * left to move, so « Remettre le stock à jour » settles the failure rather than keep it on the screens for ever.
+     */
+    public function testAReturnWhosePieceWasReceivedByHandSinceIsSettledAndBroughtBackOnce(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'delivery_note.read', 'delivery_note.write', 'delivery_note.validate']);
+        $noteId = $this->validatedNoteOfASerial($this->customer());
+        $this->postJson($this->path('delivery-notes', $noteId).'/cancel', null);
+        self::assertResponseIsSuccessful();
+        // What a failed listener leaves behind: a cancelled note, its goods still out, and the failure it recorded.
+        $connection = $this->em()->getConnection();
+        $connection->executeStatement("DELETE FROM stock_movement WHERE source_type = 'delivery_note' AND kind = 'in'");
+        $failure = $this->failedMove($noteId, 'delivery_note_cancelled');
+        $this->receiveSerial('SN-1');
+
+        $this->postJson($this->path('stock-move-failures', $failure).'/replay', null);
+
+        self::assertResponseIsSuccessful();
+        self::assertTrue($this->json()['settled'] ?? null);
+        self::assertSame([], $connection->fetchFirstColumn('SELECT id FROM stock_move_failure'));
+        self::assertSame(['1.000'], array_column($this->levels(), 'quantity'), 'the piece is in stock once');
+    }
+
+    public function testACreditNoteWhosePieceWasReceivedByHandSinceIsSettledAndOneWhoseSaleNeverMovedIsNot(): void
+    {
+        $this->signedIn(['stock.read', 'stock.write', 'invoice.read', 'invoice.write', 'invoice.issue', 'invoice.credit']);
+        $customerId = $this->customer();
+        $this->trackBySerial();
+        $this->receiveSerial('SN-1');
+        $invoice = $this->issuedInvoice($customerId, [['productId' => $this->laptopId, 'quantity' => '1', 'lotCode' => 'SN-1']]);
+        $this->postJson($this->path('invoices', $invoice).'/credit-notes', ['creditNoteReason' => 'Retour']);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $credit = $this->stringAt($this->json(), 'id');
+        $this->sendJson('PUT', $this->path('invoices', $credit), ['version' => $this->storedVersion('invoice', $credit), 'customerId' => $customerId, 'establishmentId' => null, 'supplyDate' => null, 'paymentTermsDays' => null, 'customerReference' => null, 'notesPrinted' => null, 'notesInternal' => null, 'discountAmount' => null, 'documentTaxComponentIds' => null, 'lines' => [['productId' => $this->laptopId, 'quantity' => '1', 'lotCode' => 'SN-1', 'returned' => true]]]);
+        self::assertResponseIsSuccessful();
+        $this->postJson($this->path('invoices', $credit).'/issue', null);
+        self::assertResponseIsSuccessful();
+        $connection = $this->em()->getConnection();
+        $connection->executeStatement("DELETE FROM stock_movement WHERE source_type = 'credit_note'");
+        $this->receiveSerial('SN-1');
+        $failures = fn (): array => $this->em()->getConnection()->fetchFirstColumn('SELECT id FROM stock_move_failure');
+
+        $failure = $this->failedMove($credit, 'credit_note');
+        $this->postJson($this->path('stock-move-failures', $failure).'/replay', null);
+        self::assertResponseIsSuccessful();
+        self::assertTrue($this->json()['settled'] ?? null);
+        self::assertSame([], $failures());
+        $this->failedMove($credit, 'credit_note');
+        self::assertStringContainsString('nothing to do', $this->replayInvoice($this->company->getId()->toRfc4122(), $credit)->getDisplay());
+        self::assertSame([], $failures(), 'the command settles it as the screen does');
+        self::assertSame(['1.000'], array_column($this->levels(), 'quantity'), 'the piece is in stock once');
+
+        // The sale itself never left the stock: its goods are not back, and the failure stays until it is moved.
+        $connection->executeStatement("DELETE FROM stock_movement WHERE source_type = 'invoice'");
+        $waiting = $this->failedMove($credit, 'credit_note');
+        $this->postJson($this->path('stock-move-failures', $waiting).'/replay', null);
+        self::assertSame([$waiting], $failures());
+        $this->replayInvoice($this->company->getId()->toRfc4122(), $credit);
+        self::assertSame([$waiting], $failures());
+    }
+
+    private function trackBySerial(): void
+    {
+        $this->product($this->laptopId)->track(ProductTracking::Serial, self::heldNow());
+        $this->em()->flush();
+    }
+
+    private function receiveSerial(string $serial): void
+    {
+        $this->postJson($this->path('stock-movements'), ['operation' => 'receive', 'productId' => $this->laptopId, 'locationId' => $this->defaultLocationId(), 'quantity' => '1', 'lotCode' => $serial]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+    }
+
+    /** A validated note handing over the laptop SN-1, received just before; its id. */
+    private function validatedNoteOfASerial(string $customerId): string
+    {
+        $this->trackBySerial();
+        $this->receiveSerial('SN-1');
+        $noteId = $this->draftNote($customerId, '1', [['productId' => $this->laptopId, 'quantity' => '1', 'lotCode' => 'SN-1']]);
+        $this->postJson($this->path('delivery-notes', $noteId).'/validate', null);
+        self::assertResponseIsSuccessful();
+
+        return $noteId;
+    }
+
     public function testAFailedMoveIsMovedAgainOnlyWithTheRightToWriteTheStock(): void
     {
         $this->signedIn(['stock.read', 'delivery_note.read']);
