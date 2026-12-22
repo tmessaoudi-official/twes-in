@@ -374,8 +374,15 @@ function renderNotices(array $records, array $fonts = [], array $wasm = [], arra
     return $out;
 }
 
-/** @return array{root: string, flags: list<string>} */
-function parseArguments(array $argv): array
+/**
+ * The tree to read and the options given, each named in $known: one it does not know stops the run, as passing over it
+ * would judge, or rewrite, another tree than the one meant.
+ *
+ * @param list<string> $known
+ *
+ * @return array{root: string, flags: list<string>}
+ */
+function parseArguments(array $argv, array $known = []): array
 {
     $root = dirname(__DIR__, 2);
     $flags = [];
@@ -383,6 +390,10 @@ function parseArguments(array $argv): array
         if ('--root' === $argv[$i] && isset($argv[$i + 1])) {
             $root = rtrim($argv[++$i], '/');
             continue;
+        }
+        if (!in_array($argv[$i], $known, true)) {
+            fwrite(STDERR, 'unknown option '.$argv[$i]."\n");
+            exit(2);
         }
         $flags[] = (string) $argv[$i];
     }

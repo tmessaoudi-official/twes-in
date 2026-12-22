@@ -42,6 +42,13 @@ echo "dependency-licences gate"
 [[ -f "$GATE" && -f "$GEN" ]] || { echo "  FAIL gate or generator missing"; echo "1 failed"; exit 1; }
 
 d=$(fixture); assert_gate "clean fixture passes" "$d" 0 "OK"
+
+# A misspelt option is refused, never passed over: `--root=<dir>` once judged, and rewrote, this tree instead of <dir>.
+d=$(fixture)
+out=$(php "$GATE" --root="$d" 2>&1); code=$?
+if [[ $code -eq 2 && "$out" == *"unknown option --root=$d"* ]]; then ok "the gate refuses an option it does not know"; else bad "the gate refuses an option it does not know (exit $code)" "$out"; fi
+out=$(php "$GEN" --dump-rules --root "$d" 2>&1); code=$?
+if [[ $code -eq 2 && "$out" == *"unknown option --dump-rules"* ]]; then ok "so does the generator"; else bad "so does the generator (exit $code)" "$out"; fi
 d=$(fixture); assert_gate "the real repository passes" "$ROOT" 0 "OK"
 
 d=$(fixture); mutate "$d" api/composer.lock '$j["packages"][0]["license"]=["GPL-3.0-or-later"];'; php "$GEN" --root "$d" >/dev/null

@@ -46,7 +46,7 @@ const EXCEPTIONS = ['LLVM-exception'];
 
 const OWN_LICENCE = 'AGPL-3.0-or-later';
 
-$args = parseArguments($argv);
+$args = parseArguments($argv, ['--dump-rules']);
 
 if (in_array('--dump-rules', $args['flags'], true)) {
     echo json_encode(['distributed' => DISTRIBUTED, 'dev_only_data' => DEV_ONLY_DATA, 'dev_only_tooling' => DEV_ONLY_TOOLING, 'font_assets' => FONT_ASSETS, 'exceptions' => EXCEPTIONS], JSON_PRETTY_PRINT), "\n";
